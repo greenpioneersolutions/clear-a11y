@@ -1,0 +1,8 @@
+# Development overlay used by `team stack up`.
+# WORKTREE_HOST_PATH is injected by the harness because it talks to the host's
+# Docker daemon and cannot safely resolve a relative path from this container.
+services:
+  workspace:
+    volumes: !override
+      - "${WORKTREE_HOST_PATH:?set by team stack up}:/workspace"
+      - workspace_node_modules:/workspace/node_modules

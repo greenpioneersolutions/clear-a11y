@@ -23,6 +23,12 @@ pnpm nx run-many -t lint typecheck test build
 
 No accounts, secrets or Nx Cloud are needed. After `pnpm install` and the Playwright download, everything builds, tests and benchmarks offline.
 
+To use the reproducible container environment instead, open the repository in
+VS Code and choose **Dev Containers: Reopen in Container**. The devcontainer and
+the development Compose stack share the `workspace` service, which installs the
+pinned pnpm workspace and includes the matching Playwright browser image. No
+application ports or external services are started by default.
+
 ### Everyday commands
 
 ```sh

@@ -1,0 +1,27 @@
+services:
+  workspace:
+    build:
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+    working_dir: /workspace
+    command:
+      - /bin/sh
+      - -lc
+      - pnpm install --frozen-lockfile && exec sleep infinity
+    init: true
+    environment:
+      NX_DAEMON: "false"
+      NX_NO_CLOUD: "true"
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    volumes:
+      - .:/workspace
+      - workspace_node_modules:/workspace/node_modules
+    healthcheck:
+      test: ["CMD-SHELL", "test -x /workspace/node_modules/.bin/nx"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
+volumes:
+  workspace_node_modules:

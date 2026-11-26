@@ -1,0 +1,11 @@
+.git
+.nx
+node_modules
+**/node_modules
+**/dist
+bench-results
+coverage
+reports
+.env
+.env.*
+!.env.example
