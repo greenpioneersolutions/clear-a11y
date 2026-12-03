@@ -49,8 +49,13 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, report and bench commands', () => {
-    expect(createProgram().commands.map((c) => c.name())).toEqual(['scan', 'report', 'bench']);
+  it('defines scan, report, bench and explain commands', () => {
+    expect(createProgram().commands.map((c) => c.name())).toEqual([
+      'scan',
+      'report',
+      'bench',
+      'explain',
+    ]);
   });
 
   it('renders HTML and SARIF from an existing report.json', async () => {

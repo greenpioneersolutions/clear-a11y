@@ -21,6 +21,9 @@
       "path": "../../packages/runner/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/knowledge/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/core/tsconfig.lib.json"
     },
     {

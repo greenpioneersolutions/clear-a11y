@@ -28,6 +28,7 @@ import { Command, InvalidArgumentError, Option } from 'commander';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildConfig, classifyTargets, parseList, parseTier, type ScanFlags } from './options.js';
+import { registerExplainCommand } from './commands/explain.js';
 
 export interface Io {
   out(text: string): void;
@@ -243,6 +244,8 @@ export function createProgram(io: Io = processIo): Command {
         io.out(md);
       },
     );
+
+  registerExplainCommand(program, io);
 
   return program;
 }

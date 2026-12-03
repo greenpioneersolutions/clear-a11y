@@ -1,0 +1,102 @@
+{
+  "name": "@clear-a11y/knowledge",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    "./index.json": "./index.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "index.json",
+    "README.md"
+  ],
+  "nx": {
+    "name": "@clear-a11y/knowledge",
+    "tags": [
+      "type:feature",
+      "scope:knowledge",
+      "publish:public"
+    ],
+    "targets": {
+      "generate": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "{projectRoot}/scripts/**/*",
+          "{projectRoot}/src/schema.ts",
+          "{projectRoot}/src/constants.ts",
+          "{workspaceRoot}/docs/rules/**/*.md",
+          "{workspaceRoot}/bench-results/latest.json",
+          "{workspaceRoot}/fixtures/**/*",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/index.json"
+        ],
+        "cache": true,
+        "options": {
+          "command": "tsc -p tsconfig.generator.json && node .generator/scripts/generate.js",
+          "cwd": "{projectRoot}"
+        }
+      },
+      "build": {
+        "dependsOn": [
+          "generate",
+          "^build"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "generate"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "generate"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "generate",
+          "^build"
+        ]
+      },
+      "test-integration": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "tslib": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/engine-widgets": "workspace:*",
+    "@clear-a11y/runner": "workspace:*"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}

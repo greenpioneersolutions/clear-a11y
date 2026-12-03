@@ -38,8 +38,21 @@ To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/
 | `keyboard_walk` | Returns the real Tab order: stops, backward jumps, cycles.                                                        |
 | `get_findings`  | Filters and pages through findings; `detail: true` adds evidence.                                                 |
 | `get_report`    | Writes markdown, JSON, SARIF or HTML and returns the path (small text reports inline).                            |
+| `explain_rule`  | Returns exact indexed rule guidance, fixtures, WCAG links and fixture coverage.                                   |
+| `lookup_wcag`   | Deterministically searches an exact SC or literal local metadata and How-to-fix prose.                            |
+| `fix_guidance`  | Joins one exact stored finding to indexed guidance, or returns an explicit finding-only fallback.                 |
+| `aria_pattern`  | Returns tested interactions for tabs, menu-button, menubar, combobox, listbox, dialog, disclosure or grid.        |
+| `list_rules`    | Lists rules with optional engine/layer, exact SC and tier filters combined with AND.                              |
 
 Results are compact on purpose: long text is truncated, screenshots are file paths, and the top 20 findings come first. Scans are kept in memory (20 by default) and on disk under `.clear-a11y/mcp/<scanId>/`.
+
+Knowledge resources are `clear-a11y://rules/{id}` (encode slash-containing rule IDs, for example `keyboard%2Ffocus-order-backward`) and `clear-a11y://wcag/{sc}`. Both return `application/json`; WCAG resources explicitly report current or removed status. Drift-checked structured samples live in [`docs/examples/mcp`](examples/mcp/).
+
+Text lookup is bounded to 120 characters and uses literal tokens only. Ranking is exact SC, exact/prefix/token SC title, registered rule ID/title/description/fix summary, then repository `How to fix` prose. Fenced code, URLs, fixture labels/paths, and other sections are excluded. Unknown singular values and zero-result filters/searches are errors.
+
+`fix_guidance` preserves the canonical finding, tier, confidence, page/state/viewport, target, source, question, message, fix and evidence. If a dynamic finding rule is not indexed, `guidanceStatus: "finding-only"` returns that finding and known WCAG links without inventing an explanation. An evicted scan is never reconstructed from disk or another scan.
+
+Coverage values describe committed seeded fixtures, not the scanned page, and never establish accessibility or WCAG conformance. The server remains stdio-only and calls no LLM or remote knowledge service; repository guidance is indexed locally and standards prose is linked, not ingested.
 
 ## Safety
 

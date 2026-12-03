@@ -21,8 +21,9 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 
 ## Index
 
-| ADR                                 | Title                              | Status   |
-| ----------------------------------- | ---------------------------------- | -------- |
-| [0001](0001-architecture.md)        | Architecture                       | Accepted |
-| [0002](0002-nx-workspace.md)        | Nx workspace setup                 | Accepted |
-| [0003](0003-engine-pass-records.md) | Engines can report verified passes | Accepted |
+| ADR                                          | Title                                      | Status   |
+| -------------------------------------------- | ------------------------------------------ | -------- |
+| [0001](0001-architecture.md)                 | Architecture                               | Accepted |
+| [0002](0002-nx-workspace.md)                 | Nx workspace setup                         | Accepted |
+| [0003](0003-engine-pass-records.md)          | Engines can report verified passes         | Accepted |
+| [0004](0004-finding-linked-knowledge-api.md) | Finding-linked accessibility knowledge API | Proposed |

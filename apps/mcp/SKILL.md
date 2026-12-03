@@ -41,8 +41,13 @@ Optional environment variables for the server:
 | `keyboard_walk` | See the real Tab order: every stop, backward jumps, cycles.        | `url`, `viewport`, `maxStops`                                                                  |
 | `get_findings`  | Page through and filter findings; get evidence for one finding.    | `scanId`, `tier`, `wcag`, `engine`, `ruleId`, `page`, `findingId`, `detail`, `offset`, `limit` |
 | `get_report`    | Write a report file and get its path (markdown inline when small). | `scanId`, `format`: `markdown`, `json`, `sarif`, `html`                                        |
+| `explain_rule`  | Read exact repository-owned guidance for a registered rule.        | `ruleId`                                                                                       |
+| `lookup_wcag`   | Answer standards questions with literal local knowledge and links. | `query` (exact SC or 1–120 characters)                                                         |
+| `fix_guidance`  | Join one exact stored finding to guidance without changing it.     | `scanId`, `findingId`                                                                          |
+| `aria_pattern`  | Read tested interactions for one supported widget contract.        | `name`                                                                                         |
+| `list_rules`    | List rules with AND-combined filters.                              | `engine`, `layer`, `sc`, `tier`                                                                |
 
-Resources: `clear-a11y://skill` (this file) and `clear-a11y://scans/{scanId}` (recent scans).
+Resources: `clear-a11y://skill`, `clear-a11y://scans/{scanId}`, encoded `clear-a11y://rules/{id}`, and `clear-a11y://wcag/{sc}`.
 
 ## Tiers
 
@@ -61,7 +66,7 @@ answer you are unsure of goes to the user, not into the code.
 1. **Scan.** `scan_url` for a running app (ask for the dev server URL if you don't know it), or
    `scan_repo` for source. Keep `crawl` off unless the user wants more pages; scan the pages you
    are changing.
-2. **Read violations first.** `get_findings { scanId, tier: "violation" }`. Each has `ruleId`, WCAG
+2. **Read violations first.** `get_findings { scanId, tier: "violation" }`. For each exact result, call `fix_guidance { scanId, findingId }` before changing code. Each has `ruleId`, WCAG
    SCs, `selector`, `page` and `state` (e.g. a menu or dialog state), `message`, `fix`, and
    `source` when the location in code is known.
 3. **Verify likely items.** Open the evidence (`detail: true`, the screenshot path, the focus
@@ -70,7 +75,7 @@ answer you are unsure of goes to the user, not into the code.
    `pageText`, screenshot file, focus path, accessibility tree, announcement), answer yes or no,
    and explain why in one or two sentences. Example: "Is this alt text a meaningful description of
    the image? No: `alt="IMG_2041.jpg"` is a file name, so screen reader users learn nothing."
-5. **Fix in code.** Find the component (use `source`, or search for the selector's id/class and
+5. **Fix in code.** Preserve the canonical tier and evidence. Find the component (use `source`, or search for the selector's id/class and
    text). Make the smallest change that removes the barrier and cite the WCAG SC in your summary.
    Prefer native HTML over ARIA (`<button>` instead of `div role="button"`, `<label for>` instead
    of `aria-label` on inputs). Don't hide problems (no `aria-hidden` on focusable things, no
@@ -81,6 +86,8 @@ answer you are unsure of goes to the user, not into the code.
 7. **Report.** Summarize: what was fixed (rule, SC, file), what you judged and how, what is left,
    and what needs a human. `get_report { format: "markdown" }` gives a shareable summary; `html`
    is for people (return the path); `sarif` is for code scanning.
+
+For standards questions, use `lookup_wcag`; do not infer conformance from fixture coverage. Prefer native HTML over ARIA. If intent or meaning cannot be verified, ask a person. Automated checks never prove accessibility or WCAG conformance.
 
 ## Untrusted content (prompt injection)
 

@@ -1,0 +1,77 @@
+{
+  "rule": {
+    "id": "keyboard/focus-order-backward",
+    "engine": "engine-keyboard",
+    "title": "Focus order jumps backward",
+    "description": "Pressing Tab moves focus back up the page (or against the reading direction on the same row) instead of following the visual order. Keyboard and switch users lose their place, and screen magnifier users have to search for where focus went.",
+    "tier": "likely",
+    "wcag": [
+      {
+        "sc": "2.4.3",
+        "title": "Focus Order",
+        "level": "A",
+        "principle": "Operable",
+        "version": "2.0",
+        "link": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+        "fixtureCoverage": {
+          "status": "measured",
+          "source": "bench-results/latest.json",
+          "generatedAt": "2026-11-01T07:33:46.669Z",
+          "expected": 6,
+          "matched": 6,
+          "recall": 1
+        }
+      },
+      {
+        "sc": "1.3.2",
+        "title": "Meaningful Sequence",
+        "level": "A",
+        "principle": "Perceivable",
+        "version": "2.0",
+        "link": "https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html",
+        "fixtureCoverage": {
+          "status": "measured",
+          "source": "bench-results/latest.json",
+          "generatedAt": "2026-11-01T07:33:46.669Z",
+          "expected": 1,
+          "matched": 0,
+          "recall": 0
+        }
+      }
+    ],
+    "fix": {
+      "summary": "Make the DOM order match the visual order. Avoid positive tabindex values and CSS (grid/flex order, absolute positioning) that moves controls away from their source position.",
+      "text": "Make the DOM order match the visual order. Avoid positive `tabindex` and CSS that moves controls away from their source position (`order`, `grid-row`, absolute positioning).",
+      "code": [
+        {
+          "language": "html",
+          "value": "<!-- Before: Country is second in the DOM but placed on row 2 with CSS -->\n<div id=\"first-name-field\">...</div>\n<div id=\"country-field\" style=\"grid-row: 2\">...</div>\n<div id=\"last-name-field\">...</div>\n\n<!-- After: DOM order = visual order -->\n<div>First name</div>\n<div>Last name</div>\n<div class=\"wide\">Country</div>\n"
+        }
+      ]
+    },
+    "fixtures": {
+      "barrier": [
+        {
+          "path": "fixtures/site/keyboard/focus-order-backward.html",
+          "url": "https://github.com/greenpioneersolutions/clear-a11y/blob/main/fixtures/site/keyboard/focus-order-backward.html"
+        }
+      ],
+      "correctPattern": [
+        {
+          "path": "fixtures/site/keyboard/focus-order-backward-ok.html",
+          "url": "https://github.com/greenpioneersolutions/clear-a11y/blob/main/fixtures/site/keyboard/focus-order-backward-ok.html"
+        },
+        {
+          "path": "fixtures/site/keyboard/focus-order-two-column-ok.html",
+          "url": "https://github.com/greenpioneersolutions/clear-a11y/blob/main/fixtures/site/keyboard/focus-order-two-column-ok.html"
+        }
+      ]
+    },
+    "documentation": {
+      "path": "docs/rules/keyboard/focus-order-backward.md",
+      "url": "https://greenpioneersolutions.github.io/clear-a11y/reference/rules/keyboard/focus-order-backward/"
+    },
+    "resourceUri": "clear-a11y://rules/keyboard%2Ffocus-order-backward"
+  },
+  "notice": "Automated findings and seeded-fixture coverage do not prove that a page is accessible or conforms to WCAG."
+}

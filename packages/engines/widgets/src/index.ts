@@ -11,6 +11,10 @@ export {
   type WidgetKind,
 } from './lib/types.js';
 export { rules } from './rules/index.js';
+export {
+  WIDGET_CONTRACT_KNOWLEDGE,
+  type WidgetContractKnowledge,
+} from './lib/contract-knowledge.js';
 export { evaluateTabsKeyboard } from './rules/tabs-keyboard.js';
 export { evaluateTabsSelectedState } from './rules/tabs-selected-state.js';
 export { evaluateMenuButton, evaluateMenubar } from './rules/menu-keyboard.js';

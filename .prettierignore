@@ -6,6 +6,7 @@ pnpm-lock.yaml
 .nx/workspace-data
 .nx/self-healing
 bench-results
+docs/examples/mcp/*.json
 fixtures/site
 fixtures/repos
 CHANGELOG.md

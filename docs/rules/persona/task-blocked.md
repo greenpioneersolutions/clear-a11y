@@ -1,8 +1,8 @@
 ---
 id: persona/task-blocked
 title: Persona could not complete the task
-engine: persona-keyboard-only, persona-screen-reader
-wcag: [2.1.1, 2.1.2, 2.4.3, 4.1.2, 1.3.1]
+engine: persona-keyboard-only
+wcag: [2.1.1, 2.1.2, 2.4.3, 4.1.2]
 tier: likely
 ---
 

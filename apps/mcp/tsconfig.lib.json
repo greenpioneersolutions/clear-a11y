@@ -18,6 +18,9 @@
       "path": "../../packages/reporter/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/knowledge/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/core/tsconfig.lib.json"
     },
     {

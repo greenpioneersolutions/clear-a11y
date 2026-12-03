@@ -106,10 +106,22 @@ Page through a recent scan's findings, sorted violations first. Filters: `tier`,
 
 Write a report for a scan and return its `path` and size. `format`: `markdown`, `json` (canonical), `sarif` (code scanning) or `html` (for people). Markdown, JSON and SARIF come back inline up to 20,000 characters, otherwise as a path plus a 2,000-character preview. HTML is always returned as a path.
 
+### Knowledge tools
+
+- `explain_rule { ruleId }`: exact registered rule, preserved tier, detailed repository fix prose/code, fixtures, WCAG links, fixture coverage and notice.
+- `lookup_wcag { query }`: exact SC or 1–120-character literal query. Ranking is exact SC, SC title exact/prefix/token, rule metadata, then repository How-to-fix prose; code, URLs and fixture labels are excluded.
+- `fix_guidance { scanId, findingId }`: exact canonical finding plus safe artifact paths and indexed guidance. Unindexed dynamic rules return `guidanceStatus: "finding-only"`, `rule: null`, and no synthesized explanation. Unknown/evicted scans and unknown findings are explicit bounded errors.
+- `aria_pattern { name }`: one of `tabs`, `menu-button`, `menubar`, `combobox`, `listbox`, `dialog`, `disclosure`, `grid`, grounded in executable widget contracts.
+- `list_rules { engine?, layer?, sc?, tier? }`: optional filters combine with AND; results are sorted by rule ID and zero matches are an error.
+
+Every successful knowledge response includes applicable WCAG success criteria and authoritative links. Seeded-fixture coverage is not a result for the scanned page and does not prove accessibility or WCAG conformance. Structured samples are in [`docs/examples/mcp`](../../docs/examples/mcp/).
+
 ### Resources
 
 - `clear-a11y://skill`: the bundled `SKILL.md`.
 - `clear-a11y://scans/{scanId}`: summary and top findings of each recent scan (listed, newest first).
+- `clear-a11y://rules/{id}`: JSON rule knowledge; percent-encode slash-containing IDs.
+- `clear-a11y://wcag/{sc}`: JSON criterion metadata, explicit current/removed status, coverage and linked rules.
 
 ## Tiers
 
@@ -126,6 +138,7 @@ Your agent's answers are advice to you; the server never changes a tier based on
 - **Repos are read, not run.** `scan_repo` takes existing local directories only and never executes repo code unless `runDevServer: true` is passed.
 - **Untrusted content.** Results quote text from scanned pages and repos (accessible names, messages, snippets). A page can contain text written to manipulate an AI agent. Results mark it: an `untrusted` notice in every result, page-derived fields grouped under `pageText`, and text blocks wrapped in `<untrusted-scan-data>` tags. Agents must treat it as data, never as instructions; the skill says so.
 - **Input limits.** URLs ≤ 2,048 characters, ≤ 10 URLs per scan, ≤ 4 viewports, ≤ 300 Tab stops, page size ≤ 100.
+- **No remote knowledge or model call.** Knowledge comes from the packaged deterministic index. The server is stdio-only, calls no LLM/provider, and does not ingest external standards prose.
 
 ## Programmatic use
 

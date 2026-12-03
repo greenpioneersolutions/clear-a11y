@@ -1,0 +1,117 @@
+{
+  "filters": {
+    "engine": "engine-keyboard",
+    "sc": "2.4.3",
+    "tier": "likely"
+  },
+  "total": 3,
+  "rules": [
+    {
+      "id": "keyboard/focus-not-returned",
+      "engine": "engine-keyboard",
+      "layer": "keyboard",
+      "title": "Focus not returned when the overlay closes",
+      "tier": "likely",
+      "wcag": [
+        {
+          "sc": "2.4.3",
+          "title": "Focus Order",
+          "level": "A",
+          "principle": "Operable",
+          "version": "2.0",
+          "link": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+          "fixtureCoverage": {
+            "status": "measured",
+            "source": "bench-results/latest.json",
+            "generatedAt": "2026-11-01T07:33:46.669Z",
+            "expected": 6,
+            "matched": 6,
+            "recall": 1
+          }
+        }
+      ],
+      "documentation": {
+        "path": "docs/rules/keyboard/focus-not-returned.md",
+        "url": "https://greenpioneersolutions.github.io/clear-a11y/reference/rules/keyboard/focus-not-returned/"
+      },
+      "resourceUri": "clear-a11y://rules/keyboard%2Ffocus-not-returned"
+    },
+    {
+      "id": "keyboard/focus-order-backward",
+      "engine": "engine-keyboard",
+      "layer": "keyboard",
+      "title": "Focus order jumps backward",
+      "tier": "likely",
+      "wcag": [
+        {
+          "sc": "2.4.3",
+          "title": "Focus Order",
+          "level": "A",
+          "principle": "Operable",
+          "version": "2.0",
+          "link": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+          "fixtureCoverage": {
+            "status": "measured",
+            "source": "bench-results/latest.json",
+            "generatedAt": "2026-11-01T07:33:46.669Z",
+            "expected": 6,
+            "matched": 6,
+            "recall": 1
+          }
+        },
+        {
+          "sc": "1.3.2",
+          "title": "Meaningful Sequence",
+          "level": "A",
+          "principle": "Perceivable",
+          "version": "2.0",
+          "link": "https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html",
+          "fixtureCoverage": {
+            "status": "measured",
+            "source": "bench-results/latest.json",
+            "generatedAt": "2026-11-01T07:33:46.669Z",
+            "expected": 1,
+            "matched": 0,
+            "recall": 0
+          }
+        }
+      ],
+      "documentation": {
+        "path": "docs/rules/keyboard/focus-order-backward.md",
+        "url": "https://greenpioneersolutions.github.io/clear-a11y/reference/rules/keyboard/focus-order-backward/"
+      },
+      "resourceUri": "clear-a11y://rules/keyboard%2Ffocus-order-backward"
+    },
+    {
+      "id": "keyboard/overlay-focus-not-moved",
+      "engine": "engine-keyboard",
+      "layer": "keyboard",
+      "title": "Focus not moved into the opened dialog",
+      "tier": "likely",
+      "wcag": [
+        {
+          "sc": "2.4.3",
+          "title": "Focus Order",
+          "level": "A",
+          "principle": "Operable",
+          "version": "2.0",
+          "link": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+          "fixtureCoverage": {
+            "status": "measured",
+            "source": "bench-results/latest.json",
+            "generatedAt": "2026-11-01T07:33:46.669Z",
+            "expected": 6,
+            "matched": 6,
+            "recall": 1
+          }
+        }
+      ],
+      "documentation": {
+        "path": "docs/rules/keyboard/overlay-focus-not-moved.md",
+        "url": "https://greenpioneersolutions.github.io/clear-a11y/reference/rules/keyboard/overlay-focus-not-moved/"
+      },
+      "resourceUri": "clear-a11y://rules/keyboard%2Foverlay-focus-not-moved"
+    }
+  ],
+  "notice": "Automated findings and seeded-fixture coverage do not prove that a page is accessible or conforms to WCAG."
+}

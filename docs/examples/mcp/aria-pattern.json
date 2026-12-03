@@ -1,0 +1,57 @@
+{
+  "pattern": {
+    "name": "tabs",
+    "title": "Tabs",
+    "summary": "Checks keyboard movement, focus reachability, activation, and selected-panel state.",
+    "interactions": [
+      {
+        "action": "Arrow keys, Home, and End",
+        "expected": "Focus follows the orientation-aware tab sequence."
+      },
+      {
+        "action": "Click each tab",
+        "expected": "The selected tab and visible panel agree."
+      }
+    ],
+    "relatedRuleIds": [
+      "widgets/tabs-keyboard",
+      "widgets/tabs-selected-state"
+    ],
+    "wcag": [
+      {
+        "sc": "2.1.1",
+        "title": "Keyboard",
+        "level": "A",
+        "principle": "Operable",
+        "version": "2.0",
+        "link": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
+        "fixtureCoverage": {
+          "status": "measured",
+          "source": "bench-results/latest.json",
+          "generatedAt": "2026-11-01T07:33:46.669Z",
+          "expected": 10,
+          "matched": 10,
+          "recall": 1
+        }
+      },
+      {
+        "sc": "4.1.2",
+        "title": "Name, Role, Value",
+        "level": "A",
+        "principle": "Robust",
+        "version": "2.0",
+        "link": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+        "fixtureCoverage": {
+          "status": "measured",
+          "source": "bench-results/latest.json",
+          "generatedAt": "2026-11-01T07:33:46.669Z",
+          "expected": 13,
+          "matched": 13,
+          "recall": 1
+        }
+      }
+    ],
+    "apgLink": "https://www.w3.org/WAI/ARIA/apg/patterns/tabs/"
+  },
+  "notice": "Automated findings and seeded-fixture coverage do not prove that a page is accessible or conforms to WCAG."
+}

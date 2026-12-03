@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": ".generator",
+    "tsBuildInfoFile": ".generator/tsconfig.tsbuildinfo",
+    "types": ["node"],
+    "noEmit": false,
+    "emitDeclarationOnly": false,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "customConditions": []
+  },
+  "include": ["scripts/**/*.ts", "src/schema.ts", "src/constants.ts"],
+  "exclude": ["scripts/**/*.test.ts"]
+}

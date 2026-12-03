@@ -31,12 +31,23 @@
           "build",
           "^build"
         ]
+      },
+      "lint": {
+        "dependsOn": [
+          "@clear-a11y/knowledge:generate"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "@clear-a11y/knowledge:generate"
+        ]
       }
     }
   },
   "dependencies": {
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",

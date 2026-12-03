@@ -1,6 +1,13 @@
 import { engineKeys } from '@clear-a11y/runner';
+import {
+  AriaPatternKnowledgeSchema,
+  RuleKnowledgeSchema,
+  WcagReferenceSchema,
+} from '@clear-a11y/knowledge';
+import { FindingSchema } from '@clear-a11y/core';
 import { z } from 'zod';
 import { MAX_PATH_LENGTH, MAX_URL_LENGTH } from './safety.js';
+import { SCAN_ID_PATTERN } from './store.js';
 
 /**
  * Engines a client may pick. The AI judges and persona agents are not offered: this server never
@@ -27,7 +34,12 @@ const viewport = z
     /^(desktop|mobile|reflow|\d{2,5}x\d{2,5})$/,
     'use desktop, mobile, reflow or WIDTHxHEIGHT',
   );
-const scanId = z.string().min(1).max(64).describe('The scanId returned by scan_url or scan_repo.');
+const scanId = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(SCAN_ID_PATTERN, 'a scanId returned by scan_url or scan_repo')
+  .describe('The scanId returned by scan_url or scan_repo.');
 
 // ---------- inputs (raw shapes: the SDK turns them into JSON Schema) ----------
 
@@ -255,5 +267,76 @@ export const getReportOutput = {
   inline: z.boolean(),
   text: z.string().optional(),
   preview: z.string().optional(),
+  untrusted: z.string(),
+};
+
+const notice = z.string();
+const ruleSummarySchema = z.looseObject({
+  id: z.string(),
+  engine: z.string(),
+  layer: z.string(),
+  title: z.string(),
+  tier: TIER,
+  wcag: z.array(WcagReferenceSchema),
+  resourceUri: z.string(),
+});
+export const explainRuleInput = { ruleId: z.string().min(1).max(128) };
+export const explainRuleOutput = { rule: RuleKnowledgeSchema, notice };
+export const lookupWcagInput = { query: z.string().trim().min(1).max(120) };
+export const lookupWcagOutput = {
+  query: z.string(),
+  matches: z
+    .array(
+      z.looseObject({
+        criterion: WcagReferenceSchema,
+        rules: z.array(ruleSummarySchema),
+        resourceUri: z.string(),
+        status: z.enum(['current', 'removed']),
+      }),
+    )
+    .min(1),
+  notice,
+};
+export const ariaPatternInput = {
+  name: z.enum([
+    'tabs',
+    'menu-button',
+    'menubar',
+    'combobox',
+    'listbox',
+    'dialog',
+    'disclosure',
+    'grid',
+  ]),
+};
+export const ariaPatternOutput = { pattern: AriaPatternKnowledgeSchema, notice };
+export const listRulesInput = {
+  engine: z.string().min(1).max(64).optional(),
+  layer: z
+    .enum(['static', 'keyboard', 'states', 'visual', 'at', 'widgets', 'ai', 'persona', 'repo'])
+    .optional(),
+  sc: z
+    .string()
+    .regex(/^\d\.\d{1,2}\.\d{1,2}$/)
+    .optional(),
+  tier: TIER.optional(),
+};
+export const listRulesOutput = {
+  filters: z.record(z.string(), z.string()),
+  total: z.number().int().nonnegative(),
+  rules: z.array(ruleSummarySchema),
+  notice,
+};
+export const fixGuidanceInput = { scanId, findingId: z.string().min(1).max(128) };
+export const fixGuidanceOutput = {
+  scanId: z.string(),
+  finding: FindingSchema,
+  artifactPaths: z.object({ screenshot: z.string().optional() }),
+  artifactWarnings: z.array(z.string()),
+  guidanceStatus: z.enum(['indexed', 'finding-only']),
+  rule: RuleKnowledgeSchema.nullable(),
+  guidance: RuleKnowledgeSchema.shape.fix.nullable(),
+  wcag: z.array(WcagReferenceSchema),
+  notice,
   untrusted: z.string(),
 };

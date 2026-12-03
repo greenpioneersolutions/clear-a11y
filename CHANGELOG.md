@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add public `@clear-a11y/knowledge` schema-v1 query and JSON exports, five finding-linked MCP knowledge tools, two JSON resources, and `clear-a11y explain` for exact rules and WCAG criteria.
+
 ## 0.1.0 (2026-11-01)
 
 First tagged version. Not yet published to npm.
