@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WCAG, type RuleMeta } from '@clear-a11y/core';
+import { WIDGET_CONTRACT_KNOWLEDGE } from '@clear-a11y/engine-widgets';
 import { buildKnowledgeIndex, parseRuleDocument, serializeKnowledgeIndex } from './lib/extract.js';
 
 const valid = `---
@@ -63,7 +64,7 @@ describe('rule document extraction', () => {
     };
     const inputs = {
       rules: [rule],
-      docs: new Map([[rule.id, { path: 'docs/rules/keyboard/example.md', source: valid }]]),
+      docs: [{ path: 'docs/rules/keyboard/example.md', source: valid }],
       wcag: { '2.1.1': WCAG['2.1.1']! },
       coverage: { generatedAt: '2026-01-01T00:00:00.000Z', bySc: {} },
       widgets: {} as never,
@@ -77,19 +78,29 @@ describe('rule document extraction', () => {
     expect(() =>
       buildKnowledgeIndex({
         ...inputs,
+        rules: [{ ...rule, wcag: ['9.9.9'] }],
+        widgets: {
+          ...WIDGET_CONTRACT_KNOWLEDGE,
+          tabs: { ...WIDGET_CONTRACT_KNOWLEDGE.tabs, wcag: ['9.8.7'] },
+        },
+        widgetKinds: ['tabs'],
+      }),
+    ).toThrow(
+      /RuleMeta keyboard\/example: unknown WCAG 9\.9\.9[\s\S]*widgets\/tabs: unknown WCAG 9\.8\.7/,
+    );
+    expect(() =>
+      buildKnowledgeIndex({
+        ...inputs,
         rules: [rule],
-        docs: new Map([
-          [
-            rule.id,
-            {
-              path: 'docs/rules/keyboard/example.md',
-              source: valid.replace(
-                '## Examples',
-                'See [missing details](missing.md).\n\n## Examples',
-              ),
-            },
-          ],
-        ]),
+        docs: [
+          {
+            path: 'docs/rules/keyboard/example.md',
+            source: valid.replace(
+              '## Examples',
+              'See [missing details](missing.md).\n\n## Examples',
+            ),
+          },
+        ],
         fileExists: (path) => !path.endsWith('/missing.md'),
       }),
     ).toThrow(/unresolved local link docs\/rules\/keyboard\/missing\.md/);

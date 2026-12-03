@@ -1,6 +1,13 @@
-import { evaluateListbox, type ListboxNavStep } from '../../rules/listbox-keyboard.js';
+import {
+  evaluateListbox,
+  listboxKeyboardRule,
+  type ListboxNavStep,
+} from '../../rules/listbox-keyboard.js';
+import { defineContract } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { Problem, Widget } from '../types.js';
+
+const MOVE = 'ArrowDown';
 
 interface ListboxRead {
   options: number;
@@ -63,9 +70,9 @@ export async function runListbox(drv: Driver, widget: Widget): Promise<Problem[]
     const start = await drv.evaluate(readListbox, widget.selector);
     nav.push({ key: 'start', ...start!.step });
     for (let i = 0; i < 2; i++) {
-      await drv.press('ArrowDown');
+      await drv.press(MOVE);
       const r = await drv.evaluate(readListbox, widget.selector);
-      if (r) nav.push({ key: 'ArrowDown', ...r.step });
+      if (r) nav.push({ key: MOVE, ...r.step });
     }
   }
   return evaluateListbox({
@@ -76,3 +83,17 @@ export async function runListbox(drv: Driver, widget: Widget): Promise<Problem[]
     nav,
   });
 }
+
+export const listboxContract = defineContract(runListbox, [listboxKeyboardRule], {
+  name: 'listbox',
+  title: 'Listbox',
+  summary:
+    'Checks the focus target, Down Arrow movement, tabbability, and active or selected option exposure.',
+  interactions: [
+    {
+      action: ['focus', MOVE].join(', '),
+      expected: 'The active option changes and remains exposed.',
+    },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/listbox/',
+});

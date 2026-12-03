@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NON_CONFORMANCE_NOTICE } from './constants.js';
-import type { KnowledgeIndex } from './schema.js';
+import type { KnowledgeIndex, RuleKnowledge } from './schema.js';
 import { createKnowledgeQueries, KnowledgeError } from './query.js';
 
 const coverage = {
@@ -149,3 +149,23 @@ describe('knowledge queries', () => {
     ).toThrow(/duplicate rules key/);
   });
 });
+// Compiled by the knowledge typecheck. The function is deliberately never invoked.
+export function assertReadonlyTypes(
+  index: KnowledgeIndex,
+  rule: RuleKnowledge,
+  api: ReturnType<typeof createKnowledgeQueries>,
+) {
+  // @ts-expect-error exported index arrays are readonly
+  index.rules.push(rule);
+  // @ts-expect-error nested rule arrays are readonly
+  rule.wcag.pop();
+  const block = rule.fix.code[0];
+  if (block) {
+    // @ts-expect-error nested result objects are readonly
+    block.value = 'replacement';
+  }
+  // @ts-expect-error query results expose readonly nested arrays
+  api.explainRule(rule.id).rule.fix.code.pop();
+  // @ts-expect-error WCAG lookup results expose readonly arrays at every level
+  api.lookupWcag('2.4.3').matches[0]?.rules.pop();
+}

@@ -1,11 +1,18 @@
 import {
   evaluateCombobox,
+  comboboxKeyboardRule,
   type ComboboxObservation,
   type ComboNavStep,
   type ComboOpenMethod,
 } from '../../rules/combobox-keyboard.js';
+import { defineContract } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { Problem, Widget } from '../types.js';
+
+const OPEN_METHODS: readonly ComboOpenMethod[] = ['ArrowDown', 'Alt+ArrowDown', 'typing', 'click'];
+const MOVE = 'ArrowDown';
+const COMMIT = 'Enter';
+const DISMISS = 'Escape';
 
 interface ComboRead {
   /** Element that takes focus and keys: the combobox, or the input inside an ARIA 1.1 wrapper. */
@@ -100,9 +107,8 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     if (method === 'typing') await drv.type(typed);
     else await drv.press(method);
   };
-  const methods: ComboOpenMethod[] = ['ArrowDown', 'Alt+ArrowDown', 'typing', 'click'];
   const opens = {} as Record<ComboOpenMethod, boolean>;
-  for (const m of methods) {
+  for (const m of OPEN_METHODS) {
     if (m === 'typing' && !initial.editable) {
       opens[m] = false;
       continue;
@@ -121,7 +127,7 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     enter: null,
     escape: null,
   };
-  const kb = methods.find((m) => m !== 'click' && opens[m]);
+  const kb = OPEN_METHODS.find((m) => m !== 'click' && opens[m]);
   if (kb) {
     await doOpen(kb);
     const open = await read();
@@ -129,20 +135,35 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     obs.options = open.options;
     obs.nav = [navStep('open', open)];
     for (let i = 0; i < 2; i++) {
-      await drv.press('ArrowDown');
-      obs.nav.push(navStep('ArrowDown', await read()));
+      await drv.press(MOVE);
+      obs.nav.push(navStep(MOVE, await read()));
     }
     const before = (await read()).value;
     try {
-      await drv.press('Enter');
+      await drv.press(COMMIT);
       const after = await read();
       obs.enter = { popupVisible: after.popupVisible, valueChanged: after.value !== before };
     } catch {
       obs.enter = null; // Enter submitted a form: we cannot judge it
     }
     await doOpen(kb);
-    await drv.press('Escape');
+    await drv.press(DISMISS);
     obs.escape = { popupVisible: (await read()).popupVisible };
   }
   return evaluateCombobox(obs);
 }
+
+export const comboboxContract = defineContract(runCombobox, [comboboxKeyboardRule], {
+  name: 'combobox',
+  title: 'Combobox',
+  summary:
+    'Checks popup opening, option movement, selection, dismissal, focus, and expanded state.',
+  interactions: [
+    { action: OPEN_METHODS.join(', '), expected: 'The popup opens and exposes its state.' },
+    {
+      action: [MOVE, COMMIT, DISMISS].join(', '),
+      expected: 'The active option moves, selection works, and the popup closes.',
+    },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/combobox/',
+});

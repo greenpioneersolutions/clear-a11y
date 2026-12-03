@@ -1,6 +1,24 @@
-import { readFileSync } from 'node:fs';
+import { vi } from 'vitest';
+import * as browser from '@clear-a11y/browser';
+import * as runner from '@clear-a11y/runner';
 import { renderExplanation } from './explain.js';
 import { run } from '../program.js';
+
+function forbidden() {
+  throw new Error('explain invoked a scan or browser dependency');
+}
+vi.mock('@clear-a11y/browser', async (original) => ({
+  ...(await original<typeof browser>()),
+  launchBrowser: vi.fn(forbidden),
+  startStaticServer: vi.fn(forbidden),
+}));
+vi.mock('@clear-a11y/runner', async (original) => ({
+  ...(await original<typeof runner>()),
+  scan: vi.fn(forbidden),
+  scanRepo: vi.fn(forbidden),
+  runFixtureBenchmark: vi.fn(forbidden),
+  allRules: vi.fn(forbidden),
+}));
 
 const io = () => {
   const out: string[] = [];
@@ -39,8 +57,22 @@ describe('explain command', () => {
     expect(long.err.join('').length).toBeLessThan(300);
   });
 
-  it('has no runner, browser, scan, or reporter dependency', () => {
-    const source = readFileSync(new URL('./explain.ts', import.meta.url), 'utf8');
-    expect(source).not.toMatch(/@clear-a11y\/(runner|browser|reporter)|\bscan\s*\(/);
-  });
+  it.each(['keyboard/focus-order-backward', '2.4.3'])(
+    'runs explain %s without scan, runner, or browser calls',
+    async (target) => {
+      const h = io();
+      expect(await run(['explain', target], h.io)).toBe(0);
+      expect(h.out.join('')).toContain('2.4.3 Focus Order');
+      expect(h.err).toEqual([]);
+      for (const spy of [
+        browser.launchBrowser,
+        browser.startStaticServer,
+        runner.scan,
+        runner.scanRepo,
+        runner.runFixtureBenchmark,
+        runner.allRules,
+      ])
+        expect(spy).not.toHaveBeenCalled();
+    },
+  );
 });

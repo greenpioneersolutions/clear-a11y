@@ -5,11 +5,11 @@
     "summary": "Checks keyboard movement, focus reachability, activation, and selected-panel state.",
     "interactions": [
       {
-        "action": "Arrow keys, Home, and End",
+        "action": "ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Home, End",
         "expected": "Focus follows the orientation-aware tab sequence."
       },
       {
-        "action": "Click each tab",
+        "action": "click",
         "expected": "The selected tab and visible panel agree."
       }
     ],

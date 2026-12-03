@@ -4,7 +4,6 @@ Thumbs.db
 
 # Dependencies
 node_modules/
-.pnpm-store/
 packages/knowledge/index.json
 packages/knowledge/.index.json.*.tmp
 packages/knowledge/index.json.*.tmp

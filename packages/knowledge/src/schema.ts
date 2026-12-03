@@ -92,20 +92,24 @@ export const KnowledgeIndexSchema = z
       'ariaPatterns',
     );
   });
-export type FixtureCoverage = z.infer<typeof FixtureCoverageSchema>;
-export type CodeBlock = z.infer<typeof CodeBlockSchema>;
-export type WcagReference = z.infer<typeof WcagReferenceSchema>;
-export type RuleKnowledge = z.infer<typeof RuleKnowledgeSchema>;
-export type AriaPatternKnowledge = z.infer<typeof AriaPatternKnowledgeSchema>;
+export type DeepReadonly<T> = T extends object
+  ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+  : T;
+
+export type FixtureCoverage = DeepReadonly<z.infer<typeof FixtureCoverageSchema>>;
+export type CodeBlock = DeepReadonly<z.infer<typeof CodeBlockSchema>>;
+export type WcagReference = DeepReadonly<z.infer<typeof WcagReferenceSchema>>;
+export type RuleKnowledge = DeepReadonly<z.infer<typeof RuleKnowledgeSchema>>;
+export type AriaPatternKnowledge = DeepReadonly<z.infer<typeof AriaPatternKnowledgeSchema>>;
 export type AriaPatternName = AriaPatternKnowledge['name'];
-export type KnowledgeIndex = z.infer<typeof KnowledgeIndexSchema>;
-export type RuleFilters = {
+export type KnowledgeIndex = DeepReadonly<z.infer<typeof KnowledgeIndexSchema>>;
+export type RuleFilters = Readonly<{
   engine?: string;
   layer?: string;
   sc?: string;
   tier?: RuleKnowledge['tier'];
-};
+}>;
 export type RuleSummary = Pick<
   RuleKnowledge,
   'id' | 'engine' | 'title' | 'tier' | 'wcag' | 'documentation' | 'resourceUri'
-> & { layer: string };
+> & { readonly layer: string };

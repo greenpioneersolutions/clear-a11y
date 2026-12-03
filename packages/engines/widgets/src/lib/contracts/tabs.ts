@@ -1,5 +1,10 @@
-import { evaluateTabsKeyboard } from '../../rules/tabs-keyboard.js';
-import { evaluateTabsSelectedState, type TabPanelState } from '../../rules/tabs-selected-state.js';
+import { evaluateTabsKeyboard, tabsKeyboardRule } from '../../rules/tabs-keyboard.js';
+import {
+  evaluateTabsSelectedState,
+  tabsSelectedStateRule,
+  type TabPanelState,
+} from '../../rules/tabs-selected-state.js';
+import { defineContract, HORIZONTAL, VERTICAL } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { Problem, Step, Widget } from '../types.js';
 
@@ -47,6 +52,7 @@ const strip = ({ tab, panel, selected, panelVisible }: TabInfo): TabPanelState =
 
 /** Max tabs clicked for the selected-state check. */
 const MAX_ACTIVATIONS = 3;
+const BOUNDARIES = ['Home', 'End'] as const;
 
 /** APG tabs: arrow-key walk (widgets/tabs-keyboard) and activation state (widgets/tabs-selected-state). */
 export async function runTabs(drv: Driver, widget: Widget): Promise<Problem[]> {
@@ -60,12 +66,11 @@ export async function runTabs(drv: Driver, widget: Widget): Promise<Problem[]> {
   if (start) {
     await drv.focus(start.tab);
     steps.push({ key: 'start', focused: await drv.focused(true) });
-    const [next, prev] = info.vertical ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+    const [next, prev] = info.vertical ? VERTICAL : HORIZONTAL;
     for (const key of [
       ...Array<string>(info.tabs.length).fill(next!),
       ...Array<string>(info.tabs.length).fill(prev!),
-      'Home',
-      'End',
+      ...BOUNDARIES,
     ]) {
       steps.push({ key, focused: await drv.press(key) });
     }
@@ -92,3 +97,17 @@ export async function runTabs(drv: Driver, widget: Widget): Promise<Problem[]> {
   );
   return problems;
 }
+
+export const tabsContract = defineContract(runTabs, [tabsKeyboardRule, tabsSelectedStateRule], {
+  name: 'tabs',
+  title: 'Tabs',
+  summary: 'Checks keyboard movement, focus reachability, activation, and selected-panel state.',
+  interactions: [
+    {
+      action: [...HORIZONTAL, ...VERTICAL, ...BOUNDARIES].join(', '),
+      expected: 'Focus follows the orientation-aware tab sequence.',
+    },
+    { action: 'click', expected: 'The selected tab and visible panel agree.' },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/tabs/',
+});

@@ -1,4 +1,5 @@
-import { evaluateGrid, type GridCell } from '../../rules/grid-keyboard.js';
+import { evaluateGrid, gridKeyboardRule, type GridCell } from '../../rules/grid-keyboard.js';
+import { defineContract } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { Problem, Step, Widget } from '../types.js';
 
@@ -62,3 +63,13 @@ export async function runGrid(drv: Driver, widget: Widget): Promise<Problem[]> {
   }
   return evaluateGrid({ grid: widget.selector, cells: info.cells, steps });
 }
+
+export const gridContract = defineContract(runGrid, [gridKeyboardRule], {
+  name: 'grid',
+  title: 'Grid',
+  summary: 'Checks starting focus and the executable arrow-key route through grid cells.',
+  interactions: [
+    { action: [...new Set(KEYS)].join(', '), expected: 'Focus follows the tested cell sequence.' },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/grid/',
+});

@@ -1,6 +1,13 @@
-import { evaluateDisclosure, type DisclosureState } from '../../rules/disclosure-keyboard.js';
+import {
+  evaluateDisclosure,
+  disclosureKeyboardRule,
+  type DisclosureState,
+} from '../../rules/disclosure-keyboard.js';
+import { defineContract } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { Problem, Widget } from '../types.js';
+
+const ACTIONS = ['Enter', 'Space', 'click'] as const;
 
 /** Runs in the page. */
 function readDisclosure(arg: {
@@ -26,7 +33,7 @@ export async function runDisclosure(drv: Driver, widget: Widget): Promise<Proble
   const initial = await drv.evaluate(readDisclosure, arg);
   if (!initial) return [];
   const after = {} as Record<'Enter' | 'Space' | 'click', DisclosureState>;
-  for (const action of ['Enter', 'Space', 'click'] as const) {
+  for (const action of ACTIONS) {
     await drv.fresh();
     if (action === 'click') await drv.click(widget.selector);
     else {
@@ -46,3 +53,13 @@ export async function runDisclosure(drv: Driver, widget: Widget): Promise<Proble
     after,
   });
 }
+
+export const disclosureContract = defineContract(runDisclosure, [disclosureKeyboardRule], {
+  name: 'disclosure',
+  title: 'Disclosure',
+  summary: 'Checks keyboard and pointer activation against expanded state and region visibility.',
+  interactions: [
+    { action: ACTIONS.join(', '), expected: 'aria-expanded and region visibility agree.' },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/',
+});

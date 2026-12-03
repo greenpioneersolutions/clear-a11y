@@ -2,6 +2,7 @@ import { ARIA_PATTERN_NAMES, MAX_LOOKUP_RESULTS, NON_CONFORMANCE_NOTICE } from '
 import {
   KnowledgeIndexSchema,
   type AriaPatternName,
+  type DeepReadonly,
   type KnowledgeIndex,
   type RuleFilters,
   type RuleKnowledge,
@@ -28,12 +29,12 @@ const layerOf = (engine: string) =>
         : engine.startsWith('repo-')
           ? 'repo'
           : engine;
-const freeze = <T>(value: T): Readonly<T> => {
+const freeze = <T>(value: T): DeepReadonly<T> => {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value);
     for (const child of Object.values(value as Record<string, unknown>)) freeze(child);
   }
-  return value;
+  return value as DeepReadonly<T>;
 };
 const bounded = (value: string, max: number) =>
   value.length <= max ? value : `${value.slice(0, max - 1)}…`;

@@ -1,9 +1,15 @@
-import { evaluateDialog, type DialogObservation } from '../../rules/dialog-initial-focus.js';
+import {
+  evaluateDialog,
+  dialogInitialFocusRule,
+  type DialogObservation,
+} from '../../rules/dialog-initial-focus.js';
+import { defineContract } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { Problem, Widget } from '../types.js';
 
 /** Dialogs often move focus in a timeout or after a transition: wait this long before judging. */
 const OPEN_WAIT_MS = 200;
+const OPEN = 'Enter';
 
 interface DialogRead {
   open: boolean;
@@ -56,7 +62,7 @@ export async function runDialog(drv: Driver, widget: Widget): Promise<Problem[]>
   const [initial] = await drv.evaluate(readDialogs, [widget.selector]);
   if (!initial || initial.open) return [];
   await drv.focus(widget.trigger);
-  await drv.press('Enter');
+  await drv.press(OPEN);
   await drv.page.waitForTimeout(OPEN_WAIT_MS);
   let [r] = await drv.evaluate(readDialogs, [widget.selector]);
   if (!r?.open) {
@@ -87,7 +93,7 @@ export async function probeOrphanDialogs(
     try {
       await drv.fresh();
       await drv.focus(button);
-      await drv.press('Enter');
+      await drv.press(OPEN);
       await drv.page.waitForTimeout(OPEN_WAIT_MS);
       const list = [...pending];
       const reads = await drv.evaluate(readDialogs, list);
@@ -102,3 +108,13 @@ export async function probeOrphanDialogs(
   }
   return problems;
 }
+
+export const dialogContract = defineContract(runDialog, [dialogInitialFocusRule], {
+  name: 'dialog',
+  title: 'Dialog',
+  summary: 'Checks opening, initial focus containment, and the dialog accessible name.',
+  interactions: [
+    { action: [OPEN, 'click'].join(', '), expected: 'The dialog opens and focus moves inside it.' },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/',
+});

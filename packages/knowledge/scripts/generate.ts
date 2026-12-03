@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,33 +7,32 @@ import { WCAG } from '@clear-a11y/core';
 import { WIDGET_CONTRACT_KNOWLEDGE, WIDGET_KINDS } from '@clear-a11y/engine-widgets';
 import { allRules } from '@clear-a11y/runner';
 import { KnowledgeIndexSchema } from '../src/schema.js';
-import { buildKnowledgeIndex, parseRuleDocument, serializeKnowledgeIndex } from './lib/extract.js';
+import { buildKnowledgeIndex, serializeKnowledgeIndex } from './lib/extract.js';
 
-const projectRoot = resolve(process.cwd());
-const workspaceRoot = resolve(projectRoot, '../..');
-const output = resolve(projectRoot, 'index.json');
-const walk = async (dir: string): Promise<string[]> =>
-  (await readdir(dir, { withFileTypes: true }))
-    .flatMap((entry) => (entry.isDirectory() ? [] : [resolve(dir, entry.name)]))
-    .concat(
-      ...(await Promise.all(
-        (await readdir(dir, { withFileTypes: true }))
-          .filter((e) => e.isDirectory())
-          .map((e) => walk(resolve(dir, e.name))),
-      )),
-    );
+async function walk(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  return (
+    await Promise.all(
+      entries.map((entry) => {
+        const path = resolve(dir, entry.name);
+        return entry.isDirectory() ? walk(path) : [path];
+      }),
+    )
+  ).flat();
+}
 
-export async function generateKnowledgeIndex() {
-  const docs = new Map<string, { path: string; source: string }>();
+export async function generateKnowledgeIndex(projectRoot = process.cwd()) {
+  const workspaceRoot = resolve(projectRoot, '../..');
+  const output = resolve(projectRoot, 'index.json');
+  const rules = allRules();
+  const rulePaths = new Set(rules.map(({ id }) => `docs/rules/${id}.md`));
+  const docs: { path: string; source: string }[] = [];
   for (const file of (await walk(resolve(workspaceRoot, 'docs/rules')))
     .filter((f) => f.endsWith('.md'))
     .sort()) {
     const path = file.slice(workspaceRoot.length + 1).replaceAll('\\', '/');
     const source = await readFile(file, 'utf8');
-    if (!/^tier:/m.test(source)) continue;
-    const id = parseRuleDocument(path, source).id;
-    if (docs.has(id)) throw new Error(`duplicate rule document for ${id}`);
-    docs.set(id, { path, source });
+    if (rulePaths.has(path) || /^tier:/m.test(source)) docs.push({ path, source });
   }
   const coverage = JSON.parse(
     await readFile(resolve(workspaceRoot, 'bench-results/latest.json'), 'utf8'),
@@ -45,13 +44,13 @@ export async function generateKnowledgeIndex() {
   const repositoryFileExists = (path: string, requiredRoot = workspaceRoot) => {
     try {
       const candidate = realpathSync(resolve(workspaceRoot, path));
-      return candidate.startsWith(`${requiredRoot}${sep}`);
+      return candidate.startsWith(`${requiredRoot}${sep}`) && statSync(candidate).isFile();
     } catch {
       return false;
     }
   };
   const index = buildKnowledgeIndex({
-    rules: allRules(),
+    rules,
     docs,
     wcag: WCAG,
     coverage,

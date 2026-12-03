@@ -2,13 +2,18 @@ import {
   evaluateMenuButton,
   evaluateMenubar,
   MENU_KEYS,
+  menuKeyboardRule,
   type MenuButtonObservation,
   type MenuKey,
   type MenuOpenResult,
 } from '../../rules/menu-keyboard.js';
+import { defineContract, HORIZONTAL, VERTICAL } from '../define-contract.js';
 import type { Driver } from '../driver.js';
 import type { RovingItem } from '../roving.js';
 import type { Problem, Step, Widget } from '../types.js';
+
+const ITEM_NEXT = 'ArrowDown';
+const DISMISS = 'Escape';
 
 interface MenuRead extends MenuOpenResult {
   items: RovingItem[];
@@ -104,10 +109,10 @@ export async function runMenuButton(drv: Driver, widget: Widget): Promise<Proble
     await drv.press(openKey);
     const steps: Step[] = [{ key: 'start', focused: await drv.focused(true) }];
     for (let i = 0; i <= items.length; i++) {
-      steps.push({ key: 'ArrowDown', focused: await drv.press('ArrowDown') });
+      steps.push({ key: ITEM_NEXT, focused: await drv.press(ITEM_NEXT) });
     }
     obs.steps = steps;
-    await drv.press('Escape');
+    await drv.press(DISMISS);
     const after = await drv.evaluate(readMenu, arg);
     obs.escape = { closed: !after.open, focusOnButton: after.focusOnButton };
   }
@@ -144,7 +149,7 @@ export async function runMenubar(drv: Driver, widget: Widget): Promise<Problem[]
   if (start) {
     await drv.focus(start.selector);
     steps.push({ key: 'start', focused: await drv.focused(true) });
-    const [next, prev] = info.vertical ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+    const [next, prev] = info.vertical ? VERTICAL : HORIZONTAL;
     for (const key of [
       ...Array<string>(info.items.length).fill(next!),
       ...Array<string>(info.items.length).fill(prev!),
@@ -154,3 +159,33 @@ export async function runMenubar(drv: Driver, widget: Widget): Promise<Problem[]
   }
   return evaluateMenubar({ menubar: widget.selector, items: info.items, steps });
 }
+
+export const menuButtonContract = defineContract(runMenuButton, [menuKeyboardRule], {
+  name: 'menu-button',
+  title: 'Menu button',
+  summary: 'Checks opening, item navigation, expanded state, Escape closing, and focus return.',
+  interactions: [
+    {
+      action: [...MENU_KEYS, 'click'].join(', '),
+      expected: 'The menu opens and aria-expanded reflects it.',
+    },
+    {
+      action: [ITEM_NEXT, DISMISS].join(', '),
+      expected: 'Items receive focus, the menu closes, and focus returns to the button.',
+    },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/',
+});
+
+export const menubarContract = defineContract(runMenubar, [menuKeyboardRule], {
+  name: 'menubar',
+  title: 'Menubar',
+  summary: 'Checks initial focus and orientation-aware movement among enabled menu items.',
+  interactions: [
+    {
+      action: [...HORIZONTAL, ...VERTICAL].join(', '),
+      expected: 'Focus reaches menu items in the executable sequence.',
+    },
+  ],
+  apgLink: 'https://www.w3.org/WAI/ARIA/apg/patterns/menubar/',
+});

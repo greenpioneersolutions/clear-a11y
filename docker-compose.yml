@@ -7,23 +7,17 @@ services:
     command:
       - /bin/sh
       - -lc
-      - pnpm install --frozen-lockfile && exec pnpm exec vite --host 0.0.0.0 --port 4173 fixtures/site
+      - pnpm install --frozen-lockfile && exec sleep infinity
     init: true
     environment:
       NX_DAEMON: "false"
       NX_NO_CLOUD: "true"
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-    ports:
-      - "127.0.0.1:${WORKSPACE_PORT:-4173}:4173"
     volumes:
       - .:/workspace
       - workspace_node_modules:/workspace/node_modules
     healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:4173/').then((response) => process.exit(response.ok ? 0 : 1), () => process.exit(1))"
+      test: ["CMD-SHELL", "test -x /workspace/node_modules/.bin/nx"]
       interval: 5s
       timeout: 3s
       retries: 60

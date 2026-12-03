@@ -2,13 +2,8 @@ import { captureElement, type Engine, type PageContext } from '@clear-a11y/brows
 import type { Finding } from '@clear-a11y/core';
 import { rules } from '../rules/index.js';
 import { parseWidgetsConfig, type WidgetsConfig } from './config.js';
-import { runCombobox } from './contracts/combobox.js';
-import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
-import { runDisclosure } from './contracts/disclosure.js';
-import { runGrid } from './contracts/grid.js';
-import { runListbox } from './contracts/listbox.js';
-import { runMenuButton, runMenubar } from './contracts/menu.js';
-import { runTabs } from './contracts/tabs.js';
+import { CONTRACTS } from './contract-knowledge.js';
+import { probeOrphanDialogs } from './contracts/dialog.js';
 import { detectWidgets, type Detection } from './detect.js';
 import { Driver } from './driver.js';
 import { ENGINE_NAME } from './engine-name.js';
@@ -16,17 +11,6 @@ import { problemsToFindings } from './findings.js';
 import type { Problem, Widget, WidgetKind } from './types.js';
 
 export { ENGINE_NAME };
-
-const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Problem[]>> = {
-  tabs: runTabs,
-  'menu-button': runMenuButton,
-  menubar: runMenubar,
-  combobox: runCombobox,
-  listbox: runListbox,
-  dialog: runDialog,
-  disclosure: runDisclosure,
-  grid: runGrid,
-};
 
 /** Screenshot crops per page are capped to keep scans fast. */
 const MAX_SCREENSHOTS = 5;
@@ -75,7 +59,7 @@ export function createWidgetsEngine(): Engine {
           break;
         }
         try {
-          problems.push(...(await CONTRACTS[widget.kind](drv, widget)));
+          problems.push(...(await CONTRACTS[widget.kind].run(drv, widget)));
         } catch (err) {
           ctx.log.debug('engine-widgets: widget script failed', {
             kind: widget.kind,

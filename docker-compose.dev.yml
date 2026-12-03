@@ -3,8 +3,6 @@
 # Docker daemon and cannot safely resolve a relative path from this container.
 services:
   workspace:
-    ports: !override
-      - "127.0.0.1:${WORKSPACE_PORT:?allocated by team stack up}:4173"
     volumes: !override
       - "${WORKTREE_HOST_PATH:?set by team stack up}:/workspace"
       - workspace_node_modules:/workspace/node_modules

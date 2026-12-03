@@ -137,7 +137,7 @@ const docUrl = (id: string) =>
 
 export interface IndexInputs {
   rules: readonly RuleMeta[];
-  docs: ReadonlyMap<string, { path: string; source: string }>;
+  docs: readonly { path: string; source: string }[];
   wcag: Readonly<Record<string, SuccessCriterion>>;
   coverage: {
     generatedAt: string;
@@ -155,6 +155,32 @@ export function buildKnowledgeIndex(input: IndexInputs): KnowledgeIndex {
   for (const rule of input.rules) {
     if (ids.has(rule.id)) errors.push(`duplicate rule id ${rule.id}`);
     ids.add(rule.id);
+  }
+  const docs = new Map<string, { path: string; doc: ParsedRuleDocument }[]>();
+  for (const { path, source } of input.docs) {
+    try {
+      const doc = parseRuleDocument(path, source);
+      const pathId = path.slice('docs/rules/'.length, -'.md'.length);
+      const id = ids.has(pathId) ? pathId : doc.id;
+      const matches = docs.get(id) ?? [];
+      matches.push({ path, doc });
+      docs.set(id, matches);
+      for (const sc of doc.wcag)
+        if (!Object.hasOwn(input.wcag, sc)) errors.push(`${path}: unknown document WCAG ${sc}`);
+      if (!ids.has(id)) errors.push(`${path}: no registered RuleMeta for ${id}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      errors.push(message.startsWith(`${path}:`) ? message : `${path}: ${message}`);
+    }
+  }
+  for (const [id, matches] of docs) {
+    if (matches.length > 1)
+      errors.push(
+        `duplicate rule document for ${id}: ${matches
+          .map(({ path }) => path)
+          .sort(codePoint)
+          .join(', ')}`,
+      );
   }
   for (const sc of Object.keys(input.coverage.bySc))
     if (!input.wcag[sc]) errors.push(`bench-results/latest.json: unknown WCAG ${sc}`);
@@ -188,42 +214,40 @@ export function buildKnowledgeIndex(input: IndexInputs): KnowledgeIndex {
   const wcagMap = new Map(wcag.map((c) => [c.sc, c]));
   const rules: RuleKnowledge[] = [];
   for (const rule of [...input.rules].sort((a, b) => codePoint(a.id, b.id))) {
-    const source = input.docs.get(rule.id);
-    if (!source) {
+    const refs = rule.wcag
+      .map((sc) => {
+        const ref = wcagMap.get(sc);
+        if (!ref) errors.push(`RuleMeta ${rule.id}: unknown WCAG ${sc}`);
+        return ref;
+      })
+      .filter((v): v is WcagReference => Boolean(v));
+    const matches = docs.get(rule.id);
+    if (!matches) {
       errors.push(`docs/rules/${rule.id}.md: missing rule document`);
       continue;
     }
-    try {
-      const doc = parseRuleDocument(source.path, source.source);
+    for (const { path: docPath, doc } of matches) {
       for (const field of ['id', 'engine', 'title', 'tier'] as const)
-        if (doc[field] !== rule[field])
-          errors.push(`${source.path}: ${field} differs from RuleMeta`);
+        if (doc[field] !== rule[field]) errors.push(`${docPath}: ${field} differs from RuleMeta`);
       if (doc.wcag.join(',') !== rule.wcag.join(','))
-        errors.push(`${source.path}: wcag differs from RuleMeta`);
+        errors.push(`${docPath}: wcag differs from RuleMeta`);
       for (const target of doc.localTargets) {
         const clean = target.split('#')[0]!;
-        const path = posix.normalize(posix.join(posix.dirname(source.path), clean));
+        const path = posix.normalize(posix.join(posix.dirname(docPath), clean));
         if (/^\/|\\|\0/.test(clean) || path.startsWith('../') || !input.fileExists(path))
-          errors.push(`${source.path}: unresolved local link ${path}`);
+          errors.push(`${docPath}: unresolved local link ${path}`);
       }
-      const refs = rule.wcag
-        .map((sc) => {
-          const ref = wcagMap.get(sc);
-          if (!ref) errors.push(`${source.path}: unknown WCAG ${sc}`);
-          return ref;
-        })
-        .filter((v): v is WcagReference => Boolean(v));
       const fixtures = (targets: string[], category: string) =>
         targets
           .map((target) => {
             const clean = target.split('#')[0]!;
             if (/^[a-z]+:|^\/|\\|\0/i.test(clean)) {
-              errors.push(`${source.path}: unsafe ${category} fixture ${target}`);
+              errors.push(`${docPath}: unsafe ${category} fixture ${target}`);
               return undefined;
             }
-            const path = posix.normalize(posix.join(posix.dirname(source.path), clean));
+            const path = posix.normalize(posix.join(posix.dirname(docPath), clean));
             if (!path.startsWith('fixtures/') || !input.fixtureExists(path)) {
-              errors.push(`${source.path}: missing or outside ${category} fixture ${path}`);
+              errors.push(`${docPath}: missing or outside ${category} fixture ${path}`);
               return undefined;
             }
             return { path, url: repoUrl(path) };
@@ -241,15 +265,11 @@ export function buildKnowledgeIndex(input: IndexInputs): KnowledgeIndex {
           barrier: fixtures(doc.fixtureTargets.barrier, 'barrier'),
           correctPattern: fixtures(doc.fixtureTargets.correctPattern, 'correct-pattern'),
         },
-        documentation: { path: source.path, url: docUrl(rule.id) },
+        documentation: { path: docPath, url: docUrl(rule.id) },
         resourceUri: `clear-a11y://rules/${encodeURIComponent(rule.id)}`,
       });
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
     }
   }
-  for (const [id, doc] of input.docs)
-    if (!ids.has(id)) errors.push(`${doc.path}: no registered RuleMeta for ${id}`);
   const ariaPatterns = input.widgetKinds
     .map((name) => {
       const p = input.widgets[name];
