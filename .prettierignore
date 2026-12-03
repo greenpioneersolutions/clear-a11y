@@ -1,6 +1,8 @@
 dist
 coverage
 node_modules
+# The local workflow runner materializes pnpm's content-addressed store here.
+/.pnpm-store/
 pnpm-lock.yaml
 .nx/cache
 .nx/workspace-data
