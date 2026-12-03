@@ -1,12 +1,6 @@
 dist
 coverage
 node_modules
-# The local workflow runner materializes pnpm's content-addressed store here.
-/.pnpm-store/
-# Preserve the exact devcontainer and Compose prerequisite from 4f2249d.
-/.devcontainer/devcontainer.json
-/docker-compose.dev.yml
-/docker-compose.yml
 pnpm-lock.yaml
 .nx/cache
 .nx/workspace-data

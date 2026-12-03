@@ -115,7 +115,6 @@ caption { text-align: left; font-weight: 700; padding: 0.25rem 0 0.5rem; }
 th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 th { font-weight: 700; }
 thead th { overflow-wrap: normal; }
-@media (max-width: 34rem) { #pages thead th { overflow-wrap: anywhere; } }
 td.num, th.num { text-align: right; white-space: nowrap; }
 .grid-2 { display: grid; gap: 0 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .filters form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
