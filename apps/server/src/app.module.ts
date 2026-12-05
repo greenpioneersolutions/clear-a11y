@@ -1,10 +1,17 @@
-import { Module, type DynamicModule, type Provider } from '@nestjs/common';
+import {
+  Inject,
+  Module,
+  type DynamicModule,
+  type OnModuleDestroy,
+  type Provider,
+} from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { createBullQueue, createScheduleStore, createSqliteQueue } from '@clear-a11y/queue';
 import type { ScanJobPayload, ScanJobResult } from '@clear-a11y/queue';
 import { scan } from '@clear-a11y/runner';
 import type { ServerConfig } from './config.js';
 import { HealthController } from './health.controller.js';
+import { RunsController } from './runs/runs.controller.js';
 import { ScansController } from './scans/scans.controller.js';
 import { ScansService } from './scans/scans.service.js';
 import { ScheduleRunsService } from './schedules/schedule-runs.service.js';
@@ -15,10 +22,12 @@ import { AuthGuard } from './security/auth.guard.js';
 import { ScanRateLimitGuard } from './security/rate-limit.js';
 import { systemLookup } from './security/ssrf.js';
 import { ResultStore } from './storage/result-store.js';
+import { RunStore } from './storage/run-store.js';
 import {
   DNS_LOOKUP,
   JOB_QUEUE,
   RESULT_STORE,
+  RUN_STORE,
   SCAN_FN,
   SCHEDULE_STORE,
   SERVER_CONFIG,
@@ -48,7 +57,13 @@ export function openQueue(config: ServerConfig): Promise<ScanQueue> {
 }
 
 @Module({})
-export class AppModule {
+export class AppModule implements OnModuleDestroy {
+  constructor(@Inject(RUN_STORE) private readonly runs: RunStore) {}
+
+  onModuleDestroy(): void {
+    this.runs.close();
+  }
+
   static forRoot(config: ServerConfig, overrides: AppOverrides = {}): DynamicModule {
     const providers: Provider[] = [
       { provide: SERVER_CONFIG, useValue: config },
@@ -73,6 +88,7 @@ export class AppModule {
             })),
         inject: [DNS_LOOKUP],
       },
+      { provide: RUN_STORE, useFactory: () => RunStore.open(config.analyticsDbPath) },
       { provide: APP_GUARD, useClass: AuthGuard },
       ScanRateLimitGuard,
       ScansService,
@@ -82,7 +98,7 @@ export class AppModule {
     ];
     return {
       module: AppModule,
-      controllers: [HealthController, ScansController, SchedulesController],
+      controllers: [HealthController, ScansController, SchedulesController, RunsController],
       providers,
     };
   }
