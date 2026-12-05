@@ -64,6 +64,7 @@ Scanning must never change what your test is doing. Engines that only read the p
 | `static` (axe-core)                                         | In place, on the test's page               | On                        |
 | `voice` (voice-control labels)                              | In place                                   | On                        |
 | `ai` (AI judges, only with a provider configured)           | In place                                   | Off unless configured     |
+| `pdf` (linked PDFs with veraPDF)                            | In place (downloads through the context)   | Off (`engines.pdf`)       |
 | `keyboard`, `states`, `visual`, `at`, `widgets`, `personas` | On a new tab in the test's browser context | Off (`interactive: true`) |
 
 With `interactive: true`, after the in-place engines finish, Clear A11Y opens a new tab in the same browser context, loads the page's URL there and runs the interactive engines on that tab. The new tab shares the context's cookies and storage, so it is signed in like your test. Your test's own page is never touched.

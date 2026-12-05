@@ -68,7 +68,7 @@ Review content the way a human auditor does, and make retests nearly free.
 Meet teams in the tools and documents they already have.
 
 - [x] **Playwright fixture** (`@clear-a11y/playwright`): an `a11y` fixture, automatic scans after each navigation or at the end of each test, `toHaveNoA11yViolations()`, tests that fail on new violations (tier and baseline configurable), and a reporter that merges every test's findings into JSON, SARIF and HTML. Read-only engines scan the test's page in place, with its login and state; interactive engines are opt-in and run on a new tab in the same context. [ADR 0021](adr/0021-playwright-fixture.md), [guide](playwright.md).
-- [ ] PDF checks with veraPDF: PDFs linked from scanned pages and PDFs in repos.
+- [x] **PDF checks with veraPDF** (`engines.pdf`, opt-in): PDFs linked from scanned pages and PDFs in repos, validated against PDF/UA-1 and mapped to WCAG where the mapping is sound, with a PDF benchmark layer. [ADR 0022](adr/0022-pdf-checks-verapdf.md), [guide](pdf.md). Next: veraPDF's WCAG profile once it is stable and bundled, PDF/UA-2, page numbers for tag-tree findings, and AI review of PDF alt text and reading order.
 - [ ] Cypress adapter: the same fixture, matcher and merged report for Cypress suites.
 
 ### v0.3: Depth

@@ -21,6 +21,7 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid, slider, radio group, tree view)
   - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
   - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
+  - `pdf` (opt-in, needs [veraPDF](https://verapdf.org)): PDFs linked from scanned pages and PDFs in repos, checked against PDF/UA-1 and mapped to WCAG where the mapping is sound
 - **AI second, and only for judgment calls.** Is this alt text meaningful? Do the page's alt texts work together, the way an auditor reads them? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.
 - **Every finding has a trust tier:**
   - `violation`: deterministic and high certainty. Allowed to fail CI.
@@ -95,6 +96,8 @@ clear-a11y scan ./my-app --boot                               # opt-in: start th
 ```
 
 Repo findings point at the file and line. See [docs/repo-scanning.md](docs/repo-scanning.md).
+
+PDFs too: with [veraPDF](https://verapdf.org) installed and `"engines": { "pdf": true }` in your config, PDFs linked from scanned pages and PDFs in the repo are checked against PDF/UA-1, with findings mapped to WCAG where the mapping is sound. Without veraPDF the scan says so in one line and carries on. See [docs/pdf.md](docs/pdf.md).
 
 While you work, `clear-a11y watch . --url http://localhost:3000/` re-scans only the routes your edits affect on your local dev server and prints what is new and what is fixed. It only scans localhost.
 
