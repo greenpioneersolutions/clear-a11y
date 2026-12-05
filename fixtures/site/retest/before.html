@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Retest: wishlist page before the fixes</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+      .btn { display: inline-block; padding: 10px 16px; margin: 6px; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; font: inherit; cursor: pointer; }
+      label { display: block; margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your wishlist</h1>
+      <!-- The audit logged every control below. after.html is the same page after the fixes. -->
+      <p id="status" role="status"></p>
+      <div id="save" class="btn" onclick="say('Saved')">Save order</div>
+      <span id="wishlist" class="btn" onclick="say('Added to wishlist')">Add to wishlist</span>
+      <div id="notify" class="btn" onclick="say('We will email you')">Notify me</div>
+      <div id="share" class="btn" onclick="say('Link copied')">Copy link</div>
+      <div id="print" class="btn" onclick="say('Printing')">Print list</div>
+      <div id="promo" class="btn" onclick="say('Coupon applied')">Apply coupon</div>
+      <p>Get price alerts by email.</p>
+      <input id="email" type="email" autocomplete="email" />
+    </main>
+    <script>
+      function say(text) {
+        document.getElementById('status').textContent = text;
+      }
+    </script>
+  </body>
+</html>

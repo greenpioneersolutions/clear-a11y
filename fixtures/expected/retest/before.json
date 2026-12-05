@@ -1,0 +1,63 @@
+{
+  "page": "retest/before.html",
+  "title": "Retest: wishlist page before the fixes (every control is a barrier)",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "retest/before#1",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#save",
+      "layer": "keyboard",
+      "description": "Save order is a div with a click handler: it cannot be reached or activated with a keyboard.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/before#2",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#wishlist",
+      "layer": "keyboard",
+      "description": "Add to wishlist is a span with a click handler: keyboard users cannot use it.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/before#3",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#notify",
+      "layer": "keyboard",
+      "description": "Notify me is a div with a click handler: keyboard users cannot use it.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/before#4",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#share",
+      "layer": "keyboard",
+      "description": "Copy link is a div with a click handler: keyboard users cannot use it.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/before#5",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#print",
+      "layer": "keyboard",
+      "description": "Print list is a div with a click handler: keyboard users cannot use it.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/before#6",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#promo",
+      "layer": "keyboard",
+      "description": "Apply coupon is a div with a click handler: keyboard users cannot use it.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/before#7",
+      "wcag": ["4.1.2", "1.3.1", "3.3.2"],
+      "selector": "#email",
+      "layer": "static",
+      "description": "The email field has no label; the text above it is not associated.",
+      "ruleId": "static/label"
+    }
+  ]
+}

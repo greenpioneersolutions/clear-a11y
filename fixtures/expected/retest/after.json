@@ -1,0 +1,30 @@
+{
+  "page": "retest/after.html",
+  "title": "Retest: the same page after the fixes (two fixes are incomplete, one is missing)",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "retest/after#1",
+      "wcag": ["2.1.1"],
+      "selector": "#notify",
+      "layer": "keyboard",
+      "description": "Notify me now has tabindex and role=\"button\", but Enter and Space do nothing: keyboard users still cannot activate it."
+    },
+    {
+      "id": "retest/after#2",
+      "wcag": ["4.1.2"],
+      "selector": "#share",
+      "layer": "at",
+      "description": "Copy link is focusable now, but has no role, so screen readers do not announce it as a button.",
+      "ruleId": "at/role-missing"
+    },
+    {
+      "id": "retest/after#3",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#print",
+      "layer": "keyboard",
+      "description": "Print list was not fixed: still a div with a click handler.",
+      "ruleId": "keyboard/click-not-focusable"
+    }
+  ]
+}

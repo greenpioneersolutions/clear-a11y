@@ -321,8 +321,28 @@ export async function scanUrls(
   options: ScanUrlsOptions = {},
 ): Promise<ScanResult> {
   const startedAt = options.startedAt ?? new Date().toISOString();
-  const all: PageScanResult = { findings: [], pages: [], errors: [] };
-  const resolved: ResolvedFinding[] = [];
+  const collected = await collectScan(scanner, urls, options);
+  return toScanResult(collected, { startedAt, targets: options.targets ?? urls });
+}
+
+/** Findings, pages and errors from scanning a list of URLs with one scanner. */
+export interface CollectedScan {
+  findings: Finding[];
+  pages: ScannedPage[];
+  errors: ScanError[];
+  resolved: ResolvedFinding[];
+}
+
+/**
+ * Scans `urls` one by one with `scanner`, reporting progress and honoring the abort signal.
+ * Retest uses this directly: it compares the findings before it assembles the ScanResult.
+ */
+export async function collectScan(
+  scanner: Scanner,
+  urls: readonly string[],
+  options: Pick<ScanUrlsOptions, 'onProgress' | 'signal' | 'log'> = {},
+): Promise<CollectedScan> {
+  const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [] };
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -338,40 +358,52 @@ export async function scanUrls(
     all.findings.push(...r.findings);
     all.pages.push(...r.pages);
     all.errors.push(...r.errors);
-    resolved.push(...(r.resolved ?? []));
+    all.resolved.push(...(r.resolved ?? []));
   }
   progress({ done: urls.length, total: urls.length });
-  const findings = finalizeFindings(all.findings);
+  return { ...all, findings: finalizeFindings(all.findings) };
+}
+
+/** The canonical ScanResult for collected findings. */
+export function toScanResult(
+  collected: CollectedScan,
+  meta: { startedAt: string; targets: readonly string[] },
+): ScanResult {
   return {
     schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
     tool: { name: 'clear-a11y', version: VERSION },
-    startedAt,
+    startedAt: meta.startedAt,
     finishedAt: new Date().toISOString(),
-    targets: [...(options.targets ?? urls)],
-    pages: all.pages,
-    findings,
-    errors: all.errors,
-    summary: summarize(findings, resolved),
-    resolved,
+    targets: [...meta.targets],
+    pages: collected.pages,
+    findings: collected.findings,
+    errors: collected.errors,
+    summary: summarize(collected.findings, collected.resolved),
+    resolved: collected.resolved,
   };
+}
+
+/** The URLs a scan covers: the targets, or (with `config.crawl.enabled`) what crawling finds. */
+export async function plannedUrls(scanner: Scanner, targets: readonly string[]): Promise<string[]> {
+  const { config } = scanner;
+  return config.crawl.enabled
+    ? crawl(
+        { start: [...targets], ...config.crawl },
+        browserLinkSource(scanner.session, config.timeoutMs),
+        config.crawl.sitemap || config.crawl.robots
+          ? browserTextSource(scanner.session, config.timeoutMs)
+          : undefined,
+      )
+    : [...targets];
 }
 
 /** Scans the targets (and, when `config.crawl.enabled`, same-origin pages linked from them). */
 export async function scan(options: ScanOptions): Promise<ScanResult> {
   const startedAt = new Date().toISOString();
   const scanner = await createScanner(options);
-  const { config } = scanner;
-  const targets = [...options.targets, ...config.targets];
+  const targets = [...options.targets, ...scanner.config.targets];
   try {
-    const urls = config.crawl.enabled
-      ? await crawl(
-          { start: targets, ...config.crawl },
-          browserLinkSource(scanner.session, config.timeoutMs),
-          config.crawl.sitemap || config.crawl.robots
-            ? browserTextSource(scanner.session, config.timeoutMs)
-            : undefined,
-        )
-      : targets;
+    const urls = await plannedUrls(scanner, targets);
     return await scanUrls(scanner, urls, {
       targets,
       startedAt,

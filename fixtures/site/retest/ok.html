@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Retest: wishlist page, correct pattern</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+      .btn { display: inline-block; padding: 10px 16px; margin: 6px; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; font: inherit; cursor: pointer; }
+      label { display: block; margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your wishlist</h1>
+      <p id="status" role="status"></p>
+      <button id="save" type="button" class="btn" onclick="say('Saved')">Save order</button>
+      <button type="button" class="btn" onclick="say('Added to wishlist')">Add to wishlist</button>
+      <button type="button" class="btn" onclick="say('We will email you')">Notify me</button>
+      <button type="button" class="btn" onclick="say('Link copied')">Copy link</button>
+      <button type="button" class="btn" onclick="say('Printing')">Print list</button>
+      <label for="email">Get price alerts by email</label>
+      <input id="email" type="email" autocomplete="email" />
+    </main>
+    <script>
+      function say(text) {
+        document.getElementById('status').textContent = text;
+      }
+    </script>
+  </body>
+</html>

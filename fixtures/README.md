@@ -48,6 +48,10 @@ One barrier page and one correct-pattern page per WCAG 2.2 Level A/AA success cr
 
 The coverage table (SC, fixture, which engine and rule catches it, or which layer should) is in `docs/decisions-pending/W7c1.md` until it is merged into the docs. Criteria owned by other areas (3.2.1, 3.2.2, 2.2.2, 1.3.4 and everything the engine areas already seed) are not repeated here.
 
+## Retest area (`site/retest/`)
+
+`before.html` and `after.html` are the same wishlist page before and after the fixes; `ok.html` is the correct pattern. The retest integration tests serve `before.html`, scan it, swap in `after.html` at the same URL and retest, which covers every retest status (see [docs/retest.md](../docs/retest.md)). Both pages are also benchmark pages: `after.html` expects the remaining issues, including `#notify` (a `role="button"` that Enter and Space don't activate), which no engine catches yet; retest's fix checks do.
+
 ## Sample repos (`repos/`)
 
 Each `repos/<name>/` is a tiny source tree (never installed or built, no `node_modules`) with seeded source-level barriers and correct-pattern files, plus `repos/<name>/expected.json`:
