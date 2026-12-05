@@ -153,10 +153,10 @@ We don't support consumer chat-subscription logins. If you don't want an API key
 | ------------------------------------------------------------------------------------------ | ----------------- | ------------------------ | ---------------------- |
 | axe-core only, same 113 issues                                                             | 14.2% (16/113)    | 100% (14/14)             | 1                      |
 | axe-core only (first scan, 22 issues)                                                      | 27.3% (6/22)      | 100% (8/8)               | 1                      |
-| Clear A11Y, deterministic engines, no AI (119 issues across all 55 WCAG 2.2 A/AA criteria) | 86.6% (103/119)   | 100% (72/72)             | 0 of 127 pages         |
+| Clear A11Y, deterministic engines, no AI (126 issues across all 55 WCAG 2.2 A/AA criteria) | 88.1% (111/126)   | 100% (72/72)             | 0 of 132 pages         |
 | Repo layer (sample React, Vue and Storybook repos)                                         | 100% (20/20)      | 100% (7/7)               | 0                      |
 
-By layer: accessibility tree 31/31, keyboard 16/16, states 8/8, widgets 11/11, voice 5/5, visual 18/20, static 8/9, persona 4/10, AI 2/9 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.3.3, 1.4.5, 2.4.6, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks).
+By layer: accessibility tree 38/38, keyboard 16/16, states 8/8, widgets 11/11, voice 5/5, visual 19/20, static 8/9, persona 4/10, AI 2/9 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.3.3, 1.4.5, 2.4.6, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks).
 
 <!-- BENCH:END -->
 
