@@ -29,6 +29,7 @@ describe('createScanRequestSchema', () => {
   it.each([
     [{ auth: { storageState: '/etc/shadow' } }, 'config.auth.storageState'],
     [{ output: { dir: '/tmp/elsewhere' } }, 'config.output.dir'],
+    [{ analytics: { endpoint: 'http://10.0.0.1/runs' } }, 'config.analytics.endpoint'],
     [{ crawl: { enabled: true, sameOrigin: false } }, 'config.crawl.sameOrigin'],
     [{ crawl: { maxPages: 500 } }, 'config.crawl.maxPages'],
     [{ timeoutMs: 600_000 }, 'config.timeoutMs'],
