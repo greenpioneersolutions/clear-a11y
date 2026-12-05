@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FindingListSchema, type Finding, type Tier } from './finding.js';
 import { ResolvedFindingSchema, type ResolvedFinding } from './pass.js';
+import { RetestSummarySchema } from './retest.js';
 
 export const SCAN_RESULT_SCHEMA_VERSION = 1 as const;
 
@@ -49,6 +50,11 @@ export const ScanResultSchema = z.object({
    * records omit it.
    */
   resolved: z.array(ResolvedFindingSchema).optional(),
+  /**
+   * Present when this scan retested a previous report (ADR 0008): one status per previous finding,
+   * the new findings, and which report it was compared against. Optional: plain scans omit it.
+   */
+  retest: RetestSummarySchema.optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;
 
