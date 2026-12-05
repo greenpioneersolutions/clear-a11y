@@ -25,6 +25,15 @@
       <h1>Outdoor shop</h1>
       <!-- Correct pattern: each navigation landmark has its own name. -->
       <p>Everything you need for a weekend on the trail.</p>
+      <!-- Two forms without names are not landmarks (HTML-AAM), so they are not reported. -->
+      <form id="filter-form">
+        <label for="size">Size</label>
+        <select id="size"><option>Any</option><option>M</option></select>
+      </form>
+      <form id="sort-form">
+        <label for="sort">Sort by</label>
+        <select id="sort"><option>Price</option><option>Rating</option></select>
+      </form>
     </main>
     <footer>
       <nav id="footer-nav" aria-label="Footer">

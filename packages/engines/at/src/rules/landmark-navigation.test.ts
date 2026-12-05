@@ -22,6 +22,22 @@ describe('at/landmark-navigation', () => {
     ]);
   });
 
+  it('ignores unnamed forms and regions: without a name they are not landmarks', () => {
+    // HTML-AAM and WAI-ARIA: a form or region is a landmark only when it has an accessible name.
+    // The virtual screen reader still says "form", but real screen readers don't list it.
+    expect(
+      duplicateLandmarks([
+        { role: 'form', name: '' },
+        { role: 'form', name: '' },
+        { role: 'region', name: '' },
+        { role: 'region', name: '' },
+      ]),
+    ).toEqual([]);
+    const a = { role: 'form', name: 'Search' };
+    const b = { role: 'form', name: 'Search' };
+    expect(duplicateLandmarks([a, b])).toEqual([{ landmark: b, same: [a] }]);
+  });
+
   it('accepts repeated landmarks with distinct names', () => {
     expect(
       duplicateLandmarks([
