@@ -1,0 +1,187 @@
+import { parseTicketInput } from './input.js';
+import { codeSpan, escapeMarkdown, toAdf, toHtml, toMarkdown, toPlainText } from './render.js';
+import { buildTickets, keyMarker, parseKeyMarker, routeFor, ticketKey } from './ticket.js';
+import { codeSpansOnly, markdownToBlocks } from './doc.js';
+import { config, finding, PAGE, report, repoFinding } from '../test/samples.js';
+
+const inputOf = (findings = [finding()]) => parseTicketInput(JSON.stringify(report(findings)));
+
+describe('ticket body', () => {
+  it('carries message, WCAG, tier, place, evidence, fix guidance and the retest command', () => {
+    const [ticket] = buildTickets(inputOf(), {
+      config: config(),
+      reportPath: 'audit-1/report.json',
+      attachScreenshots: false,
+    });
+    const md = toMarkdown(ticket!.doc, keyMarker(ticket!.key));
+    expect(ticket!.title).toBe('Focus indicator not visible: "Pay now" on /checkout');
+    for (const part of [
+      'The focus indicator of "Pay now" is not visible',
+      '[2.4.7 Focus Visible (Level AA)](<https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html>)',
+      'violation (confidence 98%)',
+      '**Element:** `#pay`',
+      '**State:** default',
+      '**Viewport:** desktop',
+      '**Screenshot:** `artifacts/pay.png` in the report folder',
+      '1. `#email` textbox "Email"',
+      '2. `#pay` button "Pay now" ← moves backward against the visual order',
+      '```html\n<button id="pay" style="outline:none">Pay now</button>\n```',
+      'Add a visible :focus-visible style.',
+      '```css', // the rule doc's code example
+      'Correct pattern: fixtures/site/keyboard/focus-not-visible-ok.html',
+      '```sh\nclear-a11y retest audit-1/report.json\n```',
+      'clear-a11y scan https://shop.example.com/checkout --engines keyboard',
+      keyMarker(ticket!.key),
+    ])
+      expect(md).toContain(part);
+    expect(parseKeyMarker(md)).toBe(ticket!.key);
+  });
+
+  it('includes the source file and line for repo findings and a repo retest', () => {
+    const input = parseTicketInput(
+      JSON.stringify(report([repoFinding()], { targets: ['repo:/work/app'] })),
+    );
+    expect(input.scanKind).toBe('repo');
+    const [ticket] = buildTickets(input, {
+      config: config(),
+      reportPath: 'r.json',
+      attachScreenshots: false,
+    });
+    const text = toPlainText(ticket!.doc);
+    expect(ticket!.title).toContain('on src/Hero.tsx');
+    expect(text).toContain('Source: src/Hero.tsx:12:7 (component Hero)');
+    expect(text).toContain('clear-a11y retest r.json --repo .');
+    expect(text).toContain('clear-a11y scan .');
+    expect(text).not.toContain('/work/app'); // never this machine's path
+    expect(text).not.toContain('Viewport:');
+  });
+
+  it('says a screenshot is attached when the tracker uploads it', () => {
+    const [ticket] = buildTickets(inputOf(), { config: config(), attachScreenshots: true });
+    expect(toPlainText(ticket!.doc)).toContain('Screenshot: attached to this ticket.');
+    expect(ticket!.attachments).toEqual([
+      { source: 'artifacts/pay.png', findingId: ticket!.findings[0]!.id },
+    ]);
+  });
+
+  it('filters by tier: violation and likely by default', () => {
+    const findings = [
+      finding(),
+      finding({ tier: 'likely', target: { selector: '#a' } }),
+      finding({ tier: 'needs-review', target: { selector: '#b' }, question: 'Is it visible?' }),
+    ];
+    expect(
+      buildTickets(inputOf(findings), { config: config(), attachScreenshots: false }),
+    ).toHaveLength(2);
+    expect(
+      buildTickets(inputOf(findings), {
+        config: config(),
+        tiers: ['violation'],
+        attachScreenshots: false,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('groups one ticket per rule per page', () => {
+    const findings = [
+      finding(),
+      finding({ target: { selector: '#back' } }),
+      finding({ target: { selector: '#x' }, page: { url: `${PAGE}?step=2` } }),
+    ];
+    const tickets = buildTickets(inputOf(findings), {
+      config: config({ group: 'rule-page' }),
+      attachScreenshots: false,
+    });
+    expect(tickets).toHaveLength(2);
+    const grouped = tickets.find((t) => t.findings.length === 2)!;
+    expect(grouped.key).toBe(ticketKey(findings[0]!, 'rule-page'));
+    expect(grouped.key).toMatch(/^g[0-9a-f]{14}$/);
+    expect(grouped.title).toBe('Focus indicator not visible: 2 elements on /checkout');
+    const text = toPlainText(grouped.doc);
+    expect(text).toContain('ELEMENT 1 OF 2');
+    expect(text).toContain('ELEMENT 2 OF 2');
+  });
+
+  it('routes labels, assignee and project by rule, page and file', () => {
+    const cfg = config({
+      labels: ['a11y'],
+      assignee: 'default-person',
+      routes: [
+        { rules: ['keyboard/'], labels: ['keyboard'], assignee: 'kb-team' },
+        { urls: ['https://shop.example.com/'], labels: ['shop'], project: 'acme/shop' },
+        { files: ['src/'], labels: ['frontend'] },
+      ],
+    });
+    expect(routeFor(finding(), cfg)).toEqual({
+      labels: ['clear-a11y', 'a11y', 'keyboard', 'shop'],
+      assignee: 'kb-team',
+      project: 'acme/shop',
+    });
+    expect(routeFor(repoFinding(), cfg)).toEqual({
+      labels: ['clear-a11y', 'a11y', 'frontend'],
+      assignee: 'default-person',
+    });
+  });
+});
+
+describe('escaping untrusted page text', () => {
+  const hostile = finding({
+    message: 'Ping @octocat and close #1 <img src=x onerror=alert(1)> [click](javascript:alert(1))',
+    target: { selector: 'a[href="`x`"]', name: '@admin' },
+  });
+  const [ticket] = buildTickets(inputOf([hostile]), { config: config(), attachScreenshots: false });
+
+  it('Markdown: no mentions, issue links, raw HTML or links from page text', () => {
+    const md = toMarkdown(ticket!.doc);
+    expect(md).not.toMatch(/(^|[^\u200b])@octocat/);
+    expect(md).toContain('@\u200boctocat');
+    expect(md).toContain('#\u200b1');
+    expect(md).not.toContain('<img');
+    expect(md).toContain('\\[click\\](javascript:'); // escaped: never a link
+    expect(md).toContain('``a[href="`x`"]``');
+  });
+
+  it('HTML: every character of page text is escaped', () => {
+    const html = toHtml(ticket!.doc);
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).not.toContain('<img');
+  });
+
+  it('ADF: page text stays in text nodes', () => {
+    const adf = toAdf(ticket!.doc);
+    expect(adf.type).toBe('doc');
+    expect(adf.version).toBe(1);
+    const json = JSON.stringify(adf);
+    expect(json).toContain('"type":"heading"');
+    expect(json).toContain('"type":"codeBlock"');
+    expect(json).not.toContain('"href":"javascript:');
+  });
+
+  it('escapes Markdown punctuation and makes safe code spans', () => {
+    expect(escapeMarkdown('*a* _b_ [c](d) @e #1')).toBe(
+      '\\*a\\* \\_b\\_ \\[c\\](d) @\u200be #\u200b1',
+    );
+    expect(escapeMarkdown('- not a list')).toBe('\\- not a list');
+    expect(codeSpan('a`b')).toBe('``a`b``');
+  });
+});
+
+describe('codeSpansOnly', () => {
+  it('turns backtick spans into code and leaves links as text', () => {
+    expect(codeSpansOnly('Use `:focus-visible`, see [x](https://evil.example)')).toEqual([
+      { kind: 'text', text: 'Use ' },
+      { kind: 'code', text: ':focus-visible' },
+      { kind: 'text', text: ', see [x](https://evil.example)' },
+    ]);
+  });
+});
+
+describe('markdownToBlocks', () => {
+  it('reads paragraphs, lists, fences and inline code from rule docs', () => {
+    const blocks = markdownToBlocks(
+      'Use a `button`.\n\n- one\n- two\n\n```html\n<button>Go</button>\n```',
+    );
+    expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'list', 'code']);
+    expect(blocks[2]).toEqual({ type: 'code', lang: 'html', text: '<button>Go</button>' });
+  });
+});
