@@ -16,6 +16,11 @@ const depConstraints = [
   { sourceTag: 'type:data-access', onlyDependOnLibsWithTags: ['type:util'] },
   { sourceTag: 'type:util', onlyDependOnLibsWithTags: ['type:util'] },
   { sourceTag: 'type:test', onlyDependOnLibsWithTags: ['type:data-access', 'type:util'] },
+  // Example projects use the public packages the way a user's project would.
+  {
+    sourceTag: 'type:example',
+    onlyDependOnLibsWithTags: ['type:feature', 'type:engine', 'type:data-access', 'type:util'],
+  },
   {
     sourceTag: 'type:tool',
     onlyDependOnLibsWithTags: [

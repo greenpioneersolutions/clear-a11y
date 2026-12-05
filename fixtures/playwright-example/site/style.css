@@ -1,0 +1,83 @@
+/* Shared styles for the Playwright example site. Plain, high-contrast, reflows at 320 px. */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  color: #1a1a1a;
+  background: #fff;
+}
+header,
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #595959;
+}
+a {
+  color: #0b4fa8;
+}
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+input {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  min-height: 44px;
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid #595959;
+  border-radius: 4px;
+}
+button {
+  min-height: 44px;
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: #fff;
+  background: #0b4fa8;
+  border: 2px solid #0b4fa8;
+  border-radius: 4px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #b3006b;
+  outline-offset: 2px;
+}
+.error {
+  color: #a4000f;
+}
+.errors:empty {
+  display: none;
+}
+.menu {
+  position: relative;
+}
+.menu button {
+  margin-top: 0;
+}
+.menu ul {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 1rem;
+  list-style: none;
+  border: 1px solid #595959;
+  background: #fff;
+}
+.menu li a {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.6rem 0;
+}
