@@ -66,6 +66,20 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     },
   },
   {
+    source: 'docs/audit-import.md',
+    slug: 'guides/audit-import',
+    title: 'Score against your own audit',
+    description:
+      'Measure how much of your own sanitized human audit Clear A11Y finds, privately on your machine.',
+  },
+  {
+    source: 'docs/benchmark-external.md',
+    slug: 'concepts/benchmark-external',
+    title: 'External baseline and gap report',
+    description:
+      'How Clear A11Y scores on accessibility test pages written by others (GDS, W3C BAD, W3C ACT Rules), and what it misses.',
+  },
+  {
     source: 'docs/self-hosting.md',
     slug: 'guides/self-hosting',
     title: 'Self-hosting',
@@ -224,6 +238,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     source: 'docs/adr/0025-fix-pull-requests.md',
     slug: 'architecture/adr/0025-fix-pull-requests',
     description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
+  },
+  {
+    source: 'docs/adr/0023-external-benchmark.md',
+    slug: 'architecture/adr/0023-external-benchmark',
+    description:
+      'ADR 0023: scoring against test pages and issue lists we did not write, offline, without tuning.',
   },
   {
     source: 'CONTRIBUTING.md',

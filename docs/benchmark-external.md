@@ -1,0 +1,150 @@
+# External baseline and gap report
+
+The seeded benchmark scores Clear A11Y on pages we wrote together with the engines that detect them. This page scores it on accessibility test pages **other people wrote**, against **their own published list of what is wrong**, and lists what we miss. The method is decided in [ADR 0023](adr/0023-external-benchmark.md). The full tables are in [`bench-results/external/latest.md`](../bench-results/external/latest.md).
+
+This is the first run, recorded as it came out. No engine was changed for these pages. Fixes that follow from this report are proven with new seeded fixtures first, and then this benchmark is run again.
+
+## The sources
+
+| Source                                                                                            | What it is                                                                 | What we score against                                                   |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [GDS accessibility tool audit](https://github.com/alphagov/accessibility-tool-audit) (`alphagov`) | 142 small pages from the UK Government Digital Service, one barrier each   | The barrier each page is named after, mapped to WCAG in a reviewed file |
+| [W3C WAI Before and After Demonstration](https://www.w3.org/WAI/demos/bad/) (`w3c-bad`)           | A realistic four-page site, inaccessible ("before") and fixed ("after")    | W3C's own WCAG 2.0 evaluation report of each page                       |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) (`act-rules`)  | Passed and failed examples for each Accessibility Conformance Testing rule | Each example's expected outcome and its rule's WCAG requirements        |
+
+All three are vendored in `fixtures/external/` with their licenses, and scanned offline: only the local fixture server can be reached, so embedded YouTube players, web fonts and analytics never load.
+
+## Results
+
+Deterministic engines, no AI provider (the default), 2026-12-05:
+
+| Source              | Pages (passing) | Recall (any tier)   | Precision of `violation` | Noise on passing pages         |
+| ------------------- | --------------- | ------------------- | ------------------------ | ------------------------------ |
+| W3C ACT Rules       | 608 (336)       | 72.8% (198/272)     | 95.9% (188/196)          | 55 of 336 pages (65 findings)  |
+| GDS tool audit      | 79 (0)          | 52.4% (43/82)       | 90.4% (85/94)            | n/a (no passing pages)         |
+| W3C BAD             | 8 (4)           | 37.0% (27/73)       | 100% (171/171)           | 4 of 4 pages (56 findings)     |
+| **All external**    | 695 (340)       | **62.8% (268/427)** | **96.3% (444/461)**      | 59 of 340 pages (121 findings) |
+| axe-core layer only | 695 (340)       | 52.0% (222/427)     | 98.3% (405/412)          | 27 of 340 pages (159 findings) |
+
+For comparison, the seeded benchmark finds 82.8% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
+
+The other engines add 48 issues over the axe-core layer alone, mostly media alternatives (1.2.x), resize and orientation (1.4.4, 1.3.4), keyboard traps and operation (2.1.1, 2.1.2), reading order (1.3.2) and change on input (3.2.2). They lose 2, explained under [contrast](#contrast-settled-by-pixels-where-the-source-fails-a-technique).
+
+127 items on the sources' lists are not scored, each with a written reason in `fixtures/expected/external/<source>.json`: AAA-only and advisory items, WCAG 4.1.1 (obsolete in 2.2), ACT rules with no WCAG requirement, and GDS tests that need a real network or a person's judgment of a live service.
+
+### Recall by layer
+
+The expected layer comes from a fixed table (the layer that usually owns each success criterion in our seeded fixtures), not from a judgment about each page.
+
+| Layer                | Recall          |
+| -------------------- | --------------- |
+| Voice                | 100% (16/16)    |
+| Visual               | 85.7% (48/56)   |
+| Accessibility tree   | 81.0% (115/142) |
+| Static               | 60.0% (54/90)   |
+| States               | 45.5% (5/11)    |
+| Keyboard             | 35.9% (14/39)   |
+| AI (judgment)        | 23.2% (16/69)   |
+| Persona (multi-page) | 0% (0/4)        |
+
+Which engines matched the 268 issues: static 220, accessibility tree 27, visual 16, keyboard 14, states 5, voice 1. An issue matched by findings from two engines counts for both, so these add up to more than 268.
+
+## Misses, ranked by how often they appear
+
+159 issues were missed. Ranked by success criterion:
+
+| Rank | SC                                        | Missed / expected | Where                | What the source expects                                                                                                                     |
+| ---- | ----------------------------------------- | ----------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 2.4.4                                     | 17 / 23           | ACT 14, GDS 3        | Link text that is not descriptive in context; same-name links that go to different places                                                   |
+| 2    | 2.4.6                                     | 15 / 15           | ACT 10, BAD 4, GDS 1 | Headings and labels that don't describe their section or field                                                                              |
+| 3    | 1.1.1                                     | 13 / 40           | ACT 7, GDS 6         | Images hidden from assistive technology that aren't decorative; alt text that doesn't describe the image                                    |
+| 4    | 1.3.1                                     | 12 / 38           | GDS 7, BAD 4, ACT 1  | Bold text used as headings (F2), lists and tables without their markup, hint text not linked to its field                                   |
+| 5    | 1.4.5                                     | 9 / 9             | ACT 5, BAD 4         | Images of text                                                                                                                              |
+| 6    | 1.4.1                                     | 8 / 8             | GDS 4, BAD 4         | Color alone marks links, errors or meaning                                                                                                  |
+| 7    | 2.1.1                                     | 8 / 13            | BAD 4, GDS 3, ACT 1  | Dropdown sub-items and lightbox controls that can't be reached; an iframe removed from the tab order                                        |
+| 8    | 2.4.2                                     | 8 / 16            | BAD 4, ACT 3, GDS 1  | Titles that exist but don't describe the page                                                                                               |
+| 9    | 3.1.1                                     | 6 / 21            | ACT 5, GDS 1         | A `lang` value that is valid but doesn't match the page's actual language                                                                   |
+| 10   | 3.1.2                                     | 6 / 16            | ACT 4, GDS 2         | The same for passages in another language                                                                                                   |
+| 11   | 3.3.1                                     | 6 / 6             | ACT 5, GDS 1         | Error messages that don't say what is wrong                                                                                                 |
+| 12   | 1.3.3                                     | 5 / 5             | ACT 4, GDS 1         | Instructions that rely on shape, position or color ("click the round button")                                                               |
+| 13   | 2.4.7                                     | 5 / 7             | BAD 4, GDS 1         | Focus removed with script (`onfocus="blur()"`) or styled away                                                                               |
+| 14   | 1.4.4                                     | 4 / 14            | ACT 3, GDS 1         | Viewport settings that block zoom in some forms; text clipped when zoomed                                                                   |
+| 15   | 2.4.1                                     | 4 / 5             | BAD 4                | No skip link or landmarks on a page with a long navigation block                                                                            |
+| 16   | 3.2.1                                     | 4 / 4             | BAD 4                | A change of context when an element receives focus                                                                                          |
+| 17   | 3.2.4                                     | 4 / 4             | BAD 4                | The same function labelled differently across pages                                                                                         |
+| 18   | 3.3.2                                     | 4 / 5             | BAD 4                | Form fields without labels or instructions                                                                                                  |
+| 19   | 4.1.2                                     | 3 / 61            | ACT 2, GDS 1         | Iframe titles that don't describe the frame, or repeat for frames with different content                                                    |
+| 20   | 1.2.1                                     | 2 / 7             | ACT 2                | Video-only content without an alternative                                                                                                   |
+| 20   | 1.2.3                                     | 2 / 5             | ACT 2                | Video without audio description or a media alternative                                                                                      |
+| 20   | 1.4.3                                     | 2 / 18            | BAD 2                | See [contrast](#contrast-settled-by-pixels-where-the-source-fails-a-technique)                                                              |
+| 20   | 2.1.2                                     | 2 / 6             | ACT 2                | Keyboard traps                                                                                                                              |
+| 20   | 2.1.4                                     | 2 / 2             | ACT 2                | Single-character keyboard shortcuts                                                                                                         |
+| 20   | 2.4.3                                     | 2 / 4             | GDS 2                | Lightbox: focus not moved into it, or not kept inside it                                                                                    |
+| 26   | 1.2.5, 1.3.2, 1.4.12, 2.2.1, 2.2.2, 3.3.3 | 1 each            | ACT 3, GDS 3         | Strict audio description; source reading order; `!important` line height; a short-lived alert; an animated GIF; an error with no suggestion |
+
+### What the misses have in common
+
+**1. Judgment of meaning (about a third of all misses).** 2.4.4, 2.4.6, 1.4.5, 1.3.3, 3.3.1 and 3.3.3 alone account for 53 of the 159 misses, and most of the misses in 1.1.1, 2.4.2 and 4.1.2 have the same cause: the markup is valid but the words or the picture don't mean the right thing. This run used no AI provider, so those questions were not asked. The ACT examples are small and clearly labelled, which makes them a good offline test set for the AI judges with recorded answers. **Next:** run the external suite with a configured provider and publish that as a separate row. Until then these misses count against us.
+
+**2. Checks that need to understand content, but not a model (about 30).**
+
+- **Language (3.1.1, 3.1.2, 11 misses).** We check that `lang` is present and valid, not that it matches the text. Detecting the language of a text block is a deterministic, offline problem (character n-gram models). Candidate for the AT engine.
+- **Use of color (1.4.1, 8 misses).** No engine checks whether color is the only difference between a link, error or state and its neighbors. Comparing computed styles (link vs surrounding text, invalid vs valid field) is deterministic. Candidate for the visual engine.
+- **Images of text (1.4.5, 9 misses).** OCR on images that are not decorative could raise `needs-review`. A deterministic check is possible; deciding whether the text is "essential" is a judgment.
+
+**3. Keyboard behavior in patterns we don't drive (about 15).** The GDS dropdown menu and lightbox pages and the BAD pages need interaction: open the menu and tab into sub-items, open the lightbox and check where focus goes and whether it stays. None of our engines found these. F55 (`onfocus="this.blur()"`) on the BAD pages also hides focus without any CSS, which the focus-visible check doesn't model. Candidates for the keyboard and states engines, each with a seeded fixture.
+
+**4. Page-level criteria on a realistic site (BAD, 46 misses on 4 pages).** BAD is the most realistic source and our weakest: 37%. Each failed criterion is one issue per page, so missing a pattern across the site costs four issues. 2.4.1 (no skip link), 3.2.1 (change on focus), 3.2.4 (consistent identification across pages), 3.3.2 (labels) and 1.3.1 (text styling used instead of structure, F2) each repeat on all four pages. 3.2.4 needs comparing pages, which is the persona layer's job.
+
+### Contrast: settled by pixels where the source fails a technique
+
+On two BAD "before" pages, W3C fails 1.4.3 because of technique F24: a foreground color set without a background color, which breaks when a user changes default colors. The axe-core layer asks a `needs-review` question there; the visual engine then measures the rendered pixels, finds enough contrast with default colors, and settles the question (ADR 0003). So the full engine set misses two issues the axe-core layer alone matches. We count it as a miss. A deterministic F24 check (computed color without a computed background anywhere up the tree) would catch it without reopening the pixel measurement.
+
+## False positives
+
+17 `violation`s match nothing on the source's list. Precision overall is 96.3%, above our 0.95 target. **On the GDS pages it is 90.4%, below the target.** A GDS page names one barrier, so a `violation` it doesn't name is either a false positive or a real barrier the page wasn't built to show. Each one needs a person to decide before an engine changes.
+
+| Rule                                       | Count | Where                                                                                                                                  |
+| ------------------------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `static/target-size`, `visual/target-size` | 2 + 2 | GDS `example-pages/keyboardtrap.html`: the same small list links reported by both engines. Possibly a real 2.5.8 failure on that page. |
+| `visual/text-resize-clipped`               | 3     | ACT text-spacing examples (2), GDS marquee page (1): moving or deliberately clipped text measured as clipped                           |
+| `keyboard/focus-not-visible`               | 2     | GDS iframe pages: focus moves into a frame we can't draw a focus indicator for                                                         |
+| `keyboard/keyboard-trap`                   | 2     | ACT keyboard-trap passed examples                                                                                                      |
+| `static/aria-required-attr`                | 2     | ACT passed examples (axe-core rule)                                                                                                    |
+| `static/frame-title`                       | 1     | An ACT passed example (axe-core rule)                                                                                                  |
+| `static/label-content-name-mismatch`       | 1     | An ACT passed example (axe-core rule)                                                                                                  |
+| `static/scrollable-region-focusable`       | 1     | GDS wide-content page                                                                                                                  |
+| `visual/reflow-horizontal-scroll`          | 1     | GDS background-image page                                                                                                              |
+
+The keyboard-trap and text-resize false positives are the ones to fix first: they are our own `violation` rules, they would fail a CI build, and the ACT examples give exact passing cases to add as correct-pattern fixtures.
+
+## Noise on passing pages
+
+The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 121 findings: 97 `needs-review`, 16 `likely` and 8 `violation` (those 8 are in the table above).
+
+- **Color contrast questions on BAD "after" pages (53).** Table cells and text blocks where axe-core can't compute the contrast and the pixel measurement doesn't settle it either. The axe-core layer alone asks 132 such questions on these pages; the pixel pass settles the rest.
+- **`static/frame-title-unique` (14).** ACT iframe examples where two frames share a title on purpose because they have the same content.
+- **Media and motion questions (23).** `at/media-alternative-missing`, `at/motion-actuation` and `visual/motion-without-pause` ask on ACT media examples that do have an alternative, because we can't tell whether the alternative is complete.
+- **`keyboard/focus-order-backward` (4, `likely`).** One on each BAD "after" page, always on the main navigation link for the current page.
+
+`needs-review` noise costs a reviewer a yes/no answer. It never fails a build, but too many questions make people ignore them, so it is tracked.
+
+## Caveats
+
+- **`*` selectors.** None of the sources name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.
+- **Our mapping of GDS barriers to WCAG.** GDS doesn't give criteria. `fixtures/external/alphagov/wcag-map.json` maps each test from its name and markup, written before any scan. Changing it changes the score, visibly in review.
+- **ACT examples are fragments.** Many have no title, language or landmarks. Findings outside the rule's success criteria are reported as "outside scope" (577 on ACT pages) and not counted as noise.
+- **BAD reports predate WCAG 2.1.** Findings on criteria added later are outside scope (79 on BAD pages).
+- **No AI provider.** The default configuration; see miss group 1.
+- **Not a real audit.** These are demonstration and test pages. The number that matters for your team comes from your own audit: [Score against your own audit](audit-import.md).
+
+## Reproduce it
+
+```sh
+pnpm install && pnpm exec playwright install chromium
+pnpm nx run bench:run -- --suite=external                    # all three sources
+pnpm nx run bench:run -- --suite=external --engines=static   # axe-core layer only
+pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
+```
+
+Results are written to `bench-results/external/latest.{json,md}`. The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.

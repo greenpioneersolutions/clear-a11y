@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,5 +17,31 @@ export const fixturesDir = (): string => join(findWorkspaceRoot(), 'fixtures');
 export const fixturesSiteDir = (): string => join(fixturesDir(), 'site');
 export const fixturesExpectedDir = (): string => join(fixturesDir(), 'expected');
 export const fixturesReposDir = (): string => join(fixturesDir(), 'repos');
+/** Vendored third-party test material, one folder per source (ADR 0023). */
+export const fixturesExternalDir = (): string => join(fixturesDir(), 'external');
+/** Expected findings for the external sources, one suite file per source. */
+export const fixturesExternalExpectedDir = (): string =>
+  join(fixturesDir(), 'expected', 'external');
 /** Persona tasks for the fixture benchmark (fixtures/personas.json). */
 export const fixturesPersonasFile = (): string => join(fixturesDir(), 'personas.json');
+
+/**
+ * Every seeded expected-findings file: each `.json` under `fixtures/expected/`, sorted. The external
+ * suites in `fixtures/expected/external/` are left out: they describe pages we did not write and
+ * have a different shape (`ExternalSuiteSchema`).
+ */
+export function seededExpectedFiles(): string[] {
+  const root = fixturesExpectedDir();
+  const external = fixturesExternalExpectedDir();
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (full !== external) walk(full);
+      } else if (entry.name.endsWith('.json')) out.push(full);
+    }
+  };
+  walk(root);
+  return out.sort();
+}

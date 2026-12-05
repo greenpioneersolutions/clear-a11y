@@ -6,3 +6,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const siteDir = join(root, 'site');
 export const expectedDir = join(root, 'expected');
 export const reposDir = join(root, 'repos');
+/** Vendored third-party test material, one folder per source (ADR 0023). */
+export const externalDir = join(root, 'external');
+/** Expected findings for the external sources: expected/external/<source>.json. */
+export const externalExpectedDir = join(expectedDir, 'external');

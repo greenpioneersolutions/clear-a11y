@@ -188,5 +188,34 @@ contains Starlight's client scripts and styles)
   Licensed under the MIT License.
   Source: https://github.com/withastro/astro, https://github.com/withastro/starlight
 
+Third-party test material (benchmark fixtures; not in any package or release)
+................................................................................
+
+The external benchmark (ADR 0023) scans accessibility test pages written by
+others. They are copied into fixtures/external/<source>/, each with its
+license file and a SOURCE.md that says where it came from and what changed.
+
+GDS accessibility tool audit test pages (fixtures/external/alphagov)
+  Copyright (c) 2017 Crown Copyright (Government Digital Service).
+  Licensed under the MIT License (fixtures/external/alphagov/LICENSE).
+  Copied unmodified. Source: https://github.com/alphagov/accessibility-tool-audit
+
+W3C WAI Before and After Demonstration (fixtures/external/w3c-bad)
+  Copyright (c) 2012 World Wide Web Consortium (MIT, ERCIM, Keio).
+  Includes material copied from the W3C "Before and After Demonstration"
+  (https://www.w3.org/WAI/demos/bad/), under the W3C Document License and
+  W3C Software License (fixtures/external/w3c-bad/LICENSE.md). Copied
+  unmodified, with the original copyright notices.
+
+W3C ACT Rules test cases (fixtures/external/act-rules)
+  Copyright (c) World Wide Web Consortium.
+  Includes material copied from and derived from the W3C Accessibility
+  Conformance Testing Rules test cases
+  (https://www.w3.org/WAI/standards-guidelines/act/rules/,
+  https://github.com/w3c/wcag-act-rules), under the W3C Software and Document
+  License (fixtures/external/act-rules/LICENSE.md). A subset is included and
+  12 large media files were re-encoded smaller on 2026-12-05 (listed in
+  fixtures/external/act-rules/SOURCE.md).
+
 New runtime dependencies whose licenses require attribution must be added to
 this file in the same change that adds them.

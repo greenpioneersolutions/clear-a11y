@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Finding } from '@clear-a11y/core';
 import {
@@ -6,6 +6,7 @@ import {
   expectNoFinding,
   fixtureHarness,
   fixturesExpectedDir,
+  seededExpectedFiles,
 } from '@clear-a11y/test-utils';
 import { createWidgetsEngine } from '../src/index.js';
 
@@ -23,22 +24,10 @@ const scan = async (path: string, state?: string): Promise<Finding[]> => {
 
 /** Every page of the fixture site with its expected file, so we can check all ok pages. */
 function expectedPages(): Array<{ page: string; correctPattern: boolean }> {
-  const out: Array<{ page: string; correctPattern: boolean }> = [];
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.json')) {
-        const json = JSON.parse(readFileSync(full, 'utf-8')) as {
-          page: string;
-          correctPattern: boolean;
-        };
-        out.push({ page: json.page, correctPattern: json.correctPattern });
-      }
-    }
-  };
-  walk(fixturesExpectedDir());
-  return out.sort((a, b) => relative('', a.page).localeCompare(b.page));
+  return seededExpectedFiles()
+    .map((f) => JSON.parse(readFileSync(f, 'utf-8')) as { page: string; correctPattern: boolean })
+    .map(({ page, correctPattern }) => ({ page, correctPattern }))
+    .sort((a, b) => relative('', a.page).localeCompare(b.page));
 }
 
 describe('engine-widgets (integration)', () => {

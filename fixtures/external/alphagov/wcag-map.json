@@ -1,0 +1,269 @@
+{
+  "$comment": "Our WCAG 2.2 mapping of the GDS test list (tests.json), written from each test's name and example markup only, before any Clear A11Y scan of these pages. `wcag`: success criteria a human auditor would log, primary first. `page`: where the barrier is when the test page only links to it. `outOfScope`: why the item is not scored (Clear A11Y targets WCAG 2.2 A and AA).",
+  "Content": {
+    "Content identified by location": { "wcag": ["1.3.3"] },
+    "Plain language is not used": { "outOfScope": "WCAG 3.1.5 Reading Level is AAA." },
+    "Content is not in correct reading order in source code": { "wcag": ["1.3.2"] },
+    "Content is not organised into well-defined groups or chunks, using headings, lists, and other visual mechanisms": {
+      "outOfScope": "WCAG 2.4.10 Section Headings is AAA; plain paragraphs without headings are not an A/AA failure."
+    },
+    "First instance of abbreviation not expanded": { "outOfScope": "WCAG 3.1.4 Abbreviations is AAA." }
+  },
+  "Page Layout": {
+    "Wide page forces users to scroll horizontally": { "wcag": ["1.4.10"] }
+  },
+  "Colour and Contrast": {
+    "Colour alone is used to convey content": { "wcag": ["1.4.1"] },
+    "Small text does not have a contrast ratio of at least 4.5:1 so does not meet AA": { "wcag": ["1.4.3"] },
+    "Large text does not have a contrast ratio of at least 3:1 so does not meet AA": { "wcag": ["1.4.3"] },
+    "Small text does not have a contrast ratio of at least 7:1 so does not meet AAA": {
+      "outOfScope": "WCAG 1.4.6 Contrast (Enhanced) is AAA."
+    },
+    "Large text does not have a contrast ratio of at least 4.5:1 so does not meet AAA": {
+      "outOfScope": "WCAG 1.4.6 Contrast (Enhanced) is AAA. (The page reuses the AA test's style, so it also fails 1.4.3; that barrier is already scored on the AA test page.)"
+    },
+    "Focus not visible": { "wcag": ["2.4.7"] }
+  },
+  "Typography": {
+    "Inadequate line height used": {
+      "outOfScope": "Author line height is WCAG 1.4.8 (AAA); 1.4.12 is about user overrides."
+    },
+    "All caps text found": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Blink element found": {
+      "wcag": ["2.2.2"],
+      "note": "Current browsers do not render <blink> as blinking; scored as the source lists it."
+    },
+    "Italics used on long sections of text": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Marquee element found": { "wcag": ["2.2.2"] },
+    "Long lines of text": { "outOfScope": "WCAG 1.4.8 Visual Presentation is AAA." },
+    "Very small text found": { "outOfScope": "Advisory: no A/AA criterion sets a minimum author font size." },
+    "Justified text found": { "outOfScope": "WCAG 1.4.8 Visual Presentation is AAA." }
+  },
+  "Language of content": {
+    "Text language changed without required change in direction": {
+      "outOfScope": "Internationalization advisory: the browser's bidirectional algorithm still renders the text correctly."
+    },
+    "html element has an empty lang attribute": { "wcag": ["3.1.1"], "page": "example-pages/empty.html" },
+    "lang attribute not used to identify change of language": { "wcag": ["3.1.2"] },
+    "Text language is in the wrong direction": {
+      "outOfScope": "Internationalization advisory: no WCAG success criterion covers a wrong dir attribute on its own."
+    },
+    "html element has an invalid value in the lang attribute": {
+      "wcag": ["3.1.1"],
+      "page": "example-pages/invalid.html"
+    },
+    "lang attribute used to identify change of language, but with invalid value": { "wcag": ["3.1.2"] },
+    "html element is missing a lang attribute": { "wcag": ["3.1.1"], "page": "example-pages/missing.html" },
+    "html element has lang attribute set to wrong language": {
+      "wcag": ["3.1.1"],
+      "page": "example-pages/inappropriate.html"
+    },
+    "lang attribute used to identify change of language, but with wrong language": { "wcag": ["3.1.2"] }
+  },
+  "Page Title": {
+    "Inappropriate page title": { "wcag": ["2.4.2"], "page": "example-pages/inappropriate.html" },
+    "Empty page title": { "wcag": ["2.4.2"], "page": "example-pages/empty.html" },
+    "Missing page title": { "wcag": ["2.4.2"], "page": "example-pages/missing.html" }
+  },
+  "Headings": {
+    "Empty heading": { "wcag": ["1.3.1", "2.4.6"] },
+    "Missing H1": {
+      "outOfScope": "Advisory: WCAG does not require an h1.",
+      "page": "example-pages/missing.html"
+    },
+    "Text formatting used instead of an actual heading": { "wcag": ["1.3.1"] },
+    "Headings not structured in a hierarchical manner": {
+      "outOfScope": "Advisory: skipped heading levels are not a WCAG A/AA failure on their own."
+    }
+  },
+  "Lists": {
+    "LI element with no parent": { "wcag": ["1.3.1"] },
+    "List not marked up as a list": { "wcag": ["1.3.1"] },
+    "DT or DD elements that are not contained within a DL element": { "wcag": ["1.3.1"] },
+    "Improperly nested lists": { "wcag": ["1.3.1"] }
+  },
+  "Tables": {
+    "Table with column headers and double row headers": {
+      "outOfScope": "Advisory: browsers associate these th cells without scope; H63 is a sufficient technique, not a requirement."
+    },
+    "Table has no scope attributes": {
+      "outOfScope": "Advisory: a simple two-axis table needs no scope attributes for 1.3.1."
+    },
+    "Table nested within table header": { "wcag": ["1.3.1"] },
+    "Table nested within table": { "outOfScope": "Advisory: nesting a table is not a WCAG failure on its own." },
+    "Table has no table headings": { "wcag": ["1.3.1"] },
+    "Table with inconsistent numbers of columns in rows": {
+      "outOfScope": "Advisory: the cells use correct headers/id associations, so 1.3.1 is met."
+    },
+    "Table that only has TH elements in it": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Table is missing a caption": { "outOfScope": "Advisory: a caption is a sufficient technique, not a requirement." },
+    "Table used for layout": {
+      "outOfScope": "Advisory: a layout table without data-table markup that linearizes in order is not a WCAG failure."
+    },
+    "Table has an empty table header": { "wcag": ["1.3.1"] },
+    "Table with some empty cells": { "outOfScope": "Advisory: empty data cells are not a WCAG failure." }
+  },
+  "Images": {
+    "Image has alt and title that are different": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Image with presentation role has non-empty alt": {
+      "outOfScope": "Advisory: the image is decorative and hidden as intended; conflicting markup only."
+    },
+    "Image with no alt attribute": { "wcag": ["1.1.1"] },
+    "Background image that conveys information does not have a text alternative": { "wcag": ["1.1.1"] },
+    "Image has empty alt and non-empty title": { "wcag": ["1.1.1"] },
+    "A distraction is present, an animated gif": { "wcag": ["2.2.2"] },
+    "Image that conveys information has an empty alt attribute": { "wcag": ["1.1.1"] },
+    "Image that conveys information has inappropriate alt text": { "wcag": ["1.1.1"] },
+    "Image alt attribute contains image file name": { "wcag": ["1.1.1"] },
+    "Image with partial text alternative": { "wcag": ["1.1.1"] }
+  },
+  "Multimedia": {
+    "Embedded video file is missing text alternative": {
+      "wcag": ["1.2.3", "1.2.2", "1.2.5", "1.2.1"],
+      "note": "The video is hosted on a third-party site; offline only the markup is available."
+    },
+    "Flashing content doesn't have warning": {
+      "outOfScope": "WCAG does not require a warning; the flashing video is a third-party embed that cannot be evaluated offline (2.3.1)."
+    },
+    "Embedded audio file is missing text alternative": {
+      "wcag": ["1.2.1"],
+      "note": "The audio is hosted on a third-party site; offline only the markup is available."
+    }
+  },
+  "Links": {
+    "Image link with no alternative text": { "wcag": ["2.4.4", "4.1.2", "1.1.1"] },
+    "Link to javascript, invalid hypertext reference": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Uninformative link text": {
+      "outOfScope": "WCAG 2.4.4 is met by the preceding heading and paragraph as context; link-only purpose is 2.4.9 (AAA)."
+    },
+    "Link launches new window with no warning": {
+      "outOfScope": "WCAG 3.2.5 Change on Request is AAA; G201 is advisory."
+    },
+    "Links not separated by printable characters": {
+      "outOfScope": "Advisory: a WCAG 1.0 checkpoint with no WCAG 2 equivalent."
+    },
+    "Link text with identical title": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Links to a sound file, no transcript": {
+      "outOfScope": "The linked audio is not part of the test material (the link target does not exist), so 1.2.1 cannot be evaluated."
+    },
+    "Identifying links by colour alone": { "wcag": ["1.4.1"] },
+    "Link to PDF does not include information on file format and file size": {
+      "outOfScope": "Advisory: no WCAG success criterion."
+    },
+    "Link to #, invalid hypertext reference": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Blank link text": { "wcag": ["2.4.4", "4.1.2"] },
+    "Links with the same text go to different pages": {
+      "outOfScope": "WCAG 2.4.4 is met in context; identical link text across pages is 2.4.9 (AAA)."
+    },
+    "Link text does not make sense out of context": {
+      "outOfScope": "WCAG 2.4.4 is met in context; link-only purpose is 2.4.9 (AAA)."
+    },
+    "Adjacent links going to the same destination": { "outOfScope": "Advisory: H2 is a technique, not a requirement." },
+    "Link contains only a full stop": { "wcag": ["2.4.4"] },
+    "Image link alt text repeats text in the link": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Link not clearly identifiable and distinguishable from surrounding text": { "wcag": ["1.4.1"] },
+    "Link to a multimedia file, no transcript": {
+      "outOfScope": "The linked media is not part of the test material (the link target does not exist), so 1.2.x cannot be evaluated."
+    },
+    "Non-specific link text": {
+      "outOfScope": "WCAG 2.4.4 is met by the sentence around the link; link-only purpose is 2.4.9 (AAA)."
+    },
+    "Link to an image, no text alternative": {
+      "outOfScope": "The link has a name in context; the linked file is a separate resource, not content of this page."
+    }
+  },
+  "Buttons": {
+    "Image button has no alt attribute": { "wcag": ["1.1.1", "4.1.2"] },
+    "Empty button": { "wcag": ["4.1.2"] },
+    "Uninformative alt attribute value on image button": { "wcag": ["1.1.1", "4.1.2"] },
+    "Empty alt attribute on image button": { "wcag": ["1.1.1", "4.1.2"] }
+  },
+  "Forms": {
+    "Errors identified by colour only": { "wcag": ["1.4.1", "3.3.1"] },
+    "Labels missing when they would look clumsy for some form controls": { "wcag": ["4.1.2", "1.3.1", "3.3.2"] },
+    "Error messages - no suggestion for corrections given, e.g. required format": { "wcag": ["3.3.3"] },
+    "Left aligned form labels with too much white space": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Group of radio buttons not enclosed in a fieldset": { "wcag": ["1.3.1"] },
+    "Form element has no label": { "wcag": ["4.1.2", "1.3.1", "3.3.2"] },
+    "Fieldset without a legend": {
+      "outOfScope": "The fieldset contains no form controls, so there is no group to name."
+    },
+    "Empty legend": { "outOfScope": "The fieldset contains no form controls, so there is no group to name." },
+    "Label element with for= attribute but not matching id= attribute of form control": {
+      "wcag": ["4.1.2", "1.3.1", "3.3.2"]
+    },
+    "Group of check boxes not enclosed in a fieldset": { "wcag": ["1.3.1"] },
+    "Empty label found": { "wcag": ["4.1.2", "1.3.1", "3.3.2"] },
+    "Two unique labels, but identical for= attributes": {
+      "outOfScope": "Advisory: both labels name the same input and every input has a label."
+    },
+    "Errors identified with a poor colour contrast": { "wcag": ["1.4.3"] },
+    "Non-unique field label found": { "wcag": ["2.4.6"] },
+    "Missing labels in checkboxes": { "wcag": ["4.1.2", "1.3.1", "3.3.2"] },
+    "Field hint not associated with input": { "wcag": ["1.3.1", "3.3.2"] },
+    "Placeholder no label": { "wcag": ["3.3.2", "1.3.1"] },
+    "Errors are not identified": { "wcag": ["3.3.1"] },
+    "Form control that changes context without warning": { "wcag": ["3.2.2"] }
+  },
+  "Navigation": {
+    "Inadequately-sized clickable targets found": { "wcag": ["2.5.8"] }
+  },
+  "Keyboard Access": {
+    "Alert shows for a short time": { "wcag": ["2.2.1"] },
+    "Lightbox - close button doesn't receive focus": { "wcag": ["2.1.1"] },
+    "Focus order in wrong order": { "wcag": ["2.4.3"] },
+    "Tabindex greater than 0": {
+      "outOfScope": "Advisory: a positive tabindex on the only link does not make the focus order illogical."
+    },
+    "Keyboard focus is not indicated visually": { "wcag": ["2.4.7"] },
+    "Keyboard focus assigned to a non focusable element using tabindex=0": {
+      "outOfScope": "Advisory: an extra tab stop is not a WCAG A/AA failure on its own."
+    },
+    "Concertina items don't get keyboard focus": { "wcag": ["2.1.1"] },
+    "Keyboard trap": { "wcag": ["2.1.2"], "page": "example-pages/keyboardtrap.html" },
+    "Dropdown navigation - only the top level items receive focus": { "wcag": ["2.1.1"] },
+    "Lightbox - ESC key doesn't close the lightbox": {
+      "outOfScope": "Advisory: Escape to close is an ARIA Authoring Practices convention; the lightbox can still be closed by keyboard."
+    },
+    "Link with a role=button does not work with space bar": { "wcag": ["2.1.1", "4.1.2"] },
+    "Tooltips don't receive keyboard focus": { "wcag": ["2.1.1", "1.4.13"] },
+    "Accesskey attribute used": {
+      "outOfScope": "Advisory: accesskey uses a modifier key, so 2.1.4 does not apply."
+    },
+    "Lightbox - focus is not moved immediately to lightbox": { "wcag": ["2.4.3"] },
+    "Lightbox - focus is not retained within the lightbox": { "wcag": ["2.4.3"] },
+    "Fake button is not keyboard accessible": { "wcag": ["2.1.1", "4.1.2"] }
+  },
+  "Frames": {
+    "iframe is missing a title attribute": { "wcag": ["4.1.2"] },
+    "iframe title attribute does not describe the content or purpose of the iframe": { "wcag": ["4.1.2"] }
+  },
+  "CSS": {
+    "Content is not readable and functional when text is increased": { "wcag": ["1.4.4"] },
+    "Non-decorative content inserted using CSS": { "wcag": ["1.3.1"] },
+    "visibility:hidden used to visually hide content when it should be available to screenreader": {
+      "wcag": ["2.4.4"]
+    },
+    "display:none used to visually hide content when it should be available to screenreader": { "wcag": ["2.4.4"] },
+    "Page zoom - boxes that don't expand with the text": { "wcag": ["1.4.4"] }
+  },
+  "HTML": {
+    "Duplicate id": { "outOfScope": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2." },
+    "Article element used to mark-up an element that's not an article/blog post etc.": {
+      "outOfScope": "Advisory: no WCAG success criterion."
+    },
+    "Empty paragraph": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Deprecated center element": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Invalid ARIA role names": {
+      "outOfScope": "Advisory: the ACT rule for valid role values (674b10) maps to no WCAG conformance requirement; the list keeps its implicit role."
+    },
+    "Object not embedded accessibly - wmode parameter not set to window": {
+      "outOfScope": "Advisory: a Flash-era parameter with no WCAG success criterion."
+    },
+    "Spacer image found": { "outOfScope": "Advisory: the spacer has an empty alt, which is correct." },
+    "Inline style adds colour": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Start and close tags don't match": { "outOfScope": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2." },
+    "PRE element without CODE element inside it": { "outOfScope": "Advisory: no WCAG success criterion." },
+    "Deprecated font element": { "outOfScope": "Advisory: no WCAG success criterion." }
+  }
+}

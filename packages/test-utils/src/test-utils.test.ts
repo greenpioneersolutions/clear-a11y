@@ -5,8 +5,10 @@ import {
   expectFinding,
   expectNoFinding,
   findWorkspaceRoot,
+  fixturesExternalExpectedDir,
   fixturesSiteDir,
   loadRecording,
+  seededExpectedFiles,
   startStaticServer,
 } from './index.js';
 
@@ -14,6 +16,13 @@ describe('paths', () => {
   it('finds the workspace root and fixtures', () => {
     expect(existsSync(join(findWorkspaceRoot(), 'nx.json'))).toBe(true);
     expect(fixturesSiteDir().endsWith(join('fixtures', 'site'))).toBe(true);
+  });
+
+  it('lists seeded expected files without the external suites', () => {
+    const files = seededExpectedFiles();
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.every((f) => f.endsWith('.json'))).toBe(true);
+    expect(files.some((f) => f.startsWith(fixturesExternalExpectedDir()))).toBe(false);
   });
 });
 

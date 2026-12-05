@@ -43,7 +43,7 @@ By layer (final): at 31/31, keyboard 16/16, states 8/8, widgets 11/11, visual 18
 
 ### Top 5 next steps before announcing publicly
 
-1. **Measure against real audits.** Seed fixtures from sanitized human audit reports and the alphagov accessibility-tool-audit page (needs network beyond registries), score them, and only then talk about the 80% target.
+1. **Measure against real audits.** Done for public sources (the external baseline below: 62.8% recall on GDS, W3C BAD and W3C ACT Rules pages). Still to do: score against sanitized human audit reports with `clear-a11y bench import-audit`, and only then talk about the 80% target.
 2. **Run the CI-only paths once with network:** Electron smoke test + packaging, Docker image build, BullMQ against real Redis, the release workflow in dry-run mode, and the docs Pages deploy.
 3. **Close the deterministic gaps:** a reading-order vs visual-order check (1.3.2), a header-row heuristic for tables axe treats as layout (1.3.1), a flash detector (2.3.1), and persona tasks for the multi-page fixture sets.
 4. **Validate the AI layer with a real provider** (opt-in, recorded) to measure judge precision on the ai/ fixtures, keeping AI findings capped at `likely`.
@@ -93,6 +93,12 @@ Two parts, one PR each, the first merged on a green `main` before the second sta
 This file is the run's memory. Resume from the first unticked task. Do not redo ticked work.
 
 Status legend: `[ ]` todo, `[x]` done, `[~]` in progress, `BLOCKED` = failed 3 times (see notes).
+
+## After v0.1: external proof (2026-12)
+
+- [x] **External benchmark** ([ADR 0023](adr/0023-external-benchmark.md)). GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases vendored in `fixtures/external/` with licenses and NOTICE entries; expected findings from each source's own issue list in `fixtures/expected/external/`; `bench:run -- --suite=external` (offline). First run, no engine tuned: recall 0.628 (268/427; ACT 0.728, GDS 0.524, BAD 0.370), `violation` precision 0.963 (444/461; GDS 0.904, below target), noise on 59 of 340 passing pages. axe-core layer alone: 0.520 (222/427). Gap report: [benchmark-external.md](benchmark-external.md); results `bench-results/external/`.
+- [x] **Audit import.** `clear-a11y bench import-audit <file.csv|json>` scores a sanitized human audit locally, with a mapping file for issues without a selector ([guide](audit-import.md)).
+- Seeded benchmark unchanged by this work (on current `main`): recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0.
 
 ## Benchmark progression
 

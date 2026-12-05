@@ -11,11 +11,7 @@ export function pagePathOf(url: string, baseUrl: string): string {
   return decodeURIComponent(path || 'index.html');
 }
 
-const norm = (s: string) =>
-  s
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/\s*>\s*/g, ' > ');
+const norm = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/ ?> ?/g, ' > ');
 
 /** True when `needle` appears in `hay` as a whole compound (not as the prefix of a longer id or class). */
 function containsCompound(hay: string, needle: string): boolean {

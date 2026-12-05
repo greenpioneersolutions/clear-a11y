@@ -18,12 +18,13 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigSchema, getSuccessCriterion } from '@clear-a11y/core';
 import { RULE_MAP, RepoConfigSchema, SKIPPED_RULES } from '@clear-a11y/repo';
-import { allRules } from '@clear-a11y/runner';
+import { allRules, type ExternalBenchmarkResult } from '@clear-a11y/runner';
 import { z } from 'zod';
 import { CONFIG_DESCRIPTIONS } from './config-descriptions.ts';
 import {
   isHistoryFile,
   renderBenchmark,
+  renderExternalBenchmark,
   type BenchmarkFile,
   type HistoryEntry,
 } from './lib/bench.ts';
@@ -102,6 +103,11 @@ async function main(): Promise<void> {
       history.push({ name: base, result: await readJson<BenchmarkFile>(join(benchDir, name)) });
   }
   const benchmark = renderBenchmark(latest, history, lookup);
+  const externalFile = join(benchDir, 'external', 'latest.json');
+  const externalBenchmark = renderExternalBenchmark(
+    existsSync(externalFile) ? await readJson<ExternalBenchmarkResult>(externalFile) : undefined,
+    lookup,
+  );
 
   // 3. Hand-written pages.
   for (const f of handFiles) {
@@ -124,7 +130,9 @@ async function main(): Promise<void> {
       title,
       ...(description ? { description } : {}),
       frontmatter: extra,
-      body: rewrite(body, from).replace(/^\{\{benchmark\}\}$/m, () => benchmark),
+      body: rewrite(body, from)
+        .replace(/^\{\{benchmark\}\}$/m, () => benchmark)
+        .replace(/^\{\{external-benchmark\}\}$/m, () => externalBenchmark),
     });
   }
 

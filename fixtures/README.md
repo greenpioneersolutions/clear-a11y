@@ -8,7 +8,11 @@ expected/<area>/<page>.json    What a human auditor would log for that page
 repos/                         Sample repositories for repo scanning
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
+external/<source>/             Test pages written by others, vendored with their licenses (ADR 0023)
+expected/external/<source>.json  Expected findings built from each outside source's own issue list
 ```
+
+The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `expected/external/`) are scored separately and never mixed. See [external/README.md](external/README.md).
 
 ## Expected findings format
 
@@ -98,11 +102,16 @@ It is a **hand-written, format-compatible stand-in** for `storybook build` outpu
 
 To add a story: add the entry to `index.json`, a renderer to the `STORIES` table in `iframe.html`, the CSF export in the matching `*.stories.tsx`, and its issues (or the id in `correctStories`) to `expected.json`.
 
+## External suite (`external/`)
+
+Pages from the GDS accessibility tool audit, the W3C Before and After Demonstration and the W3C ACT Rules test cases, copied with their license files. `node fixtures/scripts/external-expected.mjs` builds `expected/external/<source>.json` from each source's published list (never from Clear A11Y output); the fixtures test rebuilds it and fails on drift. External expected pages may have a `scope` (the criteria the source evaluated there; findings on other criteria are counted apart) and `source` links to where each expectation came from. Don't edit vendored files or tune engines to these pages: record misses in [docs/benchmark-external.md](../docs/benchmark-external.md).
+
 ## Commands
 
 ```sh
 pnpm nx run fixtures:serve               # http://127.0.0.1:4173/
 pnpm nx test fixtures                    # validates every expected file against the schema
+node fixtures/scripts/external-expected.mjs   # rebuild expected/external/ from the vendored source lists
 pnpm nx g @clear-a11y/workspace-plugin:fixture <area>/<page>   # add a page + expected file
 ```
 
