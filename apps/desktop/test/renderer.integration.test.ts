@@ -94,7 +94,8 @@ describe('desktop renderer (integration)', () => {
       .locator('meta[http-equiv="Content-Security-Policy"]')
       .getAttribute('content');
     expect(csp).toContain("script-src 'self'");
-    expect(await page.getByText('A browser is needed to scan websites').count()).toBe(1);
+    // The notice appears once the browser status check answers.
+    await expect.poll(() => page.getByText('A browser is needed to scan websites').count()).toBe(1);
   });
 
   it('validates and adds website and folder targets', async () => {
