@@ -1,8 +1,8 @@
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildAuditReport } from './audit.js';
-import { renderAuditHtml } from './audit-html.js';
+import { buildAuditReport, type AuditReport } from './audit.js';
+import { auditTitle, renderAuditHtml } from './audit-html.js';
 import {
   answerToVerdict,
   CalibrationExportSchema,
@@ -398,6 +398,16 @@ describe('audit report', () => {
     });
     expect(a.rejected[0]?.finding.id).toBe(r.id); // rejected findings are kept
     expect(a.notReviewed.map((i) => i.finding.id)).toEqual([open.id]);
+  });
+
+  it('titles the audit by page, or by site and page count', () => {
+    const src = { targets: [] as string[] } as unknown as AuditReport['source'];
+    const t = (pages: string[]) => auditTitle({ source: src, scope: { pages } });
+    expect(t(['https://a.test/x'])).toBe('Accessibility audit: https://a.test/x');
+    expect(t(['https://a.test/x', 'https://a.test/y'])).toBe(
+      'Accessibility audit: a.test (2 pages)',
+    );
+    expect(t(['https://a.test/x', 'https://b.test/y'])).toBe('Accessibility audit: 2 pages');
   });
 
   it('renders accessible, escaped, self-contained HTML', () => {

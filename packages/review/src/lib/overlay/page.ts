@@ -226,9 +226,12 @@ ul{margin:6px 0 0;padding-left:18px}
    * Draws the focus path: lines in an SVG, numbered badges as positioned elements whose number is
    * CSS generated content (decorative and aria-hidden; the panel describes the path in text).
    */
+  /** Centres of the focus path badges drawn last, in viewport coordinates. */
+  let pathPoints: { x: number; y: number }[] = [];
   const drawPath = (stops: readonly OverlayFocusStop[] | undefined) => {
     let layer = q('.path-layer');
     if (!stops?.length) {
+      pathPoints = [];
       layer?.remove();
       return;
     }
@@ -253,6 +256,7 @@ ul{margin:6px 0 0;padding-left:18px}
       }
       return null;
     });
+    pathPoints = points.flatMap((p) => (p ? [{ x: p.x, y: p.y }] : []));
     while (layer.firstChild) layer.firstChild.remove();
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('class', 'path');
@@ -348,7 +352,16 @@ ul{margin:6px 0 0;padding-left:18px}
     for (let i = 0; i < CORNERS.length; i++) {
       const c = CORNERS[(start + i) % CORNERS.length] as Corner;
       const rect = rectAt(c);
-      const score = (overlaps(rect, focused) ? 2 : 0) + (overlaps(rect, current) ? 1 : 0);
+      // Never cover page focus; then avoid the item; then as few focus path stops as possible.
+      const stopsCovered = pathPoints.filter(
+        (p) =>
+          p.x + 12 > rect.left &&
+          p.x - 12 < rect.right &&
+          p.y + 12 > rect.top &&
+          p.y - 12 < rect.bottom,
+      ).length;
+      const score =
+        (overlaps(rect, focused) ? 1000 : 0) + (overlaps(rect, current) ? 100 : 0) + stopsCovered;
       if (score < bestScore) {
         best = c;
         bestScore = score;
