@@ -23,6 +23,10 @@ Because a person should confirm it. `violation` is reserved for deterministic ch
 
 Not unless you configure it. The default AI provider is `none`: nothing leaves your machine. If you turn on the AI judges, you choose the provider (your own API key or a local model through Ollama). See [AI providers](/guides/providers/).
 
+## Does Clear A11Y collect telemetry?
+
+No. It never phones home, and there is no vendor endpoint. Organizations that want proof that scans ran can turn on opt-in [run analytics](/guides/cli/#run-analytics-opt-in). These send counts and finding ids, with no page content, to a server the organization runs itself. They are off by default, and `DO_NOT_TRACK=1` turns them off.
+
 ## Can I use my Claude or ChatGPT subscription instead of an API key?
 
 No. Clear A11Y does not log in with consumer chat subscriptions: their terms don't allow third-party products to use them. If you want AI help without an API key, use the [MCP server](/guides/mcp/) from your own coding agent: the agent is the judge.

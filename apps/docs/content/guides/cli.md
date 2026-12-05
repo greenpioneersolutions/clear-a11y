@@ -161,3 +161,20 @@ See [Repo scanning](/guides/repo-scanning/).
 ## AI judges
 
 AI is off by default (`ai.provider` is `none`): no page content leaves your machine. To turn on the AI judges for judgment calls such as "is this alt text meaningful?", configure your own provider. See [AI providers](/guides/providers/).
+
+## Run analytics (opt-in)
+
+The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per scan to it, so the accessibility team can see that scans ran before handoff:
+
+```json
+{
+  "analytics": {
+    "endpoint": "https://a11y.internal.example.com/runs",
+    "tokenEnv": "CLEAR_A11Y_ANALYTICS_TOKEN"
+  }
+}
+```
+
+- **What's sent:** counts by tier and WCAG criterion, each finding's id, rule id and tier, the repo name and commit, and the number of pages. Never page text, DOM, selectors, screenshots, URLs or user names.
+- **Off by default:** `analytics.endpoint` is empty, so nothing is sent. `DO_NOT_TRACK=1` turns sending off even when an endpoint is set.
+- **Failures:** a failed send prints one line to stderr and never changes the exit code.

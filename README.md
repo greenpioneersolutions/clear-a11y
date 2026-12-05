@@ -131,6 +131,8 @@ It scans what the pull request changed and writes SARIF for code scanning plus a
 
 AI is optional and **off by default** (`ai.provider: none`): no page content leaves your machine unless you configure a provider. Keys are read only from environment variables you name; they are never stored in config.
 
+**No telemetry.** Clear A11Y never phones home. Opt-in run analytics (`analytics.endpoint`, empty by default) send one summary per scan only to a server you run, with counts and finding ids and no page content. `DO_NOT_TRACK=1` turns them off. See [ENTERPRISE.md](ENTERPRISE.md#analytics-proving-scans-ran-before-handoff).
+
 | Provider        | Config                                                                         | Key from               |
 | --------------- | ------------------------------------------------------------------------------ | ---------------------- |
 | Anthropic       | `{ "ai": { "provider": "anthropic" } }`                                        | `ANTHROPIC_API_KEY`    |

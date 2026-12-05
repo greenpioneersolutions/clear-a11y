@@ -115,6 +115,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0003: engines report verified passes that settle needs-review findings.',
   },
   {
+    source: 'docs/adr/0004-run-analytics.md',
+    slug: 'architecture/adr/0004-run-analytics',
+    description:
+      'ADR 0004: opt-in run analytics, sent only to a server you run, with counts and finding ids but no page content.',
+  },
+  {
     source: 'docs/adr/0006-run-diff.md',
     slug: 'architecture/adr/0006-run-diff',
     description: 'ADR 0006: comparing two runs by finding id (new, fixed, recurring).',

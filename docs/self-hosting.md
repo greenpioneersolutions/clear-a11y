@@ -99,6 +99,38 @@ curl -s -X POST http://127.0.0.1:3000/schedules -H "Authorization: Bearer $TOKEN
 
 The request and response formats, the webhook body and how to check its signature are in the [server README](../apps/server/README.md#scheduled-scans).
 
+## Run analytics
+
+Your accessibility team can use this server to see that developers ran Clear A11Y before handing work over, and which problems recur. Analytics are **off by default**, and events only ever go to a server you run. The design is in [ADR 0004](adr/0004-run-analytics.md).
+
+1. **Run the server** as in sections 1 to 3 above. It always serves `POST /runs` and `GET /runs/summary` behind the same bearer token. Events are stored in `$DATA_DIR/analytics.db` (SQLite), or in the file named by `CLEAR_A11Y_ANALYTICS_DB`.
+2. **Point the CLI at it** in your shared config:
+
+   ```json
+   {
+     "analytics": {
+       "endpoint": "https://a11y.internal.example.com/runs",
+       "tokenEnv": "CLEAR_A11Y_ANALYTICS_TOKEN"
+     }
+   }
+   ```
+
+   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. After each `clear-a11y scan`, the CLI posts one event with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the scan. `DO_NOT_TRACK=1` turns sending off.
+
+3. **Read the summary:**
+
+   ```sh
+   curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" https://a11y.internal.example.com/runs/summary
+   ```
+
+   It returns runs per repo, the 10 rules found in the most runs, and total findings by tier. Request and response examples are in the [server README](../apps/server/README.md#run-analytics).
+
+Things to plan for:
+
+- **One token.** The server has a single token. Anyone who can post runs can also submit scans and read reports. To give developers a token that only feeds analytics, run a separate instance just for analytics, with its own token and `CLEAR_A11Y_WORKERS=0` so it never runs scans.
+- **Several API containers.** Each container writes its own `analytics.db` unless the containers share `DATA_DIR`. SQLite on a network file system isn't recommended, so point `analytics.endpoint` at a single instance.
+- **Retention.** There's no deletion endpoint yet. The data is one SQLite file (tables `runs` and `run_findings`); back it up, query it, or prune it with `sqlite3` as your policy requires.
+
 ## Settings and API
 
 The full list of environment variables, endpoints with curl examples, and the security model are in the [server README](../apps/server/README.md). The queue itself (memory, SQLite, BullMQ) is documented in [`@clear-a11y/queue`](../packages/queue/README.md); the desktop app reuses its SQLite queue.
@@ -110,3 +142,4 @@ The full list of environment variables, endpoints with curl examples, and the se
 - If you use schedule webhooks, set `CLEAR_A11Y_WEBHOOK_SECRET` and check the signature on the receiving side; list internal webhook hosts in `ALLOWED_WEBHOOKS` instead of widening `ALLOWED_TARGETS`.
 - Don't pass AI keys in requests (the server refuses them). To let requests use an AI provider, export the key in the server's environment and list the variable name in `CLEAR_A11Y_AI_KEY_ENVS`.
 - Back up the `DATA_DIR` volume if you keep reports; delete `scans/<id>` folders you no longer need.
+- Run analytics (`analytics.db`) hold repo names, commits and finding ids, but no page content. Apply the same access rules to them as to reports.
