@@ -12,7 +12,7 @@ tier: violation
 
 ## What it catches
 
-Interactive grids (`role="grid"`: calendars, data grids, spreadsheets). The engine focuses the first tabbable cell (or the control inside it) and presses Right, Down, Left and Up Arrow, recording which cell holds focus after each key. If focus moves to another cell, the grid passes. If it never moves, it looks at the cells that are not in the Tab sequence:
+Interactive grids (`role="grid"`: calendars, data grids, spreadsheets). The engine focuses the first tabbable cell (or the control inside it) and presses Right, Down, Left and Up Arrow, recording which cell holds focus after each key. If focus moves to another cell, the rule reports nothing for that grid. If it never moves, it looks at the cells that are not in the Tab sequence:
 
 - cells that contain a control (button, link, input) or carry `tabindex` are "meant to be focusable";
 - other cells are static content.
