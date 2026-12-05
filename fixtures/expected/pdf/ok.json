@@ -1,0 +1,6 @@
+{
+  "page": "pdf/ok.html",
+  "title": "Correct pattern: a page linking an accessible PDF",
+  "correctPattern": true,
+  "issues": []
+}

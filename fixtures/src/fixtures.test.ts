@@ -1,7 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ExpectedPageSchema, getSuccessCriterion, LAYERS } from '@clear-a11y/core';
-import { expectedDir, siteDir } from './index.js';
+import { expectedDir, expectedPdfDir, siteDir } from './index.js';
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -56,5 +57,44 @@ describe('fixtures', () => {
     );
     for (const area of areas)
       expect(existsSync(join(siteDir, area as string, 'ok.html')), area).toBe(true);
+  });
+});
+
+describe('fixture PDFs', () => {
+  const pdfs = walk(siteDir).filter((f) => f.endsWith('.pdf'));
+  const expected = readdirSync(expectedPdfDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => ({
+      file: f,
+      data: JSON.parse(readFileSync(join(expectedPdfDir, f), 'utf-8')) as {
+        document: string;
+        linkedFrom: string;
+        correctPattern: boolean;
+        issues: Array<{ id: string; page?: number; wcag: string[] }>;
+      },
+    }));
+
+  it('are built from fixtures/scripts/build-pdfs.mjs and up to date', () => {
+    const script = join(siteDir, '..', 'scripts', 'build-pdfs.mjs');
+    const run = spawnSync(process.execPath, [script, '--check'], { encoding: 'utf-8' });
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+  });
+
+  it('every PDF has expected findings, linked from a fixture page', () => {
+    expect(expected.map((e) => e.data.document).sort()).toEqual(
+      pdfs.map((p) => relative(siteDir, p)).sort(),
+    );
+    for (const { file, data } of expected) {
+      expect(existsSync(join(siteDir, data.document)), file).toBe(true);
+      const page = readFileSync(join(siteDir, data.linkedFrom), 'utf-8');
+      const href = data.document.split('/').pop() as string;
+      expect(page, `${data.linkedFrom} links ${href}`).toContain(`href="${href}`);
+      if (data.correctPattern) expect(data.issues, file).toEqual([]);
+      else expect(data.issues.length, file).toBeGreaterThan(0);
+      for (const issue of data.issues)
+        for (const sc of issue.wcag)
+          expect(getSuccessCriterion(sc), `${issue.id}: unknown SC ${sc}`).toBeDefined();
+    }
   });
 });
