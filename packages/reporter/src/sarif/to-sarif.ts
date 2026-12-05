@@ -1,6 +1,11 @@
 import { isAbsolute, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Finding, RetestSummary, ScanResult } from '@clear-a11y/core';
+import {
+  recommendationOf,
+  type Finding,
+  type RetestSummary,
+  type ScanResult,
+} from '@clear-a11y/core';
 import { collectRules, PROJECT_URL, type RenderOptions, type RuleInfo } from '../rules.js';
 import { sarifLevel } from './levels.js';
 import type { SarifLocation, SarifLog, SarifReportingDescriptor, SarifResult } from './types.js';
@@ -103,6 +108,7 @@ function resultFor(
   baseline?: Map<string, SarifResult['baselineState']>,
 ): SarifResult {
   const text = finding.fix ? `${finding.message}\nHow to fix: ${finding.fix}` : finding.message;
+  const rec = recommendationOf(finding);
   return {
     ruleId: finding.ruleId,
     ruleIndex,
@@ -121,6 +127,8 @@ function resultFor(
       viewport: finding.page.viewport,
       selector: finding.target.selector,
       ...(finding.question ? { question: finding.question } : {}),
+      // ai.recommend (ADR 0011): the suggestion, marked as AI-generated.
+      ...(rec ? { suggestion: rec.text, aiGenerated: ['suggestion'] } : {}),
       tags: [...finding.wcag.map((sc) => `wcag/${sc}`), `tier/${finding.tier}`],
     },
   };
