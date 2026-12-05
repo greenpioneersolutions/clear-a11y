@@ -1,22 +1,22 @@
 {
-  "generatedAt": "2026-12-05T11:36:20.287Z",
-  "pages": 262,
-  "correctPatternPages": 137,
-  "expectedIssues": 145,
-  "matchedIssues": 124,
-  "recall": 0.855,
+  "generatedAt": "2026-12-05T13:03:15.286Z",
+  "pages": 264,
+  "correctPatternPages": 138,
+  "expectedIssues": 151,
+  "matchedIssues": 125,
+  "recall": 0.828,
   "violation": {
-    "total": 76,
-    "truePositive": 76,
+    "total": 77,
+    "truePositive": 77,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 206,
+    "total": 209,
     "byTier": {
-      "violation": 76,
+      "violation": 77,
       "likely": 90,
-      "needs-review": 40
+      "needs-review": 42
     }
   },
   "bySc": {
@@ -176,9 +176,9 @@
       "recall": 0
     },
     "2.4.6": {
-      "expected": 2,
+      "expected": 5,
       "matched": 1,
-      "recall": 0.5
+      "recall": 0.2
     },
     "2.4.7": {
       "expected": 2,
@@ -201,8 +201,8 @@
       "recall": 1
     },
     "2.5.3": {
-      "expected": 3,
-      "matched": 3,
+      "expected": 4,
+      "matched": 4,
       "recall": 1
     },
     "2.5.4": {
@@ -291,20 +291,20 @@
       "recall": 1
     },
     "4.1.3": {
-      "expected": 5,
+      "expected": 7,
       "matched": 5,
-      "recall": 1
+      "recall": 0.714
     }
   },
   "byLayer": {
     "ai": {
-      "expected": 15,
+      "expected": 20,
       "matched": 3,
-      "recall": 0.2
+      "recall": 0.15
     },
     "at": {
-      "expected": 39,
-      "matched": 39,
+      "expected": 40,
+      "matched": 40,
       "recall": 1
     },
     "keyboard": {
@@ -348,12 +348,59 @@
     "keyboard": 27,
     "persona": 4,
     "states": 8,
-    "static": 20,
+    "static": 21,
     "visual": 18,
     "voice": 18,
     "widgets": 17
   },
   "missed": [
+    {
+      "page": "ai/aria-communication.html",
+      "id": "ai/aria-communication#1",
+      "wcag": [
+        "2.4.6",
+        "4.1.2"
+      ],
+      "layer": "ai",
+      "description": "The icon button's only accessible name is \"Button\", which doesn't say it removes the jacket from the basket."
+    },
+    {
+      "page": "ai/aria-communication.html",
+      "id": "ai/aria-communication#2",
+      "wcag": [
+        "2.4.6"
+      ],
+      "layer": "ai",
+      "description": "The password field's description is \"See above\", which points somewhere instead of giving the password rules."
+    },
+    {
+      "page": "ai/aria-communication.html",
+      "id": "ai/aria-communication#3",
+      "wcag": [
+        "2.4.6",
+        "4.1.2"
+      ],
+      "layer": "ai",
+      "description": "The button shows \"Continue\" and moves to the payment step, but its accessible name is \"Submit form\"."
+    },
+    {
+      "page": "ai/aria-communication.html",
+      "id": "ai/aria-communication#5",
+      "wcag": [
+        "4.1.3"
+      ],
+      "layer": "ai",
+      "description": "After saving the address, the status message only says \"Done\", not what was done."
+    },
+    {
+      "page": "ai/aria-communication.html",
+      "id": "ai/aria-communication#6",
+      "wcag": [
+        "4.1.3"
+      ],
+      "layer": "ai",
+      "description": "Moving on announces \"Next\" on step 2 of 4, without saying which step comes next."
+    },
     {
       "page": "ai/image-set-decorative.html",
       "id": "ai/image-set-decorative#2",

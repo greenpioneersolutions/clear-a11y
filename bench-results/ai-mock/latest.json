@@ -1,22 +1,22 @@
 {
-  "generatedAt": "2026-12-05T11:51:36.872Z",
-  "pages": 262,
-  "correctPatternPages": 137,
-  "expectedIssues": 145,
-  "matchedIssues": 131,
-  "recall": 0.903,
+  "generatedAt": "2026-12-05T13:18:37.575Z",
+  "pages": 264,
+  "correctPatternPages": 138,
+  "expectedIssues": 151,
+  "matchedIssues": 137,
+  "recall": 0.907,
   "violation": {
-    "total": 76,
-    "truePositive": 76,
+    "total": 77,
+    "truePositive": 77,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 230,
+    "total": 238,
     "byTier": {
-      "violation": 76,
-      "likely": 111,
-      "needs-review": 43
+      "violation": 77,
+      "likely": 114,
+      "needs-review": 47
     }
   },
   "bySc": {
@@ -176,9 +176,9 @@
       "recall": 0
     },
     "2.4.6": {
-      "expected": 2,
-      "matched": 1,
-      "recall": 0.5
+      "expected": 5,
+      "matched": 4,
+      "recall": 0.8
     },
     "2.4.7": {
       "expected": 2,
@@ -201,8 +201,8 @@
       "recall": 1
     },
     "2.5.3": {
-      "expected": 3,
-      "matched": 3,
+      "expected": 4,
+      "matched": 4,
       "recall": 1
     },
     "2.5.4": {
@@ -291,20 +291,20 @@
       "recall": 1
     },
     "4.1.3": {
-      "expected": 5,
-      "matched": 5,
+      "expected": 7,
+      "matched": 7,
       "recall": 1
     }
   },
   "byLayer": {
     "ai": {
-      "expected": 15,
-      "matched": 10,
-      "recall": 0.667
+      "expected": 20,
+      "matched": 15,
+      "recall": 0.75
     },
     "at": {
-      "expected": 39,
-      "matched": 39,
+      "expected": 40,
+      "matched": 40,
       "recall": 1
     },
     "keyboard": {
@@ -344,12 +344,12 @@
     }
   },
   "foundBy": {
-    "ai": 11,
+    "ai": 16,
     "at": 43,
     "keyboard": 27,
     "persona": 4,
     "states": 8,
-    "static": 20,
+    "static": 21,
     "visual": 18,
     "voice": 18,
     "widgets": 17
