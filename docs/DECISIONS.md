@@ -1670,6 +1670,18 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** The overlay outlines the element 10px outside its border box, and focus-path numbers are CSS generated content, not text.
 - **Why:** The overlay dogfood scan showed that a 5px offset covered a typical `outline-offset: 2px` focus ring, which hid the very indicator a tester judges for 2.4.7, and that single-digit SVG text trips axe's contrast check.
 
+## 2026-12-04: The review panel moves out of the way of page focus
+
+- **Decision:** The panel stays in its corner while the tester works, and moves only for a new item, a view change, Move panel or a resize, or when it would cover the page element that has keyboard focus. In that case it moves at once, on `focusin`, to the first corner that doesn't cover it.
+- **Why:** The dogfood scan of `keyboard/ok.html` found that the fixed panel completely covered "Continue" and "Pay now" when they got focus (2.4.11). The overlay is our UI on someone's page, so it must not hide focus. A first version re-placed the panel on every frame; it jumped corners when focus moved into the panel, which is disorienting and also made the focus-visible measurement unstable.
+- **Alternatives:** Leave it to the tester to press Move panel (it's still hidden focus, and the page's scan results change).
+
+## 2026-12-04: The overlay dogfood runs in two parts
+
+- **Decision:** (1) The overlay must pass every engine with zero findings of any tier on `fixtures/site/blank.html`, in the item view with a focus path and in the new-issue form. (2) On real fixture pages (`keyboard/ok.html`, `keyboard/skip-link-missing.html`), the page's own findings with the overlay showing must equal the findings without it.
+- **Why:** axe-core works out a text's background from the stack of elements under each line. For text in a fixed layer, that stack includes whatever page content happens to be underneath. On a busy page axe can return "partially overlaps other elements" (a needs-review contrast item) for overlay text, depending on fonts, window size and where page boxes fall. That comes from how the check measures, not from the overlay's colours. Rendering the panel in an iframe would avoid it, but `engine-static` doesn't scan iframes, so the check would pass without testing anything.
+- **Alternatives:** One zero-findings scan of a busy page (fails or passes depending on geometry); an iframe panel (the check passes without testing anything).
+
 ## 2026-12-04: ADR numbering for guided review
 
 - **Decision:** The human verdict ADR is 0019. ADR 0001 to 0018 are taken on `main` (0007 by watch mode, 0017 by AI set judges, 0018 by engine observations).

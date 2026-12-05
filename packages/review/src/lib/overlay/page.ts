@@ -66,7 +66,9 @@ svg.path{position:fixed;left:0;top:0;pointer-events:none;overflow:visible}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#1b1b1b;color:#fff}
 h2,h3{margin:0;font-size:15px;font-weight:700}
 h2:focus,h3:focus{outline:3px solid #ffbf47;outline-offset:2px}
-.body{padding:10px}
+.body{padding:10px;background:#fff}
+/* Own opaque backgrounds: contrast tools resolve the colour on the text itself, whatever the page has underneath the fixed panel. */
+.body p,.body label,.body li,.body summary,.body h3,.body section{background:#fff}
 p{margin:0 0 8px}
 code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
 .tier{display:inline-block;font-weight:700;padding:0 6px;border:1px solid #1b1b1b;border-radius:4px}
@@ -90,13 +92,14 @@ ul{margin:6px 0 0;padding-left:18px}
 .error{color:#8a1c14;font-weight:600}
 .status{margin:0;padding:0 10px 8px;min-height:0}
 .status:empty{padding:0}
-.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.sr{position:fixed;left:0;top:0;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (prefers-reduced-motion:no-preference){.panel{transition:none}}
 @media (forced-colors:active){.hl{border-color:Highlight}.panel{border-color:CanvasText}}
 `;
 
   const SKELETON = `
 <div class="hl" hidden></div>
+<p class="sr item-status" role="status"></p>
 <aside class="panel" data-corner="br" aria-labelledby="cr-title">
   <div class="bar">
     <h2 id="cr-title" tabindex="-1">Clear A11Y review</h2>
@@ -160,8 +163,15 @@ ul{margin:6px 0 0;padding-left:18px}
     const el = q(sel);
     if (el) el.textContent = value;
   };
-  const announce = (value: string) => {
-    const el = q('.status');
+  /**
+   * Live-region messages. `item` announcements (the new item) go to a visually hidden region;
+   * action feedback ("Saved a new issue") also shows in the panel. The other region is cleared so
+   * stale text never lingers on screen.
+   */
+  const announce = (value: string, kind: 'action' | 'item' = 'action') => {
+    const el = q(kind === 'item' ? '.item-status' : '.status');
+    const other = q(kind === 'item' ? '.status' : '.item-status');
+    if (other) other.textContent = '';
     if (!el) return;
     el.textContent = '';
     // A fresh text node so screen readers announce repeats too.
@@ -287,6 +297,67 @@ ul{margin:6px 0 0;padding-left:18px}
     return `${bottom ? 'b' : 't'}${right ? 'r' : 'l'}` as 'br' | 'bl' | 'tr' | 'tl';
   };
 
+  type Corner = 'br' | 'bl' | 'tr' | 'tl';
+  const CORNERS: Corner[] = ['br', 'bl', 'tl', 'tr'];
+  const MARGIN = 8;
+  const overlaps = (
+    a: { left: number; top: number; right: number; bottom: number },
+    b: DOMRect | undefined,
+  ) =>
+    !!b &&
+    (b.width > 0 || b.height > 0) &&
+    a.left < b.right &&
+    a.right > b.left &&
+    a.top < b.bottom &&
+    a.bottom > b.top;
+
+  /** The page element that has keyboard focus now, if any (not the overlay, not the body). */
+  const focusedPageElement = (): Element | null => {
+    const active = document.activeElement;
+    if (!active || active === host || active === document.body) return null;
+    return active === document.documentElement ? null : active;
+  };
+
+  /**
+   * Where the panel sits. It stays put, so it never jumps while the tester works in it, except:
+   * for a new item, a new view, Move panel or a window resize it goes to the preferred corner (the
+   * tester's choice, else the one farthest from the item); and whenever it would cover the page
+   * element that has keyboard focus, it moves to the first corner that doesn't, so the overlay
+   * never hides focus on the page (WCAG 2.4.11). That check runs right away on every focus change.
+   */
+  let placeFresh = true;
+  const placePanel = () => {
+    const panel = q('.panel');
+    if (!panel) return;
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
+    const rectAt = (c: Corner) => {
+      const left = c[1] === 'l' ? MARGIN : window.innerWidth - MARGIN - w;
+      const top = c[0] === 't' ? MARGIN : window.innerHeight - MARGIN - h;
+      return { left, top, right: left + w, bottom: top + h };
+    };
+    const focused = focusedPageElement()?.getBoundingClientRect();
+    const shown = panel.dataset['corner'] as Corner | undefined;
+    if (!placeFresh && shown && !overlaps(rectAt(shown), focused)) return;
+    placeFresh = false;
+    const preferred = corner ?? autoCorner();
+    const current = (view === 'manual' ? picked : target)?.getBoundingClientRect();
+    const start = CORNERS.indexOf(preferred);
+    let best: Corner = preferred;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < CORNERS.length; i++) {
+      const c = CORNERS[(start + i) % CORNERS.length] as Corner;
+      const rect = rectAt(c);
+      const score = (overlaps(rect, focused) ? 2 : 0) + (overlaps(rect, current) ? 1 : 0);
+      if (score < bestScore) {
+        best = c;
+        bestScore = score;
+      }
+      if (score === 0) break;
+    }
+    if (panel.dataset['corner'] !== best) panel.dataset['corner'] = best;
+  };
+
   const tick = () => {
     frame = 0;
     if (!root) return;
@@ -301,8 +372,7 @@ ul{margin:6px 0 0;padding-left:18px}
     }
     if (item?.focusPath?.length && view === 'item') drawPath(item.focusPath);
     else drawPath(undefined);
-    const panel = q('.panel');
-    if (panel) panel.dataset['corner'] = corner ?? autoCorner();
+    placePanel();
   };
   const schedule = () => {
     if (!frame) frame = window.requestAnimationFrame(tick);
@@ -323,6 +393,7 @@ ul{margin:6px 0 0;padding-left:18px}
     if (itemView) itemView.hidden = next !== 'item';
     if (manualView) manualView.hidden = next !== 'manual';
     if (focus) q(next === 'item' ? '#cr-title' : '#cr-manual-h')?.focus();
+    placeFresh = true;
     schedule();
   };
 
@@ -421,10 +492,12 @@ ul{margin:6px 0 0;padding-left:18px}
         return;
       case 'move': {
         const order: ('br' | 'bl' | 'tl' | 'tr')[] = ['br', 'bl', 'tl', 'tr'];
-        const now = corner ?? autoCorner();
+        const shown = q('.panel')?.dataset['corner'] as Corner | undefined;
+        const now = shown ?? corner ?? autoCorner();
         corner = order[(order.indexOf(now) + 1) % order.length] ?? 'br';
         const names = { br: 'bottom right', bl: 'bottom left', tl: 'top left', tr: 'top right' };
         announce(`Panel moved to the ${names[corner]}.`);
+        placeFresh = true;
         schedule();
         return;
       }
@@ -526,10 +599,17 @@ ul{margin:6px 0 0;padding-left:18px}
     act(action, fromPanel);
   };
 
+  const onResize = () => {
+    placeFresh = true;
+    schedule();
+  };
+
   const onFocusIn = (e: FocusEvent) => {
     if (inOverlay(e)) return;
     const el = e.composedPath()[0];
     if (el instanceof Element) lastPageFocus = el;
+    // Move out of the way before anything measures where focus is.
+    placePanel();
   };
 
   const mount = () => {
@@ -618,6 +698,7 @@ ul{margin:6px 0 0;padding-left:18px}
       refocus = false;
       announce(
         `Item ${next.position} of ${next.total}, ${next.pending} left. ${next.tierLabel}, ${next.criteria}. ${next.message}`,
+        'item',
       );
       schedule();
     },
@@ -635,7 +716,7 @@ ul{margin:6px 0 0;padding-left:18px}
       window.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('scroll', schedule, true);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', onResize);
       if (frame) window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
       host?.remove();
@@ -649,7 +730,7 @@ ul{margin:6px 0 0;padding-left:18px}
   window.addEventListener('keydown', onKey, true);
   document.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('scroll', schedule, true);
-  window.addEventListener('resize', schedule);
+  window.addEventListener('resize', onResize);
   // Layout can move without scroll or resize (late content, animations): re-place now and then.
   timer = window.setInterval(() => {
     if (item) schedule();
