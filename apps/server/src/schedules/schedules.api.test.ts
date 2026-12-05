@@ -153,6 +153,16 @@ describe('schedules API (fake scan, memory queue)', () => {
     expect(hook.issues[0].message).toMatch(/ALLOWED_WEBHOOKS/);
     await bad({ ...ok, webhookUrl: 'file:///etc/passwd' });
     await bad({ ...ok, config: { auth: { storageState: '/etc/passwd' } } });
+    // Run analytics are sent by the CLI only (ADR 0004): a schedule must not make the
+    // server POST to a URL the requester chose.
+    const analytics = await bad({
+      ...ok,
+      config: { analytics: { endpoint: 'https://collector.example/runs' } },
+    });
+    expect(analytics.issues[0]).toMatchObject({
+      path: 'config.analytics.endpoint',
+      message: 'is not accepted over the API',
+    });
     await bad({ ...ok, extra: true });
     await http()
       .post('/schedules')
