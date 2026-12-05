@@ -26,9 +26,17 @@ describe('virtual screen reader', () => {
     expect(() => toClassicScript('var a = 1;', '__vsr')).toThrow(/no export clause/);
   });
 
+  it('only accepts plain identifiers in the export clause, so nothing else becomes code', () => {
+    expect(() => toClassicScript('var a=1;export{a as "x-y"};', '__vsr')).toThrow(/identifier/);
+    expect(() => toClassicScript('var a=1;export{alert(1)||a as x};', '__vsr')).toThrow(
+      /identifier/,
+    );
+    expect(() => toClassicScript('var a=1;export{a as x};', 'window.x')).toThrow(/identifier/);
+  });
+
   it('loads the installed bundle', () => {
     const script = virtualReaderScript();
-    expect(script).toContain('window["__clearA11yVsr"]');
+    expect(script).toContain('window.__clearA11yVsr=');
     expect(script.length).toBeGreaterThan(100_000);
   });
 

@@ -30,12 +30,24 @@ export function virtualReaderScript(): string {
   return bundle;
 }
 
+/** A plain JavaScript identifier: the only thing the export clause may contribute to code. */
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
+function identifier(name: string, what: string): string {
+  if (!IDENTIFIER.test(name)) {
+    throw new Error(`virtual screen reader bundle: ${what} "${name}" is not a plain identifier`);
+  }
+  return name;
+}
+
 /**
  * Pure: rewrites an ES module bundle that ends in `export{a as X,b as y}` into a script that
  * runs in a function scope and assigns `{X: a, y: b}` to `window[globalName]`. Throws when the
- * bundle has no export clause (a changed package layout must fail loudly, not silently).
+ * bundle has no export clause (a changed package layout must fail loudly, not silently), and
+ * when a name in it, or `globalName`, is not a plain identifier: only identifiers become code.
  */
 export function toClassicScript(source: string, globalName: string): string {
+  const target = identifier(globalName, 'global name');
   const start = source.lastIndexOf('export{');
   const end = start < 0 ? -1 : source.indexOf('}', start);
   if (start < 0 || end < 0) throw new Error('virtual screen reader bundle has no export clause');
@@ -43,12 +55,11 @@ export function toClassicScript(source: string, globalName: string): string {
     .slice(start + 'export{'.length, end)
     .split(',')
     .map((p) => p.trim().split(/\s+as\s+/))
-    .filter((p): p is [string, string] => p.length === 2 && Boolean(p[0]) && Boolean(p[1]));
+    .filter((p): p is [string, string] => p.length === 2 && Boolean(p[0]) && Boolean(p[1]))
+    .map(([local, exported]) => [identifier(local, 'local name'), identifier(exported, 'export')]);
   if (!pairs.length) throw new Error('virtual screen reader bundle exports nothing');
   const body = source.slice(0, start) + source.slice(end + 1).replace(/;?\s*$/, '');
-  const assign = `window[${JSON.stringify(globalName)}]={${pairs
-    .map(([local, exported]) => `${JSON.stringify(exported)}:${local}`)
-    .join(',')}};`;
+  const assign = `window.${target}={${pairs.map(([local, exported]) => `${exported}:${local}`).join(',')}};`;
   return `(function(){"use strict";${body.replace(/\/\/# sourceMappingURL=\S+/g, '')}\n${assign}})();`;
 }
 
