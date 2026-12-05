@@ -1,10 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import {
   expectFinding,
   expectNoFinding,
   fixtureHarness,
   fixturesExpectedDir,
+  seededExpectedFiles,
 } from '@clear-a11y/test-utils';
 import { createStatesEngine } from '../src/index.js';
 
@@ -13,12 +14,7 @@ afterAll(() => harness.close());
 
 const run = async (path: string) => createStatesEngine().run((await harness.open(path)).ctx);
 
-const walk = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
-  );
-const correctPatternPages = walk(fixturesExpectedDir())
-  .filter((f) => f.endsWith('.json'))
+const correctPatternPages = seededExpectedFiles()
   .filter(
     (f) => (JSON.parse(readFileSync(f, 'utf-8')) as { correctPattern: boolean }).correctPattern,
   )
