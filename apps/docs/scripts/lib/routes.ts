@@ -167,6 +167,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0017: AI set judges review several elements together; "checked: sufficient" records.',
   },
   {
+    source: 'docs/adr/0018-engine-observations.md',
+    slug: 'architecture/adr/0018-engine-observations',
+    description: 'ADR 0018: engines share observations (announcements) through the runner.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

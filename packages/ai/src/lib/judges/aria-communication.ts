@@ -371,7 +371,7 @@ const itemOf = (c: Candidate, n: number) => (c.input['items'] as ItemInput[] | u
 
 /**
  * Reviews what assistive technology users are told: ARIA labels and descriptions, and the live
- * region, status and alert messages the announcement recorder heard (ADR 0010). Three questions
+ * region, status and alert messages the announcement recorder heard (ADR 0018). Three questions
  * per item: does it communicate, is it the right thing for this control or state, and does it
  * help the user follow the process. Candidates are picked in code (generic labels, labels that
  * differ from the visible text, pointing descriptions, messages without context); errors tied to

@@ -110,7 +110,7 @@ export function createAiEngine(
   return {
     name: ENGINE_NAME,
     mutatesPage: false,
-    // aria-communication reviews what engine-at's announcement recorder heard (ADR 0010).
+    // aria-communication reviews what engine-at's announcement recorder heard (ADR 0018).
     readsObservations: true,
     calls: () => calls,
     async run(ctx: PageContext): Promise<Finding[]> {

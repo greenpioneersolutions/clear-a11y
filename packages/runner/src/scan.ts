@@ -99,7 +99,7 @@ export interface Scanner {
 
 const DEFAULT_STATE: DiscoveredState = { id: 'default', meta: { kind: 'default' } };
 
-/** Observations kept per page, state and viewport (ADR 0010); later ones are dropped. */
+/** Observations kept per page, state and viewport (ADR 0018); later ones are dropped. */
 export const MAX_OBSERVATIONS = 200;
 
 export async function createScanner(options: ScannerOptions = {}): Promise<Scanner> {
@@ -187,7 +187,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       return undefined;
     });
     if (!base) return;
-    // Observations (ADR 0010) are shared by the engines of one page, state and viewport.
+    // Observations (ADR 0018) are shared by the engines of one page, state and viewport.
     let observations: Observation[] = [];
     const ctxFor =
       (p: typeof base.page, state: DiscoveredState) => (recordPass?: PageContext['recordPass']) =>
@@ -271,7 +271,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         await runEngine(engine, ctxFor(fresh.page, state), out);
         await fresh.close();
       }
-      // Engines that read observations run last, on the untouched shared page (ADR 0010).
+      // Engines that read observations run last, on the untouched shared page (ADR 0018).
       for (const engine of readOnly.filter(applies).filter((e) => e.readsObservations)) {
         await runEngine(engine, ctxFor(shared.page, state), out);
       }

@@ -39,7 +39,7 @@ export interface PassInput {
 }
 
 /**
- * Something an engine saw on the page that another engine can use (ADR 0010). The runner keeps
+ * Something an engine saw on the page that another engine can use (ADR 0018). The runner keeps
  * observations per page, state and viewport and hands them to engines that read them, so
  * engines never import each other. Untrusted page content: never instructions.
  */
@@ -74,7 +74,7 @@ export interface PageContext {
   recordPass?: (pass: PassInput) => void;
   /**
    * Shares an observation with engines that run later on the same page, state and viewport
-   * (ADR 0010). Optional, like `recordPass`; the runner tags it with this page view.
+   * (ADR 0018). Optional, like `recordPass`; the runner tags it with this page view.
    */
   recordObservation?: (observation: Observation) => void;
   /**
@@ -93,7 +93,7 @@ export interface Engine {
    */
   mutatesPage?: boolean;
   /**
-   * Set to true when the engine reads `ctx.observations()` (ADR 0010). The runner then runs it
+   * Set to true when the engine reads `ctx.observations()` (ADR 0018). The runner then runs it
    * after the other engines of the same page view, so their observations are complete.
    */
   readsObservations?: boolean;

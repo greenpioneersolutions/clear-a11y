@@ -40,3 +40,4 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0015](0015-real-screen-reader-confirmation.md) | A real screen reader only confirms findings                 | Accepted |
 | [0016](0016-retest-status-model.md)             | Retest against a previous report                            | Accepted |
 | [0017](0017-ai-set-judges.md)                   | AI set judges and "checked: sufficient" records             | Accepted |
+| [0018](0018-engine-observations.md)             | Engines share observations through the runner               | Accepted |
