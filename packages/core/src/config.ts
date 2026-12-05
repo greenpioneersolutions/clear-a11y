@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AnalyticsConfigSchema } from './analytics.js';
 import { TierSchema } from './finding.js';
+import { TicketsConfigSchema } from './tickets.js';
 
 export const ViewportSchema = z.object({
   name: z.string().describe('A name for the viewport, shown in findings ("desktop", "mobile").'),
@@ -216,6 +217,7 @@ export const ConfigSchema = z.object({
     .prefault({})
     .describe('Where and how reports are written.'),
   analytics: AnalyticsConfigSchema,
+  tickets: TicketsConfigSchema,
   failOn: TierSchema.default('violation').describe(
     'Lowest tier that makes the command exit with code 1. `violation` (the default) is safe for CI. Same as `--fail-on`.',
   ),
