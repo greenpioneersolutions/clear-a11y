@@ -1,6 +1,13 @@
-import { evaluateRadioGroup, type RadioStep } from '../../rules/radio-group-keyboard.js';
+import {
+  evaluateRadioGroup,
+  radioGroupKeyboardRule,
+  type RadioStep,
+} from '../../rules/radio-group-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+/** Keys pressed on the radio group's Tab stop, in order. */
+export const RADIO_GROUP_KEYS = ['ArrowDown', 'ArrowDown', 'Space'] as const;
 
 interface RadioRead {
   radios: number;
@@ -48,7 +55,7 @@ export async function runRadioGroup(drv: Driver, widget: Widget): Promise<Proble
   if (initial.target) {
     await drv.focus(initial.target);
     nav.push({ key: 'start', ...(await drv.evaluate(readRadioGroup, widget.selector))!.step });
-    for (const key of ['ArrowDown', 'ArrowDown', ' ']) {
+    for (const key of RADIO_GROUP_KEYS) {
       await drv.press(key);
       const r = await drv.evaluate(readRadioGroup, widget.selector);
       if (r) nav.push({ key, ...r.step });
@@ -61,3 +68,23 @@ export async function runRadioGroup(drv: Driver, widget: Widget): Promise<Proble
     nav,
   });
 }
+
+export const RADIO_GROUP_CONTRACT: KeyboardContract = {
+  kind: 'radiogroup',
+  title: 'Radio group',
+  roles: ['radiogroup', 'radio'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/radio/',
+  ruleIds: [radioGroupKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect:
+        'Tab reaches the group: the checked radio, or the first radio when none is checked. A group with no radio in the Tab sequence is a violation.',
+    },
+    {
+      keys: [...new Set(RADIO_GROUP_KEYS)],
+      expect:
+        'The arrow keys move focus (and usually the checked state) to the next radio, and Space checks the focused one; aria-checked follows what is shown. Radios that are each a Tab stop with no arrow keys are reported for review.',
+    },
+  ],
+};

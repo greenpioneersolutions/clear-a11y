@@ -1,6 +1,16 @@
-import { evaluateTree, type TreeBranchStep, type TreeNavStep } from '../../rules/tree-keyboard.js';
+import {
+  evaluateTree,
+  treeKeyboardRule,
+  type TreeBranchStep,
+  type TreeNavStep,
+} from '../../rules/tree-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+/** Moves between tree items. */
+export const TREE_NAV_KEY = 'ArrowDown';
+/** Opens a collapsed branch: Right Arrow first, then Enter if Right did nothing. */
+export const TREE_OPEN_KEYS = ['ArrowRight', 'Enter'] as const;
 
 interface TreeRead {
   items: number;
@@ -68,9 +78,9 @@ export async function runTree(drv: Driver, widget: Widget): Promise<Problem[]> {
     await drv.focus(initial.target);
     nav.push({ key: 'start', active: (await drv.evaluate(readTree, widget.selector))!.active });
     for (let i = 0; i < 2; i++) {
-      await drv.press('ArrowDown');
+      await drv.press(TREE_NAV_KEY);
       const r = await drv.evaluate(readTree, widget.selector);
-      if (r) nav.push({ key: 'ArrowDown', active: r.active });
+      if (r) nav.push({ key: TREE_NAV_KEY, active: r.active });
     }
   }
   const branch = initial.branch;
@@ -95,13 +105,13 @@ export async function runTree(drv: Driver, widget: Widget): Promise<Problem[]> {
   await drv.focus(initial.target === widget.selector ? widget.selector : branch);
   const first = await read('start');
   if (first) keys.push(first);
-  await drv.press('ArrowRight');
-  const right = await read('ArrowRight');
+  await drv.press(TREE_OPEN_KEYS[0]);
+  const right = await read(TREE_OPEN_KEYS[0]);
   if (right) keys.push(right);
   let click: TreeBranchStep[] | undefined;
   if (right && right.expanded !== 'true' && right.visibleItems === first?.visibleItems) {
-    await drv.press('Enter');
-    const enter = await read('Enter');
+    await drv.press(TREE_OPEN_KEYS[1]);
+    const enter = await read(TREE_OPEN_KEYS[1]);
     if (enter) keys.push(enter);
     if (enter && enter.expanded !== 'true' && enter.visibleItems === first?.visibleItems) {
       await drv.fresh();
@@ -122,3 +132,32 @@ export async function runTree(drv: Driver, widget: Widget): Promise<Problem[]> {
     ...(click ? { click } : {}),
   });
 }
+
+export const TREE_CONTRACT: KeyboardContract = {
+  kind: 'tree',
+  title: 'Tree view',
+  roles: ['tree', 'treeitem', 'group'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/treeview/',
+  ruleIds: [treeKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'Tab reaches the tree: one item (or the tree itself) is in the Tab sequence.',
+    },
+    {
+      keys: [TREE_NAV_KEY],
+      expect:
+        'Down Arrow moves to the next visible item. A tree whose items are only reachable with Tab is reported for review.',
+    },
+    {
+      keys: [...TREE_OPEN_KEYS],
+      expect:
+        'Right Arrow opens a collapsed branch and aria-expanded becomes "true". Enter instead of Right Arrow is reported for review; a branch that shows its children while aria-expanded stays "false" is a violation.',
+    },
+    {
+      keys: ['click'],
+      expect:
+        'Only when no key opened the branch: a click that opens it shows the branch is mouse-only, a violation.',
+    },
+  ],
+};

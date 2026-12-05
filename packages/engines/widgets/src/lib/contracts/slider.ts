@@ -1,6 +1,13 @@
-import { evaluateSlider, type SliderStep } from '../../rules/slider-keyboard.js';
+import {
+  evaluateSlider,
+  sliderKeyboardRule,
+  type SliderStep,
+} from '../../rules/slider-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+/** Keys pressed on a focused slider, in order. */
+export const SLIDER_KEYS = ['ArrowRight', 'ArrowUp', 'Home', 'End'] as const;
 
 interface SliderRead {
   tabbable: boolean;
@@ -42,7 +49,7 @@ export async function runSlider(drv: Driver, widget: Widget): Promise<Problem[]>
   if (initial.tabbable) {
     await drv.focus(widget.selector);
     nav.push({ key: 'start', ...(await drv.evaluate(readSlider, widget.selector))!.step });
-    for (const key of ['ArrowRight', 'ArrowUp', 'Home', 'End']) {
+    for (const key of SLIDER_KEYS) {
       await drv.press(key);
       const r = await drv.evaluate(readSlider, widget.selector);
       if (r) nav.push({ key, ...r.step });
@@ -56,3 +63,23 @@ export async function runSlider(drv: Driver, widget: Widget): Promise<Problem[]>
     nav,
   });
 }
+
+export const SLIDER_CONTRACT: KeyboardContract = {
+  kind: 'slider',
+  title: 'Slider',
+  roles: ['slider'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/slider/',
+  ruleIds: [sliderKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect:
+        'Tab reaches the slider. Only custom sliders (role="slider") are tested; the browser handles <input type="range">.',
+    },
+    {
+      keys: [...SLIDER_KEYS],
+      expect:
+        'Right and Up Arrow change the value, and aria-valuenow follows what is shown. Home and End go to aria-valuemin and aria-valuemax. A slider no key moves, or whose aria-valuenow stays the same while it moves on screen, is a violation; missing Home and End is reported for review.',
+    },
+  ],
+};
