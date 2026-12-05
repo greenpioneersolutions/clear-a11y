@@ -122,8 +122,31 @@ export class Prober implements ProbeDriver {
     );
   }
 
+  /**
+   * Shares what assistive technology was told after an action with engines that read observations
+   * (ADR 0010), for example the AI judge that reviews status and live-region messages.
+   */
+  private observe(
+    report: ProbeReport,
+    trigger: { selector: string; action: 'press' | 'submit' | 'replay' } | undefined,
+  ): void {
+    if (!this.ctx.recordObservation) return;
+    for (const a of reduceAnnouncements(report.announcements)) {
+      this.ctx.recordObservation({
+        kind: 'announcement',
+        politeness: a.politeness,
+        text: a.text.slice(0, 500),
+        region: a.selector,
+        ...(trigger ? { trigger } : {}),
+      });
+    }
+  }
+
   /** Marks, presses the control (a trusted click), waits for the DOM to settle and reports. */
-  private async press(selector: string): Promise<ProbeReport | undefined> {
+  private async press(
+    selector: string,
+    action: 'press' | 'submit' = 'press',
+  ): Promise<ProbeReport | undefined> {
     const found = await this.page.evaluate((sel) => {
       const el = document.querySelector(sel);
       if (!el) return false;
@@ -143,7 +166,9 @@ export class Prober implements ProbeDriver {
         .catch(() => undefined);
     }
     if (this.navigated) return undefined;
-    return this.settle().catch(() => undefined);
+    const report = await this.settle().catch(() => undefined);
+    if (report) this.observe(report, { selector, action });
+    return report;
   }
 
   /** Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset. */
@@ -398,7 +423,7 @@ export class Prober implements ProbeDriver {
       if (!form.submitter || form.nativeValidation) continue;
       await this.fresh();
       const before = await this.fields(form.selector);
-      const report = await this.press(form.submitter);
+      const report = await this.press(form.submitter, 'submit');
       if (!report || report.nativeSubmit) continue;
       findings.push(...(await this.judgeSubmit(form.selector, before, report, true)));
     }
@@ -416,6 +441,8 @@ export class Prober implements ProbeDriver {
     if (this.navigated) return [];
     const report = await this.settle();
     if (report.nativeSubmit) return [];
+    const trigger = this.ctx.stateMeta?.triggerSelector;
+    this.observe(report, trigger ? { selector: trigger, action: 'replay' } : undefined);
     return this.judgeSubmit('body', before, report, false);
   }
 
