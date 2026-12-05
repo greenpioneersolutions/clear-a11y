@@ -98,6 +98,9 @@
     },
     {
       "path": "./packages/fix"
+    },
+    {
+      "path": "./packages/engines/pdf"
     }
   ],
   "compilerOptions": {}

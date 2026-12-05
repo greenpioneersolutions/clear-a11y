@@ -65,9 +65,15 @@ const engineToggles = z
       .describe(
         'Voice control: says "click <visible label>" for every control and checks what "show numbers" can reach, like Dragon, Voice Control and Voice Access.',
       ),
+    pdf: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Validates PDFs linked from scanned pages (and PDFs in repo scans) with veraPDF. Off by default: it needs veraPDF and Java installed. See PDF checks.',
+      ),
   })
   .prefault({})
-  .describe('Turn individual engines on or off. All are on by default.');
+  .describe('Turn individual engines on or off. All are on by default, except `pdf`.');
 
 /**
  * The config file. Every field carries a `.describe()` text: it is the user-facing description in
@@ -192,6 +198,47 @@ export const ConfigSchema = z.object({
     })
     .prefault({})
     .describe('Options for the accessibility-tree engine.'),
+  pdf: z
+    .object({
+      verapdf: z
+        .string()
+        .optional()
+        .describe(
+          'Path to the veraPDF command. Default: `verapdf` on the PATH. When it is missing, PDF checks are skipped with a one-line message and the scan carries on.',
+        ),
+      profile: z
+        .string()
+        .optional()
+        .describe(
+          "A veraPDF validation profile file to use instead of veraPDF's built-in PDF/UA-1 profile, for example the experimental WCAG 2.2 machine profile from the veraPDF-validation-profiles repository.",
+        ),
+      sameOrigin: z
+        .boolean()
+        .default(true)
+        .describe(
+          'Only download PDFs from the same origin as the page that links to them. Downloads go through the browser, so the egress guard and your login apply.',
+        ),
+      maxDocuments: z
+        .number()
+        .int()
+        .positive()
+        .default(20)
+        .describe('Upper limit on PDFs validated per scan.'),
+      maxBytes: z
+        .number()
+        .int()
+        .positive()
+        .default(25_000_000)
+        .describe('PDFs larger than this (in bytes) are skipped.'),
+      timeoutMs: z
+        .number()
+        .int()
+        .positive()
+        .default(120_000)
+        .describe('Time limit for one veraPDF run, in milliseconds.'),
+    })
+    .prefault({})
+    .describe('Options for PDF checks (`engines.pdf`).'),
   auth: z
     .object({
       storageState: z

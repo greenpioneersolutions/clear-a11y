@@ -7,6 +7,7 @@ import { createVisualEngine } from '@clear-a11y/engine-visual';
 import { createAtEngine } from '@clear-a11y/engine-at';
 import { createWidgetsEngine } from '@clear-a11y/engine-widgets';
 import { createVoiceEngine } from '@clear-a11y/engine-voice';
+import { createPdfEngine } from '@clear-a11y/engine-pdf';
 import {
   createAiEngine,
   createPersonaEngine,
@@ -15,7 +16,7 @@ import {
 } from '@clear-a11y/ai';
 
 export interface EngineRegistration {
-  /** Key in `config.engines` that toggles this engine (static, keyboard, states, visual, at, widgets, voice, ai, personas). */
+  /** Key in `config.engines` that toggles this engine (static, keyboard, states, visual, at, widgets, voice, pdf, ai, personas). */
   key: string;
   /** Extra condition on top of the toggle, e.g. AI judges only when a provider is configured. */
   enabled?(config: ClearA11yConfig): boolean;
@@ -31,6 +32,8 @@ export const ENGINE_REGISTRY: EngineRegistration[] = [
   { key: 'at', create: () => createAtEngine() },
   { key: 'widgets', create: () => createWidgetsEngine() },
   { key: 'voice', create: () => createVoiceEngine() },
+  // PDF checks: opt-in (`engines.pdf` defaults to false) because they need veraPDF and Java.
+  { key: 'pdf', create: () => createPdfEngine() },
   // AI judges: registered only when the user configured a provider. With the default `none`,
   // nothing is created and no page content can leave the machine.
   {

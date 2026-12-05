@@ -33,4 +33,4 @@ export {
   type LivePageScanOptions,
   type LivePageScanResult,
 } from './live.js';
-export { runEngine, type EngineOutput } from './run-engine.js';
+export { runEngine, takeDocuments, type EngineOutput } from './run-engine.js';
