@@ -41,6 +41,14 @@ describe('checkUrl', () => {
     expect(parseAllowedOrigins(' , ')).toEqual([]);
     expect(checkUrl('https://anything.test/', [])).toBe('https://anything.test/');
   });
+
+  it('strips trailing slashes quickly, even from a long run of slashes', () => {
+    const start = Date.now();
+    const [pattern] = parseAllowedOrigins(`https://a.org${'/'.repeat(5_000)}x`);
+    expect(pattern?.test('https://a.org')).toBe(false);
+    expect(parseAllowedOrigins('https://a.org///')[0]?.test('https://a.org')).toBe(true);
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('checkRepoPath', () => {
