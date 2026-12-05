@@ -1,0 +1,126 @@
+import type { AnalyticsConfig, RunEvent, RunEventTargetType, ScanResult } from '@clear-a11y/core';
+import { buildRunEvent } from './event.js';
+import { detectGitInfo, runGit, type GitRunner } from './git.js';
+
+/** How long one send may take before it is abandoned. */
+export const ANALYTICS_TIMEOUT_MS = 3000;
+
+type FetchFn = (input: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status'>>;
+
+/**
+ * Why analytics are off for this run, or undefined when they are on. Off unless an endpoint is
+ * configured, and always off when `DO_NOT_TRACK` is set to `1` or `true`.
+ */
+export function analyticsOffReason(
+  settings: Pick<AnalyticsConfig, 'endpoint'> | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  if (!settings?.endpoint) return 'no analytics.endpoint configured';
+  const dnt = env['DO_NOT_TRACK']?.trim().toLowerCase();
+  if (dnt === '1' || dnt === 'true') return 'DO_NOT_TRACK is set';
+  return undefined;
+}
+
+export interface SendRunEventOptions {
+  endpoint: string;
+  /** Bearer token for the server. */
+  token?: string;
+  timeoutMs?: number;
+  fetch?: FetchFn;
+}
+
+export type SendOutcome = { ok: true; status: number } | { ok: false; reason: string };
+
+function failureReason(err: unknown, timeoutMs: number): string {
+  const e = err as { name?: string; cause?: { code?: string }; message?: string };
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError')
+    return `timed out after ${timeoutMs} ms`;
+  if (e?.cause?.code) return `network error ${e.cause.code}`;
+  return e?.message ? `network error: ${e.message}` : 'network error';
+}
+
+/**
+ * POSTs one event as JSON. Never throws. Redirects are refused, so the token is only ever sent to
+ * the configured endpoint.
+ */
+export async function sendRunEvent(
+  event: RunEvent,
+  options: SendRunEventOptions,
+): Promise<SendOutcome> {
+  const timeoutMs = options.timeoutMs ?? ANALYTICS_TIMEOUT_MS;
+  const doFetch: FetchFn = options.fetch ?? ((input, init) => fetch(input, init));
+  try {
+    const res = await doFetch(options.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': `clear-a11y/${event.tool.version}`,
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: JSON.stringify(event),
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return res.ok ? { ok: true, status: res.status } : { ok: false, reason: `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, reason: failureReason(err, timeoutMs) };
+  }
+}
+
+export interface ReportRunOptions {
+  result: ScanResult;
+  target: RunEventTargetType;
+  /** The resolved `analytics` config section. */
+  analytics: AnalyticsConfig | undefined;
+  /** Folder to read the git repo name and commit from: the scanned repo, or the current folder. */
+  gitDir: string;
+  env?: NodeJS.ProcessEnv;
+  /** Gets the one-line failure notice (the CLI writes it to stderr). */
+  warn?: (line: string) => void;
+  timeoutMs?: number;
+  fetch?: FetchFn;
+  git?: GitRunner;
+}
+
+export type ReportRunOutcome =
+  | { status: 'off'; reason: string }
+  | { status: 'sent'; event: RunEvent }
+  | { status: 'failed'; reason: string; event?: RunEvent };
+
+/**
+ * Sends the run event when analytics are configured (ADR 0004). Off by default: with no endpoint,
+ * or with `DO_NOT_TRACK=1`, it returns before touching git or the network. A failure produces
+ * one warning line and never throws, so it can't fail a scan.
+ */
+export async function reportRun(options: ReportRunOptions): Promise<ReportRunOutcome> {
+  const env = options.env ?? process.env;
+  const off = analyticsOffReason(options.analytics, env);
+  if (off || !options.analytics) return { status: 'off', reason: off ?? 'off' };
+  const { endpoint, repo, tokenEnv } = options.analytics;
+  const fail = (reason: string, event?: RunEvent): ReportRunOutcome => {
+    options.warn?.(`clear-a11y: analytics event not sent (${reason}). The scan is unaffected.\n`);
+    return { status: 'failed', reason, ...(event ? { event } : {}) };
+  };
+  try {
+    const token = tokenEnv ? env[tokenEnv]?.trim() : undefined;
+    if (tokenEnv && !token) return fail(`environment variable ${tokenEnv} is empty`);
+    const git = await detectGitInfo(options.gitDir, options.git ?? runGit);
+    const name = repo ?? git.name;
+    const event = buildRunEvent(options.result, {
+      target: options.target,
+      ...(name ? { repo: name } : {}),
+      ...(git.commit ? { commit: git.commit } : {}),
+    });
+    const sent = await sendRunEvent(event, {
+      endpoint,
+      ...(token ? { token } : {}),
+      ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+    });
+    return sent.ok ? { status: 'sent', event } : fail(sent.reason, event);
+  } catch (err) {
+    return fail(
+      (err instanceof Error ? err.message.split('\n')[0] : undefined) || 'unexpected error',
+    );
+  }
+}

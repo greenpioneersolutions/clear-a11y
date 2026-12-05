@@ -21,3 +21,4 @@ export { allRules } from './rules.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';
 export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './repo.js';
 export * from './keyboard-walk.js';
+export * from './analytics/index.js';
