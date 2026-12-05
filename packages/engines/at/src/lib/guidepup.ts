@@ -1,4 +1,10 @@
-import type { Logger } from '@clear-a11y/browser';
+import type { Logger, Page } from '@clear-a11y/browser';
+import {
+  nvdaToWebContent,
+  voiceOverToWebContent,
+  type GuidepupDriver,
+  type GuidepupModule,
+} from './web-content.js';
 
 /**
  * Optional real screen reader, via Guidepup (https://www.guidepup.dev). Opt-in with
@@ -14,6 +20,11 @@ export interface ScreenReaderAdapter {
   name: 'voiceover' | 'nvda';
   start(): Promise<void>;
   stop(): Promise<void>;
+  /**
+   * Moves the reader from the browser's own controls into the page, at its top, and clears what
+   * it has said so far (`web-content.ts`).
+   */
+  enterWebContent(page: Page): Promise<void>;
   /** Moves the reading cursor to the next item (VoiceOver: VO-Right Arrow; NVDA: Down Arrow). */
   next(): Promise<void>;
   /** Everything spoken since start. */
@@ -29,7 +40,7 @@ export function guidepupScreenReaderFor(platform: string): SupportedScreenReader
   return undefined;
 }
 
-interface GuidepupReader {
+interface GuidepupReader extends GuidepupDriver {
   start(): Promise<void>;
   stop(): Promise<void>;
   next(): Promise<void>;
@@ -66,30 +77,62 @@ export async function loadGuidepup(
     name,
     start: () => reader.start(),
     stop: () => reader.stop(),
+    enterWebContent: (page) =>
+      name === 'voiceover'
+        ? voiceOverToWebContent(reader, mod as GuidepupModule, page, { log })
+        : nvdaToWebContent(reader, mod as GuidepupModule, page, { log }),
     next: () => reader.next(),
     spokenPhrases: () => reader.spokenPhraseLog(),
   };
 }
 
+/** Consecutive silent "next item" presses after which the reader is taken to be done. */
+const MAX_SILENT = 10;
+/** Times the reader is moved into the page when a reading heard at most one distinct thing. */
+const MAX_ENTRIES = 2;
+
+/** Presses "next item" until `maxStops`, a repeat at the end of the page, or a long silence. */
+async function readOnce(reader: ScreenReaderAdapter, maxStops: number): Promise<string[]> {
+  let same = 0;
+  let silent = 0;
+  let last = '';
+  for (let i = 0; i < maxStops && same < 3 && silent < MAX_SILENT; i++) {
+    await reader.next();
+    const now = ((await reader.spokenPhrases()).at(-1) ?? '').trim();
+    if (!now) {
+      silent++;
+      continue;
+    }
+    silent = 0;
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+  return (await reader.spokenPhrases()).filter((phrase) => phrase.trim() !== '');
+}
+
 /**
  * Reads the page from the top with the real screen reader, pressing its "next item" key up to
- * `maxStops` times, and returns what it said. The browser window must be the frontmost window
- * (a headed browser in a desktop session), because the OS screen reader reads what has focus.
- * Stops early when the reader keeps saying the same thing (the end of the page).
+ * `maxStops` times, and returns what it said (empty phrases dropped). It first moves the reader
+ * into the page (`enterWebContent`), so the browser window must be in a desktop session.
+ * Stops early when the reader says the same thing four times in a row, ignoring silences in
+ * between (the end of the page, or a reader stuck outside it), or stays silent `MAX_SILENT` times.
+ * When a reading heard at most one distinct phrase (VoiceOver just after it starts can stay on
+ * the "web content" group), it moves the reader into the page once more and reads again.
  */
-export async function readAloud(reader: ScreenReaderAdapter, maxStops: number): Promise<string[]> {
+export async function readAloud(
+  reader: ScreenReaderAdapter,
+  page: Page,
+  maxStops: number,
+): Promise<string[]> {
   await reader.start();
   try {
-    let same = 0;
-    let last = '';
-    for (let i = 0; i < maxStops && same < 3; i++) {
-      await reader.next();
-      const log = await reader.spokenPhrases();
-      const now = log.at(-1) ?? '';
-      same = now === last ? same + 1 : 0;
-      last = now;
+    let log: string[] = [];
+    for (let entry = 0; entry < MAX_ENTRIES; entry++) {
+      await reader.enterWebContent(page);
+      log = await readOnce(reader, maxStops);
+      if (new Set(log).size > 1) break;
     }
-    return await reader.spokenPhrases();
+    return log;
   } finally {
     await reader.stop();
   }

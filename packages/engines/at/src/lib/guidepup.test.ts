@@ -1,4 +1,4 @@
-import { silentLogger } from '@clear-a11y/browser';
+import { silentLogger, type Page } from '@clear-a11y/browser';
 import {
   confirmWithScreenReader,
   guidepupScreenReaderFor,
@@ -16,6 +16,7 @@ function fakeReader(script: string[]): ScreenReaderAdapter & { calls: string[] }
     calls,
     start: async () => void calls.push('start'),
     stop: async () => void calls.push('stop'),
+    enterWebContent: async () => void calls.push('enter'),
     next: async () => {
       calls.push('next');
       said.push(script[Math.min(said.length, script.length - 1)]!);
@@ -41,9 +42,11 @@ describe('guidepup adapter', () => {
     expect(confirmWithScreenReader(0.8, true)).toBe(0.9);
   });
 
+  const page = {} as Page;
+
   it('reads aloud until the limit or until the reader repeats itself at the end', async () => {
     const short = fakeReader(['Shop, heading level 1', 'Cart Cart, link', 'end of web content']);
-    expect(await readAloud(short, 50)).toEqual([
+    expect(await readAloud(short, page, 50)).toEqual([
       'Shop, heading level 1',
       'Cart Cart, link',
       'end of web content',
@@ -51,10 +54,55 @@ describe('guidepup adapter', () => {
       'end of web content',
       'end of web content',
     ]);
-    expect(short.calls[0]).toBe('start');
+    expect(short.calls.slice(0, 3)).toEqual(['start', 'enter', 'next']);
     expect(short.calls.at(-1)).toBe('stop');
     const long = fakeReader(['a', 'b', 'c', 'd', 'e']);
-    expect(await readAloud(long, 2)).toEqual(['a', 'b']);
+    expect(await readAloud(long, page, 2)).toEqual(['a', 'b']);
+  });
+
+  it('stops when the reader is stuck saying one thing between silences, and drops the silences', async () => {
+    // What VoiceOver did on a CI runner that never entered the page: the same phrase, then nothing.
+    const loop = Array.from({ length: 150 }, () => ['Returns web content', '']).flat();
+    const stuck = fakeReader(['Shop, heading level 1', ...loop]);
+    const log = await readAloud(stuck, page, 300);
+    expect(log).toEqual([
+      'Shop, heading level 1',
+      'Returns web content',
+      'Returns web content',
+      'Returns web content',
+      'Returns web content',
+    ]);
+    expect(stuck.calls.filter((c) => c === 'next').length).toBeLessThan(20);
+  });
+
+  it('enters the page once more when the first reading heard only one thing', async () => {
+    // VoiceOver right after it starts: still on the "web content" group, not inside it.
+    const readings = [['Team web content'], ['heading level 1 Meet the team', 'end of main']];
+    const reader = fakeReader([]);
+    let said: string[] = [];
+    let script: string[] = [];
+    reader.enterWebContent = async () => {
+      reader.calls.push('enter');
+      script = readings.shift() ?? [];
+      said = []; // like Guidepup: entering the page clears the log
+    };
+    reader.next = async () => {
+      reader.calls.push('next');
+      said.push(script[Math.min(said.length, script.length - 1)] ?? '');
+    };
+    reader.spokenPhrases = async () => [...said];
+    const log = await readAloud(reader, page, 50);
+    expect(reader.calls.filter((c) => c === 'enter')).toHaveLength(2);
+    expect(log.slice(0, 2)).toEqual(['heading level 1 Meet the team', 'end of main']);
+    expect(reader.calls.filter((c) => c === 'start' || c === 'stop')).toEqual(['start', 'stop']);
+  });
+
+  it('stops after a long silence', async () => {
+    const silent = fakeReader(['']);
+    expect(await readAloud(silent, page, 300)).toEqual([]);
+    // Ten silent presses per reading; a silent reading is retried once.
+    expect(silent.calls.filter((c) => c === 'enter')).toHaveLength(2);
+    expect(silent.calls.filter((c) => c === 'next').length).toBeLessThanOrEqual(20);
   });
 
   it('stops the screen reader even when reading fails', async () => {
@@ -62,8 +110,8 @@ describe('guidepup adapter', () => {
     r.next = async () => {
       throw new Error('no focus');
     };
-    await expect(readAloud(r, 5)).rejects.toThrow('no focus');
-    expect(r.calls).toEqual(['start', 'stop']);
+    await expect(readAloud(r, page, 5)).rejects.toThrow('no focus');
+    expect(r.calls).toEqual(['start', 'enter', 'stop']);
   });
 
   // Drives the real OS screen reader. Never in CI: opt in with CLEAR_A11Y_GUIDEPUP=1 after

@@ -83,7 +83,7 @@ All options live under `at` in `clear-a11y` config:
 
 Findings always come from the deterministic checks and the virtual screen reader. A real screen reader (VoiceOver on macOS, NVDA on Windows) is an optional extra that can only **raise confidence** on findings that already exist. It never creates, removes or re-tiers a finding, and it is never needed for CI.
 
-With `at: { guidepup: true }`, after its other checks the engine brings the page to the front, presses the real reader's "next item" key up to `guidepupMaxStops` times, and compares what it said with each virtual-screen-reader finding (`confirmFindings` in `src/lib/confirm.ts`). A finding is confirmed when the real reader said the same words in the same order: the reordered items of `at/reading-order`, the name of `at/announcement-order`, the repeated words of `at/announcement-redundant`. A confirmed finding gets a higher confidence and `evidence.data.confirmedBy: "voiceover"` (or `"nvda"`). Heading and landmark findings need the reader's navigation keys and are left as they are.
+With `at: { guidepup: true }`, after its other checks the engine moves the real reader into the page (VoiceOver: the browser is brought forward and "web content" is picked in the Item Chooser, then interacted with; NVDA: the browser window gets focus and NVDA moves to the top in browse mode; `src/lib/web-content.ts`, adapted from @guidepup/playwright). Then it presses the reader's "next item" key up to `guidepupMaxStops` times, stopping early when the reader keeps repeating itself or goes silent, and compares what it said with each virtual-screen-reader finding (`confirmFindings` in `src/lib/confirm.ts`). A finding is confirmed when the real reader said the same words in the same order: the reordered items of `at/reading-order`, the name of `at/announcement-order`, the repeated words of `at/announcement-redundant`. A confirmed finding gets a higher confidence and `evidence.data.confirmedBy: "voiceover"` (or `"nvda"`). Heading and landmark findings need the reader's navigation keys and are left as they are.
 
 To use it locally:
 
@@ -94,7 +94,12 @@ To use it locally:
 
 The engine loads Guidepup with a dynamic import only when this is on and the platform is supported. The adapter (`ScreenReaderAdapter`, `readAloud`) lives in `src/lib/guidepup.ts`.
 
-In this repository, the **Real screen reader** workflow (`.github/workflows/screen-reader.yml`, manual trigger only) does the setup on a macOS or Windows runner and runs `nx run @clear-a11y/engine-at:test-screen-reader`: it reads the virtual-screen-reader fixture pages aloud, checks that the findings are the same with and without the real reader, and uploads what the reader said.
+In this repository, the **Real screen reader** workflow (`.github/workflows/screen-reader.yml`, manual trigger only) does the setup on a macOS or Windows runner and runs `nx run @clear-a11y/engine-at:test-screen-reader`: it reads the virtual-screen-reader fixture pages aloud, checks that the reader spoke each page's main heading (so it read the page, not the browser's toolbar), checks that the findings are the same with and without the real reader, and uploads what the reader said.
+
+Status on GitHub's hosted runners (December 2026):
+
+- **VoiceOver (macOS): works.** It reads all three fixture pages from their main heading and confirms 3 of the 4 virtual-screen-reader findings, for example `at/reading-order` (0.6 to 0.8) and `at/announcement-order` (0.7 to 0.85).
+- **NVDA (Windows): experimental.** It reads some pages and confirms findings there, but on the runner the OS keyboard focus can stay in Chrome's toolbar after a page loads, so NVDA reads the browser instead of the page and the run fails. The debug log in the uploaded `confirmations.json` (`steps`) shows what NVDA heard while it was being moved.
 
 ## Development
 
