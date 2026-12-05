@@ -68,7 +68,7 @@ export function prepareRequest(
       ...(images.length ? { images } : {}),
       maxTokens: options.maxTokens,
       // Set judges answer per member: one item per element of the set. Without `ai.recommend`
-      // the schema has no suggestion field, so the model writes none (ADR 0011).
+      // the schema has no suggestion field, so the model writes none (ADR 0020).
       jsonSchema: options.recommend
         ? judge.set
           ? SET_VERDICT_JSON_SCHEMA

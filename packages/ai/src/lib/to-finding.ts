@@ -29,7 +29,7 @@ export interface ToFindingInput {
   likelyThreshold: number;
   reportUncertain: boolean;
   /**
-   * `ai.recommend` (ADR 0011): keep the model's suggestion, marked as AI-generated. Off (the
+   * `ai.recommend` (ADR 0020): keep the model's suggestion, marked as AI-generated. Off (the
    * default): suggestions are dropped and the finding carries the judge's general advice only.
    * Never affects the tier.
    */

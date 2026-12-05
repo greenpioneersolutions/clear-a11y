@@ -79,7 +79,7 @@ Read the alt texts in page order, together with the text around them:
 <img src="step-1.svg" alt="Step 1 of 4: lay the two boards flat" />
 ```
 
-When the model gave a suggestion, the finding's `fix` starts with it; the suggestions for one page are written to work together. An empty suggestion means "make it decorative" (`alt=""`).
+With [`ai.recommend`](../../providers.md#recommendations) on (`--recommend`), each failing image gets its own suggested alt text, written to work with the others on the page, and marked as AI-generated in every report. An empty suggestion means "make it decorative" (`alt=""`). Suggestions never change the tier. Off (the default), the finding has the verdict and a short reason only.
 
 ## Examples
 

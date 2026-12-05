@@ -90,15 +90,30 @@ Not implemented yet. The config is validated (`bedrock`: `ai.region` and `ai.mod
 
 Answers from recorded responses (JSON files with `request.judge` plus an exact `request.input` or a partial `request.match`, and a `response`). Unknown input gets a deterministic `uncertain` answer. Results from the mock provider are not real AI results; never report them as such.
 
+## Recommendations
+
+```json
+{ "ai": { "provider": "anthropic", "model": "<model>", "recommend": true } }
+```
+
+Or `clear-a11y scan <url> --recommend` (also on `retest`). Off by default.
+
+- **Off:** each AI finding has the verdict and a short reason. The model isn't asked for anything else: the JSON schema sent to it has no `suggestion` field.
+- **On:** each failing element also gets a suggested alt text, label or message. For an image set, every image gets its own suggestion and they are written to work together; an empty one means "make it decorative" (`alt=""`). Uncertain answers and passes never carry one.
+- **Always marked.** `report.json`: `evidence.data.recommendation` with `aiGenerated: true`, `provider`, `model` and `judge`; `fix` starts with `AI-generated suggestion: "…"`. HTML: a separate "AI-generated suggestion" entry naming the provider and model, next to the rule's own "How to fix". SARIF: `properties.suggestion` and `aiGenerated: ["suggestion"]`. Text output: one marked line.
+- **Never changes the tier**, the confidence or the finding id. A suggestion is the model's opinion of a fix, not evidence. Check it before you use it.
+- Costs more output tokens per failing element. See [ADR 0020](adr/0020-ai-recommendations.md).
+
 ## Cost and time controls
 
-| Option                  | Default | Effect                                   |
-| ----------------------- | ------- | ---------------------------------------- |
-| `maxCandidatesPerJudge` | 8       | Questions per judge per page and state.  |
-| `maxCallsPerPage`       | 40      | Requests per page and state.             |
-| `maxCallsPerScan`       | 200     | Requests per scan.                       |
-| `judges`                | all     | Run only some judges.                    |
-| `images`                | true    | Send image crops to the alt-text judges. |
-| `timeoutMs`             | 60000   | Per request.                             |
+| Option                  | Default | Effect                                                           |
+| ----------------------- | ------- | ---------------------------------------------------------------- |
+| `maxCandidatesPerJudge` | 8       | Questions per judge per page and state.                          |
+| `maxCallsPerPage`       | 40      | Requests per page and state.                                     |
+| `maxCallsPerScan`       | 200     | Requests per scan.                                               |
+| `judges`                | all     | Run only some judges.                                            |
+| `images`                | true    | Send image crops to the alt-text judges.                         |
+| `recommend`             | false   | Ask for suggested text on failing elements (more output tokens). |
+| `timeoutMs`             | 60000   | Per request.                                                     |
 
 The runner gives each engine the scan's `timeoutMs` (30 s by default) per page and state; the AI engine plans for 80% of it and skips what doesn't fit. Raise `timeoutMs` for large pages with a remote provider.

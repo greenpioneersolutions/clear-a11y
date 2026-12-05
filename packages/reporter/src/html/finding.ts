@@ -83,7 +83,7 @@ function evidenceDetails(f: Finding): string {
 
 /**
  * "How to fix", plus a separate, labelled "AI-generated suggestion" when the user turned on
- * `ai.recommend` (ADR 0011). The suggestion is never presented as Clear A11Y's own advice.
+ * `ai.recommend` (ADR 0020). The suggestion is never presented as Clear A11Y's own advice.
  */
 function fixFacts(f: Finding, rule: RenderedFinding['rule']): string[] {
   const rec = recommendationOf(f);

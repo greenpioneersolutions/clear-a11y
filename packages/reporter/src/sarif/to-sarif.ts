@@ -127,7 +127,7 @@ function resultFor(
       viewport: finding.page.viewport,
       selector: finding.target.selector,
       ...(finding.question ? { question: finding.question } : {}),
-      // ai.recommend (ADR 0011): the suggestion, marked as AI-generated.
+      // ai.recommend (ADR 0020): the suggestion, marked as AI-generated.
       ...(rec ? { suggestion: rec.text, aiGenerated: ['suggestion'] } : {}),
       tags: [...finding.wcag.map((sc) => `wcag/${sc}`), `tier/${finding.tier}`],
     },

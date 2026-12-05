@@ -184,6 +184,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0019: human verdicts are kept apart from findings and never change a tier.',
   },
   {
+    source: 'docs/adr/0020-ai-recommendations.md',
+    slug: 'architecture/adr/0020-ai-recommendations',
+    description: 'ADR 0020: AI recommendations are opt-in, always marked and never change a tier.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

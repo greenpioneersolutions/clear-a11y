@@ -4,7 +4,7 @@ import { toHtml } from './html/to-html.js';
 import { toSarif } from './sarif/to-sarif.js';
 import { toText } from './text.js';
 
-/** An alt-text-set finding as the AI engine writes it with `ai.recommend` on (ADR 0011). */
+/** An alt-text-set finding as the AI engine writes it with `ai.recommend` on (ADR 0020). */
 function recommended(text: string): Finding {
   const recommendation: AiRecommendation = {
     text,
@@ -27,7 +27,7 @@ function recommended(text: string): Finding {
   });
 }
 
-describe('AI recommendations in reports (ADR 0011)', () => {
+describe('AI recommendations in reports (ADR 0020)', () => {
   const withRec = recommended('Back view, <showing> the storm flap');
   const decorative = recommended('');
 

@@ -184,6 +184,8 @@ See [Repo scanning](/guides/repo-scanning/).
 
 AI is off by default (`ai.provider` is `none`): no page content leaves your machine. To turn on the AI judges for judgment calls such as "is this alt text meaningful?", configure your own provider. See [AI providers](/guides/providers/).
 
+Add `--recommend` (or `ai.recommend: true`) to have the judges also suggest better alt text, labels and messages. Suggestions are marked as AI-generated in every report and never change a finding's tier. Without a provider the flag has no effect, and the CLI says so.
+
 ## Run analytics (opt-in)
 
 The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per scan (`scan` or `retest`) to it, so the accessibility team can see that scans ran before handoff:

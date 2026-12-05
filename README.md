@@ -157,6 +157,8 @@ AI is optional and **off by default** (`ai.provider: none`): no page content lea
 | Ollama (local)  | `{ "ai": { "provider": "ollama", "model": "..." } }`                           | none                   |
 | Bedrock, Vertex | planned                                                                        |                        |
 
+Judges answer with a verdict and a short reason. To also get suggested alt text, labels and messages, turn on `ai.recommend` (or pass `--recommend`): every report marks them as AI-generated, with the provider and model, and they never change a tier.
+
 We don't support consumer chat-subscription logins. If you don't want an API key, use the MCP server from your own agent. Details: [docs/providers.md](docs/providers.md).
 
 ## How we measure

@@ -69,7 +69,7 @@ export const AiOptionsSchema = z.looseObject({
   images: z.boolean().default(true),
   /**
    * Ask judges for a recommended alt text, label or message and add it to failing findings,
-   * marked as AI-generated (ADR 0011). Off: verdict and a short reason only. Never changes a tier.
+   * marked as AI-generated (ADR 0020). Off: verdict and a short reason only. Never changes a tier.
    */
   recommend: z.boolean().default(false),
   /** Time budget per page and state; defaults to 80% of `timeoutMs` of the scan. */

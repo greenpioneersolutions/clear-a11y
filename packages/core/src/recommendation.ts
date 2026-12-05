@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Finding } from './finding.js';
 
 /**
- * A recommendation an AI judge wrote for a finding (ADR 0011): better alt text, a label or a
+ * A recommendation an AI judge wrote for a finding (ADR 0020): better alt text, a label or a
  * message. Only present when the user turned on `ai.recommend`. Always marked `aiGenerated` so
  * every report can say so; it never changes the finding's tier.
  */

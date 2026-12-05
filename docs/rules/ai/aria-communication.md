@@ -92,6 +92,8 @@ Name the thing and the action, say what happened and to what, and give the step 
 <div role="status">Delivery address saved. Step 3 of 4: Payment.</div>
 ```
 
+With [`ai.recommend`](../../providers.md#recommendations) on (`--recommend`), each failing item gets suggested text (a label, description or message, written to work with the others), marked as AI-generated in every report. It never changes the tier.
+
 ## Examples
 
 - Barriers: [`ai/aria-communication.html`](../../../fixtures/site/ai/aria-communication.html) (a generic label, a pointing description, a status message without context, a step message without a position, a label that says the wrong thing)
