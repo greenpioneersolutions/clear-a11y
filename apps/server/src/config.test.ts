@@ -19,6 +19,7 @@ describe('loadServerConfig', () => {
     expect(c.token).toBeUndefined();
     expect(c.redisUrl).toBeUndefined();
     expect(c.dbPath).toBe(join(resolve('.clear-a11y/server'), 'clear-a11y.db'));
+    expect(c.analyticsDbPath).toBe(join(resolve('.clear-a11y/server'), 'analytics.db'));
   });
 
   it('reads overrides', () => {
@@ -27,6 +28,7 @@ describe('loadServerConfig', () => {
       PORT: '8080',
       CLEAR_A11Y_TOKEN: TOKEN,
       CLEAR_A11Y_DB: '/tmp/x.db',
+      CLEAR_A11Y_ANALYTICS_DB: '/tmp/runs.db',
       REDIS_URL: 'redis://redis:6379',
       CLEAR_A11Y_WORKERS: '3',
       ALLOWED_TARGETS: 'https://example.com',
@@ -38,6 +40,7 @@ describe('loadServerConfig', () => {
       port: 8080,
       token: TOKEN,
       dbPath: resolve('/tmp/x.db'),
+      analyticsDbPath: resolve('/tmp/runs.db'),
       redisUrl: 'redis://redis:6379',
       workers: 3,
       aiKeyEnvs: ['ANTHROPIC_API_KEY'],

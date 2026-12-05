@@ -11,6 +11,7 @@ export const RESULT_STORE = Symbol('RESULT_STORE');
 export const DNS_LOOKUP = Symbol('DNS_LOOKUP');
 export const SCHEDULE_STORE = Symbol('SCHEDULE_STORE');
 export const WEBHOOK_SENDER = Symbol('WEBHOOK_SENDER');
+export const RUN_STORE = Symbol('RUN_STORE');
 
 export type ScanQueue = JobQueue<ScanJobPayload, ScanJobResult>;
 export type ScanFn = (options: ScanOptions) => Promise<ScanResult>;

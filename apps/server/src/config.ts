@@ -12,6 +12,8 @@ export interface ServerConfig {
   /** SQLite file (used when `redisUrl` is not set). */
   dbPath: string;
   redisUrl?: string;
+  /** SQLite file for run analytics (`POST /runs`, `GET /runs/summary`). */
+  analyticsDbPath: string;
   /** Scans run at once by this process. 0 = API only (workers run elsewhere, BullMQ). */
   workers: number;
   /** Origins (with optional `*.` host wildcard) scans may target. Empty = any public address. */
@@ -62,6 +64,7 @@ const EnvSchema = z.object({
   CLEAR_A11Y_API_TOKEN: z.string().optional(),
   DATA_DIR: z.string().min(1).default('.clear-a11y/server'),
   CLEAR_A11Y_DB: z.string().min(1).optional(),
+  CLEAR_A11Y_ANALYTICS_DB: z.string().min(1).optional(),
   REDIS_URL: z
     .string()
     .regex(/^rediss?:\/\//, 'REDIS_URL must start with redis:// or rediss://')
@@ -141,6 +144,9 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     dataDir,
     dbPath: e.CLEAR_A11Y_DB ? resolve(e.CLEAR_A11Y_DB) : join(dataDir, 'clear-a11y.db'),
     ...(e.REDIS_URL ? { redisUrl: e.REDIS_URL } : {}),
+    analyticsDbPath: e.CLEAR_A11Y_ANALYTICS_DB
+      ? resolve(e.CLEAR_A11Y_ANALYTICS_DB)
+      : join(dataDir, 'analytics.db'),
     workers: e.CLEAR_A11Y_WORKERS,
     allowedTargets,
     maxTargets: e.CLEAR_A11Y_MAX_TARGETS,
