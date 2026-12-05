@@ -7,6 +7,7 @@ import {
   nullArtifactSink,
   silentLogger,
   type ArtifactSink,
+  type EgressOptions,
   type BrowserSession,
   type OpenedPage,
   type Engine,
@@ -32,6 +33,7 @@ import {
 } from '@clear-a11y/core';
 import { browserLinkSource, browserTextSource, crawl } from '@clear-a11y/crawler';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
@@ -53,6 +55,14 @@ export interface ScannerOptions {
   log?: Logger;
   /** Reuse an existing browser session (it is not closed by the scanner). */
   session?: BrowserSession;
+  /**
+   * For servers scanning on behalf of others. The browser the scanner launches sends every
+   * request through the egress guard (private addresses refused unless allowlisted; see
+   * `startEgressGuard`), and each page must end, after redirects, on an allowed target (the
+   * allowlist when set, otherwise a public address) or it is reported as a page error and not
+   * analyzed. Pass the same policy to a `session` you launch yourself.
+   */
+  egress?: EgressOptions;
   /**
    * Finds the hidden states (menus, dialogs, form errors) every engine also scans. Defaults to
    * engine-states' explorer when the `states` engine is enabled, otherwise no states.
@@ -102,14 +112,21 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const discover = !statesEnabled ? noStates : (options.discoverStates ?? exploreStates);
   const ownSession = !options.session;
   const session =
-    options.session ?? (await launchBrowser({ storageState: config.auth.storageState }));
+    options.session ??
+    (await launchBrowser({
+      storageState: config.auth.storageState,
+      ...(options.egress ? { egress: options.egress } : {}),
+    }));
   const readOnly = engines.filter((e) => e.mutatesPage === false);
   const mutating = engines.filter((e) => e.mutatesPage !== false);
 
   async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
     const opened = await session.newPage(viewport);
     try {
+      const navigatedAt = new Date().toISOString();
       await gotoAndSettle(opened.page, url, config.timeoutMs);
+      if (options.egress)
+        await assertLandedOnTarget(opened.page.url(), options.egress, session, navigatedAt);
       if (options.prepare) await options.prepare(opened.page).catch(() => undefined);
       if (state?.meta.replay) await state.meta.replay(opened.page);
       if (state?.verify && !(await state.verify(opened.page))) {

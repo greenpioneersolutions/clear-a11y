@@ -4,8 +4,10 @@ import {
   launchBrowser,
   VIEWPORTS,
   type BrowserSession,
+  type EgressOptions,
 } from '@clear-a11y/browser';
 import type { FocusStop, Viewport } from '@clear-a11y/core';
+import { assertLandedOnTarget } from './egress.js';
 import {
   detectCycle,
   isBackwardJump,
@@ -24,6 +26,8 @@ export interface KeyboardWalkOptions {
   timeoutMs?: number;
   /** Reuse an existing browser session (it is not closed). Otherwise one is launched and closed. */
   session?: BrowserSession;
+  /** Egress policy, as for `scan` (the launched browser uses the guard; the page must land on a target). */
+  egress?: EgressOptions;
 }
 
 export interface KeyboardWalkResult {
@@ -65,11 +69,15 @@ export async function keyboardWalk(
   options: KeyboardWalkOptions = {},
 ): Promise<KeyboardWalkResult> {
   const viewport = options.viewport ?? VIEWPORTS.desktop;
-  const session = options.session ?? (await launchBrowser());
+  const session =
+    options.session ?? (await launchBrowser(options.egress ? { egress: options.egress } : {}));
   const opened = await session.newPage(viewport);
   try {
     const { page } = opened;
+    const navigatedAt = new Date().toISOString();
     await gotoAndSettle(page, url, options.timeoutMs ?? 30_000);
+    if (options.egress)
+      await assertLandedOnTarget(page.url(), options.egress, session, navigatedAt);
     await ensureHelpers(page);
     await page.mouse.move(0, 0);
     const walk = await walkFocus(page, { maxStops: options.maxStops ?? 100 });
