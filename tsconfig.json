@@ -86,6 +86,12 @@
     },
     {
       "path": "./packages/review"
+    },
+    {
+      "path": "./packages/playwright"
+    },
+    {
+      "path": "./fixtures/playwright-example"
     }
   ],
   "compilerOptions": {}

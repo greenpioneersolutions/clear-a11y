@@ -1,0 +1,231 @@
+import { readFileSync } from 'node:fs';
+import { dirname, isAbsolute, resolve } from 'node:path';
+import type { ArtifactSink, Page } from '@clear-a11y/browser';
+import { checkedRecords, stableHash, type Finding, type Tier } from '@clear-a11y/core';
+import { parseScanResult } from '@clear-a11y/reporter';
+import { scanLivePage, type LivePageScanResult } from '@clear-a11y/runner';
+import {
+  ATTACHMENT_CONTENT_TYPE,
+  ATTACHMENT_NAME,
+  describeFailures,
+  emptyPayload,
+  failingFindings,
+  type ScanPayload,
+} from './merge.js';
+import { scanConfig, type ResolvedA11yOptions } from './options.js';
+
+/** Options for one `a11y.scan()` call; each overrides the fixture option of the same name. */
+export interface A11yScanOptions {
+  /** Name of the page's current state in findings, e.g. "cart-open". Default "default". */
+  state?: string;
+  interactive?: boolean;
+  engines?: string[];
+  failOn?: Tier | 'off';
+  /** Scan another page of the test (a popup) instead of the `page` fixture. */
+  page?: Page;
+}
+
+export interface A11yScanResult {
+  url: string;
+  state: string;
+  /** Every finding of this scan, at every tier. */
+  findings: Finding[];
+  /** The findings that fail the test: at or above `failOn` and not in the baseline. */
+  failing: Finding[];
+  /** Engines that could not finish (they never fail the test). */
+  errors: LivePageScanResult['errors'];
+}
+
+/** The `a11y` fixture. */
+export interface A11y {
+  /** Scans the page now, in its current state, and records the result for the report. */
+  scan(options?: A11yScanOptions): Promise<A11yScanResult>;
+  /** Every finding recorded in this test so far, deduplicated by id. */
+  findings(): Finding[];
+  /** Waits until automatic scans that are queued or running have finished. */
+  settled(): Promise<void>;
+  /** The resolved options in effect for this test. */
+  readonly options: Readonly<ResolvedA11yOptions>;
+}
+
+/** The parts of Playwright's TestInfo the session uses. */
+export interface TestInfoLike {
+  config: { configFile?: string; rootDir: string };
+  attach(name: string, options: { body: string; contentType: string }): Promise<void>;
+}
+
+const baselines = new Map<string, Set<string>>();
+
+/** Finding ids in a previous report.json, read once per worker. */
+export function readBaseline(path: string): Set<string> {
+  let ids = baselines.get(path);
+  if (!ids) {
+    let text: string;
+    try {
+      text = readFileSync(path, 'utf-8');
+    } catch {
+      throw new Error(`Clear A11Y baseline not found: ${path}`);
+    }
+    ids = new Set(parseScanResult(text).findings.map((f) => f.id));
+    baselines.set(path, ids);
+  }
+  return ids;
+}
+
+/** Keeps screenshot crops in memory under report-relative paths; the reporter writes them. */
+export function payloadArtifactSink(files: Record<string, string>): ArtifactSink {
+  return {
+    async save(name, data, ext = 'png') {
+      const safe = name.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'artifact';
+      const base64 = Buffer.from(data).toString('base64');
+      const path = `artifacts/${safe}-${stableHash(base64).slice(0, 8)}.${ext}`;
+      files[path] = base64;
+      return path;
+    },
+  };
+}
+
+const scannable = (url: string) => /^(https?|file):/.test(url);
+const withoutHash = (url: string) => url.split('#')[0] ?? url;
+
+/**
+ * One test's accessibility session for its `page`: runs scans one at a time, scans automatically
+ * when asked to, and at the end attaches everything for the reporter and fails the test on new
+ * findings at or above `failOn`.
+ */
+export class A11ySession {
+  readonly api: A11y;
+  private readonly payload: ScanPayload = emptyPayload();
+  private readonly baseline: Set<string>;
+  private queue: Promise<unknown> = Promise.resolve();
+  /** Finding ids a failing matcher already reported, so the end of the test doesn't repeat them. */
+  private readonly asserted = new Set<string>();
+  private readonly autoScanned = new Set<string>();
+  private navigations = 0;
+  private stopListening: () => void = () => undefined;
+
+  constructor(
+    private readonly page: Page,
+    readonly options: ResolvedA11yOptions,
+    private readonly testInfo: TestInfoLike,
+  ) {
+    const base = options.baseline;
+    this.baseline = base
+      ? readBaseline(
+          isAbsolute(base)
+            ? base
+            : resolve(
+                testInfo.config.configFile
+                  ? dirname(testInfo.config.configFile)
+                  : testInfo.config.rootDir,
+                base,
+              ),
+        )
+      : new Set();
+    this.api = {
+      scan: (o) => this.scan(o),
+      findings: () => [...new Map(this.payload.findings.map((f) => [f.id, f])).values()],
+      settled: async () => {
+        // A scan can queue behind another; wait until the queue stops growing.
+        let last: Promise<unknown> | undefined;
+        while (last !== this.queue) {
+          last = this.queue;
+          await last;
+        }
+      },
+      options,
+    };
+  }
+
+  /** Starts automatic scanning after navigations when `autoScan` is `navigation`. */
+  start(): void {
+    if (this.options.autoScan !== 'navigation') return;
+    const onNavigated = (frame: ReturnType<Page['mainFrame']>) => {
+      if (frame !== this.page.mainFrame()) return;
+      this.navigations++;
+      this.scheduleAutoScan(this.navigations);
+    };
+    this.page.on('framenavigated', onNavigated);
+    this.stopListening = () => this.page.off('framenavigated', onNavigated);
+  }
+
+  scan(options: A11yScanOptions = {}): Promise<A11yScanResult> {
+    const run = this.queue.then(() => this.runScan(options));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Marks findings a failing matcher reported (the test already failed on them). */
+  markAsserted(findings: readonly Finding[]): void {
+    for (const f of findings) this.asserted.add(f.id);
+  }
+
+  failing(findings: readonly Finding[], failOn = this.options.failOn): Finding[] {
+    return failingFindings(findings, failOn, this.baseline);
+  }
+
+  /**
+   * Ends the session: waits for scans in progress, runs the end-of-test scan, attaches the
+   * results, and throws when new findings at or above `failOn` were found.
+   */
+  async finish(): Promise<void> {
+    this.stopListening();
+    await this.queue;
+    if (this.options.autoScan === 'end' && !this.page.isClosed() && scannable(this.page.url())) {
+      await this.scan().catch(() => undefined);
+    }
+    await this.queue;
+    if (this.payload.pages.length) {
+      await this.testInfo.attach(ATTACHMENT_NAME, {
+        body: JSON.stringify(this.payload),
+        contentType: ATTACHMENT_CONTENT_TYPE,
+      });
+    }
+    const failOn = this.options.failOn;
+    const failing = this.failing(this.api.findings()).filter((f) => !this.asserted.has(f.id));
+    if (failOn !== 'off' && failing.length) throw new Error(describeFailures(failing, failOn));
+  }
+
+  private scheduleAutoScan(navigation: number): void {
+    const run = this.queue.then(async () => {
+      if (navigation !== this.navigations || this.page.isClosed()) return;
+      await this.page.waitForLoadState('load', { timeout: 10_000 }).catch(() => undefined);
+      if (navigation !== this.navigations || this.page.isClosed()) return;
+      const url = this.page.url();
+      if (!scannable(url) || this.autoScanned.has(withoutHash(url))) return;
+      this.autoScanned.add(withoutHash(url));
+      await this.runScan({}, navigation);
+    });
+    this.queue = run.catch(() => undefined);
+  }
+
+  private async runScan(options: A11yScanOptions, navigation?: number): Promise<A11yScanResult> {
+    const page = options.page ?? this.page;
+    const engines = options.engines ?? this.options.engines;
+    const result = await scanLivePage(page, {
+      config: scanConfig(this.options),
+      interactive: options.interactive ?? this.options.interactive,
+      ...(engines ? { only: engines } : {}),
+      ...(options.state ? { state: options.state } : {}),
+      artifacts: payloadArtifactSink(this.payload.artifacts),
+    });
+    // An automatic scan the test overtook (it navigated again mid-scan) keeps what finished;
+    // engines cut off by the navigation are not errors in the site.
+    const overtaken = navigation !== undefined && navigation !== this.navigations;
+    this.payload.findings.push(...result.findings);
+    this.payload.pages.push(...result.pages);
+    if (!overtaken) this.payload.errors.push(...result.errors);
+    this.payload.resolved.push(...(result.resolved ?? []));
+    this.payload.checked.push(...checkedRecords(result.passes ?? []));
+    this.payload.known.push(
+      ...result.findings.filter((f) => this.baseline.has(f.id)).map((f) => f.id),
+    );
+    return {
+      url: result.url,
+      state: result.state,
+      findings: result.findings,
+      failing: this.failing(result.findings, options.failOn ?? this.options.failOn),
+      errors: result.errors,
+    };
+  }
+}
