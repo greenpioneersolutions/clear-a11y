@@ -1,3 +1,5 @@
+import { createPageContext, launchBrowser, VIEWPORTS } from '@clear-a11y/browser';
+import { resolveConfig } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createStaticEngine } from '../src/index.js';
 
@@ -41,6 +43,28 @@ describe('engine-static (integration)', () => {
       ruleId: 'static/image-alt',
       selector: '#gallery-photo',
     });
+  });
+
+  it("runs under a strict CSP in a context without bypassCSP (a Playwright test's page)", async () => {
+    const session = await launchBrowser();
+    try {
+      const context = await session.browser.newContext();
+      const page = await context.newPage();
+      const url = new URL('static/strict-csp.html', await harness.baseUrl()).href;
+      await page.goto(url);
+      const ctx = createPageContext({
+        page,
+        url,
+        viewport: VIEWPORTS.desktop,
+        config: resolveConfig({ output: { screenshots: false } }),
+      });
+      expectFinding(await createStaticEngine().run(ctx), {
+        ruleId: 'static/image-alt',
+        selector: '#gallery-photo',
+      });
+    } finally {
+      await session.close();
+    }
   });
 
   it('produces no violations on the correct-pattern page', async () => {
