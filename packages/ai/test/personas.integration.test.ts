@@ -15,6 +15,7 @@ import {
   type AiProvider,
   type CompletionRequest,
   type MockRecording,
+  type Observation,
   type PersonaOptionsInput,
   type PersonaTaskInput,
   PersonaTaskSchema,
@@ -132,6 +133,53 @@ describe('deterministic screen-reader persona', () => {
     expect(findings).toEqual([]);
     expect(runs[0]!.outcome.status).toBe('success');
     expect(runs[0]!.trace[0]!.action).toMatch(/^type "reader@example\.test" into n\d+$/);
+  });
+
+  it('hears the live-region announcement after signing up', async () => {
+    const { runs } = await runTasks('persona/signup-screen-reader-ok.html');
+    const last = runs[0]!.trace.at(-1)!;
+    expect(last.action).toMatch(/^activate n\d+/);
+    expect(last.result).toContain('announced "Thanks! You are subscribed as reader@example.test."');
+  });
+
+  it('gives the planner what was announced since its last action', async () => {
+    const fx = await harness.open('blank.html');
+    await fx.page
+      .setContent(`<!doctype html><html lang="en"><head><title>Save</title></head><body><main>
+      <h1>Draft</h1><button onclick="document.getElementById('msg').textContent='Draft saved'">Save</button>
+      <p id="msg" role="status"></p><p id="quiet"></p>
+      <button onclick="document.getElementById('quiet').textContent='Not announced'">Note</button>
+      </main></body></html>`);
+    const task = PersonaTaskSchema.parse({
+      id: 'save',
+      goal: 'Save the draft',
+      match: 'blank',
+      constraint: 'screen-reader',
+      steps: [{ role: 'button', name: 'Save' }],
+      success: { text: 'Never true' },
+      maxSteps: 5,
+    } satisfies PersonaTaskInput);
+    const seen: Array<string[] | undefined> = [];
+    const refOf = (obs: Observation, name: string) =>
+      obs.constraint === 'screen-reader'
+        ? obs.nodes.find((n) => n.role === 'button' && n.name === name)!.ref
+        : '';
+    const run = await runPersona(fx.page, {
+      task,
+      settleMs: 20,
+      planner: {
+        kind: 'deterministic',
+        async next(obs, trace) {
+          seen.push(obs.constraint === 'screen-reader' ? obs.announcements : undefined);
+          if (trace.length === 0) return { type: 'activate', ref: refOf(obs, 'Save') };
+          if (trace.length === 1) return { type: 'activate', ref: refOf(obs, 'Note') };
+          return { type: 'give_up', cause: 'planner-gave-up', reason: 'Nothing left to try.' };
+        },
+      },
+    });
+    expect(seen).toEqual([undefined, ['Draft saved'], undefined]);
+    expect(run.trace[0]!.result).toBe('announced "Draft saved"; changed');
+    expect(run.trace[1]!.result).toBe('changed');
   });
 
   it('is blocked by the unnamed sign-up button (unnamed, 4.1.2, likely)', async () => {

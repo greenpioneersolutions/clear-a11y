@@ -117,6 +117,12 @@ export interface SrObservation {
   nodes: SrNode[];
   /** `ref` of the node with focus, when focus is on an exposed node. */
   focusedRef?: string;
+  /**
+   * What live regions announced after the last action (a status message, an alert), in order.
+   * Absent when nothing was announced. Text that changed outside a live region is not here:
+   * a screen reader user doesn't hear it.
+   */
+  announcements?: string[];
   changed: boolean;
 }
 
