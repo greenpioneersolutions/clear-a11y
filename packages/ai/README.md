@@ -141,7 +141,7 @@ Page content is untrusted data:
 
 1. Page data goes only inside a `<page_data nonce="…">` block, serialized as JSON with `<`, `>` and `&` escaped, so page text can never close the block or open a fake one.
 2. The system prompt says page data is untrusted and must never be followed as instructions.
-3. Only a schema-validated verdict (`verdict`, `confidence`, `reason`, `suggestion`) is read from the model; anything else (a "tier", a "violation" flag) is dropped.
+3. Only a schema-validated verdict (`verdict`, `confidence`, `reason`, and `suggestion` when `recommend` is on) is read from the model; anything else (a "tier", a "violation" flag) is dropped.
 4. A deterministic guard flags candidate text that looks like instructions to an AI. Such candidates are always at least `needs-review` and can never yield a pass.
 
 `fixtures/site/ai/prompt-injection.html` and `test/prompt-injection.integration.test.ts` prove it with a deliberately naive model.
@@ -150,27 +150,28 @@ Page content is untrusted data:
 
 All under `ai` in the config (validated by `AiOptionsSchema`):
 
-| Option                  | Default                 | Meaning                                                    |
-| ----------------------- | ----------------------- | ---------------------------------------------------------- |
-| `provider`              | `none`                  | See the table above.                                       |
-| `model`                 | per provider            | Model id; for `azure` the deployment name.                 |
-| `apiKeyEnv`             | per provider            | Name of the environment variable holding the key.          |
-| `baseUrl`               | per provider            | API endpoint (proxies, Azure resource, remote Ollama).     |
-| `judges`                | all                     | Limit to some judges, e.g. `["alt-text", "link-purpose"]`. |
-| `maxCandidatesPerJudge` | `8`                     | Candidates per judge per page and state.                   |
-| `maxCallsPerPage`       | `40`                    | Requests per page and state.                               |
-| `maxCallsPerScan`       | `200`                   | Requests per scan.                                         |
-| `maxTokens`             | `2048`                  | Output token limit per request.                            |
-| `timeoutMs`             | `60000`                 | Per request.                                               |
-| `retries`               | `2`                     | On 429 and 5xx.                                            |
-| `concurrency`           | `4`                     | Requests in flight per page.                               |
-| `likelyThreshold`       | `0.7`                   | `fail` confidence needed for `likely`.                     |
-| `reportUncertain`       | `true`                  | Report `uncertain` answers as needs-review questions.      |
-| `images`                | `true`                  | Send image crops to the alt-text and alt-text-set judges.  |
-| `budgetMs`              | 80% of scan `timeoutMs` | Time budget per page and state.                            |
-| `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).        |
-| `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                |
-| `recordingsDir`         | unset                   | `mock` only: directory of recorded responses.              |
+| Option                  | Default                 | Meaning                                                                                                                                                      |
+| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `provider`              | `none`                  | See the table above.                                                                                                                                         |
+| `model`                 | per provider            | Model id; for `azure` the deployment name.                                                                                                                   |
+| `apiKeyEnv`             | per provider            | Name of the environment variable holding the key.                                                                                                            |
+| `baseUrl`               | per provider            | API endpoint (proxies, Azure resource, remote Ollama).                                                                                                       |
+| `judges`                | all                     | Limit to some judges, e.g. `["alt-text", "link-purpose"]`.                                                                                                   |
+| `maxCandidatesPerJudge` | `8`                     | Candidates per judge per page and state.                                                                                                                     |
+| `maxCallsPerPage`       | `40`                    | Requests per page and state.                                                                                                                                 |
+| `maxCallsPerScan`       | `200`                   | Requests per scan.                                                                                                                                           |
+| `maxTokens`             | `2048`                  | Output token limit per request.                                                                                                                              |
+| `timeoutMs`             | `60000`                 | Per request.                                                                                                                                                 |
+| `retries`               | `2`                     | On 429 and 5xx.                                                                                                                                              |
+| `concurrency`           | `4`                     | Requests in flight per page.                                                                                                                                 |
+| `likelyThreshold`       | `0.7`                   | `fail` confidence needed for `likely`.                                                                                                                       |
+| `reportUncertain`       | `true`                  | Report `uncertain` answers as needs-review questions.                                                                                                        |
+| `images`                | `true`                  | Send image crops to the alt-text and alt-text-set judges.                                                                                                    |
+| `recommend`             | `false`                 | Ask for a recommended alt text, label or message on failing elements, marked as AI-generated (ADR 0011). Off: verdict and reason only. Never changes a tier. |
+| `budgetMs`              | 80% of scan `timeoutMs` | Time budget per page and state.                                                                                                                              |
+| `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).                                                                                                          |
+| `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                                                                                                                  |
+| `recordingsDir`         | unset                   | `mock` only: directory of recorded responses.                                                                                                                |
 
 The runner limits each engine run to the scan's `timeoutMs` (30 s by default). Raise it (for example `"timeoutMs": 120000`) when you enable a remote provider on large pages.
 
