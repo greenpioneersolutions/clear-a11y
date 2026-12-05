@@ -32,6 +32,7 @@ apps/docs/.astro/
 
 # Clear A11Y outputs
 .clear-a11y/
+clear-a11y-report/
 reports/
 bench-results/*.local.*
 
