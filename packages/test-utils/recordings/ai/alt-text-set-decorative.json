@@ -1,0 +1,48 @@
+{
+  "name": "ai/alt-text-set-decorative",
+  "source": "synthetic",
+  "request": {
+    "judge": "alt-text-set",
+    "promptVersion": 1,
+    "match": { "mainHeading": "Why shop with us" }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.85,
+    "reason": "The perk icons repeat the text beside them, and the chart is hidden although it holds the only sales figures.",
+    "items": [
+      {
+        "item": 1,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "should-be-decorative",
+        "reason": "The alt \"Free shipping\" is followed by the text \"Free shipping on orders over $50\".",
+        "suggestion": ""
+      },
+      {
+        "item": 2,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "should-be-decorative",
+        "reason": "The alt \"Free returns\" repeats the text right after it.",
+        "suggestion": ""
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "should-be-decorative",
+        "reason": "The alt \"Secure checkout\" repeats the text right after it.",
+        "suggestion": ""
+      },
+      {
+        "item": 4,
+        "verdict": "fail",
+        "confidence": 0.85,
+        "issue": "decorative-carries-meaning",
+        "reason": "The chart under \"We keep growing\" shows sales rising each quarter; no text on the page gives these figures.",
+        "suggestion": "Sales grew every quarter, from 50 orders in Q1 to 160 in Q4"
+      }
+    ]
+  }
+}

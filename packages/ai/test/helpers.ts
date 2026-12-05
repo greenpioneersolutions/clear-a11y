@@ -14,6 +14,11 @@ import type { PageContext } from '@clear-a11y/browser';
 export const RECORDINGS = [
   'ai/alt-text-filename',
   'ai/alt-text-ok',
+  'ai/alt-text-set-redundant',
+  'ai/alt-text-set-steps',
+  'ai/alt-text-set-decorative',
+  'ai/alt-text-set-injection-fooled',
+  'ai/alt-text-set-ok',
   'ai/link-purpose-click-here',
   'ai/label-in-name-abbreviation',
   'ai/label-in-name-close-symbol',

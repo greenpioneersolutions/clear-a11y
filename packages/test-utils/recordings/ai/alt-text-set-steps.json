@@ -1,0 +1,48 @@
+{
+  "name": "ai/alt-text-set-steps",
+  "source": "synthetic",
+  "request": {
+    "judge": "alt-text-set",
+    "promptVersion": 1,
+    "match": { "mainHeading": "Assemble the Birch wall shelf" }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.85,
+    "reason": "The instructions are only in the pictures, and the alt texts give neither the step number nor what changes.",
+    "items": [
+      {
+        "item": 1,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "sequence-unclear",
+        "reason": "\"Shelf boards\" names the parts but not that this is step 1 or what to do.",
+        "suggestion": "Step 1 of 4: lay the two boards flat"
+      },
+      {
+        "item": 2,
+        "verdict": "fail",
+        "confidence": 0.85,
+        "issue": "sequence-unclear",
+        "reason": "Same text as step 1, although the picture adds the left side panel.",
+        "suggestion": "Step 2 of 4: screw the left side panel to the top board"
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "sequence-unclear",
+        "reason": "\"Shelf\" does not say that the right side panel is added in this step.",
+        "suggestion": "Step 3 of 4: screw on the right side panel"
+      },
+      {
+        "item": 4,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "sequence-unclear",
+        "reason": "Same text as step 3, although the picture adds the lower board.",
+        "suggestion": "Step 4 of 4: slide in the lower board and fix it"
+      }
+    ]
+  }
+}

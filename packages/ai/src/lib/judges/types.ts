@@ -2,7 +2,7 @@ import type { PageContext } from '@clear-a11y/browser';
 import type { FocusStop } from '@clear-a11y/core';
 import type { JudgeId } from '../config.js';
 import type { CompletionImage } from '../providers/types.js';
-import type { Verdict } from '../verdict.js';
+import type { SetVerdictItem, Verdict } from '../verdict.js';
 
 /** One thing a judge asks the model about. */
 export interface Candidate {
@@ -16,8 +16,24 @@ export interface Candidate {
   input: Record<string, unknown>;
   /** Screenshot crop, only when the judge uses vision and `ai.images` is on. */
   image?: CompletionImage;
+  /** Set judges: one crop per member that has one, in member order (`ai.images` on). */
+  images?: CompletionImage[];
+  /**
+   * Set judges: the elements the one request covers. The model answers per member, by its
+   * 1-based number (`item`), and each finding points at that member's element.
+   */
+  members?: SetMember[];
   /** Focus path evidence (focus-order judge). */
   focusPath?: FocusStop[];
+}
+
+/** One element of a set candidate, e.g. one image of the page's image set. */
+export interface SetMember {
+  selector: string;
+  role?: string;
+  name?: string;
+  /** Short HTML snippet for evidence. Never sent to the model. */
+  html?: string;
 }
 
 export interface SelectOptions {
@@ -44,6 +60,26 @@ export interface Judge {
   failMessage(c: Candidate, v: Verdict): string;
   /** The yes/no question a human answers for needs-review findings. */
   question(c: Candidate): string;
+  /**
+   * Set judges only. When present, the judge sends one request per page covering
+   * `candidate.members`, the answer carries one item per member (`SetVerdict`), and each member
+   * gets its own finding, or a recorded pass when the model judged it sufficient.
+   */
+  set?: SetJudgeHooks;
+}
+
+/** What a set judge adds: per-member messages and questions. */
+export interface SetJudgeHooks {
+  /** Issue kinds the prompt asks for; anything else the model says becomes "other". */
+  issues: readonly string[];
+  /** The part of `candidate.input` that describes member n (checked by the injection guard). */
+  memberInput(c: Candidate, n: number): unknown;
+  /** "This image" for member n. */
+  memberSubject(c: Candidate, member: SetMember, n: number): string;
+  /** Finding message for a failing member. */
+  memberFailMessage(c: Candidate, member: SetMember, n: number, item: SetVerdictItem): string;
+  /** The yes/no question for a needs-review member. */
+  memberQuestion(c: Candidate, member: SetMember, n: number): string;
 }
 
 export const isDefaultState = (ctx: Pick<PageContext, 'state' | 'stateMeta'>): boolean =>

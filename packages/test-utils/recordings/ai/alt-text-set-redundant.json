@@ -1,0 +1,48 @@
+{
+  "name": "ai/alt-text-set-redundant",
+  "source": "synthetic",
+  "request": {
+    "judge": "alt-text-set",
+    "promptVersion": 1,
+    "match": { "mainHeading": "Waxed cotton jacket" }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.9,
+    "reason": "The three gallery photos share one alt text, and the colours image does not name the colours.",
+    "items": [
+      {
+        "item": 1,
+        "verdict": "fail",
+        "confidence": 0.85,
+        "issue": "repeats-other",
+        "reason": "Images 1, 2 and 3 are all \"Waxed cotton jacket\"; the screenshots show the front, the back and the lining.",
+        "suggestion": "Front, zipped, with two flap pockets"
+      },
+      {
+        "item": 2,
+        "verdict": "fail",
+        "confidence": 0.9,
+        "issue": "repeats-other",
+        "reason": "Same alt text as image 1, but this photo shows the back of the jacket.",
+        "suggestion": "Back, with a storm flap across the shoulders"
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "confidence": 0.9,
+        "issue": "repeats-other",
+        "reason": "Same alt text as images 1 and 2, but this photo shows the lining.",
+        "suggestion": "Open, showing the red tartan lining"
+      },
+      {
+        "item": 4,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "misses-purpose",
+        "reason": "Under the heading \"Colours\" the image shows the four colours on offer; \"Four jackets on a rail\" does not name them and the page lists them nowhere else.",
+        "suggestion": "Available colours: olive, navy, black and tan"
+      }
+    ]
+  }
+}

@@ -2,6 +2,8 @@ import { AiConfigError, AiProviderError } from '../errors.js';
 import { recordingKey } from '../recording-key.js';
 import { backoffMs } from './http.js';
 import { createProvider, noneProvider } from './index.js';
+import { strictJsonSchema } from './openai.js';
+import { parseSetVerdict, SET_VERDICT_JSON_SCHEMA } from '../verdict.js';
 import type { CompletionRequest, FetchLike, ProviderDeps } from './types.js';
 
 interface Call {
@@ -220,6 +222,56 @@ describe('openai and azure adapters', () => {
         json_schema: { name: 'verdict', schema: { type: 'object' }, strict: true },
       },
     });
+  });
+
+  it('openai: makes optional schema fields required and nullable for strict mode', () => {
+    const strict = strictJsonSchema(SET_VERDICT_JSON_SCHEMA) as {
+      required: string[];
+      properties: Record<
+        string,
+        {
+          type: unknown;
+          items?: {
+            required: string[];
+            properties: Record<string, { type: unknown; enum?: unknown[] }>;
+          };
+        }
+      >;
+    };
+    expect(strict.required).toEqual(['verdict', 'confidence', 'reason', 'suggestion', 'items']);
+    expect(strict.properties['suggestion']!.type).toEqual(['string', 'null']);
+    expect(strict.properties['verdict']!.type).toBe('string');
+    const item = strict.properties['items']!.items!;
+    expect(item.required).toEqual([
+      'item',
+      'verdict',
+      'confidence',
+      'issue',
+      'reason',
+      'suggestion',
+    ]);
+    expect(item.properties['issue']!.type).toEqual(['string', 'null']);
+    // The answer a strict model sends back still parses, with nulls read as absent.
+    const parsed = parseSetVerdict(
+      JSON.stringify({
+        verdict: 'fail',
+        confidence: 0.8,
+        reason: 'r',
+        suggestion: null,
+        items: [
+          {
+            item: 1,
+            verdict: 'pass',
+            confidence: 0.9,
+            issue: null,
+            reason: 'ok',
+            suggestion: null,
+          },
+        ],
+      }),
+    );
+    expect(parsed).toMatchObject({ ok: true, verdict: { items: [{ item: 1, verdict: 'pass' }] } });
+    expect(parsed.ok && parsed.verdict.items[0]).not.toHaveProperty('issue');
   });
 
   it('azure: deployment URL with api-version and api-key header, no model in the body', async () => {

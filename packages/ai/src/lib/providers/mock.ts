@@ -5,12 +5,17 @@ import { AiConfigError } from '../errors.js';
 import { normalizeInput, recordingKey, stableStringify } from '../recording-key.js';
 import type { AiProvider, CompletionRequest, MockRecording, ProviderDeps } from './types.js';
 
-/** What the mock answers when no recording matches: deterministic and never a pass. */
-export function uncertainResponse(key: string) {
+/**
+ * What the mock answers when no recording matches: deterministic and never a pass. For a set
+ * judge (its schema has `items`) the answer has no items, so no element gets a verdict.
+ */
+export function uncertainResponse(key: string, req?: Pick<CompletionRequest, 'jsonSchema'>) {
+  const schema = req?.jsonSchema as { properties?: Record<string, unknown> } | undefined;
   return {
     verdict: 'uncertain',
     confidence: 0,
     reason: `mock provider: no recorded response for this input (key ${key}).`,
+    ...(schema?.properties?.['items'] ? { items: [] } : {}),
   };
 }
 
@@ -75,7 +80,7 @@ export function createMockProvider(o: AiOptions, deps: ProviderDeps): AiProvider
                 versionOk(r, req) &&
                 matchesPartial(input, r.request.match),
             );
-      const response = hit ? hit.response : uncertainResponse(key);
+      const response = hit ? hit.response : uncertainResponse(key, req);
       return {
         text: typeof response === 'string' ? response : JSON.stringify(response),
         model: 'mock',

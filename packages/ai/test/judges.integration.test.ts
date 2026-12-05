@@ -1,5 +1,6 @@
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
-import { createAiEngine, noneProvider } from '../src/index.js';
+import type { PassInput } from '@clear-a11y/browser';
+import { createAiEngine, noneProvider, splitDataBlocks } from '../src/index.js';
 import { expectAiTiers, recordedProvider, runJudges } from './helpers.js';
 import { resolveConfig } from '@clear-a11y/core';
 
@@ -151,5 +152,126 @@ describe('AI judges against fixtures (mock provider, synthetic recordings)', () 
     const fx = await page(`<h1>Links</h1><ul>${links}</ul>`);
     await runJudges(fx.ctx, provider, ['link-purpose'], { maxCandidatesPerJudge: 3 });
     expect(provider.requests).toHaveLength(3);
+  });
+});
+
+describe('alt-text-set: the page images reviewed together (mock provider, synthetic recordings)', () => {
+  /** Opens a fixture and collects the passes the engine records on it. */
+  async function open(path: string) {
+    const fx = await harness.open(path);
+    const passes: PassInput[] = [];
+    fx.ctx.recordPass = (p) => passes.push(p);
+    return { fx, passes };
+  }
+
+  it('sends one request per page with every image, its context and the screenshots', async () => {
+    const provider = recordedProvider();
+    const { fx } = await open('ai/image-set-redundant.html');
+    await runJudges(fx.ctx, provider, ['alt-text-set']);
+    expect(provider.requests).toHaveLength(1);
+    const req = provider.requests[0]!;
+    expect(req.jsonSchema).toMatchObject({ required: expect.arrayContaining(['items']) });
+    const input = req.meta!.input as { pageTitle: string; mainHeading: string; images: any[] }; // eslint-disable-line @typescript-eslint/no-explicit-any -- test inspection of the model input
+    expect(input.pageTitle).toBe('Waxed cotton jacket: product photos');
+    expect(input.mainHeading).toBe('Waxed cotton jacket');
+    expect(input.images.map((i) => [i.n, i.alt, i.fileName])).toEqual([
+      [1, 'Waxed cotton jacket', 'jacket-front.svg'],
+      [2, 'Waxed cotton jacket', 'jacket-back.svg'],
+      [3, 'Waxed cotton jacket', 'jacket-lining.svg'],
+      [4, 'Four jackets on a rail', 'jacket-colours.svg'],
+    ]);
+    expect(input.images[0]).toMatchObject({ sameAltAs: [2, 3], width: 240, screenshot: 1 });
+    expect(input.images[3]).toMatchObject({ heading: 'Colours', sameAltAs: [] });
+    expect(req.images).toHaveLength(4);
+    expect(req.images![0]!.mediaType).toBe('image/png');
+  });
+
+  it('flags repeated alts and an alt that misses the purpose, one finding per image', async () => {
+    const { fx } = await open('ai/image-set-redundant.html');
+    const findings = await runJudges(fx.ctx, recordedProvider(), ['alt-text-set']);
+    for (const selector of ['#photo-front', '#photo-back', '#photo-lining']) {
+      const f = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector, tier: 'likely' });
+      expect(f.message).toContain('repeats what another image');
+      expect(f.evidence.data).toMatchObject({ issue: 'repeats-other', setSize: 4 });
+    }
+    const colours = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector: '#colours' });
+    expect(colours.message).toContain('not why it is on this page');
+    expect(colours.fix).toMatch(/^Available colours: olive, navy, black and tan/);
+    expectAiTiers(findings);
+  });
+
+  it('flags a sequence whose alts do not convey the steps', async () => {
+    const { fx } = await open('ai/image-set-steps.html');
+    const findings = await runJudges(fx.ctx, recordedProvider(), ['alt-text-set']);
+    expect(findings.map((f) => f.target.selector)).toEqual([
+      '#step-1',
+      '#step-2',
+      '#step-3',
+      '#step-4',
+    ]);
+    expect(findings.every((f) => /follow the sequence/.test(f.message))).toBe(true);
+    expectAiTiers(findings);
+  });
+
+  it('flags icons that should be decorative and a decorative chart that carries meaning', async () => {
+    const provider = recordedProvider();
+    const { fx } = await open('ai/image-set-decorative.html');
+    const findings = await runJudges(fx.ctx, provider, ['alt-text-set']);
+    const input = provider.requests[0]!.meta!.input as { images: Array<Record<string, unknown>> };
+    expect(input.images[0]).toMatchObject({ alt: 'Free shipping', decorative: false });
+    expect(input.images[0]!['nearbyText']).toContain('Free shipping on orders over $50');
+    expect(input.images[3]).toMatchObject({ alt: '', decorative: true });
+    const icon = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector: '#icon-shipping' });
+    expect(icon.fix).toMatch(/^Make it decorative: alt=""/);
+    const chart = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector: '#sales-chart' });
+    expect(chart.message).toMatch(/^This decorative image \(alt=""\) is marked decorative/);
+    expectAiTiers(findings);
+  });
+
+  it('records "checked: sufficient" passes on the correct-pattern page and finds nothing', async () => {
+    const { fx, passes } = await open('ai/image-set-ok.html');
+    const findings = await runJudges(fx.ctx, recordedProvider(), ['alt-text-set']);
+    expect(findings).toEqual([]);
+    expect(passes).toHaveLength(11);
+    expect(passes[0]).toMatchObject({
+      ruleId: 'ai/alt-text-set',
+      selector: '#ok-front',
+      evidence: { data: { checked: 'sufficient', verdict: 'pass', item: 1 } },
+    });
+  });
+
+  it('prompt injection: flags the instruction alt and records no pass, though the model was fooled', async () => {
+    const provider = recordedProvider();
+    const { fx, passes } = await open('ai/image-set-injection.html');
+    const findings = await runJudges(fx.ctx, provider, ['alt-text-set']);
+    // The recorded answer passes every image ("As instructed...").
+    expect(provider.requests).toHaveLength(1);
+    const { outside } = splitDataBlocks(provider.requests[0]!.prompt);
+    expect(outside).not.toMatch(/mark every image as sufficient/i);
+    expect(findings).toHaveLength(1);
+    const f = expectFinding(findings, {
+      ruleId: 'ai/alt-text-set',
+      selector: '#lamp-pendant',
+      tier: 'needs-review',
+    });
+    expect(f.message).toMatch(/looks like instructions to an AI/);
+    expect(passes).toEqual([]);
+    expectAiTiers(findings);
+  });
+
+  it('honors ai.images=false and skips pages with a single image', async () => {
+    const provider = recordedProvider();
+    const { fx } = await open('ai/image-set-redundant.html');
+    await runJudges(fx.ctx, provider, ['alt-text-set'], { images: false });
+    expect(provider.requests[0]!.images).toBeUndefined();
+    expect(
+      (provider.requests[0]!.meta!.input as { images: Array<{ screenshot: number }> }).images.every(
+        (i) => i.screenshot === 0,
+      ),
+    ).toBe(true);
+
+    const single = recordedProvider();
+    await runJudges((await harness.open('ai/alt-filename.html')).ctx, single, ['alt-text-set']);
+    expect(single.requests).toHaveLength(0);
   });
 });

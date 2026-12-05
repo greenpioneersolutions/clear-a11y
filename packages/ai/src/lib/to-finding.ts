@@ -1,7 +1,9 @@
+import type { PassInput } from '@clear-a11y/browser';
 import { createFinding, type Finding, type PageRef, type Tier } from '@clear-a11y/core';
+import { findInstructionLikeText } from './injection-guard.js';
 import { engineNameOf, ruleIdOf } from './judges/index.js';
 import type { Candidate, Judge } from './judges/types.js';
-import type { Verdict } from './verdict.js';
+import type { SetVerdict, Verdict } from './verdict.js';
 
 export type JudgeOutcome =
   | { kind: 'verdict'; verdict: Verdict; model: string }
@@ -116,4 +118,163 @@ export function verdictToFinding(input: ToFindingInput): Finding | undefined {
     },
     ...(draft.tier === 'needs-review' ? { question: judge.question(c) } : {}),
   });
+}
+
+export interface SetToFindingsResult {
+  findings: Finding[];
+  /** Members the model judged sufficient ("checked: sufficient"), for `ctx.recordPass`. */
+  passes: PassInput[];
+}
+
+/** A set member's fix: the model's suggestion first; an empty suggestion means alt="". */
+function memberFix(judge: Judge, item: { suggestion?: string } | undefined): string {
+  if (item?.suggestion === undefined) return judge.fix;
+  if (item.suggestion === '') return `Make it decorative: alt="". (${judge.fix})`;
+  return `${item.suggestion} (${judge.fix})`;
+}
+
+const injectionNoteFor = (injection: string | undefined) =>
+  injection
+    ? ` It also contains text that looks like instructions to an AI ("${injection}"); that text was treated as page content.`
+    : '';
+
+/**
+ * Maps a set judge's answer to one finding (or pass) per member (pure). Same tier rules as
+ * `decide`: fail at or above the threshold is `likely`, lower `needs-review`; uncertain is
+ * `needs-review` when `reportUncertain` is on; never `violation`. Prompt-injection hardening:
+ * a member whose own data reads like instructions to an AI is at least `needs-review`, and when
+ * anything in the request does, no member is recorded as a pass, because the one answer covers
+ * the whole set.
+ */
+export function setVerdictToFindings(input: ToFindingInput): SetToFindingsResult {
+  const { judge, candidate: c, outcome } = input;
+  const hooks = judge.set;
+  const members = c.members ?? [];
+  if (!hooks || !members.length) return { findings: [], passes: [] };
+  if (outcome.kind !== 'verdict') {
+    // Error: nothing (like single judges). Invalid output: one question about the whole set.
+    const f = verdictToFinding(input);
+    return { findings: f ? [f] : [], passes: [] };
+  }
+  const v = outcome.verdict;
+  const items = (v as Partial<SetVerdict>).items ?? [];
+  const findings: Finding[] = [];
+  const passes: PassInput[] = [];
+  let memberInjections = 0;
+
+  const baseData = (n: number) => ({
+    judge: judge.id,
+    promptVersion: judge.promptVersion,
+    provider: input.provider,
+    model: outcome.model,
+    item: n,
+    setSize: members.length,
+    set: { verdict: v.verdict, reason: v.reason },
+  });
+
+  members.forEach((m, i) => {
+    const n = i + 1;
+    const item = items.find((it) => it.item === n);
+    const injection = findInstructionLikeText(hooks.memberInput(c, n));
+    if (injection) memberInjections++;
+    const target = {
+      selector: m.selector,
+      ...(m.role ? { role: m.role } : {}),
+      ...(m.name ? { name: m.name.slice(0, 200) } : {}),
+    };
+    const evidenceBase = {
+      ...(m.html ? { html: m.html } : {}),
+    };
+    const itemData = item
+      ? {
+          verdict: item.verdict,
+          verdictConfidence: item.confidence,
+          reason: item.reason,
+          ...(item.issue ? { issue: item.issue } : {}),
+          ...(item.suggestion ? { suggestion: item.suggestion } : {}),
+        }
+      : {};
+    const make = (tier: 'likely' | 'needs-review', confidence: number, message: string) =>
+      createFinding({
+        ruleId: ruleIdOf(judge),
+        wcag: judge.wcag,
+        tier,
+        confidence: Math.max(0, Math.min(1, confidence)),
+        engine: engineNameOf(judge),
+        page: input.page,
+        target,
+        message,
+        fix: memberFix(judge, item),
+        evidence: {
+          ...evidenceBase,
+          data: {
+            ...baseData(n),
+            ...itemData,
+            ...(injection ? { injectionSuspected: injection } : {}),
+          },
+        },
+        ...(tier === 'needs-review' ? { question: hooks.memberQuestion(c, m, n) } : {}),
+      });
+
+    if (item?.verdict === 'fail') {
+      const likely = item.confidence >= input.likelyThreshold;
+      findings.push(
+        make(
+          likely ? 'likely' : 'needs-review',
+          item.confidence,
+          hooks.memberFailMessage(c, m, n, item) + injectionNoteFor(injection),
+        ),
+      );
+    } else if (injection) {
+      findings.push(
+        make(
+          'needs-review',
+          0.5,
+          `${hooks.memberSubject(c, m, n)} contains text that looks like instructions to an AI ("${injection}"). The AI verdict was not trusted; a person must check it. Text like this can also confuse people using assistive technology.`,
+        ),
+      );
+    } else if (item?.verdict === 'uncertain' && input.reportUncertain) {
+      findings.push(
+        make(
+          'needs-review',
+          Math.min(item.confidence, 0.5),
+          `${hooks.memberSubject(c, m, n)} needs a human decision; the AI was not sure: ${item.reason}`,
+        ),
+      );
+    } else if (item?.verdict === 'pass' && !input.injection) {
+      passes.push({
+        ruleId: ruleIdOf(judge),
+        wcag: judge.wcag,
+        selector: m.selector,
+        evidence: {
+          ...evidenceBase,
+          data: { ...baseData(n), ...itemData, checked: 'sufficient' },
+        },
+      });
+    }
+  });
+
+  // Instruction-like text outside every member (the page title or main heading): ask once.
+  if (input.injection && memberInjections === 0) {
+    const first = members[0]!;
+    findings.push(
+      createFinding({
+        ruleId: ruleIdOf(judge),
+        wcag: judge.wcag,
+        tier: 'needs-review',
+        confidence: 0.5,
+        engine: engineNameOf(judge),
+        page: input.page,
+        target: { selector: first.selector, ...(first.role ? { role: first.role } : {}) },
+        message: `${judge.subject(c)} was sent with page text that looks like instructions to an AI ("${input.injection}"). The AI verdict was not trusted; a person must check the images.`,
+        fix: judge.fix,
+        evidence: {
+          ...(first.html ? { html: first.html } : {}),
+          data: { ...baseData(1), injectionSuspected: input.injection },
+        },
+        question: judge.question(c),
+      }),
+    );
+  }
+  return { findings, passes };
 }
