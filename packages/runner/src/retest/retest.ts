@@ -1,0 +1,422 @@
+import { existsSync } from 'node:fs';
+import { basename, isAbsolute, join, resolve } from 'node:path';
+import {
+  gotoAndSettle,
+  silentLogger,
+  VIEWPORTS,
+  type Engine,
+  type PageContext,
+} from '@clear-a11y/browser';
+import {
+  countRetestStatuses,
+  decideRetestStatus,
+  findingsOnElement,
+  matchSourceFindings,
+  newFindingIds,
+  resolveConfig,
+  ViewportSchema,
+  type ClearA11yConfig,
+  type Finding,
+  type FixVerification,
+  type PreviousReportRef,
+  type RetestFacts,
+  type RetestItem,
+  type ScanResult,
+  type Viewport,
+} from '@clear-a11y/core';
+import { createEngines } from '../engines.js';
+import { scanRepo, type RepoScanOptions } from '../repo.js';
+import { allRules } from '../rules.js';
+import {
+  collectScan,
+  createScanner,
+  plannedUrls,
+  toScanResult,
+  VERSION,
+  type ScanOptions,
+  type ScannerOptions,
+} from '../scan.js';
+import { locateElement, type Location } from './locate.js';
+import { FIX_VERIFIERS, type FixVerifier } from './verifiers.js';
+
+export interface RetestOptions extends ScannerOptions, Pick<ScanOptions, 'onProgress' | 'signal'> {
+  /** The previous report (a parsed report.json). */
+  previous: ScanResult;
+  /** File name of the previous report, recorded in the new report (a path is reduced to its name). */
+  previousFile: string;
+  /** Manual findings from a guided-review export, retested too. */
+  review?: { file: string; findings: readonly Finding[] };
+  /**
+   * `scan --previous`: scan these targets (with the config's viewports and crawling) and compare.
+   * Without it, retest re-opens exactly the pages and viewports of the previous report.
+   */
+  targets?: readonly string[];
+  /** Repo reports: where the repo is now. Default: the path recorded in the previous report. */
+  repoPath?: string;
+  /** Extra options for repo retests (Storybook, dev server). */
+  repo?: Pick<RepoScanOptions, 'repo' | 'devServer' | 'fetch'>;
+  /** Fix checks per rule. Default: `FIX_VERIFIERS`. */
+  verifiers?: readonly FixVerifier[];
+}
+
+const REPO_PREFIX = 'repo:';
+const isRepoFinding = (f: Finding) => f.page.url.startsWith(REPO_PREFIX);
+const unique = <T>(xs: Iterable<T>): T[] => [...new Set(xs)];
+const pageKey = (url: string, state: string, viewport: string) =>
+  JSON.stringify([url, state, viewport]);
+
+/** "desktop" | "mobile" | "reflow" | "1024x768" | a name from the config -> Viewport. */
+export function viewportByName(
+  name: string,
+  configured: readonly Viewport[],
+): Viewport | undefined {
+  const fromConfig = configured.find((v) => v.name === name);
+  if (fromConfig) return fromConfig;
+  const named = (VIEWPORTS as Record<string, Viewport>)[name];
+  if (named) return { ...named };
+  const m = /^(\d{2,5})x(\d{2,5})$/.exec(name);
+  return m ? ViewportSchema.parse({ name, width: Number(m[1]), height: Number(m[2]) }) : undefined;
+}
+
+/** Engine names that ran (`engine-keyboard`...). AI judges report as `ai-*`, personas as `persona-*`. */
+function engineRan(engine: string, ran: readonly string[]): boolean {
+  if (ran.includes(engine)) return true;
+  if (engine.startsWith('ai-')) return ran.some((n) => n === 'ai' || n.startsWith('ai-'));
+  if (engine.startsWith('persona-')) return ran.some((n) => n.startsWith('persona'));
+  return false;
+}
+
+/**
+ * Splits review-export findings into ones an automated rule can re-check (the tester logged a
+ * known rule id; the engine is taken from the rule) and manual-only ones.
+ */
+export function splitManual(findings: readonly Finding[]): {
+  automated: Finding[];
+  manualOnly: Finding[];
+} {
+  const rules = new Map(allRules().map((r) => [r.id, r.engine]));
+  const automated: Finding[] = [];
+  const manualOnly: Finding[] = [];
+  for (const f of findings) {
+    const engine = rules.get(f.ruleId) ?? (f.ruleId.startsWith('static/') ? 'engine-static' : '');
+    if (engine) automated.push({ ...f, engine });
+    else manualOnly.push(f);
+  }
+  return { automated, manualOnly };
+}
+
+function previousRef(options: RetestOptions): PreviousReportRef {
+  const p = options.previous;
+  return {
+    file: basename(options.previousFile),
+    startedAt: p.startedAt,
+    finishedAt: p.finishedAt,
+    tool: p.tool,
+    findings: p.findings.length,
+    ...(options.review
+      ? { review: basename(options.review.file), manualFindings: options.review.findings.length }
+      : {}),
+  };
+}
+
+function item(previous: Finding, facts: RetestFacts, extra: Partial<RetestItem> = {}): RetestItem {
+  const decision = decideRetestStatus(previous, facts);
+  const current =
+    decision.status === 'still-open'
+      ? facts.sameRule
+      : decision.status === 'changed'
+        ? facts.otherRules
+        : [];
+  return {
+    previous,
+    status: decision.status,
+    locatedBy: facts.locatedBy,
+    currentFindingIds: current.map((f) => f.id),
+    checks: facts.verification?.checks ?? [],
+    note: decision.note,
+    ...(decision.question ? { question: decision.question } : {}),
+    ...extra,
+  };
+}
+
+const manualItem = (f: Finding): RetestItem =>
+  item(
+    f,
+    {
+      manualOnly: true,
+      engineRan: false,
+      stateReached: false,
+      locatedBy: 'none',
+      sameRule: [],
+      otherRules: [],
+    },
+    { manual: true },
+  );
+
+/**
+ * Retests a previous report: re-opens its pages, states and viewports (or re-scans the repo),
+ * finds each finding's element again, re-runs the rules plus the checks that prove the
+ * recommended fix, and gives every previous finding a status (ADR 0008). Needs no AI and keeps no
+ * state: the returned ScanResult is a normal scan of the pages with a `retest` block added.
+ */
+export async function retest(options: RetestOptions): Promise<ScanResult> {
+  const { previous } = options;
+  const review = splitManual(options.review?.findings ?? []);
+  const reviewed = new Set([...review.automated, ...review.manualOnly].map((f) => f.id));
+  const checkable = [...previous.findings.filter((f) => !reviewed.has(f.id)), ...review.automated];
+  const repoTarget = previous.targets.find((t) => t.startsWith(REPO_PREFIX));
+  const outcome =
+    repoTarget && !options.targets?.length
+      ? await retestRepo(options, checkable, repoTarget)
+      : await retestSite(options, checkable);
+  const items = [...outcome.items, ...review.manualOnly.map(manualItem)];
+  for (const i of items) if (reviewed.has(i.previous.id)) i.manual = true;
+  return {
+    ...outcome.result,
+    retest: {
+      previous: previousRef(options),
+      counts: countRetestStatuses(items),
+      items,
+      newFindingIds: newFindingIds(
+        [...previous.findings, ...(options.review?.findings ?? [])],
+        outcome.result.findings,
+        items,
+      ),
+    },
+  };
+}
+
+interface Outcome {
+  result: ScanResult;
+  items: RetestItem[];
+}
+
+async function retestSite(options: RetestOptions, checkable: Finding[]): Promise<Outcome> {
+  const startedAt = new Date().toISOString();
+  const log = options.log ?? silentLogger;
+  const config = resolveConfig(options.config);
+  const site = checkable.filter((f) => !isRepoFinding(f));
+  const givenTargets = options.targets?.length ? [...options.targets] : undefined;
+
+  // Retest re-opens exactly the previous page views; `scan --previous` scans what was asked.
+  const viewportNames = unique([
+    ...options.previous.pages.filter((p) => !p.url.startsWith(REPO_PREFIX)).map((p) => p.viewport),
+    ...site.map((f) => f.page.viewport),
+  ]);
+  const viewports = givenTargets
+    ? config.viewports
+    : viewportNames.flatMap((n) => viewportByName(n, config.viewports) ?? []);
+  const unknownViewports = givenTargets
+    ? []
+    : viewportNames.filter((n) => !viewports.some((v) => v.name === n));
+  if (!viewports.length) viewports.push(...config.viewports);
+
+  // Relocation runs as a read-only engine inside the scan, so it sees every state the scan opens.
+  const located = new Map<string, Location>();
+  const reached = new Set<string>();
+  const locator: Engine = {
+    name: 'retest-locator',
+    mutatesPage: false,
+    async run(ctx: PageContext) {
+      reached.add(pageKey(ctx.url, ctx.state, ctx.viewport.name));
+      for (const f of site) {
+        if (located.has(f.id) || f.page.viewport !== ctx.viewport.name) continue;
+        if (f.page.url !== ctx.url || (f.page.state !== ctx.state && ctx.state !== 'default'))
+          continue;
+        const loc = await locateElement(ctx.page, f).catch(() => undefined);
+        if (loc) located.set(f.id, loc);
+      }
+      return [];
+    },
+  };
+  const engines = [...(options.engines ?? createEngines(config, options.only)), locator];
+  const scanner = await createScanner({
+    ...options,
+    engines,
+    config: {
+      ...options.config,
+      viewports,
+      ...(givenTargets ? {} : { crawl: { ...options.config?.crawl, enabled: false } }),
+    },
+  });
+  try {
+    const urls = givenTargets
+      ? await plannedUrls(scanner, [...givenTargets, ...scanner.config.targets])
+      : unique([
+          ...options.previous.pages.map((p) => p.url).filter((u) => !u.startsWith(REPO_PREFIX)),
+          ...site.map((f) => f.page.url),
+        ]);
+    const collected = await collectScan(scanner, urls, { ...options, log });
+    const findings = collected.findings;
+    const ran = scanner.engines.map((e) => e.name);
+    const verifiers = new Map(
+      (options.verifiers ?? FIX_VERIFIERS).map((v) => [v.ruleId, v] as const),
+    );
+
+    const items: RetestItem[] = [];
+    for (const f of site) {
+      const view = collected.pages.find(
+        (p) => p.url === f.page.url && p.viewport === f.page.viewport,
+      );
+      const pageError = unknownViewports.includes(f.page.viewport)
+        ? `the viewport "${f.page.viewport}" is not known; add it to the config's viewports`
+        : !view
+          ? 'the page was not part of this scan'
+          : view.error;
+      const loc = located.get(f.id);
+      const selectors = unique([f.target.selector, ...(loc ? [loc.selector] : [])]);
+      const on = findingsOnElement(f, findings, selectors, options.previous.findings);
+      const facts: RetestFacts = {
+        engineRan: engineRan(f.engine, ran),
+        ...(pageError ? { pageError } : {}),
+        stateReached:
+          f.page.state === 'default' ||
+          reached.has(pageKey(f.page.url, f.page.state, f.page.viewport)),
+        locatedBy: loc?.method ?? 'none',
+        sameRule: on.sameRule,
+        otherRules: on.otherRules,
+      };
+      const verifier = verifiers.get(f.ruleId);
+      const viewport = viewports.find((v) => v.name === f.page.viewport);
+      if (
+        verifier &&
+        loc &&
+        viewport &&
+        !pageError &&
+        facts.engineRan &&
+        !on.sameRule.length &&
+        !on.otherRules.length
+      ) {
+        const open = async () => {
+          const opened = await scanner.session.newPage(viewport);
+          await gotoAndSettle(opened.page, f.page.url, config.timeoutMs);
+          return opened;
+        };
+        facts.verification = await verifier
+          .verify({ previous: f, selector: loc.selector, open })
+          .catch((err: unknown): FixVerification => ({
+            outcome: 'inconclusive',
+            checks: [
+              {
+                id: 'error',
+                label: 'Fix checks ran',
+                passed: null,
+                detail: err instanceof Error ? err.message : String(err),
+              },
+            ],
+          }));
+      }
+      items.push(item(f, facts, loc ? { currentSelector: loc.selector } : {}));
+    }
+    const result = toScanResult(collected, {
+      startedAt,
+      targets: givenTargets ?? options.previous.targets.filter((t) => !t.startsWith(REPO_PREFIX)),
+    });
+    // Repo findings in a site retest (scan --previous with URLs) can't be re-checked here.
+    const repoItems = checkable.filter(isRepoFinding).map((f) =>
+      item(f, {
+        engineRan: true,
+        pageError: 'repo findings are retested with a repo scan, not a URL scan',
+        stateReached: false,
+        locatedBy: 'none',
+        sameRule: [],
+        otherRules: [],
+      }),
+    );
+    return { result, items: [...items, ...repoItems] };
+  } finally {
+    await scanner.close();
+  }
+}
+
+/** Repo path recorded in a repo report target (`repo:<absolute path>`). */
+export const repoPathOf = (target: string): string => target.slice(REPO_PREFIX.length);
+
+/** Lines around a previous source finding where a new, different rule counts as `changed`. */
+const CHANGED_LINE_WINDOW = 2;
+
+async function retestRepo(
+  options: RetestOptions,
+  checkable: Finding[],
+  repoTarget: string,
+): Promise<Outcome> {
+  const given = options.repoPath ?? repoPathOf(repoTarget);
+  const root = isAbsolute(given) ? given : resolve(given);
+  if (!existsSync(root))
+    throw new Error(
+      `The repo of the previous report is not at ${root}. Pass its current location (--repo <path>).`,
+    );
+  const config: ClearA11yConfig = resolveConfig(options.config);
+  const scanned = await scanRepo({
+    path: root,
+    config: options.config,
+    toolVersion: VERSION,
+    ...(options.outDir ? { outDir: options.outDir } : {}),
+    ...(options.only ? { only: options.only } : {}),
+    ...(options.log ? { log: options.log } : {}),
+    ...(options.session ? { session: options.session } : {}),
+    ...(options.repo ?? {}),
+  });
+  const result = scanned.result;
+  const current = result.findings;
+  const ran = [
+    ...(options.engines ?? createEngines(config, options.only)).map((e) => e.name),
+    ...unique(current.map((f) => f.engine).filter((e) => e.startsWith('repo-'))),
+    'repo-static',
+  ];
+
+  const source = checkable.filter((f) => f.page.state === 'source');
+  const matched = matchSourceFindings(
+    source,
+    current.filter((f) => f.page.state === 'source'),
+  );
+  const items: RetestItem[] = [];
+  for (const f of source) {
+    const file = f.source?.file ?? f.page.url.slice(REPO_PREFIX.length);
+    const exists = existsSync(join(root, file));
+    const match = matched.get(f.id);
+    const line = f.source?.line ?? 0;
+    const other = current.filter(
+      (c) =>
+        c.page.url === f.page.url &&
+        c.page.state === 'source' &&
+        c.ruleId !== f.ruleId &&
+        Math.abs((c.source?.line ?? 0) - line) <= CHANGED_LINE_WINDOW &&
+        !options.previous.findings.some((p) => p.ruleId === c.ruleId && p.page.url === c.page.url),
+    );
+    items.push(
+      item(
+        f,
+        {
+          engineRan: true,
+          stateReached: true,
+          locatedBy: exists ? 'source' : 'none',
+          sameRule: match ? [match] : [],
+          otherRules: other,
+        },
+        match ? { currentSelector: match.target.selector } : {},
+      ),
+    );
+  }
+  // Runtime findings (Storybook stories, dev-server pages): matched by selector on the same page.
+  for (const f of checkable.filter((x) => x.page.state !== 'source')) {
+    const view = result.pages.find((p) => p.url === f.page.url && p.viewport === f.page.viewport);
+    const on = findingsOnElement(f, current, [f.target.selector], options.previous.findings);
+    items.push(
+      item(f, {
+        engineRan: engineRan(f.engine, ran),
+        ...(view?.error
+          ? { pageError: view.error }
+          : !view
+            ? { pageError: 'the page was not part of this scan' }
+            : {}),
+        stateReached: true,
+        locatedBy: 'none',
+        relocationUnavailable: true,
+        sameRule: on.sameRule,
+        otherRules: on.otherRules,
+      }),
+    );
+  }
+  return { result, items };
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Retest: wishlist page after the fixes</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+      .btn { display: inline-block; padding: 10px 16px; margin: 6px; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; font: inherit; cursor: pointer; }
+      label { display: block; margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your wishlist</h1>
+      <!--
+        The same page as before.html after the fixes. Retest statuses (see docs/retest.md):
+        #save      resolved: now a native <button>.
+        .wishlist  resolved-differently: tabindex, role="button" and Enter/Space handlers, no id.
+        #notify    still-open: tabindex and role="button", but Enter and Space do nothing.
+        #share     changed: tabindex only, so it is focusable but has no role (at/role-missing).
+        #print     still-open: unchanged.
+        #promo     element-removed.
+        #email     resolved: it has a label now.
+      -->
+      <p id="status" role="status"></p>
+      <button id="save" type="button" class="btn" onclick="say('Saved')">Save order</button>
+      <span class="btn wishlist" tabindex="0" role="button" onclick="say('Added to wishlist')" onkeydown="activate(event, 'Added to wishlist')">Add to wishlist</span>
+      <div id="notify" class="btn" tabindex="0" role="button" onclick="say('We will email you')">Notify me</div>
+      <div id="share" class="btn" tabindex="0" onclick="say('Link copied')">Copy link</div>
+      <div id="print" class="btn" onclick="say('Printing')">Print list</div>
+      <label for="email">Get price alerts by email</label>
+      <input id="email" type="email" autocomplete="email" />
+    </main>
+    <script>
+      function say(text) {
+        document.getElementById('status').textContent = text;
+      }
+      function activate(event, text) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          say(text);
+        }
+      }
+    </script>
+  </body>
+</html>

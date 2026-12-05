@@ -1,0 +1,6 @@
+{
+  "page": "retest/ok.html",
+  "title": "Retest: wishlist page, correct pattern (native buttons, labelled field)",
+  "correctPattern": true,
+  "issues": []
+}

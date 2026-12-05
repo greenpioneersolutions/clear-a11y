@@ -1,0 +1,108 @@
+import { createFinding } from '@clear-a11y/core';
+import { isIdSelector, normalizeName } from './locate.js';
+import { splitManual, viewportByName } from './retest.js';
+import { parseReviewExport } from './review.js';
+import { decideClickFix, type ClickFixProbe } from './verifiers.js';
+
+const probe = (over: Partial<ClickFixProbe> = {}): ClickFixProbe => ({
+  native: true,
+  focusable: true,
+  role: 'button',
+  click: true,
+  enter: true,
+  space: true,
+  ...over,
+});
+
+describe('decideClickFix', () => {
+  it('is the recommended fix for a working native button', () => {
+    const v = decideClickFix(probe());
+    expect(v.outcome).toBe('recommended');
+    expect(v.checks.every((c) => c.passed)).toBe(true);
+  });
+
+  it('is a different fix when tabindex, role and key handlers work', () => {
+    const v = decideClickFix(probe({ native: false }));
+    expect(v.outcome).toBe('alternative');
+    expect(v.note).toMatch(/role="button"/);
+  });
+
+  it('is unfixed when Enter does nothing but clicking does', () => {
+    const v = decideClickFix(probe({ native: false, enter: false, space: false }));
+    expect(v.outcome).toBe('unfixed');
+    expect(v.checks.find((c) => c.id === 'enter')).toMatchObject({ passed: false });
+  });
+
+  it('is unfixed when the element is not focusable or exposes no control role', () => {
+    expect(decideClickFix(probe({ focusable: false })).outcome).toBe('unfixed');
+    expect(decideClickFix(probe({ native: false, role: 'generic' })).outcome).toBe('unfixed');
+  });
+
+  it('cannot decide when nothing observable happens on click or key', () => {
+    const v = decideClickFix(probe({ native: false, click: false, enter: false, space: false }));
+    expect(v.outcome).toBe('inconclusive');
+    expect(v.checks.find((c) => c.id === 'space')?.passed).toBeNull();
+  });
+
+  it('does not expect Space to activate links', () => {
+    const v = decideClickFix(probe({ role: 'link', space: false }));
+    expect(v.outcome).toBe('recommended');
+    expect(v.checks.some((c) => c.id === 'space')).toBe(false);
+  });
+});
+
+describe('viewportByName', () => {
+  it('resolves config names, presets and WIDTHxHEIGHT', () => {
+    const custom = { name: 'tablet', width: 800, height: 1000 };
+    expect(viewportByName('tablet', [custom])).toEqual(custom);
+    expect(viewportByName('mobile', [])).toMatchObject({ width: 375 });
+    expect(viewportByName('1024x768', [])).toEqual({ name: '1024x768', width: 1024, height: 768 });
+    expect(viewportByName('watch', [])).toBeUndefined();
+  });
+});
+
+describe('relocation helpers', () => {
+  it('normalizes names and trusts only plain id selectors', () => {
+    expect(normalizeName('  Save\n  ORDER ')).toBe('save order');
+    expect(isIdSelector('#save')).toBe(true);
+    expect(isIdSelector('#main > div')).toBe(false);
+    expect(isIdSelector('body > div:nth-of-type(2)')).toBe(false);
+  });
+});
+
+describe('manual findings', () => {
+  const manual = (ruleId: string) =>
+    createFinding({
+      ruleId,
+      wcag: ['2.1.1'],
+      tier: 'likely',
+      confidence: 1,
+      engine: 'human',
+      page: { url: 'http://localhost/' },
+      target: { selector: '#x' },
+      message: 'Logged by a tester.',
+    });
+
+  it('re-checks manual findings that name an automated rule, with that rule engine', () => {
+    const { automated, manualOnly } = splitManual([
+      manual('keyboard/click-not-focusable'),
+      manual('static/image-alt'),
+      manual('manual/unclear-copy'),
+    ]);
+    expect(automated.map((f) => f.engine)).toEqual(['engine-keyboard', 'engine-static']);
+    expect(manualOnly.map((f) => f.ruleId)).toEqual(['manual/unclear-copy']);
+  });
+
+  it('reads the manual findings of a guided-review export and ignores the rest', () => {
+    const text = JSON.stringify({
+      format: 'clear-a11y-review-session',
+      version: 1,
+      verdicts: {},
+      manual: [manual('manual/unclear-copy')],
+    });
+    expect(parseReviewExport(text)).toHaveLength(1);
+    expect(parseReviewExport('{}')).toEqual([]);
+    expect(() => parseReviewExport('nope')).toThrow(/not valid JSON/);
+    expect(() => parseReviewExport('{"manual":[{"id":1}]}')).toThrow(/guided-review/);
+  });
+});

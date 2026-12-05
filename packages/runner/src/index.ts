@@ -23,3 +23,4 @@ export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './
 export * from './keyboard-walk.js';
 export * from './analytics/index.js';
 export { assertLandedOnTarget } from './egress.js';
+export * from './retest/index.js';
