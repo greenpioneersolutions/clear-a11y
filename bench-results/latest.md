@@ -1,6 +1,6 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-05T14:46:17.956Z. Fixture pages: 264 (138 correct-pattern).
+Generated 2026-12-05T19:49:43.449Z. Fixture pages: 264 (138 correct-pattern).
 
 | Metric | Value |
 |---|---|
@@ -127,17 +127,18 @@ Generated 2026-12-05T14:46:17.956Z. Fixture pages: 264 (138 correct-pattern).
 
 ## Repo layer (source scanning)
 
-3 sample repo(s) in `fixtures/repos/`: static lint of 20 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
+4 sample repo(s) in `fixtures/repos/`: static lint of 36 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 100.0% (20/20) |
-| Precision of `violation` | 100.0% (7/7) |
-| Findings | 25 (violation 7, likely 15, needs-review 3) |
+| Recall (any tier) | 100.0% (29/29) |
+| Precision of `violation` | 100.0% (11/11) |
+| Findings | 37 (violation 11, likely 22, needs-review 4) |
 | Noise in correct-pattern files and stories | 0 |
 
 | Repo | Recall | Matched / expected |
 |---|---|---|
+| fix-sample | 100.0% | 9/9 |
 | react-sample | 100.0% | 10/10 |
 | storybook-sample | 100.0% | 6/6 |
 | vue-sample | 100.0% | 4/4 |
@@ -145,17 +146,17 @@ Generated 2026-12-05T14:46:17.956Z. Fixture pages: 264 (138 correct-pattern).
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | keyboard | 100.0% | 2/2 |
-| repo | 100.0% | 15/15 |
+| repo | 100.0% | 24/24 |
 | static | 100.0% | 2/2 |
 | widgets | 100.0% | 1/1 |
 
 | SC | Title | Recall | Matched / expected |
 |---|---|---|---|
-| 1.1.1 | Non-text Content | 100.0% | 4/4 |
-| 1.3.1 | Info and Relationships | 100.0% | 2/2 |
+| 1.1.1 | Non-text Content | 100.0% | 8/8 |
+| 1.3.1 | Info and Relationships | 100.0% | 3/3 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
-| 2.1.1 | Keyboard | 100.0% | 5/5 |
-| 2.4.3 | Focus Order | 100.0% | 5/5 |
+| 2.1.1 | Keyboard | 100.0% | 7/7 |
+| 2.4.3 | Focus Order | 100.0% | 7/7 |
 | 2.4.4 | Link Purpose (In Context) | 100.0% | 1/1 |
 | 3.1.1 | Language of Page | 100.0% | 1/1 |
 | 4.1.2 | Name, Role, Value | 100.0% | 1/1 |

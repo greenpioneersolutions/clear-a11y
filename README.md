@@ -207,7 +207,7 @@ We don't support consumer chat-subscription logins. If you don't want an API key
 | axe-core only (first scan, 22 issues)                                                                          | 27.3% (6/22)      | 100% (8/8)               | 1                      |
 | Clear A11Y, deterministic engines, no AI (151 issues across all 55 WCAG 2.2 A/AA criteria)                     | 82.8% (125/151)   | 100% (77/77)             | 0 of 138 pages         |
 | Clear A11Y with the AI layer on the mock provider (recorded answers: measures the plumbing, not model quality) | 90.7% (137/151)   | 100% (77/77)             | 2                      |
-| Repo layer (sample React, Vue and Storybook repos)                                                             | 100% (20/20)      | 100% (7/7)               | 0                      |
+| Repo layer (sample React, Vue, Storybook and fix-sample repos)                                                 | 100% (29/29)      | 100% (11/11)             | 0                      |
 
 By layer: accessibility tree 40/40, keyboard 23/24, states 8/8, widgets 14/14, voice 5/5, visual 19/20, static 9/10, persona 4/10, AI 3/20 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.1.1 for image sets, 1.3.3, 1.4.5, 2.4.6 and 4.1.3 for vague labels and messages, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks). With `--ai=mock` the AI layer finds 15/20; its 2 noise items are `ai/focus-order` answers on two keyboard correct-pattern pages.
 
