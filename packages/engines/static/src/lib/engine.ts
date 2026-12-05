@@ -60,6 +60,21 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
 }
 
 /**
+ * Adds axe-core to the page. A script tag is the usual way; when the page's Content-Security-Policy
+ * blocks inline scripts (a Playwright test's context has no `bypassCSP`), evaluate the source
+ * through DevTools instead, which CSP does not govern.
+ */
+async function injectAxe(page: PageContext['page']): Promise<void> {
+  try {
+    await page.addScriptTag({ content: axe.source });
+  } catch {
+    await page.evaluate(`${axe.source}\n;void 0`);
+  }
+  if (!(await page.evaluate(() => typeof window.axe !== 'undefined')))
+    throw new Error('axe-core could not be added to the page');
+}
+
+/**
  * axe-core rules layer: fast, deterministic checks mapped to Clear A11Y findings.
  * axe violations become `violation`; axe "incomplete" results become `needs-review`.
  */
@@ -69,7 +84,7 @@ export function createStaticEngine(): Engine {
     mutatesPage: false,
     async run(ctx: PageContext): Promise<Finding[]> {
       const hasAxe = await ctx.page.evaluate(() => typeof window.axe !== 'undefined');
-      if (!hasAxe) await ctx.page.addScriptTag({ content: axe.source });
+      if (!hasAxe) await injectAxe(ctx.page);
       const options: RunOptions = {
         runOnly: { type: 'tag', values: AXE_TAGS },
         resultTypes: ['violations', 'incomplete'],
