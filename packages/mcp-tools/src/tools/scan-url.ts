@@ -83,6 +83,7 @@ export async function runScanUrl(ctx: ServerContext, args: ScanUrlArgs, extra?: 
       ...(args.engines ? { only: args.engines } : {}),
       ...(args.states === false ? { states: false } : {}),
       session: await ctx.session(),
+      ...(ctx.remote?.egress ? { egress: ctx.remote.egress } : {}),
       log: progressLogger(ctx.log, progress),
     });
   });

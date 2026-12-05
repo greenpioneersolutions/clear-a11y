@@ -77,6 +77,7 @@ export async function runKeyboardWalk(
     progressReporter(extra)(`walking ${url}`);
     return keyboardWalk(url, {
       session: await ctx.session(),
+      ...(ctx.remote?.egress ? { egress: ctx.remote.egress } : {}),
       ...(args.viewport ? { viewport: toViewport(args.viewport) } : {}),
       maxStops: args.maxStops ?? 100,
     });
