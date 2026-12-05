@@ -17,6 +17,17 @@ export {
 } from './session.js';
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
 export { installHelpers, ensureHelpers, selectorFor } from './helpers.js';
+export { installAtRecorder } from './recorder.js';
+export type {
+  Announcement,
+  AtRecorder,
+  ChangedElement,
+  FocusInfo,
+  FocusKind,
+  InsertedRegion,
+  Politeness,
+  ProbeReport,
+} from './recorder.js';
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
 export { captureElement, padRect } from './screenshot.js';
