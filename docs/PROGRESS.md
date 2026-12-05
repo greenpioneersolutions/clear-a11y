@@ -49,6 +49,10 @@ By layer (final): at 31/31, keyboard 16/16, states 8/8, widgets 11/11, visual 18
 4. **Validate the AI layer with a real provider** (opt-in, recorded) to measure judge precision on the ai/ fixtures, keeping AI findings capped at `likely`.
 5. **Finish the community setup:** maintainers, CODEOWNERS, contact email, verified Code of Conduct text, the server's SSRF guard for redirects (browser request filter), and the reports showing `resolved` (pass-record) items.
 
+### Shipped since v0.1
+
+- **Knowledge tied to findings** ([ADR 0008](adr/0008-finding-linked-knowledge.md)): new `@clear-a11y/knowledge` package (index generated at build time from `docs/rules/`, rule metadata, the repo lint map, the axe-core rule list, the widget keyboard contracts and `bench-results/latest.json`, with drift checks); MCP tools `fix_guidance`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules` and resources `clear-a11y://rules/{ruleId}`, `clear-a11y://wcag/{sc}`; CLI `clear-a11y explain`; SKILL.md loop scan → fix_guidance → fix → re-scan. No detection change: benchmark unchanged.
+
 ## After v0.1: voice control, screen reader and keyboard depth (2026-12)
 
 Goal: deepen testing for people who use voice control, screen readers and keyboards, deterministic first, measured with the benchmark. One PR per phase, each merged on a green `main` before the next.

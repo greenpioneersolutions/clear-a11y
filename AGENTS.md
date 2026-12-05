@@ -55,6 +55,7 @@ packages/                     Libraries. All real logic lives here.
   runner/                     Orchestration: crawler -> states -> engines -> findings. Apps call this.
   repo/                       Static lint, Storybook scanning, app boot, source mapping.
   reporter/                   JSON (canonical), SARIF, HTML report with focus-path overlay.
+  knowledge/                  Rule explanations, WCAG lookup, widget contracts, fix guidance (index built from docs/rules).
   queue/                      Queue interface + SQLite impl + BullMQ impl.
   test-utils/                 Fixture server helpers, recorded AI responses, matchers. (private)
 fixtures/                     Seeded-barrier sites, sample repos, expected findings.  (private project)
@@ -78,7 +79,7 @@ Every project has a `type:*` tag, a `scope:*` tag, and a `publish:*` tag in its 
 | Tag | Projects | May depend on |
 |---|---|---|
 | `type:app` | apps/* | feature, engine, data-access, util |
-| `type:feature` | runner, crawler, repo, reporter | feature, engine, data-access, util |
+| `type:feature` | runner, crawler, repo, reporter, knowledge | feature, engine, data-access, util |
 | `type:engine` | engines/*, ai | data-access, util |
 | `type:data-access` | browser, queue | util |
 | `type:util` | core | util |

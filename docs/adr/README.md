@@ -21,11 +21,12 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 
 ## Index
 
-| ADR                                 | Title                                               | Status   |
-| ----------------------------------- | --------------------------------------------------- | -------- |
-| [0001](0001-architecture.md)        | Architecture                                        | Accepted |
-| [0002](0002-nx-workspace.md)        | Nx workspace setup                                  | Accepted |
-| [0003](0003-engine-pass-records.md) | Engines can report verified passes                  | Accepted |
-| [0005](0005-overlapping-rules.md)   | Overlapping rules across engines report one finding | Accepted |
-| [0006](0006-run-diff.md)            | Comparing runs (new, fixed, recurring)              | Accepted |
-| [0007](0007-watch-mode.md)          | Watch mode for local development                    | Accepted |
+| ADR                                      | Title                                               | Status   |
+| ---------------------------------------- | --------------------------------------------------- | -------- |
+| [0001](0001-architecture.md)             | Architecture                                        | Accepted |
+| [0002](0002-nx-workspace.md)             | Nx workspace setup                                  | Accepted |
+| [0003](0003-engine-pass-records.md)      | Engines can report verified passes                  | Accepted |
+| [0005](0005-overlapping-rules.md)        | Overlapping rules across engines report one finding | Accepted |
+| [0006](0006-run-diff.md)                 | Comparing runs (new, fixed, recurring)              | Accepted |
+| [0007](0007-watch-mode.md)               | Watch mode for local development                    | Accepted |
+| [0008](0008-finding-linked-knowledge.md) | Accessibility knowledge tied to findings            | Accepted |
