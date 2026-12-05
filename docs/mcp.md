@@ -40,7 +40,7 @@ Other clients: a Streamable HTTP server at `https://<your-server>/mcp` with the 
 
 What is different from the local server:
 
-- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files) and no `--boot`. The knowledge tools (`fix_guidance`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
+- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
 - **Only allowed targets.** Every URL passes the server's SSRF guard: the origins in `ALLOWED_TARGETS`, otherwise public addresses only. Crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
 - **No server paths.** Results never show file paths on the server. `get_report` returns markdown, JSON or SARIF inline (large reports as a preview); HTML reports and screenshot crops are not available remotely.
 - **Progress.** Long scans send MCP progress notifications while they run.

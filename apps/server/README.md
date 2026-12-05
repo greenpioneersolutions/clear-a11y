@@ -286,7 +286,7 @@ claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
   --header "Authorization: Bearer $CLEAR_A11Y_TOKEN"
 ```
 
-- Tools: `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. Never `scan_repo`, `--boot` or local paths, and not the knowledge tools (local stdio server only): results show no server paths, `get_report` returns markdown, JSON or SARIF inline, and HTML reports and screenshots are not offered.
+- Tools: `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. Never `scan_repo`, `retest`, `--boot` or local paths, and not the knowledge tools (local stdio server only): results show no server paths, `get_report` returns markdown, JSON or SARIF inline, and HTML reports and screenshots are not offered.
 - The endpoint always needs the bearer token, so `CLEAR_A11Y_MCP=on` refuses to start without `CLEAR_A11Y_TOKEN`. When `HOST` is not a loopback address it also refuses to start without `ALLOWED_TARGETS`.
 - Every URL passes the same SSRF guard as `POST /scans`; crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
 - A request with an `Origin` header (a web page) is refused unless that origin is in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`. Agents and CLIs send none.
