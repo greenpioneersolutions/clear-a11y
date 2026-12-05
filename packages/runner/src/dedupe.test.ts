@@ -126,6 +126,45 @@ describe('mergeOverlappingRules', () => {
     ];
     expect(mergeOverlappingRules(findings)).toEqual(findings);
   });
+
+  it('folds the voice engine into the same 2.5.3 barrier', () => {
+    const out = mergeOverlappingRules([
+      make('voice/no-match', 'likely', { engine: 'engine-voice', confidence: 0.85 }),
+      make('static/label-content-name-mismatch', 'violation', { confidence: 0.95 }),
+      make('at/label-in-name', 'likely'),
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.ruleId).toBe('static/label-content-name-mismatch');
+    expect(out[0]!.evidence.data?.['alsoReportedBy']).toEqual([
+      'voice/no-match',
+      'at/label-in-name',
+    ]);
+  });
+
+  it('merges a clickable element without a role found by engine-at and by voice control', () => {
+    const out = mergeOverlappingRules([
+      make('voice/non-actionable-match', 'likely', { engine: 'engine-voice' }),
+      make('at/role-missing', 'likely'),
+    ]);
+    expect(out.map((f) => f.ruleId)).toEqual(['at/role-missing']);
+    expect(out[0]!.evidence.data?.['alsoReportedBy']).toEqual(['voice/non-actionable-match']);
+    const icon = mergeOverlappingRules([
+      make('at/role-missing', 'likely', { selector: '#favourite' }),
+      make('voice/hidden-from-numbers', 'likely', {
+        selector: '#favourite',
+        engine: 'engine-voice',
+      }),
+    ]);
+    expect(icon.map((f) => f.ruleId)).toEqual(['at/role-missing']);
+  });
+
+  it('keeps a keyboard barrier and a voice barrier on the same element apart', () => {
+    const findings = [
+      make('keyboard/click-not-focusable', 'likely', { engine: 'engine-keyboard' }),
+      make('voice/non-actionable-match', 'likely', { engine: 'engine-voice' }),
+    ];
+    expect(mergeOverlappingRules(findings)).toEqual(findings);
+  });
 });
 
 describe('createEngines', () => {

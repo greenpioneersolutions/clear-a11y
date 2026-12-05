@@ -18,6 +18,8 @@ An element that is in the Tab order (`tabindex="0"` or higher) and has its own c
 
 Screen reader users reach the element with Tab but hear only its text ("In stock only"), not "button" or "toggle button". They do not know it does anything. Voice-control users cannot say "click button".
 
+engine-voice reports the same element as [`voice/non-actionable-match`](../voice/non-actionable-match.md) (or [`voice/hidden-from-numbers`](../voice/hidden-from-numbers.md) when it has no text). The runner keeps one finding and lists the other in `evidence.data.alsoReportedBy` ([ADR 0005](../../adr/0005-overlapping-rules.md)).
+
 ## Tier
 
 `likely`: the role is measured, but intent is inferred from the listener. A focusable element with a click handler is almost always a control, yet some pages attach click handlers for analytics or to close popups. A focusable scroll region with only key handlers is not reported.
