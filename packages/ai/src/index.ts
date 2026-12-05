@@ -56,3 +56,23 @@ export { contrastRatio, pickColorOnlyCandidates } from './lib/judges/color-only.
 export { analyzePath, isBackwardMove, sequentialOrder } from './lib/judges/focus-order.js';
 export { fileNameOf } from './lib/judges/alt-text.js';
 export * from './lib/personas/index.js';
+export {
+  draftFix,
+  prepareFixRequest,
+  fixRecordingInput,
+  FixAnswerSchema,
+  FixEditSchema,
+  FIX_ANSWER_JSON_SCHEMA,
+  FIX_JUDGE,
+  FIX_PROMPT_ID,
+  FIX_PROMPT_VERSION,
+  FIX_SYSTEM_PROMPT_ID,
+  FIX_SYSTEM_PROMPT_VERSION,
+  MAX_FIX_EDITS,
+  type FixAnswer,
+  type FixDraft,
+  type FixDraftInput,
+  type FixEdit,
+  type FixProblem,
+  type PreparedFixRequest,
+} from './lib/fix/draft.js';

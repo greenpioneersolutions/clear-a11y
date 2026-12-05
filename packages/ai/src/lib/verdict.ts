@@ -163,7 +163,8 @@ function dropNulls(value: unknown): unknown {
   return value;
 }
 
-function parseWith<T>(
+/** Parses model text against a schema: plain JSON, fenced JSON, or JSON surrounded by prose. */
+export function parseWith<T>(
   text: string,
   schema: z.ZodType,
 ): { ok: true; verdict: T } | { ok: false; error: string } {
