@@ -23,10 +23,9 @@ const at = (file: string, line: number, ruleId: string, message = `${ruleId} fir
     message,
   });
 
-const menu = [
-  at('src/MenuButton.tsx', 5, 'repo/jsx-a11y/anchor-is-valid'),
-  at('src/MenuButton.tsx', 5, 'repo/jsx-a11y/click-events-have-key-events'),
-];
+const menuFirst = at('src/MenuButton.tsx', 5, 'repo/jsx-a11y/anchor-is-valid');
+const menuSecond = at('src/MenuButton.tsx', 5, 'repo/jsx-a11y/click-events-have-key-events');
+const menu = [menuFirst, menuSecond];
 const promo = at('src/Promo.tsx', 7, 'repo/jsx-a11y/alt-text');
 const page = createFinding({
   ruleId: 'keyboard/focus-not-visible',
@@ -64,7 +63,7 @@ const stored = (kind: 'url' | 'repo', findings: Finding[]): StoredScan => {
 
 describe('fix_context', () => {
   it('bundles every finding at the location with guidance, correct pattern and source', async () => {
-    const out = await runFixContext(stored('repo', [...menu, promo]), menu[0]!.id);
+    const out = await runFixContext(stored('repo', [...menu, promo]), menuFirst.id);
     expect(out.findings.map((f) => f.ruleId)).toEqual(menu.map((f) => f.ruleId));
     expect(out.correctPattern[0]?.code).toContain('<button');
     expect(out.source?.numbered).toMatch(
@@ -111,7 +110,7 @@ describe('fix_context', () => {
     try {
       const r = (await client.callTool({
         name: 'fix_context',
-        arguments: { scanId: scan.id, findingId: menu[1]!.id, contextLines: 3 },
+        arguments: { scanId: scan.id, findingId: menuSecond.id, contextLines: 3 },
       })) as CallToolResult;
       expect(r.isError).toBeFalsy();
       expect(r.structuredContent).toMatchObject({

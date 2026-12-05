@@ -179,7 +179,7 @@ describe('selectTargets', () => {
     ).toBe(1);
     const one = selectTargets(
       { findings },
-      { tiers: ['violation', 'likely'], max: 10, findingIds: [findings[2]!.id] },
+      { tiers: ['violation', 'likely'], max: 10, findingIds: [findings[2]?.id ?? ''] },
     );
     expect(one.targets.map((t) => t.key)).toEqual(['src/A.tsx:9']);
     expect(one.left.notAsked).toBe(2);

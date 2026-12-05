@@ -70,7 +70,7 @@ describe('fix prompts', () => {
     const { outside, inside } = splitDataBlocks(request.prompt);
     expect(inside).toHaveLength(1);
     expect(outside).not.toContain('<img src={photo} />');
-    expect(JSON.parse(inside[0]!)).toEqual(JSON.parse(JSON.stringify(input())));
+    expect(JSON.parse(inside[0] ?? '')).toEqual(JSON.parse(JSON.stringify(input())));
     expect(request.meta).toMatchObject({
       judge: FIX_JUDGE,
       promptVersion: 1,
