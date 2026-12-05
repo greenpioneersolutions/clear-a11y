@@ -1,6 +1,6 @@
 # External baseline and gap report
 
-The seeded benchmark scores Clear A11Y on pages we wrote together with the engines that detect them. This page scores it on accessibility test pages **other people wrote**, against **their own published list of what is wrong**, and lists what we miss. The method is decided in [ADR 0021](adr/0021-external-benchmark.md). The full tables are in [`bench-results/external/latest.md`](../bench-results/external/latest.md).
+The seeded benchmark scores Clear A11Y on pages we wrote together with the engines that detect them. This page scores it on accessibility test pages **other people wrote**, against **their own published list of what is wrong**, and lists what we miss. The method is decided in [ADR 0023](adr/0023-external-benchmark.md). The full tables are in [`bench-results/external/latest.md`](../bench-results/external/latest.md).
 
 This is the first run, recorded as it came out. No engine was changed for these pages. Fixes that follow from this report are proven with new seeded fixtures first, and then this benchmark is run again.
 

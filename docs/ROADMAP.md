@@ -49,7 +49,7 @@ Testing the way people who use voice control, screen readers and keyboards actua
 
 ### v0.2: Real-world calibration
 
-- [x] External baseline: the GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases, scored against their own issue lists (`bench:run -- --suite=external`, [gap report](benchmark-external.md), [ADR 0021](adr/0021-external-benchmark.md)).
+- [x] External baseline: the GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases, scored against their own issue lists (`bench:run -- --suite=external`, [gap report](benchmark-external.md), [ADR 0023](adr/0023-external-benchmark.md)).
 - [x] Score against your own sanitized audit: `clear-a11y bench import-audit` ([guide](audit-import.md)).
 - Close the top gaps from the external report, each proven with a seeded fixture first: language of content vs `lang` (3.1.1, 3.1.2), use of color (1.4.1), the keyboard-trap and text-resize false positives, page-level criteria on realistic sites (2.4.1, 3.2.1, 3.3.2), and an external run with a configured AI provider for the judgment criteria.
 - Seed fixtures from sanitized real audit reports.

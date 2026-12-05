@@ -10,7 +10,7 @@ repos/                         Sample repositories for repo scanning
 scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
-external/<source>/             Test pages written by others, vendored with their licenses (ADR 0021)
+external/<source>/             Test pages written by others, vendored with their licenses (ADR 0023)
 expected/external/<source>.json  Expected findings built from each outside source's own issue list
 ```
 

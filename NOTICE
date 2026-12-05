@@ -191,7 +191,7 @@ contains Starlight's client scripts and styles)
 Third-party test material (benchmark fixtures; not in any package or release)
 ................................................................................
 
-The external benchmark (ADR 0021) scans accessibility test pages written by
+The external benchmark (ADR 0023) scans accessibility test pages written by
 others. They are copied into fixtures/external/<source>/, each with its
 license file and a SOURCE.md that says where it came from and what changed.
 

@@ -111,7 +111,7 @@ export default defineConfig({
             'architecture/adr/0019-human-verdict-layer',
             'architecture/adr/0022-ticket-export',
             'architecture/adr/0025-fix-pull-requests',
-            'architecture/adr/0021-external-benchmark',
+            'architecture/adr/0023-external-benchmark',
             'architecture/github-action',
           ],
         },
