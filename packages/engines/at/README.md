@@ -67,26 +67,34 @@ Rule pages: [`docs/rules/at/`](../../../docs/rules/at/). Roles that axe-core's `
 
 All options live under `at` in `clear-a11y` config:
 
-| Option                | Default | Meaning                                                                    |
-| --------------------- | ------- | -------------------------------------------------------------------------- |
-| `guidepup`            | `false` | Use a real screen reader through Guidepup (see below). Never in CI.        |
-| `virtualScreenReader` | `true`  | Read each page with the virtual screen reader (the last five rules above). |
-| `virtualMaxStops`     | `1500`  | Stop the virtual screen reader after this many items on very long pages.   |
-| `probeButtons`        | `20`    | Press up to this many buttons per page. `0` turns the probe off.           |
-| `probeForms`          | `3`     | Submit up to this many forms empty per page. `0` turns it off.             |
-| `settleMs`            | `250`   | A probe ends when the DOM has been quiet this long (ms)...                 |
-| `maxSettleMs`         | `1500`  | ...or after this long at most.                                             |
-| `budgetMs`            | `20000` | Stop starting new probes after this long, to stay inside the timeout.      |
+| Option                | Default | Meaning                                                                           |
+| --------------------- | ------- | --------------------------------------------------------------------------------- |
+| `guidepup`            | `false` | Use a real screen reader through Guidepup (see below). Never in CI.               |
+| `guidepupMaxStops`    | `300`   | With `guidepup`: press the real reader's "next item" key at most this many times. |
+| `virtualScreenReader` | `true`  | Read each page with the virtual screen reader (the last five rules above).        |
+| `virtualMaxStops`     | `1500`  | Stop the virtual screen reader after this many items on very long pages.          |
+| `probeButtons`        | `20`    | Press up to this many buttons per page. `0` turns the probe off.                  |
+| `probeForms`          | `3`     | Submit up to this many forms empty per page. `0` turns it off.                    |
+| `settleMs`            | `250`   | A probe ends when the DOM has been quiet this long (ms)...                        |
+| `maxSettleMs`         | `1500`  | ...or after this long at most.                                                    |
+| `budgetMs`            | `20000` | Stop starting new probes after this long, to stay inside the timeout.             |
 
 ## Real screen reader (Guidepup, opt-in)
 
-Findings always come from the deterministic recorder. A real screen reader is an optional extra and never needed for CI:
+Findings always come from the deterministic checks and the virtual screen reader. A real screen reader (VoiceOver on macOS, NVDA on Windows) is an optional extra that can only **raise confidence** on findings that already exist. It never creates, removes or re-tiers a finding, and it is never needed for CI.
 
-1. Install it yourself: `pnpm add -D @guidepup/guidepup` (it is not a dependency of this package).
-2. Set up VoiceOver (macOS) or NVDA (Windows) as described in the [Guidepup docs](https://www.guidepup.dev/docs/guides/environment).
-3. Set `at: { guidepup: true }` in your config.
+With `at: { guidepup: true }`, after its other checks the engine brings the page to the front, presses the real reader's "next item" key up to `guidepupMaxStops` times, and compares what it said with each virtual-screen-reader finding (`confirmFindings` in `src/lib/confirm.ts`). A finding is confirmed when the real reader said the same words in the same order: the reordered items of `at/reading-order`, the name of `at/announcement-order`, the repeated words of `at/announcement-redundant`. A confirmed finding gets a higher confidence and `evidence.data.confirmedBy: "voiceover"` (or `"nvda"`). Heading and landmark findings need the reader's navigation keys and are left as they are.
 
-The engine loads Guidepup with a dynamic import only when this is on and the platform is supported. The adapter interface (`ScreenReaderAdapter`) lives in `src/lib/guidepup.ts`. Its test is skipped unless `CLEAR_A11Y_GUIDEPUP=1`.
+To use it locally:
+
+1. Set up the machine once: `npx @guidepup/setup setup` (VoiceOver may need [manual steps](https://www.guidepup.dev/docs/guides/manual-voiceover-setup)).
+2. Install Guidepup yourself (it is not a dependency of this package): `pnpm add -D @guidepup/guidepup`, then `npx @guidepup/setup install`.
+3. Run the browser headed in a desktop session: the OS screen reader reads the frontmost window.
+4. Set `at: { guidepup: true }` in your config.
+
+The engine loads Guidepup with a dynamic import only when this is on and the platform is supported. The adapter (`ScreenReaderAdapter`, `readAloud`) lives in `src/lib/guidepup.ts`.
+
+In this repository, the **Real screen reader** workflow (`.github/workflows/screen-reader.yml`, manual trigger only) does the setup on a macOS or Windows runner and runs `nx run @clear-a11y/engine-at:test-screen-reader`: it reads the virtual-screen-reader fixture pages aloud, checks that the findings are the same with and without the real reader, and uploads what the reader said.
 
 ## Development
 

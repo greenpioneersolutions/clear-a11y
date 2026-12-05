@@ -1,0 +1,103 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { resolveConfig, type Finding } from '@clear-a11y/core';
+import {
+  createPageContext,
+  gotoAndSettle,
+  launchBrowser,
+  memoryArtifactSink,
+  silentLogger,
+  VIEWPORTS,
+  type BrowserSession,
+} from '@clear-a11y/browser';
+import { startFixtureServer } from '@clear-a11y/test-utils';
+import { confirmFindings, createAtEngine, loadGuidepup, readAloud } from '../src/index.js';
+
+/**
+ * The real screen reader may only raise confidence on what the deterministic checks and the
+ * virtual screen reader found. It needs a desktop session, a headed browser in front and
+ * VoiceOver or NVDA set up for automation (`npx @guidepup/setup`), so only the opt-in workflow
+ * runs this file.
+ */
+const PAGES = [
+  'at/announcement-redundant.html',
+  'at/reading-order.html',
+  'at/announcement-order.html',
+];
+
+let session: BrowserSession;
+let server: Awaited<ReturnType<typeof startFixtureServer>>;
+const report: Array<Record<string, unknown>> = [];
+
+beforeAll(async () => {
+  session = await launchBrowser({ headless: false });
+  server = await startFixtureServer();
+});
+afterAll(async () => {
+  const dir = join(import.meta.dirname, '../test-output/screen-reader');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'confirmations.json'), JSON.stringify(report, null, 2) + '\n');
+  await session?.close();
+  await server?.close();
+});
+
+async function open(path: string, at: Record<string, unknown> = {}) {
+  const { page, close } = await session.newPage(VIEWPORTS.desktop);
+  const url = server.url(path);
+  await gotoAndSettle(page, url);
+  const ctx = createPageContext({
+    page,
+    url,
+    viewport: VIEWPORTS.desktop,
+    config: resolveConfig({ at: { probeButtons: 0, probeForms: 0, ...at } }),
+    artifacts: memoryArtifactSink(),
+  });
+  return { page, ctx, close };
+}
+
+const brief = (fs: readonly Finding[]) => fs.map((f) => `${f.id} ${f.ruleId} ${f.tier}`).sort();
+
+describe.each(PAGES)('real screen reader on %s', (path) => {
+  it('reads the page and only raises confidence on existing findings', async () => {
+    const plain = await open(path);
+    const findings = await createAtEngine().run(plain.ctx);
+    await plain.close();
+    expect(findings.length).toBeGreaterThan(0);
+
+    const reader = await loadGuidepup(true, silentLogger);
+    expect(reader).toBeDefined();
+    const live = await open(path);
+    await live.page.bringToFront();
+    const log = await readAloud(reader!, 150);
+    await live.close();
+    expect(log.length).toBeGreaterThan(0);
+
+    const confirmed = confirmFindings(findings, log, reader!.name);
+    expect(brief(confirmed)).toEqual(brief(findings));
+    confirmed.forEach((f, i) =>
+      expect(f.confidence).toBeGreaterThanOrEqual(findings[i]!.confidence),
+    );
+    report.push({
+      page: path,
+      reader: reader!.name,
+      spoken: log,
+      findings: confirmed.map((f) => ({
+        ruleId: f.ruleId,
+        selector: f.target.selector,
+        tier: f.tier,
+        confidence: f.confidence,
+        confirmedBy: f.evidence.data?.['confirmedBy'] ?? null,
+      })),
+    });
+  });
+
+  it('with at.guidepup on, the engine reports the same findings as without it', async () => {
+    const plain = await open(path);
+    const without = await createAtEngine().run(plain.ctx);
+    await plain.close();
+    const live = await open(path, { guidepup: true, guidepupMaxStops: 150 });
+    const withReader = await createAtEngine().run(live.ctx);
+    await live.close();
+    expect(brief(withReader)).toEqual(brief(without));
+  });
+});

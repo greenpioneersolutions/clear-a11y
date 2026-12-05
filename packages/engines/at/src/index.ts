@@ -22,6 +22,8 @@ export {
   loadGuidepup,
   guidepupScreenReaderFor,
   confirmWithScreenReader,
+  readAloud,
   type ScreenReaderAdapter,
 } from './lib/guidepup.js';
+export { confirmFindings, expectedSpeech, spokenInOrder } from './lib/confirm.js';
 export { rules } from './rules/index.js';

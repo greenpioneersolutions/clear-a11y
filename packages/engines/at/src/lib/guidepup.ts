@@ -6,13 +6,16 @@ import type { Logger } from '@clear-a11y/browser';
  * is not a dependency: install `@guidepup/guidepup` yourself and set up the screen reader as
  * its docs describe.
  *
- * This is the adapter seam. Findings are produced by the deterministic recorder; a screen
- * reader that confirms an announcement only raises confidence (`confirmWithScreenReader`).
+ * This is the adapter seam. Findings come from the deterministic checks and the virtual screen
+ * reader; a real screen reader that says the same thing only raises their confidence
+ * (`confirmFindings` in `confirm.ts`). It never creates a finding.
  */
 export interface ScreenReaderAdapter {
   name: 'voiceover' | 'nvda';
   start(): Promise<void>;
   stop(): Promise<void>;
+  /** Moves the reading cursor to the next item (VoiceOver: VO-Right Arrow; NVDA: Down Arrow). */
+  next(): Promise<void>;
   /** Everything spoken since start. */
   spokenPhrases(): Promise<string[]>;
 }
@@ -29,6 +32,7 @@ export function guidepupScreenReaderFor(platform: string): SupportedScreenReader
 interface GuidepupReader {
   start(): Promise<void>;
   stop(): Promise<void>;
+  next(): Promise<void>;
   spokenPhraseLog(): Promise<string[]>;
 }
 
@@ -62,8 +66,33 @@ export async function loadGuidepup(
     name,
     start: () => reader.start(),
     stop: () => reader.stop(),
+    next: () => reader.next(),
     spokenPhrases: () => reader.spokenPhraseLog(),
   };
+}
+
+/**
+ * Reads the page from the top with the real screen reader, pressing its "next item" key up to
+ * `maxStops` times, and returns what it said. The browser window must be the frontmost window
+ * (a headed browser in a desktop session), because the OS screen reader reads what has focus.
+ * Stops early when the reader keeps saying the same thing (the end of the page).
+ */
+export async function readAloud(reader: ScreenReaderAdapter, maxStops: number): Promise<string[]> {
+  await reader.start();
+  try {
+    let same = 0;
+    let last = '';
+    for (let i = 0; i < maxStops && same < 3; i++) {
+      await reader.next();
+      const log = await reader.spokenPhrases();
+      const now = log.at(-1) ?? '';
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+    return await reader.spokenPhrases();
+  } finally {
+    await reader.stop();
+  }
 }
 
 /**
