@@ -49,6 +49,7 @@ describe('describeProgram', () => {
     expect(ref.name).toBe('clear-a11y');
     expect(ref.commands.map((c) => c.name)).toEqual([
       'scan',
+      'retest',
       'report',
       'watch',
       'diff',

@@ -49,9 +49,10 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, report, watch, diff, bench and explain commands', () => {
+  it('defines scan, retest, report, watch, diff, bench and explain commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
+      'retest',
       'report',
       'watch',
       'diff',

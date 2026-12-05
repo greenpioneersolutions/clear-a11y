@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -9,7 +9,7 @@ import {
 } from '@clear-a11y/browser';
 import type { ScanResult } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
-import { startFixtureServer } from '@clear-a11y/test-utils';
+import { fixturesSiteDir, startFixtureServer } from '@clear-a11y/test-utils';
 import { run } from '../src/index.js';
 
 const PAGES = [
@@ -174,3 +174,76 @@ async function expectText(
     { timeout: 5_000 },
   );
 }
+
+/**
+ * The retest report: scan the retest fixture's "before" page, swap in the fixed page at the same
+ * URL, run `clear-a11y retest`, and scan the HTML report's "Since your last report" section.
+ */
+describe('HTML retest report dogfood (integration)', () => {
+  let site: StaticServer;
+  let reports: StaticServer;
+  let session: BrowserSession;
+  let reportUrl: string;
+  let retested: ScanResult;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-dogfood-retest-'));
+    const pages = join(dir, 'site');
+    await mkdir(pages);
+    await cp(join(fixturesSiteDir(), 'retest', 'before.html'), join(pages, 'wishlist.html'));
+    site = await startStaticServer({ root: pages });
+    const io = { out: () => undefined, err: () => undefined, setExitCode: () => undefined };
+    const first = join(dir, 'first');
+    // The engines the retest fixture is built for, so an engine added later can't change the count.
+    const engines = ['--engines', 'static,keyboard,at'];
+    await run(['scan', site.url('wishlist.html'), '--out', first, ...engines], io);
+    await cp(join(fixturesSiteDir(), 'retest', 'after.html'), join(pages, 'wishlist.html'));
+    const second = join(dir, 'second');
+    await run(
+      ['retest', join(first, 'report.json'), '--out', second, '--format', 'json,html', ...engines],
+      io,
+    );
+    retested = JSON.parse(await readFile(join(second, 'report.json'), 'utf-8'));
+    reports = await startStaticServer({ root: second });
+    reportUrl = reports.url('report.html');
+    session = await launchBrowser();
+  }, 240_000);
+
+  afterAll(async () => {
+    await session?.close();
+    await reports?.close();
+    await site?.close();
+  });
+
+  it('has a "Since your last report" section covering every status', async () => {
+    expect(Object.values(retested.retest?.counts ?? {}).reduce((a, b) => a + b, 0)).toBe(7);
+    const html = await (await fetch(reportUrl)).text();
+    expect(html).toContain('id="since-last"');
+    for (const status of [
+      'Resolved',
+      'Resolved differently',
+      'Still open',
+      'Changed',
+      'Element removed',
+    ])
+      expect(html).toContain(`</span>${status}</span>`);
+  });
+
+  it('passes a full Clear A11Y scan at desktop and 320 px: zero findings', async () => {
+    const result = await scan({
+      targets: [reportUrl],
+      session,
+      config: {
+        viewports: [
+          { name: 'desktop', width: 1280, height: 800 },
+          { name: 'reflow', width: 320, height: 256 },
+        ],
+      },
+    });
+    const summary = result.findings.map(
+      (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(summary).toEqual([]);
+  }, 600_000);
+});
