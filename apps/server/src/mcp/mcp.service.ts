@@ -26,6 +26,11 @@ export class McpService implements OnApplicationShutdown {
       log: consoleLogger('warn'),
       ...(launch ? { launch } : {}),
       remote: {
+        egress: {
+          allowlist: config.allowedTargets,
+          lookup,
+          onBlock: (b) => this.log.warn(`Blocked browser request to ${b.target}: ${b.reason}`),
+        },
         maxPages: config.maxPages,
         maxConcurrent: config.mcpMaxConcurrent,
         async checkTarget(url) {
