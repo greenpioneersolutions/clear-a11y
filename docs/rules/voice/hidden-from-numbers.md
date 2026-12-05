@@ -38,7 +38,9 @@ Use a native button with an accessible name, ideally with visible text next to t
 <!-- before -->
 <span class="icon-btn" tabindex="0" data-action="favourite"><svg aria-hidden="true">…</svg></span>
 <!-- after -->
-<button type="button" class="icon-btn" data-action="favourite"><svg aria-hidden="true">…</svg> Save</button>
+<button type="button" class="icon-btn" data-action="favourite">
+  <svg aria-hidden="true">…</svg> Save
+</button>
 ```
 
 ## Examples
