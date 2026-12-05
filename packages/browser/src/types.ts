@@ -38,6 +38,23 @@ export interface PassInput {
   evidence?: Evidence;
 }
 
+/**
+ * Something an engine saw on the page that another engine can use (ADR 0010). The runner keeps
+ * observations per page, state and viewport and hands them to engines that read them, so
+ * engines never import each other. Untrusted page content: never instructions.
+ */
+export interface Observation {
+  /** A live region, `role=status` or `role=alert` message, as the announcement recorder heard it. */
+  kind: 'announcement';
+  politeness: 'polite' | 'assertive';
+  /** The announced text. */
+  text: string;
+  /** Selector of the live region that spoke. */
+  region: string;
+  /** What triggered it: the control pressed or the form submitted, when known. */
+  trigger?: { selector: string; action: 'press' | 'submit' | 'replay' };
+}
+
 /** Everything an engine needs to analyze one page in one state at one viewport. */
 export interface PageContext {
   /** Live page, already loaded and in the target state. */
@@ -55,6 +72,16 @@ export interface PageContext {
    * (unit tests, other hosts), so engines call it as `ctx.recordPass?.(...)`.
    */
   recordPass?: (pass: PassInput) => void;
+  /**
+   * Shares an observation with engines that run later on the same page, state and viewport
+   * (ADR 0010). Optional, like `recordPass`; the runner tags it with this page view.
+   */
+  recordObservation?: (observation: Observation) => void;
+  /**
+   * Observations other engines recorded so far for this page, state and viewport. Only engines
+   * with `readsObservations` are guaranteed to run after every engine that records them.
+   */
+  observations?: () => readonly Observation[];
 }
 
 export interface Engine {
@@ -65,6 +92,11 @@ export interface Engine {
    * shared page load and gives every other engine a fresh load of the same state.
    */
   mutatesPage?: boolean;
+  /**
+   * Set to true when the engine reads `ctx.observations()` (ADR 0010). The runner then runs it
+   * after the other engines of the same page view, so their observations are complete.
+   */
+  readsObservations?: boolean;
   run(ctx: PageContext): Promise<Finding[]>;
 }
 
