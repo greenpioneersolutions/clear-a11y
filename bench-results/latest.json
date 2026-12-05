@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-05T05:27:42.243Z",
-  "label": "phase-b-voice",
-  "pages": 238,
-  "correctPatternPages": 127,
-  "expectedIssues": 119,
-  "matchedIssues": 103,
-  "recall": 0.866,
+  "generatedAt": "2026-12-05T07:02:13.868Z",
+  "label": "phase-c-virtual-screen-reader",
+  "pages": 248,
+  "correctPatternPages": 132,
+  "expectedIssues": 126,
+  "matchedIssues": 111,
+  "recall": 0.881,
   "violation": {
     "total": 72,
     "truePositive": 72,
@@ -13,18 +13,18 @@
     "precision": 1
   },
   "findings": {
-    "total": 177,
+    "total": 186,
     "byTier": {
       "violation": 72,
-      "likely": 73,
-      "needs-review": 32
+      "likely": 75,
+      "needs-review": 39
     }
   },
   "bySc": {
     "1.1.1": {
-      "expected": 7,
-      "matched": 6,
-      "recall": 0.857
+      "expected": 9,
+      "matched": 8,
+      "recall": 0.889
     },
     "1.2.1": {
       "expected": 1,
@@ -52,14 +52,14 @@
       "recall": 1
     },
     "1.3.1": {
-      "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "expected": 4,
+      "matched": 3,
+      "recall": 0.75
     },
     "1.3.2": {
-      "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "expected": 3,
+      "matched": 3,
+      "recall": 1
     },
     "1.3.3": {
       "expected": 1,
@@ -304,8 +304,8 @@
       "recall": 0.222
     },
     "at": {
-      "expected": 31,
-      "matched": 31,
+      "expected": 38,
+      "matched": 38,
       "recall": 1
     },
     "keyboard": {
@@ -330,8 +330,8 @@
     },
     "visual": {
       "expected": 20,
-      "matched": 18,
-      "recall": 0.9
+      "matched": 19,
+      "recall": 0.95
     },
     "voice": {
       "expected": 5,
@@ -345,7 +345,7 @@
     }
   },
   "foundBy": {
-    "at": 34,
+    "at": 42,
     "keyboard": 20,
     "persona": 4,
     "states": 8,
@@ -381,15 +381,6 @@
       ],
       "layer": "static",
       "description": "The delivery table has no header cells; the bold first row is made of <td>, so data cells are not associated with their column."
-    },
-    {
-      "page": "wcag/1-3-2-meaningful-sequence.html",
-      "id": "wcag/1-3-2-meaningful-sequence#1",
-      "wcag": [
-        "1.3.2"
-      ],
-      "layer": "visual",
-      "description": "The steps are reordered visually with CSS; in reading order \"Remove the filter cover\" comes before \"Wait 30 minutes for the heater to cool down\", which changes the meaning (and is unsafe)."
     },
     {
       "page": "wcag/1-3-3-sensory-characteristics.html",
