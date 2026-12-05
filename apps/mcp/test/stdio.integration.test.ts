@@ -75,6 +75,7 @@ describe('clear-a11y MCP server over stdio', () => {
         'list_rules',
         'lookup_wcag',
         'scan_repo',
+        'retest',
         'scan_url',
       ].sort(),
     );
@@ -162,6 +163,35 @@ describe('clear-a11y MCP server over stdio', () => {
     expect(html['inline']).toBe(false);
     expect(html['text']).toBeUndefined();
     expect(readFileSync(html['path'] as string, 'utf-8')).toMatch(/^<!doctype html>/i);
+  });
+
+  it('retest re-checks the earlier scan and chains through a new scanId', async () => {
+    const result = await call('retest', { scanId, engines: ['static'], states: false });
+    expect(result.isError).toBeFalsy();
+    const out = structured(result);
+    expect(out['scanId']).not.toBe(scanId);
+    const retest = out['retest'] as {
+      previous: { file: string };
+      previousScanId?: string;
+      counts: Record<string, number>;
+      items: { ruleId: string; selector: string; status: string; locatedBy: string }[];
+    };
+    // The report records the file name only (ADR 0008); the tool output names the scan it retested.
+    expect(retest.previous.file).toBe('report.json');
+    expect(retest.previousScanId).toBe(scanId);
+    // Nothing changed on the page: the missing alt text is still open.
+    expect(retest.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ruleId: 'static/image-alt',
+          selector: '#hero',
+          status: 'still-open',
+          locatedBy: 'selector',
+        }),
+      ]),
+    );
+    expect(text(result)).toContain('Needs attention:');
+    expect(existsSync(join(outDir, out['scanId'] as string, 'report.json'))).toBe(true);
   });
 
   it('keyboard_walk returns the focus path with the backward stop', async () => {

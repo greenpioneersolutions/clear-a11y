@@ -1,0 +1,168 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  countRetestStatuses,
+  createFinding,
+  summarize,
+  type Finding,
+  type RetestItem,
+  type RetestSummary,
+  type ScanResult,
+} from '@clear-a11y/core';
+import { createContext, type ServerContext } from '../context.js';
+import type { StoredScan } from '../store.js';
+import { MAX_RETEST_PAGES, planRetest, retestOutputOf, retestText } from './retest.js';
+import { scanOutput } from './shared.js';
+
+const finding = (url: string, selector = '#a'): Finding =>
+  createFinding({
+    ruleId: 'static/image-alt',
+    wcag: ['1.1.1'],
+    tier: 'violation',
+    confidence: 1,
+    engine: 'engine-static',
+    page: { url },
+    target: { selector },
+    message: 'Image has no alt text.',
+  });
+
+const result = (findings: Finding[], targets = findings.map((f) => f.page.url)): ScanResult => ({
+  schemaVersion: 1,
+  tool: { name: 'clear-a11y', version: '0.1.0' },
+  startedAt: '2026-12-01T00:00:00.000Z',
+  finishedAt: '2026-12-01T00:00:01.000Z',
+  targets,
+  pages: [...new Set(findings.map((f) => f.page.url))].map((url) => ({
+    url,
+    viewport: 'desktop',
+    states: ['default'],
+  })),
+  findings,
+  errors: [],
+  summary: summarize(findings),
+});
+
+describe('planRetest', () => {
+  let dir: string;
+  let ctx: ServerContext;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clear-a11y-mcp-retest-'));
+    ctx = createContext({
+      cwd: dir,
+      outDir: join(dir, 'out'),
+      allowedOrigins: 'http://localhost:*',
+    });
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('needs exactly one of scanId and report', async () => {
+    await expect(planRetest(ctx, {})).rejects.toThrow(/either `scanId`/);
+    await expect(planRetest(ctx, { scanId: 's-1-abcdef', report: 'r.json' })).rejects.toThrow(
+      /either `scanId`/,
+    );
+  });
+
+  it('reads a report.json relative to the working directory', async () => {
+    writeFileSync(
+      join(dir, 'report.json'),
+      JSON.stringify(result([finding('http://localhost:3000/')])),
+    );
+    const plan = await planRetest(ctx, { report: 'report.json' });
+    expect(plan).toMatchObject({ previousFile: 'report.json', kind: 'url' });
+    expect(plan.previousScanId).toBeUndefined();
+  });
+
+  it('rejects files that are not reports, and pages outside the allowlist', async () => {
+    writeFileSync(join(dir, 'bad.json'), '{"nope":true}');
+    await expect(planRetest(ctx, { report: 'bad.json' })).rejects.toThrow(
+      /not a Clear A11Y report/,
+    );
+    await expect(planRetest(ctx, { report: 'missing.json' })).rejects.toThrow(/not found/);
+    writeFileSync(
+      join(dir, 'other.json'),
+      JSON.stringify(result([finding('https://evil.example/')])),
+    );
+    await expect(planRetest(ctx, { report: 'other.json' })).rejects.toThrow(/ALLOWED_ORIGINS/);
+  });
+
+  it('caps the pages a retest re-opens', async () => {
+    const many = Array.from({ length: MAX_RETEST_PAGES + 1 }, (_, i) =>
+      finding(`http://localhost:3000/p${i}`),
+    );
+    writeFileSync(join(dir, 'big.json'), JSON.stringify(result(many)));
+    await expect(planRetest(ctx, { report: 'big.json' })).rejects.toThrow(/at most/);
+  });
+
+  it('checks that a repo report still points at a local directory', async () => {
+    const repoFinding = createFinding({
+      ...finding('repo:src/App.tsx'),
+      id: undefined,
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+    });
+    writeFileSync(
+      join(dir, 'repo.json'),
+      JSON.stringify(result([repoFinding], [`repo:${join(dir, 'gone')}`])),
+    );
+    await expect(planRetest(ctx, { report: 'repo.json' })).rejects.toThrow(/does not exist/);
+    writeFileSync(join(dir, 'repo2.json'), JSON.stringify(result([repoFinding], [`repo:${dir}`])));
+    expect(await planRetest(ctx, { report: 'repo2.json' })).toMatchObject({
+      kind: 'repo',
+      repoPath: dir,
+    });
+  });
+});
+
+describe('retestOutputOf', () => {
+  it('lists what needs work first and says only fixed statuses count', () => {
+    const a = finding('http://localhost/', '#a');
+    const b = finding('http://localhost/', '#b');
+    const items: RetestItem[] = [
+      {
+        previous: a,
+        status: 'resolved',
+        locatedBy: 'selector',
+        currentFindingIds: [],
+        checks: [],
+        note: 'ok',
+      },
+      {
+        previous: b,
+        status: 'still-open',
+        locatedBy: 'selector',
+        currentFindingIds: [b.id],
+        checks: [{ id: 'enter', label: 'Enter activates it', passed: false }],
+        note: 'still there',
+      },
+    ];
+    const summary: RetestSummary = {
+      previous: {
+        file: 'report.json',
+        startedAt: 'x',
+        tool: { name: 'clear-a11y', version: '0.1.0' },
+        findings: 2,
+      },
+      counts: countRetestStatuses(items),
+      items,
+      newFindingIds: [],
+    };
+    const stored: StoredScan = {
+      id: 's-1-abcdef',
+      kind: 'url',
+      createdAt: '',
+      result: result([b]),
+      dir: '/out',
+      notices: [],
+    };
+    const out = retestOutputOf(scanOutput(stored), summary, 's-1-abcdef');
+    expect(out.retest.previousScanId).toBe('s-1-abcdef');
+    expect(retestOutputOf(scanOutput(stored), summary).retest).not.toHaveProperty('previousScanId');
+    expect(out.retest.items.map((i) => i.status)).toEqual(['still-open', 'resolved']);
+    expect(out.retest.items[0]?.checks).toEqual([{ label: 'Enter activates it', passed: false }]);
+    expect(out.retest.headline).toBe('1 of 2 previous findings is fixed.');
+    expect(out.next).toMatch(/Only resolved and resolved-differently count as fixed/);
+    const text = retestText(out);
+    expect(text).toContain('[still-open] static/image-alt #b');
+    expect(text).toContain('<untrusted-scan-data>');
+  });
+});

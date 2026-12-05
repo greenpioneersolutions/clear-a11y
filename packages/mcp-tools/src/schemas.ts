@@ -146,6 +146,40 @@ export const getFindingsInput = {
     .describe(`Page size (default 25, max ${MAX_PAGE_SIZE}).`),
 };
 
+export const retestInput = {
+  scanId: scanId
+    .optional()
+    .describe('The scanId of an earlier scan_url, scan_repo or retest in this session.'),
+  report: z
+    .string()
+    .min(1)
+    .max(MAX_PATH_LENGTH)
+    .optional()
+    .describe(
+      'Path to an earlier report.json (absolute, or relative to the server working directory). Use instead of scanId.',
+    ),
+  review: z
+    .string()
+    .min(1)
+    .max(MAX_PATH_LENGTH)
+    .optional()
+    .describe(
+      'Path to a guided-review export: its manual findings are retested too (as yes/no questions unless they name an automated rule).',
+    ),
+  engines: z
+    .array(z.enum(SELECTABLE_ENGINES))
+    .min(1)
+    .optional()
+    .describe(
+      'Only run these engines. Findings from engines that do not run become not-verifiable.',
+    ),
+  states: z
+    .boolean()
+    .optional()
+    .describe('Also re-open hidden states (menus, dialogs, form errors). Default true.'),
+  screenshots: z.boolean().optional().describe('Save screenshot crops as evidence. Default true.'),
+};
+
 export const REPORT_FORMATS = ['markdown', 'json', 'sarif', 'html'] as const;
 export type McpReportFormat = (typeof REPORT_FORMATS)[number];
 
@@ -482,4 +516,50 @@ export const listRulesOutput = {
       docUrl: z.string(),
     }),
   ),
+};
+
+const RETEST_STATUS = z.enum([
+  'resolved',
+  'resolved-differently',
+  'still-open',
+  'changed',
+  'element-removed',
+  'not-verifiable',
+]);
+
+export const retestOutput = {
+  ...scanOutput,
+  retest: z.object({
+    previous: z.looseObject({
+      file: z.string(),
+      startedAt: z.string(),
+      tool: z.object({ name: z.string(), version: z.string() }),
+      findings: z.number(),
+    }),
+    /** The stored scan that was retested, when the call named a scanId. */
+    previousScanId: z.string().optional(),
+    headline: z.string(),
+    counts: z.record(z.string(), z.number()),
+    items: z.array(
+      z.looseObject({
+        previousId: z.string(),
+        ruleId: z.string(),
+        wcag: z.array(z.string()),
+        selector: z.string(),
+        url: z.string(),
+        state: z.string(),
+        viewport: z.string(),
+        status: RETEST_STATUS,
+        locatedBy: z.enum(['selector', 'source', 'role-name', 'text', 'none']),
+        currentSelector: z.string().optional(),
+        currentFindingIds: z.array(z.string()),
+        note: z.string(),
+        question: z.string().optional(),
+        checks: z.array(z.object({ label: z.string(), passed: z.boolean().nullable() })),
+        manual: z.boolean().optional(),
+      }),
+    ),
+    moreItems: z.number(),
+    newFindings: z.number(),
+  }),
 };

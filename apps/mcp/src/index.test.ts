@@ -15,6 +15,7 @@ describe('@clear-a11y/mcp', () => {
       'lookup_wcag',
       'aria_pattern',
       'list_rules',
+      'retest',
     ]);
   });
 });

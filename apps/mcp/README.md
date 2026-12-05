@@ -106,6 +106,21 @@ Page through a recent scan's findings, sorted violations first. Filters: `tier`,
 
 Write a report for a scan and return its `path` and size. `format`: `markdown`, `json` (canonical), `sarif` (code scanning) or `html` (for people). Markdown, JSON and SARIF come back inline up to 20,000 characters, otherwise as a path plus a 2,000-character preview. HTML is always returned as a path.
 
+### `retest`
+
+Prove fixes against an earlier report. Re-opens the report's pages, states and viewports (or re-scans its repo), finds each finding's element again, re-runs the rule plus the checks that prove the recommended fix, and gives every earlier finding a status. No AI, no database: the new report is a normal scan with a `retest` block and gets its own `scanId`, so the next retest chains from it. See the [retest guide](../../docs/retest.md).
+
+| Input         | Type     | Notes                                                                                                                             |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `scanId`      | string   | A scan from this session (`scan_url`, `scan_repo` or an earlier `retest`). Or:                                                    |
+| `report`      | string   | Path to an earlier `report.json` (absolute, or relative to the server's working directory). Exactly one of `scanId` and `report`. |
+| `review`      | string   | Path to a guided-review export; its manual findings are retested too.                                                             |
+| `engines`     | string[] | Subset of the deterministic engines. Findings from engines that do not run become `not-verifiable`.                               |
+| `states`      | boolean  | Re-open hidden states too (default true).                                                                                         |
+| `screenshots` | boolean  | Save screenshot crops as evidence (default true).                                                                                 |
+
+Returns the same fields as `scan_url` plus `retest`: `previous` (file name, scan date, tool version), `previousScanId` (when called with a `scanId`), `headline` ("5 of 7 previous findings are fixed."), `counts` per status, `items` (≤ 50, what needs work first: `status`, `locatedBy`, `note`, `question`, fix `checks`, `currentFindingIds`), `moreItems` and `newFindings`. Statuses: `resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`. Page URLs in the report must pass `CLEAR_A11Y_ALLOWED_ORIGINS`, a retest re-opens at most 50 pages, and a repo report must still point at a local directory (its dev server never runs).
+
 ### Knowledge tools
 
 These answer from [`@clear-a11y/knowledge`](../../packages/knowledge/README.md): Clear A11Y's own rule docs, rule metadata, widget keyboard contracts and benchmark coverage, built into the package. They need no browser, no network and no model. Every answer names its WCAG success criteria with a link to the W3C Understanding document, and links to the W3C and APG text instead of quoting it. None of them says a page passes or conforms to WCAG: a clean result only means these checks found nothing.
