@@ -14,7 +14,7 @@ import { readJsonFile, writeJsonFile } from './json-file.js';
  *
  * Rows come from two places: the Review questions view (`answer` only) and live review in a
  * browser window (`answer` plus `verdict`). Both use the calibration format of
- * `@clear-a11y/review` (ADR 0018).
+ * `@clear-a11y/review` (ADR 0019).
  */
 export interface CalibrationStore {
   readonly kind: 'sqlite' | 'json';
