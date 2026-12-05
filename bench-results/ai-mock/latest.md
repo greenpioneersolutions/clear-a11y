@@ -2,21 +2,21 @@
 
 > AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.
 
-Generated 2026-12-05T11:51:36.872Z. Fixture pages: 262 (137 correct-pattern).
+Generated 2026-12-05T13:18:37.575Z. Fixture pages: 264 (138 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 90.3% (131/145) |
-| Precision of `violation` | 100.0% (76/76) |
-| Findings | 230 (violation 76, likely 111, needs-review 43) |
+| Recall (any tier) | 90.7% (137/151) |
+| Precision of `violation` | 100.0% (77/77) |
+| Findings | 238 (violation 77, likely 114, needs-review 47) |
 | Noise on correct-pattern pages | 2 |
 
 ## Recall by expected layer
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
-| ai | 66.7% | 10/15 |
-| at | 100.0% | 39/39 |
+| ai | 75.0% | 15/20 |
+| at | 100.0% | 40/40 |
 | keyboard | 95.8% | 23/24 |
 | persona | 40.0% | 4/10 |
 | states | 100.0% | 8/8 |
@@ -29,12 +29,12 @@ Generated 2026-12-05T11:51:36.872Z. Fixture pages: 262 (137 correct-pattern).
 
 | Layer | Issues |
 |---|---|
-| ai | 11 |
+| ai | 16 |
 | at | 43 |
 | keyboard | 27 |
 | persona | 4 |
 | states | 8 |
-| static | 20 |
+| static | 21 |
 | visual | 18 |
 | voice | 18 |
 | widgets | 17 |
@@ -74,12 +74,12 @@ Generated 2026-12-05T11:51:36.872Z. Fixture pages: 262 (137 correct-pattern).
 | 2.4.3 | Focus Order | 100.0% | 6/6 |
 | 2.4.4 | Link Purpose (In Context) | 100.0% | 4/4 |
 | 2.4.5 | Multiple Ways | 0.0% | 0/1 |
-| 2.4.6 | Headings and Labels | 50.0% | 1/2 |
+| 2.4.6 | Headings and Labels | 80.0% | 4/5 |
 | 2.4.7 | Focus Visible | 100.0% | 2/2 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
-| 2.5.3 | Label in Name | 100.0% | 3/3 |
+| 2.5.3 | Label in Name | 100.0% | 4/4 |
 | 2.5.4 | Motion Actuation | 100.0% | 1/1 |
 | 2.5.7 | Dragging Movements | 100.0% | 1/1 |
 | 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
@@ -97,7 +97,7 @@ Generated 2026-12-05T11:51:36.872Z. Fixture pages: 262 (137 correct-pattern).
 | 3.3.7 | Redundant Entry | 0.0% | 0/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
 | 4.1.2 | Name, Role, Value | 100.0% | 18/18 |
-| 4.1.3 | Status Messages | 100.0% | 5/5 |
+| 4.1.3 | Status Messages | 100.0% | 7/7 |
 
 ## Findings on correct-pattern pages
 
