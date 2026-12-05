@@ -68,6 +68,15 @@ clear-a11y report .clear-a11y/report.json --format html,sarif --out site/
 
 Reads an existing `report.json` (screenshots from its folder) and writes the requested formats. `--out` defaults to the folder of the input file; `--format` defaults to `html`.
 
+## Watch mode
+
+```sh
+clear-a11y watch . --url http://localhost:3000/ --routes a11y-routes.json
+clear-a11y watch ./my-app --boot   # start the dev script (runs repo code; only for repos you trust)
+```
+
+Watches the source folders and, after each change, re-scans only the routes it affects (route map, Next.js conventions, else `--route`, default `/`) on a dev server **on this machine**, then prints the new and fixed findings. Non-loopback URLs are refused. The latest state is written to `--out/report.json` (default `.clear-a11y/watch`).
+
 ## Compare two reports
 
 ```sh

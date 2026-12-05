@@ -95,6 +95,8 @@ clear-a11y scan ./my-app --boot                               # opt-in: start th
 
 Repo findings point at the file and line. See [docs/repo-scanning.md](docs/repo-scanning.md).
 
+While you work, `clear-a11y watch . --url http://localhost:3000/` re-scans only the routes your edits affect on your local dev server and prints what is new and what is fixed. It only scans localhost.
+
 ### From your coding agent (MCP)
 
 ```sh

@@ -152,7 +152,7 @@ Status legend: `[ ]` todo, `[x]` done, `[~]` in progress, `BLOCKED` = failed 3 t
 Find issues while people work: compare runs, a localhost watch mode, scheduled discovery scans and a remote MCP endpoint on the self-hosted server. One pull request per phase, each merged on a green `main`.
 
 - [x] A. Compare runs: `diffScans` in core (new, fixed, recurring, plus unverified for places not re-checked), `diffToText` in reporter, `clear-a11y diff` (ADR 0006). Also fixed the 1 px reflow overflow that failed Dogfood on `main`.
-- [ ] B. `clear-a11y watch`: re-scan the localhost routes a source change affects and print new and fixed findings.
+- [x] B. `clear-a11y watch`: re-scans only the localhost routes a source change affects (route map, Next.js, fallback routes) with one open browser and prints new and fixed findings; refuses non-loopback URLs; `--boot` starts the dev script (ADR 0007).
 - [ ] C. Scheduled discovery on the server: schedules in SQLite, a scheduler in the worker, sitemap and robots.txt in the crawler, run history, `latest-diff`, webhooks.
 - [ ] D. Remote MCP at `/mcp` on the server (Streamable HTTP, bearer token, Origin check, safe tool subset).
 - [ ] E. SSRF hardening: per-request and redirect checks in the browser, so a crawled page or redirect can't reach a private address.

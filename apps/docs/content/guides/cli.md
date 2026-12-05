@@ -3,7 +3,7 @@ title: CLI guide
 description: Everyday use of the clear-a11y command line - scanning sites, viewports, crawling, config files, engines and CI.
 ---
 
-The `clear-a11y` command has four commands: `scan` finds barriers, `report` re-renders a saved report, `diff` compares two saved reports, and `bench` scores Clear A11Y against a fixture site. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
+The `clear-a11y` command has five commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, and `bench` scores Clear A11Y against a fixture site. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
 
 Until the first release, run it from a clone as `node apps/cli/dist/main.js` (or `pnpm nx run cli:scan -- <url>`) after `pnpm nx run cli:build`. The examples below write `clear-a11y` for short.
 
@@ -42,6 +42,39 @@ clear-a11y report reports/report.json --format html --out site
 ```
 
 `json` is the canonical report, `sarif` is for GitHub code scanning and IDEs, and `html` is a single accessible page with screenshots, focus-path diagrams and a review queue. See [Reports](/guides/reports/). Add `--json` to print the JSON to stdout instead of a summary, and `--no-screenshots` to skip screenshot crops.
+
+## Watch mode while you work
+
+```sh
+clear-a11y watch . --url http://localhost:3000/ --routes a11y-routes.json
+clear-a11y watch ./my-app --boot                      # start the repo's dev script (runs repo code)
+clear-a11y watch . --url http://localhost:5173/ --engines static,keyboard --route /,/checkout
+```
+
+`watch` watches your source folders. When you save a file, it waits for the burst of changes to settle (`--debounce`, 300 ms), works out which routes the files affect, re-scans **only those routes** on your dev server, and prints what is new and what is fixed:
+
+```text
+Watching src for changes. Scanning http://localhost:3000/. Press Ctrl+C to stop.
+[09:15:02] Initial scan -> scanning /, /checkout
+[09:15:09] Scanned /, /checkout in 6.8s
+First run: 3 finding(s) (2 new violations)
+...
+[09:16:40] src/pages/checkout/PayButton.tsx changed -> scanning /checkout
+[09:16:44] Scanned /checkout in 3.9s
+1 new, 1 fixed, 2 recurring (1 new violation)
+
+New (1)
+  + violation    static/button-name  #pay
+      Button has no accessible name.
+      WCAG 4.1.2 · /checkout
+```
+
+- **Which routes:** a route map (`--routes`, the same JSON as the GitHub Action's `routes` input: source globs to site paths), plus the Next.js `app/` and `pages/` conventions when Next.js is detected. A change that maps to no route (a shared stylesheet, say) re-scans the `--route` list (default `/`). Every known route is scanned once at the start, so later changes have something to compare with.
+- **Localhost only.** `--url` must be a dev server on this machine (`localhost`, `127.0.0.1` or `::1`). Use `scan` for anything else. `--boot` starts the repo's `dev` (or `start`, `serve`) script for you; that runs the repo's code, so use it only for repos you trust.
+- **Fast by default:** no crawling, no screenshots (add `--screenshots`), one browser kept open between runs. Narrow it further with `--engines`.
+- After every run, `report.json` with the latest result of every route is written to `--out` (default `.clear-a11y/watch`), so `clear-a11y report .clear-a11y/watch/report.json` renders the HTML report at any time. `--json` prints one JSON object per event for editor integrations.
+
+Watch mode runs the same Playwright engines as `scan` (keyboard, states, reflow, contrast, the accessibility tree). It does not inject anything into your app's pages.
 
 ## Compare two scans
 

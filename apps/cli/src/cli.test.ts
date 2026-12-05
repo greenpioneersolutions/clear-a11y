@@ -53,6 +53,7 @@ describe('program', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'report',
+      'watch',
       'diff',
       'bench',
     ]);
@@ -149,6 +150,15 @@ describe('program', () => {
     const json = JSON.parse(j.out.join(''));
     expect(json.summary).toMatchObject({ new: 1, fixed: 1, recurring: 1, unverified: 0 });
     expect(json.fixed[0].target.selector).toBe('#b');
+  });
+
+  it('refuses to watch a site that is not on this machine', async () => {
+    const h = io();
+    expect(await run(['watch', '.', '--url', 'https://staging.example.com/'], h.io)).toBe(2);
+    expect(h.err.join('')).toContain('only scans a dev server on this machine');
+    const g = io();
+    expect(await run(['watch', '.'], g.io)).toBe(2);
+    expect(g.err.join('')).toContain('--boot');
   });
 
   it('prints help and version with exit code 0', async () => {
