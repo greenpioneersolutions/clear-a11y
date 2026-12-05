@@ -1613,3 +1613,20 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** The opt-in real-reader test passes only when the reader announced each fixture page's main heading as a heading. engine-at moves the reader into the page first (`enterWebContent`, adapted from @guidepup/playwright), retries once when a reading heard only one phrase, and logs at debug level what the reader said while it was being moved. NVDA stays in the workflow as experimental.
 - **Why:** The first run on a macOS runner passed while VoiceOver read only the browser's tab strip: the test checked that findings never got worse, not that anything was read. With the fix, VoiceOver reads all three pages and confirms 3 of 4 findings. NVDA reads some pages, but on the Windows runner the OS keyboard focus can stay in Chrome's toolbar, which Playwright can't move.
 - **Alternatives:** Keep the safety-only check (a green run that read nothing); drop NVDA from the workflow (hides a known gap instead of recording it); click the page with the OS mouse (could activate a real page's controls).
+
+## 2026-12-04: AI set judges and "checked: sufficient" (ADR 0017)
+
+- **Decision:** ADR number 0017. ADRs up to 0015 are on `main` and 0016 is the retest ADR.
+- **Decision:** A judge can review several elements in one request (`set` hooks, `Candidate.members`). The answer adds `items`, one verdict per member, and each member is mapped on its own with the usual tier rules (never `violation`). The first set judge is `alt-text-set`: one request per page with two or more content images, sending each image's alt, file name, size, link or button, caption, nearby text, reading order and up to 8 crops, plus the page title and main heading. Members judged `pass` are recorded as pass records with `checked: "sufficient"`, and the runner adds AI pass records to the report as `ScanResult.checked`. See [ADR 0017](adr/0017-ai-set-judges.md).
+- **Why:** Repeated alts, alts that miss the purpose, should-be-decorative and decorative-but-meaningful images, and step sequences only show when the alts are read together, as an auditor does. Recording what was checked tells the reader what was reviewed, not only what failed.
+- **Alternatives:** Code-only duplicate detection (kept as the `sameAltAs` hint; the rest are judgment calls); one request per image with the others as context (N calls per page, and suggestions can't be written to work together).
+
+## 2026-12-04: AI set judge details
+
+- **Decision:** If anything in a set request reads like instructions to an AI, no member is recorded as a pass. A member whose own data has the instruction-like text is at least `needs-review`. Text in the page title or heading alone gets one `needs-review` question about the set.
+- **Decision:** An empty `suggestion` for a member means "make it decorative" (`alt=""`); the finding's `fix` says so.
+- **Decision:** The runner's `allRules()` now includes the AI judges' rule metadata (tier `likely`), and every judge has a rule page under `docs/rules/ai/`, so the docs site's drift check covers them. `docs/rules/ai/judges.md` stays as the overview.
+- **Decision:** `bench:run -- --ai=mock` measures the AI layer offline with the synthetic recordings (`reportUncertain` off, `maxCallsPerScan` 10 000), and its report says so at the top. The default benchmark and the README numbers stay without AI.
+- **Decision:** Image-set fixtures use small SVG files in `fixtures/site/_assets/image-set/` so the judge sees real file names.
+- **Why:** Hardening first (a fooled answer covers the whole set); docs that can't drift; benchmark numbers that never pass off synthetic answers as model quality.
+- **Decision:** The OpenAI and Azure adapters turn optional schema fields into required, nullable ones (OpenAI strict structured outputs require every property in `required`), and the verdict parser reads `null` as absent. The set schema's optional `issue` and `suggestion` fields would otherwise be rejected.

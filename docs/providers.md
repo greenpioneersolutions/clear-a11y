@@ -75,7 +75,7 @@ ollama serve
 ```
 
 - Talks to `http://127.0.0.1:11434/api/chat` by default; set `ai.baseUrl` for another host. Nothing leaves your machine when Ollama runs locally.
-- Use a vision model if you want the alt-text judge to see image crops; otherwise set `ai.images: false`.
+- Use a vision model if you want the alt-text and alt-text-set judges to see image crops; otherwise set `ai.images: false`.
 - Small local models answer `uncertain` more often; those become `needs-review` questions (or are dropped with `ai.reportUncertain: false`).
 
 ## Amazon Bedrock and Google Vertex AI
@@ -92,13 +92,13 @@ Answers from recorded responses (JSON files with `request.judge` plus an exact `
 
 ## Cost and time controls
 
-| Option                  | Default | Effect                                  |
-| ----------------------- | ------- | --------------------------------------- |
-| `maxCandidatesPerJudge` | 8       | Questions per judge per page and state. |
-| `maxCallsPerPage`       | 40      | Requests per page and state.            |
-| `maxCallsPerScan`       | 200     | Requests per scan.                      |
-| `judges`                | all     | Run only some judges.                   |
-| `images`                | true    | Send image crops to the alt-text judge. |
-| `timeoutMs`             | 60000   | Per request.                            |
+| Option                  | Default | Effect                                   |
+| ----------------------- | ------- | ---------------------------------------- |
+| `maxCandidatesPerJudge` | 8       | Questions per judge per page and state.  |
+| `maxCallsPerPage`       | 40      | Requests per page and state.             |
+| `maxCallsPerScan`       | 200     | Requests per scan.                       |
+| `judges`                | all     | Run only some judges.                    |
+| `images`                | true    | Send image crops to the alt-text judges. |
+| `timeoutMs`             | 60000   | Per request.                             |
 
 The runner gives each engine the scan's `timeoutMs` (30 s by default) per page and state; the AI engine plans for 80% of it and skips what doesn't fit. Raise `timeoutMs` for large pages with a remote provider.

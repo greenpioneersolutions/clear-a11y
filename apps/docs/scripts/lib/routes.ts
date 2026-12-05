@@ -161,6 +161,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0016: retest a previous report; six statuses, relocation and fix checks.',
   },
   {
+    source: 'docs/adr/0017-ai-set-judges.md',
+    slug: 'architecture/adr/0017-ai-set-judges',
+    description:
+      'ADR 0017: AI set judges review several elements together; "checked: sufficient" records.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

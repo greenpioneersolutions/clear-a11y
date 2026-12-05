@@ -130,7 +130,7 @@ function countTable(
   return `<table><caption>${caption}</caption><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
-/** "Checked: sufficient" records from AI judges (ADR 0009): what was reviewed and passed. */
+/** "Checked: sufficient" records from AI judges (ADR 0017): what was reviewed and passed. */
 function checkedLine(result: ScanResult): string {
   const checked = result.checked ?? [];
   if (!checked.length) return '';

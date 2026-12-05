@@ -21,7 +21,7 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid, slider, radio group, tree view)
   - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
   - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
-- **AI second, and only for judgment calls.** Is this alt text meaningful? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.
+- **AI second, and only for judgment calls.** Is this alt text meaningful? Do the page's alt texts work together, the way an auditor reads them? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.
 - **Every finding has a trust tier:**
   - `violation`: deterministic and high certainty. Allowed to fail CI.
   - `likely`: a strong signal with a small chance of a false positive.

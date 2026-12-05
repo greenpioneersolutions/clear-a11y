@@ -332,7 +332,7 @@ export interface CollectedScan {
   pages: ScannedPage[];
   errors: ScanError[];
   resolved: ResolvedFinding[];
-  /** AI "checked: sufficient" records (ADR 0009). */
+  /** AI "checked: sufficient" records (ADR 0017). */
   checked?: PassRecord[];
 }
 

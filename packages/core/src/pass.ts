@@ -71,7 +71,7 @@ export function resolveWithPasses(
 }
 
 /**
- * The "checked: sufficient" records for a report (ADR 0009): passes recorded by AI judges for
+ * The "checked: sufficient" records for a report (ADR 0017): passes recorded by AI judges for
  * elements they reviewed and judged sufficient, one per rule, element and page view. Deterministic
  * passes are left out (ADR 0003: they are numerous and only matter when they resolve a finding).
  * AI passes never resolve a finding; they only tell the reader what was reviewed.
