@@ -50,6 +50,8 @@ packages/                     Libraries. All real logic lives here.
     widgets/                  ARIA Authoring Practices keyboard contracts.
     visual/                   Reflow, text resize/spacing, real-pixel contrast, target size.
     at/                       Accessibility tree, announcements, live regions; Guidepup opt-in.
+    voice/                    Voice control: spoken labels and "show numbers" against accessible names.
+    pdf/                      PDFs (linked or in repos) validated with veraPDF; opt-in, needs Java.
   ai/                         Provider adapters, AI judges, persona agents.
   mcp-tools/                  MCP tools + SKILL.md, shared by apps/mcp and the server's /mcp.
   crawler/                    URL discovery, recorded flows, page + state queue.

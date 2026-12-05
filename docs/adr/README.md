@@ -45,4 +45,5 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0020](0020-ai-recommendations.md)              | AI recommendations are opt-in and always marked              | Accepted |
 | [0021](0021-playwright-fixture.md)              | Scanning inside a user's Playwright tests                    | Accepted |
 | [0022](0022-ticket-export.md)                   | Ticket export to Jira, Azure DevOps and GitHub Issues        | Accepted |
+| [0023](0023-pdf-checks-verapdf.md)              | PDF checks with veraPDF                                      | Accepted |
 | [0025](0025-fix-pull-requests.md)               | Fix pull requests, drafted by your model, verified by retest | Accepted |

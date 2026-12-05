@@ -40,7 +40,7 @@ const { findings, documents } = await checkPdfFiles(
 
 ## Rules
 
-See [`src/rules/`](src/rules/) and the rule pages in [`docs/rules/pdf/`](../../../docs/rules/pdf/). How it works and its limits: [PDF checks](../../../docs/pdf.md), [ADR 0022](../../../docs/adr/0022-pdf-checks-verapdf.md).
+See [`src/rules/`](src/rules/) and the rule pages in [`docs/rules/pdf/`](../../../docs/rules/pdf/). How it works and its limits: [PDF checks](../../../docs/pdf.md), [ADR 0023](../../../docs/adr/0023-pdf-checks-verapdf.md).
 
 ## Documentation
 

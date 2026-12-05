@@ -5,7 +5,9 @@ Seeded-barrier pages, correct-pattern pages and the expected findings the benchm
 ```
 site/<area>/<page>.html        A page with one seeded barrier (or a correct pattern: ok.html)
 expected/<area>/<page>.json    What a human auditor would log for that page
+expected-pdf/<name>.json       What a human auditor would log for each fixture PDF (site/pdf/*.pdf)
 repos/                         Sample repositories for repo scanning
+scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
 ```
@@ -98,11 +100,18 @@ It is a **hand-written, format-compatible stand-in** for `storybook build` outpu
 
 To add a story: add the entry to `index.json`, a renderer to the `STORIES` table in `iframe.html`, the CSF export in the matching `*.stories.tsx`, and its issues (or the id in `correctStories`) to `expected.json`.
 
+## PDF area (`site/pdf/`)
+
+`accessible.pdf` (passes veraPDF's PDF/UA-1 profile) and `barriers.pdf` (two pages, eight seeded issues) are built by `node fixtures/scripts/build-pdfs.mjs`, with no dependencies and a self-made Type 3 font (every glyph a block; the real text comes through a ToUnicode map), so every byte is ours. Don't edit the PDFs by hand: change the script and rebuild. `pnpm nx test fixtures` fails when the checked-in PDFs differ from what the script builds.
+
+`ok.html` and `reports.html` link the PDFs, the way a site does. Both pages are correct patterns for the site benchmark; the PDF issues are scored separately, from `expected-pdf/`, by PDF page (or `document`) and success criterion, and only where veraPDF is installed (see [docs/pdf.md](../docs/pdf.md)).
+
 ## Commands
 
 ```sh
 pnpm nx run fixtures:serve               # http://127.0.0.1:4173/
 pnpm nx test fixtures                    # validates every expected file against the schema
+node fixtures/scripts/build-pdfs.mjs     # rebuild the fixture PDFs after changing the script
 pnpm nx g @clear-a11y/workspace-plugin:fixture <area>/<page>   # add a page + expected file
 ```
 
