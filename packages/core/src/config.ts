@@ -154,6 +154,12 @@ export const ConfigSchema = z.object({
         .describe('Which AI judges to run. Empty runs every judge.'),
       region: z.string().optional().describe('Cloud region (Amazon Bedrock, Google Vertex AI).'),
       project: z.string().optional().describe('Cloud project (Google Vertex AI).'),
+      recommend: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Ask the AI judges for a recommended alt text, label or message on each failing element, marked as AI-generated in every report. Off: verdict and a short reason only. Never changes a tier. Same as `--recommend`.',
+        ),
     })
     .prefault({})
     .describe(
