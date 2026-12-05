@@ -1,4 +1,10 @@
-import { compareTiers, getSuccessCriterion, type ScanResult } from '@clear-a11y/core';
+import {
+  compareTiers,
+  getSuccessCriterion,
+  recommendationOf,
+  recommendationText,
+  type ScanResult,
+} from '@clear-a11y/core';
 import {
   previousLabel,
   RETEST_LABEL,
@@ -54,6 +60,8 @@ export function toText(result: ScanResult, options: { maxPerTier?: number } = {}
         `    ${f.message}`,
         `    WCAG ${sc} · ${f.page.url}${f.page.state !== 'default' ? ` [${f.page.state}]` : ''}`,
       );
+      const rec = recommendationOf(f);
+      if (rec) lines.push(`    ${recommendationText(rec)}`);
     }
     if (items.length > max) lines.push(`  … and ${items.length - max} more`);
   }

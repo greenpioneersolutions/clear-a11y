@@ -1,4 +1,4 @@
-import { getSuccessCriterion, type Finding, type Tier } from '@clear-a11y/core';
+import { getSuccessCriterion, recommendationOf, type Finding, type Tier } from '@clear-a11y/core';
 import type { RuleInfo } from '../rules.js';
 import { whoItAffects } from './affects.js';
 import { escapeHtml, linkOrText } from './escape.js';
@@ -81,6 +81,27 @@ function evidenceDetails(f: Finding): string {
   return parts.join('');
 }
 
+/**
+ * "How to fix", plus a separate, labelled "AI-generated suggestion" when the user turned on
+ * `ai.recommend` (ADR 0011). The suggestion is never presented as Clear A11Y's own advice.
+ */
+function fixFacts(f: Finding, rule: RenderedFinding['rule']): string[] {
+  const rec = recommendationOf(f);
+  if (!rec) return f.fix || rule?.fix ? [fact('How to fix', escapeHtml(f.fix ?? rule?.fix))] : [];
+  const from = [rec.provider, rec.model]
+    .filter(Boolean)
+    .map((s) => `<code>${escapeHtml(s)}</code>`);
+  const text =
+    rec.text === '' ? 'Make it decorative: <code>alt=""</code>.' : `“${escapeHtml(rec.text)}”`;
+  return [
+    fact('How to fix', escapeHtml(rule?.fix ?? f.fix)),
+    fact(
+      'AI-generated suggestion',
+      `${text}<br>Written by ${from.join(' ')}. Check it before you use it; it does not change the tier.`,
+    ),
+  ];
+}
+
 /** One finding as an `<article>` with an h4 heading. */
 export function renderFinding(item: RenderedFinding): string {
   const { finding: f, n, rule } = item;
@@ -94,7 +115,7 @@ export function renderFinding(item: RenderedFinding): string {
   ].join('');
   const facts = [
     fact('Who it affects', escapeHtml(whoItAffects(f.wcag))),
-    f.fix || rule?.fix ? fact('How to fix', escapeHtml(f.fix ?? rule?.fix)) : '',
+    ...fixFacts(f, rule),
     fact('Element', target),
     fact(
       'Page',
