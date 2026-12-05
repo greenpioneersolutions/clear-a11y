@@ -200,7 +200,8 @@ describe('scan (integration)', () => {
       only: ['personas'],
       personas,
     });
-    expect(r.byLayer['persona']).toMatchObject({ expected: 3, matched: 3 });
+    // keyboard checkout and basket, screen-reader sign-up, voice-control RSVP
+    expect(r.byLayer['persona']).toMatchObject({ expected: 4, matched: 4 });
     expect(r.correctPatternNoise).toEqual([]);
     expect(r.violation.total).toBe(0);
   });
