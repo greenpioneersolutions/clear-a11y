@@ -24,3 +24,13 @@ export * from './keyboard-walk.js';
 export * from './analytics/index.js';
 export { assertLandedOnTarget } from './egress.js';
 export * from './retest/index.js';
+export {
+  scanLivePage,
+  splitEngines,
+  viewportName,
+  viewportOf,
+  contextSession,
+  type LivePageScanOptions,
+  type LivePageScanResult,
+} from './live.js';
+export { runEngine, type EngineOutput } from './run-engine.js';
