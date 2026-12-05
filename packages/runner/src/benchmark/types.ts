@@ -39,4 +39,12 @@ export interface BenchmarkResult {
   }>;
   /** Findings of any tier on correct-pattern pages (noise that erodes trust). */
   correctPatternNoise: Array<{ page: string; ruleId: string; selector: string; tier: Tier }>;
+  /** Correct-pattern pages with at least one finding (absent in results recorded before it existed). */
+  correctPatternPagesWithNoise?: number;
+  /**
+   * Findings on pages with a `scope` (external sources) that share no criterion with it: the source
+   * makes no claim about them, so they are neither false positives nor noise. Present only when
+   * some page has a scope.
+   */
+  outsideScope?: number;
 }
