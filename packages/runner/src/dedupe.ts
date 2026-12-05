@@ -23,9 +23,15 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
  *
  * - axe-core 4.14 runs `label-content-name-mismatch` by default (it is tagged wcag21a), and
  *   engine-at's `at/label-in-name` checks the same 2.5.3 requirement from the accessibility tree.
+ *   engine-voice's `voice/no-match` finds it too when the visible label is what a user says.
+ * - `at/role-missing` and `voice/non-actionable-match` (or `voice/hidden-from-numbers`, its
+ *   counterpart for elements with no text) both report a clickable element the accessibility
+ *   tree doesn't expose as a control (4.1.2). `keyboard/click-not-focusable` on the
+ *   same element is a different barrier (2.1.1, Tab never reaches it), so it is not in the group.
  */
 export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
-  ['static/label-content-name-mismatch', 'at/label-in-name'],
+  ['static/label-content-name-mismatch', 'at/label-in-name', 'voice/no-match'],
+  ['at/role-missing', 'voice/non-actionable-match', 'voice/hidden-from-numbers'],
 ];
 
 /**
