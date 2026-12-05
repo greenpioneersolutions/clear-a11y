@@ -1,6 +1,6 @@
 import { AiConfigError, AiProviderError } from '../errors.js';
 import { recordingKey } from '../recording-key.js';
-import { backoffMs } from './http.js';
+import { backoffMs, trimSlash } from './http.js';
 import { createProvider, noneProvider } from './index.js';
 import { strictJsonSchema } from './openai.js';
 import { parseSetVerdict, SET_VERDICT_JSON_SCHEMA } from '../verdict.js';
@@ -489,5 +489,15 @@ describe('mock provider', () => {
     await expect(
       createProvider({ provider: 'mock' }).complete({ system: 's', prompt: 'p' }),
     ).rejects.toThrow(/metadata/);
+  });
+});
+
+describe('trimSlash', () => {
+  it('removes trailing slashes only, in linear time on long runs of slashes', () => {
+    expect(trimSlash('https://api.example.test/v1//')).toBe('https://api.example.test/v1');
+    expect(trimSlash('http://localhost:11434')).toBe('http://localhost:11434');
+    expect(trimSlash('///')).toBe('');
+    const many = `https://x.test${'/'.repeat(100_000)}a${'/'.repeat(100_000)}`;
+    expect(trimSlash(many)).toBe(`https://x.test${'/'.repeat(100_000)}a`);
   });
 });
