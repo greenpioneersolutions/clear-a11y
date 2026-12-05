@@ -57,6 +57,7 @@ export default defineConfig({
             'guides/review',
             'guides/tickets',
             'guides/fixes',
+            'guides/audit-import',
             'guides/personas',
             'guides/self-hosting',
             'guides/desktop',
@@ -64,7 +65,12 @@ export default defineConfig({
         },
         {
           label: 'Concepts',
-          items: ['concepts/architecture', 'concepts/coverage', 'concepts/faq'],
+          items: [
+            'concepts/architecture',
+            'concepts/coverage',
+            'concepts/benchmark-external',
+            'concepts/faq',
+          ],
         },
         {
           label: 'Reference',

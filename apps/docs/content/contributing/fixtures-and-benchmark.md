@@ -68,3 +68,16 @@ The rules a pull request must keep:
 - Paste the before and after numbers into the pull request.
 
 When an engine finds a real issue on a barrier page that isn't listed yet, add it to the page's expected file (only if a human auditor would log it) instead of suppressing the finding.
+
+## The external suite
+
+Seeded fixtures prove a check works; they can't show how Clear A11Y does on barriers we didn't design. `fixtures/external/` holds test pages written by others (the GDS accessibility tool audit, the W3C Before and After Demonstration and the W3C ACT Rules test cases), each with its license file and a `SOURCE.md`. Their expected findings are built from each source's own published list by `node fixtures/scripts/external-expected.mjs`, never from Clear A11Y output.
+
+```sh
+pnpm nx run bench:run -- --suite=external                    # -> bench-results/external/latest.md
+pnpm nx run bench:run -- --suite=external --sources=act-rules
+```
+
+Two rules: don't edit vendored pages, and don't tune an engine to them. When the external run shows a miss you want to fix, write a seeded fixture for the barrier, fix the engine against that, then re-run both suites. The results and the gap report are on [External baseline and gap report](/concepts/benchmark-external/); the method is [ADR 0021](/architecture/adr/0021-external-benchmark/).
+
+To score Clear A11Y against your own team's audit instead, see [Score against your own audit](/guides/audit-import/).
