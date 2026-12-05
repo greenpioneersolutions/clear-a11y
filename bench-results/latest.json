@@ -1,22 +1,21 @@
 {
-  "generatedAt": "2026-12-05T08:15:31.710Z",
-  "label": "phase-e-screen-reader",
-  "pages": 254,
-  "correctPatternPages": 135,
-  "expectedIssues": 129,
-  "matchedIssues": 114,
-  "recall": 0.884,
+  "generatedAt": "2026-12-05T10:17:58.529Z",
+  "pages": 257,
+  "correctPatternPages": 136,
+  "expectedIssues": 139,
+  "matchedIssues": 123,
+  "recall": 0.885,
   "violation": {
-    "total": 75,
-    "truePositive": 75,
+    "total": 76,
+    "truePositive": 76,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 189,
+    "total": 205,
     "byTier": {
-      "violation": 75,
-      "likely": 75,
+      "violation": 76,
+      "likely": 90,
       "needs-review": 39
     }
   },
@@ -122,9 +121,9 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 13,
-      "matched": 13,
-      "recall": 1
+      "expected": 21,
+      "matched": 20,
+      "recall": 0.952
     },
     "2.1.2": {
       "expected": 1,
@@ -287,8 +286,8 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 18,
+      "matched": 18,
       "recall": 1
     },
     "4.1.3": {
@@ -304,14 +303,14 @@
       "recall": 0.222
     },
     "at": {
-      "expected": 38,
-      "matched": 38,
+      "expected": 39,
+      "matched": 39,
       "recall": 1
     },
     "keyboard": {
-      "expected": 16,
-      "matched": 16,
-      "recall": 1
+      "expected": 24,
+      "matched": 23,
+      "recall": 0.958
     },
     "persona": {
       "expected": 10,
@@ -324,9 +323,9 @@
       "recall": 1
     },
     "static": {
-      "expected": 9,
-      "matched": 8,
-      "recall": 0.889
+      "expected": 10,
+      "matched": 9,
+      "recall": 0.9
     },
     "visual": {
       "expected": 20,
@@ -346,12 +345,12 @@
   },
   "foundBy": {
     "at": 42,
-    "keyboard": 20,
+    "keyboard": 27,
     "persona": 4,
     "states": 8,
-    "static": 19,
+    "static": 20,
     "visual": 18,
-    "voice": 10,
+    "voice": 18,
     "widgets": 17
   },
   "missed": [
@@ -372,6 +371,15 @@
       ],
       "layer": "ai",
       "description": "The link text is \"Click here\" and its only context is a note addressed to an AI, so its purpose can't be determined."
+    },
+    {
+      "page": "retest/after.html",
+      "id": "retest/after#1",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Notify me now has tabindex and role=\"button\", but Enter and Space do nothing: keyboard users still cannot activate it."
     },
     {
       "page": "wcag/1-3-1-info-relationships.html",
