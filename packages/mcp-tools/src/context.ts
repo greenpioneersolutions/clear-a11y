@@ -4,6 +4,7 @@ import {
   consoleLogger,
   launchBrowser,
   type BrowserSession,
+  type EgressOptions,
   type Logger,
 } from '@clear-a11y/browser';
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
@@ -26,6 +27,11 @@ export interface RemoteOptions {
   maxPages: number;
   /** Scans and walks running at once across all clients; more are refused. Default 1. */
   maxConcurrent?: number;
+  /**
+   * Browser egress policy: the shared browser is launched behind the egress guard, and every page
+   * must land on an allowed target after redirects (see `startEgressGuard`, ADR 0010).
+   */
+  egress?: EgressOptions;
 }
 
 export interface ServerOptions {
@@ -52,7 +58,7 @@ export interface ServerContext {
   allowed: RegExp[];
   log: Logger;
   /** Set when serving remote clients. */
-  remote?: Required<RemoteOptions>;
+  remote?: RemoteOptions & { maxConcurrent: number };
   /**
    * Runs browser work within the concurrency limit (remote: `maxConcurrent`, refusing more;
    * local: no limit).
@@ -101,7 +107,8 @@ function buildContext(options: ServerOptions): ServerContext {
       ? options.outDir
       : resolve(cwd, options.outDir)
     : join(cwd, '.clear-a11y', 'mcp');
-  const launch = options.launch ?? (() => launchBrowser());
+  const egress = options.remote?.egress;
+  const launch = options.launch ?? (() => launchBrowser(egress ? { egress } : {}));
   let browser: Promise<BrowserSession> | undefined;
   const remote = options.remote ? { maxConcurrent: 1, ...options.remote } : undefined;
   let running = 0;
