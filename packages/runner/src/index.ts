@@ -3,7 +3,12 @@ export { scan, createScanner, VERSION } from './scan.js';
 export type { ScanOptions, ScanProgress, ScannerOptions, Scanner, PageScanResult } from './scan.js';
 export { ENGINE_REGISTRY, createEngines, engineKeys, type EngineRegistration } from './engines.js';
 export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
-export { dropStateDuplicates, finalizeFindings } from './dedupe.js';
+export {
+  dropStateDuplicates,
+  finalizeFindings,
+  mergeOverlappingRules,
+  OVERLAPPING_RULES,
+} from './dedupe.js';
 export { allRules } from './rules.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';
 export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './repo.js';

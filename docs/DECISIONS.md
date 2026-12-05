@@ -1442,3 +1442,11 @@ None.
 - **Decision:** The orientation correct-pattern fixture stacks to one column below 40rem, the Storybook stand-in's tablist wraps, the desktop item lists use `grid-template-columns: minmax(0, 1fr)`, and the desktop renderer test polls for the browser notice instead of counting it once.
 - **Why:** On the CI runner's Linux fonts those layouts were 332 to 356 px wide at 320 px, so the reflow check (SC 1.4.10) correctly flagged pages meant to be correct, and the desktop dogfood failed. Layouts must not depend on narrow fonts. The notice appears after an async status check, so a one-shot count raced it.
 - **Alternatives:** Pinning fonts in CI (hides real reflow bugs users with other fonts would hit); relaxing the reflow tolerance (loosens a check).
+
+<!-- Voice, screen reader and keyboard depth (2026-12, phases A–E) -->
+
+## 2026-12-04: Overlapping rules from different engines are merged into one finding (ADR 0005)
+
+- **Decision:** axe-core 4.14.0 runs `label-content-name-mismatch` by default (tagged `wcag21a`), so `static/label-content-name-mismatch` and `at/label-in-name` both reported the button on `at/label-in-name.html` (and the docs site's search button). The runner now merges findings of rules listed together in `OVERLAPPING_RULES` (`packages/runner/src/dedupe.ts`) when they hit the same page, state, viewport and selector: the most severe tier wins, then confidence; evidence is merged and `evidence.data.alsoReportedBy` names the folded-in rule.
+- **Why:** One barrier should be one finding. An explicit table keeps the merge predictable and testable; a generic "same selector and SC" merge would hide distinct barriers.
+- **Alternatives:** Turn axe's rule off (loses an ACT-backed `violation` for `--only static` users), or drop `at/label-in-name` (loses form fields named by `aria-label` that differ from their `<label>`, which axe does not check). Both rejected.

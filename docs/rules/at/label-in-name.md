@@ -14,7 +14,13 @@ tier: likely
 
 A control whose visible label is not contained in its accessible name. Only author-supplied names can drift, so the engine checks controls whose name comes from `aria-label` or `aria-labelledby` (read from the accessibility tree). The visible label is the control's rendered text, or its `<label>` text for form fields. Both are compared after ignoring case, whitespace and punctuation, as whole words.
 
-Icon-only controls and one-character symbols ("X", "+", "→") are skipped: whether their name fits is a judgment call for the AI layer. axe-core's `label-content-name-mismatch` rule is experimental and not run by `engine-static`.
+Icon-only controls and one-character symbols ("X", "+", "→") are skipped: whether their name fits is a judgment call for the AI layer.
+
+### Overlap with axe-core
+
+axe-core 4.14 runs its own `label-content-name-mismatch` rule by default (it is tagged `wcag21a`), so `engine-static` reports it as `static/label-content-name-mismatch`. When both rules flag the same element in the same page state, the runner keeps **one** finding: the more severe tier (axe's `violation` wins over this rule's `likely`; this rule wins over an axe `needs-review`), with the evidence of both (the accessibility-tree snippet and the visible label from this rule, the HTML snippet from axe). The finding's `evidence.data.alsoReportedBy` lists the rule that was folded in. See [ADR 0005](../../adr/0005-overlapping-rules.md).
+
+The two rules are not identical, so each can still report on its own: axe only checks controls whose role takes its name from content (buttons, links, tabs, menu items) against their own text, while this rule also checks form fields whose `<label>` text differs from their `aria-label`.
 
 ## Who it affects
 

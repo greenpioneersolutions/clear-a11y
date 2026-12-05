@@ -26,6 +26,22 @@ describe('scan (integration)', () => {
     expect(result.summary.byTier['violation']).toBeGreaterThan(0);
   });
 
+  it('reports a label-in-name barrier once, though axe-core and engine-at both detect it', async () => {
+    const url = new URL('at/label-in-name.html', await harness.baseUrl()).href;
+    const result = await scan({
+      targets: [url],
+      only: ['static', 'at'],
+      config: { output: { screenshots: false } },
+    });
+    const onButton = result.findings.filter(
+      (f) => f.target.selector === '#search-button' && f.wcag.includes('2.5.3'),
+    );
+    expect(onButton).toHaveLength(1);
+    expect(onButton[0]!.evidence.data?.['alsoReportedBy']).toEqual(
+      expect.arrayContaining([expect.stringMatching(/label-in-name|label-content-name-mismatch/)]),
+    );
+  });
+
   it('gives mutating engines a fresh page per state and records engine errors', async () => {
     const url = new URL('blank.html', await harness.baseUrl()).href;
     const seen: string[] = [];
