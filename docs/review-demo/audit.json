@@ -1,23 +1,23 @@
 {
   "format": "clear-a11y-audit",
   "version": 1,
-  "generatedAt": "2026-12-05T04:07:59.150Z",
+  "generatedAt": "2026-12-05T13:54:56.440Z",
   "tool": {
     "name": "clear-a11y",
     "version": "0.1.0"
   },
   "session": {
-    "id": "20261205-040756-a3c36894",
+    "id": "20261205-135453-119d4f69",
     "tester": "Demo Tester",
-    "createdAt": "2026-12-05T04:07:56.206Z",
-    "updatedAt": "2026-12-05T04:07:59.148Z",
-    "totalTimeMs": 2939,
-    "itemTimeMs": 420,
-    "averageItemMs": 84,
+    "createdAt": "2026-12-05T13:54:53.532Z",
+    "updatedAt": "2026-12-05T13:54:56.437Z",
+    "totalTimeMs": 2903,
+    "itemTimeMs": 399,
+    "averageItemMs": 67,
     "runs": [
       {
-        "startedAt": "2026-12-05T04:07:56.209Z",
-        "endedAt": "2026-12-05T04:07:59.148Z"
+        "startedAt": "2026-12-05T13:54:53.534Z",
+        "endedAt": "2026-12-05T13:54:56.437Z"
       }
     ]
   },
@@ -27,7 +27,7 @@
       "name": "clear-a11y",
       "version": "0.1.0"
     },
-    "scannedAt": "2026-12-05T04:07:56.205Z",
+    "scannedAt": "2026-12-05T13:54:53.531Z",
     "targets": [
       "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
       "http://127.0.0.1:4173/keyboard/skip-link-missing.html",
@@ -42,9 +42,9 @@
     ]
   },
   "summary": {
-    "inScope": 5,
-    "issues": 5,
-    "confirmed": 4,
+    "inScope": 6,
+    "issues": 6,
+    "confirmed": 5,
     "manual": 1,
     "rejected": 1,
     "skipped": 0,
@@ -55,8 +55,8 @@
       "sc": "1.3.2",
       "title": "Meaningful Sequence",
       "level": "A",
-      "issues": 0,
-      "confirmed": 0,
+      "issues": 1,
+      "confirmed": 1,
       "manual": 0,
       "rejected": 1
     },
@@ -100,7 +100,116 @@
   "confirmed": [
     {
       "finding": {
-        "id": "15a9dd1ac36956",
+        "id": "1125bbf976ee29",
+        "ruleId": "at/reading-order",
+        "wcag": ["1.3.2"],
+        "tier": "needs-review",
+        "confidence": 0.6,
+        "engine": "engine-at",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "body > main > form"
+        },
+        "evidence": {
+          "announcement": "First name / Country / Last name / button, Continue",
+          "data": {
+            "source": "virtual-screen-reader",
+            "reorderedBy": "grid placement",
+            "spokenOrder": ["First name", "Country", "Last name", "button, Continue"],
+            "visualOrder": ["First name", "Last name", "Country", "button, Continue"]
+          }
+        },
+        "message": "A screen reader reads these items as \"First name\", \"Country\", \"Last name\", \"button, Continue\", but the page shows them as \"First name\", \"Last name\", \"Country\", \"button, Continue\" (grid placement). A blind user hears them in a different order than everyone else sees them.",
+        "fix": "Put the content in the DOM in the order it should be read, and lay it out with CSS that keeps that order (no -reverse directions, order or grid placement that move items around).",
+        "question": "Does reading these items in the order \"First name\", \"Country\", \"Last name\", … change their meaning compared with the order on screen?"
+      },
+      "verdict": {
+        "findingId": "1125bbf976ee29",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T13:54:54.133Z",
+        "timeSpentMs": 46,
+        "source": "live"
+      }
+    },
+    {
+      "finding": {
+        "id": "0975fc52d38df0",
+        "ruleId": "visual/reflow-horizontal-scroll",
+        "wcag": ["1.4.10"],
+        "tier": "violation",
+        "confidence": 0.95,
+        "engine": "engine-visual",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#country-field"
+        },
+        "evidence": {
+          "data": {
+            "viewport": "320x256",
+            "documentScrollWidth": 330,
+            "viewportWidth": 320,
+            "elementWidth": 322,
+            "elementRight": 330
+          }
+        },
+        "message": "At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px viewport) because #country-field is 322px wide. People who zoom in have to scroll sideways to read every line.",
+        "fix": "Let the layout shrink: replace fixed widths with max-width: 100% or relative units, let flex and grid items wrap, and use media queries to stack columns on narrow screens."
+      },
+      "verdict": {
+        "findingId": "0975fc52d38df0",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T13:54:54.268Z",
+        "timeSpentMs": 44,
+        "source": "live"
+      }
+    },
+    {
+      "finding": {
+        "id": "12c5ee70283d43",
+        "ruleId": "visual/reflow-horizontal-scroll",
+        "wcag": ["1.4.10"],
+        "tier": "violation",
+        "confidence": 0.95,
+        "engine": "engine-visual",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#last-name-field"
+        },
+        "evidence": {
+          "data": {
+            "viewport": "320x256",
+            "documentScrollWidth": 330,
+            "viewportWidth": 320,
+            "elementWidth": 153,
+            "elementRight": 330
+          }
+        },
+        "message": "At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px viewport) because #last-name-field is 153px wide. People who zoom in have to scroll sideways to read every line.",
+        "fix": "Let the layout shrink: replace fixed widths with max-width: 100% or relative units, let flex and grid items wrap, and use media queries to stack columns on narrow screens."
+      },
+      "verdict": {
+        "findingId": "12c5ee70283d43",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T13:54:54.290Z",
+        "timeSpentMs": 61,
+        "source": "live"
+      }
+    },
+    {
+      "finding": {
+        "id": "0f268881f73dac",
         "ruleId": "keyboard/skip-link-missing",
         "wcag": ["2.4.1"],
         "tier": "needs-review",
@@ -236,88 +345,16 @@
         "question": "Can keyboard users skip this repeated navigation block some other way?"
       },
       "verdict": {
-        "findingId": "15a9dd1ac36956",
+        "findingId": "0f268881f73dac",
         "verdict": "confirmed",
-        "decidedAt": "2026-12-05T04:07:56.986Z",
-        "timeSpentMs": 218,
+        "decidedAt": "2026-12-05T13:54:54.965Z",
+        "timeSpentMs": 165,
         "source": "live"
       }
     },
     {
       "finding": {
-        "id": "0f447c5c00cb68",
-        "ruleId": "visual/reflow-horizontal-scroll",
-        "wcag": ["1.4.10"],
-        "tier": "violation",
-        "confidence": 0.95,
-        "engine": "engine-visual",
-        "page": {
-          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
-          "state": "default",
-          "viewport": "desktop"
-        },
-        "target": {
-          "selector": "#country-field"
-        },
-        "evidence": {
-          "data": {
-            "viewport": "320x256",
-            "documentScrollWidth": 330,
-            "viewportWidth": 320,
-            "elementWidth": 322,
-            "elementRight": 330
-          }
-        },
-        "message": "At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px viewport) because #country-field is 322px wide. People who zoom in have to scroll sideways to read every line.",
-        "fix": "Let the layout shrink: replace fixed widths with max-width: 100% or relative units, let flex and grid items wrap, and use media queries to stack columns on narrow screens."
-      },
-      "verdict": {
-        "findingId": "0f447c5c00cb68",
-        "verdict": "confirmed",
-        "decidedAt": "2026-12-05T04:07:57.647Z",
-        "timeSpentMs": 60,
-        "source": "live"
-      }
-    },
-    {
-      "finding": {
-        "id": "11579f289963e7",
-        "ruleId": "visual/reflow-horizontal-scroll",
-        "wcag": ["1.4.10"],
-        "tier": "violation",
-        "confidence": 0.95,
-        "engine": "engine-visual",
-        "page": {
-          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
-          "state": "default",
-          "viewport": "desktop"
-        },
-        "target": {
-          "selector": "#last-name-field"
-        },
-        "evidence": {
-          "data": {
-            "viewport": "320x256",
-            "documentScrollWidth": 330,
-            "viewportWidth": 320,
-            "elementWidth": 153,
-            "elementRight": 330
-          }
-        },
-        "message": "At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px viewport) because #last-name-field is 153px wide. People who zoom in have to scroll sideways to read every line.",
-        "fix": "Let the layout shrink: replace fixed widths with max-width: 100% or relative units, let flex and grid items wrap, and use media queries to stack columns on narrow screens."
-      },
-      "verdict": {
-        "findingId": "11579f289963e7",
-        "verdict": "confirmed",
-        "decidedAt": "2026-12-05T04:07:57.667Z",
-        "timeSpentMs": 64,
-        "source": "live"
-      }
-    },
-    {
-      "finding": {
-        "id": "0bb454a309419a",
+        "id": "1d99796ba847bf",
         "ruleId": "keyboard/focus-not-returned",
         "wcag": ["2.4.3"],
         "tier": "likely",
@@ -355,17 +392,17 @@
         "fix": "When the overlay closes, move focus back to its trigger: `trigger.focus()` in the close handler. Native `<dialog>` restores focus automatically when it closes."
       },
       "verdict": {
-        "findingId": "0bb454a309419a",
+        "findingId": "1d99796ba847bf",
         "verdict": "confirmed",
-        "decidedAt": "2026-12-05T04:07:59.148Z",
-        "timeSpentMs": 34,
+        "decidedAt": "2026-12-05T13:54:56.437Z",
+        "timeSpentMs": 36,
         "source": "live"
       }
     }
   ],
   "manual": [
     {
-      "id": "1f959b5cc4fdcf",
+      "id": "1cf91c1dd00d63",
       "ruleId": "human/manual",
       "wcag": ["2.4.4"],
       "tier": "violation",
@@ -384,7 +421,7 @@
         "html": "<a href=\"#home\">Trail Shop</a>",
         "data": {
           "tester": "Demo Tester",
-          "loggedAt": "2026-12-05T04:07:56.923Z"
+          "loggedAt": "2026-12-05T13:54:54.907Z"
         }
       },
       "message": "The site name link does not say it goes to the home page."
@@ -393,7 +430,7 @@
   "rejected": [
     {
       "finding": {
-        "id": "0244a6f595c970",
+        "id": "1816659c56a704",
         "ruleId": "keyboard/focus-order-backward",
         "wcag": ["2.4.3", "1.3.2"],
         "tier": "likely",
@@ -482,11 +519,11 @@
         "fix": "Make the DOM order match the visual order. Avoid positive tabindex values and CSS (grid/flex order, absolute positioning) that moves controls away from their source position."
       },
       "verdict": {
-        "findingId": "0244a6f595c970",
+        "findingId": "1816659c56a704",
         "verdict": "rejected",
         "note": "Intended: matches the visual columns.",
-        "decidedAt": "2026-12-05T04:07:57.539Z",
-        "timeSpentMs": 44,
+        "decidedAt": "2026-12-05T13:54:54.182Z",
+        "timeSpentMs": 47,
         "source": "live"
       }
     }

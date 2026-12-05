@@ -203,9 +203,9 @@
         <dt>Tester</dt>
         <dd>Demo Tester</dd>
         <dt>Review started</dt>
-        <dd>2026-12-05 04:07 UTC</dd>
+        <dd>2026-12-05 13:54 UTC</dd>
         <dt>Last updated</dt>
-        <dd>2026-12-05 04:07 UTC</dd>
+        <dd>2026-12-05 13:54 UTC</dd>
         <dt>Review time</dt>
         <dd>2.9 s</dd>
         <dt>Average per item</dt>
@@ -217,15 +217,15 @@
           ><br /><code>http://127.0.0.1:4173/keyboard/skip-link-missing.html</code>
         </dd>
         <dt>Automated scan</dt>
-        <dd>clear-a11y 0.1.0, 2026-12-05 04:07 UTC</dd>
+        <dd>clear-a11y 0.1.0, 2026-12-05 13:54 UTC</dd>
         <dt>Session</dt>
-        <dd><code>20261205-040756-a3c36894</code></dd>
+        <dd><code>20261205-135453-119d4f69</code></dd>
       </dl>
       <nav aria-label="Sections">
         <ul>
           <li><a href="#summary">Summary</a></li>
           <li><a href="#criteria">Success criteria covered</a></li>
-          <li><a href="#issues">Confirmed issues (4)</a></li>
+          <li><a href="#issues">Confirmed issues (5)</a></li>
           <li><a href="#manual">Issues logged by the tester (1)</a></li>
           <li><a href="#rejected">Rejected findings (1)</a></li>
           <li><a href="#open">Skipped and not reviewed (0)</a></li>
@@ -234,8 +234,8 @@
       <section id="summary" aria-labelledby="summary-h">
         <h2 id="summary-h">Summary</h2>
         <ul class="stats">
-          <li><strong>5</strong> issues to fix</li>
-          <li><strong>4</strong> confirmed findings</li>
+          <li><strong>6</strong> issues to fix</li>
+          <li><strong>5</strong> confirmed findings</li>
           <li><strong>1</strong> logged by the tester</li>
           <li><strong>1</strong> rejected as not a barrier</li>
           <li><strong>0</strong> skipped</li>
@@ -271,8 +271,8 @@
               <tr>
                 <th scope="row">1.3.2 Meaningful Sequence</th>
                 <td>A</td>
-                <td class="num">0</td>
-                <td class="num">0</td>
+                <td class="num">1</td>
+                <td class="num">1</td>
                 <td class="num">0</td>
                 <td class="num">1</td>
               </tr>
@@ -317,44 +317,39 @@
         <p>Findings from the automated scan that the tester confirmed as real barriers.</p>
         <section class="page">
           <h3>
-            Page: <span class="url">http://127.0.0.1:4173/keyboard/skip-link-missing.html</span>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/focus-order-backward.html</span>
           </h3>
           <ol class="issues">
             <li class="issue">
               <h4>
-                1. Keyboard-only and switch users must press Tab 8 times to get past this
-                navigation, and the page has no skip link, no main landmark and no headings to jump
-                past it.
+                1. A screen reader reads these items as &quot;First name&quot;, &quot;Country&quot;,
+                &quot;Last name&quot;, &quot;button, Continue&quot;, but the page shows them as
+                &quot;First name&quot;, &quot;Last name&quot;, &quot;Country&quot;, &quot;button,
+                Continue&quot; (grid placement). A blind user hears them in a different order than
+                everyone else sees them.
               </h4>
               <dl>
                 <dt>WCAG</dt>
                 <dd>
-                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
-                    >2.4.1 Bypass Blocks</a
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html"
+                    >1.3.2 Meaningful Sequence</a
                   >
                   (A)
                 </dd>
                 <dt>Element</dt>
-                <dd><code>#site-header</code></dd>
+                <dd><code>body &gt; main &gt; form</code></dd>
                 <dt>Found by</dt>
-                <dd>engine-keyboard, rule <code>keyboard/skip-link-missing</code></dd>
+                <dd>engine-at, rule <code>at/reading-order</code></dd>
                 <dt>Scan tier</dt>
                 <dd>Needs review</dd>
                 <dt>How to fix</dt>
                 <dd>
-                  Add a skip link as the first focusable element (`&lt;a
-                  href=&quot;#main&quot;&gt;Skip to content&lt;/a&gt;`), mark the content with
-                  `&lt;main id=&quot;main&quot;&gt;`, and structure it with headings.
+                  Put the content in the DOM in the order it should be read, and lay it out with CSS
+                  that keeps that order (no -reverse directions, order or grid placement that move
+                  items around).
                 </dd>
               </dl>
             </li>
-          </ol>
-        </section>
-        <section class="page">
-          <h3>
-            Page: <span class="url">http://127.0.0.1:4173/keyboard/focus-order-backward.html</span>
-          </h3>
-          <ol class="issues">
             <li class="issue">
               <h4>
                 2. At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px
@@ -415,12 +410,47 @@
         </section>
         <section class="page">
           <h3>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/skip-link-missing.html</span>
+          </h3>
+          <ol class="issues">
+            <li class="issue">
+              <h4>
+                4. Keyboard-only and switch users must press Tab 8 times to get past this
+                navigation, and the page has no skip link, no main landmark and no headings to jump
+                past it.
+              </h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+                    >2.4.1 Bypass Blocks</a
+                  >
+                  (A)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#site-header</code></dd>
+                <dt>Found by</dt>
+                <dd>engine-keyboard, rule <code>keyboard/skip-link-missing</code></dd>
+                <dt>Scan tier</dt>
+                <dd>Needs review</dd>
+                <dt>How to fix</dt>
+                <dd>
+                  Add a skip link as the first focusable element (`&lt;a
+                  href=&quot;#main&quot;&gt;Skip to content&lt;/a&gt;`), mark the content with
+                  `&lt;main id=&quot;main&quot;&gt;`, and structure it with headings.
+                </dd>
+              </dl>
+            </li>
+          </ol>
+        </section>
+        <section class="page">
+          <h3>
             Page: <span class="url">http://127.0.0.1:4173/keyboard/focus-not-returned.html</span>
           </h3>
           <ol class="issues">
             <li class="issue">
               <h4>
-                4. After closing the dialog with Escape, focus lands on the page body instead of
+                5. After closing the dialog with Escape, focus lands on the page body instead of
                 returning to the control that opened it (`#open-share`). Keyboard-only and switch
                 users and screen reader users lose their place.
               </h4>
@@ -527,7 +557,7 @@
         <p>Findings without a decision. Review them before treating this audit as complete.</p>
         <p>Every finding has a decision.</p>
       </section>
-      <p><small>Generated 2026-12-05 04:07 UTC by clear-a11y 0.1.0.</small></p>
+      <p><small>Generated 2026-12-05 13:54 UTC by clear-a11y 0.1.0.</small></p>
     </main>
   </body>
 </html>
