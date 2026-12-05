@@ -40,6 +40,6 @@ The results are written to `bench-results/latest.json` and `latest.md`. A run ta
 
 - **Real audits.** Seed fixtures from sanitized findings of real human audits, and add the open [alphagov accessibility tool audit](https://alphagov.github.io/accessibility-tool-audit/) page as an external baseline.
 - **Wider WCAG coverage.** Add fixtures across all WCAG 2.2 A and AA success criteria, including the ones no rule checks yet.
-- **AI judges.** Measure the judges with real models (they need an API key or a local model, so they are not part of the offline benchmark).
+- **AI judges.** Measure the judges with real models (they need an API key or a local model, so they are not part of the offline benchmark). `bench:run -- --ai=mock` runs the AI layer offline with the mock provider and synthetic recorded answers: it checks candidate selection, mapping and prompt-injection hardening, not model quality, and its report says so.
 
 If Clear A11Y misses a barrier on your site, or reports one that isn't there, please [open an issue with a minimal HTML reproduction](/contributing/#reporting-false-positives-and-missed-issues). It becomes a fixture, so the fix is measured and can't quietly regress.

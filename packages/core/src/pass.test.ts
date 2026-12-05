@@ -98,7 +98,7 @@ describe('ScanResult with resolved findings', () => {
   });
 });
 
-describe('checkedRecords (ADR 0009)', () => {
+describe('checkedRecords (ADR 0017)', () => {
   const ai = (selector: string, state = 'default'): PassRecord => ({
     ruleId: 'ai/alt-text-set',
     wcag: ['1.1.1'],

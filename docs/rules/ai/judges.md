@@ -15,11 +15,14 @@ The AI judges answer the questions a human auditor answers by reading, not measu
 3. **A schema-validated verdict**: `{ verdict: pass | fail | uncertain, confidence, reason, suggestion? }`.
 4. **Mapping**: `fail` with confidence ≥ `ai.likelyThreshold` (0.7) → `likely`; lower-confidence `fail`, `uncertain` and invalid output → `needs-review` with a yes/no question; `pass` → nothing. Candidate text that looks like instructions to an AI is always at least `needs-review`.
 
+**Set judges** review several elements together, because some problems only show when you read them in order. [`ai/alt-text-set`](alt-text-set.md) sends all of a page's images in one request. The verdict adds `items`, one per element (`{ item, verdict, confidence, issue?, reason, suggestion? }`), and each element gets its own finding with the same tier rules. Elements judged sufficient are recorded as passes ("checked: sufficient", ADR 0003 pass records; AI passes never resolve another engine's finding). If anything in the request looks like instructions to an AI, no element of the set is recorded as a pass.
+
 Every finding carries the judge, prompt version, provider, model, verdict and reason in `evidence.data`, an HTML snippet, and (for `likely`) a screenshot crop.
 
 | Rule                             | WCAG  | Candidates                                                                                                                                                                                                 | Runs in             |
 | -------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | `ai/alt-text`                    | 1.1.1 | Visible `img` with non-empty alt, `input type=image`, `role=img` with `aria-label`. Sends alt, file name, size, link text, caption, nearby text, heading and an image crop.                                | default state       |
+| `ai/alt-text-set`                | 1.1.1 | Set judge: every content image of a page with two or more (including `alt=""`), one request. Sends each alt with its file name, size, link, caption, nearby text, reading order and up to 8 crops.         | default state       |
 | `ai/label-in-name`               | 2.5.3 | Controls named by `aria-label`/`aria-labelledby` whose visible label is a symbol ("×", "→") or only partly overlaps the name ("Qty 2" vs "Quantity 2").                                                    | default state       |
 | `ai/link-purpose`                | 2.4.4 | Links with generic text, URL text, one- or two-character text, or the same text as a link to another place. Sends the paragraph/list item, heading, description and destination path.                      | default state       |
 | `ai/descriptive-headings-labels` | 2.4.6 | Headings, labels and legends that are vague ("Info", "Details"), numeric, one word, or duplicated. Sends following content and the other headings.                                                         | default state       |
@@ -45,9 +48,14 @@ See [`docs/providers.md`](../../providers.md) and the options table in [`package
 
 ## Measuring
 
-The benchmark runs with provider `none`, so its numbers never include AI. Judges are tested with synthetic recorded responses (`packages/test-utils/recordings/ai/`), which prove the plumbing, not model quality. Real AI recall must be measured with a real provider and reported with the provider and model named.
+The default benchmark runs with provider `none`, so its numbers never include AI. `pnpm nx run bench:run -- --ai=mock` adds the AI layer with the mock provider answering from the synthetic recorded responses in `packages/test-utils/recordings/ai/`; its report says so at the top. That proves the plumbing (candidate selection, mapping, hardening), not model quality. Real AI recall must be measured with a real provider and reported with the provider and model named.
+
+## Rules
+
+One page per judge: [`ai/alt-text`](alt-text.md), [`ai/alt-text-set`](alt-text-set.md), [`ai/label-in-name`](label-in-name.md), [`ai/link-purpose`](link-purpose.md), [`ai/descriptive-headings-labels`](descriptive-headings-labels.md), [`ai/error-clarity`](error-clarity.md), [`ai/color-only`](color-only.md), [`ai/focus-order`](focus-order.md).
 
 ## Examples
 
 - [`fixtures/site/ai/alt-filename.html`](../../../fixtures/site/ai/alt-filename.html), [`fixtures/site/ai/link-purpose.html`](../../../fixtures/site/ai/link-purpose.html), [`fixtures/site/ai/prompt-injection.html`](../../../fixtures/site/ai/prompt-injection.html)
-- Correct pattern: [`fixtures/site/ai/ok.html`](../../../fixtures/site/ai/ok.html)
+- Image sets: [`fixtures/site/ai/image-set-redundant.html`](../../../fixtures/site/ai/image-set-redundant.html), [`image-set-steps.html`](../../../fixtures/site/ai/image-set-steps.html), [`image-set-decorative.html`](../../../fixtures/site/ai/image-set-decorative.html), [`image-set-injection.html`](../../../fixtures/site/ai/image-set-injection.html)
+- Correct patterns: [`fixtures/site/ai/ok.html`](../../../fixtures/site/ai/ok.html), [`fixtures/site/ai/image-set-ok.html`](../../../fixtures/site/ai/image-set-ok.html)

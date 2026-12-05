@@ -56,7 +56,7 @@ export const ScanResultSchema = z.object({
    */
   retest: RetestSummarySchema.optional(),
   /**
-   * Elements an AI judge reviewed and judged sufficient ("checked: sufficient", ADR 0009), as pass
+   * Elements an AI judge reviewed and judged sufficient ("checked: sufficient", ADR 0017), as pass
    * records from `ai-*` engines. Never used to drop a finding. Optional: omitted when no AI judge
    * recorded a pass (always, with the default provider `none`).
    */

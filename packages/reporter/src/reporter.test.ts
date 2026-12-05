@@ -57,7 +57,7 @@ describe('reporter', () => {
     expect(text).toContain('[dialog]');
   });
 
-  it('mentions AI "checked: sufficient" records only when there are some (ADR 0009)', () => {
+  it('mentions AI "checked: sufficient" records only when there are some (ADR 0017)', () => {
     expect(toText(result)).not.toContain('judged them sufficient');
     expect(toHtml(result)).not.toContain('judged them sufficient');
     const checked: ScanResult = {
