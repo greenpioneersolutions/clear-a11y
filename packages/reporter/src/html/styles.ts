@@ -116,6 +116,8 @@ th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-b
 th { font-weight: 700; }
 thead th { overflow-wrap: normal; }
 td.num, th.num { text-align: right; white-space: nowrap; }
+/* Narrow screens: header words can't wrap, so tighter cells keep 4-column tables within 320px. */
+@media (max-width: 34rem) { th, td { padding: 0.4rem 0.25rem; } }
 .grid-2 { display: grid; gap: 0 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .filters form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
