@@ -6,6 +6,11 @@ import {
   tierAtLeast,
   type Finding,
   type ScanResult,
+  TICKET_GROUPINGS,
+  TICKET_TRACKERS,
+  TIERS as TIERS_LIST,
+  type TicketGrouping,
+  type TicketTracker,
   type Tier,
 } from '@clear-a11y/core';
 import {
@@ -37,6 +42,12 @@ import {
   renderWcagLookup,
   type ExplainResult,
 } from '@clear-a11y/knowledge';
+import {
+  exportTickets,
+  planToText,
+  type ExportTicketsResult,
+  type TicketAction,
+} from '@clear-a11y/tickets';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -528,6 +539,102 @@ export function createProgram(io: Io = processIo): Command {
     );
 
   program
+    .command('issues')
+    .description(
+      'File findings as tickets in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, with the evidence, fix guidance, source location and the retest command. A dry run by default: it prints what it would create, and --create files them. Existing tickets are found by a tracking key, so a finding is never filed twice. Credentials come only from the environment variables named in the config.',
+    )
+    .argument(
+      '<input>',
+      'a report.json from scan, a retest result (report.json from retest), or a diff from `clear-a11y diff --json`',
+    )
+    .option(
+      '-c, --config <file>',
+      'JSON config file with a "tickets" section (see docs: ticket export)',
+    )
+    .option(
+      '--tracker <name>',
+      `where to file: ${TICKET_TRACKERS.join(', ')} (default: tickets.tracker, else csv)`,
+      wrap((v) => oneOf(v, TICKET_TRACKERS, '--tracker')),
+    )
+    .option(
+      '--project <name>',
+      'GitHub owner/repo, Jira project key or Azure DevOps project, instead of the one in the config',
+    )
+    .option(
+      '--tier <list>',
+      'tiers that get a ticket (default: violation,likely)',
+      wrap((v) => parseList(v).map(parseTierValue)),
+    )
+    .option(
+      '--group <how>',
+      'finding: one ticket per finding (default); rule-page: one per rule per page, state and viewport',
+      wrap((v) => oneOf(v, TICKET_GROUPINGS, '--group')),
+    )
+    .option(
+      '--new-only',
+      'retest results: only file findings that are new since the previous report',
+    )
+    .option(
+      '--update',
+      'rewrite the title and description of existing open tickets instead of skipping them',
+    )
+    .option(
+      '--close-resolved',
+      'comment on and close open tickets whose findings the retest or diff marks resolved',
+    )
+    .option('--max <n>', 'most tickets created in one run (default: 50)', intArg)
+    .option('--create', 'create, update and close tickets. Without it nothing is written')
+    .option('--show-body', 'also print each new or updated ticket body as the tracker receives it')
+    .option('--json', 'print the plan (or the result) as JSON')
+    .action(
+      async (
+        inputPath: string,
+        flags: {
+          config?: string;
+          tracker?: TicketTracker;
+          project?: string;
+          tier?: Tier[];
+          group?: TicketGrouping;
+          newOnly?: boolean;
+          update?: boolean;
+          closeResolved?: boolean;
+          max?: number;
+          create?: boolean;
+          showBody?: boolean;
+          json?: boolean;
+        },
+      ) => {
+        const fileConfig = flags.config
+          ? (JSON.parse(await readFile(resolve(flags.config), 'utf-8')) as { tickets?: unknown })
+          : {};
+        const result = await exportTickets({
+          json: await readFile(resolve(inputPath), 'utf-8'),
+          inputPath,
+          config: (fileConfig.tickets ?? {}) as Parameters<typeof exportTickets>[0]['config'],
+          ...(flags.tracker ? { tracker: flags.tracker } : {}),
+          ...(flags.project ? { project: flags.project } : {}),
+          ...(flags.tier ? { tiers: flags.tier } : {}),
+          ...(flags.group ? { group: flags.group } : {}),
+          ...(flags.newOnly ? { newOnly: true } : {}),
+          ...(flags.update ? { update: true } : {}),
+          ...(flags.closeResolved ? { closeResolved: true } : {}),
+          ...(flags.max ? { max: flags.max } : {}),
+          ...(flags.create ? { create: true } : {}),
+          env: io.env ?? process.env,
+        });
+        if (flags.json) io.out(JSON.stringify(planJson(result), null, 2) + '\n');
+        else {
+          io.out(planToText(result, { inputName: basename(inputPath) }));
+          if (flags.showBody)
+            for (const a of result.plan.actions)
+              if (a.ticket && (a.kind === 'create' || a.kind === 'update'))
+                io.out(`\n--- ${a.ticket.title}\n${result.adapter.render(a.ticket)}\n`);
+        }
+        if (result.plan.actions.some((a) => a.error)) io.setExitCode(1);
+      },
+    );
+
+  program
     .command('bench')
     .description(
       'Score Clear A11Y against a fixture site with expected findings (precision of violation, recall by WCAG SC and layer).',
@@ -587,6 +694,49 @@ export function createProgram(io: Io = processIo): Command {
     });
 
   return program;
+}
+
+const parseTierValue = (v: string): Tier => {
+  if (!(TIERS_LIST as readonly string[]).includes(v))
+    throw new Error(`--tier takes ${TIERS_LIST.join(', ')}`);
+  return v as Tier;
+};
+
+function oneOf<T extends string>(value: string, allowed: readonly T[], flag: string): T {
+  if (!(allowed as readonly string[]).includes(value))
+    throw new Error(`${flag} must be one of ${allowed.join(', ')}`);
+  return value as T;
+}
+
+/** The plan as JSON for `issues --json`: actions with titles and ids, without the body model. */
+export function planJson(result: ExportTicketsResult) {
+  const { plan } = result;
+  return {
+    dryRun: result.dryRun,
+    tracker: plan.tracker,
+    project: result.adapter.defaultProject || undefined,
+    file: result.file,
+    input: { kind: plan.inputKind, findings: plan.findings, selected: plan.selected },
+    existingChecked: plan.existingChecked,
+    existingNote: plan.existingNote,
+    existingCount: plan.existingCount,
+    actions: plan.actions.map((a: TicketAction) => ({
+      kind: a.kind,
+      key: a.key,
+      project: a.project || undefined,
+      reason: a.reason,
+      title: a.ticket?.title,
+      tier: a.ticket?.tier,
+      ruleId: a.ticket?.ruleId,
+      findingIds: a.ticket?.findings.map((f) => f.id),
+      labels: a.ticket?.labels,
+      assignee: a.ticket?.assignee,
+      existing: a.existing,
+      result: a.result,
+      error: a.error,
+      notes: a.notes,
+    })),
+  };
 }
 
 /** Terminal text for `clear-a11y explain`. */

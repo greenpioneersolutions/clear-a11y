@@ -54,6 +54,7 @@ describe('describeProgram', () => {
       'review',
       'watch',
       'diff',
+      'issues',
       'bench',
       'explain',
     ]);
