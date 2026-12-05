@@ -10,3 +10,4 @@ export * from './pass.js';
 export * from './diff.js';
 export * from './analytics.js';
 export * from './retest.js';
+export * from './recommendation.js';
