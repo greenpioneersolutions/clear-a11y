@@ -254,6 +254,63 @@ describe('AI judges in a scan (mock provider, synthetic recordings)', () => {
     });
   });
 
+  it('hands engine-at announcements to the AI judges (ADR 0010)', async () => {
+    const url = new URL('ai/aria-communication.html', await harness.baseUrl()).href;
+    const result = await scan({
+      targets: [url],
+      only: ['at', 'ai'],
+      states: false,
+      config: { ai: { ...ai, judges: ['aria-communication'] }, output: { screenshots: false } },
+    });
+    // The status messages only exist after engine-at pressed the buttons: the AI judge heard them
+    // through the runner, then reviewed them on the untouched page.
+    for (const selector of ['#save-status', '#step-status']) {
+      const f = expectFinding(result.findings, { ruleId: 'ai/aria-communication', selector });
+      expect(f.tier).toBe('needs-review');
+    }
+    expectFinding(result.findings, { ruleId: 'ai/aria-communication', selector: '#remove-item' });
+    expect(
+      result.findings.every((f) => !f.engine.startsWith('ai-') || f.tier !== 'violation'),
+    ).toBe(true);
+  });
+
+  it('runs engines that read observations after every other engine of the page view', async () => {
+    const url = new URL('blank.html', await harness.baseUrl()).href;
+    const order: string[] = [];
+    const reader: Engine = {
+      name: 'engine-reader',
+      mutatesPage: false,
+      readsObservations: true,
+      async run(ctx) {
+        order.push(`reader:${(ctx.observations?.() ?? []).map((o) => o.text).join(',')}`);
+        return [];
+      },
+    };
+    const writer: Engine = {
+      name: 'engine-writer',
+      async run(ctx) {
+        order.push('writer');
+        ctx.recordObservation?.({
+          kind: 'announcement',
+          politeness: 'polite',
+          text: 'hi',
+          region: 'body',
+        });
+        return [];
+      },
+    };
+    const early: Engine = {
+      name: 'engine-early',
+      mutatesPage: false,
+      async run() {
+        order.push('early');
+        return [];
+      },
+    };
+    await scan({ targets: [url], engines: [reader, writer, early], states: false });
+    expect(order).toEqual(['early', 'writer', 'reader:hi']);
+  });
+
   it('records nothing as checked without a provider', async () => {
     const url = new URL('ai/image-set-ok.html', await harness.baseUrl()).href;
     const result = await scan({
