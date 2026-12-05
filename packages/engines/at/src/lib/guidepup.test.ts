@@ -97,12 +97,41 @@ describe('guidepup adapter', () => {
     expect(reader.calls.filter((c) => c === 'start' || c === 'stop')).toEqual(['start', 'stop']);
   });
 
+  it('enters the page again when the reading starts by repeating itself', async () => {
+    // Seen on a macOS runner: VoiceOver stayed on the window's "web content" group, then said
+    // where it was. Two distinct phrases, but it never read the page.
+    const stuck = [
+      'Team web content',
+      'Team web content',
+      'Team web content',
+      'Team web content',
+      'You are currently on a web content',
+    ];
+    const readings = [stuck, stuck, ['heading level 1 Meet the team', 'end of main']];
+    const reader = fakeReader([]);
+    let said: string[] = [];
+    let script: string[] = [];
+    reader.enterWebContent = async () => {
+      reader.calls.push('enter');
+      script = readings.shift() ?? [];
+      said = [];
+    };
+    reader.next = async () => {
+      reader.calls.push('next');
+      said.push(script[Math.min(said.length, script.length - 1)] ?? '');
+    };
+    reader.spokenPhrases = async () => [...said];
+    const log = await readAloud(reader, page, 50);
+    expect(reader.calls.filter((c) => c === 'enter')).toHaveLength(3);
+    expect(log[0]).toBe('heading level 1 Meet the team');
+  });
+
   it('stops after a long silence', async () => {
     const silent = fakeReader(['']);
     expect(await readAloud(silent, page, 300)).toEqual([]);
-    // Ten silent presses per reading; a silent reading is retried once.
-    expect(silent.calls.filter((c) => c === 'enter')).toHaveLength(2);
-    expect(silent.calls.filter((c) => c === 'next').length).toBeLessThanOrEqual(20);
+    // Ten silent presses per reading; a silent reading is retried, three readings at most.
+    expect(silent.calls.filter((c) => c === 'enter')).toHaveLength(3);
+    expect(silent.calls.filter((c) => c === 'next').length).toBeLessThanOrEqual(30);
   });
 
   it('stops the screen reader even when reading fails', async () => {
