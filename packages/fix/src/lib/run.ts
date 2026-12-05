@@ -350,9 +350,10 @@ async function writeOutputs(run: FixRun, outDir: string): Promise<void> {
     await writeFile(join(outDir, file), item.diff);
     item.patchFile = file;
   }
-  run.outDir = outDir;
+  // The summary files are shareable: no local folders in them.
   await writeFile(join(outDir, 'fix-summary.json'), `${JSON.stringify(run, null, 2)}\n`);
   await writeFile(join(outDir, 'fix-summary.md'), fixSummaryMarkdown(run));
+  run.outDir = outDir;
 }
 
 const pct = (r: number | null) => (r === null ? 'n/a' : `${Math.round(r * 1000) / 10}%`);

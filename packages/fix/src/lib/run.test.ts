@@ -153,6 +153,10 @@ describe('runFix on the fix-sample repo with recorded model answers', () => {
       expect(await readFile(join(repo, 'src', f), 'utf-8')).toBe(text);
     const summary = await readFile(join(out, 'fixes', 'fix-summary.json'), 'utf-8');
     expect(summary).not.toContain(repo);
+    // The summary is shareable: no local folders, but the caller still learns where it went.
+    expect(summary).not.toContain(out);
+    expect(JSON.parse(summary)).not.toHaveProperty('outDir');
+    expect(result.outDir).toBe(join(out, 'fixes'));
   });
 });
 
