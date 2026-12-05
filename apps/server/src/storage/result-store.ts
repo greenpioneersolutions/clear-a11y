@@ -1,9 +1,11 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ScanResult } from '@clear-a11y/core';
+import { RunDiffSchema, type RunDiff, type ScanResult } from '@clear-a11y/core';
 import { parseScanResult, toJson } from '@clear-a11y/reporter';
 
 export const REPORT_FILE = 'report.json';
+/** A scheduled run's comparison with the run before it. */
+export const DIFF_FILE = 'diff.json';
 
 /**
  * Scan results on disk: `<dataDir>/scans/<jobId>/report.json` plus the scan's `artifacts/`
@@ -35,6 +37,24 @@ export class ResultStore {
   async load(jobId: string): Promise<ScanResult | undefined> {
     try {
       return parseScanResult(await readFile(join(this.dirFor(jobId), REPORT_FILE), 'utf8'));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw err;
+    }
+  }
+
+  /** Writes a scheduled run's diff next to its report. */
+  async saveDiff(jobId: string, diff: RunDiff): Promise<void> {
+    const dir = this.dirFor(jobId);
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, DIFF_FILE), JSON.stringify(diff, null, 2) + '\n');
+  }
+
+  async loadDiff(jobId: string): Promise<RunDiff | undefined> {
+    try {
+      return RunDiffSchema.parse(
+        JSON.parse(await readFile(join(this.dirFor(jobId), DIFF_FILE), 'utf8')),
+      );
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw err;

@@ -29,6 +29,16 @@ export interface ServerConfig {
   aiKeyEnvs: string[];
   /** Express `trust proxy`, so the rate limit sees the client IP behind a reverse proxy. */
   trustProxy: boolean;
+  /** Run the schedule loop in this process (needs `workers` > 0 to scan here). */
+  scheduler: boolean;
+  /** Schedules this server keeps at most. */
+  maxSchedules: number;
+  /** Shortest allowed gap between two runs of one schedule, in minutes. */
+  minScheduleMinutes: number;
+  /** Origins webhooks may call. Empty = any public address (never private, loopback or link-local). */
+  allowedWebhooks: AllowRule[];
+  /** Signs webhook bodies (HMAC-SHA256) when set. */
+  webhookSecret?: string;
 }
 
 const LOOPBACK_NAMES = new Set(['localhost', 'ip6-localhost', 'ip6-loopback']);
@@ -65,6 +75,11 @@ const EnvSchema = z.object({
   CLEAR_A11Y_MAX_BODY_BYTES: int(1024, 10_000_000).default(100_000),
   CLEAR_A11Y_AI_KEY_ENVS: z.string().default(''),
   TRUST_PROXY: z.enum(['true', 'false', '1', '0', '']).default(''),
+  CLEAR_A11Y_SCHEDULER: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('true'),
+  CLEAR_A11Y_MAX_SCHEDULES: int(0, 10_000).default(50),
+  CLEAR_A11Y_MIN_SCHEDULE_MINUTES: int(1, 10_080).default(15),
+  ALLOWED_WEBHOOKS: z.string().default(''),
+  CLEAR_A11Y_WEBHOOK_SECRET: z.string().optional(),
 });
 
 const list = (value: string) =>
@@ -109,6 +124,15 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   } catch (err) {
     throw new ConfigError(`ALLOWED_TARGETS: ${(err as Error).message}`);
   }
+  let allowedWebhooks: AllowRule[];
+  try {
+    allowedWebhooks = parseAllowlist(e.ALLOWED_WEBHOOKS);
+  } catch (err) {
+    throw new ConfigError(`ALLOWED_WEBHOOKS: ${(err as Error).message}`);
+  }
+  if (e.CLEAR_A11Y_WEBHOOK_SECRET !== undefined && e.CLEAR_A11Y_WEBHOOK_SECRET.length < 16) {
+    throw new ConfigError('CLEAR_A11Y_WEBHOOK_SECRET must be at least 16 characters.');
+  }
   const dataDir = resolve(e.DATA_DIR);
   return {
     host,
@@ -126,5 +150,10 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     maxBodyBytes: e.CLEAR_A11Y_MAX_BODY_BYTES,
     aiKeyEnvs,
     trustProxy: e.TRUST_PROXY === 'true' || e.TRUST_PROXY === '1',
+    scheduler: ['true', '1', 'on'].includes(e.CLEAR_A11Y_SCHEDULER),
+    maxSchedules: e.CLEAR_A11Y_MAX_SCHEDULES,
+    minScheduleMinutes: e.CLEAR_A11Y_MIN_SCHEDULE_MINUTES,
+    allowedWebhooks,
+    ...(e.CLEAR_A11Y_WEBHOOK_SECRET ? { webhookSecret: e.CLEAR_A11Y_WEBHOOK_SECRET } : {}),
   };
 }

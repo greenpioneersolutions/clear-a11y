@@ -1,12 +1,16 @@
 import { Module, type DynamicModule, type Provider } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { createBullQueue, createSqliteQueue } from '@clear-a11y/queue';
+import { createBullQueue, createScheduleStore, createSqliteQueue } from '@clear-a11y/queue';
 import type { ScanJobPayload, ScanJobResult } from '@clear-a11y/queue';
 import { scan } from '@clear-a11y/runner';
 import type { ServerConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { ScansController } from './scans/scans.controller.js';
 import { ScansService } from './scans/scans.service.js';
+import { ScheduleRunsService } from './schedules/schedule-runs.service.js';
+import { SchedulesController } from './schedules/schedules.controller.js';
+import { SchedulesService } from './schedules/schedules.service.js';
+import { sendWebhook } from './schedules/webhook.js';
 import { AuthGuard } from './security/auth.guard.js';
 import { ScanRateLimitGuard } from './security/rate-limit.js';
 import { systemLookup } from './security/ssrf.js';
@@ -16,10 +20,14 @@ import {
   JOB_QUEUE,
   RESULT_STORE,
   SCAN_FN,
+  SCHEDULE_STORE,
   SERVER_CONFIG,
+  WEBHOOK_SENDER,
   type Lookup,
   type ScanFn,
   type ScanQueue,
+  type ScanScheduleStore,
+  type WebhookSender,
 } from './tokens.js';
 import { WorkerService } from './worker/worker.service.js';
 
@@ -28,6 +36,8 @@ export interface AppOverrides {
   queue?: ScanQueue;
   scan?: ScanFn;
   lookup?: Lookup;
+  scheduleStore?: ScanScheduleStore;
+  webhook?: WebhookSender;
 }
 
 /** SQLite at `CLEAR_A11Y_DB` by default; BullMQ when `REDIS_URL` is set. */
@@ -46,14 +56,33 @@ export class AppModule {
       { provide: SCAN_FN, useValue: overrides.scan ?? scan },
       { provide: RESULT_STORE, useValue: new ResultStore(config.dataDir) },
       { provide: DNS_LOOKUP, useValue: overrides.lookup ?? systemLookup },
+      {
+        // Schedules always live in SQLite (the queue's database file), with BullMQ too.
+        provide: SCHEDULE_STORE,
+        useFactory: () => overrides.scheduleStore ?? createScheduleStore({ path: config.dbPath }),
+      },
+      {
+        provide: WEBHOOK_SENDER,
+        useFactory: (lookup: Lookup): WebhookSender =>
+          overrides.webhook ??
+          ((url, payload) =>
+            sendWebhook(url, payload, {
+              allowlist: config.allowedWebhooks,
+              lookup,
+              ...(config.webhookSecret ? { secret: config.webhookSecret } : {}),
+            })),
+        inject: [DNS_LOOKUP],
+      },
       { provide: APP_GUARD, useClass: AuthGuard },
       ScanRateLimitGuard,
       ScansService,
+      SchedulesService,
+      ScheduleRunsService,
       WorkerService,
     ];
     return {
       module: AppModule,
-      controllers: [HealthController, ScansController],
+      controllers: [HealthController, ScansController, SchedulesController],
       providers,
     };
   }

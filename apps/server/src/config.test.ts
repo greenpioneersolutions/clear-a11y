@@ -67,7 +67,29 @@ describe('loadServerConfig', () => {
     [{ REDIS_URL: 'http://x' }, /REDIS_URL/],
     [{ ALLOWED_TARGETS: 'https://x.com/path' }, /ALLOWED_TARGETS/],
     [{ CLEAR_A11Y_AI_KEY_ENVS: 'not-a-name' }, /CLEAR_A11Y_AI_KEY_ENVS/],
+    [{ ALLOWED_WEBHOOKS: 'https://hooks.example.com/path' }, /ALLOWED_WEBHOOKS/],
+    [{ CLEAR_A11Y_WEBHOOK_SECRET: 'short' }, /CLEAR_A11Y_WEBHOOK_SECRET/],
+    [{ CLEAR_A11Y_MIN_SCHEDULE_MINUTES: '0' }, /CLEAR_A11Y_MIN_SCHEDULE_MINUTES/],
   ])('rejects %o', (env, message) => {
     expect(() => loadServerConfig(env)).toThrow(message);
+  });
+
+  it('reads the schedule and webhook settings', () => {
+    expect(loadServerConfig({})).toMatchObject({
+      scheduler: true,
+      maxSchedules: 50,
+      minScheduleMinutes: 15,
+      allowedWebhooks: [],
+    });
+    const c = loadServerConfig({
+      CLEAR_A11Y_SCHEDULER: 'off',
+      CLEAR_A11Y_MAX_SCHEDULES: '5',
+      CLEAR_A11Y_MIN_SCHEDULE_MINUTES: '60',
+      ALLOWED_WEBHOOKS: 'https://hooks.example.com',
+      CLEAR_A11Y_WEBHOOK_SECRET: 'a-webhook-secret-of-16+',
+    });
+    expect(c).toMatchObject({ scheduler: false, maxSchedules: 5, minScheduleMinutes: 60 });
+    expect(c.allowedWebhooks.map((r) => r.host)).toEqual(['hooks.example.com']);
+    expect(c.webhookSecret).toBe('a-webhook-secret-of-16+');
   });
 });

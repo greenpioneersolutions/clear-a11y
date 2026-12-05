@@ -1,5 +1,5 @@
 import type { ScanResult } from '@clear-a11y/core';
-import type { JobQueue, ScanJobPayload, ScanJobResult } from '@clear-a11y/queue';
+import type { JobQueue, ScanJobPayload, ScanJobResult, ScheduleStore } from '@clear-a11y/queue';
 import type { ScanOptions } from '@clear-a11y/runner';
 import type { Lookup } from './security/ssrf.js';
 
@@ -9,7 +9,16 @@ export const JOB_QUEUE = Symbol('JOB_QUEUE');
 export const SCAN_FN = Symbol('SCAN_FN');
 export const RESULT_STORE = Symbol('RESULT_STORE');
 export const DNS_LOOKUP = Symbol('DNS_LOOKUP');
+export const SCHEDULE_STORE = Symbol('SCHEDULE_STORE');
+export const WEBHOOK_SENDER = Symbol('WEBHOOK_SENDER');
 
 export type ScanQueue = JobQueue<ScanJobPayload, ScanJobResult>;
 export type ScanFn = (options: ScanOptions) => Promise<ScanResult>;
 export type { Lookup };
+
+export type ScanScheduleStore = ScheduleStore<ScanJobPayload['config']>;
+/** Sends one webhook (swappable in tests). */
+export type WebhookSender = (
+  url: string,
+  payload: unknown,
+) => Promise<import('./schedules/webhook.js').WebhookResult>;

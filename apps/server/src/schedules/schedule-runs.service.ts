@@ -1,0 +1,151 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { diffScans, type RunDiff, type ScanResult } from '@clear-a11y/core';
+import {
+  startScheduler,
+  type Job,
+  type ScanJobPayload,
+  type ScanJobResult,
+  type ScheduleRun,
+  type SchedulerHandle,
+} from '@clear-a11y/queue';
+import type { ServerConfig } from '../config.js';
+import { ResultStore } from '../storage/result-store.js';
+import {
+  JOB_QUEUE,
+  RESULT_STORE,
+  SCHEDULE_STORE,
+  SERVER_CONFIG,
+  WEBHOOK_SENDER,
+  type ScanQueue,
+  type ScanScheduleStore,
+  type WebhookSender,
+} from '../tokens.js';
+import { schedulePayload, type StoredDiffSummary } from './schedules.service.js';
+
+/** The most new violations a webhook body lists (the full list is at `links.diff`). */
+export const WEBHOOK_MAX_VIOLATIONS = 20;
+
+export const WEBHOOK_EVENT = 'clear-a11y.schedule.new_violations';
+
+/** The body POSTed to a schedule's webhook when a run finds new violations. */
+export function webhookPayload(
+  schedule: { id: string; name?: string },
+  run: Pick<ScheduleRun, 'jobId' | 'scheduledFor'> & { finishedAt: string },
+  baselineJobId: string,
+  diff: RunDiff,
+) {
+  const violations = diff.new.filter((f) => f.tier === 'violation');
+  return {
+    event: WEBHOOK_EVENT,
+    schedule: { id: schedule.id, ...(schedule.name ? { name: schedule.name } : {}) },
+    run: {
+      jobId: run.jobId,
+      baselineJobId,
+      scheduledFor: run.scheduledFor,
+      finishedAt: run.finishedAt,
+    },
+    summary: diff.summary,
+    newViolations: violations.slice(0, WEBHOOK_MAX_VIOLATIONS).map((f) => ({
+      ruleId: f.ruleId,
+      wcag: f.wcag,
+      url: f.page.url,
+      selector: f.target.selector,
+      message: f.message.length > 300 ? `${f.message.slice(0, 299)}…` : f.message,
+    })),
+    links: {
+      diff: `/schedules/${schedule.id}/latest-diff`,
+      report: `/scans/${run.jobId}/report?format=html`,
+    },
+  };
+}
+
+/**
+ * The scheduled side of scans: runs the scheduler loop (`CLEAR_A11Y_SCHEDULER`), and when a
+ * schedule's scan finishes, compares it with the schedule's previous succeeded run, stores the
+ * diff and calls the webhook if the run found new violations. The first run has nothing to compare
+ * with, so it never calls the webhook.
+ */
+@Injectable()
+export class ScheduleRunsService {
+  private readonly log = new Logger('Scheduler');
+  private scheduler?: SchedulerHandle;
+
+  constructor(
+    @Inject(SERVER_CONFIG) private readonly config: ServerConfig,
+    @Inject(SCHEDULE_STORE) private readonly store: ScanScheduleStore,
+    @Inject(JOB_QUEUE) private readonly queue: ScanQueue,
+    @Inject(RESULT_STORE) private readonly results: ResultStore,
+    @Inject(WEBHOOK_SENDER) private readonly sendWebhook: WebhookSender,
+  ) {}
+
+  start(): void {
+    if (!this.config.scheduler) {
+      this.log.log('Scheduler off (CLEAR_A11Y_SCHEDULER=off).');
+      return;
+    }
+    this.scheduler = startScheduler({
+      store: this.store,
+      queue: this.queue,
+      toPayload: schedulePayload,
+      onError: (err) => this.log.error(`Scheduler pass failed: ${(err as Error).message}`),
+      onTick: (r) => {
+        for (const s of r.skipped) this.log.warn(`Skipped schedule ${s.scheduleId}: ${s.reason}`);
+      },
+    });
+    this.log.log('Scheduler started (cron times are UTC).');
+  }
+
+  /** Runs one scheduler pass now (tests). */
+  tick() {
+    return this.scheduler?.tick();
+  }
+
+  /** Called by the worker after a scan succeeded. Never throws: the scan itself succeeded. */
+  async onSucceeded(job: Job<ScanJobPayload, ScanJobResult>, result: ScanResult): Promise<void> {
+    try {
+      const run = this.store.runForJob(job.id);
+      if (!run) return;
+      const baselineRun = this.store.lastSucceeded(run.scheduleId, job.id);
+      const baseline = baselineRun ? await this.results.load(baselineRun.jobId) : undefined;
+      const baselineJobId = baseline ? baselineRun?.jobId : undefined;
+      const diff = diffScans(baseline, result);
+      await this.results.saveDiff(job.id, diff);
+      const summary: StoredDiffSummary = {
+        ...diff.summary,
+        ...(baselineJobId ? { baselineJobId } : {}),
+      };
+      const finished = this.store.finishRun(job.id, { status: 'succeeded', diff: summary });
+
+      const schedule = this.store.get(run.scheduleId);
+      if (!schedule?.webhookUrl || !baselineJobId || diff.summary.newByTier.violation < 1) return;
+      const payload = webhookPayload(
+        schedule,
+        { ...run, finishedAt: finished?.finishedAt ?? new Date().toISOString() },
+        baselineJobId,
+        diff,
+      );
+      const outcome = await this.sendWebhook(schedule.webhookUrl, payload);
+      this.store.setWebhookResult(job.id, outcome);
+      if (outcome.status === 'failed')
+        this.log.warn(`[${job.id}] Webhook for schedule ${schedule.id} failed: ${outcome.error}`);
+    } catch (err) {
+      this.log.error(`[${job.id}] Could not record the schedule run: ${(err as Error).message}`);
+    }
+  }
+
+  /** Called by the worker when a scan attempt failed; recorded once no retry is left. */
+  onFailed(job: Job<ScanJobPayload, ScanJobResult>): void {
+    if (job.attempts < job.maxAttempts) return;
+    try {
+      this.store.finishRun(job.id, { status: 'failed' });
+    } catch (err) {
+      this.log.error(`[${job.id}] Could not record the failed run: ${(err as Error).message}`);
+    }
+  }
+
+  /** Stops the loop and closes the store (after the workers stopped). */
+  async close(): Promise<void> {
+    await this.scheduler?.stop();
+    this.store.close();
+  }
+}

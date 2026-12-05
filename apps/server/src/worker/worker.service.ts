@@ -16,6 +16,7 @@ import {
 } from '@clear-a11y/queue';
 import type { ServerConfig } from '../config.js';
 import { ScansService } from '../scans/scans.service.js';
+import { ScheduleRunsService } from '../schedules/schedule-runs.service.js';
 import { ResultStore } from '../storage/result-store.js';
 import {
   JOB_QUEUE,
@@ -42,9 +43,11 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     @Inject(RESULT_STORE) private readonly store: ResultStore,
     @Inject(SCAN_FN) private readonly scan: ScanFn,
     @Inject(ScansService) private readonly scans: ScansService,
+    @Inject(ScheduleRunsService) private readonly scheduled: ScheduleRunsService,
   ) {}
 
   onApplicationBootstrap(): void {
+    this.scheduled.start();
     if (this.config.workers < 1) {
       this.log.log('No in-process workers (CLEAR_A11Y_WORKERS=0).');
       return;
@@ -57,6 +60,18 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
   }
 
   async run(job: Job<ScanJobPayload, ScanJobResult>, ctx: JobContext): Promise<ScanJobResult> {
+    try {
+      return await this.runScan(job, ctx);
+    } catch (err) {
+      this.scheduled.onFailed(job);
+      throw err;
+    }
+  }
+
+  private async runScan(
+    job: Job<ScanJobPayload, ScanJobResult>,
+    ctx: JobContext,
+  ): Promise<ScanJobResult> {
     // Check targets again right before scanning: DNS answers can change after submission.
     await this.scans.assertTargetsAllowed(job.payload);
     const dir = await this.store.prepare(job.id);
@@ -80,6 +95,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     });
     await last;
     const resultRef = await this.store.save(job.id, result);
+    await this.scheduled.onSucceeded(job, result);
     return {
       resultRef,
       summary: result.summary,
@@ -90,6 +106,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
 
   async onApplicationShutdown(): Promise<void> {
     await this.processor?.stop();
+    await this.scheduled.close();
     await this.queue.close();
   }
 }

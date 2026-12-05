@@ -26,6 +26,14 @@ All responses are JSON unless noted. When `CLEAR_A11Y_TOKEN` is set, every endpo
 | `GET /scans/:id/results`                         | The canonical JSON report (`ScanResult`). `409` until it succeeded.  |
 | `GET /scans/:id/findings?tier=&wcag=`            | Findings only, optionally filtered by tier and success criterion.    |
 | `GET /scans/:id/report?format=html\|sarif\|json` | A report file. HTML is served with a strict Content-Security-Policy. |
+| `POST /schedules`                                | Create a recurring scan (cron, UTC). `201` with a `Location` header. |
+| `GET /schedules`                                 | List schedules, newest first.                                        |
+| `GET /schedules/:id`                             | One schedule, with its next run time.                                |
+| `PATCH /schedules/:id`                           | Change fields; `null` removes `name`, `config` or `webhookUrl`.      |
+| `DELETE /schedules/:id`                          | Delete the schedule and its run history (`204`). Scans stay.         |
+| `GET /schedules/:id/runs?limit=`                 | Run history, newest first, each with its diff summary.               |
+| `POST /schedules/:id/runs`                       | Run it now, outside the cron schedule. `202`.                        |
+| `GET /schedules/:id/latest-diff`                 | The newest run compared with the run before it.                      |
 | `GET /health`                                    | `{ "status": "ok", "version", "queue" }`. No token needed.           |
 
 ### Submit a scan
@@ -73,25 +81,171 @@ curl -s -H "Authorization: Bearer $TOKEN" -X DELETE http://127.0.0.1:3000/scans/
 
 A scan that throws ends `failed` with an `error` message and is not retried. A scan whose worker died (crash, container restart) is re-queued, up to 3 attempts.
 
+## Scheduled scans
+
+A schedule scans the same targets on a cron schedule, compares each run with the previous successful run, and can call a webhook when a run finds new violations.
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/schedules \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{
+        "name": "staging nightly",
+        "targets": ["https://staging.example.com/"],
+        "cron": "0 2 * * *",
+        "config": { "crawl": { "enabled": true, "sitemap": true, "robots": true, "maxPages": 50,
+                               "exclude": ["/admin"] } },
+        "webhookUrl": "https://hooks.example.com/a11y"
+      }'
+```
+
+```json
+{
+  "id": "b7c1d2e3-4f50-4a61-8b72-c3d4e5f60718",
+  "name": "staging nightly",
+  "targets": ["https://staging.example.com/"],
+  "cron": "0 2 * * *",
+  "timezone": "UTC",
+  "config": {
+    "crawl": {
+      "enabled": true,
+      "sitemap": true,
+      "robots": true,
+      "maxPages": 50,
+      "exclude": ["/admin"]
+    }
+  },
+  "enabled": true,
+  "webhook": { "origin": "https://hooks.example.com" },
+  "nextRunAt": "2026-12-05T02:00:00.000Z",
+  "createdAt": "2026-12-04T15:12:09.120Z",
+  "updatedAt": "2026-12-04T15:12:09.120Z",
+  "links": {
+    "self": "/schedules/b7c1…",
+    "runs": "/schedules/b7c1…/runs",
+    "latestDiff": "/schedules/b7c1…/latest-diff"
+  }
+}
+```
+
+- **Body.** `{ targets, cron, name?, config?, enabled?, webhookUrl? }`. `targets` and `config` follow the same rules as `POST /scans` (the SSRF guard, `ALLOWED_TARGETS` and the limits), checked when you save the schedule and again before every run.
+- **Cron.** Five fields (`minute hour day-of-month month day-of-week`) or `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, always in **UTC**. Ranges, steps, lists and names (`MON-FRI`, `JAN`) work. A schedule may not run more often than every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES` (15 by default).
+- **Discovery.** With `crawl.enabled`, `crawl.sitemap: true` also starts from the site's sitemap (the `Sitemap:` lines of robots.txt, else `/sitemap.xml`; same-origin sitemaps and pages only), and `crawl.robots: true` skips discovered pages that robots.txt disallows for the `clear-a11y` agent. The targets you list are always scanned. `crawl.include` and `crawl.exclude` apply to sitemap pages too, and `crawl.maxPages` caps the total.
+- **Runs.** Every run is an ordinary scan (`/scans/:jobId`), labelled `schedule: <name>`. A run is skipped while the previous run of the same schedule is still queued or running. When the server was down through several run times, the schedule runs once when it comes back, not once per missed time.
+- **Diff.** When a run succeeds, the server compares it with the schedule's previous successful run by finding id (see [Comparing runs](../../docs/reports.md#comparing-runs)): `new`, `fixed`, `recurring`, and `unverified` for findings on pages the new run could not check. `GET /schedules/:id/runs` shows the counts; `GET /schedules/:id/latest-diff` returns the full lists.
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/schedules/$SID/latest-diff
+```
+
+```json
+{
+  "scheduleId": "b7c1d2e3-…",
+  "jobId": "a17b8857-…",
+  "baselineJobId": "2fb5d830-…",
+  "finishedAt": "2026-12-05T02:04:38.001Z",
+  "diff": {
+    "schemaVersion": 1,
+    "summary": {
+      "new": 1,
+      "fixed": 1,
+      "recurring": 0,
+      "unverified": 0,
+      "newByTier": { "violation": 1, "likely": 0, "needs-review": 0 },
+      "fixedByTier": { "violation": 1, "likely": 0, "needs-review": 0 }
+    },
+    "new": [
+      {
+        "ruleId": "static/image-alt",
+        "tier": "violation",
+        "target": { "selector": "#deal" },
+        "…": "…"
+      }
+    ],
+    "fixed": [
+      {
+        "ruleId": "static/image-alt",
+        "tier": "violation",
+        "target": { "selector": "#hero" },
+        "…": "…"
+      }
+    ],
+    "recurring": [],
+    "unverified": []
+  }
+}
+```
+
+### Webhooks
+
+When a run finds **new violations** compared with the previous successful run, the server POSTs JSON to the schedule's `webhookUrl`. The first run has nothing to compare with, so it never calls the webhook. `likely` and `needs-review` findings alone don't trigger it.
+
+```json
+{
+  "event": "clear-a11y.schedule.new_violations",
+  "schedule": { "id": "b7c1d2e3-…", "name": "staging nightly" },
+  "run": {
+    "jobId": "a17b8857-…",
+    "baselineJobId": "2fb5d830-…",
+    "scheduledFor": "2026-12-05T02:00:00.000Z",
+    "finishedAt": "2026-12-05T02:04:38.001Z"
+  },
+  "summary": {
+    "new": 1,
+    "fixed": 1,
+    "recurring": 0,
+    "unverified": 0,
+    "newByTier": { "violation": 1, "…": 0 },
+    "…": "…"
+  },
+  "newViolations": [
+    {
+      "ruleId": "static/image-alt",
+      "wcag": ["1.1.1"],
+      "url": "https://staging.example.com/deals",
+      "selector": "#deal",
+      "message": "Image has no text alternative…"
+    }
+  ],
+  "links": {
+    "diff": "/schedules/b7c1d2e3-…/latest-diff",
+    "report": "/scans/a17b8857-…/report?format=html"
+  }
+}
+```
+
+- `newViolations` lists at most 20; the full list is at `links.diff`. Links are paths on this server.
+- Headers: `Content-Type: application/json`, `X-Clear-A11y-Event: schedule.new_violations`, `X-Clear-A11y-Timestamp` (Unix seconds) and, when `CLEAR_A11Y_WEBHOOK_SECRET` is set, `X-Clear-A11y-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with that secret. Check it, and reject old timestamps, before trusting the call.
+- The webhook host must pass the same SSRF rules as scan targets, with `ALLOWED_WEBHOOKS` in place of `ALLOWED_TARGETS`: without it, only hosts that resolve to public addresses; with it, only the listed origins. It is checked when you save the schedule and again right before each call, and the connection goes to the address that was checked. Redirects are not followed. 10-second timeout, no retries; the outcome is in the run's `webhook` field.
+- The API never shows the webhook URL back (it often contains a token), only its origin.
+
+### Where schedules live
+
+Schedules and their run history are stored in the SQLite file (`CLEAR_A11Y_DB`), also when the queue is BullMQ on Redis. With several containers, either let one of them run the scheduler (`CLEAR_A11Y_SCHEDULER=off` on the others) or put the SQLite file on the shared volume: claiming a due schedule is a single atomic update, so two schedulers never start the same run.
+
 ## Environment variables
 
-| Variable                    | Default                   | Meaning                                                                                                                                                |
-| --------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `HOST`                      | `127.0.0.1`               | Address to bind. Anything but loopback requires `CLEAR_A11Y_TOKEN`.                                                                                    |
-| `PORT`                      | `3000`                    | Port.                                                                                                                                                  |
-| `CLEAR_A11Y_TOKEN`          | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                  |
-| `DATA_DIR`                  | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                             |
-| `CLEAR_A11Y_DB`             | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                     |
-| `REDIS_URL`                 | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                               |
-| `CLEAR_A11Y_WORKERS`        | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                             |
-| `ALLOWED_TARGETS`           | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                      |
-| `CLEAR_A11Y_MAX_TARGETS`    | `20`                      | Targets per scan (`targets` plus `config.targets`).                                                                                                    |
-| `CLEAR_A11Y_MAX_PAGES`      | `50`                      | Upper bound for `config.crawl.maxPages`.                                                                                                               |
-| `CLEAR_A11Y_MAX_TIMEOUT_MS` | `120000`                  | Upper bound for `config.timeoutMs`.                                                                                                                    |
-| `RATE_LIMIT_PER_MINUTE`     | `30`                      | `POST /scans` per client IP per minute; `0` turns it off.                                                                                              |
-| `CLEAR_A11Y_MAX_BODY_BYTES` | `100000`                  | Largest accepted request body.                                                                                                                         |
-| `CLEAR_A11Y_AI_KEY_ENVS`    | (none)                    | Environment variable names a request may reference as `ai.apiKeyEnv` (anthropic, openai). Empty = requests can only use `ai.provider: none` or `mock`. |
-| `TRUST_PROXY`               | `false`                   | Set `true` behind a reverse proxy so rate limits see the client IP.                                                                                    |
+| Variable                          | Default                   | Meaning                                                                                                                                                |
+| --------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HOST`                            | `127.0.0.1`               | Address to bind. Anything but loopback requires `CLEAR_A11Y_TOKEN`.                                                                                    |
+| `PORT`                            | `3000`                    | Port.                                                                                                                                                  |
+| `CLEAR_A11Y_TOKEN`                | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                  |
+| `DATA_DIR`                        | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                             |
+| `CLEAR_A11Y_DB`                   | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                     |
+| `REDIS_URL`                       | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                               |
+| `CLEAR_A11Y_WORKERS`              | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                             |
+| `ALLOWED_TARGETS`                 | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                      |
+| `CLEAR_A11Y_MAX_TARGETS`          | `20`                      | Targets per scan (`targets` plus `config.targets`).                                                                                                    |
+| `CLEAR_A11Y_MAX_PAGES`            | `50`                      | Upper bound for `config.crawl.maxPages`.                                                                                                               |
+| `CLEAR_A11Y_MAX_TIMEOUT_MS`       | `120000`                  | Upper bound for `config.timeoutMs`.                                                                                                                    |
+| `RATE_LIMIT_PER_MINUTE`           | `30`                      | `POST /scans` per client IP per minute; `0` turns it off.                                                                                              |
+| `CLEAR_A11Y_MAX_BODY_BYTES`       | `100000`                  | Largest accepted request body.                                                                                                                         |
+| `CLEAR_A11Y_AI_KEY_ENVS`          | (none)                    | Environment variable names a request may reference as `ai.apiKeyEnv` (anthropic, openai). Empty = requests can only use `ai.provider: none` or `mock`. |
+| `TRUST_PROXY`                     | `false`                   | Set `true` behind a reverse proxy so rate limits see the client IP.                                                                                    |
+| `CLEAR_A11Y_SCHEDULER`            | `on`                      | Run due schedules from this process (`on`/`off`). Turn it off on all but one container if they don't share the SQLite file.                            |
+| `CLEAR_A11Y_MAX_SCHEDULES`        | `50`                      | Most schedules this server keeps.                                                                                                                      |
+| `CLEAR_A11Y_MIN_SCHEDULE_MINUTES` | `15`                      | Shortest allowed gap between two runs of a schedule.                                                                                                   |
+| `ALLOWED_WEBHOOKS`                | (none)                    | Comma-separated origins webhooks may call. Without it, any host that resolves only to public addresses.                                                |
+| `CLEAR_A11Y_WEBHOOK_SECRET`       | (none)                    | At least 16 characters. Signs webhook bodies (`X-Clear-A11y-Signature`).                                                                               |
 
 ## Security model
 
@@ -99,7 +253,8 @@ A scan that throws ends `failed` with an `error` message and is not retried. A s
 - **SSRF guard.** Targets must be `http:` or `https:` URLs without credentials. With `ALLOWED_TARGETS` set, only those origins are accepted (private addresses included, because you listed them). Without it, a target's host must resolve only to public addresses: loopback, private (10/8, 172.16/12, 192.168/16), link-local (including cloud metadata at 169.254.169.254), CGNAT, multicast, IPv6 ULA/link-local and IPv4-mapped forms are refused. The check runs on resolved IPs, at submission and again just before the scan starts. Same-origin crawling only.
 - **Known limit.** Redirects and DNS answers that change during a scan are followed by the browser and are not re-checked per request. For untrusted users, set `ALLOWED_TARGETS` and run the container on a network with no route to internal services.
 - **No secrets in requests.** AI settings may name an environment variable from `CLEAR_A11Y_AI_KEY_ENVS`, never contain a key; `ai.baseUrl` and file paths are refused so a request can't send your keys or files elsewhere.
-- **Limits.** Body size, targets, pages, timeout and a per-IP rate limit on scan creation. HTTP request timeout is 30 s; scans run in the worker, so `POST /scans` returns at once.
+- **Webhooks.** A webhook is an outbound request the server makes, so it gets the same SSRF guard as targets (with `ALLOWED_WEBHOOKS`), is re-checked right before each call, connects only to the address it checked, and never follows redirects. The URL is stored but never echoed by the API. Bodies carry finding summaries (rule, selector, URL, message), not screenshots.
+- **Limits.** Body size, targets, pages, timeout and a per-IP rate limit on scan creation (also applied to creating, changing and manually running schedules). At most `CLEAR_A11Y_MAX_SCHEDULES` schedules, each at most once every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`. HTTP request timeout is 30 s; scans run in the worker, so `POST /scans` returns at once.
 - **Reports.** HTML reports are self-contained and served with `Content-Security-Policy: default-src 'none'; img-src data:; ...; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff`.
 
 Not in scope: user accounts, multiple tenants, a web UI. Put a reverse proxy with TLS in front when you expose it.
@@ -133,5 +288,5 @@ More: [docs/self-hosting.md](../../docs/self-hosting.md).
 
 ```sh
 pnpm nx test server               # unit and API tests (fake scan, no browser)
-pnpm nx test-integration server   # real scan of the local fixture site through the API
+pnpm nx test-integration server   # real scans of local sites through the API, including a schedule end to end
 ```
