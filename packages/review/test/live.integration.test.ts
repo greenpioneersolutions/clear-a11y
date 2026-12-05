@@ -15,6 +15,7 @@ import {
   runLiveReview,
   sessionStats,
   type ReviewSession,
+  writeSessionOutputs,
   type ShowEvent,
 } from '../src/index.js';
 
@@ -167,6 +168,12 @@ describe('live review (integration)', () => {
     });
     expect(problems).toEqual([]);
     expect(out.reason).toBe('complete');
+    if (SHOTS) {
+      await writeSessionOutputs(join(SHOTS, 'session'), out.session, {
+        name: 'clear-a11y',
+        version: 'demo',
+      });
+    }
 
     const s = out.session;
     const by = (sel: string) => s.findings.find((f) => f.target.selector === sel)?.id ?? 'missing';

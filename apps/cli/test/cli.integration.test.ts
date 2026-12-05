@@ -227,3 +227,38 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
     }
   });
 });
+
+describe('clear-a11y review (integration)', () => {
+  it('scans URLs first, then starts a review session with every finding queued', async () => {
+    const server = await startFixtureServer();
+    const out = await mkdtemp(join(tmpdir(), 'clear-a11y-cli-review-'));
+    const stdout: string[] = [];
+    try {
+      const code = await run(
+        [
+          'review',
+          server.url('keyboard/skip-link-missing.html'),
+          '--out',
+          out,
+          '--tester',
+          'Demo Tester',
+          '--no-browser',
+        ],
+        { out: (t) => stdout.push(t), err: (t) => stdout.push(t), setExitCode: () => undefined },
+      );
+      const text = stdout.join('');
+      expect(code).toBe(0);
+      expect(text).toContain('Scanning 1 page(s) first...');
+      expect(text).toMatch(/Started review session \S+ for Demo Tester/);
+      const report = JSON.parse(await readFile(join(out, 'report.json'), 'utf-8'));
+      expect(report.findings.length).toBeGreaterThan(0);
+      expect(await readFile(join(out, 'report.html'), 'utf-8')).toMatch(/^<!doctype html>/i);
+      const id = /Started review session (\S+)/.exec(text)?.[1] as string;
+      const session = JSON.parse(await readFile(join(out, 'review', id, 'session.json'), 'utf-8'));
+      expect(session.findings).toHaveLength(report.findings.length);
+      expect(text).toContain(`${report.findings.length} not reviewed`);
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
+});

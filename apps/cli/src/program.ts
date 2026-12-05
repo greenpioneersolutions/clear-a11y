@@ -49,6 +49,7 @@ import {
   type ScanFlags,
 } from './options.js';
 import { renderWatchEvent } from './watch-output.js';
+import { addReviewCommand } from './review.js';
 
 export interface Io {
   out(text: string): void;
@@ -356,6 +357,8 @@ export function createProgram(io: Io = processIo): Command {
       );
       for (const w of written) io.out(`Wrote ${w.format}: ${w.path}\n`);
     });
+
+  addReviewCommand(program, io);
 
   program
     .command('watch')
