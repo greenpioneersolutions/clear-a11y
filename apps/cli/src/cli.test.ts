@@ -74,7 +74,7 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, watch, diff, bench and explain commands', () => {
+  it('defines scan, retest, report, review, watch, diff, issues, bench and explain commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
@@ -82,6 +82,7 @@ describe('program', () => {
       'review',
       'watch',
       'diff',
+      'issues',
       'bench',
       'explain',
     ]);
@@ -178,6 +179,78 @@ describe('program', () => {
     const json = JSON.parse(j.out.join(''));
     expect(json.summary).toMatchObject({ new: 1, fixed: 1, recurring: 1, unverified: 0 });
     expect(json.fixed[0].target.selector).toBe('#b');
+  });
+
+  it('issues: dry run by default, --create writes the CSV once, never twice', async () => {
+    const url = 'https://shop.example.com/';
+    const findings = ['#a', '#b'].map((selector) =>
+      createFinding({
+        ruleId: 'keyboard/focus-not-visible',
+        wcag: ['2.4.7'],
+        tier: 'violation',
+        confidence: 0.9,
+        engine: 'engine-keyboard',
+        page: { url },
+        target: { selector },
+        message: `No focus indicator on ${selector}.`,
+      }),
+    );
+    const result: ScanResult = {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings,
+      errors: [],
+      summary: summarize(findings),
+    };
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-issues-'));
+    const reportFile = join(dir, 'report.json');
+    const csv = join(dir, 'tickets.csv');
+    const config = join(dir, 'clear-a11y.json');
+    await writeFile(reportFile, JSON.stringify(result));
+    await writeFile(config, JSON.stringify({ tickets: { tracker: 'csv', csv: { file: csv } } }));
+
+    const dry = io();
+    expect(await run(['issues', reportFile, '-c', config], { ...dry.io, env: {} })).toBe(0);
+    expect(dry.out.join('')).toContain('dry run: nothing was created or changed');
+    expect(dry.out.join('')).toContain('Would create 2:');
+    await expect(readFile(csv)).rejects.toThrow();
+
+    expect(
+      await run(['issues', reportFile, '-c', config, '--create'], { ...io().io, env: {} }),
+    ).toBe(0);
+    expect((await readFile(csv, 'utf-8')).split('\r\n').filter(Boolean)).toHaveLength(3);
+    const again = io();
+    expect(
+      await run(['issues', reportFile, '-c', config, '--create', '--json'], {
+        ...again.io,
+        env: {},
+      }),
+    ).toBe(0);
+    const plan = JSON.parse(again.out.join(''));
+    expect(plan.actions.map((a: { kind: string }) => a.kind)).toEqual(['skip', 'skip']);
+
+    const gh = io();
+    expect(
+      await run(
+        ['issues', reportFile, '--tracker', 'github', '--project', 'acme/web', '--show-body'],
+        {
+          ...gh.io,
+          env: {},
+        },
+      ),
+    ).toBe(0);
+    const text = gh.out.join('');
+    expect(text).toContain(
+      'Existing tickets not checked. Set the GITHUB_TOKEN environment variable',
+    );
+    expect(text).toContain('<!-- clear-a11y:key=');
+    const bad = io();
+    expect(await run(['issues', reportFile, '--tier', 'critical'], bad.io)).toBe(1);
+    expect(bad.err.join('')).toContain('--tier takes violation, likely, needs-review');
   });
 
   it('refuses to watch a site that is not on this machine', async () => {

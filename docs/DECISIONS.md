@@ -1728,3 +1728,21 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** The example project `fixtures/playwright-example` is its own Nx project with a new tag, `type:example` (may depend on feature, engine, data-access and util projects, like a user's project), so it can import the public package. Its site lives in the project, not under `fixtures/site/`, so the benchmark doesn't change; `fixtures/scripts/serve.mjs` gained `--root=<folder under fixtures/>` to serve it. Its `e2e` target is inferred by `@nx/playwright` and runs in CI with the other affected `e2e` targets.
 - **Why:** Predictable for teams adopting it in an existing suite; nothing shared between Playwright workers; the example and the tests exercise the package exactly as users will.
 - **Alternatives:** Wrapping page actions to scan after each step (fragile across Playwright versions, slow); one report file per worker merged afterwards (needs a shared folder; attachments are Playwright's own channel).
+
+## 2026-12-05: Ticket export (ADR 0022)
+
+- **Decision:** `clear-a11y issues <input>` and `@clear-a11y/tickets` file findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file. Dry run by default; `--create` writes. A tracking key (finding id, or a hash of rule, page, state and viewport for grouped tickets) is stored as a hidden marker (GitHub), a `clear-a11y-id-<key>` label (Jira) or tag (Azure DevOps), or the CSV `key` column; existing tickets are skipped or, with `--update`, rewritten. `--close-resolved` closes tickets a retest (`resolved`, `resolved-differently`) or diff (`fixed`) marks fixed. See [ADR 0022](adr/0022-ticket-export.md).
+- **Why:** Enterprises run work through ticket trackers; copying findings by hand loses the evidence and duplicates them on every scan.
+- **Alternatives:** Tracker text search for dedup (rate-limited, fuzzy); one GitHub label per finding (thousands of labels); credentials in config (against policy); writing by default (a wrong filter floods the tracker).
+
+## 2026-12-05: Ticket export details
+
+- **Decision:** ADR number 0022. 0020 (AI recommendations) and 0021 (Playwright fixture) are on `main`.
+- **Decision:** The `tickets` config lives in `ConfigSchema` in core (like `ai` and `analytics`), with a description on every field, so the generated configuration reference covers it without a fallback table.
+- **Decision:** A dry run without credentials still prints the plan and says existing tickets were not checked; with credentials it only reads. `--create` without credentials is an error.
+- **Decision:** Closed tickets are never reopened or filed again. A person closed them; Clear A11Y says "reopen it by hand if the barrier is back".
+- **Decision:** At most 50 new tickets per run by default (`tickets.maxTickets`, `--max`), so a wrong tier filter can't flood a tracker. Not asked for explicitly; a small guard that a first run needs.
+- **Decision:** GitHub's REST API has no issue attachment upload, so GitHub bodies name the screenshot in the report folder; Jira and Azure DevOps get the file. Screenshot paths from the report are treated as untrusted (relative, inside the report folder after symlinks, image type, 5 MB).
+- **Decision:** Tickets never contain this machine's folders: report paths are made relative to the working folder (or reduced to the file name), and repo commands use `.` with `--repo .` for retest.
+- **Decision:** GitHub silently drops labels when the token can't triage the repository. Since the `clear-a11y` label is how issues are found again, `issues` warns on each issue created without it.
+- **Why:** Safe first runs, exact deduplication and no local paths or credentials in shared trackers.

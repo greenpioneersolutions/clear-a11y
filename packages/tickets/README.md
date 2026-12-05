@@ -1,0 +1,34 @@
+# @clear-a11y/tickets
+
+File [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) findings as tickets in **GitHub Issues**, **Jira Cloud**, **Azure DevOps Boards** or a **CSV file**, with the evidence, fix guidance, source location and the retest command. Existing tickets are found by a tracking key, so a finding is never filed twice, and tickets whose findings a retest or run diff marks fixed can be closed.
+
+Most people use it through the CLI: `clear-a11y issues <report.json>` (a dry run unless you pass `--create`). See the [ticket export guide](https://greenpioneersolutions.github.io/clear-a11y/guides/tickets/).
+
+## Install
+
+```sh
+npm install @clear-a11y/tickets
+```
+
+## Example
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { exportTickets, planToText } from '@clear-a11y/tickets';
+
+const result = await exportTickets({
+  json: await readFile('audit-1/report.json', 'utf-8'),
+  inputPath: 'audit-1/report.json',
+  config: { tracker: 'github', github: { repo: 'acme/shop' } },
+  create: false, // dry run: only reads the tracker (and only when GITHUB_TOKEN is set)
+});
+console.log(planToText(result));
+```
+
+- `parseTicketInput` reads a report, a retest result or a diff from `clear-a11y diff --json`.
+- `buildTickets` filters by tier, groups (one ticket per finding or per rule per page), routes labels, assignee and project, and builds each body once as a small document model.
+- `toMarkdown`, `toAdf`, `toHtml` and `toPlainText` render it for GitHub, Jira, Azure DevOps and CSV. Page text is escaped for each format.
+- `planTickets` compares the tickets with the tracker (reads only); `applyPlan` creates, updates and closes.
+- Credentials are read only from the environment variables named in the config and are removed from every error message. Pass your own `fetch` to test without a network.
+
+Apache-2.0.

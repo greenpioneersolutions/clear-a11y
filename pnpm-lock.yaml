@@ -288,6 +288,9 @@ importers:
       '@clear-a11y/runner':
         specifier: workspace:*
         version: link:../../packages/runner
+      '@clear-a11y/tickets':
+        specifier: workspace:*
+        version: link:../../packages/tickets
       commander:
         specifier: 'catalog:'
         version: 15.0.0
@@ -891,6 +894,18 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      tslib:
+        specifier: 'catalog:'
+        version: 2.9.1
+
+  packages/tickets:
+    dependencies:
+      '@clear-a11y/core':
+        specifier: workspace:*
+        version: link:../core
+      '@clear-a11y/knowledge':
+        specifier: workspace:*
+        version: link:../knowledge
       tslib:
         specifier: 'catalog:'
         version: 2.9.1

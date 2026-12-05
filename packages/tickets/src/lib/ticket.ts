@@ -1,0 +1,500 @@
+import {
+  stableHash,
+  TIER_RANK,
+  type Finding,
+  type TicketGrouping,
+  type TicketRoute,
+  type TicketsConfig,
+  type Tier,
+} from '@clear-a11y/core';
+import { fixGuidance, shellQuote, type FixGuidance } from '@clear-a11y/knowledge';
+import {
+  clip,
+  code,
+  codeSpansOnly,
+  link,
+  markdownToBlocks,
+  strong,
+  text,
+  type Block,
+  type Inline,
+  type TicketDoc,
+} from './doc.js';
+import type { TicketInput } from './input.js';
+
+/** The label (Jira label, Azure DevOps tag) every Clear A11Y ticket carries. */
+export const TRACKING_LABEL = 'clear-a11y';
+/** Prefix of the per-ticket label/tag that holds the tracking key. */
+export const KEY_LABEL_PREFIX = 'clear-a11y-id-';
+
+/** Most findings listed in one rule-per-page ticket; the rest are counted. */
+export const MAX_FINDINGS_PER_TICKET = 25;
+
+/** A screenshot named by a finding, still to be read and checked (see attachments.ts). */
+export interface AttachmentRef {
+  /** As written in the report: a path relative to the report folder, or a data: URI. */
+  source: string;
+  findingId: string;
+}
+
+/** A ticket Clear A11Y wants to exist, before it is compared with the tracker. */
+export interface PlannedTicket {
+  /** Stable key: the finding id, or `g` + a hash of rule, page, state and viewport. */
+  key: string;
+  title: string;
+  /** Highest tier among its findings. */
+  tier: Tier;
+  ruleId: string;
+  findings: Finding[];
+  labels: string[];
+  assignee?: string;
+  /** Tracker project (GitHub owner/repo, Jira key, Azure DevOps project), when a route sets it. */
+  project?: string;
+  areaPath?: string;
+  doc: TicketDoc;
+  attachments: AttachmentRef[];
+}
+
+export interface BuildOptions {
+  config: TicketsConfig;
+  /** Shown in the retest command, e.g. `audit-1/report.json`. */
+  reportPath?: string;
+  /** Tiers to file. Default: `config.tiers`. */
+  tiers?: readonly Tier[];
+  group?: TicketGrouping;
+  /** Whether screenshots will be uploaded (Jira, Azure DevOps) or only named (GitHub, CSV). */
+  attachScreenshots: boolean;
+}
+
+/** Tracking key of the ticket a finding belongs to under a grouping. */
+export function ticketKey(f: Finding, group: TicketGrouping): string {
+  if (group === 'finding') return f.id;
+  return `g${stableHash([f.ruleId, f.page.url, f.page.state, f.page.viewport].join('|'))}`;
+}
+
+/** Hidden marker in GitHub issue bodies; Jira and Azure DevOps use a label/tag instead. */
+export const keyMarker = (key: string) => `<!-- clear-a11y:key=${key} -->`;
+const MARKER_RE = /<!-- clear-a11y:key=([A-Za-z0-9_-]{1,64}) -->/;
+export function parseKeyMarker(body: string | null | undefined): string | undefined {
+  return body ? MARKER_RE.exec(body)?.[1] : undefined;
+}
+export const keyLabel = (key: string) => `${KEY_LABEL_PREFIX}${key}`;
+export function parseKeyLabel(labels: readonly string[]): string | undefined {
+  const found = labels.find((l) => l.startsWith(KEY_LABEL_PREFIX));
+  return found?.slice(KEY_LABEL_PREFIX.length) || undefined;
+}
+
+const matchesPrefix = (value: string | undefined, prefixes: readonly string[]) =>
+  !prefixes.length || (value !== undefined && prefixes.some((p) => value.startsWith(p)));
+
+function routeMatches(route: TicketRoute, f: Finding): boolean {
+  return (
+    matchesPrefix(f.ruleId, route.rules) &&
+    matchesPrefix(f.page.url, route.urls) &&
+    (!route.files.length || matchesPrefix(f.source?.file, route.files))
+  );
+}
+
+/** Labels, assignee, project and area path for a ticket from the config and its routes. */
+export function routeFor(
+  f: Finding,
+  config: TicketsConfig,
+): { labels: string[]; assignee?: string; project?: string; areaPath?: string } {
+  const labels = new Set([TRACKING_LABEL, ...config.labels]);
+  let assignee: string | undefined;
+  let project: string | undefined;
+  let areaPath: string | undefined;
+  for (const route of config.routes) {
+    if (!routeMatches(route, f)) continue;
+    for (const l of route.labels) labels.add(l);
+    assignee ??= route.assignee;
+    project ??= route.project;
+    areaPath ??= route.areaPath;
+  }
+  assignee ??= config.assignee;
+  return {
+    labels: [...labels].map(cleanLabel).filter(Boolean),
+    ...(assignee ? { assignee } : {}),
+    ...(project ? { project } : {}),
+    ...(areaPath ? { areaPath } : {}),
+  };
+}
+
+/** Jira labels and GitHub labels can't hold spaces or commas; Azure DevOps tags can't hold `;`. */
+const cleanLabel = (l: string) =>
+  l
+    .trim()
+    .replace(/[\s,;]+/g, '-')
+    .slice(0, 50);
+
+/** Where a finding is, for titles: the page path, or the source file for repo findings. */
+export function placeOf(f: Finding): string {
+  if (f.source) return f.source.file;
+  if (f.page.url.startsWith('repo:')) return f.page.url.slice('repo:'.length);
+  try {
+    const u = new URL(f.page.url);
+    return `${u.pathname}${u.search}` || '/';
+  } catch {
+    return f.page.url;
+  }
+}
+
+function elementLabel(f: Finding): string {
+  const name = f.target.name?.trim();
+  return name ? `"${clip(name, 40)}"` : clip(f.target.selector, 50);
+}
+
+const highestTier = (findings: readonly Finding[]): Tier =>
+  findings.reduce<Tier>(
+    (best, f) => (TIER_RANK[f.tier] < TIER_RANK[best] ? f.tier : best),
+    'needs-review',
+  );
+
+export function ticketTitle(findings: readonly Finding[], guidance: FixGuidance): string {
+  const first = findings[0] as Finding;
+  const where = `${placeOf(first)}${first.page.state !== 'default' && first.page.state !== 'source' ? ` (${first.page.state})` : ''}`;
+  const subject = findings.length > 1 ? `${findings.length} elements` : elementLabel(first);
+  return clip(`${guidance.ruleTitle}: ${subject} on ${where}`, 200);
+}
+
+/* ---------------------------------------------------------------- body */
+
+function wcagInline(f: Finding, g: FixGuidance): Inline[] {
+  if (g.wcag.length)
+    return g.wcag.flatMap((c, i) => [
+      ...(i ? [text(', ')] : []),
+      link(`${c.sc} ${c.title} (Level ${c.level})`, c.understanding),
+    ]);
+  return [text(f.wcag.join(', ') || 'none listed')];
+}
+
+/** A repo lint finding: it has a file and line, but no page, state or viewport. */
+const isSourceOnly = (f: Finding) => f.page.url.startsWith('repo:') && f.page.state === 'source';
+
+function pageInline(f: Finding): Inline[] {
+  return f.page.url.startsWith('repo:')
+    ? [code(f.page.url.slice(5))]
+    : [link(f.page.url, f.page.url)];
+}
+
+function sourceInline(f: Finding): Inline[] | undefined {
+  const s = f.source;
+  if (!s) return undefined;
+  return [
+    code(`${s.file}:${s.line}${s.column !== undefined ? `:${s.column}` : ''}`),
+    ...(s.component ? [text(` (component `), code(s.component), text(')')] : []),
+  ];
+}
+
+/** Rows that describe one finding's place: page, state, viewport, element, source. */
+function findingRows(f: Finding, withPage: boolean): { label: string; value: Inline[] }[] {
+  const src = sourceInline(f);
+  return [
+    ...(withPage && !isSourceOnly(f)
+      ? [
+          { label: 'Page', value: pageInline(f) },
+          { label: 'State', value: [text(f.page.state)] },
+          { label: 'Viewport', value: [text(f.page.viewport)] },
+        ]
+      : []),
+    { label: 'Element', value: [code(clip(f.target.selector, 300))] },
+    ...(f.target.role || f.target.name
+      ? [
+          {
+            label: 'Role and name',
+            value: [
+              text(f.target.role ?? 'no role'),
+              ...(f.target.name ? [text(', '), code(clip(f.target.name, 120))] : []),
+            ],
+          },
+        ]
+      : []),
+    ...(src ? [{ label: 'Source', value: src }] : []),
+  ];
+}
+
+function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
+  const e = f.evidence;
+  const blocks: Block[] = [];
+  if (e.screenshot) {
+    const inline = e.screenshot.startsWith('data:');
+    blocks.push({
+      type: 'paragraph',
+      content: attachScreenshots
+        ? [strong('Screenshot:'), text(' attached to this ticket.')]
+        : inline
+          ? [
+              strong('Screenshot:'),
+              text(' embedded in the report (open the HTML report to see it).'),
+            ]
+          : [
+              strong('Screenshot:'),
+              text(' '),
+              code(clip(e.screenshot, 200)),
+              text(' in the report folder.'),
+            ],
+    });
+  }
+  if (e.focusPath?.length) {
+    const stops = e.focusPath.slice(0, 30);
+    blocks.push({ type: 'paragraph', content: [strong('Focus path (Tab order):')] });
+    blocks.push({
+      type: 'list',
+      ordered: true,
+      items: stops.map((s) => [
+        code(clip(s.selector, 120)),
+        ...(s.role || s.name
+          ? [text(` ${s.role ?? ''}${s.name ? ` "${clip(s.name, 60)}"` : ''}`.replace(/^ +/, ' '))]
+          : []),
+        ...(s.backward ? [text(' ← moves backward against the visual order')] : []),
+      ]),
+    });
+    if (e.focusPath.length > stops.length)
+      blocks.push({
+        type: 'paragraph',
+        content: [text(`…and ${e.focusPath.length - stops.length} more stops (see the report).`)],
+      });
+  }
+  if (e.announcement)
+    blocks.push(
+      { type: 'paragraph', content: [strong('Announcement:')] },
+      { type: 'code', lang: '', text: clip(e.announcement, 1000) },
+    );
+  if (e.html)
+    blocks.push(
+      { type: 'paragraph', content: [strong('HTML:')] },
+      { type: 'code', lang: 'html', text: clip(e.html, 1500) },
+    );
+  if (e.axTree)
+    blocks.push(
+      { type: 'paragraph', content: [strong('Accessibility tree:')] },
+      { type: 'code', lang: '', text: clip(e.axTree, 1500) },
+    );
+  if (e.data && Object.keys(e.data).length)
+    blocks.push(
+      { type: 'paragraph', content: [strong('Measurements:')] },
+      { type: 'code', lang: 'json', text: clip(JSON.stringify(e.data, null, 2), 1200) },
+    );
+  return blocks;
+}
+
+function fixBlocks(f: Finding, g: FixGuidance): Block[] {
+  const blocks: Block[] = [{ type: 'heading', text: 'How to fix' }];
+  // The finding's own fix may quote page text: plain text only.
+  if (f.fix) blocks.push({ type: 'paragraph', content: codeSpansOnly(f.fix) });
+  // howToFix comes from Clear A11Y's own rule docs (trusted Markdown), not from the page. When the
+  // rule has no doc, fixGuidance falls back to the finding's fix, which is already shown.
+  if (g.ruleKnown && g.howToFix !== f.fix) blocks.push(...markdownToBlocks(clip(g.howToFix, 3000)));
+  const pattern = g.correctPattern.find((p) => p.kind === 'ok');
+  const links: Inline[][] = [
+    ...(g.docUrl ? [[link(`Rule page: ${g.ruleId}`, g.docUrl)]] : []),
+    ...(pattern ? [[link(`Correct pattern: ${pattern.path}`, pattern.url)]] : []),
+    ...g.wcag.map((c) => [link(`W3C Understanding ${c.sc} ${c.title}`, c.understanding)]),
+  ];
+  if (links.length) blocks.push({ type: 'list', ordered: false, items: links });
+  return blocks;
+}
+
+function verifyBlocks(g: FixGuidance, reportPath: string | undefined, repo: boolean): Block[] {
+  const report = reportPath ?? 'report.json';
+  const retest = `clear-a11y retest ${shellQuote(report)}${repo ? ' --repo .' : ''}`;
+  return [
+    { type: 'heading', text: 'Verify the fix' },
+    {
+      type: 'paragraph',
+      content: [
+        text('Retest every finding of the report, including this one. Only '),
+        code('resolved'),
+        text(' and '),
+        code('resolved-differently'),
+        text(repo ? ' count as fixed. Run it from the root of the repo:' : ' count as fixed:'),
+      ],
+    },
+    { type: 'code', lang: 'sh', text: retest },
+    { type: 'paragraph', content: [text('Or re-scan only this rule:')] },
+    { type: 'code', lang: 'sh', text: g.verify.cli },
+  ];
+}
+
+function footer(key: string, findings: readonly Finding[], toolVersion: string | undefined): Block {
+  return {
+    type: 'paragraph',
+    content: [
+      text(`Filed by Clear A11Y${toolVersion ? ` ${toolVersion}` : ''}. Tracking key `),
+      code(key),
+      ...(findings.length === 1 ? [] : [text(` (${findings.length} findings)`)]),
+      text('. Automated checks find barriers; they do not show that a page meets WCAG.'),
+    ],
+  };
+}
+
+/** The body of a one-finding ticket. */
+export function findingDoc(
+  f: Finding,
+  g: FixGuidance,
+  key: string,
+  options: {
+    reportPath?: string;
+    attachScreenshots: boolean;
+    toolVersion?: string;
+    repo?: boolean;
+  },
+): TicketDoc {
+  return {
+    blocks: [
+      { type: 'paragraph', content: [text(f.message)] },
+      {
+        type: 'fields',
+        rows: [
+          { label: 'Rule', value: [code(f.ruleId), text(` ${g.ruleTitle}`)] },
+          { label: 'WCAG', value: wcagInline(f, g) },
+          {
+            label: 'Tier',
+            value: [text(`${f.tier} (confidence ${Math.round(f.confidence * 100)}%)`)],
+          },
+          { label: 'Engine', value: [text(f.engine)] },
+          ...findingRows(f, true),
+        ],
+      },
+      ...(f.question
+        ? [
+            {
+              type: 'paragraph' as const,
+              content: [strong('Question for a person:'), text(` ${f.question}`)],
+            },
+          ]
+        : []),
+      { type: 'heading', text: 'Evidence' },
+      ...(evidenceBlocks(f, options.attachScreenshots).length
+        ? evidenceBlocks(f, options.attachScreenshots)
+        : [{ type: 'paragraph' as const, content: [text('See the report for this finding.')] }]),
+      ...fixBlocks(f, g),
+      ...verifyBlocks(g, options.reportPath, options.repo === true),
+      footer(key, [f], options.toolVersion),
+    ],
+  };
+}
+
+/** The body of a rule-per-page ticket: shared rule and page facts, then one section per element. */
+export function groupDoc(
+  findings: readonly Finding[],
+  g: FixGuidance,
+  key: string,
+  options: {
+    reportPath?: string;
+    attachScreenshots: boolean;
+    toolVersion?: string;
+    repo?: boolean;
+  },
+): TicketDoc {
+  const first = findings[0] as Finding;
+  const shown = findings.slice(0, MAX_FINDINGS_PER_TICKET);
+  const tier = highestTier(findings);
+  return {
+    blocks: [
+      {
+        type: 'paragraph',
+        content: [
+          text(`${findings.length} element(s) on this page have the same issue: ${g.ruleTitle}.`),
+        ],
+      },
+      {
+        type: 'fields',
+        rows: [
+          { label: 'Rule', value: [code(first.ruleId), text(` ${g.ruleTitle}`)] },
+          { label: 'WCAG', value: wcagInline(first, g) },
+          { label: 'Highest tier', value: [text(tier)] },
+          { label: 'Engine', value: [text(first.engine)] },
+          { label: 'Page', value: pageInline(first) },
+          { label: 'State', value: [text(first.page.state)] },
+          { label: 'Viewport', value: [text(first.page.viewport)] },
+        ],
+      },
+      ...shown.flatMap((f, i): Block[] => [
+        { type: 'heading', text: `Element ${i + 1} of ${findings.length}` },
+        { type: 'paragraph', content: [text(f.message)] },
+        {
+          type: 'fields',
+          rows: [
+            {
+              label: 'Tier',
+              value: [text(`${f.tier} (confidence ${Math.round(f.confidence * 100)}%)`)],
+            },
+            ...findingRows(f, false),
+            { label: 'Finding id', value: [code(f.id)] },
+          ],
+        },
+        ...evidenceBlocks(f, options.attachScreenshots),
+      ]),
+      ...(findings.length > shown.length
+        ? [
+            {
+              type: 'paragraph' as const,
+              content: [
+                text(`…and ${findings.length - shown.length} more element(s); see the report.`),
+              ],
+            },
+          ]
+        : []),
+      ...fixBlocks(first, g),
+      ...verifyBlocks(g, options.reportPath, options.repo === true),
+      footer(key, findings, options.toolVersion),
+    ],
+  };
+}
+
+/** Findings of the input that get a ticket: the chosen tiers. Sorted by tier, page and rule. */
+export function selectFindings(findings: readonly Finding[], tiers: readonly Tier[]): Finding[] {
+  return findings
+    .filter((f) => tiers.includes(f.tier))
+    .sort(
+      (a, b) =>
+        TIER_RANK[a.tier] - TIER_RANK[b.tier] ||
+        a.page.url.localeCompare(b.page.url) ||
+        a.ruleId.localeCompare(b.ruleId) ||
+        a.target.selector.localeCompare(b.target.selector) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+/** Builds the tickets Clear A11Y wants for an input: filter, group, route, title and body. */
+export function buildTickets(input: TicketInput, options: BuildOptions): PlannedTicket[] {
+  const group = options.group ?? options.config.group;
+  const tiers = options.tiers ?? options.config.tiers;
+  const groups = new Map<string, Finding[]>();
+  for (const f of selectFindings(input.findings, tiers)) {
+    const key = ticketKey(f, group);
+    const list = groups.get(key);
+    if (list) list.push(f);
+    else groups.set(key, [f]);
+  }
+  // Tickets are shared: never put this machine's repo path in them. Commands run from the repo root.
+  const context = { scanKind: input.scanKind, ...(input.repoRoot ? { repoRoot: '.' } : {}) };
+  const docOptions = {
+    ...(options.reportPath ? { reportPath: options.reportPath } : {}),
+    attachScreenshots: options.attachScreenshots,
+    ...(input.toolVersion ? { toolVersion: input.toolVersion } : {}),
+    repo: input.scanKind === 'repo',
+  };
+  return [...groups].map(([key, findings]) => {
+    const first = findings[0] as Finding;
+    const g = fixGuidance(first, context);
+    const route = routeFor(first, options.config);
+    return {
+      key,
+      title: ticketTitle(findings, g),
+      tier: highestTier(findings),
+      ruleId: first.ruleId,
+      findings,
+      ...route,
+      doc:
+        findings.length === 1 && group === 'finding'
+          ? findingDoc(first, g, key, docOptions)
+          : groupDoc(findings, g, key, docOptions),
+      attachments: findings
+        .slice(0, MAX_FINDINGS_PER_TICKET)
+        .filter((f) => f.evidence.screenshot)
+        .map((f) => ({ source: f.evidence.screenshot as string, findingId: f.id })),
+    };
+  });
+}

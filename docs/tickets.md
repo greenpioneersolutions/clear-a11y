@@ -1,0 +1,202 @@
+# Ticket export: send findings to Jira, Azure DevOps or GitHub Issues
+
+Most teams plan work in a ticket tracker. `clear-a11y issues` files Clear A11Y findings there, with the evidence a developer needs to fix them and the command that proves the fix. Running it again never files the same finding twice, and after a retest it can close the tickets that were fixed.
+
+It supports **GitHub Issues**, **Jira Cloud**, **Azure DevOps Boards** and a **CSV file** for anything else.
+
+## Quick start
+
+```sh
+# 1. Scan (keep report.json: it is the input)
+clear-a11y scan https://staging.example.com/checkout --out audit-1
+
+# 2. See what would be filed. Nothing is created: this is a dry run.
+clear-a11y issues audit-1/report.json --tracker github --project acme/shop
+
+# 3. File them
+GITHUB_TOKEN=... clear-a11y issues audit-1/report.json --tracker github --project acme/shop --create
+```
+
+The dry run prints the plan:
+
+```text
+Ticket export to GitHub Issues (acme/shop), dry run: nothing was created or changed.
+Input: report.json (report, 4 finding(s); 4 at the chosen tiers).
+Existing Clear A11Y tickets found: 1.
+
+Would create 3:
+  + [violation] Focus indicator not visible: "Contact" on /keyboard/focus-not-visible.html
+      labels: clear-a11y, accessibility, keyboard · assignee: web-team-lead · project: acme/shop
+  + [violation] Focus indicator not visible: "Pricing" on /keyboard/focus-not-visible.html
+      labels: clear-a11y, accessibility, keyboard · assignee: web-team-lead · project: acme/shop
+  + [likely] Clickable element not reachable by keyboard: "♡ Save to wishlist" on /keyboard/click-not-focusable.html
+      labels: clear-a11y, accessibility, keyboard · assignee: web-team-lead · project: acme/shop
+
+Would skip 1:
+  = [violation] Focus indicator not visible: "Home" on /keyboard/focus-not-visible.html (already tracked as #12)
+
+Run again with --create to do this.
+```
+
+Add `--show-body` to see each ticket body exactly as the tracker will receive it (Markdown for GitHub, Atlassian Document Format for Jira, HTML for Azure DevOps).
+
+A dry run works without credentials. It then says it could not check existing tickets, so it may list tickets that already exist. With credentials it only reads.
+
+## What goes in a ticket
+
+Each ticket has:
+
+- the finding's message, rule, WCAG success criteria (linked to the W3C Understanding documents), tier and confidence, and the engine that found it,
+- the page, state and viewport, the element's selector, role and accessible name,
+- the **source file and line** (and component) for repo findings,
+- the **evidence**: the screenshot (attached in Jira and Azure DevOps; named in GitHub, whose API can't upload files), the keyboard focus path as a numbered list, the announcement, the HTML snippet, the accessibility-tree snippet and the measurements,
+- **how to fix it**: the finding's own fix, the rule's guidance with a code example, and links to the rule page and its correct-pattern fixture (the same guidance as `clear-a11y explain` and the MCP `fix_guidance` tool),
+- **how to verify**: the `clear-a11y retest <report.json>` command (with `--repo .` for repo reports), and a re-scan of just that rule.
+
+The title names the rule, the element and the page, for example `Focus indicator not visible: "Contact" on /checkout`.
+
+Tickets never contain this machine's folders: the report path is written relative to where you ran the command, and repo commands use `.` (run them from the repo root).
+
+## Which findings get a ticket
+
+- **Tiers**: `violation` and `likely` by default. `needs-review` findings are questions for a person; add them with `--tier violation,likely,needs-review` if your team answers them in the tracker.
+- **Grouping**: one ticket per finding (`--group finding`, the default), or one per rule per page, state and viewport (`--group rule-page`). A grouped ticket lists up to 25 elements.
+- **Limit**: at most 50 new tickets per run (`--max`, `tickets.maxTickets`), so a wrong filter can't flood a tracker. The rest are listed as skipped.
+
+### Only new findings
+
+Give it a diff or a retest result instead of a report, and it files only what is new:
+
+```sh
+clear-a11y diff last-week/report.json today/report.json --json > diff.json
+clear-a11y issues diff.json --tracker jira --create
+
+# or, after a retest
+clear-a11y retest audit-1/report.json --out audit-2
+clear-a11y issues audit-2/report.json --new-only --tracker jira --create
+```
+
+A diff files its `new` findings. A retest result files every current finding, or only the ones new since the previous report with `--new-only`. Existing tickets are skipped either way.
+
+## No duplicates
+
+Every ticket carries a **tracking key**: the finding id (a stable hash of the rule, selector, page, state and viewport), or for grouped tickets a hash of the rule, page, state and viewport.
+
+| Tracker      | Where the key is                                                 | How existing tickets are found                       |
+| ------------ | ---------------------------------------------------------------- | ---------------------------------------------------- |
+| GitHub       | a hidden `<!-- clear-a11y:key=… -->` line at the end of the body | issues with the `clear-a11y` label (open and closed) |
+| Jira         | a `clear-a11y-id-<key>` label                                    | JQL: `project = … AND labels = "clear-a11y"`         |
+| Azure DevOps | a `clear-a11y-id-<key>` tag                                      | WIQL: `[System.Tags] CONTAINS 'clear-a11y'`          |
+| CSV          | the `key` column                                                 | the rows of the existing file                        |
+
+For each ticket Clear A11Y wants:
+
+- **No ticket with its key**: create it.
+- **An open ticket**: skip it, or rewrite its title and description with `--update` (`tickets.existing: "update"`). Comments, assignees and status are never touched.
+- **A closed ticket**: skip it. A person closed it; if the barrier is back, reopen it by hand. (Clear A11Y never reopens tickets.)
+
+Keep the `clear-a11y` label on tickets, and don't edit the hidden marker or the `clear-a11y-id-` label: they are how the ticket is found again.
+
+## Close resolved tickets
+
+```sh
+clear-a11y retest audit-1/report.json --out audit-2
+clear-a11y issues audit-2/report.json --close-resolved --tracker azure-devops --create
+```
+
+With `--close-resolved`, tickets whose findings the input marks fixed get a comment and are closed:
+
+- from a **retest result**: findings with the status `resolved` or `resolved-differently`. `element-removed` and `not-verifiable` never close a ticket: they need a person.
+- from a **diff**: findings in `fixed`, which means the newer scan checked the same page, state and viewport and the issue is gone. `unverified` findings never close a ticket.
+
+A grouped ticket closes only when none of its findings remains. Closing means: GitHub `state: closed` (reason "completed"), the first Jira transition into the **Done** status category (`tickets.jira.doneCategory`), or the Azure DevOps state in `tickets.azureDevOps.closedState` (`Closed`; use `Done` for the Basic and Scrum processes).
+
+## Set up a tracker
+
+Settings go in the `tickets` section of the config file (`-c clear-a11y.json`). Credentials never do: the config names the **environment variables** that hold them, and Clear A11Y removes them from every error message.
+
+```json
+{
+  "tickets": {
+    "tracker": "jira",
+    "labels": ["accessibility"],
+    "routes": [
+      { "rules": ["keyboard/"], "labels": ["keyboard"], "assignee": "5b10ac8d82e05b22cc7d4ef5" },
+      { "files": ["src/checkout/"], "project": "CHK" }
+    ],
+    "jira": { "baseUrl": "https://acme.atlassian.net", "project": "A11Y" }
+  }
+}
+```
+
+### GitHub Issues
+
+| Setting           | Default                  |
+| ----------------- | ------------------------ |
+| `github.repo`     | none: `owner/repo`       |
+| `github.tokenEnv` | `GITHUB_TOKEN`           |
+| `github.apiUrl`   | `https://api.github.com` |
+
+The token needs **Issues: read and write** on the repository (a fine-grained token, or `GITHUB_TOKEN` in a workflow with `permissions: issues: write`). Labels that don't exist yet are created by GitHub. GitHub silently drops labels when the token can't triage the repository; Clear A11Y then warns that the issue lacks the `clear-a11y` label, because without it the next run can't find the issue. Assignees are GitHub logins. For GitHub Enterprise Server, set `apiUrl` to `https://<host>/api/v3`.
+
+### Jira Cloud
+
+| Setting             | Default                              |
+| ------------------- | ------------------------------------ |
+| `jira.baseUrl`      | none: `https://<site>.atlassian.net` |
+| `jira.project`      | none: a project key                  |
+| `jira.issueType`    | `Bug`                                |
+| `jira.emailEnv`     | `JIRA_EMAIL`                         |
+| `jira.tokenEnv`     | `JIRA_API_TOKEN`                     |
+| `jira.doneCategory` | `done`                               |
+
+Create an [API token](https://id.atlassian.com/manage-profile/security/api-tokens) for the account. It needs permission to browse, create and transition issues and to add attachments and comments in the project. Assignees are Jira **account ids**, not names or emails. Uses REST API v3 (`/rest/api/3/search/jql`, `/issue`, `/issue/{key}/attachments`).
+
+### Azure DevOps Boards
+
+| Setting                    | Default                             |
+| -------------------------- | ----------------------------------- |
+| `azureDevOps.orgUrl`       | none: `https://dev.azure.com/<org>` |
+| `azureDevOps.project`      | none                                |
+| `azureDevOps.workItemType` | `Bug`                               |
+| `azureDevOps.tokenEnv`     | `AZURE_DEVOPS_TOKEN`                |
+| `azureDevOps.areaPath`     | none                                |
+| `azureDevOps.closedState`  | `Closed`                            |
+
+Create a personal access token with **Work Items: Read & write**. The body goes into **Repro Steps** for Bugs and **Description** for other types. Assignees are user emails or display names. Uses REST API 7.1.
+
+### CSV
+
+```sh
+clear-a11y issues audit-1/report.json --tracker csv --create
+```
+
+Writes `clear-a11y-tickets.csv` (`tickets.csv.file`) with one row per ticket: key, status, title, tier, rule, WCAG, page, state, viewport, element, source, finding ids, labels, assignee, project, message, the full description as text, and the resolution. Running again updates rows by key instead of adding them, and `--close-resolved` sets `status` to `resolved`. Cells that start with `=`, `+`, `-` or `@` get a leading `'`, so page text can't run as a spreadsheet formula.
+
+## Routing: project, labels and assignee
+
+`routes` send findings to a project, an assignee or extra labels. A route matches by rule id or prefix (`rules`), page URL prefix (`urls`) and source path prefix (`files`); an empty list matches everything. Labels from every matching route are added; the first matching route that sets `assignee`, `project` or `areaPath` wins. `--project` overrides the default project for one run.
+
+## In CI
+
+A nightly job that files new findings and closes fixed ones:
+
+```yaml
+- run: npx clear-a11y retest previous/report.json --out current --format json,html
+- run: npx clear-a11y issues current/report.json -c clear-a11y.json --new-only --close-resolved --create
+  env:
+    JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+    JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+```
+
+`issues` exits with code 1 when any create, update or close failed; the others still run, and the output lists each error.
+
+## Safety
+
+- **Dry run first.** Nothing is written without `--create`.
+- **Credentials only from the environment**, from the variables the config names. They are never stored in the config, printed, or included in error messages.
+- **Page and repo text is untrusted.** Every renderer escapes it for its format: in GitHub Markdown it can't mention people (`@name`), link issues (`#12`), add links or raw HTML; Azure DevOps HTML is fully escaped; Jira bodies are plain text nodes; CSV cells are guarded against formulas.
+- **Screenshots are checked before upload.** A screenshot path must be relative, stay inside the report folder (symlinks included), name a PNG, JPEG, WebP or GIF file, and be at most 5 MB, so a crafted report can't make Clear A11Y upload another file from your machine.
+- **Only the tracker you configured is contacted**, over https.
+
+See [ADR 0022](adr/0022-ticket-export.md) for the design and the alternatives we considered. The full option list is in the [CLI reference](https://greenpioneersolutions.github.io/clear-a11y/reference/cli/) and the [configuration reference](https://greenpioneersolutions.github.io/clear-a11y/reference/configuration/).
