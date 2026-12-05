@@ -199,6 +199,13 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 - [x] Desktop "Review live" button: headed review window from the Review questions view, sessions per scan under `review/<scan id>/`, verdicts stored as calibration rows (new `verdict` column, migrated in place)
 - [ ] Measure time per item with real testers (the scripted demo only proves the flow)
 
+## Tickets and fixes (2026-12)
+
+From finding to tracked to fixed. One pull request per task, each merged on a green `main`.
+
+- [x] 1. Ticket export (ADR 0022): `@clear-a11y/tickets` and `clear-a11y issues <report|retest|diff>` file findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file. Dry run by default (`--create` writes); credentials only from environment variables named in the `tickets` config; tracking keys (GitHub hidden marker + `clear-a11y` label, Jira label, Azure DevOps tag, CSV key) so nothing is filed twice; `--close-resolved` comments on and closes tickets a retest or diff marks fixed; tier filter, grouping per finding or per rule and page, routes for project, labels and assignee; screenshots attached in Jira and Azure DevOps after a path check. Tests: body building, escaping, dedup and mocked HTTP for all three trackers (no network). No detection change: benchmark unchanged.
+- [ ] 2. Fix pull requests verified by retest.
+
 ## Notes
 
 - S01 baseline by layer: static 100% (4/4), visual 50% (2/4), ai 0/2, at 0/4, keyboard 0/6, states 0/1, widgets 0/1. Report: bench-results/s01-axe-baseline.md.

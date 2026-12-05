@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TIERS, TierSchema } from './finding.js';
 
 /**
- * Ticket export (ADR 0020): `clear-a11y issues` files findings in GitHub Issues, Jira Cloud,
+ * Ticket export (ADR 0022): `clear-a11y issues` files findings in GitHub Issues, Jira Cloud,
  * Azure DevOps or a CSV file. This is the `tickets` section of the config file. Credentials are
  * never part of it: the config names the environment variables that hold them.
  */

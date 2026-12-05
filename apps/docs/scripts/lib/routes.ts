@@ -104,6 +104,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Confirm or reject findings on the live page with one keystroke, log missed issues and export an audit report.',
   },
   {
+    source: 'docs/tickets.md',
+    slug: 'guides/tickets',
+    title: 'Ticket export',
+    description:
+      'File findings in Jira, Azure DevOps, GitHub Issues or a CSV file with evidence and fix guidance, without duplicates, and close the ones a retest proves fixed.',
+  },
+  {
     source: 'docs/personas.md',
     slug: 'guides/personas',
     description: 'Keyboard-only and screen-reader persona agents that try to complete your tasks.',
@@ -200,6 +207,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0021-playwright-fixture',
     description:
       'ADR 0021: scanning inside Playwright tests; read-only engines in place, interactive ones on a new tab.',
+  },
+  {
+    source: 'docs/adr/0022-ticket-export.md',
+    slug: 'architecture/adr/0022-ticket-export',
+    description: 'ADR 0022: ticket export to Jira, Azure DevOps and GitHub Issues.',
   },
   {
     source: 'CONTRIBUTING.md',
