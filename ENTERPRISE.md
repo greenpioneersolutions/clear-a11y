@@ -182,6 +182,8 @@ Use it to close tickets ("resolved" items), to send back incomplete fixes with t
 
 `clear-a11y issues` does the ticket part for you: it files findings in Jira Cloud, Azure DevOps or GitHub Issues (or a CSV file) with the evidence and the retest command, skips findings that already have a ticket, and with `--close-resolved` comments on and closes the tickets a retest marks `resolved` or `resolved-differently`. Pass `--new-only` with a retest result (or a `clear-a11y diff --json` file) to file only what is new. See [docs/tickets.md](docs/tickets.md).
 
+For repo findings, `clear-a11y fix` can draft the fixes with your own model and open them as draft pull requests labeled `ai-suggested`, keeping only the patches a retest proves. It is off until a team sets `fix.enabled`, because it sends source snippets to the configured provider. See [docs/fixes.md](docs/fixes.md).
+
 ### Scheduled scans
 
 Run a nightly job, or the self-hosted server, against staging and production with a crawl. Store each `report.json` and chart `summary.byTier` and `summary.bySc` over time. A spike usually means a shared component, a content change or a third-party script, none of which a PR gate would catch.

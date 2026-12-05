@@ -135,6 +135,10 @@ const run = await runPersona(page, { task, planner: createKeyboardPlanner(task.s
 run.outcome; // { status: 'success' } or { status: 'blocked', block: { cause, selector, reason } }
 ```
 
+## Fix drafting
+
+`draftFix(provider, input)` asks the model for a small patch for one source location in a repo (used by `@clear-a11y/fix` and `clear-a11y fix`, off until `fix.enabled`). It sends the findings at that line, the rule's fix guidance, the correct-pattern code from Clear A11Y's sample repos and the source around the line (`fix.contextLines`, default 20 lines each side), with the versioned prompts `prompts/fix-system.v1.md` and `prompts/fix-patch.v1.md`. The answer is schema-checked: up to 8 find-and-replace edits, an explanation and a confidence, or a decision to skip. If the source or a finding's text reads like instructions to an AI, nothing is sent and the location is skipped. The model's patch is never trusted: `@clear-a11y/fix` runs a patch guard and a retest before keeping it. See the [fix pull requests guide](https://greenpioneersolutions.github.io/clear-a11y/guides/fixes/).
+
 ## Prompt-injection hardening
 
 Page content is untrusted data:
@@ -144,7 +148,7 @@ Page content is untrusted data:
 3. Only a schema-validated verdict (`verdict`, `confidence`, `reason`, and `suggestion` when `recommend` is on) is read from the model; anything else (a "tier", a "violation" flag) is dropped.
 4. A deterministic guard flags candidate text that looks like instructions to an AI. Such candidates are always at least `needs-review` and can never yield a pass.
 
-`fixtures/site/ai/prompt-injection.html` and `test/prompt-injection.integration.test.ts` prove it with a deliberately naive model.
+`fixtures/site/ai/prompt-injection.html` and `test/prompt-injection.integration.test.ts` prove it with a deliberately naive model. For fix drafting, `fixtures/repos/fix-sample` (`Promo.tsx`, `Hero.tsx`) and the `@clear-a11y/fix` tests prove that instruction-like source is never sent and that a patch adding a remote script is dropped.
 
 ## Options
 

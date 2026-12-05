@@ -123,6 +123,16 @@ clear-a11y issues .clear-a11y/report.json --tracker jira --create   # files them
 
 `clear-a11y issues` sends findings to Jira Cloud, Azure DevOps, GitHub Issues or a CSV file, with the message, WCAG criterion, tier, element, page, state and viewport, the evidence (screenshots attached where the tracker allows, the focus path as text), fix guidance with code, the source file and line for repo findings, and the retest command. A tracking key on each ticket means nothing is filed twice, and `--close-resolved` closes tickets a retest or diff proves fixed. Credentials come only from environment variables you name. See [docs/tickets.md](docs/tickets.md).
 
+### 8. Draft fixes
+
+```sh
+clear-a11y fix .clear-a11y/report.json --context   # no model: one fix context bundle per location for your agent
+clear-a11y fix .clear-a11y/report.json -c clear-a11y.json        # with fix.enabled and your model: verified .patch files
+clear-a11y fix .clear-a11y/report.json -c clear-a11y.json --pr   # ...or draft pull requests labeled ai-suggested
+```
+
+For repo findings with a file and line, your own model drafts a patch, and Clear A11Y keeps it only if a retest in a scratch copy of the repo says every finding there is resolved and nothing new appears. A patch guard drops anything an accessibility fix never needs (URLs, scripts, imports, raw HTML, silenced checks), and source that reads like instructions to an AI is never sent. Off until `fix.enabled` is set, at most 10 locations per run, never pushed to the default branch and never merged. Without a model, `--context` or the MCP tool `fix_context` gives your coding agent the same context. See [docs/fixes.md](docs/fixes.md).
+
 ### In your Playwright tests
 
 ```ts
