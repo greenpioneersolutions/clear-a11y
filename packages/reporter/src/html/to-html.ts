@@ -130,6 +130,17 @@ function countTable(
   return `<table><caption>${caption}</caption><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
+/** "Checked: sufficient" records from AI judges (ADR 0009): what was reviewed and passed. */
+function checkedLine(result: ScanResult): string {
+  const checked = result.checked ?? [];
+  if (!checked.length) return '';
+  const rules = [...new Set(checked.map((p) => p.ruleId))].sort();
+  return (
+    `<p>AI judges also reviewed ${plural(checked.length, 'element')} and judged ${checked.length === 1 ? 'it' : 'them'} sufficient ` +
+    `(${rules.map((r) => `<code>${escapeHtml(r)}</code>`).join(', ')}). They are listed under <code>checked</code> in the JSON report.</p>`
+  );
+}
+
 function summarySection(result: ScanResult): string {
   const { byTier, byEngine, bySc } = result.summary;
   const tiers = TIERS.map(
@@ -150,6 +161,7 @@ function summarySection(result: ScanResult): string {
     `(${byTier['violation'] ?? 0} violation, ${byTier['likely'] ?? 0} likely, ${byTier['needs-review'] ?? 0} needs review). ` +
     `Every finding has a tier that says how sure Clear A11Y is:</p>` +
     `<dl class="tiers">${tiers}</dl>` +
+    checkedLine(result) +
     `<div class="grid-2">` +
     `<div>${countTable('Findings by WCAG success criterion', ['Success criterion', 'Findings'], scRows)}</div>` +
     `<div>${countTable('Findings by engine', ['Engine', 'Findings'], engineRows)}</div>` +

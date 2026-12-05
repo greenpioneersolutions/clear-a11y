@@ -2,6 +2,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
+import { toHtml } from './html/to-html.js';
 import { parseFormats, parseScanResult, toJson, toText, writeReports } from './index.js';
 
 const findings = [
@@ -54,6 +55,29 @@ describe('reporter', () => {
     expect(text).toContain('VIOLATION (1)');
     expect(text).toContain('WCAG 1.1.1 Non-text Content');
     expect(text).toContain('[dialog]');
+  });
+
+  it('mentions AI "checked: sufficient" records only when there are some (ADR 0009)', () => {
+    expect(toText(result)).not.toContain('judged them sufficient');
+    expect(toHtml(result)).not.toContain('judged them sufficient');
+    const checked: ScanResult = {
+      ...result,
+      checked: ['#a', '#b'].map((selector) => ({
+        ruleId: 'ai/alt-text-set',
+        wcag: ['1.1.1'],
+        engine: 'ai-alt-text-set',
+        page: { url: 'http://x/a.html', state: 'default', viewport: 'desktop' },
+        selector,
+        evidence: { data: { checked: 'sufficient' } },
+      })),
+    };
+    expect(toText(checked)).toContain(
+      'AI judges also reviewed 2 element(s) and judged them sufficient',
+    );
+    expect(toHtml(checked)).toContain(
+      'AI judges also reviewed 2 elements and judged them sufficient (<code>ai/alt-text-set</code>)',
+    );
+    expect(parseScanResult(toJson(checked))).toEqual(checked);
   });
 
   it('writes report.json', async () => {

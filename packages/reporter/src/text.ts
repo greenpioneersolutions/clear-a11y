@@ -36,6 +36,10 @@ export function toText(result: ScanResult, options: { maxPerTier?: number } = {}
     `Scanned ${result.pages.length} page view(s): ${result.summary.total} finding(s) — ` +
       `${byTier['violation'] ?? 0} violation, ${byTier['likely'] ?? 0} likely, ${byTier['needs-review'] ?? 0} needs review.`,
   );
+  if (result.checked?.length)
+    lines.push(
+      `AI judges also reviewed ${result.checked.length} element(s) and judged them sufficient (see "checked" in report.json).`,
+    );
   const sorted = [...result.findings].sort(
     (a, b) => compareTiers(a.tier, b.tier) || a.ruleId.localeCompare(b.ruleId),
   );
