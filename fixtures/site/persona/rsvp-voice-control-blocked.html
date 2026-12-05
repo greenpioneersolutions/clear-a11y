@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invitation: the "Going" reply only works with a mouse or keyboard</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .replies { display: flex; gap: 8px; flex-wrap: wrap; }
+      .reply {
+        display: inline-block; padding: 6px 16px; border: 2px solid #1a4f8b; border-radius: 4px;
+        background: #ffffff; color: #1a4f8b; font: inherit; font-weight: 600; cursor: pointer;
+      }
+      .reply:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Team picnic, Saturday at noon</h1>
+      <p>Will you come?</p>
+      <div class="replies">
+        <!-- Seeded barrier: "Going" is a styled <div> with a delegated click handler and no role,
+             while "Not going" and "Maybe" are real buttons. A voice control user says
+             "click Going": voice software only acts on controls, and the only control whose name
+             contains "going" is "Not going", so it declines the invitation. "Show numbers"
+             numbers "Not going" and "Maybe", never "Going". -->
+        <div id="going" class="reply" tabindex="0" data-reply="yes">Going</div>
+        <button id="not-going" class="reply" type="button" data-reply="no">Not going</button>
+        <button id="maybe" class="reply" type="button" data-reply="maybe">Maybe</button>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const MESSAGES = {
+        yes: 'Thanks! See you there.',
+        no: 'Sorry you cannot make it.',
+        maybe: 'We will ask again on Friday.',
+      };
+      const reply = (target) => {
+        const el = target instanceof Element ? target.closest('[data-reply]') : null;
+        if (el) document.getElementById('status').textContent = MESSAGES[el.dataset.reply];
+      };
+      document.addEventListener('click', (e) => reply(e.target));
+      document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.matches('div[data-reply]')) {
+          e.preventDefault();
+          reply(document.activeElement);
+        }
+      });
+    </script>
+  </body>
+</html>

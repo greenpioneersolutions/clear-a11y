@@ -7,10 +7,18 @@
       "match": "persona/checkout-keyboard-*.html",
       "constraint": "keyboard-only",
       "steps": [
-        { "name": "I accept the terms", "action": "activate" },
-        { "role": "button", "name": "Pay now" }
+        {
+          "name": "I accept the terms",
+          "action": "activate"
+        },
+        {
+          "role": "button",
+          "name": "Pay now"
+        }
       ],
-      "success": { "text": "Payment complete" },
+      "success": {
+        "text": "Payment complete"
+      },
       "maxSteps": 20
     },
     {
@@ -18,8 +26,15 @@
       "goal": "Add the shoe to the basket",
       "match": "persona/basket-keyboard-*.html",
       "constraint": "keyboard-only",
-      "steps": [{ "role": "button", "namePattern": "add to (basket|cart)" }],
-      "success": { "text": "Added to basket" },
+      "steps": [
+        {
+          "role": "button",
+          "namePattern": "add to (basket|cart)"
+        }
+      ],
+      "success": {
+        "text": "Added to basket"
+      },
       "maxSteps": 20
     },
     {
@@ -28,10 +43,20 @@
       "match": "persona/signup-screen-reader-*.html",
       "constraint": "screen-reader",
       "steps": [
-        { "role": "textbox", "name": "Email", "action": "type", "text": "reader@example.test" },
-        { "role": "button", "name": "Sign up" }
+        {
+          "role": "textbox",
+          "name": "Email",
+          "action": "type",
+          "text": "reader@example.test"
+        },
+        {
+          "role": "button",
+          "name": "Sign up"
+        }
       ],
-      "success": { "text": "You are subscribed" },
+      "success": {
+        "text": "You are subscribed"
+      },
       "maxSteps": 20
     },
     {
@@ -39,8 +64,30 @@
       "goal": "Find the delivery information",
       "match": "persona/ok.html",
       "constraint": "screen-reader",
-      "steps": [{ "role": "link", "name": "Delivery and returns" }],
-      "success": { "urlIncludes": "#delivery" },
+      "steps": [
+        {
+          "role": "link",
+          "name": "Delivery and returns"
+        }
+      ],
+      "success": {
+        "urlIncludes": "#delivery"
+      },
+      "maxSteps": 10
+    },
+    {
+      "id": "picnic-rsvp",
+      "goal": "Accept the picnic invitation",
+      "match": "persona/rsvp-voice-control-*.html",
+      "constraint": "voice-control",
+      "steps": [
+        {
+          "namePattern": "^going$"
+        }
+      ],
+      "success": {
+        "text": "See you there"
+      },
       "maxSteps": 10
     }
   ]

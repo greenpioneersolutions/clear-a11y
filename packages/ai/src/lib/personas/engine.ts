@@ -5,6 +5,7 @@ import type { AiProvider } from '../providers/types.js';
 import { matchesUrl, parsePersonaOptions, type PersonaTask } from './config.js';
 import { createAiPlanner } from './planners/ai.js';
 import { createKeyboardPlanner, createScreenReaderPlanner } from './planners/deterministic.js';
+import { createVoicePlanner } from './planners/voice.js';
 import { runPersona } from './run-persona.js';
 import { personaRunToFinding } from './to-finding.js';
 import type { PersonaPlanner, PersonaRun } from './types.js';
@@ -53,7 +54,9 @@ export function createPersonaEngine(
         })
       : task.constraint === 'keyboard-only'
         ? createKeyboardPlanner(task.steps)
-        : createScreenReaderPlanner(task.steps);
+        : task.constraint === 'voice-control'
+          ? createVoicePlanner(task.steps)
+          : createScreenReaderPlanner(task.steps);
 
   return {
     name: PERSONA_ENGINE_NAME,

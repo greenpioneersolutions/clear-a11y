@@ -19,6 +19,8 @@ import {
   screenText,
 } from './page-scripts.js';
 import { PlannerOutputError } from './planners/ai.js';
+import { INTERACTIVE_ROLES } from './planners/deterministic.js';
+import { parseVoiceCommand, resolveSpoken } from './voice.js';
 import type {
   BlockCause,
   FocusedInfo,
@@ -30,7 +32,17 @@ import type {
   PersonaRun,
   SrNode,
   TraceStep,
+  VoiceChoice,
+  VoiceOutcome,
 } from './types.js';
+
+/** A control voice software can act on: visible, actionable, with the text shown next to it. */
+interface VoiceTarget {
+  ref: string;
+  role: string;
+  name: string;
+  label: string;
+}
 
 export interface RunPersonaOptions {
   task: PersonaTask;
@@ -57,6 +69,9 @@ interface Snapshot {
 class PersonaPage {
   private cdp?: CDPSession;
   private lastNodes: SrNode[] = [];
+  /** Voice: the numbered choices on screen, and what the software did with the last command. */
+  private overlay: VoiceTarget[] | undefined;
+  private voiceOutcome: VoiceOutcome | undefined;
 
   constructor(
     readonly page: Page,
@@ -128,6 +143,22 @@ class PersonaPage {
           changed,
         };
       }
+      if (this.constraint === 'voice-control') {
+        const outcome = this.voiceOutcome;
+        const numbers: VoiceChoice[] | undefined = this.overlay?.map((t, i) => ({
+          n: i + 1,
+          role: t.role,
+          label: t.label,
+        }));
+        return {
+          constraint: 'voice-control' as const,
+          url: this.page.url(),
+          screen: await this.page.evaluate(screenText, SCREEN_LINES),
+          ...(outcome ? { outcome, heard: heardText(outcome) } : {}),
+          ...(numbers ? { numbers } : {}),
+          changed,
+        };
+      }
       const nodes = await this.srNodes();
       const focusedRef = nodes.find((n) => n.focused)?.ref;
       return {
@@ -158,6 +189,78 @@ class PersonaPage {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * Voice: the controls voice software can act on, in document order: visible nodes of the
+   * accessibility tree with an operable role, with the text a sighted user sees on each.
+   */
+  async voiceTargets(): Promise<VoiceTarget[]> {
+    const nodes = (await this.srNodes()).filter((n) => INTERACTIVE_ROLES.has(n.role));
+    const out: VoiceTarget[] = [];
+    for (const n of nodes.slice(0, 300)) {
+      const seen = await this.callOnRef<{ visible: boolean; label: string }>(
+        n.ref,
+        `function () {
+          const h = window.__clearA11y;
+          const visible = h ? h.isVisible(this) : true;
+          const own = (this.innerText || this.value || '').replace(/\\s+/g, ' ').trim();
+          const label = own || (this.labels && this.labels[0] ? this.labels[0].innerText.replace(/\\s+/g, ' ').trim() : '');
+          return { visible, label: label.slice(0, 120) };
+        }`,
+      );
+      if (seen?.visible) out.push({ ref: n.ref, role: n.role, name: n.name, label: seen.label });
+    }
+    return out;
+  }
+
+  /**
+   * Voice: carries out a spoken command. Returns the control it activated, if any. Activation is
+   * what voice software does on "click": focus the control and send it a click.
+   */
+  async speak(text: string): Promise<VoiceTarget | undefined> {
+    const cmd = parseVoiceCommand(text);
+    const activate = async (t: VoiceTarget) => {
+      await this.callOnRef(
+        t.ref,
+        'function () { if (typeof this.focus === "function") this.focus(); this.click(); }',
+      );
+      this.overlay = undefined;
+      this.voiceOutcome = { kind: 'activated', role: t.role, name: t.name, label: t.label };
+      return t;
+    };
+    if (!cmd) {
+      this.voiceOutcome = { kind: 'not-understood' };
+      return undefined;
+    }
+    if (cmd.kind === 'show-numbers') {
+      this.overlay = await this.voiceTargets();
+      this.voiceOutcome = { kind: 'numbers', count: this.overlay.length };
+      return undefined;
+    }
+    if (cmd.kind === 'number') {
+      const t = this.overlay?.[cmd.n - 1];
+      if (!t) {
+        this.voiceOutcome = { kind: 'no-such-number', n: cmd.n };
+        return undefined;
+      }
+      return activate(t);
+    }
+    const matches = resolveSpoken(cmd.phrase, await this.voiceTargets());
+    if (matches.length === 1) return activate(matches[0]!);
+    if (matches.length > 1) {
+      this.overlay = matches;
+      this.voiceOutcome = { kind: 'choices', phrase: cmd.phrase, count: matches.length };
+      return undefined;
+    }
+    this.overlay = undefined;
+    this.voiceOutcome = { kind: 'no-match', phrase: cmd.phrase };
+    return undefined;
+  }
+
+  /** Voice: what the software did with the last command, in words. */
+  heard(): string | undefined {
+    return this.voiceOutcome ? heardText(this.voiceOutcome) : undefined;
   }
 
   async selectorOfRef(ref: string): Promise<string | undefined> {
@@ -201,6 +304,24 @@ class PersonaPage {
       .send('Runtime.releaseObjectGroup', { objectGroup: GROUP })
       .catch(() => undefined);
     await this.cdp.detach().catch(() => undefined);
+  }
+}
+
+/** What voice software tells its user after a command, in words (shown to planners and traces). */
+export function heardText(o: VoiceOutcome): string {
+  switch (o.kind) {
+    case 'activated':
+      return `clicked ${o.role} "${o.label || o.name}"`;
+    case 'choices':
+      return `${o.count} controls match "${o.phrase}": say a number`;
+    case 'no-match':
+      return `nothing called "${o.phrase}"`;
+    case 'numbers':
+      return `showing numbers 1 to ${o.count}`;
+    case 'no-such-number':
+      return `there is no number ${o.n}`;
+    case 'not-understood':
+      return 'command not understood';
   }
 }
 
@@ -355,6 +476,13 @@ export async function runPersona(page: Page, options: RunPersonaOptions): Promis
           await p.callOnRef(action.ref, 'function () { this.focus(); }');
         }
         await page.keyboard.type(action.text);
+      } else if (action.type === 'say') {
+        const t = await p.speak(action.text);
+        if (t) {
+          acted = { role: t.role, name: t.label || t.name };
+          const selector = await p.selectorOfRef(t.ref);
+          if (selector) acted = { ...acted, selector };
+        }
       } else {
         const node = p.node(action.ref);
         acted = node ? { role: node.role, name: node.name } : { role: '?', name: action.ref };
@@ -374,6 +502,10 @@ export async function runPersona(page: Page, options: RunPersonaOptions): Promis
       changed = changedBetween(before, after);
 
       let result = changed ? (before.url !== after.url ? 'url changed' : 'changed') : 'no change';
+      if (action.type === 'say') {
+        const heard = p.heard();
+        if (heard) result = `${heard}; ${result}`;
+      }
       let focused: TraceStep['focused'] = acted;
       if (task.constraint === 'keyboard-only') {
         const f = await p.focused();

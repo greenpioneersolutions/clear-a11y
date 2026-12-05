@@ -180,6 +180,31 @@ describe('deterministic screen-reader persona', () => {
   });
 });
 
+describe('deterministic voice-control persona', () => {
+  it('says "click Going" and RSVPs on the correct page with no finding', async () => {
+    const { findings, runs } = await runTasks('persona/rsvp-voice-control-ok.html');
+    expect(findings).toEqual([]);
+    expect(runs[0]!.outcome.status).toBe('success');
+    expect(runs[0]!.trace[0]!.action).toBe('say "click Going"');
+  });
+
+  it('is blocked when "Going" is a clickable div: no words or number reach it (not-exposed)', async () => {
+    const { findings, runs } = await runTasks('persona/rsvp-voice-control-blocked.html');
+    const f = expectFinding(findings, { ruleId: 'persona/task-blocked', selector: '#going' });
+    expect(f).toMatchObject({
+      tier: 'likely',
+      engine: 'persona-voice-control',
+      wcag: ['4.1.2', '2.5.3'],
+    });
+    expect(f.evidence.data).toMatchObject({ cause: 'not-exposed' });
+    const said = runs[0]!.trace.map((s) => s.action);
+    expect(said).toContain('say "show numbers"');
+    expect(runs[0]!.trace.map((s) => s.result).join(' | ')).toMatch(
+      /clicked button "Not going"|nothing called/,
+    );
+  });
+});
+
 describe('executor with a scripted planner', () => {
   it('performs keyboard actions and rejects actions the constraint forbids', async () => {
     const fx = await harness.open('persona/checkout-keyboard-ok.html');

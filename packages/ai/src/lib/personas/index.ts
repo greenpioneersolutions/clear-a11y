@@ -31,6 +31,9 @@ export {
   INTERACTIVE_ROLES,
 } from './planners/deterministic.js';
 export { createScriptedPlanner } from './planners/scripted.js';
+export { createVoicePlanner, phraseFor } from './planners/voice.js';
+export { parseVoiceCommand, resolveSpoken, type VoiceCommand } from './voice.js';
+export { heardText } from './run-persona.js';
 export {
   createAiPlanner,
   plannerInput,
