@@ -89,6 +89,17 @@ starlight-theme-select select {
   content: none;
 }
 
+/*
+ * visual/contrast-over-background (WCAG 1.4.3): the mobile "On this page" dropdown cast a drop
+ * shadow over the page below it. On long pages (the CLI reference) its bottom edge falls on a
+ * link, and the shadow darkened part of the link text to 3.9:1. No shadow; a solid border marks
+ * the dropdown's edge instead.
+ */
+mobile-starlight-toc .dropdown {
+  box-shadow: none;
+  border-color: var(--sl-color-gray-3);
+}
+
 /* Rule metadata on rule pages: a compact definition list. */
 .rule-meta {
   display: grid;
