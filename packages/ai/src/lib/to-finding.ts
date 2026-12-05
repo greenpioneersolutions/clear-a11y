@@ -1,5 +1,13 @@
 import type { PassInput } from '@clear-a11y/browser';
-import { createFinding, type Finding, type PageRef, type Tier } from '@clear-a11y/core';
+import {
+  createFinding,
+  RECOMMENDATION_KEY,
+  recommendationText,
+  type AiRecommendation,
+  type Finding,
+  type PageRef,
+  type Tier,
+} from '@clear-a11y/core';
 import { findInstructionLikeText } from './injection-guard.js';
 import { engineNameOf, ruleIdOf } from './judges/index.js';
 import type { Candidate, Judge } from './judges/types.js';
@@ -20,6 +28,37 @@ export interface ToFindingInput {
   provider: string;
   likelyThreshold: number;
   reportUncertain: boolean;
+  /**
+   * `ai.recommend` (ADR 0011): keep the model's suggestion, marked as AI-generated. Off (the
+   * default): suggestions are dropped and the finding carries the judge's general advice only.
+   * Never affects the tier.
+   */
+  recommend?: boolean;
+}
+
+/**
+ * The finding's `fix` and the evidence fields for a suggestion (pure). With `recommend` on and a
+ * suggestion, `fix` starts with the marked suggestion ("AI-generated suggestion: ...") so every
+ * output that shows `fix` says where it came from; `evidence.data` gets the suggestion and a
+ * structured `recommendation`. Otherwise `fix` is the judge's advice and nothing is added.
+ */
+export function suggestionParts(
+  judge: Pick<Judge, 'id' | 'fix'>,
+  suggestion: string | undefined,
+  context: { recommend?: boolean; provider: string; model?: string },
+): { fix: string; data: Record<string, unknown> } {
+  if (!context.recommend || suggestion === undefined) return { fix: judge.fix, data: {} };
+  const recommendation: AiRecommendation = {
+    text: suggestion,
+    aiGenerated: true,
+    provider: context.provider,
+    ...(context.model ? { model: context.model } : {}),
+    judge: judge.id,
+  };
+  return {
+    fix: `${recommendationText(recommendation)} ${judge.fix}`,
+    data: { suggestion, [RECOMMENDATION_KEY]: recommendation },
+  };
 }
 
 interface Draft {
@@ -81,6 +120,16 @@ export function verdictToFinding(input: ToFindingInput): Finding | undefined {
   if (!draft) return undefined;
   const { judge, candidate: c, outcome } = input;
   const verdict = outcome.kind === 'verdict' ? outcome.verdict : undefined;
+  // Suggestions only come with fail verdicts; an empty one means nothing for single judges.
+  const suggestion = suggestionParts(
+    judge,
+    verdict?.verdict === 'fail' && verdict.suggestion ? verdict.suggestion : undefined,
+    {
+      ...(input.recommend !== undefined ? { recommend: input.recommend } : {}),
+      provider: input.provider,
+      ...(outcome.kind !== 'error' ? { model: outcome.model } : {}),
+    },
+  );
   return createFinding({
     ruleId: ruleIdOf(judge),
     wcag: judge.wcag,
@@ -94,7 +143,7 @@ export function verdictToFinding(input: ToFindingInput): Finding | undefined {
       ...(c.name ? { name: c.name.slice(0, 200) } : {}),
     },
     message: draft.message,
-    fix: verdict?.suggestion ? `${verdict.suggestion} (${judge.fix})` : judge.fix,
+    fix: suggestion.fix,
     evidence: {
       ...(c.html ? { html: c.html } : {}),
       ...(c.focusPath ? { focusPath: c.focusPath } : {}),
@@ -108,7 +157,7 @@ export function verdictToFinding(input: ToFindingInput): Finding | undefined {
               verdict: verdict.verdict,
               verdictConfidence: verdict.confidence,
               reason: verdict.reason,
-              ...(verdict.suggestion ? { suggestion: verdict.suggestion } : {}),
+              ...suggestion.data,
             }
           : {}),
         ...(outcome.kind === 'invalid' ? { invalidOutput: outcome.error } : {}),
@@ -124,13 +173,6 @@ export interface SetToFindingsResult {
   findings: Finding[];
   /** Members the model judged sufficient ("checked: sufficient"), for `ctx.recordPass`. */
   passes: PassInput[];
-}
-
-/** A set member's fix: the model's suggestion first; an empty suggestion means alt="". */
-function memberFix(judge: Judge, item: { suggestion?: string } | undefined): string {
-  if (item?.suggestion === undefined) return judge.fix;
-  if (item.suggestion === '') return `Make it decorative: alt="". (${judge.fix})`;
-  return `${item.suggestion} (${judge.fix})`;
 }
 
 const injectionNoteFor = (injection: string | undefined) =>
@@ -185,13 +227,23 @@ export function setVerdictToFindings(input: ToFindingInput): SetToFindingsResult
     const evidenceBase = {
       ...(m.html ? { html: m.html } : {}),
     };
+    // Set suggestions are written to work together; "" means "make it decorative".
+    const suggestion = suggestionParts(
+      judge,
+      item?.verdict === 'fail' ? item.suggestion : undefined,
+      {
+        ...(input.recommend !== undefined ? { recommend: input.recommend } : {}),
+        provider: input.provider,
+        model: outcome.model,
+      },
+    );
     const itemData = item
       ? {
           verdict: item.verdict,
           verdictConfidence: item.confidence,
           reason: item.reason,
           ...(item.issue ? { issue: item.issue } : {}),
-          ...(item.suggestion ? { suggestion: item.suggestion } : {}),
+          ...suggestion.data,
         }
       : {};
     const make = (want: 'likely' | 'needs-review', confidence: number, message: string) => {
@@ -205,7 +257,7 @@ export function setVerdictToFindings(input: ToFindingInput): SetToFindingsResult
         page: input.page,
         target,
         message,
-        fix: memberFix(judge, item),
+        fix: suggestion.fix,
         evidence: {
           ...evidenceBase,
           data: {

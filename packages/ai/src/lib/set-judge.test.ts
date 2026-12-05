@@ -1,4 +1,4 @@
-import { applyTierPolicy } from '@clear-a11y/core';
+import { applyTierPolicy, recommendationOf } from '@clear-a11y/core';
 import {
   altTextSetJudge,
   buildSetInput,
@@ -187,15 +187,15 @@ describe('set verdict to findings', () => {
     });
     expect(front!.message).toContain('repeats what another image on the page already says');
     expect(front!.message).toContain('Same as image 2.');
-    expect(front!.fix).toMatch(/^Front view \(/);
+    expect(front!.fix).toBe(altTextSetJudge.fix);
     expect(front!.evidence.data).toMatchObject({
       judge: 'alt-text-set',
       item: 1,
       setSize: 3,
       verdict: 'fail',
       issue: 'repeats-other',
-      suggestion: 'Front view',
     });
+    expect(recommendationOf(front!)).toBeUndefined();
     expect(back!.question).toMatch(/image 2/);
     expect(applyTierPolicy(findings)).toEqual(findings);
     expect(findings.every((f) => f.tier !== 'violation')).toBe(true);
@@ -211,6 +211,41 @@ describe('set verdict to findings', () => {
     ]);
   });
 
+  it('with ai.recommend, gives every failing image its own suggestion and keeps the tiers', () => {
+    const items: SetVerdictItem[] = [
+      {
+        item: 1,
+        verdict: 'fail',
+        confidence: 0.9,
+        issue: 'repeats-other',
+        reason: 'Same as image 2.',
+        suggestion: 'Front view',
+      },
+      {
+        item: 2,
+        verdict: 'fail',
+        confidence: 0.5,
+        issue: 'repeats-other',
+        reason: 'Same as 1.',
+        suggestion: 'Back view, showing the storm flap',
+      },
+      { item: 3, verdict: 'pass', confidence: 0.9, reason: 'Rightly decorative.' },
+    ];
+    const off = run(answer(items));
+    const on = run(answer(items), { recommend: true });
+    expect(on.findings.map((f) => [f.id, f.tier, f.confidence])).toEqual(
+      off.findings.map((f) => [f.id, f.tier, f.confidence]),
+    );
+    expect(on.findings.map((f) => recommendationOf(f)?.text)).toEqual([
+      'Front view',
+      'Back view, showing the storm flap',
+    ]);
+    expect(off.findings.map((f) => recommendationOf(f))).toEqual([undefined, undefined]);
+    expect(on.findings.every((f) => recommendationOf(f)?.aiGenerated === true)).toBe(true);
+    // A pass never carries a suggestion.
+    expect(on.passes[0]!.evidence?.data).not.toHaveProperty('recommendation');
+  });
+
   it('turns an empty suggestion into "make it decorative"', () => {
     const { findings } = run(
       answer([
@@ -224,7 +259,26 @@ describe('set verdict to findings', () => {
         },
       ]),
     );
-    expect(findings[0]!.fix).toMatch(/^Make it decorative: alt=""/);
+    expect(findings[0]!.fix).toBe(altTextSetJudge.fix);
+    const on = run(
+      answer([
+        {
+          item: 1,
+          verdict: 'fail',
+          confidence: 0.9,
+          issue: 'should-be-decorative',
+          reason: 'Repeats the text next to it.',
+          suggestion: '',
+        },
+      ]),
+      { recommend: true },
+    ).findings[0]!;
+    expect(on.fix).toMatch(/^AI-generated suggestion: make it decorative \(alt=""\)\./);
+    expect(recommendationOf(on)).toMatchObject({
+      text: '',
+      aiGenerated: true,
+      judge: 'alt-text-set',
+    });
     expect(findings[0]!.message).toContain('should be decorative');
   });
 

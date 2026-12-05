@@ -1,4 +1,9 @@
-import { applyTierPolicy, enforceTierPolicy, type Finding } from '@clear-a11y/core';
+import {
+  applyTierPolicy,
+  enforceTierPolicy,
+  recommendationOf,
+  type Finding,
+} from '@clear-a11y/core';
 import { altTextJudge } from './judges/alt-text.js';
 import type { Candidate } from './judges/types.js';
 import { verdictToFinding, type JudgeOutcome, type ToFindingInput } from './to-finding.js';
@@ -45,9 +50,36 @@ describe('verdict to finding', () => {
     expect(f.ruleId).toBe('ai/alt-text');
     expect(f.wcag).toEqual(['1.1.1']);
     expect(f.target.selector).toBe('#team-photo');
-    expect(f.fix).toContain('Describe the team.');
+    // ai.recommend is off by default: the rule's own fix, and no suggestion is kept.
+    expect(f.fix).toBe(altTextJudge.fix);
     expect(f.evidence.data).toMatchObject({ verdict: 'fail', model: 'mock', promptVersion: 1 });
+    expect(f.evidence.data).not.toHaveProperty('suggestion');
+    expect(recommendationOf(f)).toBeUndefined();
     expect(f.question).toBeUndefined();
+  });
+
+  it('with ai.recommend, keeps the suggestion marked as AI-generated and leaves the tier alone (ADR 0011)', () => {
+    const off = run(verdict('fail', 0.7))!;
+    const on = run(verdict('fail', 0.7), { recommend: true })!;
+    expect(on.tier).toBe(off.tier);
+    expect(on.confidence).toBe(off.confidence);
+    expect(on.id).toBe(off.id);
+    expect(on.fix).toBe(`AI-generated suggestion: "Describe the team." ${altTextJudge.fix}`);
+    expect(recommendationOf(on)).toEqual({
+      text: 'Describe the team.',
+      aiGenerated: true,
+      provider: 'mock',
+      model: 'mock',
+      judge: 'alt-text',
+    });
+    // Below the threshold it stays a question; the suggestion does not promote it.
+    const low = run(verdict('fail', 0.5), { recommend: true })!;
+    expect(low.tier).toBe('needs-review');
+    expect(recommendationOf(low)?.text).toBe('Describe the team.');
+    // Only failures carry a suggestion.
+    expect(run(verdict('uncertain', 0.9), { recommend: true })!.evidence.data).not.toHaveProperty(
+      'recommendation',
+    );
   });
 
   it('fail below the threshold is needs-review with a yes/no question', () => {

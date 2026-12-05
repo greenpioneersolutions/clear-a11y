@@ -15,7 +15,9 @@ import {
   parseSetVerdict,
   parseVerdict,
   SET_VERDICT_JSON_SCHEMA,
+  SET_VERDICT_JSON_SCHEMA_NO_SUGGESTION,
   VERDICT_JSON_SCHEMA,
+  VERDICT_JSON_SCHEMA_NO_SUGGESTION,
 } from './verdict.js';
 
 export const ENGINE_NAME = 'ai-judges';
@@ -49,7 +51,7 @@ export interface PreparedRequest {
 export function prepareRequest(
   judge: Judge,
   candidate: Candidate,
-  options: Pick<AiOptions, 'maxTokens'>,
+  options: Pick<AiOptions, 'maxTokens'> & Partial<Pick<AiOptions, 'recommend'>>,
   nonce: string,
 ): PreparedRequest {
   const system = loadPrompt('system', SYSTEM_PROMPT_VERSION).body;
@@ -65,8 +67,15 @@ export function prepareRequest(
       prompt: buildPrompt(template, candidate.input, nonce),
       ...(images.length ? { images } : {}),
       maxTokens: options.maxTokens,
-      // Set judges answer per member: one item per element of the set.
-      jsonSchema: judge.set ? SET_VERDICT_JSON_SCHEMA : VERDICT_JSON_SCHEMA,
+      // Set judges answer per member: one item per element of the set. Without `ai.recommend`
+      // the schema has no suggestion field, so the model writes none (ADR 0011).
+      jsonSchema: options.recommend
+        ? judge.set
+          ? SET_VERDICT_JSON_SCHEMA
+          : VERDICT_JSON_SCHEMA
+        : judge.set
+          ? SET_VERDICT_JSON_SCHEMA_NO_SUGGESTION
+          : VERDICT_JSON_SCHEMA_NO_SUGGESTION,
       meta: {
         judge: judge.id,
         promptVersion: judge.promptVersion,
@@ -195,6 +204,7 @@ export function createAiEngine(
             provider: provider.name,
             likelyThreshold: options.likelyThreshold,
             reportUncertain: options.reportUncertain,
+            recommend: options.recommend,
           };
           if (p.judge.set) {
             // One answer for several elements: a finding per member, a pass for the rest.

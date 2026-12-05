@@ -67,6 +67,11 @@ export const AiOptionsSchema = z.looseObject({
   reportUncertain: z.boolean().default(true),
   /** Send screenshot crops to judges that use vision (alt text). */
   images: z.boolean().default(true),
+  /**
+   * Ask judges for a recommended alt text, label or message and add it to failing findings,
+   * marked as AI-generated (ADR 0011). Off: verdict and a short reason only. Never changes a tier.
+   */
+  recommend: z.boolean().default(false),
   /** Time budget per page and state; defaults to 80% of `timeoutMs` of the scan. */
   budgetMs: z.number().int().positive().optional(),
   /** mock provider only: directory of recorded responses (*.json). */

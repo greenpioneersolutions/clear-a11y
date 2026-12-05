@@ -68,6 +68,16 @@ export const VERDICT_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** Without `suggestion`: sent when `ai.recommend` is off, so the model writes none (ADR 0011). */
+export const VERDICT_JSON_SCHEMA_NO_SUGGESTION = {
+  ...VERDICT_JSON_SCHEMA,
+  properties: {
+    verdict: VERDICT_JSON_SCHEMA.properties.verdict,
+    confidence: VERDICT_JSON_SCHEMA.properties.confidence,
+    reason: VERDICT_JSON_SCHEMA.properties.reason,
+  },
+} as const;
+
 /** Structured-output schema for set judges. */
 export const SET_VERDICT_JSON_SCHEMA = {
   type: 'object',
@@ -92,6 +102,27 @@ export const SET_VERDICT_JSON_SCHEMA = {
   },
   required: ['verdict', 'confidence', 'reason', 'items'],
   additionalProperties: false,
+} as const;
+
+/** Set-judge schema without per-item `suggestion` (`ai.recommend` off). */
+export const SET_VERDICT_JSON_SCHEMA_NO_SUGGESTION = {
+  ...SET_VERDICT_JSON_SCHEMA,
+  properties: {
+    ...VERDICT_JSON_SCHEMA_NO_SUGGESTION.properties,
+    items: {
+      ...SET_VERDICT_JSON_SCHEMA.properties.items,
+      items: {
+        ...SET_VERDICT_JSON_SCHEMA.properties.items.items,
+        properties: {
+          item: SET_VERDICT_JSON_SCHEMA.properties.items.items.properties.item,
+          verdict: SET_VERDICT_JSON_SCHEMA.properties.items.items.properties.verdict,
+          confidence: SET_VERDICT_JSON_SCHEMA.properties.items.items.properties.confidence,
+          issue: SET_VERDICT_JSON_SCHEMA.properties.items.items.properties.issue,
+          reason: SET_VERDICT_JSON_SCHEMA.properties.items.items.properties.reason,
+        },
+      },
+    },
+  },
 } as const;
 
 /**

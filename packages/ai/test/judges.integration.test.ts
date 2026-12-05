@@ -2,7 +2,7 @@ import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test
 import type { Observation, PassInput } from '@clear-a11y/browser';
 import { createAiEngine, noneProvider, splitDataBlocks } from '../src/index.js';
 import { expectAiTiers, recordedProvider, runJudges } from './helpers.js';
-import { resolveConfig } from '@clear-a11y/core';
+import { recommendationOf, resolveConfig } from '@clear-a11y/core';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -196,8 +196,30 @@ describe('alt-text-set: the page images reviewed together (mock provider, synthe
     }
     const colours = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector: '#colours' });
     expect(colours.message).toContain('not why it is on this page');
-    expect(colours.fix).toMatch(/^Available colours: olive, navy, black and tan/);
+    // ai.recommend off (the default): verdict and reason only.
+    expect(findings.every((f) => recommendationOf(f) === undefined)).toBe(true);
     expectAiTiers(findings);
+  });
+
+  it('with ai.recommend, asks for suggestions and gives one per image, without changing tiers', async () => {
+    const { fx } = await open('ai/image-set-redundant.html');
+    const offProvider = recordedProvider();
+    const off = await runJudges(fx.ctx, offProvider, ['alt-text-set']);
+    const onProvider = recordedProvider();
+    const on = await runJudges(fx.ctx, onProvider, ['alt-text-set'], { recommend: true });
+    // The schema only has a suggestion field when recommendations are on.
+    expect(JSON.stringify(offProvider.requests[0]!.jsonSchema)).not.toContain('suggestion');
+    expect(JSON.stringify(onProvider.requests[0]!.jsonSchema)).toContain('suggestion');
+    expect(on.map((f) => [f.id, f.tier])).toEqual(off.map((f) => [f.id, f.tier]));
+    const colours = expectFinding(on, { ruleId: 'ai/alt-text-set', selector: '#colours' });
+    expect(colours.fix).toMatch(
+      /^AI-generated suggestion: "Available colours: olive, navy, black and tan/,
+    );
+    expect(recommendationOf(colours)).toMatchObject({ aiGenerated: true, provider: 'mock' });
+    const texts = on.map((f) => recommendationOf(f)?.text);
+    expect(texts.every((t) => typeof t === 'string')).toBe(true);
+    expect(new Set(texts).size).toBe(texts.length);
+    expectAiTiers(on);
   });
 
   it('flags a sequence whose alts do not convey the steps', async () => {
@@ -222,7 +244,15 @@ describe('alt-text-set: the page images reviewed together (mock provider, synthe
     expect(input.images[0]!['nearbyText']).toContain('Free shipping on orders over $50');
     expect(input.images[3]).toMatchObject({ alt: '', decorative: true });
     const icon = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector: '#icon-shipping' });
-    expect(icon.fix).toMatch(/^Make it decorative: alt=""/);
+    expect(recommendationOf(icon)).toBeUndefined();
+    const withRec = await runJudges(fx.ctx, recordedProvider(), ['alt-text-set'], {
+      recommend: true,
+    });
+    const iconRec = expectFinding(withRec, {
+      ruleId: 'ai/alt-text-set',
+      selector: '#icon-shipping',
+    });
+    expect(iconRec.fix).toMatch(/^AI-generated suggestion: make it decorative \(alt=""\)/);
     const chart = expectFinding(findings, { ruleId: 'ai/alt-text-set', selector: '#sales-chart' });
     expect(chart.message).toMatch(/^This decorative image \(alt=""\) is marked decorative/);
     expectAiTiers(findings);
@@ -340,7 +370,20 @@ describe('aria-communication: labels and messages (mock provider, synthetic reco
       tier: 'likely',
     });
     expect(remove.wcag).toEqual(['2.4.6', '4.1.2']);
-    expect(remove.fix).toMatch(/^Remove Waxed cotton jacket from basket \(/);
+    expect(recommendationOf(remove)).toBeUndefined();
+    const withRec = await runJudges(fx.ctx, recordedProvider(), ['aria-communication'], {
+      recommend: true,
+    });
+    const removeRec = expectFinding(withRec, {
+      ruleId: 'ai/aria-communication',
+      selector: '#remove-item',
+    });
+    expect(removeRec.tier).toBe(remove.tier);
+    expect(recommendationOf(removeRec)).toMatchObject({
+      text: expect.stringMatching(/^Remove Waxed cotton jacket from basket/),
+      aiGenerated: true,
+      judge: 'aria-communication',
+    });
     expectFinding(findings, {
       ruleId: 'ai/aria-communication',
       selector: '#password',
