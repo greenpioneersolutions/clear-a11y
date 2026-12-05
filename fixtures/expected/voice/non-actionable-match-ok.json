@@ -1,0 +1,6 @@
+{
+  "page": "voice/non-actionable-match-ok.html",
+  "title": "Correct pattern: the spoken label reaches a real button",
+  "correctPattern": true,
+  "issues": []
+}

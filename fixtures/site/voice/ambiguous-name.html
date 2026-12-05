@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Address book: several buttons answer to "Edit"</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      ul { list-style: none; padding: 0; }
+      li { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+      button { font: inherit; padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Saved addresses</h1>
+      <!-- Seeded barrier: three buttons are all named "Edit". A voice control user who says
+           "click Edit" gets a numbered list and has to work out which number is which address. -->
+      <ul>
+        <li><span>Home, 12 Elm Street</span> <button id="edit-1" type="button">Edit</button></li>
+        <li><span>Work, 4 Harbour Road</span> <button id="edit-2" type="button">Edit</button></li>
+        <li><span>Parents, 9 Mill Lane</span> <button id="edit-3" type="button">Edit</button></li>
+      </ul>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-visible-label.html",
+  "title": "Product: an icon-only button with no visible label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-visible-label#1",
+      "wcag": ["2.5.3"],
+      "selector": "#size-guide",
+      "layer": "voice",
+      "description": "The ruler icon button has no visible text; voice control users have to guess its name (\"Size guide\") or use show numbers.",
+      "ruleId": "voice/no-visible-label"
+    }
+  ]
+}

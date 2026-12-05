@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product: an icon-only button with no visible label</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .icon-btn {
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        width: 40px; height: 40px; padding: 0; border: 2px solid #1a4f8b; border-radius: 4px;
+        color: #1a4f8b; background: #ffffff;
+      }
+      .icon-btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoe</h1>
+      <p>Sizes 36 to 47.</p>
+      <!-- Seeded barrier: a ruler icon with no visible text. Its name is "Size guide", but a
+           voice control user sees a ruler and has to guess ("click ruler"? "click sizes"?) or
+           fall back to "show numbers". The name is not a conventional icon word. -->
+      <button id="size-guide" class="icon-btn" type="button" aria-label="Size guide">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+      </button>
+    </main>
+  </body>
+</html>

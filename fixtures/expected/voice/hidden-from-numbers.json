@@ -1,0 +1,15 @@
+{
+  "page": "voice/hidden-from-numbers.html",
+  "title": "Product: an icon control the show-numbers overlay misses",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/hidden-from-numbers#1",
+      "wcag": ["4.1.2"],
+      "selector": "#favourite",
+      "layer": "voice",
+      "description": "The heart icon is a span with no role and no text, so voice software gives it no number in the show-numbers overlay and there is no name to say.",
+      "ruleId": "voice/hidden-from-numbers"
+    }
+  ]
+}

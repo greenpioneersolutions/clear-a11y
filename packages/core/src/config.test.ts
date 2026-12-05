@@ -13,6 +13,7 @@ describe('config', () => {
       visual: true,
       at: true,
       widgets: true,
+      voice: true,
     });
     expect(c.viewports[0]).toEqual({ name: 'desktop', width: 1280, height: 800 });
     expect(c.failOn).toBe('violation');

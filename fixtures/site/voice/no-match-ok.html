@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: every visible label reaches its control</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .choice { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+      input[type='checkbox'] { width: 24px; height: 24px; margin: 0; }
+      input[type='text'] { font: inherit; padding: 4px 8px; }
+      button { font: inherit; padding: 6px 12px; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Review your order</h1>
+      <form action="#">
+        <!-- Correct pattern: the visible text is the checkbox's <label>. -->
+        <div class="choice">
+          <input id="offers" type="checkbox" name="offers" />
+          <label for="offers">Email me offers</label>
+        </div>
+        <!-- Correct pattern: the accessible name starts with the visible text. -->
+        <div class="choice">
+          <input id="sms" type="checkbox" name="sms" aria-label="Text me delivery updates by SMS" />
+          <span>Text me delivery updates</span>
+        </div>
+        <p>
+          <label for="code">Gift code</label>
+          <input id="code" type="text" name="code" aria-label="Gift code (optional)" />
+        </p>
+        <button type="submit" aria-label="Place order and pay">Place order</button>
+      </form>
+      <p><a href="#returns">Returns and refunds</a></p>
+    </main>
+  </body>
+</html>

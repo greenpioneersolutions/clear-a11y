@@ -1,0 +1,43 @@
+---
+id: voice/no-visible-label
+title: 'Icon-only control: no visible label to say'
+engine: engine-voice
+wcag: [2.5.3]
+tier: needs-review
+---
+
+# Icon-only control: no visible label to say
+
+**Rule:** `voice/no-visible-label` · **WCAG:** 2.5.3 · **Tier:** `needs-review` · **Engine:** `engine-voice`
+
+## What it catches
+
+A button, link, tab or menu item that shows only an icon (or a single character such as "×"), has an accessible name, and whose name is not a word people commonly use for an icon. A voice control user sees a ruler and has to guess whether to say "click ruler", "click sizes" or "click size guide", or fall back to "show numbers". The finding gives the control's number in that overlay.
+
+Names that use a conventional icon word are not reported, because people say those words for those icons: close, dismiss, clear, cancel, menu, search, home, back, next, previous, play, pause, mute, settings, account, profile, cart, basket, share, print, download, delete, edit, add, more, expand, zoom, bold, italic, underline, help, info, notifications, refresh, filter, sort, copy, undo, redo, send, attach, like, favourite, bookmark, save, calendar, email, phone, map, language, theme, logo, and common brand icons (GitHub, LinkedIn, YouTube...). The full list is `CONVENTIONAL_ICON_WORDS` in `packages/engines/voice/src/rules/no-visible-label.ts`.
+
+Controls with no accessible name are left to axe-core's `button-name` and `link-name`.
+
+## Who it affects
+
+Voice control users, who have to guess or count. People with cognitive disabilities also benefit from text next to an unfamiliar icon.
+
+## Tier
+
+`needs-review`: [Understanding 2.5.3 Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) only applies to controls with a visible text label, so an icon-only control does not fail it. Whether this icon makes its name obvious is a judgment call; the finding asks a person.
+
+## How to fix
+
+Show a short text label next to the icon and let it be the accessible name:
+
+```html
+<!-- before -->
+<button aria-label="Size guide"><svg aria-hidden="true">…ruler…</svg></button>
+<!-- after -->
+<button><svg aria-hidden="true">…ruler…</svg> Size guide</button>
+```
+
+## Examples
+
+- Barrier: [`fixtures/site/voice/no-visible-label.html`](../../../fixtures/site/voice/no-visible-label.html)
+- Correct pattern: [`fixtures/site/voice/no-visible-label-ok.html`](../../../fixtures/site/voice/no-visible-label-ok.html)

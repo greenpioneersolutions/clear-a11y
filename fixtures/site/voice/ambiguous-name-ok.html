@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: every button has its own spoken name</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      ul { list-style: none; padding: 0; }
+      li { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+      button { font: inherit; padding: 6px 12px; }
+      fieldset { margin: 12px 0; }
+      input[type='radio'] { width: 24px; height: 24px; margin: 0 4px 0 0; vertical-align: middle; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern: two links with the same name and the same destination are one target. -->
+      <a href="#top">Saved addresses</a>
+    </header>
+    <main id="top">
+      <h1>Saved addresses</h1>
+      <!-- Correct pattern: each button's visible text says which address it edits. -->
+      <ul>
+        <li><button type="button">Edit home address</button></li>
+        <li><button type="button">Edit work address</button></li>
+      </ul>
+      <p><a href="#top">Saved addresses</a></p>
+      <!-- Correct pattern: radio buttons repeat "Yes" / "No" in each group; the group says which. -->
+      <fieldset>
+        <legend>Leave parcels with a neighbour?</legend>
+        <label><input type="radio" name="neighbour" value="yes" />Yes</label>
+        <label><input type="radio" name="neighbour" value="no" />No</label>
+      </fieldset>
+      <fieldset>
+        <legend>Ring the doorbell?</legend>
+        <label><input type="radio" name="bell" value="yes" />Yes</label>
+        <label><input type="radio" name="bell" value="no" />No</label>
+      </fieldset>
+    </main>
+  </body>
+</html>

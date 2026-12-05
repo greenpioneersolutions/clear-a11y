@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product: an icon control the show-numbers overlay misses</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .icon-btn {
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        width: 40px; height: 40px; border: 2px solid #1a4f8b; border-radius: 50%; color: #1a4f8b;
+      }
+      .icon-btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoe</h1>
+      <p>Lightweight, with a grippy sole.</p>
+      <!-- Seeded barrier: the heart icon saves the product, but it is a <span> with no role and
+           no visible text. Its click handler sits on the document, as frameworks attach them.
+           "Show numbers" in Voice Control, Voice Access or Dragon numbers the controls the
+           accessibility tree exposes, so this one gets no number, and there is no text to say. -->
+      <span id="favourite" class="icon-btn" tabindex="0" title="Save to favourites" data-action="favourite">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M10 17s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 17 8c0 4.6-7 9-7 9z" fill="currentColor" /></svg>
+      </span>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const act = (target) => {
+        if (target instanceof Element && target.closest('[data-action="favourite"]')) {
+          document.getElementById('status').textContent = 'Saved to favourites.';
+        }
+      };
+      document.addEventListener('click', (e) => act(e.target));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (document.activeElement?.matches('[data-action]')) e.preventDefault();
+          act(document.activeElement);
+        }
+      });
+    </script>
+  </body>
+</html>

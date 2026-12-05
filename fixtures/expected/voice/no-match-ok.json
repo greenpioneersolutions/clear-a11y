@@ -1,0 +1,6 @@
+{
+  "page": "voice/no-match-ok.html",
+  "title": "Correct pattern: every visible label reaches its control",
+  "correctPattern": true,
+  "issues": []
+}

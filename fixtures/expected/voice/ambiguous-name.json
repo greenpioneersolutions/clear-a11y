@@ -1,0 +1,15 @@
+{
+  "page": "voice/ambiguous-name.html",
+  "title": "Address book: several buttons answer to \"Edit\"",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/ambiguous-name#1",
+      "wcag": ["2.4.6"],
+      "selector": "#edit-1",
+      "layer": "voice",
+      "description": "Three buttons are all named \"Edit\"; a voice control user who says \"click Edit\" has to pick a number for the address they meant.",
+      "ruleId": "voice/ambiguous-name"
+    }
+  ]
+}

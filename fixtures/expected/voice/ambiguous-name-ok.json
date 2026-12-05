@@ -1,0 +1,6 @@
+{
+  "page": "voice/ambiguous-name-ok.html",
+  "title": "Correct pattern: every button has its own spoken name",
+  "correctPattern": true,
+  "issues": []
+}
