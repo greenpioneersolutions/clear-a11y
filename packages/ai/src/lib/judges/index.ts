@@ -2,6 +2,7 @@ import type { RuleMeta } from '@clear-a11y/core';
 import type { JudgeId } from '../config.js';
 import { altTextJudge } from './alt-text.js';
 import { altTextSetJudge } from './alt-text-set.js';
+import { ariaCommunicationJudge } from './aria-communication.js';
 import { colorOnlyJudge } from './color-only.js';
 import { descriptiveJudge } from './descriptive.js';
 import { errorClarityJudge } from './error-clarity.js';
@@ -19,6 +20,7 @@ export const JUDGES: readonly Judge[] = [
   errorClarityJudge,
   colorOnlyJudge,
   focusOrderJudge,
+  ariaCommunicationJudge,
 ];
 
 export const judgeById = (id: JudgeId): Judge => {

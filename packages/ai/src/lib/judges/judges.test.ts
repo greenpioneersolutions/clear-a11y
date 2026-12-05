@@ -14,7 +14,7 @@ import {
 import { isDefaultState } from './types.js';
 
 describe('judge registry', () => {
-  it('has the eight judges with unique ids, WCAG and likely rule metadata', () => {
+  it('has the nine judges with unique ids, WCAG and likely rule metadata', () => {
     expect(JUDGES.map((j) => j.id)).toEqual([
       'alt-text',
       'alt-text-set',
@@ -24,6 +24,7 @@ describe('judge registry', () => {
       'error-clarity',
       'color-only',
       'focus-order',
+      'aria-communication',
     ]);
     expect(rules.map((r) => r.wcag[0])).toEqual([
       '1.1.1',
@@ -34,6 +35,7 @@ describe('judge registry', () => {
       '3.3.3',
       '1.4.1',
       '2.4.3',
+      '2.4.6',
     ]);
     expect(rules.every((r) => r.tier === 'likely' && r.engine.startsWith('ai-'))).toBe(true);
   });

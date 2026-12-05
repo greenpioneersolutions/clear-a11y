@@ -1,0 +1,22 @@
+{
+  "name": "ai/aria-communication-ok",
+  "source": "synthetic",
+  "request": {
+    "judge": "aria-communication",
+    "promptVersion": 1,
+    "match": { "mainHeading": "Delivery address, checked" }
+  },
+  "response": {
+    "verdict": "pass",
+    "confidence": 0.85,
+    "reason": "The one item sent is short but clear in context.",
+    "items": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "confidence": 0.85,
+        "reason": "\"Copied\" right after \"Copy order number\" says what happened."
+      }
+    ]
+  }
+}

@@ -19,6 +19,8 @@ export const RECORDINGS = [
   'ai/alt-text-set-decorative',
   'ai/alt-text-set-injection-fooled',
   'ai/alt-text-set-ok',
+  'ai/aria-communication-checkout',
+  'ai/aria-communication-ok',
   'ai/link-purpose-click-here',
   'ai/label-in-name-abbreviation',
   'ai/label-in-name-close-symbol',

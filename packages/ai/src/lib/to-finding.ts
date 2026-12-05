@@ -194,10 +194,11 @@ export function setVerdictToFindings(input: ToFindingInput): SetToFindingsResult
           ...(item.suggestion ? { suggestion: item.suggestion } : {}),
         }
       : {};
-    const make = (tier: 'likely' | 'needs-review', confidence: number, message: string) =>
-      createFinding({
+    const make = (want: 'likely' | 'needs-review', confidence: number, message: string) => {
+      const tier = m.maxTier ?? want;
+      return createFinding({
         ruleId: ruleIdOf(judge),
-        wcag: judge.wcag,
+        wcag: m.wcag ?? judge.wcag,
         tier,
         confidence: Math.max(0, Math.min(1, confidence)),
         engine: engineNameOf(judge),
@@ -215,6 +216,7 @@ export function setVerdictToFindings(input: ToFindingInput): SetToFindingsResult
         },
         ...(tier === 'needs-review' ? { question: hooks.memberQuestion(c, m, n) } : {}),
       });
+    };
 
     if (item?.verdict === 'fail') {
       const likely = item.confidence >= input.likelyThreshold;
@@ -244,7 +246,7 @@ export function setVerdictToFindings(input: ToFindingInput): SetToFindingsResult
     } else if (item?.verdict === 'pass' && !input.injection) {
       passes.push({
         ruleId: ruleIdOf(judge),
-        wcag: judge.wcag,
+        wcag: m.wcag ?? judge.wcag,
         selector: m.selector,
         evidence: {
           ...evidenceBase,

@@ -1,0 +1,49 @@
+{
+  "page": "ai/aria-communication.html",
+  "title": "Checkout step with vague, wrong and process-missing ARIA labels and messages",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "ai/aria-communication#1",
+      "wcag": ["2.4.6", "4.1.2"],
+      "selector": "#remove-item",
+      "layer": "ai",
+      "description": "The icon button's only accessible name is \"Button\", which doesn't say it removes the jacket from the basket."
+    },
+    {
+      "id": "ai/aria-communication#2",
+      "wcag": ["2.4.6"],
+      "selector": "#password | #pw-hint",
+      "layer": "ai",
+      "description": "The password field's description is \"See above\", which points somewhere instead of giving the password rules."
+    },
+    {
+      "id": "ai/aria-communication#3",
+      "wcag": ["2.4.6", "4.1.2"],
+      "selector": "#next-step",
+      "layer": "ai",
+      "description": "The button shows \"Continue\" and moves to the payment step, but its accessible name is \"Submit form\"."
+    },
+    {
+      "id": "ai/aria-communication#4",
+      "wcag": ["2.5.3"],
+      "selector": "#next-step",
+      "layer": "at",
+      "description": "The accessible name \"Submit form\" does not contain the visible label \"Continue\", so speech-input users can't say what they see."
+    },
+    {
+      "id": "ai/aria-communication#5",
+      "wcag": ["4.1.3"],
+      "selector": "#save-status",
+      "layer": "ai",
+      "description": "After saving the address, the status message only says \"Done\", not what was done."
+    },
+    {
+      "id": "ai/aria-communication#6",
+      "wcag": ["4.1.3"],
+      "selector": "#step-status",
+      "layer": "ai",
+      "description": "Moving on announces \"Next\" on step 2 of 4, without saying which step comes next."
+    }
+  ]
+}
