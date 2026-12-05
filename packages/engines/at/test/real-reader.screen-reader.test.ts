@@ -96,6 +96,7 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
     // Recorded before the assertions, so a failing run still uploads what the reader said.
     report.push({
       page: path,
+      attempt: report.filter((r) => r['page'] === path).length + 1,
       reader: reader!.name,
       heading,
       readThePage: announcedHeading(log, heading),
