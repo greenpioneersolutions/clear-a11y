@@ -105,7 +105,7 @@ claude mcp add clear-a11y -- node /path/to/clear-a11y/apps/mcp/dist/main.js
 # once published: claude mcp add clear-a11y -- npx -y @clear-a11y/mcp
 ```
 
-Your agent can scan, walk the keyboard focus path, judge `needs-review` items, fix the code and re-scan. Your own agent is the judge, so no API key is needed. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](apps/mcp/SKILL.md).
+Your agent can scan, walk the keyboard focus path, judge `needs-review` items, get code-level fix guidance for each finding, fix the code and re-scan. It can also explain any rule or WCAG criterion (`explain_rule`, `lookup_wcag`, `aria_pattern`), answering from Clear A11Y's own rule docs with links to the W3C text. Your own agent is the judge, so no API key is needed. In a terminal, `clear-a11y explain <rule or SC>` gives the same answers. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](apps/mcp/SKILL.md).
 
 ### In pull requests (GitHub Action)
 
@@ -178,7 +178,7 @@ pnpm nx run bench:run                           # precision/recall report
 
 ```
 apps/       Thin shells: CLI, MCP server, GitHub Action, server, desktop, docs site
-packages/   All real logic: core, browser, engines/*, ai, runner, reporter, repo, queue, ...
+packages/   All real logic: core, browser, engines/*, ai, runner, reporter, knowledge, repo, queue, ...
 fixtures/   Seeded-barrier pages, sample repos and expected findings
 tools/      Benchmark harness and Nx generators
 docs/       Roadmap, decisions, ADRs, RFCs, rule pages

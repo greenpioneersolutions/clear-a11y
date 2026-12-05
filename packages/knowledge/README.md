@@ -56,7 +56,7 @@ console.log(guidance.steps, guidance.verify.cli);
 
 ## Building it
 
-`nx run knowledge:generate` writes `src/generated/knowledge.json` (gitignored); `build` and `test` run it first. It fails on drift: a registered rule without a doc page, a doc page without a rule, an engine rule page without "How to fix" or a correct-pattern fixture, a WCAG criterion missing from `@clear-a11y/core`, a fixture link to a missing file, or a keyboard contract naming an unknown rule. See [ADR 0004](../../docs/adr/0004-finding-linked-knowledge.md).
+`nx run knowledge:generate` writes `src/generated/knowledge.json` (gitignored); `build` and `test` run it first. It fails on drift: a registered rule without a doc page, a doc page without a rule, an engine rule page without "How to fix" or a correct-pattern fixture, a WCAG criterion missing from `@clear-a11y/core`, a fixture link to a missing file, or a keyboard contract naming an unknown rule. See [ADR 0008](../../docs/adr/0008-finding-linked-knowledge.md).
 
 ## Documentation
 

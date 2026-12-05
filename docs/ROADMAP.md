@@ -41,6 +41,11 @@ Testing the way people who use voice control, screen readers and keyboards actua
 - [ ] APG keyboard contracts for slider, radio group and tree.
 - [ ] Optional: real screen reader confirmation (VoiceOver, NVDA) in an opt-in workflow.
 
+### Since v0.1
+
+- Shipped: accessibility knowledge tied to findings. Coding agents (MCP) and the CLI (`clear-a11y explain`) can explain any rule or WCAG 2.2 criterion, give code-level fix guidance for a specific finding with a correct-pattern example, and give the re-scan that verifies the fix. Answers come from our own rule docs, link to the W3C and APG text, and never claim conformance ([ADR 0008](adr/0008-finding-linked-knowledge.md)).
+- Next: curated fix guidance (with code) for the most common axe-core rules, which today link to Deque University. An HTTP transport for the MCP server is the "Remote MCP endpoint" item above.
+
 ### v0.2: Real-world calibration
 
 - Seed fixtures from sanitized real audit reports; add the alphagov accessibility-tool-audit page as an external baseline.

@@ -54,7 +54,7 @@ Plain WCAG lookup servers already exist. Clear A11Y's knowledge tools answer fro
 
 - **Grounded.** Answers come from [`docs/rules/`](rules/), rule metadata, the widget keyboard contracts and the benchmark, built into [`@clear-a11y/knowledge`](../packages/knowledge/README.md) at build time. No network, no model.
 - **Linked, not copied.** Every answer names its WCAG success criteria with a link to the W3C Understanding document. Widget answers link to the ARIA Authoring Practices pattern and describe only what Clear A11Y tests. axe-core rules link to Deque University.
-- **No conformance claims.** No answer says a page passes or conforms to WCAG. `lookup_wcag` says whether automated coverage exists for a criterion and how the rules did on Clear A11Y's seeded fixtures, which measures the rules, not your site. See [ADR 0004](adr/0004-finding-linked-knowledge.md).
+- **No conformance claims.** No answer says a page passes or conforms to WCAG. `lookup_wcag` says whether automated coverage exists for a criterion and how the rules did on Clear A11Y's seeded fixtures, which measures the rules, not your site. See [ADR 0008](adr/0008-finding-linked-knowledge.md).
 
 Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scanning `fixtures/site/keyboard/focus-not-visible.html` (served by `nx run fixtures:serve`), trimmed:
 

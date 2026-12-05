@@ -36,6 +36,7 @@ packages/    All real logic
   runner/      The pipeline: crawler -> states -> engines -> findings; benchmark scoring
   repo/        Source lint, Storybook and dev-server scanning, source mapping
   reporter/    JSON, SARIF, HTML and text output
+  knowledge/   Rule explanations, WCAG lookup, widget keyboard contracts, fix guidance (built from the rule docs)
   queue/       Job queues for the server
 fixtures/    Seeded-barrier pages, sample repos, expected findings
 tools/       Benchmark harness and Nx generators
@@ -43,15 +44,15 @@ tools/       Benchmark harness and Nx generators
 
 Every project has a `type:*` tag, and ESLint enforces which types may depend on which:
 
-| Type          | Projects                        | May depend on                      |
-| ------------- | ------------------------------- | ---------------------------------- |
-| `app`         | apps/\*                         | feature, engine, data-access, util |
-| `feature`     | runner, crawler, repo, reporter | feature, engine, data-access, util |
-| `engine`      | engines/\*, ai                  | data-access, util                  |
-| `data-access` | browser, queue                  | util                               |
-| `util`        | core                            | util                               |
-| `test`        | test-utils, fixtures            | data-access, util                  |
-| `tool`        | tools/\*                        | anything except app                |
+| Type          | Projects                                   | May depend on                      |
+| ------------- | ------------------------------------------ | ---------------------------------- |
+| `app`         | apps/\*                                    | feature, engine, data-access, util |
+| `feature`     | runner, crawler, repo, reporter, knowledge | feature, engine, data-access, util |
+| `engine`      | engines/\*, ai                             | data-access, util                  |
+| `data-access` | browser, queue                             | util                               |
+| `util`        | core                                       | util                               |
+| `test`        | test-utils, fixtures                       | data-access, util                  |
+| `tool`        | tools/\*                                   | anything except app                |
 
 Two rules matter most: **engines never import other engines** (the runner coordinates them), and **apps never import other apps**. This site, for example, reads the CLI's options from a JSON file the CLI writes about itself, instead of importing the CLI.
 
