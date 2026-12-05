@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accessibility audit: 127.0.0.1:4173 (3 pages)</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: #1b1b1b;
+        background: #fff;
+      }
+      main {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem 3rem;
+      }
+      h1 {
+        font-size: 1.8rem;
+        line-height: 1.25;
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font-size: 1.4rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-top: 0.5rem;
+        border-top: 2px solid #1b1b1b;
+      }
+      h3 {
+        font-size: 1.1rem;
+        margin: 1.5rem 0 0.5rem;
+      }
+      h4 {
+        font-size: 1rem;
+        margin: 0 0 0.5rem;
+      }
+      a {
+        color: #0b4dbd;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #1b1b1b;
+        outline-offset: 2px;
+      }
+      code {
+        font:
+          0.9em/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+        background: #f1f3f5;
+        padding: 0.05em 0.3em;
+        border-radius: 3px;
+        overflow-wrap: anywhere;
+      }
+      .url {
+        overflow-wrap: anywhere;
+        font-weight: normal;
+      }
+      .lead {
+        font-size: 1.05rem;
+        margin: 0.25rem 0 1rem;
+      }
+      dl.meta {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.25rem 1rem;
+        margin: 1rem 0;
+      }
+      dl.meta dt {
+        font-weight: 600;
+      }
+      dl.meta dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 0;
+        margin: 1rem 0;
+        list-style: none;
+      }
+      .stats li {
+        border: 1px solid #6b6b6b;
+        border-radius: 6px;
+        padding: 0.5rem 0.9rem;
+        min-width: 8.5rem;
+      }
+      .stats strong {
+        display: block;
+        font-size: 1.5rem;
+        line-height: 1.2;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 0.5rem 0;
+      }
+      caption {
+        text-align: left;
+        font-weight: 600;
+        padding: 0.25rem 0;
+      }
+      th,
+      td {
+        border: 1px solid #8a8a8a;
+        padding: 0.4rem 0.6rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      thead th {
+        background: #eef0f3;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      ol.issues {
+        padding-left: 0;
+        list-style: none;
+      }
+      li.issue {
+        border: 1px solid #6b6b6b;
+        border-left: 6px solid #b3261e;
+        border-radius: 6px;
+        padding: 0.75rem 1rem;
+        margin: 0 0 1rem;
+      }
+      .rejected li.issue {
+        border-left-color: #5c5c5c;
+      }
+      .other li.issue {
+        border-left-color: #0b4dbd;
+      }
+      li.issue dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.2rem 1rem;
+        margin: 0;
+      }
+      li.issue dt {
+        font-weight: 600;
+      }
+      li.issue dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .note {
+        background: #f6f7f9;
+        border-left: 4px solid #6b6b6b;
+        padding: 0.5rem 0.75rem;
+      }
+      @media (max-width: 40rem) {
+        dl.meta,
+        li.issue dl {
+          grid-template-columns: 1fr;
+        }
+        dl.meta dd,
+        li.issue dd {
+          margin-bottom: 0.4rem;
+        }
+      }
+      @media print {
+        h2 {
+          break-before: auto;
+        }
+        li.issue {
+          break-inside: avoid;
+        }
+        a {
+          color: inherit;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Accessibility audit: 127.0.0.1:4173 (3 pages)</h1>
+      <p class="lead">
+        A guided accessibility review: an automated Clear A11Y scan, with every finding judged on
+        the live page by a tester, plus the issues the tester logged themselves.
+      </p>
+      <dl class="meta">
+        <dt>Tester</dt>
+        <dd>Demo Tester</dd>
+        <dt>Review started</dt>
+        <dd>2026-12-05 04:07 UTC</dd>
+        <dt>Last updated</dt>
+        <dd>2026-12-05 04:07 UTC</dd>
+        <dt>Review time</dt>
+        <dd>2.9 s</dd>
+        <dt>Average per item</dt>
+        <dd>0.1 s</dd>
+        <dt>Pages reviewed</dt>
+        <dd>
+          <code>http://127.0.0.1:4173/keyboard/focus-order-backward.html</code><br /><code
+            >http://127.0.0.1:4173/keyboard/focus-not-returned.html</code
+          ><br /><code>http://127.0.0.1:4173/keyboard/skip-link-missing.html</code>
+        </dd>
+        <dt>Automated scan</dt>
+        <dd>clear-a11y 0.1.0, 2026-12-05 04:07 UTC</dd>
+        <dt>Session</dt>
+        <dd><code>20261205-040756-a3c36894</code></dd>
+      </dl>
+      <nav aria-label="Sections">
+        <ul>
+          <li><a href="#summary">Summary</a></li>
+          <li><a href="#criteria">Success criteria covered</a></li>
+          <li><a href="#issues">Confirmed issues (4)</a></li>
+          <li><a href="#manual">Issues logged by the tester (1)</a></li>
+          <li><a href="#rejected">Rejected findings (1)</a></li>
+          <li><a href="#open">Skipped and not reviewed (0)</a></li>
+        </ul>
+      </nav>
+      <section id="summary" aria-labelledby="summary-h">
+        <h2 id="summary-h">Summary</h2>
+        <ul class="stats">
+          <li><strong>5</strong> issues to fix</li>
+          <li><strong>4</strong> confirmed findings</li>
+          <li><strong>1</strong> logged by the tester</li>
+          <li><strong>1</strong> rejected as not a barrier</li>
+          <li><strong>0</strong> skipped</li>
+          <li><strong>0</strong> not reviewed</li>
+        </ul>
+        <p class="note">
+          Rejected findings stay in this report as feedback on the automated checks. A tester's
+          decision never changes a finding's tier.
+        </p>
+      </section>
+      <section id="criteria" aria-labelledby="criteria-h">
+        <h2 id="criteria-h">Success criteria covered</h2>
+        <p>
+          "Covered" means the tester decided at least one finding for the criterion or logged an
+          issue against it. It does not mean the criterion was fully tested on every page.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <caption>
+              Success criteria with at least one tester decision
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Success criterion</th>
+                <th scope="col">Level</th>
+                <th scope="col" class="num">Issues</th>
+                <th scope="col" class="num">Confirmed</th>
+                <th scope="col" class="num">Logged by tester</th>
+                <th scope="col" class="num">Rejected</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">1.3.2 Meaningful Sequence</th>
+                <td>A</td>
+                <td class="num">0</td>
+                <td class="num">0</td>
+                <td class="num">0</td>
+                <td class="num">1</td>
+              </tr>
+              <tr>
+                <th scope="row">1.4.10 Reflow</th>
+                <td>AA</td>
+                <td class="num">2</td>
+                <td class="num">2</td>
+                <td class="num">0</td>
+                <td class="num">0</td>
+              </tr>
+              <tr>
+                <th scope="row">2.4.1 Bypass Blocks</th>
+                <td>A</td>
+                <td class="num">1</td>
+                <td class="num">1</td>
+                <td class="num">0</td>
+                <td class="num">0</td>
+              </tr>
+              <tr>
+                <th scope="row">2.4.3 Focus Order</th>
+                <td>A</td>
+                <td class="num">1</td>
+                <td class="num">1</td>
+                <td class="num">0</td>
+                <td class="num">1</td>
+              </tr>
+              <tr>
+                <th scope="row">2.4.4 Link Purpose (In Context)</th>
+                <td>A</td>
+                <td class="num">1</td>
+                <td class="num">0</td>
+                <td class="num">1</td>
+                <td class="num">0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="issues" aria-labelledby="issues-h">
+        <h2 id="issues-h">Confirmed issues</h2>
+        <p>Findings from the automated scan that the tester confirmed as real barriers.</p>
+        <section class="page">
+          <h3>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/skip-link-missing.html</span>
+          </h3>
+          <ol class="issues">
+            <li class="issue">
+              <h4>
+                1. Keyboard-only and switch users must press Tab 8 times to get past this
+                navigation, and the page has no skip link, no main landmark and no headings to jump
+                past it.
+              </h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+                    >2.4.1 Bypass Blocks</a
+                  >
+                  (A)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#site-header</code></dd>
+                <dt>Found by</dt>
+                <dd>engine-keyboard, rule <code>keyboard/skip-link-missing</code></dd>
+                <dt>Scan tier</dt>
+                <dd>Needs review</dd>
+                <dt>How to fix</dt>
+                <dd>
+                  Add a skip link as the first focusable element (`&lt;a
+                  href=&quot;#main&quot;&gt;Skip to content&lt;/a&gt;`), mark the content with
+                  `&lt;main id=&quot;main&quot;&gt;`, and structure it with headings.
+                </dd>
+              </dl>
+            </li>
+          </ol>
+        </section>
+        <section class="page">
+          <h3>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/focus-order-backward.html</span>
+          </h3>
+          <ol class="issues">
+            <li class="issue">
+              <h4>
+                2. At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px
+                viewport) because #country-field is 322px wide. People who zoom in have to scroll
+                sideways to read every line.
+              </h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+                    >1.4.10 Reflow</a
+                  >
+                  (AA)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#country-field</code></dd>
+                <dt>Found by</dt>
+                <dd>engine-visual, rule <code>visual/reflow-horizontal-scroll</code></dd>
+                <dt>Scan tier</dt>
+                <dd>Violation</dd>
+                <dt>How to fix</dt>
+                <dd>
+                  Let the layout shrink: replace fixed widths with max-width: 100% or relative
+                  units, let flex and grid items wrap, and use media queries to stack columns on
+                  narrow screens.
+                </dd>
+              </dl>
+            </li>
+            <li class="issue">
+              <h4>
+                3. At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px
+                viewport) because #last-name-field is 153px wide. People who zoom in have to scroll
+                sideways to read every line.
+              </h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+                    >1.4.10 Reflow</a
+                  >
+                  (AA)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#last-name-field</code></dd>
+                <dt>Found by</dt>
+                <dd>engine-visual, rule <code>visual/reflow-horizontal-scroll</code></dd>
+                <dt>Scan tier</dt>
+                <dd>Violation</dd>
+                <dt>How to fix</dt>
+                <dd>
+                  Let the layout shrink: replace fixed widths with max-width: 100% or relative
+                  units, let flex and grid items wrap, and use media queries to stack columns on
+                  narrow screens.
+                </dd>
+              </dl>
+            </li>
+          </ol>
+        </section>
+        <section class="page">
+          <h3>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/focus-not-returned.html</span>
+          </h3>
+          <ol class="issues">
+            <li class="issue">
+              <h4>
+                4. After closing the dialog with Escape, focus lands on the page body instead of
+                returning to the control that opened it (`#open-share`). Keyboard-only and switch
+                users and screen reader users lose their place.
+              </h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html"
+                    >2.4.3 Focus Order</a
+                  >
+                  (A)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#share-dialog</code></dd>
+                <dt>Page state</dt>
+                <dd>dialog:open#share-dialog</dd>
+                <dt>Found by</dt>
+                <dd>engine-keyboard, rule <code>keyboard/focus-not-returned</code></dd>
+                <dt>Scan tier</dt>
+                <dd>Likely</dd>
+                <dt>How to fix</dt>
+                <dd>
+                  When the overlay closes, move focus back to its trigger: `trigger.focus()` in the
+                  close handler. Native `&lt;dialog&gt;` restores focus automatically when it
+                  closes.
+                </dd>
+              </dl>
+            </li>
+          </ol>
+        </section>
+      </section>
+      <section id="manual" aria-labelledby="manual-h">
+        <h2 id="manual-h">Issues logged by the tester</h2>
+        <p>Barriers the tester found that the automated scan did not report.</p>
+        <section class="page">
+          <h3>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/skip-link-missing.html</span>
+          </h3>
+          <ol class="issues">
+            <li class="issue">
+              <h4>1. The site name link does not say it goes to the home page.</h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"
+                    >2.4.4 Link Purpose (In Context)</a
+                  >
+                  (A)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#site-header &gt; a</code></dd>
+                <dt>Logged by</dt>
+                <dd>Demo Tester</dd>
+                <dt>HTML</dt>
+                <dd><code>&lt;a href=&quot;#home&quot;&gt;Trail Shop&lt;/a&gt;</code></dd>
+              </dl>
+            </li>
+          </ol>
+        </section>
+      </section>
+      <section id="rejected" aria-labelledby="rejected-h" class="rejected">
+        <h2 id="rejected-h">Rejected findings</h2>
+        <p>
+          Automated findings the tester judged not to be barriers (false positives). Kept as
+          feedback for the checks.
+        </p>
+        <section class="page">
+          <h3>
+            Page: <span class="url">http://127.0.0.1:4173/keyboard/focus-order-backward.html</span>
+          </h3>
+          <ol class="issues">
+            <li class="issue">
+              <h4>
+                1. Tab moves from &quot;Country&quot; back up to &quot;Last name&quot;, against the
+                visual reading order. Keyboard-only and switch users lose their place, and screen
+                magnifier users have to search for focus.
+              </h4>
+              <dl>
+                <dt>WCAG</dt>
+                <dd>
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html"
+                    >2.4.3 Focus Order</a
+                  >
+                  (A),
+                  <a href="https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html"
+                    >1.3.2 Meaningful Sequence</a
+                  >
+                  (A)
+                </dd>
+                <dt>Element</dt>
+                <dd><code>#last-name</code></dd>
+                <dt>Found by</dt>
+                <dd>engine-keyboard, rule <code>keyboard/focus-order-backward</code></dd>
+                <dt>Scan tier</dt>
+                <dd>Likely</dd>
+                <dt>Tester note</dt>
+                <dd>Intended: matches the visual columns.</dd>
+              </dl>
+            </li>
+          </ol>
+        </section>
+      </section>
+      <section id="open" aria-labelledby="open-h" class="other">
+        <h2 id="open-h">Skipped and not reviewed</h2>
+        <p>Findings without a decision. Review them before treating this audit as complete.</p>
+        <p>Every finding has a decision.</p>
+      </section>
+      <p><small>Generated 2026-12-05 04:07 UTC by clear-a11y 0.1.0.</small></p>
+    </main>
+  </body>
+</html>
