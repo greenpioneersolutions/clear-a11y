@@ -1,6 +1,6 @@
-# Clear A11Y benchmark: phase-d-widgets
+# Clear A11Y benchmark: phase-e-screen-reader
 
-Generated 2026-12-05T07:43:05.259Z. Fixture pages: 254 (135 correct-pattern).
+Generated 2026-12-05T08:15:31.710Z. Fixture pages: 254 (135 correct-pattern).
 
 | Metric | Value |
 |---|---|

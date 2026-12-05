@@ -39,7 +39,7 @@ Testing the way people who use voice control, screen readers and keyboards actua
 - [x] Voice control engine (`engine-voice`) and a voice-control persona (ADR 0009).
 - [x] Offline virtual screen reader layer in `engine-at` (reading order, headings, landmarks, announcements).
 - [x] APG keyboard contracts for slider, radio group and tree (ADR 0014).
-- [ ] Optional: real screen reader confirmation (VoiceOver, NVDA) in an opt-in workflow.
+- [x] Optional: real screen reader confirmation (VoiceOver, NVDA) in an opt-in workflow (ADR 0015).
 
 ### Since v0.1
 
