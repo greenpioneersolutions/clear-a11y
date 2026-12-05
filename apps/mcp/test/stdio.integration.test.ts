@@ -62,10 +62,21 @@ const text = (r: CallToolResult) =>
 describe('clear-a11y MCP server over stdio', () => {
   let scanId = '';
 
-  it('lists the five tools with input and output schemas', async () => {
+  it('lists every tool with input and output schemas', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['get_findings', 'get_report', 'keyboard_walk', 'scan_repo', 'scan_url'].sort(),
+      [
+        'aria_pattern',
+        'explain_rule',
+        'fix_guidance',
+        'get_findings',
+        'get_report',
+        'keyboard_walk',
+        'list_rules',
+        'lookup_wcag',
+        'scan_repo',
+        'scan_url',
+      ].sort(),
     );
     for (const tool of tools) {
       expect(tool.description?.length).toBeGreaterThan(80);
@@ -172,6 +183,71 @@ describe('clear-a11y MCP server over stdio', () => {
     expect(text(result)).toContain('[BACKWARD] #last-name');
   });
 
+  it('fix_guidance joins a real finding with its rule, a code example and the re-scan call', async () => {
+    const url = server.url('keyboard/focus-not-visible.html');
+    const scan = structured(await call('scan_url', { url, engines: ['keyboard'], states: false }));
+    const findings = structured(
+      await call('get_findings', {
+        scanId: scan['scanId'],
+        ruleId: 'keyboard/focus-not-visible',
+        tier: 'violation',
+      }),
+    )['findings'] as { id: string }[];
+    expect(findings.length).toBeGreaterThan(0);
+
+    const result = await call('fix_guidance', {
+      scanId: scan['scanId'],
+      findingId: findings[0]?.id,
+    });
+    expect(result.isError).toBeFalsy();
+    const out = structured(result);
+    expect(out).toMatchObject({
+      ruleId: 'keyboard/focus-not-visible',
+      tier: 'violation',
+      ruleKnown: true,
+      location: { page: { url } },
+      verify: { rescan: { tool: 'scan_url', args: { url, engines: ['keyboard'] } } },
+    });
+    expect((out['wcag'] as { sc: string; understanding: string }[])[0]).toMatchObject({
+      sc: '2.4.7',
+      understanding: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html',
+    });
+    expect((out['codeExamples'] as { code: string }[])[0]?.code).toContain(':focus-visible');
+    expect((out['correctPattern'] as { path: string }[])[0]?.path).toBe(
+      'fixtures/site/keyboard/focus-not-visible-ok.html',
+    );
+    expect(text(result)).toContain('<untrusted-scan-data>');
+
+    // The re-scan call it suggests works as given.
+    const verify = out['verify'] as { rescan: { tool: string; args: Record<string, unknown> } };
+    const rescan = await call(verify.rescan.tool, verify.rescan.args);
+    expect(rescan.isError).toBeFalsy();
+    expect(structured(rescan)['kind']).toBe('url');
+  });
+
+  it('explains rules, looks up WCAG, describes widget contracts and lists rules', async () => {
+    const rule = await call('explain_rule', { ruleId: 'widgets/tabs-keyboard' });
+    expect(rule.isError).toBeFalsy();
+    expect(structured(rule)).toMatchObject({ id: 'widgets/tabs-keyboard', tier: 'violation' });
+    expect(text(rule)).toMatch(/## How to fix/);
+
+    const wcag = structured(await call('lookup_wcag', { query: 'focus visible' }));
+    const match = (wcag['matches'] as { sc: string; coverage: { automated: boolean } }[])[0];
+    expect(match).toMatchObject({ sc: '2.4.7', coverage: { automated: true } });
+
+    const pattern = structured(await call('aria_pattern', { name: 'menu button' }));
+    expect(pattern).toMatchObject({
+      kind: 'menu-button',
+      apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/',
+    });
+
+    const list = structured(await call('list_rules', { engine: 'widgets' }));
+    expect((list['rules'] as { id: string }[]).map((r) => r.id)).toContain('widgets/tabs-keyboard');
+
+    const unknown = await call('explain_rule', { ruleId: 'keyboard/nope' });
+    expect(unknown.isError).toBe(true);
+  });
+
   it('scan_repo lints a local repo without running it', async () => {
     const result = await call('scan_repo', { path: join(fixturesReposDir(), 'react-sample') });
     expect(result.isError).toBeFalsy();
@@ -205,6 +281,13 @@ describe('clear-a11y MCP server over stdio', () => {
     const missing = await call('scan_repo', { path: join(outDir, 'does-not-exist') });
     expect(missing.isError).toBe(true);
     expect(text(missing)).toMatch(/does not exist/);
+  });
+
+  it('exposes rule and WCAG knowledge as resources', async () => {
+    const rule = await client.readResource({ uri: 'clear-a11y://rules/keyboard/keyboard-trap' });
+    expect((rule.contents[0] as { text: string }).text).toMatch(/keyboard\/keyboard-trap/);
+    const sc = await client.readResource({ uri: 'clear-a11y://wcag/2.1.2' });
+    expect((sc.contents[0] as { text: string }).text).toMatch(/2\.1\.2 No Keyboard Trap/);
   });
 
   it('exposes SKILL.md and recent scans as resources', async () => {

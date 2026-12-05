@@ -1,6 +1,6 @@
 # @clear-a11y/mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It lets your own coding agent (Claude Code, Cursor, VS Code, Claude Desktop and other MCP clients) scan web pages and source repos for accessibility barriers, walk the keyboard focus order, and fetch findings and reports. A bundled [`SKILL.md`](SKILL.md) teaches the agent the loop: scan, judge the `needs-review` items, fix the code, re-scan to verify.
+A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It lets your own coding agent (Claude Code, Cursor, VS Code, Claude Desktop and other MCP clients) scan web pages and source repos for accessibility barriers, walk the keyboard focus order, and fetch findings and reports. Built-in knowledge tools explain each rule and WCAG criterion and give code-level fix guidance for a specific finding, with the re-scan that verifies it. A bundled [`SKILL.md`](SKILL.md) teaches the agent the loop: scan, judge the `needs-review` items, get fix guidance, fix the code, re-scan to verify.
 
 This is the "no API key" way to get AI judgment: the deterministic engines run locally, and **your agent** does the judging under your own account. The server never calls an AI model and never signs in to any chat subscription.
 
@@ -106,10 +106,26 @@ Page through a recent scan's findings, sorted violations first. Filters: `tier`,
 
 Write a report for a scan and return its `path` and size. `format`: `markdown`, `json` (canonical), `sarif` (code scanning) or `html` (for people). Markdown, JSON and SARIF come back inline up to 20,000 characters, otherwise as a path plus a 2,000-character preview. HTML is always returned as a path.
 
+### Knowledge tools
+
+These answer from [`@clear-a11y/knowledge`](../../packages/knowledge/README.md): Clear A11Y's own rule docs, rule metadata, widget keyboard contracts and benchmark coverage, built into the package. They need no browser, no network and no model. Every answer names its WCAG success criteria with a link to the W3C Understanding document, and links to the W3C and APG text instead of quoting it. None of them says a page passes or conforms to WCAG: a clean result only means these checks found nothing.
+
+| Tool           | Inputs                                                                           | Returns                                                                                                                                                                                                                                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fix_guidance` | `scanId`, `findingId`                                                            | The finding joined with its rule: `location` (selector, page, state, viewport; `source` file, line and absolute `path` for repo scans), `wcag`, `whyItMatters`, `howToFix` (Markdown with code), `codeExamples`, `correctPattern` pages, ordered `steps`, and `verify` (`rescan` tool call, `cli` command, manual check). |
+| `explain_rule` | `ruleId` (`keyboard/focus-not-visible`, `static/image-alt`, `repo/jsx-a11y/...`) | What it checks, why it matters, who it affects, when it reports each tier, how to fix it with code, correct-pattern and barrier pages, limitations, `howToVerify` and links.                                                                                                                                              |
+| `lookup_wcag`  | `query` (`"2.4.7"`, `"2.4"` or title words), `limit` (default 10)                | Per criterion: title, level, principle, version, Understanding link, the rules that test it, and `coverage` (`automated`, rule counts by source, seeded-benchmark recall, a one-line `summary`).                                                                                                                          |
+| `aria_pattern` | `name` (`tabs`, `menu-button`, `menubar`, `combobox`, `listbox`, `dialog`, ...)  | The keyboard contract Clear A11Y tests (keys and what it expects), the roles it detects, the rules and WCAG criteria involved, and the APG pattern link.                                                                                                                                                                  |
+| `list_rules`   | `engine`, `wcag`, `tier`, `source` (`engine`, `ai`, `axe`, `lint`), `query`      | Rules with WCAG criteria, default tier, engine and doc page link; paged (`limit` default 50, max 200).                                                                                                                                                                                                                    |
+
+Unknown rules, widgets, scans and findings return a tool error that says what to try instead (for example "Did you mean: keyboard/focus-not-visible?").
+
 ### Resources
 
 - `clear-a11y://skill`: the bundled `SKILL.md`.
 - `clear-a11y://scans/{scanId}`: summary and top findings of each recent scan (listed, newest first).
+- `clear-a11y://rules/{ruleId}`: one rule explained (Markdown), e.g. `clear-a11y://rules/keyboard/keyboard-trap`. Every rule is listed.
+- `clear-a11y://wcag/{sc}`: one WCAG 2.2 success criterion with its rules and coverage (Markdown), e.g. `clear-a11y://wcag/2.4.7`.
 
 ## Tiers
 

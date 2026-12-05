@@ -36,7 +36,7 @@ describe('SKILL.md', () => {
 });
 
 describe('createServer', () => {
-  it('registers the five tools without launching a browser', async () => {
+  it('registers every tool without launching a browser', async () => {
     let launched = false;
     const mcp = createServer({
       launch: async () => {

@@ -37,6 +37,7 @@
   "dependencies": {
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",
@@ -46,7 +47,7 @@
   "devDependencies": {
     "@clear-a11y/test-utils": "workspace:*"
   },
-  "description": "Clear A11Y MCP server: lets your own coding agent scan sites and repos for accessibility barriers, walk the keyboard focus path and fetch findings and reports.",
+  "description": "Clear A11Y MCP server: lets your own coding agent scan sites and repos for accessibility barriers, walk the keyboard focus path, fetch findings and reports, and get fix guidance, rule explanations and WCAG lookups tied to its findings.",
   "keywords": [
     "accessibility",
     "a11y",
