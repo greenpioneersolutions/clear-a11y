@@ -1,5 +1,6 @@
 export { toJson, parseScanResult } from './json.js';
 export { toText } from './text.js';
+export { diffToText, type DiffTextOptions } from './diff-text.js';
 export { toMarkdownSummary, type MarkdownSummaryOptions } from './markdown/summary.js';
 export { escapeMarkdown, markdownCode, markdownLink } from './markdown/escape.js';
 export {
