@@ -9,7 +9,14 @@ import {
 import { nullArtifactSink } from './artifacts.js';
 import { startEgressGuard, type EgressGuard, type EgressOptions } from './egress/guard.js';
 import { silentLogger } from './logger.js';
-import type { ArtifactSink, Logger, PageContext, PassInput, StateMeta } from './types.js';
+import type {
+  ArtifactSink,
+  Logger,
+  Observation,
+  PageContext,
+  PassInput,
+  StateMeta,
+} from './types.js';
 
 /** Common viewports. `reflow` is the WCAG 1.4.10 width (320 CSS px). */
 export const VIEWPORTS = {
@@ -128,6 +135,8 @@ export function createPageContext(input: {
   artifacts?: ArtifactSink;
   log?: Logger;
   recordPass?: (pass: PassInput) => void;
+  recordObservation?: (observation: Observation) => void;
+  observations?: () => readonly Observation[];
 }): PageContext {
   return {
     page: input.page,
@@ -139,6 +148,8 @@ export function createPageContext(input: {
     artifacts: input.artifacts ?? nullArtifactSink,
     log: input.log ?? silentLogger,
     ...(input.recordPass ? { recordPass: input.recordPass } : {}),
+    ...(input.recordObservation ? { recordObservation: input.recordObservation } : {}),
+    ...(input.observations ? { observations: input.observations } : {}),
   };
 }
 

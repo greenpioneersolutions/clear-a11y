@@ -3,6 +3,7 @@ export type {
   Engine,
   Logger,
   PageContext,
+  Observation,
   PageHelpers,
   PassInput,
   StateMeta,
