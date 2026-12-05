@@ -68,7 +68,7 @@ export const VERDICT_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** Without `suggestion`: sent when `ai.recommend` is off, so the model writes none (ADR 0011). */
+/** Without `suggestion`: sent when `ai.recommend` is off, so the model writes none (ADR 0020). */
 export const VERDICT_JSON_SCHEMA_NO_SUGGESTION = {
   ...VERDICT_JSON_SCHEMA,
   properties: {

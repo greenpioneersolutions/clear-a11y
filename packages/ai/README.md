@@ -167,7 +167,7 @@ All under `ai` in the config (validated by `AiOptionsSchema`):
 | `likelyThreshold`       | `0.7`                   | `fail` confidence needed for `likely`.                                                                                                                       |
 | `reportUncertain`       | `true`                  | Report `uncertain` answers as needs-review questions.                                                                                                        |
 | `images`                | `true`                  | Send image crops to the alt-text and alt-text-set judges.                                                                                                    |
-| `recommend`             | `false`                 | Ask for a recommended alt text, label or message on failing elements, marked as AI-generated (ADR 0011). Off: verdict and reason only. Never changes a tier. |
+| `recommend`             | `false`                 | Ask for a recommended alt text, label or message on failing elements, marked as AI-generated (ADR 0020). Off: verdict and reason only. Never changes a tier. |
 | `budgetMs`              | 80% of scan `timeoutMs` | Time budget per page and state.                                                                                                                              |
 | `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).                                                                                                          |
 | `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                                                                                                                  |

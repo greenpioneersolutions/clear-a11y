@@ -58,7 +58,7 @@ describe('verdict to finding', () => {
     expect(f.question).toBeUndefined();
   });
 
-  it('with ai.recommend, keeps the suggestion marked as AI-generated and leaves the tier alone (ADR 0011)', () => {
+  it('with ai.recommend, keeps the suggestion marked as AI-generated and leaves the tier alone (ADR 0020)', () => {
     const off = run(verdict('fail', 0.7))!;
     const on = run(verdict('fail', 0.7), { recommend: true })!;
     expect(on.tier).toBe(off.tier);

@@ -39,7 +39,7 @@ Say what is wrong and how to fix it.
 <p id="dob-error">Enter your date of birth as DD/MM/YYYY, for example 21/04/1990.</p>
 ```
 
-The finding's `fix` starts with the model's concrete suggestion when it gave one.
+With [`ai.recommend`](../../providers.md#recommendations) on (`--recommend`), the finding also carries the model's suggested text, marked as AI-generated in every report; it never changes the tier. Off (the default), the finding has the verdict and a short reason only.
 
 ## Examples
 

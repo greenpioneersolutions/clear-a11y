@@ -37,7 +37,7 @@ Say what the section is about or what to enter.
 <h2>Delivery and returns</h2>
 ```
 
-The finding's `fix` starts with the model's concrete suggestion when it gave one.
+With [`ai.recommend`](../../providers.md#recommendations) on (`--recommend`), the finding also carries the model's suggested text, marked as AI-generated in every report; it never changes the tier. Off (the default), the finding has the verdict and a short reason only.
 
 ## Examples
 

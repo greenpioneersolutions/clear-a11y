@@ -21,7 +21,7 @@ const finding = (data: Record<string, unknown> | undefined) =>
     ...(data ? { evidence: { data } } : {}),
   });
 
-describe('AI recommendations (ADR 0011)', () => {
+describe('AI recommendations (ADR 0020)', () => {
   it('reads a well-formed recommendation and ignores anything else', () => {
     expect(recommendationOf(finding({ recommendation: rec }))).toEqual(rec);
     expect(recommendationOf(finding(undefined))).toBeUndefined();

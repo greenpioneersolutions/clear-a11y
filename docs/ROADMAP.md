@@ -61,7 +61,7 @@ Review content the way a human auditor does, and make retests nearly free.
 - [x] **Retest against a previous report** (`clear-a11y retest`, `scan --previous`, MCP `retest`): six statuses, element relocation, fix checks for the recommended fix, a "Since your last report" section. No AI, no database. [ADR 0016](adr/0016-retest-status-model.md), [guide](retest.md).
 - [x] **Holistic image review** (`ai/alt-text-set`): one AI request per page reads all content images together (alt, file name, size, link or button, caption, nearby text, reading order, crops) and flags repeated alts, alts that miss the purpose, should-be-decorative and meaningful-but-decorative images, and sequences that can't be followed. Images judged fine are recorded as "checked: sufficient". [ADR 0017](adr/0017-ai-set-judges.md), [rule](rules/ai/alt-text-set.md).
 - [x] **ARIA and message communication review** (`ai/aria-communication`): one AI request per page reviews suspicious ARIA labels, descriptions and status, alert and live region messages (including those heard after pressing buttons and submitting forms) against three questions: does it communicate, is it right for this control or state, does it help the user follow the process. [ADR 0018](adr/0018-engine-observations.md), [rule](rules/ai/aria-communication.md).
-- [ ] Optional AI recommendations (`ai.recommend`, `--recommend`), always marked as AI-generated.
+- [x] **Optional AI recommendations** (`ai.recommend`, `--recommend`): suggested alt text, labels and messages on failing elements, one per image in a set, written to work together. Marked as AI-generated in JSON, SARIF, HTML and text; never changes a tier. [ADR 0020](adr/0020-ai-recommendations.md).
 
 ### v0.3: Depth
 

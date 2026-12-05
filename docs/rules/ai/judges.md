@@ -12,7 +12,7 @@ The AI judges answer the questions a human auditor answers by reading, not measu
 
 1. **Deterministic candidate selection.** Code reads the live page (read-only) and picks the few elements worth asking about, most suspicious first, capped per judge (`ai.maxCandidatesPerJudge`) and per page (`ai.maxCallsPerPage`). Clear cases code can decide on its own are not sent: they are deterministic rules elsewhere (for example `at/alt-text-suspicious`, `at/link-text-generic`, `at/label-in-name`).
 2. **One narrow question per candidate**, from a versioned prompt file (`packages/ai/prompts/<judge>.v1.md`) plus the shared system prompt. Page data goes only inside a delimited `<page_data>` block.
-3. **A schema-validated verdict**: `{ verdict: pass | fail | uncertain, confidence, reason, suggestion? }`.
+3. **A schema-validated verdict**: `{ verdict: pass | fail | uncertain, confidence, reason }`, plus `suggestion` when `ai.recommend` is on (the schema sent to the model only has that field then).
 4. **Mapping**: `fail` with confidence ≥ `ai.likelyThreshold` (0.7) → `likely`; lower-confidence `fail`, `uncertain` and invalid output → `needs-review` with a yes/no question; `pass` → nothing. Candidate text that looks like instructions to an AI is always at least `needs-review`.
 
 **Set judges** review several elements together, because some problems only show when you read them in order. [`ai/alt-text-set`](alt-text-set.md) sends all of a page's images in one request; [`ai/aria-communication`](aria-communication.md) sends the page's suspicious ARIA labels, descriptions and messages, including those engine-at heard announced after pressing buttons and submitting forms (ADR 0018). The verdict adds `items`, one per element (`{ item, verdict, confidence, issue?, reason, suggestion? }`), and each element gets its own finding with the same tier rules. Elements judged sufficient are recorded as passes ("checked: sufficient", ADR 0003 pass records; AI passes never resolve another engine's finding). If anything in the request looks like instructions to an AI, no element of the set is recorded as a pass.
@@ -41,7 +41,7 @@ These are judgment calls. W3C's Understanding documents describe them in terms o
 
 ## How to fix
 
-Each finding's `fix` carries the model's concrete suggestion (better alt text, link text, label or message) followed by the judge's general advice.
+Each finding's `fix` is the judge's general advice. With `ai.recommend` on (`--recommend`), the model also writes a concrete suggestion (better alt text, link text, label or message). It goes in `evidence.data.recommendation` with `aiGenerated: true`, the provider and the model, and `fix` starts with `AI-generated suggestion: "…"`. The HTML report shows it as a separate "AI-generated suggestion", SARIF as `properties.suggestion` with `aiGenerated`. It never changes the tier ([ADR 0020](../../adr/0020-ai-recommendations.md)).
 
 ## Configure
 

@@ -42,3 +42,4 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0017](0017-ai-set-judges.md)                   | AI set judges and "checked: sufficient" records             | Accepted |
 | [0018](0018-engine-observations.md)             | Engines share observations through the runner               | Accepted |
 | [0019](0019-human-verdict-layer.md)             | Human verdicts are a separate layer                         | Accepted |
+| [0020](0020-ai-recommendations.md)              | AI recommendations are opt-in and always marked             | Accepted |

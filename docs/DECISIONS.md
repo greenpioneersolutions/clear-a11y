@@ -1692,3 +1692,17 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 ## 2026-12-04: ADR numbering for guided review
 
 - **Decision:** The human verdict ADR is 0019. ADR 0001 to 0018 are taken on `main` (0007 by watch mode, 0017 by AI set judges, 0018 by engine observations).
+
+## 2026-12-04: AI recommendations are opt-in and always marked (ADR 0020)
+
+- **Decision:** ADR number 0020. ADRs up to 0019 are on `main` (0019 is the human verdict layer from guided review).
+- **Decision:** New config key `ai.recommend` (default `false`) and CLI flag `--recommend` on `scan` and `retest`. Off: the JSON schema sent to the model has no `suggestion` field, and findings carry the verdict and a short reason only. On: each failing element gets `evidence.data.recommendation` (`text`, `aiGenerated: true`, `provider`, `model`, `judge`), `fix` starts with `AI-generated suggestion: "…"`, the HTML report shows a separate "AI-generated suggestion" entry, SARIF adds `properties.suggestion` and `aiGenerated`, and text output adds one marked line. Set judges give one suggestion per member, written to work together. See [ADR 0020](adr/0020-ai-recommendations.md).
+- **Why:** Suggested text saves time but is the model's opinion; it must be the user's choice, cost nothing when off, and never read as Clear A11Y's own advice or move a tier.
+- **Alternatives:** Always ask and hide in the report (still costs tokens and stores generated text); a new `Finding.suggestion` field (public schema change for an opt-in AI feature); letting confident suggestions raise the tier (a suggestion is not evidence).
+
+## 2026-12-04: Recommendation details
+
+- **Decision:** `ai.recommend` is declared in `@clear-a11y/core`'s config schema (with a description, so the docs site's configuration reference lists it) and in `@clear-a11y/ai`'s options.
+- **Decision:** With recommendations off, AI findings no longer carry the model's suggestion in `fix` or `evidence.data.suggestion`. Before this change they did whenever the model sent one. Called out in the commit body.
+- **Decision:** Prompts keep describing `suggestion` as optional; the schema decides whether a model can send it, so no prompt version changed.
+- **Decision:** `--recommend` without a provider prints a note and does nothing else.
