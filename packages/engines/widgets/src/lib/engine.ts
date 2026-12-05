@@ -8,7 +8,10 @@ import { runDisclosure } from './contracts/disclosure.js';
 import { runGrid } from './contracts/grid.js';
 import { runListbox } from './contracts/listbox.js';
 import { runMenuButton, runMenubar } from './contracts/menu.js';
+import { runRadioGroup } from './contracts/radio-group.js';
+import { runSlider } from './contracts/slider.js';
 import { runTabs } from './contracts/tabs.js';
+import { runTree } from './contracts/tree.js';
 import { detectWidgets, type Detection } from './detect.js';
 import { Driver } from './driver.js';
 import { ENGINE_NAME } from './engine-name.js';
@@ -26,6 +29,9 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   dialog: runDialog,
   disclosure: runDisclosure,
   grid: runGrid,
+  slider: runSlider,
+  radiogroup: runRadioGroup,
+  tree: runTree,
 };
 
 /** Screenshot crops per page are capped to keep scans fast. */

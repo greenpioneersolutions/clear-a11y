@@ -1,0 +1,15 @@
+{
+  "page": "widgets/radio-group-keyboard.html",
+  "title": "Delivery: radio group barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/radio-group-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#delivery",
+      "layer": "widgets",
+      "description": "Only the first delivery option is in the Tab sequence and the arrow keys do nothing, so keyboard users cannot choose Express or Collect in store.",
+      "ruleId": "widgets/radio-group-keyboard"
+    }
+  ]
+}

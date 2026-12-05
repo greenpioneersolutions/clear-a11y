@@ -9,13 +9,19 @@ export const WIDGET_KINDS = [
   'dialog',
   'disclosure',
   'grid',
+  'slider',
+  'radiogroup',
+  'tree',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** A widget found on the page, addressed by stable selectors so it survives a reload. */
 export interface Widget {
   kind: WidgetKind;
-  /** The widget root (tablist, menu button, combobox, listbox, grid, disclosure button, dialog). */
+  /**
+   * The widget root (tablist, menu button, combobox, listbox, grid, disclosure button, dialog,
+   * slider, radio group, tree).
+   */
   selector: string;
   /** Related element: popup of a menu button or combobox, region of a disclosure, dialog of a trigger. */
   related?: string;

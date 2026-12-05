@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: radio group barrier</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='radio'] { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
+      [role='radio']::before { content: ''; width: 16px; height: 16px; border: 2px solid #1a1a1a; border-radius: 50%; }
+      [role='radio'][aria-checked='true']::before { background: radial-gradient(#1a5fb4 45%, #fff 50%); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Seeded barrier (WCAG 2.1.1): custom radios with one Tab stop. Clicking checks a radio,
+           but the arrow keys and Space do nothing, so the other options cannot be reached.
+           Expected findings: fixtures/expected/widgets/radio-group-keyboard.json -->
+      <p id="delivery-label">Delivery</p>
+      <div id="delivery" role="radiogroup" aria-labelledby="delivery-label">
+        <div id="delivery-standard" role="radio" aria-checked="true" tabindex="0">Standard, free</div>
+        <div id="delivery-express" role="radio" aria-checked="false" tabindex="-1">Express, £4.99</div>
+        <div id="delivery-collect" role="radio" aria-checked="false" tabindex="-1">Collect in store</div>
+      </div>
+    </main>
+    <script>
+      const radios = [...document.querySelectorAll('[role=radio]')];
+      function check(radio) {
+        for (const r of radios) {
+          r.setAttribute('aria-checked', String(r === radio));
+          r.tabIndex = r === radio ? 0 : -1;
+        }
+        radio.focus();
+      }
+      radios.forEach((radio) => radio.addEventListener('click', () => check(radio)));
+
+    </script>
+  </body>
+</html>

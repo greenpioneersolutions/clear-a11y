@@ -204,6 +204,49 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/slider-keyboard', () => {
+    it('finds a slider no key moves', async () => {
+      const f = expectFinding(await scan('widgets/slider-keyboard.html'), {
+        ruleId: 'widgets/slider-keyboard',
+        selector: '#volume',
+      });
+      expect(f).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+    });
+
+    it('accepts the APG slider', async () => {
+      expect(await scan('widgets/slider-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('widgets/radio-group-keyboard', () => {
+    it('finds radios the arrow keys cannot reach', async () => {
+      const f = expectFinding(await scan('widgets/radio-group-keyboard.html'), {
+        ruleId: 'widgets/radio-group-keyboard',
+        selector: '#delivery',
+      });
+      expect(f).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      expect(f.message).toContain('Only 1 of 3 radios');
+    });
+
+    it('accepts the APG radio group', async () => {
+      expect(await scan('widgets/radio-group-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('widgets/tree-keyboard', () => {
+    it('finds a folder that opens with a click but no key', async () => {
+      const f = expectFinding(await scan('widgets/tree-keyboard.html'), {
+        ruleId: 'widgets/tree-keyboard',
+        selector: '#folder-docs',
+      });
+      expect(f).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+    });
+
+    it('accepts the APG tree view', async () => {
+      expect(await scan('widgets/tree-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
   it('reports nothing (any tier) on every correct-pattern page', async () => {
     const okPages = expectedPages().filter((p) => p.correctPattern);
     expect(okPages.length).toBeGreaterThan(10);

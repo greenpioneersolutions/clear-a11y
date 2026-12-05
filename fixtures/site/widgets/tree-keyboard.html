@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Files: tree view barrier</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='tree'], [role='group'] { list-style: none; margin: 0; padding-left: 1.25rem; }
+      [role='tree'] { padding-left: 0; }
+      [role='treeitem'] { padding: 0.15rem 0.25rem; cursor: pointer; }
+      [role='treeitem'][aria-expanded='false'] > [role='group'] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shared files</h1>
+      <!-- Seeded barrier (WCAG 2.1.1): Up and Down Arrow move between folders, but a folder only
+           opens with a mouse click. Neither Right Arrow nor Enter opens it, so keyboard users
+           cannot reach the files inside. Expected findings: fixtures/expected/widgets/tree-keyboard.json -->
+      <ul id="files" role="tree" aria-label="Shared files">
+        <li id="folder-docs" role="treeitem" aria-expanded="false" tabindex="0">
+          <span>Documents</span>
+          <ul role="group">
+            <li id="file-budget" role="treeitem" tabindex="-1">Budget.xlsx</li>
+            <li id="file-plan" role="treeitem" tabindex="-1">Plan.docx</li>
+          </ul>
+        </li>
+        <li id="folder-photos" role="treeitem" aria-expanded="false" tabindex="-1">
+          <span>Photos</span>
+          <ul role="group">
+            <li id="file-beach" role="treeitem" tabindex="-1">Beach.jpg</li>
+          </ul>
+        </li>
+        <li id="file-notes" role="treeitem" tabindex="-1">Notes.txt</li>
+      </ul>
+    </main>
+    <script>
+      const tree = document.getElementById('files');
+      const visibleItems = () =>
+        [...tree.querySelectorAll('[role=treeitem]')].filter((i) => i.offsetParent !== null);
+      function focusItem(item) {
+        for (const i of tree.querySelectorAll('[role=treeitem]')) i.tabIndex = i === item ? 0 : -1;
+        item.focus();
+      }
+      function toggle(item) {
+        item.setAttribute('aria-expanded', String(item.getAttribute('aria-expanded') !== 'true'));
+      }
+      function move(delta) {
+        const items = visibleItems();
+        const i = items.indexOf(document.activeElement);
+        const next = items[i + delta];
+        if (next) focusItem(next);
+      }
+      tree.addEventListener('click', (event) => {
+        const item = event.target.closest('[role=treeitem]');
+        if (!item) return;
+        if (item.hasAttribute('aria-expanded')) toggle(item);
+        focusItem(item);
+        event.stopPropagation();
+      });
+      tree.addEventListener('keydown', (event) => {
+        const item = event.target.closest('[role=treeitem]');
+        if (!item) return;
+        if (event.key === 'ArrowDown') move(1);
+        else if (event.key === 'ArrowUp') move(-1);
+
+        else return;
+        event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

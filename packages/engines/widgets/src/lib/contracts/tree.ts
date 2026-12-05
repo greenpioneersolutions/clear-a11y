@@ -1,0 +1,124 @@
+import { evaluateTree, type TreeBranchStep, type TreeNavStep } from '../../rules/tree-keyboard.js';
+import type { Driver } from '../driver.js';
+import type { Problem, Widget } from '../types.js';
+
+interface TreeRead {
+  items: number;
+  tabbable: boolean;
+  allItemsTabbable: boolean;
+  /** What Tab lands on: the tree itself or its tabbable item. */
+  target: string | null;
+  /** The first visible collapsed branch. */
+  branch: string | null;
+  active: string | null;
+}
+
+/** Runs in the page. */
+function readTree(selector: string): TreeRead | null {
+  const h = window.__clearA11y!;
+  const tree = document.querySelector(selector) as HTMLElement | null;
+  if (!tree) return null;
+  const items = Array.from(tree.querySelectorAll('[role~="treeitem"]')).filter(
+    (i) => i.closest('[role~="tree"]') === tree && h.isVisible(i),
+  ) as HTMLElement[];
+  const tabbableItems = items.filter((i) => i.tabIndex >= 0);
+  const treeTabbable = tree.tabIndex >= 0 && h.isVisible(tree);
+  const target = treeTabbable ? tree : (tabbableItems[0] ?? null);
+  const branch = items.find((i) => i.getAttribute('aria-expanded') === 'false') ?? null;
+  const id = tree.getAttribute('aria-activedescendant');
+  const activeEl = id ? document.getElementById(id) : null;
+  const focused = document.activeElement as HTMLElement | null;
+  const active =
+    activeEl && items.includes(activeEl as HTMLElement)
+      ? activeEl
+      : focused && items.includes(focused)
+        ? focused
+        : null;
+  return {
+    items: items.length,
+    tabbable: !!target,
+    allItemsTabbable: items.length > 0 && tabbableItems.length === items.length,
+    target: target ? h.selector(target) : null,
+    branch: branch ? h.selector(branch) : null,
+    active: active ? h.selector(active) : null,
+  };
+}
+
+/** Runs in the page: the branch's state and how many items of its tree are visible. */
+function readBranch(arg: { tree: string; branch: string }): Omit<TreeBranchStep, 'key'> | null {
+  const h = window.__clearA11y!;
+  const tree = document.querySelector(arg.tree);
+  const branch = document.querySelector(arg.branch);
+  if (!tree || !branch) return null;
+  return {
+    expanded: branch.getAttribute('aria-expanded'),
+    visibleItems: Array.from(tree.querySelectorAll('[role~="treeitem"]')).filter((i) =>
+      h.isVisible(i),
+    ).length,
+  };
+}
+
+/** APG tree view: Down Arrow moves between items; Right Arrow (or Enter) opens a branch. */
+export async function runTree(drv: Driver, widget: Widget): Promise<Problem[]> {
+  await drv.fresh();
+  const initial = await drv.evaluate(readTree, widget.selector);
+  if (!initial) return [];
+  const nav: TreeNavStep[] = [];
+  if (initial.target) {
+    await drv.focus(initial.target);
+    nav.push({ key: 'start', active: (await drv.evaluate(readTree, widget.selector))!.active });
+    for (let i = 0; i < 2; i++) {
+      await drv.press('ArrowDown');
+      const r = await drv.evaluate(readTree, widget.selector);
+      if (r) nav.push({ key: 'ArrowDown', active: r.active });
+    }
+  }
+  const branch = initial.branch;
+  if (!branch || !initial.target) {
+    return evaluateTree({
+      tree: widget.selector,
+      items: initial.items,
+      tabbable: initial.tabbable,
+      allItemsTabbable: initial.allItemsTabbable,
+      nav,
+    });
+  }
+  const arg = { tree: widget.selector, branch };
+  const read = async (key: string): Promise<TreeBranchStep | undefined> => {
+    const r = await drv.evaluate(readBranch, arg);
+    return r ? { key, ...r } : undefined;
+  };
+  const keys: TreeBranchStep[] = [];
+  await drv.fresh();
+  // Roving focus: focus the branch itself. aria-activedescendant trees keep focus on the tree,
+  // and the arrow keys have already moved the active item; focus the tree and walk to the branch.
+  await drv.focus(initial.target === widget.selector ? widget.selector : branch);
+  const first = await read('start');
+  if (first) keys.push(first);
+  await drv.press('ArrowRight');
+  const right = await read('ArrowRight');
+  if (right) keys.push(right);
+  let click: TreeBranchStep[] | undefined;
+  if (right && right.expanded !== 'true' && right.visibleItems === first?.visibleItems) {
+    await drv.press('Enter');
+    const enter = await read('Enter');
+    if (enter) keys.push(enter);
+    if (enter && enter.expanded !== 'true' && enter.visibleItems === first?.visibleItems) {
+      await drv.fresh();
+      const before = await read('start');
+      await drv.click(branch);
+      const after = await read('click');
+      click = [before, after].filter((s): s is TreeBranchStep => !!s);
+    }
+  }
+  return evaluateTree({
+    tree: widget.selector,
+    items: initial.items,
+    tabbable: initial.tabbable,
+    allItemsTabbable: initial.allItemsTabbable,
+    nav,
+    branch,
+    keys,
+    ...(click ? { click } : {}),
+  });
+}

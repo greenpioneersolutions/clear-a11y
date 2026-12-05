@@ -1,0 +1,15 @@
+{
+  "page": "widgets/tree-keyboard.html",
+  "title": "Files: tree view barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/tree-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#folder-docs",
+      "layer": "widgets",
+      "description": "The Documents folder opens with a mouse click, but neither Right Arrow nor Enter opens it, so keyboard users cannot reach the files inside.",
+      "ruleId": "widgets/tree-keyboard"
+    }
+  ]
+}
