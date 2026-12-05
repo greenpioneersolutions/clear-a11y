@@ -1,0 +1,496 @@
+{
+  "format": "clear-a11y-audit",
+  "version": 1,
+  "generatedAt": "2026-12-05T04:07:59.150Z",
+  "tool": {
+    "name": "clear-a11y",
+    "version": "0.1.0"
+  },
+  "session": {
+    "id": "20261205-040756-a3c36894",
+    "tester": "Demo Tester",
+    "createdAt": "2026-12-05T04:07:56.206Z",
+    "updatedAt": "2026-12-05T04:07:59.148Z",
+    "totalTimeMs": 2939,
+    "itemTimeMs": 420,
+    "averageItemMs": 84,
+    "runs": [
+      {
+        "startedAt": "2026-12-05T04:07:56.209Z",
+        "endedAt": "2026-12-05T04:07:59.148Z"
+      }
+    ]
+  },
+  "source": {
+    "report": "report.json",
+    "tool": {
+      "name": "clear-a11y",
+      "version": "0.1.0"
+    },
+    "scannedAt": "2026-12-05T04:07:56.205Z",
+    "targets": [
+      "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+      "http://127.0.0.1:4173/keyboard/skip-link-missing.html",
+      "http://127.0.0.1:4173/keyboard/focus-not-returned.html"
+    ]
+  },
+  "scope": {
+    "pages": [
+      "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+      "http://127.0.0.1:4173/keyboard/focus-not-returned.html",
+      "http://127.0.0.1:4173/keyboard/skip-link-missing.html"
+    ]
+  },
+  "summary": {
+    "inScope": 5,
+    "issues": 5,
+    "confirmed": 4,
+    "manual": 1,
+    "rejected": 1,
+    "skipped": 0,
+    "notReviewed": 0
+  },
+  "criteria": [
+    {
+      "sc": "1.3.2",
+      "title": "Meaningful Sequence",
+      "level": "A",
+      "issues": 0,
+      "confirmed": 0,
+      "manual": 0,
+      "rejected": 1
+    },
+    {
+      "sc": "1.4.10",
+      "title": "Reflow",
+      "level": "AA",
+      "issues": 2,
+      "confirmed": 2,
+      "manual": 0,
+      "rejected": 0
+    },
+    {
+      "sc": "2.4.1",
+      "title": "Bypass Blocks",
+      "level": "A",
+      "issues": 1,
+      "confirmed": 1,
+      "manual": 0,
+      "rejected": 0
+    },
+    {
+      "sc": "2.4.3",
+      "title": "Focus Order",
+      "level": "A",
+      "issues": 1,
+      "confirmed": 1,
+      "manual": 0,
+      "rejected": 1
+    },
+    {
+      "sc": "2.4.4",
+      "title": "Link Purpose (In Context)",
+      "level": "A",
+      "issues": 1,
+      "confirmed": 0,
+      "manual": 1,
+      "rejected": 0
+    }
+  ],
+  "confirmed": [
+    {
+      "finding": {
+        "id": "15a9dd1ac36956",
+        "ruleId": "keyboard/skip-link-missing",
+        "wcag": ["2.4.1"],
+        "tier": "needs-review",
+        "confidence": 0.5,
+        "engine": "engine-keyboard",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/skip-link-missing.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#site-header"
+        },
+        "evidence": {
+          "focusPath": [
+            {
+              "index": 0,
+              "selector": "#site-header > a",
+              "name": "Trail Shop",
+              "role": "link",
+              "rect": {
+                "x": 8,
+                "y": 11,
+                "width": 72,
+                "height": 18
+              }
+            },
+            {
+              "index": 1,
+              "selector": "#site-nav > ul > li:nth-of-type(1) > a",
+              "name": "Shoes",
+              "role": "link",
+              "rect": {
+                "x": 8,
+                "y": 51,
+                "width": 45,
+                "height": 18
+              }
+            },
+            {
+              "index": 2,
+              "selector": "#site-nav > ul > li:nth-of-type(2) > a",
+              "name": "Clothing",
+              "role": "link",
+              "rect": {
+                "x": 69,
+                "y": 51,
+                "width": 61,
+                "height": 18
+              }
+            },
+            {
+              "index": 3,
+              "selector": "#site-nav > ul > li:nth-of-type(3) > a",
+              "name": "Accessories",
+              "role": "link",
+              "rect": {
+                "x": 146,
+                "y": 51,
+                "width": 88,
+                "height": 18
+              }
+            },
+            {
+              "index": 4,
+              "selector": "#site-nav > ul > li:nth-of-type(4) > a",
+              "name": "Sale",
+              "role": "link",
+              "rect": {
+                "x": 249,
+                "y": 51,
+                "width": 31,
+                "height": 18
+              }
+            },
+            {
+              "index": 5,
+              "selector": "#site-nav > ul > li:nth-of-type(5) > a",
+              "name": "Stores",
+              "role": "link",
+              "rect": {
+                "x": 296,
+                "y": 51,
+                "width": 47,
+                "height": 18
+              }
+            },
+            {
+              "index": 6,
+              "selector": "#site-nav > ul > li:nth-of-type(6) > a",
+              "name": "Blog",
+              "role": "link",
+              "rect": {
+                "x": 359,
+                "y": 51,
+                "width": 33,
+                "height": 18
+              }
+            },
+            {
+              "index": 7,
+              "selector": "#site-nav > ul > li:nth-of-type(7) > a",
+              "name": "Help",
+              "role": "link",
+              "rect": {
+                "x": 408,
+                "y": 51,
+                "width": 34,
+                "height": 18
+              }
+            },
+            {
+              "index": 8,
+              "selector": "body > div > p > a",
+              "name": "Trail running shoe",
+              "role": "link",
+              "rect": {
+                "x": 8,
+                "y": 149,
+                "width": 129,
+                "height": 18
+              }
+            }
+          ],
+          "data": {
+            "leadingNavStops": 8,
+            "hasMainLandmark": false,
+            "hasHeadings": false
+          }
+        },
+        "message": "Keyboard-only and switch users must press Tab 8 times to get past this navigation, and the page has no skip link, no main landmark and no headings to jump past it.",
+        "fix": "Add a skip link as the first focusable element (`<a href=\"#main\">Skip to content</a>`), mark the content with `<main id=\"main\">`, and structure it with headings.",
+        "question": "Can keyboard users skip this repeated navigation block some other way?"
+      },
+      "verdict": {
+        "findingId": "15a9dd1ac36956",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T04:07:56.986Z",
+        "timeSpentMs": 218,
+        "source": "live"
+      }
+    },
+    {
+      "finding": {
+        "id": "0f447c5c00cb68",
+        "ruleId": "visual/reflow-horizontal-scroll",
+        "wcag": ["1.4.10"],
+        "tier": "violation",
+        "confidence": 0.95,
+        "engine": "engine-visual",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#country-field"
+        },
+        "evidence": {
+          "data": {
+            "viewport": "320x256",
+            "documentScrollWidth": 330,
+            "viewportWidth": 320,
+            "elementWidth": 322,
+            "elementRight": 330
+          }
+        },
+        "message": "At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px viewport) because #country-field is 322px wide. People who zoom in have to scroll sideways to read every line.",
+        "fix": "Let the layout shrink: replace fixed widths with max-width: 100% or relative units, let flex and grid items wrap, and use media queries to stack columns on narrow screens."
+      },
+      "verdict": {
+        "findingId": "0f447c5c00cb68",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T04:07:57.647Z",
+        "timeSpentMs": 60,
+        "source": "live"
+      }
+    },
+    {
+      "finding": {
+        "id": "11579f289963e7",
+        "ruleId": "visual/reflow-horizontal-scroll",
+        "wcag": ["1.4.10"],
+        "tier": "violation",
+        "confidence": 0.95,
+        "engine": "engine-visual",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#last-name-field"
+        },
+        "evidence": {
+          "data": {
+            "viewport": "320x256",
+            "documentScrollWidth": 330,
+            "viewportWidth": 320,
+            "elementWidth": 153,
+            "elementRight": 330
+          }
+        },
+        "message": "At 320 CSS px wide the page scrolls horizontally (330px of content in a 320px viewport) because #last-name-field is 153px wide. People who zoom in have to scroll sideways to read every line.",
+        "fix": "Let the layout shrink: replace fixed widths with max-width: 100% or relative units, let flex and grid items wrap, and use media queries to stack columns on narrow screens."
+      },
+      "verdict": {
+        "findingId": "11579f289963e7",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T04:07:57.667Z",
+        "timeSpentMs": 64,
+        "source": "live"
+      }
+    },
+    {
+      "finding": {
+        "id": "0bb454a309419a",
+        "ruleId": "keyboard/focus-not-returned",
+        "wcag": ["2.4.3"],
+        "tier": "likely",
+        "confidence": 0.85,
+        "engine": "engine-keyboard",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-not-returned.html",
+          "state": "dialog:open#share-dialog",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#share-dialog"
+        },
+        "evidence": {
+          "focusPath": [
+            {
+              "index": 0,
+              "selector": "#open-share",
+              "name": "trigger"
+            },
+            {
+              "index": 1,
+              "selector": "body",
+              "name": "focus after close"
+            }
+          ],
+          "data": {
+            "overlay": "#share-dialog",
+            "closedBy": "escape",
+            "activeAfterClose": null,
+            "trigger": "#open-share"
+          }
+        },
+        "message": "After closing the dialog with Escape, focus lands on the page body instead of returning to the control that opened it (`#open-share`). Keyboard-only and switch users and screen reader users lose their place.",
+        "fix": "When the overlay closes, move focus back to its trigger: `trigger.focus()` in the close handler. Native `<dialog>` restores focus automatically when it closes."
+      },
+      "verdict": {
+        "findingId": "0bb454a309419a",
+        "verdict": "confirmed",
+        "decidedAt": "2026-12-05T04:07:59.148Z",
+        "timeSpentMs": 34,
+        "source": "live"
+      }
+    }
+  ],
+  "manual": [
+    {
+      "id": "1f959b5cc4fdcf",
+      "ruleId": "human/manual",
+      "wcag": ["2.4.4"],
+      "tier": "violation",
+      "confidence": 1,
+      "engine": "human",
+      "page": {
+        "url": "http://127.0.0.1:4173/keyboard/skip-link-missing.html",
+        "state": "default",
+        "viewport": "desktop"
+      },
+      "target": {
+        "selector": "#site-header > a",
+        "name": "Trail Shop"
+      },
+      "evidence": {
+        "html": "<a href=\"#home\">Trail Shop</a>",
+        "data": {
+          "tester": "Demo Tester",
+          "loggedAt": "2026-12-05T04:07:56.923Z"
+        }
+      },
+      "message": "The site name link does not say it goes to the home page."
+    }
+  ],
+  "rejected": [
+    {
+      "finding": {
+        "id": "0244a6f595c970",
+        "ruleId": "keyboard/focus-order-backward",
+        "wcag": ["2.4.3", "1.3.2"],
+        "tier": "likely",
+        "confidence": 0.75,
+        "engine": "engine-keyboard",
+        "page": {
+          "url": "http://127.0.0.1:4173/keyboard/focus-order-backward.html",
+          "state": "default",
+          "viewport": "desktop"
+        },
+        "target": {
+          "selector": "#last-name",
+          "role": "textbox",
+          "name": "Last name"
+        },
+        "evidence": {
+          "focusPath": [
+            {
+              "index": 0,
+              "selector": "#first-name",
+              "name": "First name",
+              "role": "textbox",
+              "rect": {
+                "x": 8,
+                "y": 115,
+                "width": 312,
+                "height": 21
+              }
+            },
+            {
+              "index": 1,
+              "selector": "#country",
+              "name": "Country",
+              "role": "combobox",
+              "rect": {
+                "x": 8,
+                "y": 176,
+                "width": 640,
+                "height": 19
+              }
+            },
+            {
+              "index": 2,
+              "selector": "#last-name",
+              "name": "Last name",
+              "role": "textbox",
+              "rect": {
+                "x": 336,
+                "y": 115,
+                "width": 312,
+                "height": 21
+              },
+              "backward": true
+            },
+            {
+              "index": 3,
+              "selector": "#submit",
+              "name": "Continue",
+              "role": "button",
+              "rect": {
+                "x": 8,
+                "y": 211,
+                "width": 69,
+                "height": 21
+              }
+            }
+          ],
+          "data": {
+            "from": "#country",
+            "to": "#last-name",
+            "fromRect": {
+              "x": 8,
+              "y": 175.875,
+              "width": 640,
+              "height": 19
+            },
+            "toRect": {
+              "x": 336,
+              "y": 114.875,
+              "width": 312,
+              "height": 21
+            }
+          }
+        },
+        "message": "Tab moves from \"Country\" back up to \"Last name\", against the visual reading order. Keyboard-only and switch users lose their place, and screen magnifier users have to search for focus.",
+        "fix": "Make the DOM order match the visual order. Avoid positive tabindex values and CSS (grid/flex order, absolute positioning) that moves controls away from their source position."
+      },
+      "verdict": {
+        "findingId": "0244a6f595c970",
+        "verdict": "rejected",
+        "note": "Intended: matches the visual columns.",
+        "decidedAt": "2026-12-05T04:07:57.539Z",
+        "timeSpentMs": 44,
+        "source": "live"
+      }
+    }
+  ],
+  "skipped": [],
+  "notReviewed": []
+}
