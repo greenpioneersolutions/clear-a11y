@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter: the spoken label reaches plain text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .btn {
+        display: inline-block; padding: 6px 16px; border-radius: 4px; cursor: pointer;
+        background: #1a4f8b; color: #ffffff; font-weight: 600;
+      }
+      .btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stay in touch</h1>
+      <p>One email a month with new trails and gear.</p>
+      <!-- Seeded barrier: "Subscribe" looks like a button and works with the mouse and with
+           Enter, but it is a <div>: its click handler sits on the document (as React and other
+           frameworks attach them), and it has no role. A voice control user says "click
+           Subscribe"; voice software only acts on controls, and this is plain text (4.1.2). -->
+      <div id="subscribe" class="btn" tabindex="0" data-action="subscribe">Subscribe</div>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const act = (target) => {
+        if (target instanceof Element && target.closest('[data-action="subscribe"]')) {
+          document.getElementById('status').textContent = 'You are subscribed.';
+        }
+      };
+      document.addEventListener('click', (e) => act(e.target));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (document.activeElement?.matches('[data-action]')) e.preventDefault();
+          act(document.activeElement);
+        }
+      });
+    </script>
+  </body>
+</html>

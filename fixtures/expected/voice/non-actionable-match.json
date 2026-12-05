@@ -1,0 +1,15 @@
+{
+  "page": "voice/non-actionable-match.html",
+  "title": "Newsletter: the spoken label reaches plain text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/non-actionable-match#1",
+      "wcag": ["4.1.2"],
+      "selector": "#subscribe",
+      "layer": "voice",
+      "description": "The \"Subscribe\" control is a div with a delegated click handler and no role, so voice software (and screen readers) treat it as text: \"click Subscribe\" finds nothing to activate.",
+      "ruleId": "voice/non-actionable-match"
+    }
+  ]
+}

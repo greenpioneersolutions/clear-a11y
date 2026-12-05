@@ -56,6 +56,12 @@ const engineToggles = z
       .describe(
         'Keyboard contracts of ARIA widgets: tabs, menus, comboboxes, listboxes, grids, dialogs.',
       ),
+    voice: z
+      .boolean()
+      .default(true)
+      .describe(
+        'Voice control: says "click <visible label>" for every control and checks what "show numbers" can reach, like Dragon, Voice Control and Voice Access.',
+      ),
   })
   .prefault({})
   .describe('Turn individual engines on or off. All are on by default.');
@@ -145,6 +151,7 @@ export const ConfigSchema = z.object({
   states: looseSection('Options for the state explorer.'),
   visual: looseSection('Options for the visual engine.'),
   widgets: looseSection('Options for the widget engine.'),
+  voice: looseSection('Options for the voice control engine.'),
   repo: looseSection('Options for repo scanning (listed below).'),
   personas: looseSection('Persona tasks to run. See Persona agents.'),
   at: z

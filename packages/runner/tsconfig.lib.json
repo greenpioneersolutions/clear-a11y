@@ -18,6 +18,9 @@
       "path": "../engines/widgets/tsconfig.lib.json"
     },
     {
+      "path": "../engines/voice/tsconfig.lib.json"
+    },
+    {
       "path": "../engines/visual/tsconfig.lib.json"
     },
     {

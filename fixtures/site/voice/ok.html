@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a form a voice user can operate</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      label { display: block; margin-top: 1rem; }
+      input[type='email'] { font: inherit; padding: 6px 8px; border: 1px solid #555; }
+      button { font: inherit; padding: 8px 16px; margin-top: 1rem; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Newsletter</h1>
+      <p>Every control's accessible name starts with the words on screen, so "click Subscribe" and "click Email me offers" work, and "show numbers" numbers every control.</p>
+      <form id="signup">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="email" />
+        <label><input id="offers" type="checkbox" /> Email me offers</label>
+        <button id="subscribe" type="submit">Subscribe</button>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      document.getElementById('signup').addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.getElementById('status').textContent = 'You are subscribed.';
+      });
+    </script>
+  </body>
+</html>

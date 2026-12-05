@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match.html",
+  "title": "Checkout: spoken label does not reach the checkbox",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match#1",
+      "wcag": ["2.5.3"],
+      "selector": "#offers",
+      "layer": "voice",
+      "description": "The text next to the checkbox reads \"Email me offers\", but the checkbox is named \"Marketing consent\", so saying \"click Email me offers\" does nothing for voice control users.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}

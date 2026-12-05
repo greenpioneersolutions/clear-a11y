@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: the spoken label reaches a real button</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .btn {
+        display: inline-block; padding: 6px 16px; border: 0; border-radius: 4px; cursor: pointer;
+        background: #1a4f8b; color: #ffffff; font: inherit; font-weight: 600;
+      }
+      .btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+      .card { cursor: pointer; border: 1px solid #767676; border-radius: 4px; padding: 8px; margin: 12px 0; }
+      a { color: #1a4f8b; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stay in touch</h1>
+      <p>One email a month with new trails and gear.</p>
+      <!-- Correct pattern: a native button, with the same delegated handler. -->
+      <button id="subscribe" class="btn" type="button" data-action="subscribe">Subscribe</button>
+      <!-- Correct pattern: a clickable card whose real control is the link inside it. -->
+      <div class="card" data-href="#trail">
+        <h2><a href="#trail">Ridge trail guide</a></h2>
+        <p>Twelve kilometres along the ridge.</p>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      document.addEventListener('click', (e) => {
+        if (e.target instanceof Element && e.target.closest('[data-action="subscribe"]')) {
+          document.getElementById('status').textContent = 'You are subscribed.';
+        }
+      });
+    </script>
+  </body>
+</html>

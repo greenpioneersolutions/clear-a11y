@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: spoken label does not reach the checkbox</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .choice { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+      input[type='checkbox'] { width: 24px; height: 24px; margin: 0; }
+      button { font: inherit; padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Review your order</h1>
+      <form action="#">
+        <!-- Seeded barrier: the text next to the checkbox reads "Email me offers", but it is
+             not a <label>, and aria-label names the checkbox "Marketing consent". A voice
+             control user says "click Email me offers" and nothing happens (2.5.3). Neither
+             axe-core nor engine-at check this: the checkbox has no <label> text to compare. -->
+        <div class="choice">
+          <input id="offers" type="checkbox" name="offers" aria-label="Marketing consent" />
+          <span>Email me offers</span>
+        </div>
+        <button type="submit">Place order</button>
+      </form>
+    </main>
+  </body>
+</html>

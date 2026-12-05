@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: icon controls are real buttons</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .icon-btn {
+        display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit;
+        min-height: 40px; padding: 0 12px; border: 2px solid #1a4f8b; border-radius: 20px;
+        color: #1a4f8b; background: #ffffff;
+      }
+      .icon-btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoe</h1>
+      <p>Lightweight, with a grippy sole.</p>
+      <!-- Correct pattern: a native button with a visible text label next to the icon. -->
+      <button id="favourite" class="icon-btn" type="button" data-action="favourite">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M10 17s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 17 8c0 4.6-7 9-7 9z" fill="currentColor" /></svg>
+        Save
+      </button>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      document.addEventListener('click', (e) => {
+        if (e.target instanceof Element && e.target.closest('[data-action="favourite"]')) {
+          document.getElementById('status').textContent = 'Saved to favourites.';
+        }
+      });
+    </script>
+  </body>
+</html>

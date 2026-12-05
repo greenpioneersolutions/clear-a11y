@@ -24,6 +24,7 @@ export const LAYERS = [
   'visual',
   'at',
   'widgets',
+  'voice',
   'ai',
   'persona',
   'repo',
