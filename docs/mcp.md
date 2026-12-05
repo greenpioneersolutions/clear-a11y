@@ -1,6 +1,6 @@
 # Using Clear A11Y from your coding agent (MCP)
 
-`@clear-a11y/mcp` is a Model Context Protocol server. Add it to Claude Code, Cursor, VS Code, Claude Desktop or any MCP client, and your agent can scan pages and repos, walk the keyboard focus order, read findings and write reports. The package also ships [`SKILL.md`](../apps/mcp/SKILL.md), which teaches the agent how to work with the results.
+`@clear-a11y/mcp` is a Model Context Protocol server. Add it to Claude Code, Cursor, VS Code, Claude Desktop or any MCP client, and your agent can scan pages and repos, walk the keyboard focus order, read findings, write reports, and get fix guidance and explanations tied to its own findings. The package also ships [`SKILL.md`](../apps/mcp/SKILL.md), which teaches the agent how to work with the results.
 
 ## Why an MCP server
 
@@ -25,8 +25,8 @@ To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/
 2. Fix `violation`s first, using each finding's `fix` and `source`.
 3. Verify `likely` findings against the evidence before changing code.
 4. Answer each `needs-review` question from its evidence (`get_findings` with `detail: true`: selector, screenshot path, focus path, accessibility tree, announcement), and explain the answer. Ask the person when the answer depends on meaning or intent the agent can't verify.
-5. Fix in code, citing the WCAG success criterion, preferring native HTML over ARIA.
-6. Re-scan and compare. Nothing counts as fixed without a re-scan.
+5. `fix_guidance` for the finding: why it matters, how to fix it with code, a correct-pattern page and the exact re-scan. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA.
+6. Re-scan (the `verify.rescan` call from `fix_guidance`) and compare. Nothing counts as fixed without a re-scan.
 7. Report: what was fixed, what was judged and how, what remains.
 
 ## Tools at a glance
@@ -38,8 +38,66 @@ To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/
 | `keyboard_walk` | Returns the real Tab order: stops, backward jumps, cycles.                                                        |
 | `get_findings`  | Filters and pages through findings; `detail: true` adds evidence.                                                 |
 | `get_report`    | Writes markdown, JSON, SARIF or HTML and returns the path (small text reports inline).                            |
+| `fix_guidance`  | Joins one finding with its rule's fix: code example, correct-pattern page, steps and the re-scan that verifies.   |
+| `explain_rule`  | Explains a rule: what it checks, why it matters, who it affects, how to fix it with code, how to verify.          |
+| `lookup_wcag`   | Looks up WCAG 2.2 criteria: level, Understanding link, the rules that test them and automated coverage.           |
+| `aria_pattern`  | The keyboard contract Clear A11Y tests for a widget (tabs, menus, combobox, dialog...) and the APG link.          |
+| `list_rules`    | Lists rules by engine, WCAG criterion, tier, source or text.                                                      |
+
+Resources: `clear-a11y://skill`, `clear-a11y://scans/{scanId}`, `clear-a11y://rules/{ruleId}` and `clear-a11y://wcag/{sc}`.
 
 Results are compact on purpose: long text is truncated, screenshots are file paths, and the top 20 findings come first. Scans are kept in memory (20 by default) and on disk under `.clear-a11y/mcp/<scanId>/`.
+
+## Knowledge tied to findings
+
+Plain WCAG lookup servers already exist. Clear A11Y's knowledge tools answer from its own rule docs and joins them to its findings: "here is what you broke, the WCAG criterion behind it, how to fix it in code, a page with the correct pattern (which the engines verify produces no findings), and the re-scan that checks your fix". The same answers are available in a terminal with [`clear-a11y explain`](../apps/cli/README.md).
+
+- **Grounded.** Answers come from [`docs/rules/`](rules/), rule metadata, the widget keyboard contracts and the benchmark, built into [`@clear-a11y/knowledge`](../packages/knowledge/README.md) at build time. No network, no model.
+- **Linked, not copied.** Every answer names its WCAG success criteria with a link to the W3C Understanding document. Widget answers link to the ARIA Authoring Practices pattern and describe only what Clear A11Y tests. axe-core rules link to Deque University.
+- **No conformance claims.** No answer says a page passes or conforms to WCAG. `lookup_wcag` says whether automated coverage exists for a criterion and how the rules did on Clear A11Y's seeded fixtures, which measures the rules, not your site. See [ADR 0004](adr/0004-finding-linked-knowledge.md).
+
+Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scanning `fixtures/site/keyboard/focus-not-visible.html` (served by `nx run fixtures:serve`), trimmed:
+
+```json
+{
+  "ruleId": "keyboard/focus-not-visible",
+  "tier": "violation",
+  "location": {
+    "page": {
+      "url": "http://127.0.0.1:4173/keyboard/focus-not-visible.html",
+      "state": "default",
+      "viewport": "desktop"
+    },
+    "selector": "#link-contact",
+    "role": "link"
+  },
+  "wcag": [
+    {
+      "sc": "2.4.7",
+      "title": "Focus Visible",
+      "level": "AA",
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
+    }
+  ],
+  "codeExamples": [
+    {
+      "lang": "css",
+      "code": "a:focus {\n  outline: none;\n}\na:focus-visible {\n  outline: 3px solid #1a5fb4;\n  outline-offset: 2px;\n}"
+    }
+  ],
+  "correctPattern": [{ "path": "fixtures/site/keyboard/focus-not-visible-ok.html", "kind": "ok" }],
+  "verify": {
+    "rescan": {
+      "tool": "scan_url",
+      "args": {
+        "url": "http://127.0.0.1:4173/keyboard/focus-not-visible.html",
+        "engines": ["keyboard"]
+      }
+    },
+    "cli": "clear-a11y scan http://127.0.0.1:4173/keyboard/focus-not-visible.html --engines keyboard"
+  }
+}
+```
 
 ## Safety
 
@@ -52,5 +110,6 @@ Results are compact on purpose: long text is truncated, screenshots are file pat
 ## Limits today
 
 - Transport is stdio only (no HTTP/SSE yet).
+- `explain_rule` and `fix_guidance` for axe-core rules (`static/*`) give the WCAG mapping, the finding's own fix text and a link to Deque University, not curated code examples.
 - No authenticated scans through the MCP server yet (use the CLI with `auth.storageState`).
 - Repo runtime scans (Storybook, dev server) depend on the installed `@clear-a11y/repo` version; when they are not available, the result says that only source lint ran.

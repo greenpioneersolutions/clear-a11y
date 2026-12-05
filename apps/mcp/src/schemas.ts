@@ -257,3 +257,229 @@ export const getReportOutput = {
   preview: z.string().optional(),
   untrusted: z.string(),
 };
+
+// ---------- knowledge tools (no browser, no network, no model) ----------
+
+export const MAX_RULE_PAGE = 200;
+const SOURCE = z.enum(['engine', 'ai', 'axe', 'lint']);
+const SC_NUMBER = /^\d\.\d{1,2}\.\d{1,2}$/;
+
+export const explainRuleInput = {
+  ruleId: z
+    .string()
+    .min(1)
+    .max(128)
+    .describe(
+      'A Clear A11Y rule id from a finding or list_rules, e.g. "keyboard/focus-not-visible", "static/image-alt" or "repo/jsx-a11y/alt-text". A unique last segment ("focus-not-visible") works too.',
+    ),
+};
+
+export const lookupWcagInput = {
+  query: z
+    .string()
+    .min(1)
+    .max(120)
+    .describe(
+      'A WCAG 2.2 success criterion number ("2.4.7"), a guideline prefix ("2.4") or words from its title ("focus visible", "contrast").',
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(87)
+    .optional()
+    .describe('Most criteria to return (default 10).'),
+};
+
+export const fixGuidanceInput = {
+  scanId,
+  findingId: z
+    .string()
+    .min(1)
+    .max(128)
+    .describe('The finding id from scan_url, scan_repo or get_findings.'),
+};
+
+export const ariaPatternInput = {
+  name: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe(
+      'A widget: tabs, menu-button, menubar, combobox, listbox, dialog, disclosure or grid (common names such as "menu", "modal" or "autocomplete" work too).',
+    ),
+};
+
+export const listRulesInput = {
+  engine: z
+    .string()
+    .max(64)
+    .optional()
+    .describe('Engine or layer: static, keyboard, states, visual, at, widgets, ai, persona, repo.'),
+  wcag: z
+    .string()
+    .regex(SC_NUMBER, 'a WCAG success criterion such as 1.4.3')
+    .optional()
+    .describe('Only rules for this WCAG success criterion, e.g. "2.4.7".'),
+  tier: TIER.optional().describe('Only rules with this default tier.'),
+  source: SOURCE.optional().describe(
+    'engine (Clear A11Y browser engines), ai (AI judges), axe (axe-core via the static layer) or lint (repo source lint).',
+  ),
+  query: z.string().max(80).optional().describe('Text in the rule id, title or description.'),
+  offset: z.number().int().min(0).optional().describe('Start index (default 0).'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_RULE_PAGE)
+    .optional()
+    .describe(`Page size (default 50, max ${MAX_RULE_PAGE}).`),
+};
+
+const scRef = z.object({
+  sc: z.string(),
+  title: z.string(),
+  level: z.string(),
+  principle: z.string(),
+  understanding: z.string(),
+});
+const link = z.object({ label: z.string(), url: z.string() });
+const fixtureLink = z.object({ path: z.string(), url: z.string(), kind: z.string() });
+const codeExample = z.object({ lang: z.string(), code: z.string() });
+const toolCall = z.object({ tool: z.string(), args: z.record(z.string(), z.unknown()) });
+const verifyPlan = z.object({
+  rescan: toolCall.nullable(),
+  thenFilter: toolCall.nullable(),
+  cli: z.string(),
+  steps: z.array(z.string()),
+  note: z.string(),
+});
+
+export const explainRuleOutput = {
+  id: z.string(),
+  title: z.string(),
+  source: SOURCE,
+  engine: z.string(),
+  layer: z.string(),
+  tier: TIER,
+  tierNote: z.string().optional(),
+  wcag: z.array(scRef),
+  whatItChecks: z.string(),
+  whyItMatters: z.string(),
+  whoItAffects: z.string().optional(),
+  tiers: z.string().optional(),
+  howToFix: z.string(),
+  codeExamples: z.array(codeExample),
+  correctPattern: z.array(fixtureLink),
+  barrierExamples: z.array(fixtureLink),
+  question: z.string().optional(),
+  howDetected: z.string().optional(),
+  limitations: z.string().optional(),
+  howToVerify: verifyPlan,
+  docUrl: z.string(),
+  links: z.array(link),
+  note: z.string(),
+};
+
+export const lookupWcagOutput = {
+  query: z.string(),
+  matches: z.array(
+    z.looseObject({
+      sc: z.string(),
+      title: z.string(),
+      level: z.string(),
+      principle: z.string(),
+      since: z.string(),
+      removed: z.boolean().optional(),
+      understanding: z.string(),
+      rules: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          tier: z.string(),
+          source: SOURCE,
+          engine: z.string(),
+        }),
+      ),
+      coverage: z.looseObject({
+        automated: z.boolean(),
+        rules: z.record(z.string(), z.number()),
+        benchmark: z.looseObject({ label: z.string(), generatedAt: z.string() }).nullable(),
+        summary: z.string(),
+      }),
+    }),
+  ),
+  more: z.number(),
+  note: z.string(),
+};
+
+export const fixGuidanceOutput = {
+  scanId: z.string(),
+  findingId: z.string(),
+  ruleId: z.string(),
+  tier: TIER,
+  confidence: z.number(),
+  message: z.string(),
+  findingFix: z.string().optional(),
+  question: z.string().optional(),
+  location: z.looseObject({
+    page: pageRef,
+    selector: z.string(),
+    role: z.string().optional(),
+    name: z.string().optional(),
+    source: z
+      .looseObject({
+        file: z.string(),
+        line: z.number(),
+        column: z.number().optional(),
+        component: z.string().optional(),
+        path: z.string().optional(),
+      })
+      .optional(),
+  }),
+  wcag: z.array(scRef),
+  ruleKnown: z.boolean(),
+  ruleTitle: z.string(),
+  whyItMatters: z.string(),
+  howToFix: z.string(),
+  codeExamples: z.array(codeExample),
+  correctPattern: z.array(fixtureLink),
+  steps: z.array(z.string()),
+  verify: verifyPlan,
+  docUrl: z.string().optional(),
+  links: z.array(link),
+  note: z.string(),
+  untrusted: z.string(),
+};
+
+export const ariaPatternOutput = {
+  kind: z.string(),
+  title: z.string(),
+  roles: z.array(z.string()),
+  apg: z.string(),
+  checks: z.array(z.object({ keys: z.array(z.string()), expect: z.string() })),
+  rules: z.array(
+    z.object({ id: z.string(), title: z.string(), tier: z.string(), docUrl: z.string() }),
+  ),
+  wcag: z.array(scRef),
+  related: z.array(z.string()),
+  note: z.string(),
+};
+
+export const listRulesOutput = {
+  total: z.number(),
+  offset: z.number(),
+  limit: z.number(),
+  nextOffset: z.number().nullable(),
+  rules: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      wcag: z.array(z.string()),
+      tier: TIER,
+      engine: z.string(),
+      source: SOURCE,
+      docUrl: z.string(),
+    }),
+  ),
+};
