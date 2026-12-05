@@ -8,6 +8,8 @@ pnpm-lock.yaml
 bench-results
 fixtures/site
 fixtures/repos
+fixtures/external
+fixtures/expected/external
 CHANGELOG.md
 AGENTS.md
 CLAUDE.md
