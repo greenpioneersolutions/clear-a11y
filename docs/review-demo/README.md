@@ -8,6 +8,7 @@ A sample guided review on the seeded-barrier fixture pages in `fixtures/site/key
 | [overlay-focus-path.png](overlay-focus-path.png)     | A keyboard finding (2.4.3): the focus path drawn as numbered stops, with the backward jump dashed in red.                                    |
 | [overlay-dialog-state.png](overlay-dialog-state.png) | A finding seen in a hidden state: the dialog was reopened with the scan's state replay before the item was shown.                            |
 | [overlay-new-issue.png](overlay-new-issue.png)       | Logging an issue the scan missed: element, WCAG success criterion and note.                                                                  |
+| [desktop-review-live.png](desktop-review-live.png)   | The desktop app's Review questions view with the **Review live** card, from the desktop dogfood test.                                        |
 | [audit.html](audit.html)                             | The exported audit report: 5 confirmed, 1 rejected, 1 logged by the tester, success criteria covered, tester, dates and review time.         |
 | [audit.json](audit.json)                             | The same report as JSON (`format: "clear-a11y-audit"`).                                                                                      |
 
