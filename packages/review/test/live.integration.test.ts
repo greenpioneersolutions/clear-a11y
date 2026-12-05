@@ -10,6 +10,7 @@ import type { ScanResult } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
 import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
+  buildQueue,
   BINDING_NAME,
   createSession,
   runLiveReview,
@@ -125,7 +126,8 @@ describe('live review (integration)', () => {
           // The focus path is drawn with numbered stops.
           const stops = f.evidence.focusPath?.length ?? 0;
           expect(stops).toBeGreaterThan(1);
-          expect(await page.locator('clear-a11y-review .stop').count()).toBe(stops);
+          // Drawn on the next animation frame after the item appears.
+          await expect.poll(() => page.locator('clear-a11y-review .stop').count()).toBe(stops);
           expect(await panel(page).textContent()).toContain('focus jumps backward');
           // Plain D works while focus is in the panel (not while typing in the note).
           await page
@@ -180,15 +182,24 @@ describe('live review (integration)', () => {
 
     const s = out.session;
     const by = (sel: string) => s.findings.find((f) => f.target.selector === sel)?.id ?? 'missing';
+    // Shown in queue order (other engines may add findings to these pages), with the one scripted
+    // step back: from #last-name-field to the skipped #country-field and forward again.
+    const label = (f: { page: { url: string }; target: { selector: string } }) =>
+      `${f.page.url.split('/').pop()} ${f.target.selector}`;
+    const order = buildQueue(session).map((i) => label(i.finding));
+    const back = order.indexOf('focus-order-backward.html #last-name-field');
+    expect(back).toBeGreaterThan(0);
+    expect(order[back - 1]).toBe('focus-order-backward.html #country-field');
     expect(shown).toEqual([
-      'skip-link-missing.html #site-header',
-      'focus-order-backward.html #last-name',
+      ...order.slice(0, back + 1),
       'focus-order-backward.html #country-field',
-      'focus-order-backward.html #last-name-field',
-      'focus-order-backward.html #country-field',
-      'focus-order-backward.html #last-name-field',
-      'focus-not-returned.html #share-dialog',
+      ...order.slice(back),
     ]);
+    // A page with a needs-review finding comes first.
+    const firstPage = buildQueue(session)[0]?.finding.page.url;
+    expect(
+      session.findings.some((f) => f.page.url === firstPage && f.tier === 'needs-review'),
+    ).toBe(true);
     expect(s.verdicts[by('#site-header')]?.verdict).toBe('confirmed');
     expect(s.verdicts[by('#last-name')]).toMatchObject({
       verdict: 'rejected',
@@ -211,7 +222,12 @@ describe('live review (integration)', () => {
     expect(s.manual[0]?.target.selector).toMatch(/a/);
 
     expect(s.runs).toHaveLength(1);
-    expect(sessionStats(s)).toMatchObject({ pending: 0, confirmed: 4, rejected: 1, manual: 1 });
+    expect(sessionStats(s)).toMatchObject({
+      pending: 0,
+      confirmed: s.findings.length - 1,
+      rejected: 1,
+      manual: 1,
+    });
     expect(saves.length).toBeGreaterThan(8);
     expect(saves.at(-1)).toEqual(s);
   }, 240_000);
