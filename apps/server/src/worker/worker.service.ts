@@ -19,10 +19,12 @@ import { ScansService } from '../scans/scans.service.js';
 import { ScheduleRunsService } from '../schedules/schedule-runs.service.js';
 import { ResultStore } from '../storage/result-store.js';
 import {
+  DNS_LOOKUP,
   JOB_QUEUE,
   RESULT_STORE,
   SCAN_FN,
   SERVER_CONFIG,
+  type Lookup,
   type ScanFn,
   type ScanQueue,
 } from '../tokens.js';
@@ -44,6 +46,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     @Inject(SCAN_FN) private readonly scan: ScanFn,
     @Inject(ScansService) private readonly scans: ScansService,
     @Inject(ScheduleRunsService) private readonly scheduled: ScheduleRunsService,
+    @Inject(DNS_LOOKUP) private readonly lookup: Lookup,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -87,6 +90,13 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
       config: job.payload.config ?? {},
       outDir: dir,
       log,
+      // Every browser request, redirect hop and sub-resource goes through the egress guard.
+      egress: {
+        allowlist: this.config.allowedTargets,
+        lookup: this.lookup,
+        onBlock: (b) =>
+          this.log.warn(`[${job.id}] Blocked browser request to ${b.target}: ${b.reason}`),
+      },
       signal: ctx.signal,
       onProgress: (p) => {
         const progress = { done: p.done, total: p.total, ...(p.url ? { message: p.url } : {}) };
