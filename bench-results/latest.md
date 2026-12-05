@@ -1,12 +1,12 @@
-# Clear A11Y benchmark: phase-a-label-in-name
+# Clear A11Y benchmark: phase-b-voice
 
-Generated 2026-12-05T03:13:49.557Z. Fixture pages: 225 (120 correct-pattern).
+Generated 2026-12-05T05:27:42.243Z. Fixture pages: 238 (127 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 85.8% (97/113) |
+| Recall (any tier) | 86.6% (103/119) |
 | Precision of `violation` | 100.0% (72/72) |
-| Findings | 167 (violation 72, likely 65, needs-review 30) |
+| Findings | 177 (violation 72, likely 73, needs-review 32) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -16,22 +16,24 @@ Generated 2026-12-05T03:13:49.557Z. Fixture pages: 225 (120 correct-pattern).
 | ai | 22.2% | 2/9 |
 | at | 100.0% | 31/31 |
 | keyboard | 100.0% | 16/16 |
-| persona | 33.3% | 3/9 |
+| persona | 40.0% | 4/10 |
 | states | 100.0% | 8/8 |
 | static | 88.9% | 8/9 |
 | visual | 90.0% | 18/20 |
+| voice | 100.0% | 5/5 |
 | widgets | 100.0% | 11/11 |
 
 ## Issues found, by the layer that found them
 
 | Layer | Issues |
 |---|---|
-| at | 35 |
+| at | 34 |
 | keyboard | 20 |
-| persona | 3 |
+| persona | 4 |
 | states | 8 |
 | static | 19 |
 | visual | 18 |
+| voice | 10 |
 | widgets | 14 |
 
 ## Recall by WCAG success criterion
@@ -69,12 +71,12 @@ Generated 2026-12-05T03:13:49.557Z. Fixture pages: 225 (120 correct-pattern).
 | 2.4.3 | Focus Order | 100.0% | 6/6 |
 | 2.4.4 | Link Purpose (In Context) | 75.0% | 3/4 |
 | 2.4.5 | Multiple Ways | 0.0% | 0/1 |
-| 2.4.6 | Headings and Labels | 0.0% | 0/1 |
+| 2.4.6 | Headings and Labels | 50.0% | 1/2 |
 | 2.4.7 | Focus Visible | 100.0% | 2/2 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
-| 2.5.3 | Label in Name | 100.0% | 1/1 |
+| 2.5.3 | Label in Name | 100.0% | 3/3 |
 | 2.5.4 | Motion Actuation | 100.0% | 1/1 |
 | 2.5.7 | Dragging Movements | 100.0% | 1/1 |
 | 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
@@ -91,7 +93,7 @@ Generated 2026-12-05T03:13:49.557Z. Fixture pages: 225 (120 correct-pattern).
 | 3.3.4 | Error Prevention (Legal, Financial, Data) | 0.0% | 0/1 |
 | 3.3.7 | Redundant Entry | 0.0% | 0/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
-| 4.1.2 | Name, Role, Value | 100.0% | 13/13 |
+| 4.1.2 | Name, Role, Value | 100.0% | 16/16 |
 | 4.1.3 | Status Messages | 100.0% | 5/5 |
 
 ## Missed issues
