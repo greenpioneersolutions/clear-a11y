@@ -1,0 +1,21 @@
+{
+  "page": "ai/image-set-decorative.html",
+  "title": "Icons that should be decorative and a decorative chart that carries meaning",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "ai/image-set-decorative#1",
+      "wcag": ["1.1.1"],
+      "selector": "#icon-shipping | #icon-returns | #icon-secure",
+      "layer": "ai",
+      "description": "Each perk icon's alt text repeats the words right next to it, so screen reader users hear every perk twice; the icons should be decorative (alt=\"\")."
+    },
+    {
+      "id": "ai/image-set-decorative#2",
+      "wcag": ["1.1.1"],
+      "selector": "#sales-chart",
+      "layer": "ai",
+      "description": "The sales chart is marked decorative (alt=\"\") although it is the only place the quarterly figures appear."
+    }
+  ]
+}

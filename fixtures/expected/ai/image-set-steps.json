@@ -1,0 +1,14 @@
+{
+  "page": "ai/image-set-steps.html",
+  "title": "Assembly steps whose alt texts don't convey the sequence",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "ai/image-set-steps#1",
+      "wcag": ["1.1.1"],
+      "selector": "#step-1 | #step-2 | #step-3 | #step-4",
+      "layer": "ai",
+      "description": "The assembly instructions are pictures only, and their alt texts (\"Shelf boards\", \"Shelf boards\", \"Shelf\", \"Shelf\") give neither the step nor what changes, so the sequence can't be followed without seeing it."
+    }
+  ]
+}

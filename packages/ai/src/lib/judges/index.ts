@@ -1,6 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import type { JudgeId } from '../config.js';
 import { altTextJudge } from './alt-text.js';
+import { altTextSetJudge } from './alt-text-set.js';
 import { colorOnlyJudge } from './color-only.js';
 import { descriptiveJudge } from './descriptive.js';
 import { errorClarityJudge } from './error-clarity.js';
@@ -11,6 +12,7 @@ import type { Judge } from './types.js';
 
 export const JUDGES: readonly Judge[] = [
   altTextJudge,
+  altTextSetJudge,
   labelInNameJudge,
   linkPurposeJudge,
   descriptiveJudge,
@@ -35,6 +37,8 @@ export const rules: RuleMeta[] = JUDGES.map((j) => ({
   wcag: j.wcag,
   tier: 'likely',
   title: j.title,
-  description: `AI judge for WCAG ${j.wcag.join(', ')}. Deterministic code picks the candidates; a model you configure answers one yes/no question per candidate. Findings are likely or needs-review, never violation.`,
+  description: j.set
+    ? `AI judge for WCAG ${j.wcag.join(', ')}. Deterministic code collects the page's elements as one set; a model you configure reviews them together and answers per element. Findings are likely or needs-review, never violation; elements judged sufficient are recorded as passes.`
+    : `AI judge for WCAG ${j.wcag.join(', ')}. Deterministic code picks the candidates; a model you configure answers one yes/no question per candidate. Findings are likely or needs-review, never violation.`,
   fix: j.fix,
 }));

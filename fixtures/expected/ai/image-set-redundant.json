@@ -1,0 +1,21 @@
+{
+  "page": "ai/image-set-redundant.html",
+  "title": "Product photos: alt texts that repeat each other or miss the purpose",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "ai/image-set-redundant#1",
+      "wcag": ["1.1.1"],
+      "selector": "#photo-front | #photo-back | #photo-lining",
+      "layer": "ai",
+      "description": "The three product photos all have the alt text \"Waxed cotton jacket\", so a screen reader user can't tell the front, back and lining views apart."
+    },
+    {
+      "id": "ai/image-set-redundant#2",
+      "wcag": ["1.1.1"],
+      "selector": "#colours",
+      "layer": "ai",
+      "description": "The alt text \"Four jackets on a rail\" describes the picture but not its purpose: the four colours the jacket comes in, which the page gives nowhere else."
+    }
+  ]
+}

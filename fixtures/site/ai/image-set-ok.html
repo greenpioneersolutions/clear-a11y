@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: images that work as a set</title>
+    <style>
+      img { max-width: 100%; height: auto; }
+      .row { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; }
+      .perks { list-style: none; padding: 0; }
+      .perks li { display: flex; align-items: center; gap: 0.5rem; margin-block: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Waxed cotton jacket and Birch shelf</h1>
+      <!-- Correct pattern: each photo says what sets it apart. -->
+      <ul class="row">
+        <li><img id="ok-front" src="../_assets/image-set/jacket-front.svg" width="240" height="240" alt="Front, zipped, with two flap pockets" /></li>
+        <li><img id="ok-back" src="../_assets/image-set/jacket-back.svg" width="240" height="240" alt="Back, with a storm flap across the shoulders" /></li>
+        <li><img id="ok-lining" src="../_assets/image-set/jacket-lining.svg" width="240" height="240" alt="Open, showing the red tartan lining" /></li>
+      </ul>
+      <!-- Correct pattern: the alt carries the purpose (the colours on offer). -->
+      <img id="ok-colours" src="../_assets/image-set/jacket-colours.svg" width="360" height="180" alt="Available colours: olive, navy, black and tan" />
+      <h2>Assembly</h2>
+      <!-- Correct pattern: each step says its number and what changes. -->
+      <ol class="row">
+        <li><img id="ok-step-1" src="../_assets/image-set/shelf-step-1.svg" width="200" height="150" alt="Step 1 of 4: lay the two boards flat" /></li>
+        <li><img id="ok-step-2" src="../_assets/image-set/shelf-step-2.svg" width="200" height="150" alt="Step 2 of 4: screw the left side panel to the top board" /></li>
+        <li><img id="ok-step-3" src="../_assets/image-set/shelf-step-3.svg" width="200" height="150" alt="Step 3 of 4: screw on the right side panel" /></li>
+        <li><img id="ok-step-4" src="../_assets/image-set/shelf-step-4.svg" width="200" height="150" alt="Step 4 of 4: slide in the lower board and fix it" /></li>
+      </ol>
+      <h2>Why shop with us</h2>
+      <!-- Correct pattern: icons next to text are decorative. -->
+      <ul class="perks">
+        <li><img src="../_assets/image-set/icon-truck.svg" width="48" height="48" alt="" /> Free shipping on orders over $50</li>
+        <li><img src="../_assets/image-set/icon-return.svg" width="48" height="48" alt="" /> Free returns within 30 days</li>
+      </ul>
+      <!-- Correct pattern: the chart's alt gives the information. -->
+      <img id="ok-chart" src="../_assets/image-set/sales-chart.svg" width="360" height="200" alt="Sales grew every quarter, from 50 orders in Q1 to 160 in Q4" />
+    </main>
+  </body>
+</html>

@@ -20,6 +20,41 @@ const ResponseSchema = z.object({
     .min(1),
 });
 
+type JsonSchemaNode = Record<string, unknown>;
+
+/**
+ * OpenAI strict structured outputs require every property of every object to be listed in
+ * `required`. Optional properties become required-but-nullable; the verdict parser drops the
+ * nulls again, so they read as absent. Schemas without `properties` are returned unchanged.
+ */
+export function strictJsonSchema(schema: object): object {
+  const node = schema as JsonSchemaNode;
+  const out: JsonSchemaNode = { ...node };
+  if (node['items'] && typeof node['items'] === 'object')
+    out['items'] = strictJsonSchema(node['items'] as object);
+  const props = node['properties'] as Record<string, JsonSchemaNode> | undefined;
+  if (!props) return out;
+  const required = new Set((node['required'] as string[] | undefined) ?? []);
+  out['properties'] = Object.fromEntries(
+    Object.entries(props).map(([key, child]) => {
+      const strictChild = strictJsonSchema(child) as JsonSchemaNode;
+      return [key, required.has(key) ? strictChild : nullable(strictChild)];
+    }),
+  );
+  out['required'] = Object.keys(props);
+  return out;
+}
+
+function nullable(node: JsonSchemaNode): JsonSchemaNode {
+  const type = node['type'];
+  const out: JsonSchemaNode = {
+    ...node,
+    type: Array.isArray(type) ? [...new Set([...type, 'null'])] : [type, 'null'],
+  };
+  if (Array.isArray(node['enum'])) out['enum'] = [...node['enum'], null];
+  return out;
+}
+
 /** Chat Completions request body (shared by OpenAI and Azure OpenAI). */
 export function chatCompletionsBody(o: AiOptions, req: CompletionRequest, model?: string) {
   const images = req.images ?? [];
@@ -45,7 +80,11 @@ export function chatCompletionsBody(o: AiOptions, req: CompletionRequest, model?
       ? {
           response_format: {
             type: 'json_schema',
-            json_schema: { name: 'verdict', schema: req.jsonSchema, strict: true },
+            json_schema: {
+              name: 'verdict',
+              schema: strictJsonSchema(req.jsonSchema),
+              strict: true,
+            },
           },
         }
       : {}),

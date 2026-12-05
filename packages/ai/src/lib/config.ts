@@ -5,6 +5,7 @@ import { AiConfigError } from './errors.js';
 /** Ids of the built-in judges. Engine names are `ai-<id>`, rule ids `ai/<id>`. */
 export const JUDGE_IDS = [
   'alt-text',
+  'alt-text-set',
   'label-in-name',
   'link-purpose',
   'descriptive-headings-labels',

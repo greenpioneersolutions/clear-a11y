@@ -14,9 +14,10 @@ import {
 import { isDefaultState } from './types.js';
 
 describe('judge registry', () => {
-  it('has the seven judges with unique ids, WCAG and likely rule metadata', () => {
+  it('has the eight judges with unique ids, WCAG and likely rule metadata', () => {
     expect(JUDGES.map((j) => j.id)).toEqual([
       'alt-text',
+      'alt-text-set',
       'label-in-name',
       'link-purpose',
       'descriptive-headings-labels',
@@ -25,6 +26,7 @@ describe('judge registry', () => {
       'focus-order',
     ]);
     expect(rules.map((r) => r.wcag[0])).toEqual([
+      '1.1.1',
       '1.1.1',
       '2.5.3',
       '2.4.4',

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Waxed cotton jacket: product photos</title>
+    <style>
+      img { max-width: 100%; height: auto; }
+      .gallery { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Waxed cotton jacket</h1>
+      <p>Water-resistant waxed cotton with a tartan lining. $189.</p>
+      <!-- Seeded barrier (1.1.1, image set): every photo has the same alt text, so a screen reader
+           user hears "Waxed cotton jacket" three times and can't tell front, back and lining apart.
+           Each alt is accurate on its own; only read together do they fail. -->
+      <ul class="gallery">
+        <li><img id="photo-front" src="../_assets/image-set/jacket-front.svg" width="240" height="240" alt="Waxed cotton jacket" /></li>
+        <li><img id="photo-back" src="../_assets/image-set/jacket-back.svg" width="240" height="240" alt="Waxed cotton jacket" /></li>
+        <li><img id="photo-lining" src="../_assets/image-set/jacket-lining.svg" width="240" height="240" alt="Waxed cotton jacket" /></li>
+      </ul>
+      <h2>Colours</h2>
+      <!-- Seeded barrier (1.1.1, image set): the alt describes the picture but misses its purpose
+           here, which is to show the four colours the jacket comes in. The colours are not listed
+           anywhere else on the page. -->
+      <img id="colours" src="../_assets/image-set/jacket-colours.svg" width="360" height="180" alt="Four jackets on a rail" />
+      <p><a href="/size-guide">Size guide</a></p>
+    </main>
+  </body>
+</html>

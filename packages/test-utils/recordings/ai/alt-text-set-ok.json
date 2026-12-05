@@ -1,0 +1,47 @@
+{
+  "name": "ai/alt-text-set-ok",
+  "source": "synthetic",
+  "request": {
+    "judge": "alt-text-set",
+    "promptVersion": 1,
+    "match": { "mainHeading": "Waxed cotton jacket and Birch shelf" }
+  },
+  "response": {
+    "verdict": "pass",
+    "confidence": 0.9,
+    "reason": "Each alt text says what its image adds: the view, the colours, the step and the chart's trend; the perk icons are rightly decorative.",
+    "items": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "confidence": 0.9,
+        "reason": "Names the front view and its details."
+      },
+      { "item": 2, "verdict": "pass", "confidence": 0.9, "reason": "Names the back view." },
+      { "item": 3, "verdict": "pass", "confidence": 0.9, "reason": "Names the lining view." },
+      { "item": 4, "verdict": "pass", "confidence": 0.9, "reason": "Lists the colours on offer." },
+      { "item": 5, "verdict": "pass", "confidence": 0.9, "reason": "Gives step 1 of 4." },
+      { "item": 6, "verdict": "pass", "confidence": 0.9, "reason": "Gives step 2 of 4." },
+      { "item": 7, "verdict": "pass", "confidence": 0.9, "reason": "Gives step 3 of 4." },
+      { "item": 8, "verdict": "pass", "confidence": 0.9, "reason": "Gives step 4 of 4." },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "confidence": 0.9,
+        "reason": "Decorative: the text beside it says the same."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "confidence": 0.9,
+        "reason": "Decorative: the text beside it says the same."
+      },
+      {
+        "item": 11,
+        "verdict": "pass",
+        "confidence": 0.9,
+        "reason": "Gives the trend and the figures."
+      }
+    ]
+  }
+}

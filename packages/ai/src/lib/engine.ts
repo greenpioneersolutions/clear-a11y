@@ -10,8 +10,13 @@ import type { Candidate, Judge } from './judges/types.js';
 import { loadPrompt } from './prompts.js';
 import type { AiProvider, CompletionRequest } from './providers/types.js';
 import { recordingKey } from './recording-key.js';
-import { verdictToFinding, type JudgeOutcome } from './to-finding.js';
-import { parseVerdict, VERDICT_JSON_SCHEMA } from './verdict.js';
+import { setVerdictToFindings, verdictToFinding, type JudgeOutcome } from './to-finding.js';
+import {
+  parseSetVerdict,
+  parseVerdict,
+  SET_VERDICT_JSON_SCHEMA,
+  VERDICT_JSON_SCHEMA,
+} from './verdict.js';
 
 export const ENGINE_NAME = 'ai-judges';
 
@@ -50,6 +55,7 @@ export function prepareRequest(
   const system = loadPrompt('system', SYSTEM_PROMPT_VERSION).body;
   const template = loadPrompt(judge.id, judge.promptVersion).body;
   const injection = findInstructionLikeText(candidate.input);
+  const images = candidate.images ?? (candidate.image ? [candidate.image] : []);
   return {
     judge,
     candidate,
@@ -57,9 +63,10 @@ export function prepareRequest(
     request: {
       system,
       prompt: buildPrompt(template, candidate.input, nonce),
-      ...(candidate.image ? { images: [candidate.image] } : {}),
+      ...(images.length ? { images } : {}),
       maxTokens: options.maxTokens,
-      jsonSchema: VERDICT_JSON_SCHEMA,
+      // Set judges answer per member: one item per element of the set.
+      jsonSchema: judge.set ? SET_VERDICT_JSON_SCHEMA : VERDICT_JSON_SCHEMA,
       meta: {
         judge: judge.id,
         promptVersion: judge.promptVersion,
@@ -153,7 +160,7 @@ export function createAiEngine(
           }
           try {
             const res = await provider.complete({ ...p.request, signal: deadline.signal });
-            const parsed = parseVerdict(res.text);
+            const parsed = p.judge.set ? parseSetVerdict(res.text) : parseVerdict(res.text);
             outcomes.set(
               p,
               parsed.ok
@@ -177,16 +184,24 @@ export function createAiEngine(
         const page = { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name };
         const findings: Finding[] = [];
         for (const p of prepared) {
-          const f = verdictToFinding({
+          const input = {
             judge: p.judge,
             candidate: p.candidate,
-            outcome: outcomes.get(p) ?? { kind: 'error', error: 'no outcome' },
+            outcome: outcomes.get(p) ?? { kind: 'error' as const, error: 'no outcome' },
             ...(p.injection ? { injection: p.injection } : {}),
             page,
             provider: provider.name,
             likelyThreshold: options.likelyThreshold,
             reportUncertain: options.reportUncertain,
-          });
+          };
+          if (p.judge.set) {
+            // One answer for several elements: a finding per member, a pass for the rest.
+            const set = setVerdictToFindings(input);
+            findings.push(...set.findings);
+            for (const pass of set.passes) ctx.recordPass?.(pass);
+            continue;
+          }
+          const f = verdictToFinding(input);
           if (f) findings.push(f);
         }
         let shots = 0;
