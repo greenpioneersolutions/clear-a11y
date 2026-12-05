@@ -30,7 +30,7 @@ import {
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
-import { browserLinkSource, crawl } from '@clear-a11y/crawler';
+import { browserLinkSource, browserTextSource, crawl } from '@clear-a11y/crawler';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
@@ -350,6 +350,9 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
       ? await crawl(
           { start: targets, ...config.crawl },
           browserLinkSource(scanner.session, config.timeoutMs),
+          config.crawl.sitemap || config.crawl.robots
+            ? browserTextSource(scanner.session, config.timeoutMs)
+            : undefined,
         )
       : targets;
     return await scanUrls(scanner, urls, {

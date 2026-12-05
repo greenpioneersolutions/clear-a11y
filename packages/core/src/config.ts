@@ -101,6 +101,18 @@ export const ConfigSchema = z.object({
         .array(z.string())
         .default([])
         .describe('Never follow links whose URL matches one of these patterns.'),
+      sitemap: z
+        .boolean()
+        .default(false)
+        .describe(
+          "Also start from the pages in the targets' sitemaps (the `Sitemap:` lines of robots.txt, else `/sitemap.xml`). Same-origin sitemaps and pages only; include and exclude still apply.",
+        ),
+      robots: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Skip discovered pages that robots.txt disallows for the `clear-a11y` agent. The targets you list are always scanned. Off by default because staging sites often disallow every crawler.',
+        ),
     })
     .prefault({})
     .describe('Following links from the targets. Off by default.'),
