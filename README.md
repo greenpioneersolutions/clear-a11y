@@ -17,7 +17,7 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `keyboard`: focus order vs visual order, visible focus, traps, unreachable controls, skip links, focus return
   - `states`: opens menus, dialogs, accordions, tooltips and form error states so every other engine checks them too
   - `visual`: reflow at 320 px, 200% text, text spacing, real-pixel contrast over images and gradients, target size, hover content
-  - `at`: the accessibility tree, names, roles and states, live regions and error announcements
+  - `at`: the accessibility tree, names, roles and states, live regions and error announcements, plus a virtual screen reader that reads each page aloud (offline) to check reading order, heading and landmark navigation and repeated announcements
   - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid)
   - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
   - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
