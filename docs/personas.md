@@ -91,6 +91,8 @@ Write hints for the visible, intended name ("Pay now"), not for the markup. If t
 
 It acts only on nodes of that outline: `activate` (the screen reader's default action, like Enter in browse mode), `focus`, `type` into a field, plus the keyboard keys above. Refs (`n9`) are positions in the current outline, never selectors or coordinates. The deterministic planner looks each hint up by role and name (like a screen reader's elements list) and gives up with `unnamed` when controls of that role exist but have no name, `not-exposed` when nothing matches, and `not-operable` when activating changed nothing.
 
+After each action the screen-reader persona also hears what live regions announced (a status message, an alert), with the same announcement recorder engine-at uses (`installAtRecorder` in `@clear-a11y/browser`). The trace shows it (`activate n9 → announced "Thanks! You are subscribed."; changed`) and the AI planner gets it as `announced`. Text that changes outside a live region is not announced, so the persona only finds it by reading the tree again, like a real screen reader user.
+
 **voice-control.** The persona sees the screen like the keyboard persona but has no keyboard or mouse: it speaks. Its only actions are `say` (a voice command) and dictating text into the focused field. It understands three commands, modelled on Dragon, Apple Voice Control and Windows Voice Access:
 
 - `click <words>` activates the control whose accessible name matches the words. An exact name beats a name that starts with the words, which beats one that contains them. One match is clicked; several matches are numbered for the user to choose; no match does nothing.
@@ -123,17 +125,17 @@ A task that succeeds produces no finding.
 
 Set `"planner": "ai"` on a task (or `personas.planner`) and configure a provider (`ai.provider`, see [providers](providers.md)). The planner asks your model for one action at a time, with the persona's observation, the goal, the page path (no origin, query string or fragment), the test `inputs` and the last few steps. It uses the same hardening as the AI judges:
 
-- versioned prompts: `packages/ai/prompts/persona-system.v1.md`, `persona-keyboard-only.v1.md`, `persona-screen-reader.v1.md`, `persona-voice-control.v1.md`;
+- versioned prompts: `packages/ai/prompts/persona-system.v1.md`, `persona-keyboard-only.v1.md`, `persona-screen-reader.v2.md` (v2 adds what was announced), `persona-voice-control.v1.md`;
 - page data only inside the nonce-delimited `<page_data>` block, escaped so page text can't close it;
 - only a schema-valid action allowed under the constraint is accepted (a keyboard persona's model can't click, a voice persona's model can only speak and dictate); three invalid answers in a row end the run (`invalid-output`);
-- page text that reads like instructions to an AI is reported on the finding and forces `needs-review`.
+- page text (including announced text) that reads like instructions to an AI is reported on the finding and forces `needs-review`.
 
-AI-planned findings are always `needs-review`. With the default provider `none`, AI-planned tasks are skipped with a warning and nothing is sent. What is sent per step: the goal, the inputs you listed, the visible text (keyboard), the accessibility-tree outline (screen reader), or the visible text plus what the software said and the numbers shown (voice control), capped at 120 lines.
+AI-planned findings are always `needs-review`. With the default provider `none`, AI-planned tasks are skipped with a warning and nothing is sent. What is sent per step: the goal, the inputs you listed, the visible text (keyboard), the accessibility-tree outline and the announcements since the last action (screen reader), or the visible text plus what the software said and the numbers shown (voice control), capped at 120 lines.
 
 ## Limits
 
 - One page per task, default state only. Multi-page flows and recorded user flows are planned.
-- Personas don't use a real screen reader and don't yet listen to live-region announcements.
+- The screen-reader persona reads the accessibility tree and hears live-region announcements, but it doesn't use a real screen reader: it doesn't hear how a particular reader phrases or orders speech.
 - The voice-control persona models how voice software resolves commands; it doesn't run real speech recognition, so misheard words and accents are out of scope.
 - Deterministic tasks follow your hints. They find where a known path breaks; they don't explore. Use the AI planner for exploratory runs.
 - Personas press Enter on real controls. Non-GET requests to other origins are blocked during a run; run personas against test environments, not production.

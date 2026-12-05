@@ -33,7 +33,7 @@ The screen-reader persona perceives the accessibility tree but did not hear live
 - One new runtime dependency for `@clear-a11y/engine-at` (MIT, listed in `NOTICE`). The bundle is injected into the scanned page, so it runs with the page's privileges; it makes no network requests.
 - The virtual screen reader's phrasing can differ from VoiceOver or NVDA. Rules parse only its stable parts (role prefixes, "level N", "end of"), and tests pin the version (catalog `0.33.0`); a version bump must rerun the fixtures.
 - `@clear-a11y/browser` exports a new function and types. No Finding schema change.
-- The persona's observations grow by the announcements since the last step; prompts and traces show them.
+- The persona's observations grow by the announcements since the last step; traces show them, and the AI planner gets them as `announced` only when there are any, so existing recordings keep their keys. The screen-reader prompt moves to `persona-screen-reader.v2.md`; prompt versions are now per constraint (`PERSONA_PROMPT_VERSIONS`), so the keyboard and voice prompts stay at v1.
 
 ## Alternatives considered
 
