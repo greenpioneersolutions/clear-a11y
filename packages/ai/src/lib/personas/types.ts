@@ -1,7 +1,7 @@
 import type { FocusStop } from '@clear-a11y/core';
 
 /** How the persona perceives and operates the page. */
-export const CONSTRAINTS = ['keyboard-only', 'screen-reader'] as const;
+export const CONSTRAINTS = ['keyboard-only', 'screen-reader', 'voice-control'] as const;
 export type Constraint = (typeof CONSTRAINTS)[number];
 
 /** The only keys a persona may press. No mouse, no coordinates. */
@@ -26,6 +26,9 @@ export type Key = (typeof KEYS)[number];
  * - `activate` / `focus`: screen-reader only. `ref` names a node of the accessibility tree
  *   snapshot (never a selector or coordinates): `activate` is the screen reader's default action
  *   (Enter in browse mode), `focus` moves the virtual cursor / system focus to the node.
+ * - `say`: voice-control only. A spoken command: "click <words on screen>", "show numbers",
+ *   "click <number>". It is resolved against the accessible names of the controls, the way voice
+ *   control software does; `type` then dictates into the focused field.
  * - `done`: the planner believes the task is complete (the success condition decides).
  * - `give_up`: the planner is stuck; `cause` says why.
  */
@@ -34,6 +37,7 @@ export type PersonaAction =
   | { type: 'type'; text: string; ref?: string; reason?: string }
   | { type: 'activate'; ref: string; reason?: string }
   | { type: 'focus'; ref: string; reason?: string }
+  | { type: 'say'; text: string; reason?: string }
   | { type: 'done'; reason?: string }
   | { type: 'give_up'; cause: BlockCause; reason: string; ref?: string };
 
@@ -116,7 +120,37 @@ export interface SrObservation {
   changed: boolean;
 }
 
-export type Observation = KeyboardObservation | SrObservation;
+/** A numbered choice shown by voice software ("show numbers", or several controls matched). */
+export interface VoiceChoice {
+  n: number;
+  role: string;
+  /** The visible text next to the number (empty for an icon). */
+  label: string;
+}
+
+/** What the voice software did with the last spoken command. */
+export type VoiceOutcome =
+  | { kind: 'activated'; role: string; name: string; label: string }
+  | { kind: 'choices'; phrase: string; count: number }
+  | { kind: 'no-match'; phrase: string }
+  | { kind: 'numbers'; count: number }
+  | { kind: 'no-such-number'; n: number }
+  | { kind: 'not-understood' };
+
+export interface VoiceObservation {
+  constraint: 'voice-control';
+  url: string;
+  /** Visible text on screen, like the keyboard persona's. What a sighted user sees. */
+  screen: string[];
+  /** What the voice software said it did with the last command, in words. */
+  heard?: string;
+  outcome?: VoiceOutcome;
+  /** Numbered choices on screen, if any. */
+  numbers?: VoiceChoice[];
+  changed: boolean;
+}
+
+export type Observation = KeyboardObservation | SrObservation | VoiceObservation;
 
 /** One recorded step of a persona run: what it did, where focus was, what happened. */
 export interface TraceStep {

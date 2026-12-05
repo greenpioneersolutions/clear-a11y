@@ -10,11 +10,11 @@ export const personaEngineName = (constraint: Constraint) => `persona-${constrai
 export const personaRule: RuleMeta = {
   id: PERSONA_RULE_ID,
   engine: 'persona-keyboard-only',
-  wcag: ['2.1.1', '2.1.2', '2.4.3', '4.1.2'],
+  wcag: ['2.1.1', '2.1.2', '2.4.3', '4.1.2', '2.5.3'],
   tier: 'likely',
   title: 'Persona could not complete the task',
   description:
-    'A persona (keyboard-only or screen-reader) tried to complete a task declared in config and got stuck. The finding names the blocking element, the cause, and carries the full step trace. Likely when a measured fact backs the cause (a visible control Tab never reaches, an unnamed control), otherwise needs-review.',
+    'A persona (keyboard-only, screen-reader or voice-control) tried to complete a task declared in config and got stuck. The finding names the blocking element, the cause, and carries the full step trace. Likely when a measured fact backs the cause (a visible control Tab never reaches, an unnamed control), otherwise needs-review.',
   fix: 'Fix the blocking element so the task works with the keyboard alone and through the accessibility tree: use native controls (button, a href, input) or add tabindex, key handlers, a role and an accessible name; keep focus on or near the control after it changes the page.',
 };
 
@@ -25,14 +25,14 @@ export function wcagFor(cause: BlockCause, constraint: Constraint): string[] {
       return ['2.1.1'];
     case 'not-operable':
       return constraint === 'keyboard-only' ? ['2.1.1'] : ['4.1.2'];
+    case 'not-exposed':
+      return constraint === 'voice-control' ? ['4.1.2', '2.5.3'] : ['4.1.2', '1.3.1'];
     case 'trap':
       return ['2.1.2'];
     case 'focus-lost':
       return ['2.4.3'];
     case 'unnamed':
       return ['4.1.2'];
-    case 'not-exposed':
-      return ['4.1.2', '1.3.1'];
     default:
       return constraint === 'keyboard-only' ? ['2.1.1'] : ['4.1.2'];
   }
@@ -41,6 +41,7 @@ export function wcagFor(cause: BlockCause, constraint: Constraint): string[] {
 const WHO: Record<Constraint, string> = {
   'keyboard-only': 'A keyboard-only user',
   'screen-reader': 'A screen reader user',
+  'voice-control': 'A voice control user',
 };
 
 const FIX: Record<BlockCause, string> = {
@@ -54,7 +55,7 @@ const FIX: Record<BlockCause, string> = {
   unnamed:
     'Give the control an accessible name that says what it does (visible text, aria-label or aria-labelledby).',
   'not-exposed':
-    'Expose the control to assistive technology: remove aria-hidden or role="presentation" from it and use a native element with a name.',
+    'Expose the control to assistive technology: use a native element (or the right role) with an accessible name that contains its visible text, and remove aria-hidden or role="presentation" from it.',
   'target-not-found':
     'Check that the control the task needs is present, visible and named the way the task describes it.',
   budget:

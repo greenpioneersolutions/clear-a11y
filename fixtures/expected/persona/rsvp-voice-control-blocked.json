@@ -1,0 +1,15 @@
+{
+  "page": "persona/rsvp-voice-control-blocked.html",
+  "title": "Invitation: the \"Going\" reply only works with a mouse or keyboard",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "persona/rsvp-voice-control-blocked#1",
+      "wcag": ["4.1.2", "2.5.3"],
+      "selector": "#going",
+      "layer": "persona",
+      "description": "\"Going\" is a div with a delegated click handler and no role. A voice control user who says \"click Going\" declines the invitation instead (\"Not going\" is the only control with that word), and show numbers never numbers \"Going\".",
+      "ruleId": "persona/task-blocked"
+    }
+  ]
+}

@@ -1,32 +1,44 @@
 import { z } from 'zod';
 import { KEYS, type Constraint, type PersonaAction } from './types.js';
+import { parseVoiceCommand } from './voice.js';
 
 const MAX_TEXT = 500;
+const MAX_SPOKEN = 200;
 const REF = /^n\d+$/;
 
 /**
  * Checks that an action is allowed under the constraint. Returns an error message or undefined.
  * A keyboard-only persona can press keys and type, nothing else: no clicks, no focusing by
  * reference. A screen-reader persona may also activate or focus nodes of its accessibility tree.
+ * A voice-control persona speaks commands and dictates text into the focused field, nothing else.
  */
 export function validateAction(action: PersonaAction, constraint: Constraint): string | undefined {
   switch (action.type) {
     case 'press':
+      if (constraint === 'voice-control') {
+        return 'a voice-control persona speaks commands; it cannot press keys';
+      }
       return (KEYS as readonly string[]).includes(action.key)
         ? undefined
         : `key "${String(action.key)}" is not allowed`;
+    case 'say':
+      if (constraint !== 'voice-control') return `a ${constraint} persona cannot speak commands`;
+      if (action.text.length > MAX_SPOKEN) return `command longer than ${MAX_SPOKEN} characters`;
+      return parseVoiceCommand(action.text)
+        ? undefined
+        : `"${action.text.slice(0, 40)}" is not a command (say "click <words>", "show numbers" or "click <number>")`;
     case 'type':
       if (action.text.length > MAX_TEXT) return `text longer than ${MAX_TEXT} characters`;
-      if (action.ref !== undefined && constraint === 'keyboard-only') {
-        return 'a keyboard-only persona types into the focused field; it cannot pick a field by reference';
+      if (action.ref !== undefined && constraint !== 'screen-reader') {
+        return `a ${constraint} persona types into the focused field; it cannot pick a field by reference`;
       }
       if (action.ref !== undefined && !REF.test(action.ref))
         return `invalid node ref "${action.ref}"`;
       return undefined;
     case 'activate':
     case 'focus':
-      if (constraint === 'keyboard-only') {
-        return `a keyboard-only persona cannot ${action.type} elements directly; it can only press keys`;
+      if (constraint !== 'screen-reader') {
+        return `a ${constraint} persona cannot ${action.type} elements directly`;
       }
       return REF.test(action.ref) ? undefined : `invalid node ref "${action.ref}"`;
     case 'done':
@@ -46,6 +58,8 @@ export function describeAction(a: PersonaAction): string {
       return `activate ${a.ref}`;
     case 'focus':
       return `focus ${a.ref}`;
+    case 'say':
+      return `say ${JSON.stringify(a.text.slice(0, 80))}`;
     case 'done':
       return 'done';
     case 'give_up':
@@ -57,6 +71,7 @@ export function describeAction(a: PersonaAction): string {
 export const AI_ACTIONS = {
   'keyboard-only': ['press', 'type', 'done', 'give_up'],
   'screen-reader': ['press', 'type', 'activate', 'focus', 'done', 'give_up'],
+  'voice-control': ['say', 'type', 'done', 'give_up'],
 } as const;
 
 /** JSON schema sent as the structured-output format for the AI planner. */
@@ -65,7 +80,7 @@ export function actionJsonSchema(constraint: Constraint) {
     type: 'object',
     properties: {
       action: { type: 'string', enum: [...AI_ACTIONS[constraint]] },
-      key: { type: 'string', enum: [...KEYS] },
+      ...(constraint === 'voice-control' ? {} : { key: { type: 'string', enum: [...KEYS] } }),
       text: { type: 'string' },
       ...(constraint === 'screen-reader' ? { ref: { type: 'string' } } : {}),
       reason: { type: 'string' },
@@ -78,7 +93,7 @@ export function actionJsonSchema(constraint: Constraint) {
 const ModelActionSchema = z.object({
   action: z.preprocess(
     (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
-    z.enum(['press', 'type', 'activate', 'focus', 'done', 'give_up']),
+    z.enum(['press', 'type', 'activate', 'focus', 'say', 'done', 'give_up']),
   ),
   key: z.enum(KEYS).optional(),
   text: z.string().max(MAX_TEXT).optional(),
@@ -132,6 +147,10 @@ export function parseModelAction(text: string, constraint: Constraint): ParsedAc
       case 'focus':
         if (!m.ref) return { ok: false, error: `${m.action} needs a ref` };
         action = { type: m.action, ref: m.ref, reason: m.reason };
+        break;
+      case 'say':
+        if (m.text === undefined) return { ok: false, error: 'say needs text' };
+        action = { type: 'say', text: m.text, reason: m.reason };
         break;
       case 'done':
         action = { type: 'done', reason: m.reason };

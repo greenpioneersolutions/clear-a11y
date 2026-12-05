@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: every reply is a button voice control can reach</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .replies { display: flex; gap: 8px; flex-wrap: wrap; }
+      .reply {
+        display: inline-block; padding: 6px 16px; border: 2px solid #1a4f8b; border-radius: 4px;
+        background: #ffffff; color: #1a4f8b; font: inherit; font-weight: 600; cursor: pointer;
+      }
+      .reply:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Team picnic, Saturday at noon</h1>
+      <p>Will you come?</p>
+      <!-- Correct pattern: three real buttons. "click Going" matches the button named exactly
+           "Going", which beats "Not going", which only contains the word. -->
+      <div class="replies">
+        <button id="going" class="reply" type="button" data-reply="yes">Going</button>
+        <button id="not-going" class="reply" type="button" data-reply="no">Not going</button>
+        <button id="maybe" class="reply" type="button" data-reply="maybe">Maybe</button>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const MESSAGES = {
+        yes: 'Thanks! See you there.',
+        no: 'Sorry you cannot make it.',
+        maybe: 'We will ask again on Friday.',
+      };
+      document.addEventListener('click', (e) => {
+        const el = e.target instanceof Element ? e.target.closest('[data-reply]') : null;
+        if (el) document.getElementById('status').textContent = MESSAGES[el.dataset.reply];
+      });
+    </script>
+  </body>
+</html>

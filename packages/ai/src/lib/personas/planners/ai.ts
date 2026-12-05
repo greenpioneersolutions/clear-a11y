@@ -70,6 +70,14 @@ export function plannerInput(
       screen: obs.screen.slice(0, MAX_LINES),
     };
   }
+  if (obs.constraint === 'voice-control') {
+    return {
+      ...common,
+      screen: obs.screen.slice(0, MAX_LINES),
+      heard: obs.heard ?? null,
+      numbers: obs.numbers?.map((c) => `${c.n}: ${c.role} "${c.label}"`) ?? null,
+    };
+  }
   return {
     ...common,
     focusedRef: obs.focusedRef ?? null,
@@ -114,7 +122,9 @@ export function createAiPlanner(options: AiPlannerOptions): AiPlanner {
       injection ??= findInstructionLikeText(
         obs.constraint === 'keyboard-only'
           ? [obs.focused?.name ?? '', ...obs.screen]
-          : obs.nodes.map((n) => n.name),
+          : obs.constraint === 'voice-control'
+            ? [...obs.screen, ...(obs.numbers ?? []).map((c) => c.label)]
+            : obs.nodes.map((n) => n.name),
       );
       const id = promptIdOf(constraint);
       const req: CompletionRequest = {

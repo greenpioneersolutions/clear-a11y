@@ -1,14 +1,14 @@
 ---
 id: persona/task-blocked
 title: Persona could not complete the task
-engine: persona-keyboard-only, persona-screen-reader
-wcag: [2.1.1, 2.1.2, 2.4.3, 4.1.2, 1.3.1]
+engine: persona-keyboard-only, persona-screen-reader, persona-voice-control
+wcag: [2.1.1, 2.1.2, 2.4.3, 4.1.2, 1.3.1, 2.5.3]
 tier: likely
 ---
 
 # Persona could not complete the task
 
-**Rule:** `persona/task-blocked` · **WCAG:** depends on the cause (2.1.1, 2.1.2, 2.4.3, 4.1.2, 1.3.1) · **Tier:** `likely` (deterministic planner, measured block) or `needs-review` · **Engines:** `persona-keyboard-only`, `persona-screen-reader`
+**Rule:** `persona/task-blocked` · **WCAG:** depends on the cause (2.1.1, 2.1.2, 2.4.3, 4.1.2, 1.3.1, 2.5.3) · **Tier:** `likely` (deterministic planner, measured block) or `needs-review` · **Engines:** `persona-keyboard-only`, `persona-screen-reader`, `persona-voice-control`
 
 ## What it catches
 
@@ -16,6 +16,7 @@ A task you declared in config ("pay for the order", "sign up for the newsletter"
 
 - **keyboard-only**: presses only Tab, Shift+Tab, Enter, Space, the arrow keys, Escape, Home and End, and sees what has focus and the text on screen. No mouse, no clicks, no focusing elements by selector.
 - **screen-reader**: perceives the page only through the browser's accessibility tree and acts only on nodes exposed there (by role and accessible name). No coordinates, no CSS, no screenshots.
+- **voice-control**: sees the screen and only speaks: "click <the words on screen>", "show numbers" and "click <number>", resolved against accessible names the way Dragon, Voice Control and Voice Access do, plus dictation into the focused field.
 
 The finding points at the element where the persona got stuck and says why:
 
@@ -27,6 +28,7 @@ The finding points at the element where the persona got stuck and says why:
 | `trap`             | Focus circles inside a group without the target, and Escape doesn't help      | 2.1.2         | `likely`                     |
 | `unnamed`          | Controls of the needed role exist in the accessibility tree, but have no name | 4.1.2         | `likely`                     |
 | `not-exposed`      | The control is visible but missing from the accessibility tree                | 4.1.2, 1.3.1  | `likely`                     |
+| `not-exposed`      | Voice: the words on screen and "show numbers" both fail to reach the control  | 4.1.2, 2.5.3  | `likely`                     |
 | `focus-lost`       | After an action focus fell to the page body, and the task then failed         | 2.4.3         | `needs-review`               |
 | `target-not-found` | The control named in the task is neither visible nor exposed                  | 2.1.1 / 4.1.2 | `needs-review`               |
 | `budget`           | `maxSteps` ran out                                                            | 2.1.1 / 4.1.2 | `needs-review`               |
@@ -36,7 +38,7 @@ Findings from the AI planner are always `needs-review`. A task that succeeds pro
 
 ## Who it affects
 
-Keyboard-only, switch and voice-control users (keyboard persona) and blind screen reader users (screen-reader persona). Rules that check one element at a time can miss these barriers: the basket fixture's "Add to basket" control has a role, a name and a tab stop, and only fails when someone actually presses Enter on it.
+Keyboard-only and switch users (keyboard persona), blind screen reader users (screen-reader persona) and people who control the computer by voice (voice-control persona). Rules that check one element at a time can miss these barriers: the basket fixture's "Add to basket" control has a role, a name and a tab stop, and only fails when someone actually presses Enter on it.
 
 ## WCAG and tier
 
