@@ -68,6 +68,15 @@ clear-a11y report .clear-a11y/report.json --format html,sarif --out site/
 
 Reads an existing `report.json` (screenshots from its folder) and writes the requested formats. `--out` defaults to the folder of the input file; `--format` defaults to `html`.
 
+## Compare two reports
+
+```sh
+clear-a11y diff old/report.json new/report.json
+clear-a11y diff old/report.json new/report.json --fail-on violation --json
+```
+
+Lists the findings that are new, fixed or recurring, matched by stable finding id. A finding only counts as fixed when the newer scan checked the same page, state and viewport again; the rest are reported as not re-checked. `--fail-on` exits with code 1 when a new finding at or above that tier appears.
+
 ## Benchmark
 
 ```sh
