@@ -17,6 +17,10 @@
         .layout { grid-template-columns: 1fr; }
         .tip { display: block; }
       }
+      /* Narrow windows (and 400% zoom) get one column whatever the orientation (SC 1.4.10). */
+      @media (max-width: 30em) {
+        .layout { grid-template-columns: 1fr; }
+      }
     </style>
   </head>
   <body>
