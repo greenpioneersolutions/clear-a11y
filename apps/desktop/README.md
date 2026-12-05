@@ -75,7 +75,7 @@ If `node:sqlite` cannot be loaded, the app keeps working with an in-memory queue
 
 ## Calibration data format
 
-Table `calibration_answers` (one row per finding id; answering again, here or in a live review, replaces the earlier answer). The format is shared with `clear-a11y review` (`CalibrationAnswerSchema` in `@clear-a11y/review`, [ADR 0018](../../docs/adr/0018-human-verdict-layer.md)):
+Table `calibration_answers` (one row per finding id; answering again, here or in a live review, replaces the earlier answer). The format is shared with `clear-a11y review` (`CalibrationAnswerSchema` in `@clear-a11y/review`, [ADR 0019](../../docs/adr/0019-human-verdict-layer.md)):
 
 | Column         | Type | Meaning                                                                                                                                                               |
 | -------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
