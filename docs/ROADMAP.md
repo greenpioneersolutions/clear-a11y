@@ -65,6 +65,7 @@ Review content the way a human auditor does, and make retests nearly free.
 ### v0.3: Depth
 
 - More APG widget contracts (treegrid, carousel, feed).
+- NVDA on Windows runners: give the page OS keyboard focus reliably before reading (VoiceOver works; see the engine-at README).
 - Source mapping for Vue, Svelte and Angular runtime findings.
 
 ### v1.0: Stable API

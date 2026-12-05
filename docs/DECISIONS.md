@@ -1607,3 +1607,9 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** The guided-review export is read loosely: only its `manual` array of findings is used. The export format is still on an unmerged branch, so retest ignores every other field. Manual findings that name an automated rule are re-checked with that rule's engine; others become `not-verifiable` questions.
 - **Decision:** The HTML report draws retest check marks with CSS generated content on an empty `aria-hidden` span. As text, axe-core reported each mark as a `needs-review` contrast item ("only non-text characters"), and the dogfood scan requires zero findings.
 - **Why:** Each keeps a fresh fork offline and deterministic, and keeps our own UI at zero findings.
+
+## 2026-12-05: The real-reader check must hear the page's heading
+
+- **Decision:** The opt-in real-reader test passes only when the reader announced each fixture page's main heading as a heading. engine-at moves the reader into the page first (`enterWebContent`, adapted from @guidepup/playwright), retries once when a reading heard only one phrase, and logs at debug level what the reader said while it was being moved. NVDA stays in the workflow as experimental.
+- **Why:** The first run on a macOS runner passed while VoiceOver read only the browser's tab strip: the test checked that findings never got worse, not that anything was read. With the fix, VoiceOver reads all three pages and confirms 3 of 4 findings. NVDA reads some pages, but on the Windows runner the OS keyboard focus can stay in Chrome's toolbar, which Playwright can't move.
+- **Alternatives:** Keep the safety-only check (a green run that read nothing); drop NVDA from the workflow (hides a known gap instead of recording it); click the page with the OS mouse (could activate a real page's controls).

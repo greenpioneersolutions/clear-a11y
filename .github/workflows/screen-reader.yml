@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       reader:
-        description: Screen reader to drive
+        description: Screen reader to drive (NVDA is experimental, see packages/engines/at/README.md)
         type: choice
         options: [voiceover, nvda]
         default: voiceover
