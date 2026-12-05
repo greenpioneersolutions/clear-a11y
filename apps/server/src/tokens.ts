@@ -2,7 +2,7 @@ import type { ScanResult } from '@clear-a11y/core';
 import type { JobQueue, ScanJobPayload, ScanJobResult, ScheduleStore } from '@clear-a11y/queue';
 import type { BrowserSession } from '@clear-a11y/browser';
 import type { ScanOptions } from '@clear-a11y/runner';
-import type { Lookup } from './security/ssrf.js';
+import type { Lookup } from '@clear-a11y/browser';
 
 /** Dependency-injection tokens. Explicit tokens (no reliance on emitted type metadata). */
 export const SERVER_CONFIG = Symbol('SERVER_CONFIG');

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { parseAllowlist } from '../security/ssrf.js';
+import { parseAllowlist } from '@clear-a11y/browser';
 import { cronProblem } from './dto.js';
 import { checkWebhookUrl, sendWebhook, signWebhook } from './webhook.js';
 

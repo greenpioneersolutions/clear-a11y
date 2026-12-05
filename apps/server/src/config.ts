@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import { parseAllowlist, type AllowRule } from './security/ssrf.js';
+import { parseAllowlist, type AllowRule } from '@clear-a11y/browser';
 
 /** Removes trailing slashes in linear time (a `/\/+$/` regex backtracks on long runs of `/`). */
 function trimTrailingSlashes(value: string): string {

@@ -11,7 +11,7 @@ import { sarifToString, toHtml, toJson, toSarif } from '@clear-a11y/reporter';
 import { allRules } from '@clear-a11y/runner';
 import type { z } from 'zod';
 import type { ServerConfig } from '../config.js';
-import { checkTarget, type Lookup } from '../security/ssrf.js';
+import { checkTarget, type Lookup } from '@clear-a11y/browser';
 import { ResultStore } from '../storage/result-store.js';
 import { DNS_LOOKUP, JOB_QUEUE, RESULT_STORE, SERVER_CONFIG, type ScanQueue } from '../tokens.js';
 import { createScanRequestSchema, isJobId } from './dto.js';

@@ -3,8 +3,8 @@ import { request as httpRequest, type RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
-import type { AllowRule, Lookup } from '../security/ssrf.js';
-import { vetTarget } from '../security/ssrf.js';
+import type { AllowRule, Lookup } from '@clear-a11y/browser';
+import { vetTarget } from '@clear-a11y/browser';
 
 export interface WebhookPolicy {
   /** `ALLOWED_WEBHOOKS`. Empty: any host that resolves only to public addresses. */

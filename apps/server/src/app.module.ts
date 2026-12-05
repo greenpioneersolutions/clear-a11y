@@ -23,7 +23,7 @@ import { SchedulesService } from './schedules/schedules.service.js';
 import { sendWebhook } from './schedules/webhook.js';
 import { AuthGuard } from './security/auth.guard.js';
 import { ScanRateLimitGuard } from './security/rate-limit.js';
-import { systemLookup } from './security/ssrf.js';
+import { systemLookup } from '@clear-a11y/browser';
 import { ResultStore } from './storage/result-store.js';
 import { RunStore } from './storage/run-store.js';
 import {

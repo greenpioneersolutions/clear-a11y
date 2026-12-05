@@ -7,6 +7,7 @@ import {
   type Page,
 } from 'playwright';
 import { nullArtifactSink } from './artifacts.js';
+import { startEgressGuard, type EgressGuard, type EgressOptions } from './egress/guard.js';
 import { silentLogger } from './logger.js';
 import type { ArtifactSink, Logger, PageContext, PassInput, StateMeta } from './types.js';
 
@@ -23,6 +24,12 @@ export interface LaunchOptions {
   storageState?: string;
   /** Use a specific Chromium build instead of Playwright's managed one (e.g. a browser the user located). */
   executablePath?: string;
+  /**
+   * Send every browser request through an egress guard (see `startEgressGuard`): each request,
+   * redirect hop, frame and socket must go to a listed origin or a public address. For servers
+   * that scan on behalf of others; local CLI scans don't need it.
+   */
+  egress?: EgressOptions;
 }
 
 export interface OpenedPage {
@@ -35,16 +42,34 @@ export interface BrowserSession {
   browser: Browser;
   /** Opens a fresh, isolated page at the given viewport (new context: no shared cookies or focus). */
   newPage(viewport: Viewport): Promise<OpenedPage>;
+  /** Present when launched with `egress`: the guard's refused requests. */
+  egress?: Pick<EgressGuard, 'blocked'>;
   close(): Promise<void>;
 }
 
 export async function launchBrowser(options: LaunchOptions = {}): Promise<BrowserSession> {
-  const browser = await chromium.launch({
-    headless: options.headless ?? true,
-    ...(options.executablePath ? { executablePath: options.executablePath } : {}),
-  });
+  const guard = options.egress ? await startEgressGuard(options.egress) : undefined;
+  let browser: Browser;
+  try {
+    browser = await chromium.launch({
+      headless: options.headless ?? true,
+      ...(options.executablePath ? { executablePath: options.executablePath } : {}),
+      ...(guard
+        ? {
+            // `<-loopback>` removes Chromium's built-in proxy bypass for localhost, so loopback
+            // requests are checked too. WebRTC may not send UDP around the proxy.
+            proxy: { server: guard.url, bypass: '<-loopback>' },
+            args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+          }
+        : {}),
+    });
+  } catch (err) {
+    await guard?.close();
+    throw err;
+  }
   return {
     browser,
+    ...(guard ? { egress: guard } : {}),
     async newPage(viewport) {
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
@@ -57,7 +82,10 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Browse
       const page = await context.newPage();
       return { page, context, close: () => context.close() };
     },
-    close: () => browser.close(),
+    async close() {
+      await browser.close();
+      await guard?.close();
+    },
   };
 }
 

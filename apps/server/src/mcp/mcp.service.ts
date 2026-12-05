@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/
 import { consoleLogger } from '@clear-a11y/browser';
 import { createContext, InputError, type ServerContext } from '@clear-a11y/mcp-tools';
 import type { ServerConfig } from '../config.js';
-import { checkTarget, type Lookup } from '../security/ssrf.js';
+import { checkTarget, type Lookup } from '@clear-a11y/browser';
 import { DNS_LOOKUP, MCP_LAUNCH, SERVER_CONFIG, type BrowserLauncher } from '../tokens.js';
 
 /**
