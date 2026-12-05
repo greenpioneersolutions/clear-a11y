@@ -4,6 +4,7 @@ import { errorMessage, TIER_LABEL, TIER_MEANING, TIER_PLURAL } from '../api.js';
 import { defaultScanId, type ViewProps } from '../app.js';
 import { Disclosure, ErrorText, NoScans, ScanPicker, ViewHeading } from '../components/common.js';
 import { navigate } from '../router.js';
+import { findingSummary } from '../summary.js';
 
 const TIERS = ['violation', 'likely', 'needs-review'] as const;
 type TierFilter = (typeof TIERS)[number] | 'all';
@@ -17,10 +18,11 @@ function FindingDetails({ f }: { f: FindingView }) {
       summary={
         <>
           <span class={`tier tier-${f.tier}`}>{TIER_LABEL[f.tier]}</span>{' '}
-          <span class="finding-message">{f.message}</span>
+          <span class="finding-message">{findingSummary(f.message)}</span>
         </>
       }
     >
+      <p class="finding-full-message">{f.message}</p>
       <dl class="facts">
         <dt>WCAG</dt>
         <dd>
