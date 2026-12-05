@@ -2,6 +2,13 @@ import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { IGNORED_DIRS } from './detect-repo.js';
 
+/** `s` without trailing slashes. A loop, not /\/+$/: that regex is quadratic on many slashes. */
+function trimTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 /** Files we skip by default: tests, stories (S10 scans Storybook at runtime), type declarations. */
 export const DEFAULT_EXCLUDES = [
   '**/*.test.*',
@@ -109,6 +116,6 @@ export async function listSourceFiles(
     }
   }
 
-  for (const dir of dirs) await walk(dir.replace(/\\/g, '/').replace(/\/+$/, '') || '.');
+  for (const dir of dirs) await walk(trimTrailingSlashes(dir.replace(/\\/g, '/')) || '.');
   return { files: [...files].sort(), truncated, tooLarge };
 }
