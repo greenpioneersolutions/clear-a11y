@@ -1,6 +1,6 @@
 import { buildPrompt, delimitPageData, splitDataBlocks } from './delimit.js';
 import { findInstructionLikeText } from './injection-guard.js';
-import { parseVerdict } from './verdict.js';
+import { fencedBody, parseVerdict } from './verdict.js';
 
 describe('data block delimiting', () => {
   it('puts the data inside one nonce-tagged block', () => {
@@ -46,6 +46,20 @@ describe('verdict parsing', () => {
     expect(parseVerdict(v)).toMatchObject({ ok: true, verdict: { verdict: 'fail' } });
     expect(parseVerdict('```json\n' + v + '\n```')).toMatchObject({ ok: true });
     expect(parseVerdict(`Sure! Here it is: ${v} Hope that helps.`)).toMatchObject({ ok: true });
+  });
+
+  it('reads the first fenced block, with or without a json tag, in linear time', () => {
+    expect(fencedBody('```json\n{"a":1}\n```')).toBe('{"a":1}');
+    expect(fencedBody('Here:\n```JSON {"a":1} ``` and ```{"b":2}```')).toBe('{"a":1}');
+    expect(fencedBody('```\n{"a":1}\n```')).toBe('{"a":1}');
+    expect(fencedBody('```json {"a":1}')).toBeUndefined();
+    expect(fencedBody('no fence')).toBeUndefined();
+    // Many whitespace characters after an opening fence made the old regex backtrack.
+    const hostile = '```' + '\t'.repeat(100_000);
+    const started = performance.now();
+    expect(fencedBody(hostile)).toBeUndefined();
+    expect(parseVerdict(hostile)).toMatchObject({ ok: false });
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 
   it('normalizes "unsure" and case', () => {

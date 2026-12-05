@@ -94,11 +94,24 @@ export const SET_VERDICT_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/**
+ * The body of the first ``` fence, without an optional "json" tag, or undefined. A linear scan:
+ * a /```(?:json)?\s*([\s\S]*?)```/ regex backtracks on long runs of whitespace in model output.
+ */
+export function fencedBody(text: string): string | undefined {
+  const open = text.indexOf('```');
+  if (open < 0) return undefined;
+  let start = open + 3;
+  if (text.slice(start, start + 4).toLowerCase() === 'json') start += 4;
+  const close = text.indexOf('```', start);
+  return close < 0 ? undefined : text.slice(start, close).trim();
+}
+
 function candidatesFrom(text: string): string[] {
   const trimmed = text.trim();
   const out = [trimmed];
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  if (fenced) out.push(fenced[1]!.trim());
+  const fenced = fencedBody(trimmed);
+  if (fenced !== undefined) out.push(fenced);
   const first = trimmed.indexOf('{');
   const last = trimmed.lastIndexOf('}');
   if (first >= 0 && last > first) out.push(trimmed.slice(first, last + 1));
