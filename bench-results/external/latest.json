@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-05T15:55:56.489Z",
+  "generatedAt": "2026-12-05T18:15:01.294Z",
   "overall": {
-    "generatedAt": "2026-12-05T15:55:56.489Z",
+    "generatedAt": "2026-12-05T18:15:01.294Z",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
@@ -1829,7 +1829,7 @@
         "ruleId": "visual/text-resize-clipped",
         "selector": "body > main > marquee",
         "tier": "violation",
-        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 102px of its text because its size is fixed and overflow is hidden."
+        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 103px of its text because its size is fixed and overflow is hidden."
       }
     ],
     "correctPatternNoise": [
@@ -2561,7 +2561,7 @@
       }
     ],
     "correctPatternPagesWithNoise": 59,
-    "outsideScope": 656
+    "outsideScope": 657
   },
   "sources": [
     {
@@ -2579,7 +2579,7 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-05T15:55:56.489Z",
+        "generatedAt": "2026-12-05T18:15:01.294Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
@@ -3913,7 +3913,7 @@
           }
         ],
         "correctPatternPagesWithNoise": 55,
-        "outsideScope": 577
+        "outsideScope": 578
       }
     },
     {
@@ -3931,7 +3931,7 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-05T15:55:56.489Z",
+        "generatedAt": "2026-12-05T18:15:01.294Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
@@ -4547,7 +4547,7 @@
             "ruleId": "visual/text-resize-clipped",
             "selector": "body > main > marquee",
             "tier": "violation",
-            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 102px of its text because its size is fixed and overflow is hidden."
+            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 103px of its text because its size is fixed and overflow is hidden."
           }
         ],
         "correctPatternNoise": [],
@@ -4569,7 +4569,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-05T15:55:56.489Z",
+        "generatedAt": "2026-12-05T18:15:01.294Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
