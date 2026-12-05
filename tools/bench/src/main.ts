@@ -3,13 +3,16 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import {
   benchmarkToMarkdown,
+  pdfBenchmarkToMarkdown,
   repoBenchmarkToMarkdown,
   runFixtureBenchmark,
+  runPdfBenchmark,
   runRepoBenchmark,
 } from '@clear-a11y/runner';
 import {
   findWorkspaceRoot,
   fixturesExpectedDir,
+  fixturesPdfExpectedDir,
   fixturesPersonasFile,
   fixturesReposDir,
   fixturesSiteDir,
@@ -55,13 +58,26 @@ async function main() {
           onRepo: (name, n) => console.log(`  repos/${name}: ${n} finding(s)`),
         })
       : undefined;
-  const json = JSON.stringify(repo ? { ...result, repo } : result, null, 2) + '\n';
+  // PDF layer: fixture PDFs linked from fixture pages, validated with veraPDF, scored separately.
+  // Without veraPDF the section records why it was skipped (the site numbers are unchanged).
+  const pdf =
+    !args.filter || args.filter.startsWith('pdf')
+      ? await runPdfBenchmark({
+          siteDir: fixturesSiteDir(),
+          expectedDir: fixturesPdfExpectedDir(),
+          onDocument: (doc, n) => console.log(`  ${doc}: ${n} finding(s)`),
+        })
+      : undefined;
+  const json =
+    JSON.stringify({ ...result, ...(repo ? { repo } : {}), ...(pdf ? { pdf } : {}) }, null, 2) +
+    '\n';
   const aiNote = ai
     ? '\n> AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.\n'
     : '';
   const md =
     benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
-    (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '');
+    (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
+    (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '');
   await mkdir(outDir, { recursive: true });
   await writeFile(join(outDir, 'latest.json'), json);
   await writeFile(join(outDir, 'latest.md'), md);
@@ -81,6 +97,15 @@ async function main() {
       `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +
         `violation precision ${rp === null ? 'n/a' : (rp * 100).toFixed(1) + '%'} (${repo.violation.truePositive}/${repo.violation.total}) · ` +
         `noise in correct files ${repo.correctFileNoise.length}`,
+    );
+  }
+  if (pdf?.skipped) console.log(`PDF layer: skipped (${pdf.skipped})`);
+  else if (pdf) {
+    const pp = pdf.violation.precision;
+    console.log(
+      `PDF layer: recall ${(pdf.recall * 100).toFixed(1)}% (${pdf.matchedIssues}/${pdf.expectedIssues}) · ` +
+        `violation precision ${pp === null ? 'n/a' : (pp * 100).toFixed(1) + '%'} (${pdf.violation.truePositive}/${pdf.violation.total}) · ` +
+        `noise in correct PDFs ${pdf.correctPatternNoise.length}`,
     );
   }
   console.log(`Report: ${join(outDir, 'latest.md')}`);

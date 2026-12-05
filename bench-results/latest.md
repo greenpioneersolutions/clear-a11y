@@ -1,6 +1,6 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-05T19:49:43.449Z. Fixture pages: 264 (138 correct-pattern).
+Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 
 | Metric | Value |
 |---|---|
@@ -160,3 +160,28 @@ Generated 2026-12-05T19:49:43.449Z. Fixture pages: 264 (138 correct-pattern).
 | 2.4.4 | Link Purpose (In Context) | 100.0% | 1/1 |
 | 3.1.1 | Language of Page | 100.0% | 1/1 |
 | 4.1.2 | Name, Role, Value | 100.0% | 1/1 |
+
+## PDF layer (veraPDF)
+
+2 fixture PDF(s) in `fixtures/site/pdf/`, found through links on fixture pages and validated with veraPDF's PDF/UA-1 profile, scored by PDF, PDF page (or the whole document) and WCAG SC. Separate from the site numbers above.
+
+| Metric | Value |
+|---|---|
+| Recall (any tier) | 100.0% (8/8) |
+| Precision of `violation` | 100.0% (1/1) |
+| Findings | 8 (violation 1, likely 7, needs-review 0) |
+| Noise in correct-pattern PDFs | 0 |
+
+| PDF | Recall | Matched / expected |
+|---|---|---|
+| pdf/accessible.pdf | 100.0% | 0/0 |
+| pdf/barriers.pdf | 100.0% | 8/8 |
+
+| SC | Title | Recall | Matched / expected |
+|---|---|---|---|
+| 1.1.1 | Non-text Content | 100.0% | 1/1 |
+| 1.3.1 | Info and Relationships | 100.0% | 2/2 |
+| 2.4.2 | Page Titled | 100.0% | 1/1 |
+| 2.4.3 | Focus Order | 100.0% | 1/1 |
+| 2.4.4 | Link Purpose (In Context) | 100.0% | 1/1 |
+| 3.1.1 | Language of Page | 100.0% | 2/2 |
