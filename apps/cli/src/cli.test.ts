@@ -2,7 +2,14 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
-import { buildConfig, classifyTargets, parseList, parseTier, parseViewport } from './options.js';
+import {
+  buildConfig,
+  classifyTargets,
+  parseList,
+  parseTier,
+  parseViewport,
+  recommendNote,
+} from './options.js';
 import { createProgram, run, runtimeNote, shouldFail } from './program.js';
 
 const io = () => {
@@ -45,6 +52,24 @@ describe('options', () => {
       output: { dir: 'r', formats: ['json', 'html'], screenshots: false },
       failOn: 'likely',
     });
+    expect(config).not.toHaveProperty('ai');
+  });
+
+  it('--recommend sets ai.recommend and keeps the rest of the ai section', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-rec-'));
+    const file = join(dir, 'c.json');
+    await writeFile(file, JSON.stringify({ ai: { provider: 'ollama', model: 'llava' } }));
+    const config = await buildConfig({
+      config: file,
+      out: 'r',
+      format: ['json'],
+      screenshots: true,
+      recommend: true,
+    });
+    expect(config.ai).toEqual({ provider: 'ollama', model: 'llava', recommend: true });
+    expect(recommendNote({ recommend: true }, 'none')).toMatch(/no effect/);
+    expect(recommendNote({ recommend: true }, 'ollama')).toBeUndefined();
+    expect(recommendNote({}, 'none')).toBeUndefined();
   });
 });
 

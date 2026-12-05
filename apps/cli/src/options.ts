@@ -54,12 +54,14 @@ export interface ScanFlags {
   maxStories?: number;
   previous?: string;
   review?: string;
+  /** `--recommend`: sets `ai.recommend` (AI-generated suggestions; needs an AI provider). */
+  recommend?: boolean;
 }
 
 /** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
 export interface RetestFlags extends Pick<
   ScanFlags,
-  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json'
+  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json' | 'recommend'
 > {
   review?: string;
   repo?: string;
@@ -130,5 +132,16 @@ export async function buildConfig(
     },
     ...(flags.failOn ? { failOn: flags.failOn } : {}),
     ...(Object.keys(repo).length ? { repo: { ...file.repo, ...repo } } : {}),
+    ...(flags.recommend ? { ai: { ...file.ai, recommend: true } } : {}),
   };
+}
+
+/** A note when `--recommend` can't do anything: AI is off (provider `none`, the default). */
+export function recommendNote(
+  flags: Pick<ScanFlags, 'recommend'>,
+  provider: string,
+): string | undefined {
+  return flags.recommend && provider === 'none'
+    ? '--recommend has no effect: no AI provider is configured (ai.provider is "none"). See the providers guide.'
+    : undefined;
 }

@@ -42,6 +42,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   buildConfig,
+  recommendNote,
   classifyTargets,
   parseList,
   parseTier,
@@ -179,6 +180,10 @@ export function createProgram(io: Io = processIo): Command {
       wrap(parseTier),
     )
     .option('--no-screenshots', 'do not capture screenshot evidence')
+    .option(
+      '--recommend',
+      'AI judges suggest better alt text, labels and messages, marked as AI-generated (sets ai.recommend; needs an AI provider)',
+    )
     .option('--json', 'print the JSON report to stdout instead of a summary')
     .option(
       '--trust-repo-plugins',
@@ -212,6 +217,8 @@ export function createProgram(io: Io = processIo): Command {
       const outDir = isAbsolute(config.output.dir) ? config.output.dir : resolve(config.output.dir);
       const log = consoleLogger(flags.json ? 'warn' : 'info');
       const notes: string[] = [];
+      const recommend = recommendNote(flags, config.ai.provider);
+      if (recommend) notes.push(recommend);
       let result: ScanResult;
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
@@ -297,6 +304,10 @@ export function createProgram(io: Io = processIo): Command {
       wrap(parseTier),
     )
     .option('--no-screenshots', 'do not capture screenshot evidence')
+    .option(
+      '--recommend',
+      'AI judges suggest better alt text, labels and messages, marked as AI-generated (sets ai.recommend; needs an AI provider)',
+    )
     .option('--json', 'print the JSON report to stdout instead of a summary')
     .action(async (reportPath: string, flags: RetestFlags) => {
       const prior = await readPrevious(reportPath, flags.review);
@@ -317,7 +328,8 @@ export function createProgram(io: Io = processIo): Command {
         rules: allRules(),
         ...(repoTarget ? { repoRoot: repoPath ?? repoTarget.slice('repo:'.length) } : {}),
       });
-      finish(io, result, written, flags, config.failOn);
+      const recommend = recommendNote(flags, config.ai.provider);
+      finish(io, result, written, flags, config.failOn, recommend ? [recommend] : []);
       // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
       await reportRun({
