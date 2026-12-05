@@ -27,6 +27,8 @@ clear-a11y review .clear-a11y/review/20261204-101500-1a2b3c4d
 
 The tester name defaults to `$CLEAR_A11Y_TESTER`, then your user name. It appears on the audit report.
 
+In the desktop app, open **Review questions** and press **Review live** for the chosen scan. It opens the same window and keeps one session per scan in the app's data folder. See [the desktop app](desktop.md).
+
 ## What you see
 
 For each finding the overlay:

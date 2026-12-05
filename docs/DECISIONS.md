@@ -1683,6 +1683,12 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Why:** axe-core works out a text's background from the stack of elements under each line. For text in a fixed layer, that stack includes whatever page content happens to be underneath. On a busy page axe can return "partially overlaps other elements" (a needs-review contrast item) for overlay text, depending on fonts, window size and where page boxes fall. That comes from how the check measures, not from the overlay's colours. Rendering the panel in an iframe would avoid it, but `engine-static` doesn't scan iframes, so the check would pass without testing anything.
 - **Alternatives:** One zero-findings scan of a busy page (fails or passes depending on geometry); an iframe panel (the check passes without testing anything).
 
+## 2026-12-05: Desktop live review keeps one session per scan and writes verdicts to calibration
+
+- **Decision:** **Review live** in the desktop app runs `runLiveReview` from `@clear-a11y/review` in a headed window with the app's installed Chromium. The session lives in `<dataDir>/review/<scan id>/` and resumes there. Each verdict is saved as a `calibration_answers` row keyed by finding id with the desktop scan id. The table gains a nullable `verdict` column, added in place to older databases. Answers from the Review questions view now record `verdict` too (`no` → `confirmed`, `yes` → `rejected`).
+- **Why:** One place for human decisions, so the question view and live review agree. Keying sessions by scan makes resuming obvious and needs no new picker. The desktop stores the shared `CalibrationAnswerSchema`, so the format can't drift from the CLI's `calibration.json`.
+- **Alternatives:** A separate live-review table (two sources of truth for the same finding); a new session on every press (loses work, and verdicts already given would be asked again).
+
 ## 2026-12-04: ADR numbering for guided review
 
 - **Decision:** The human verdict ADR is 0019. ADR 0001 to 0018 are taken on `main` (0007 by watch mode, 0017 by AI set judges, 0018 by engine observations).

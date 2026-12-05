@@ -25,13 +25,16 @@ The first time you scan a website, the app needs Playwright's Chromium. Settings
      Open a finding to see the WCAG criterion, the element, the page, how to fix it and a screenshot. **Show the full HTML report** shows the same report the CLI writes.
 4. **Focus path.** Where keyboard focus goes when you press Tab: numbered stops, with backward jumps drawn red, dashed and labelled, followed by the same path as a list.
 5. **Review questions.** Answer each `needs-review` question with Yes, No or Skip (Alt+Shift+Y, Alt+Shift+N, Alt+Shift+S), with an optional note. Answers are saved on your computer as calibration data. They help measure how often each check is right; they never change a finding by themselves and are never sent anywhere. Export them from Settings as JSON.
+
+   **Review live** opens the scan's pages in a separate browser window with every finding highlighted on the live page, not only the questions: the same [guided review](review.md) as `clear-a11y review`. Agree (Alt+Shift+A) or disagree (Alt+Shift+D) with one keystroke, log issues the scan missed, and close the window when you want to stop. Form posts and navigation away are blocked. Your verdicts are saved as calibration data too, so needs-review items you decided live show as answered here. The session and its audit report (`audit.html`, `audit.json`) are kept per scan in the app's data folder under `review/<scan id>/`; press **Review live** again to pick up where you left off.
+
 6. **Settings.** The AI provider is **None** by default: nothing leaves your computer. To use AI judges, choose Anthropic, OpenAI, Azure OpenAI or a local Ollama model and enter the **name** of the environment variable that holds your API key. The app never stores keys and never shows them; it only tells you whether the variable is set. Consumer chat subscription logins are not supported (see [providers.md](providers.md)).
 
 Ctrl+1 to Ctrl+6 (Cmd on macOS) open the six pages from anywhere.
 
 ## Your data
 
-Everything stays in the app's data folder (on macOS `~/Library/Application Support/Clear A11Y`): your targets, settings, scan results and review answers. Scanned pages open in a separate Playwright browser, never inside the app window.
+Everything stays in the app's data folder (on macOS `~/Library/Application Support/Clear A11Y`): your targets, settings, scan results, review answers and live review sessions with their audit reports. Scanned pages open in a separate Playwright browser, never inside the app window.
 
 ## Accessibility
 
