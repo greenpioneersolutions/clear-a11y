@@ -1,6 +1,6 @@
 import { createFinding } from '@clear-a11y/core';
 import { isIdSelector, normalizeName } from './locate.js';
-import { splitManual, viewportByName } from './retest.js';
+import { pageViewsToReopen, splitManual, viewportByName } from './retest.js';
 import { parseReviewExport } from './review.js';
 import { decideClickFix, type ClickFixProbe } from './verifiers.js';
 
@@ -104,5 +104,31 @@ describe('manual findings', () => {
     expect(parseReviewExport('{}')).toEqual([]);
     expect(() => parseReviewExport('nope')).toThrow(/not valid JSON/);
     expect(() => parseReviewExport('{"manual":[{"id":1}]}')).toThrow(/guided-review/);
+  });
+});
+
+describe('pageViewsToReopen', () => {
+  it('re-opens web pages, not repo files or PDFs (they are re-checked from linking pages)', () => {
+    const pdf = createFinding({
+      ruleId: 'pdf/figure-alt',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: 'engine-pdf',
+      page: { url: 'https://example.org/guide.pdf', state: 'document', viewport: 'none' },
+      target: { selector: 'document' },
+      message: 'PDF figure without alternative text',
+    });
+    expect(
+      pageViewsToReopen(
+        [
+          { url: 'https://example.org/', viewport: 'desktop' },
+          { url: 'https://example.org/guide.pdf', viewport: 'none' },
+          { url: 'repo:src/App.tsx', viewport: 'none' },
+          { url: 'https://example.org/', viewport: 'mobile' },
+        ],
+        [pdf],
+      ),
+    ).toEqual({ urls: ['https://example.org/'], viewports: ['desktop', 'mobile'] });
   });
 });

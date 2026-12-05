@@ -28,6 +28,7 @@ export const LAYERS = [
   'ai',
   'persona',
   'repo',
+  'pdf',
 ] as const;
 export type Layer = (typeof LAYERS)[number];
 

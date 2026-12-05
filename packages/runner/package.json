@@ -24,6 +24,7 @@
     "@clear-a11y/engine-states": "workspace:*",
     "@clear-a11y/engine-static": "workspace:*",
     "@clear-a11y/engine-visual": "workspace:*",
+    "@clear-a11y/engine-pdf": "workspace:*",
     "@clear-a11y/engine-voice": "workspace:*",
     "@clear-a11y/engine-widgets": "workspace:*",
     "@clear-a11y/repo": "workspace:*",

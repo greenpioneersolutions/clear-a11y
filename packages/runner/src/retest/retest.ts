@@ -21,6 +21,7 @@ import {
   type PreviousReportRef,
   type RetestFacts,
   type RetestItem,
+  type ScannedPage,
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
@@ -192,6 +193,28 @@ interface Outcome {
   items: RetestItem[];
 }
 
+/** Viewport of documents that are not web pages (PDFs): engines check them from linking pages. */
+const DOCUMENT_VIEWPORT = 'none';
+
+/**
+ * The web pages and viewports a site retest re-opens. Repo files are retested by the repo scan;
+ * documents such as PDFs (viewport `none`) are never opened in the browser: the pages that link
+ * them are re-scanned, and the PDF engine checks them again from there.
+ */
+export function pageViewsToReopen(
+  pages: readonly Pick<ScannedPage, 'url' | 'viewport'>[],
+  findings: readonly Finding[],
+): { urls: string[]; viewports: string[] } {
+  const views = [
+    ...pages.map((p) => ({ url: p.url, viewport: p.viewport })),
+    ...findings.map((f) => ({ url: f.page.url, viewport: f.page.viewport })),
+  ].filter((v) => !v.url.startsWith(REPO_PREFIX) && v.viewport !== DOCUMENT_VIEWPORT);
+  return {
+    urls: unique(views.map((v) => v.url)),
+    viewports: unique(views.map((v) => v.viewport)),
+  };
+}
+
 async function retestSite(options: RetestOptions, checkable: Finding[]): Promise<Outcome> {
   const startedAt = new Date().toISOString();
   const log = options.log ?? silentLogger;
@@ -200,10 +223,8 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
   const givenTargets = options.targets?.length ? [...options.targets] : undefined;
 
   // Retest re-opens exactly the previous page views; `scan --previous` scans what was asked.
-  const viewportNames = unique([
-    ...options.previous.pages.filter((p) => !p.url.startsWith(REPO_PREFIX)).map((p) => p.viewport),
-    ...site.map((f) => f.page.viewport),
-  ]);
+  const reopen = pageViewsToReopen(options.previous.pages, site);
+  const viewportNames = reopen.viewports;
   const viewports = givenTargets
     ? config.viewports
     : viewportNames.flatMap((n) => viewportByName(n, config.viewports) ?? []);
@@ -243,10 +264,7 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
   try {
     const urls = givenTargets
       ? await plannedUrls(scanner, [...givenTargets, ...scanner.config.targets])
-      : unique([
-          ...options.previous.pages.map((p) => p.url).filter((u) => !u.startsWith(REPO_PREFIX)),
-          ...site.map((f) => f.page.url),
-        ]);
+      : reopen.urls;
     const collected = await collectScan(scanner, urls, { ...options, log });
     const findings = collected.findings;
     const ran = scanner.engines.map((e) => e.name);
