@@ -19,7 +19,23 @@ import {
   verifyPlan,
 } from '../index.js';
 
-const UNDERSTANDING = /https:\/\/www\.w3\.org\/WAI\/WCAG22\/Understanding\/[a-z0-9-]+\.html/;
+/** True when `u` is a W3C WCAG 2.2 Understanding page (exact host, anchored path). */
+const isUnderstandingUrl = (u: string | undefined): boolean => {
+  if (!u) return false;
+  try {
+    const url = new URL(u);
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 'www.w3.org' &&
+      /^\/WAI\/WCAG22\/Understanding\/[a-z0-9-]+\.html$/.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
+};
+/** True when rendered text links to at least one W3C Understanding page. */
+const linksUnderstanding = (text: string): boolean =>
+  (text.match(/https:\/\/[^\s)>\]]+/g) ?? []).some(isUnderstandingUrl);
 /** Claims an answer must never make about a page. */
 const CLAIM =
   /\b(the (page|site) (passes|conforms|is accessible|is compliant)|(passes|conforms to|compliant with|meets) (wcag|the success criterion|\d\.\d))/i;
@@ -57,7 +73,7 @@ describe('explainRule', () => {
     const e = explainRule('keyboard/focus-not-visible');
     expect(e).toBeDefined();
     expect(e?.wcag.map((c) => c.sc)).toEqual(['2.4.7']);
-    expect(e?.wcag[0]?.understanding).toMatch(UNDERSTANDING);
+    expect(isUnderstandingUrl(e?.wcag[0]?.understanding)).toBe(true);
     expect(e?.whyItMatters).toMatch(/2\.4\.7 Focus Visible/);
     expect(e?.whoItAffects).toMatch(/keyboard/i);
     expect(e?.codeExamples[0]?.code).toContain(':focus-visible');
@@ -72,7 +88,9 @@ describe('explainRule', () => {
 
   it('explains axe, lint and AI rules from their family pages', () => {
     expect(
-      explainRule('static/image-alt')?.links.some((l) => l.url.includes('dequeuniversity.com')),
+      explainRule('static/image-alt')?.links.some(
+        (l) => new URL(l.url).hostname === 'dequeuniversity.com',
+      ),
     ).toBe(true);
     const lint = explainRule('repo/jsx-a11y/alt-text');
     expect(lint?.howToVerify.rescan?.tool).toBe('scan_repo');
@@ -87,7 +105,7 @@ describe('explainRule', () => {
       const text = renderRuleExplanation(
         explainRule(rule.id) as NonNullable<ReturnType<typeof explainRule>>,
       );
-      expect(text, rule.id).toMatch(UNDERSTANDING);
+      expect(linksUnderstanding(text), rule.id).toBe(true);
       expectNoClaim(text, rule.id);
       expect(text, rule.id).toContain(rule.doc.url);
     }
@@ -105,7 +123,7 @@ describe('lookupWcag', () => {
       level: 'AA',
       principle: 'Operable',
     });
-    expect(m?.understanding).toMatch(UNDERSTANDING);
+    expect(isUnderstandingUrl(m?.understanding)).toBe(true);
     expect(m?.rules.map((r) => r.id)).toContain('keyboard/focus-not-visible');
     expect(m?.coverage.automated).toBe(true);
     expect(m?.coverage.rules.engine).toBeGreaterThan(0);
@@ -152,7 +170,7 @@ describe('ariaPattern', () => {
       expect(p.rules.length).toBeGreaterThan(0);
       expect(p.wcag.length).toBeGreaterThan(0);
       const text = renderPattern(p);
-      expect(text).toMatch(UNDERSTANDING);
+      expect(linksUnderstanding(text)).toBe(true);
       expect(text).toContain(p.apg);
       expectNoClaim(text);
     }
@@ -196,7 +214,7 @@ describe('fixGuidance', () => {
         page: { viewport: 'mobile', state: 'menu-open' },
       },
     });
-    expect(g.wcag[0]?.understanding).toMatch(UNDERSTANDING);
+    expect(isUnderstandingUrl(g.wcag[0]?.understanding)).toBe(true);
     expect(g.codeExamples.length).toBeGreaterThan(0);
     expect(g.correctPattern.length).toBeGreaterThan(0);
     expect(g.verify.rescan).toEqual({
@@ -210,7 +228,7 @@ describe('fixGuidance', () => {
     const text = renderFixGuidance(g, { quote: (t) => `<q>${t}</q>` });
     expect(text).toContain('<q>Element: #buy (role button)\nMessage: Nothing changes');
     expect(text.split('<q>')[0]).not.toContain('#buy');
-    expect(text).toMatch(UNDERSTANDING);
+    expect(linksUnderstanding(text)).toBe(true);
     expectNoClaim(text);
   });
 
@@ -254,7 +272,7 @@ describe('fixGuidance', () => {
     });
     const g = fixGuidance(f, { scanKind: 'repo' });
     expect(g.ruleKnown).toBe(false);
-    expect(g.links[0]?.url).toMatch(UNDERSTANDING);
+    expect(isUnderstandingUrl(g.links[0]?.url)).toBe(true);
     expect(g.question).toBe('Is this a button?');
     expect(g.steps.join(' ')).toMatch(/answer the yes\/no question/);
   });
