@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-01T07:33:46.669Z",
-  "label": "final",
+  "generatedAt": "2026-12-05T03:13:49.557Z",
+  "label": "phase-a-label-in-name",
   "pages": 225,
   "correctPatternPages": 120,
   "expectedIssues": 113,
@@ -13,10 +13,10 @@
     "precision": 1
   },
   "findings": {
-    "total": 168,
+    "total": 167,
     "byTier": {
       "violation": 72,
-      "likely": 66,
+      "likely": 65,
       "needs-review": 30
     }
   },
@@ -340,7 +340,7 @@
     }
   },
   "foundBy": {
-    "at": 36,
+    "at": 35,
     "keyboard": 20,
     "persona": 3,
     "states": 8,
