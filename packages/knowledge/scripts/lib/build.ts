@@ -1,0 +1,437 @@
+import { compareSc, layerOf, type RuleMeta, type Tier } from '@clear-a11y/core';
+import type {
+  CoverageSnapshot,
+  FamilyEntry,
+  KnowledgeIndex,
+  Link,
+  PatternEntry,
+  RuleEntry,
+  RuleSections,
+  ScCoverage,
+} from '../../src/lib/types.ts';
+import {
+  absolutizeLinks,
+  codeBlocks,
+  docKey,
+  fixtureLinks,
+  headingKey,
+  parseFrontmatter,
+  splitSections,
+  type LinkTargets,
+  type Section,
+} from './markdown.ts';
+
+/** A Markdown file under docs/rules/. */
+export interface RuleDocFile {
+  /** Repo-relative path, e.g. "docs/rules/keyboard/keyboard-trap.md". */
+  path: string;
+  source: string;
+}
+
+/** One entry of packages/repo's lint rule map. */
+export interface LintRuleInput {
+  /** Lint rule id, e.g. "jsx-a11y/alt-text". Findings use "repo/<id>". */
+  id: string;
+  title: string;
+  wcag: string[];
+  tier: Tier;
+  upgradesToViolation: boolean;
+  message: string;
+  fix: string;
+  question?: string;
+}
+
+export interface AxeRuleInput {
+  id: string;
+  wcag: string[];
+  helpUrl: string;
+}
+
+export interface ContractInput {
+  kind: string;
+  title: string;
+  roles: readonly string[];
+  apg: string;
+  ruleIds: readonly string[];
+  checks: readonly { keys: readonly string[]; expect: string }[];
+}
+
+/** The parts of bench-results/latest.json the index keeps. */
+export interface BenchInput {
+  label: string;
+  generatedAt: string;
+  pages: number;
+  recall: number;
+  violation: { precision: number };
+  bySc: Record<string, ScCoverage>;
+  repo?: { bySc?: Record<string, ScCoverage> };
+}
+
+export interface BuildInput {
+  /** Every registered engine rule (`allRules()` from @clear-a11y/runner). */
+  rules: readonly RuleMeta[];
+  /** AI judge rules (@clear-a11y/ai `rules`), documented together in docs/rules/ai/judges.md. */
+  aiRules: readonly RuleMeta[];
+  docs: readonly RuleDocFile[];
+  lintRules: readonly LintRuleInput[];
+  axeRules: readonly AxeRuleInput[];
+  axeVersion: string;
+  contracts: readonly ContractInput[];
+  bench: BenchInput;
+  /** Docs site base URL, ending in "/". */
+  docsUrl: string;
+  /** Base URL for repo files online, ending in "/" (e.g. ".../blob/main/"). */
+  repoUrl: string;
+  /** Whether a repo-relative path exists (fixture link check). */
+  exists(repoPath: string): boolean;
+  /** Whether a WCAG success criterion exists in @clear-a11y/core's WCAG table. */
+  isSc(sc: string): boolean;
+}
+
+export interface BuildOutput {
+  index: KnowledgeIndex;
+  /** Drift between rules, docs, WCAG and fixtures. The generator fails when this is non-empty. */
+  errors: string[];
+}
+
+const FAMILY_DOCS = {
+  static: 'docs/rules/static/index.md',
+  repo: 'docs/rules/repo/index.md',
+  ai: 'docs/rules/ai/judges.md',
+} as const;
+
+/** Which RuleSections field each doc heading feeds. */
+const SECTION_FIELDS: Record<string, keyof RuleSections | 'examples'> = {
+  'what it catches': 'whatItCatches',
+  'who it affects': 'whoItAffects',
+  'who they help': 'whoItAffects',
+  'wcag and tier': 'tiers',
+  tier: 'tiers',
+  tiers: 'tiers',
+  wcag: 'tiers',
+  'how to fix': 'howToFix',
+  "how it's detected": 'howDetected',
+  "how it's measured": 'howDetected',
+  measuring: 'howDetected',
+  limitations: 'limitations',
+  examples: 'examples',
+  fixtures: 'examples',
+};
+
+/** Engine key for `--engines` / `scan_url { engines }`; null for repo lint (re-run a repo scan). */
+export function engineKeyOf(engine: string): string | null {
+  const layer = layerOf(engine);
+  if (layer === 'repo') return null;
+  if (layer === 'persona') return 'personas';
+  return layer;
+}
+
+/** Stable anchor for a lint rule row on the docs site ("jsx-a11y/alt-text" -> "jsx-a11y-alt-text"). */
+export const lintAnchor = (id: string) => id.replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
+
+/** The lint plugin's own documentation page for a rule. */
+export function lintRuleDocUrl(id: string): string | undefined {
+  const [plugin, rule] = id.split('/');
+  if (!rule) return undefined;
+  if (plugin === 'jsx-a11y')
+    return `https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/blob/main/docs/rules/${rule}.md`;
+  if (plugin === 'vuejs-accessibility')
+    return `https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/${rule}.html`;
+  if (plugin === 'angular-template')
+    return `https://github.com/angular-eslint/angular-eslint/blob/main/packages/eslint-plugin-template/docs/rules/${rule}.md`;
+  return undefined;
+}
+
+interface DocSection extends Section {
+  /** The section as written (relative links), for fixture parsing. */
+  raw: string;
+}
+
+interface ParsedDoc {
+  path: string;
+  key: string;
+  data: Record<string, string | string[]>;
+  title?: string;
+  intro: string;
+  sections: DocSection[];
+}
+
+function parseDoc(file: RuleDocFile, links: LinkTargets): ParsedDoc {
+  const { data, body } = parseFrontmatter(file.source);
+  const split = splitSections(body);
+  const abs = (md: string) => absolutizeLinks(md, file.path, links);
+  return {
+    path: file.path,
+    key: docKey(file.path),
+    data,
+    ...(split.title ? { title: split.title } : {}),
+    intro: abs(split.intro),
+    sections: split.sections.map((s) => ({ heading: s.heading, body: abs(s.body), raw: s.body })),
+  };
+}
+
+function sectionsOf(doc: ParsedDoc): { sections: RuleSections; examples: string } {
+  const sections: RuleSections = {};
+  let examples = '';
+  for (const s of doc.sections) {
+    const field = SECTION_FIELDS[headingKey(s.heading)];
+    if (!field || !s.body) continue;
+    if (field === 'examples') {
+      examples += `${s.raw}\n`;
+      continue;
+    }
+    sections[field] = sections[field] ? `${sections[field]}\n\n${s.body}` : s.body;
+  }
+  return { sections, examples };
+}
+
+const firstParagraphs = (markdown: string, count: number) =>
+  markdown
+    .split(/\n{2,}/)
+    .filter((p) => p.trim() && !p.trimStart().startsWith('|'))
+    .slice(0, count)
+    .join('\n\n');
+
+const sortedSc = (scs: Iterable<string>) => [...new Set(scs)].sort(compareSc);
+
+/** Builds the knowledge index and reports drift. Pure: all I/O is in the inputs. */
+export function buildIndex(input: BuildInput): BuildOutput {
+  const errors: string[] = [];
+  const fileUrl = (p: string) => `${input.repoUrl}${p}`;
+  const ruleUrl = (id: string) => `${input.docsUrl}reference/rules/${id}/`;
+  const ruleDocKeys = new Set(input.docs.map((d) => docKey(d.path)));
+  const links: LinkTargets = {
+    file: fileUrl,
+    ruleDoc: (p) =>
+      p.startsWith('docs/rules/') && ruleDocKeys.has(docKey(p)) ? ruleUrl(docKey(p)) : undefined,
+  };
+  const docs = input.docs.map((d) => parseDoc(d, links));
+  const docsByKey = new Map(docs.map((d) => [d.key, d]));
+  const checkFixtures = (entry: RuleEntry) => {
+    for (const f of entry.fixtures)
+      if (!input.exists(f.path))
+        errors.push(`${entry.doc.path}: fixture link ${f.path} does not exist.`);
+  };
+  const checkSc = (id: string, wcag: readonly string[]) => {
+    for (const sc of wcag)
+      if (!input.isSc(sc))
+        errors.push(`Rule ${id} references WCAG ${sc}, which is not in wcag.ts.`);
+  };
+
+  // 1. Engine rules: one doc page each.
+  const ids = new Set(input.rules.map((r) => r.id));
+  const entries: RuleEntry[] = [];
+  for (const rule of input.rules) {
+    checkSc(rule.id, rule.wcag);
+    const doc = docsByKey.get(rule.id);
+    if (!doc || doc.data['tier'] === undefined) {
+      errors.push(
+        doc
+          ? `${doc.path} documents rule ${rule.id} but its frontmatter has no tier.`
+          : `Rule ${rule.id} has no documentation page: create docs/rules/${rule.id}.md.`,
+      );
+      continue;
+    }
+    const { sections, examples } = sectionsOf(doc);
+    if (!sections.howToFix) errors.push(`${doc.path} has no "How to fix" section.`);
+    const entry: RuleEntry = {
+      id: rule.id,
+      source: 'engine',
+      engine: rule.engine,
+      layer: layerOf(rule.engine),
+      engineKey: engineKeyOf(rule.engine),
+      title: rule.title,
+      description: rule.description,
+      wcag: sortedSc(rule.wcag),
+      tier: rule.tier,
+      fix: rule.fix,
+      doc: { path: doc.path, url: ruleUrl(rule.id), shared: false },
+      sections,
+      codeExamples: sections.howToFix ? codeBlocks(sections.howToFix) : [],
+      fixtures: fixtureLinks(examples, doc.path, fileUrl),
+      links: [],
+    };
+    if (!entry.fixtures.some((f) => f.kind === 'ok'))
+      errors.push(`${doc.path}: the Examples section links no correct-pattern fixture.`);
+    checkFixtures(entry);
+    entries.push(entry);
+  }
+  for (const doc of docs)
+    if (doc.data['tier'] !== undefined && !ids.has(doc.key))
+      errors.push(`${doc.path} documents a rule, but no registered rule has the id ${doc.key}.`);
+
+  // 2. Families that share an overview page.
+  const families: FamilyEntry[] = [];
+  const familyDoc = (id: keyof typeof FAMILY_DOCS, title: string) => {
+    const doc = docs.find((d) => d.path === FAMILY_DOCS[id]);
+    if (!doc) {
+      errors.push(`${FAMILY_DOCS[id]} is missing.`);
+      return undefined;
+    }
+    families.push({
+      id,
+      title: doc.title ?? title,
+      doc: { path: doc.path, url: ruleUrl(doc.key) },
+      summary: firstParagraphs(doc.intro, 2),
+    });
+    return doc;
+  };
+
+  // AI judges: one shared page with a table row per judge.
+  const aiDoc = familyDoc('ai', 'AI judges');
+  if (aiDoc) {
+    const { sections: aiSections, examples } = sectionsOf(aiDoc);
+    const fixtures = fixtureLinks(examples, aiDoc.path, fileUrl);
+    const table = aiDoc.intro.split('\n');
+    for (const rule of input.aiRules) {
+      checkSc(rule.id, rule.wcag);
+      const row = table.find((l) => l.startsWith(`| \`${rule.id}\``));
+      if (!row) errors.push(`${aiDoc.path} has no table row for ${rule.id}.`);
+      const cells = (row ?? '').split('|').map((c) => c.trim());
+      const entry: RuleEntry = {
+        id: rule.id,
+        source: 'ai',
+        engine: rule.engine,
+        layer: 'ai',
+        engineKey: 'ai',
+        title: rule.title,
+        description: rule.description,
+        wcag: sortedSc(rule.wcag),
+        tier: rule.tier,
+        tierNote:
+          'AI findings are likely or needs-review, never violation. The AI layer is off by default and needs a model provider you configure; the MCP server never calls a model.',
+        fix: rule.fix,
+        doc: { path: aiDoc.path, url: ruleUrl(aiDoc.key), shared: true },
+        sections: {
+          ...(cells[3] ? { whatItCatches: `Candidates: ${cells[3]}` } : {}),
+          ...(aiSections.whoItAffects ? { whoItAffects: aiSections.whoItAffects } : {}),
+          howToFix: rule.fix,
+        },
+        codeExamples: [],
+        fixtures,
+        links: [],
+      };
+      checkFixtures(entry);
+      entries.push(entry);
+    }
+  }
+
+  // axe-core rules (static layer): facts and a link, never Deque's prose.
+  const staticDoc = familyDoc('static', 'Static rules (axe-core)');
+  if (staticDoc) {
+    for (const axe of input.axeRules) {
+      const id = `static/${axe.id}`;
+      checkSc(id, axe.wcag);
+      const wcag = sortedSc(axe.wcag);
+      entries.push({
+        id,
+        source: 'axe',
+        engine: 'engine-static',
+        layer: 'static',
+        engineKey: 'static',
+        title: `axe-core rule ${axe.id}`,
+        description: `The axe-core rule "${axe.id}", run by the static layer on every page and state. It maps to WCAG ${wcag.join(', ')}. What it checks is described on Deque University (linked).`,
+        wcag,
+        tier: 'violation',
+        tierNote:
+          'violation when axe-core is certain; needs-review (with a yes/no question) when axe reports the element as incomplete.',
+        fix: `Each finding's fix text carries axe-core's summary for that element. The rule page on Deque University explains the check and how to fix it: ${axe.helpUrl}`,
+        doc: { path: staticDoc.path, url: ruleUrl(staticDoc.key), shared: true },
+        sections: {},
+        codeExamples: [],
+        fixtures: [],
+        links: [
+          { label: `Deque University: ${axe.id} (axe-core ${input.axeVersion})`, url: axe.helpUrl },
+        ],
+      });
+    }
+  }
+
+  // Repo lint rules: their mapping table is the source of truth.
+  const repoDoc = familyDoc('repo', 'Repo rules (static source lint)');
+  if (repoDoc) {
+    for (const lint of input.lintRules) {
+      const id = `repo/${lint.id}`;
+      checkSc(id, lint.wcag);
+      const pluginDoc = lintRuleDocUrl(lint.id);
+      const extra: Link[] = pluginDoc
+        ? [{ label: `Lint rule docs: ${lint.id}`, url: pluginDoc }]
+        : [];
+      entries.push({
+        id,
+        source: 'lint',
+        engine: 'repo-eslint',
+        layer: 'repo',
+        engineKey: null,
+        title: lint.title,
+        description: lint.message,
+        wcag: sortedSc(lint.wcag),
+        tier: lint.tier,
+        ...(lint.upgradesToViolation
+          ? {
+              tierNote:
+                'violation when the source is unambiguous (a literal DOM element without spread props); otherwise likely.',
+            }
+          : {}),
+        fix: lint.fix,
+        ...(lint.question ? { question: lint.question } : {}),
+        doc: {
+          path: repoDoc.path,
+          url: `${input.docsUrl}reference/rules/repo/lint-rules/#${lintAnchor(lint.id)}`,
+          shared: true,
+        },
+        sections: { whatItCatches: lint.message, howToFix: lint.fix },
+        codeExamples: [],
+        fixtures: [],
+        links: extra,
+      });
+    }
+  }
+
+  // 3. Widget keyboard contracts.
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const patterns: PatternEntry[] = input.contracts.map((c) => {
+    for (const id of c.ruleIds)
+      if (!byId.has(id)) errors.push(`Keyboard contract ${c.kind} names unknown rule ${id}.`);
+    return {
+      kind: c.kind,
+      title: c.title,
+      roles: [...c.roles],
+      apg: c.apg,
+      ruleIds: [...c.ruleIds],
+      wcag: sortedSc(c.ruleIds.flatMap((id) => byId.get(id)?.wcag ?? [])),
+      checks: c.checks.map((k) => ({ keys: [...k.keys], expect: k.expect })),
+    };
+  });
+
+  // 4. Benchmark coverage snapshot.
+  const coverage: CoverageSnapshot = {
+    label: input.bench.label,
+    generatedAt: input.bench.generatedAt,
+    pages: input.bench.pages,
+    recall: input.bench.recall,
+    violationPrecision: input.bench.violation.precision,
+    bySc: input.bench.bySc,
+    repoBySc: input.bench.repo?.bySc ?? {},
+  };
+
+  const seen = new Set<string>();
+  for (const e of entries) {
+    if (seen.has(e.id)) errors.push(`Duplicate rule id ${e.id} in the knowledge index.`);
+    seen.add(e.id);
+  }
+
+  return {
+    index: {
+      schemaVersion: 1,
+      docsUrl: input.docsUrl,
+      repoUrl: input.repoUrl,
+      axeVersion: input.axeVersion,
+      rules: entries.sort((a, b) => a.id.localeCompare(b.id)),
+      families: families.sort((a, b) => a.id.localeCompare(b.id)),
+      patterns,
+      coverage,
+    },
+    errors,
+  };
+}

@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/scripts",
+    "tsBuildInfoFile": "./out-tsc/scripts/tsconfig.tsbuildinfo",
+    "rootDir": ".",
+    "allowImportingTsExtensions": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node", "vitest/globals"],
+    "lib": ["es2023", "dom", "dom.iterable"]
+  },
+  "include": ["scripts/**/*.ts", "src/lib/types.ts"],
+  "references": [
+    { "path": "../core/tsconfig.lib.json" },
+    { "path": "../ai/tsconfig.lib.json" },
+    { "path": "../engines/static/tsconfig.lib.json" },
+    { "path": "../engines/widgets/tsconfig.lib.json" },
+    { "path": "../repo/tsconfig.lib.json" },
+    { "path": "../runner/tsconfig.lib.json" }
+  ]
+}

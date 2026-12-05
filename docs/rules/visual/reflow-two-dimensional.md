@@ -18,7 +18,7 @@ The engine can't know what the content means, so it asks:
 
 > At 320 CSS px wide, does this content need a two-dimensional layout (like a data table, map or diagram) to be understood?
 
-Answer **no** and it's a 1.4.10 failure; **yes** and it passes.
+Answer **no** and it's a 1.4.10 failure; **yes** and the two-dimensional exception applies, so this rule reports nothing for it.
 
 ## Who it affects
 

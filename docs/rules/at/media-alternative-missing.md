@@ -16,7 +16,7 @@ Prerecorded media the visitor can play, missing the alternative WCAG asks for:
 
 - **Audio only** (`<audio>`) with no transcript next to it: 1.2.1.
 - **Video** with no audio description (`<track kind="descriptions">` or a link to an "audio-described version") and no transcript: 1.2.3, 1.2.5 and 1.2.1 (if the video turns out to be silent).
-- **Video** with a transcript but no audio description: 1.2.5 only, because a full text alternative already meets 1.2.3.
+- **Video** with a transcript but no audio description: 1.2.5 only, because 1.2.3 accepts a full text alternative instead of audio description.
 
 "Next to it" means inside the player's `figure`, `section`, `article`, list item or region (or its parent): a link, button, `summary`, heading or caption whose text contains "transcript", or the media's `aria-describedby` text. Live sources and hidden background audio are skipped (1.2.1, 1.2.3 and 1.2.5 are about prerecorded content; background audio is covered by `at/audio-autoplay-no-control`).
 

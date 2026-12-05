@@ -1,0 +1,111 @@
+{
+  "name": "@clear-a11y/knowledge",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "name": "knowledge",
+    "tags": [
+      "type:feature",
+      "scope:shared",
+      "publish:public"
+    ],
+    "targets": {
+      "generate": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "{projectRoot}/scripts/**/*",
+          "!{projectRoot}/scripts/**/*.test.ts",
+          "{projectRoot}/src/lib/types.ts",
+          "{projectRoot}/package.json",
+          "{workspaceRoot}/docs/rules/**/*.md",
+          "{workspaceRoot}/bench-results/latest.json",
+          "{workspaceRoot}/fixtures/site/**/*",
+          "^production",
+          {
+            "externalDependencies": [
+              "axe-core"
+            ]
+          }
+        ],
+        "outputs": [
+          "{projectRoot}/src/generated"
+        ],
+        "cache": true,
+        "options": {
+          "command": "node scripts/generate.ts",
+          "cwd": "{projectRoot}"
+        }
+      },
+      "build": {
+        "dependsOn": [
+          "generate",
+          "^build"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "generate",
+          "^build"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@clear-a11y/core": "workspace:*",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@clear-a11y/ai": "workspace:*",
+    "@clear-a11y/engine-static": "workspace:*",
+    "@clear-a11y/engine-widgets": "workspace:*",
+    "@clear-a11y/repo": "workspace:*",
+    "@clear-a11y/runner": "workspace:*"
+  },
+  "description": "Clear A11Y knowledge: rule explanations, WCAG lookup, widget keyboard contracts and fix guidance tied to Clear A11Y findings. Data generated from the rule docs at build time; no network, no AI.",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "wcag22",
+    "aria",
+    "mcp",
+    "testing"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/greenpioneersolutions/clear-a11y.git",
+    "directory": "packages/knowledge"
+  },
+  "homepage": "https://greenpioneersolutions.github.io/clear-a11y/",
+  "bugs": {
+    "url": "https://github.com/greenpioneersolutions/clear-a11y/issues"
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}

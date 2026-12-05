@@ -63,3 +63,6 @@ vitest.config.*.timestamp*
 
 # Scratch output from builds
 tmp/
+
+# Knowledge index (nx run knowledge:generate; tsc copies it into dist/)
+packages/knowledge/src/generated/
