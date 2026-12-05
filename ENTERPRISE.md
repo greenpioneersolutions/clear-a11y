@@ -221,6 +221,7 @@ When you enable AI:
 
   Run it on a network segment without access to internal services if untrusted users can submit URLs. See [docs/self-hosting.md](docs/self-hosting.md).
 
+- **Run analytics are off by default.** When enabled, they send counts and finding ids, never page content, only to the endpoint you configure. `DO_NOT_TRACK=1` turns them off. See [Analytics](#analytics-proving-scans-ran-before-handoff).
 - **Login state files** are secrets. Use a dedicated test account.
 - **Supply chain:**
   - Apache-2.0 license; third-party notices in [NOTICE](NOTICE) (axe-core is MPL-2.0);
@@ -255,7 +256,53 @@ Track a few numbers per application and across the portfolio:
 - **Time from detection to fix** for `violation` and `likely` findings.
 - **`needs-review` questions answered,** and how often the answer was "yes, it's a problem".
 - **Recall against each manual audit:** the share of the auditor's issues Clear A11Y had already found. This is the number that shows the program is working.
+- **Scans before handoff and recurring rules:** use opt-in [run analytics](#analytics-proving-scans-ran-before-handoff) on your own server.
 - **False positives reported:** these should fall as reports turn into upstream fixes.
+
+## Analytics: proving scans ran before handoff
+
+Accessibility teams often can't tell whether developers checked their work before handing it over, or which problems keep coming back. Run analytics answer both questions using a server you run yourself.
+
+**Off by default, and only to your server.** Clear A11Y sends nothing anywhere unless someone sets `analytics.endpoint`. There is no built-in, vendor or project endpoint, now or later. Events go only to the URL you configure, normally your own [self-hosted server](docs/self-hosting.md#run-analytics). Setting `DO_NOT_TRACK=1` in any environment turns sending off, even when an endpoint is configured.
+
+**Turn it on in the shared config:**
+
+```json
+{
+  "analytics": {
+    "endpoint": "https://a11y.internal.example.com/runs",
+    "tokenEnv": "CLEAR_A11Y_ANALYTICS_TOKEN"
+  }
+}
+```
+
+Developers and CI jobs set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN`. The token is never written to the config file. Each repo's name is read from its git `origin` remote (`acme/checkout-web`, with host and credentials stripped), or set it with `analytics.repo`.
+
+**What each scan sends.** After every `clear-a11y scan`, the CLI sends one JSON event containing:
+
+- a random run id, a timestamp and the tool version;
+- the repo name and git commit, when available;
+- whether a URL or a repo was scanned, and how many pages;
+- counts by tier and by WCAG success criterion;
+- each finding's id, rule id and tier.
+
+**What it never sends:** page text, DOM, selectors, accessible names, finding messages, screenshots, source paths, URLs (with or without query strings), page titles or user names. Both the CLI and the server enforce this with a strict schema, so the server refuses any event with extra fields. A test proves that content planted in every page-derived field never reaches the event.
+
+**A failed send never fails a scan.** The CLI waits at most 3 seconds, prints one line to stderr and carries on, and the exit code is unchanged.
+
+**Read the results** from `GET /runs/summary`. It returns runs per repo, the 10 rules found in the most runs, and total findings by tier:
+
+```sh
+curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" https://a11y.internal.example.com/runs/summary
+```
+
+Use it to:
+
+- **Confirm a scan before handoff:** check that the repo shows recent runs.
+- **Track recurring problems:** the top recurring rules make good targets for training, shared components and lint rules.
+- **Report to leadership:** findings by tier, over time, show what was caught before the audit.
+
+Dashboards, per-user tracking and run-to-run diffs are not included. The data lives in one SQLite file you own (`<DATA_DIR>/analytics.db`), so you can query it directly or load it into your own BI tool. The design and its privacy rules are recorded in [ADR 0004](docs/adr/0004-run-analytics.md).
 
 ## Give back
 
@@ -274,3 +321,4 @@ Every false positive and missed issue you report with a minimal HTML reproductio
 - [ ] Existing debt is triaged into the backlog by key user journeys.
 - [ ] An AI provider decision has been made (or AI is deliberately left off).
 - [ ] Recall is scored at every manual audit.
+- [ ] Optional: run analytics point at your own server, and the accessibility team reviews `/runs/summary`.

@@ -94,6 +94,7 @@ export default defineConfig({
             'architecture/adr/0001-architecture',
             'architecture/adr/0002-nx-workspace',
             'architecture/adr/0003-engine-pass-records',
+            'architecture/adr/0004-run-analytics',
             'architecture/github-action',
           ],
         },

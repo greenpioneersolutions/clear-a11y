@@ -162,6 +162,10 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 - [ ] D. Remote MCP at `/mcp` on the server (Streamable HTTP, bearer token, Origin check, safe tool subset).
 - [ ] E. SSRF hardening: per-request and redirect checks in the browser, so a crawled page or redirect can't reach a private address.
 
+## After v0.1
+
+- [x] Opt-in run analytics (ADR 0004): `analytics.endpoint` config (off by default, `DO_NOT_TRACK=1` respected), run event builder and sender in runner, `clear-a11y scan` sends one event per run, server `POST /runs` and `GET /runs/summary` on SQLite. No detection change, no benchmark delta.
+
 ## Notes
 
 - Open follow-up: browser request filter so the server's SSRF guard also covers redirects/DNS changes during a scan (S12 request).

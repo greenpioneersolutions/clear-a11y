@@ -34,6 +34,8 @@ All responses are JSON unless noted. When `CLEAR_A11Y_TOKEN` is set, every endpo
 | `GET /schedules/:id/runs?limit=`                 | Run history, newest first, each with its diff summary.               |
 | `POST /schedules/:id/runs`                       | Run it now, outside the cron schedule. `202`.                        |
 | `GET /schedules/:id/latest-diff`                 | The newest run compared with the run before it.                      |
+| `POST /runs`                                     | Store a run analytics event sent by the CLI. `201` (`200` if known). |
+| `GET /runs/summary`                              | Runs per repo, top 10 recurring rules, findings by tier.             |
 | `GET /health`                                    | `{ "status": "ok", "version", "queue" }`. No token needed.           |
 
 ### Submit a scan
@@ -222,6 +224,58 @@ When a run finds **new violations** compared with the previous successful run, t
 
 Schedules and their run history are stored in the SQLite file (`CLEAR_A11Y_DB`), also when the queue is BullMQ on Redis. With several containers, either let one of them run the scheduler (`CLEAR_A11Y_SCHEDULER=off` on the others) or put the SQLite file on the shared volume: claiming a due schedule is a single atomic update, so two schedulers never start the same run.
 
+## Run analytics
+
+Opt-in and off by default (ADR 0004). When a team sets `analytics.endpoint` in its Clear A11Y config to this server's `/runs`, `clear-a11y scan` posts one small event after each run. The server stores events in SQLite (`CLEAR_A11Y_ANALYTICS_DB`, default `$DATA_DIR/analytics.db`) and summarizes them. Nothing else ever posts here.
+
+### `POST /runs`
+
+The body is a run event, validated against core's strict `RunEventSchema`. Unknown fields are refused with `400`, so the server never stores more than the counts and ids below. The response is `201 { "runId", "stored": true }` for a new run, or `200 { "runId", "stored": false }` when that `runId` was already stored (for example, a retried send).
+
+```json
+{
+  "schemaVersion": 1,
+  "runId": "57c0c433-896f-4d7e-8fcc-d18af97e0f11",
+  "timestamp": "2026-12-05T02:51:06.308Z",
+  "tool": { "name": "clear-a11y", "version": "0.1.0" },
+  "repo": { "name": "acme/checkout-web", "commit": "7ff46ad8c12201e2777c6aafb7602f9928163b2d" },
+  "target": { "type": "url", "pages": 2 },
+  "counts": {
+    "total": 1,
+    "byTier": { "violation": 1, "likely": 0, "needs-review": 0 },
+    "bySc": { "1.1.1": 1 }
+  },
+  "findings": [{ "id": "0fa0aff03cecd7", "ruleId": "static/image-alt", "tier": "violation" }]
+}
+```
+
+`repo` is optional. `findings` holds at most 1000 entries; when a run has more, `truncated` is `true` and `counts` stay exact.
+
+### `GET /runs/summary`
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/runs/summary
+```
+
+```json
+{
+  "runs": 4,
+  "runsByRepo": [
+    { "repo": "acme/account-app", "runs": 2, "lastRunAt": "2026-12-05T02:51:23.225Z" },
+    { "repo": "acme/checkout-web", "runs": 2, "lastRunAt": "2026-12-05T02:51:15.813Z" }
+  ],
+  "topRecurringRules": [
+    { "ruleId": "static/image-alt", "runs": 3, "repos": 2, "findings": 3 },
+    { "ruleId": "repo/jsx-a11y/alt-text", "runs": 1, "repos": 1, "findings": 3 }
+  ],
+  "findingsByTier": { "violation": 6, "likely": 9, "needs-review": 1, "total": 16 }
+}
+```
+
+- `runsByRepo`: most runs first. Runs that reported no repo name are grouped under `"repo": null`.
+- `topRecurringRules`: the 10 rule ids found in the most runs, then by finding count. `repos` counts the distinct repos the rule appeared in.
+- `findingsByTier`: sums the exact counts of every run.
+
 ## Environment variables
 
 | Variable                          | Default                   | Meaning                                                                                                                                                |
@@ -231,6 +285,7 @@ Schedules and their run history are stored in the SQLite file (`CLEAR_A11Y_DB`),
 | `CLEAR_A11Y_TOKEN`                | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                  |
 | `DATA_DIR`                        | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                             |
 | `CLEAR_A11Y_DB`                   | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                     |
+| `CLEAR_A11Y_ANALYTICS_DB`         | `$DATA_DIR/analytics.db`  | SQLite file for run analytics (`POST /runs`).                                                                                                          |
 | `REDIS_URL`                       | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                               |
 | `CLEAR_A11Y_WORKERS`              | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                             |
 | `ALLOWED_TARGETS`                 | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                      |
@@ -255,6 +310,7 @@ Schedules and their run history are stored in the SQLite file (`CLEAR_A11Y_DB`),
 - **No secrets in requests.** AI settings may name an environment variable from `CLEAR_A11Y_AI_KEY_ENVS`, never contain a key; `ai.baseUrl` and file paths are refused so a request can't send your keys or files elsewhere.
 - **Webhooks.** A webhook is an outbound request the server makes, so it gets the same SSRF guard as targets (with `ALLOWED_WEBHOOKS`), is re-checked right before each call, connects only to the address it checked, and never follows redirects. The URL is stored but never echoed by the API. Bodies carry finding summaries (rule, selector, URL, message), not screenshots.
 - **Limits.** Body size, targets, pages, timeout and a per-IP rate limit on scan creation (also applied to creating, changing and manually running schedules). At most `CLEAR_A11Y_MAX_SCHEDULES` schedules, each at most once every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`. HTTP request timeout is 30 s; scans run in the worker, so `POST /scans` returns at once.
+- **Run analytics.** `POST /runs` accepts only the strict run-event schema: counts, a repo name, a commit hash, and finding ids with rule id and tier. There is no field for URLs, selectors, page text or user names. `POST /scans` refuses `analytics.endpoint`, so a request can't make the server post anywhere.
 - **Reports.** HTML reports are self-contained and served with `Content-Security-Policy: default-src 'none'; img-src data:; ...; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff`.
 
 Not in scope: user accounts, multiple tenants, a web UI. Put a reverse proxy with TLS in front when you expose it.
