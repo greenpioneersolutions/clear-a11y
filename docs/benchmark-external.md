@@ -26,7 +26,7 @@ Deterministic engines, no AI provider (the default), 2026-12-05:
 | **All external**    | 695 (340)       | **62.8% (268/427)** | **96.3% (444/461)**      | 59 of 340 pages (121 findings) |
 | axe-core layer only | 695 (340)       | 52.0% (222/427)     | 98.3% (405/412)          | 27 of 340 pages (159 findings) |
 
-For comparison, the seeded benchmark finds 85.5% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
+For comparison, the seeded benchmark finds 82.8% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
 
 The other engines add 48 issues over the axe-core layer alone, mostly media alternatives (1.2.x), resize and orientation (1.4.4, 1.3.4), keyboard traps and operation (2.1.1, 2.1.2), reading order (1.3.2) and change on input (3.2.2). They lose 2, explained under [contrast](#contrast-settled-by-pixels-where-the-source-fails-a-technique).
 

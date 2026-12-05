@@ -5,7 +5,7 @@
 
 ## Context
 
-Every page in `fixtures/site` was written alongside the engine that detects it, so the seeded benchmark's recall (85.5% without AI) shows that the engines catch the barriers we designed. It does not show how they do on barriers someone else designed, and it can't support a claim about real audits. AGENTS.md names the alphagov accessibility tool audit page as an external baseline, and principle 4 asks for measurement, not claims. The benchmark must also stay offline and free of secrets (principle 5), and the expected findings must come from the sources, never from our own output, or the score grades itself.
+Every page in `fixtures/site` was written alongside the engine that detects it, so the seeded benchmark's recall (82.8% without AI) shows that the engines catch the barriers we designed. It does not show how they do on barriers someone else designed, and it can't support a claim about real audits. AGENTS.md names the alphagov accessibility tool audit page as an external baseline, and principle 4 asks for measurement, not claims. The benchmark must also stay offline and free of secrets (principle 5), and the expected findings must come from the sources, never from our own output, or the score grades itself.
 
 ## Decision
 
