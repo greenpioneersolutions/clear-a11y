@@ -52,6 +52,17 @@ export interface ScanFlags {
   storybookStatic?: string;
   boot?: boolean;
   maxStories?: number;
+  previous?: string;
+  review?: string;
+}
+
+/** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
+export interface RetestFlags extends Pick<
+  ScanFlags,
+  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json'
+> {
+  review?: string;
+  repo?: string;
 }
 
 export type ScanTarget = { kind: 'repo'; path: string } | { kind: 'site'; urls: string[] };
@@ -88,7 +99,10 @@ export async function classifyTargets(targets: readonly string[]): Promise<ScanT
 }
 
 /** Merges a config file (if any) with command-line flags. Flags win. */
-export async function buildConfig(flags: ScanFlags): Promise<ClearA11yConfigInput> {
+export async function buildConfig(
+  flags: Pick<ScanFlags, 'config' | 'out' | 'format' | 'screenshots' | 'failOn'> &
+    Partial<ScanFlags>,
+): Promise<ClearA11yConfigInput> {
   const file: ClearA11yConfigInput = flags.config
     ? JSON.parse(await readFile(flags.config, 'utf-8'))
     : {};

@@ -20,8 +20,10 @@ import {
   allRules,
   benchmarkToMarkdown,
   engineKeys,
+  parseReviewExport,
   parseRouteMap,
   reportRun,
+  retest,
   runFixtureBenchmark,
   scan,
   scanRepo,
@@ -37,8 +39,15 @@ import {
 } from '@clear-a11y/knowledge';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { buildConfig, classifyTargets, parseList, parseTier, type ScanFlags } from './options.js';
+import { basename, join } from 'node:path';
+import {
+  buildConfig,
+  classifyTargets,
+  parseList,
+  parseTier,
+  type RetestFlags,
+  type ScanFlags,
+} from './options.js';
 import { renderWatchEvent } from './watch-output.js';
 
 export interface Io {
@@ -87,6 +96,43 @@ export function runtimeNote(runtime: RepoRuntimeSummary): string {
 
 export function shouldFail(findings: readonly Finding[], failOn: Tier): boolean {
   return findings.some((f) => tierAtLeast(f.tier, failOn));
+}
+
+/** Reads a previous report.json (and optionally a guided-review export) for a retest. */
+export async function readPrevious(
+  reportPath: string,
+  reviewPath?: string,
+): Promise<{
+  previous: ScanResult;
+  previousFile: string;
+  review?: { file: string; findings: Finding[] };
+}> {
+  const previous = parseScanResult(await readFile(resolve(reportPath), 'utf-8'));
+  const review = reviewPath
+    ? {
+        file: basename(reviewPath),
+        findings: parseReviewExport(await readFile(resolve(reviewPath), 'utf-8')),
+      }
+    : undefined;
+  return { previous, previousFile: basename(reportPath), ...(review ? { review } : {}) };
+}
+
+/** Prints the report (text or JSON), the written files and notes; sets the exit code. */
+function finish(
+  io: Io,
+  result: ScanResult,
+  written: readonly { format: string; path: string }[],
+  flags: { json?: boolean },
+  failOn: Tier,
+  notes: readonly string[] = [],
+): void {
+  if (flags.json) io.out(JSON.stringify(result, null, 2) + '\n');
+  else {
+    io.out(toText(result));
+    for (const note of notes) io.out(`Note: ${note}\n`);
+    for (const w of written) io.out(`Wrote ${w.format}: ${w.path}\n`);
+  }
+  if (shouldFail(result.findings, failOn)) io.setExitCode(1);
 }
 
 /** The CLI definition. Also used to generate the CLI reference docs. */
@@ -150,6 +196,14 @@ export function createProgram(io: Io = processIo): Command {
       "repo scans without Storybook: start the app's dev script and crawl it. Runs the repo's code on this machine; only for repos you trust. Never installs dependencies",
     )
     .option('--max-stories <n>', 'repo scans: scan at most this many stories (default 50)', intArg)
+    .option(
+      '--previous <report>',
+      'compare with a previous report.json: every earlier finding gets a retest status (resolved, still open...) in a "Since your last report" section',
+    )
+    .option(
+      '--review <file>',
+      'with --previous: a guided-review export whose manual findings are retested too',
+    )
     .action(async (targets: string[], flags: ScanFlags) => {
       const target = await classifyTargets(targets);
       const input = await buildConfig(flags);
@@ -158,7 +212,21 @@ export function createProgram(io: Io = processIo): Command {
       const log = consoleLogger(flags.json ? 'warn' : 'info');
       const notes: string[] = [];
       let result: ScanResult;
-      if (target.kind === 'repo') {
+      if (flags.review && !flags.previous)
+        throw new InvalidArgumentError('--review needs --previous <report.json>.');
+      const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
+      if (prior) {
+        result = await retest({
+          ...prior,
+          ...(target.kind === 'repo' ? { repoPath: target.path } : { targets: target.urls }),
+          config: input,
+          outDir,
+          only: flags.engines,
+          log,
+        });
+        if (resolve(flags.previous as string) === join(outDir, 'report.json'))
+          notes.push('The previous report was replaced; the new one records it as "previous".');
+      } else if (target.kind === 'repo') {
         const scanned = await scanRepo({
           path: target.path,
           config: input,
@@ -182,12 +250,7 @@ export function createProgram(io: Io = processIo): Command {
         rules: allRules(),
         ...(target.kind === 'repo' ? { repoRoot: target.path } : {}),
       });
-      if (flags.json) io.out(JSON.stringify(result, null, 2) + '\n');
-      else {
-        io.out(toText(result));
-        for (const note of notes) io.out(`Note: ${note}\n`);
-        for (const w of written) io.out(`Wrote ${w.format}: ${w.path}\n`);
-      }
+      finish(io, result, written, flags, config.failOn, notes);
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
       await reportRun({
         result,
@@ -197,7 +260,73 @@ export function createProgram(io: Io = processIo): Command {
         env: io.env ?? process.env,
         warn: io.err,
       });
-      if (shouldFail(result.findings, config.failOn)) io.setExitCode(1);
+    });
+
+  program
+    .command('retest')
+    .description(
+      'Retest a previous report.json: re-open its pages, states and viewports (or re-scan its repo), find each element again, re-run the rule and the checks that prove the recommended fix, and give every earlier finding a status (resolved, resolved differently, still open, changed, element removed, not verifiable). Needs no AI and keeps no database: the new report has a "Since your last report" section and records which report it compared against.',
+    )
+    .argument('<previous-report>', 'path to a report.json written by `clear-a11y scan`')
+    .option(
+      '--review <file>',
+      'a guided-review export whose manual findings are retested too (each becomes a yes/no question unless it names an automated rule)',
+    )
+    .option(
+      '--repo <path>',
+      'repo reports: where the repo is now (default: the path in the report)',
+    )
+    .option('-c, --config <file>', 'JSON config file (see docs: configuration)')
+    .option('-o, --out <dir>', 'report directory', '.clear-a11y/retest')
+    .option(
+      '-f, --format <list>',
+      'report formats: json, sarif, html',
+      wrap((v) => parseFormats(parseList(v))),
+      ['json'],
+    )
+    .addOption(
+      new Option(
+        '--engines <list>',
+        `only run these engines (${engineKeys().join(', ')}); findings of other engines become not verifiable`,
+      ).argParser(wrap(parseList)),
+    )
+    .option(
+      '--fail-on <tier>',
+      'exit with code 1 when a finding at or above this tier exists: violation, likely, needs-review',
+      wrap(parseTier),
+    )
+    .option('--no-screenshots', 'do not capture screenshot evidence')
+    .option('--json', 'print the JSON report to stdout instead of a summary')
+    .action(async (reportPath: string, flags: RetestFlags) => {
+      const prior = await readPrevious(reportPath, flags.review);
+      const input = await buildConfig({ ...flags, format: flags.format });
+      const config = resolveConfig(input);
+      const outDir = isAbsolute(config.output.dir) ? config.output.dir : resolve(config.output.dir);
+      const repoTarget = prior.previous.targets.find((t) => t.startsWith('repo:'));
+      const repoPath = flags.repo ? resolve(flags.repo) : undefined;
+      const result = await retest({
+        ...prior,
+        ...(repoPath ? { repoPath } : {}),
+        config: input,
+        outDir,
+        only: flags.engines,
+        log: consoleLogger(flags.json ? 'warn' : 'info'),
+      });
+      const written = await writeReports(result, outDir, config.output.formats as ReportFormat[], {
+        rules: allRules(),
+        ...(repoTarget ? { repoRoot: repoPath ?? repoTarget.slice('repo:'.length) } : {}),
+      });
+      finish(io, result, written, flags, config.failOn);
+      // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
+      const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
+      await reportRun({
+        result,
+        target: repoTarget ? 'repo' : 'url',
+        analytics: config.analytics,
+        gitDir: repoDir ?? process.cwd(),
+        env: io.env ?? process.env,
+        warn: io.err,
+      });
     });
 
   program

@@ -60,6 +60,14 @@ Details: [docs/repo-scanning.md](../../docs/repo-scanning.md).
 
 Screenshot crops go to `<out>/artifacts/` and are embedded into `report.html`.
 
+## Retest after fixing
+
+```sh
+clear-a11y retest reports/report.json --out reports-2 --format json,html
+```
+
+Reads a previous `report.json`, re-opens its pages, states and viewports (or re-lints its repo), finds each element again and re-runs the rule plus the checks that prove the recommended fix. Every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`) in a "Since your last report" section. `--review <file>` adds a guided review's manual findings; `--repo <path>` points a repo report at the repo's current location. `scan --previous <report.json>` scans and compares in one step. See [docs/retest.md](../../docs/retest.md).
+
 ## Re-render a report
 
 ```sh
