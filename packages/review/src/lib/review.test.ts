@@ -209,6 +209,8 @@ describe('verdicts', () => {
 
   it('formats durations', () => {
     expect(formatDuration(12_400)).toBe('12 s');
+    expect(formatDuration(450)).toBe('0.5 s');
+    expect(formatDuration(4_240)).toBe('4.2 s');
     expect(formatDuration(200_000)).toBe('3 min 20 s');
     expect(formatDuration(3_900_000)).toBe('1 h 5 min');
   });

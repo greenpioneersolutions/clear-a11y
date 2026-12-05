@@ -282,6 +282,9 @@ importers:
       '@clear-a11y/reporter':
         specifier: workspace:*
         version: link:../../packages/reporter
+      '@clear-a11y/review':
+        specifier: workspace:*
+        version: link:../../packages/review
       '@clear-a11y/runner':
         specifier: workspace:*
         version: link:../../packages/runner

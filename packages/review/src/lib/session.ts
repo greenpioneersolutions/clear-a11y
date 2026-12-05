@@ -184,8 +184,9 @@ export function sessionStats(session: ReviewSession): SessionStats {
   };
 }
 
-/** "1 h 5 min", "3 min 20 s", "12 s". */
+/** "1 h 5 min", "3 min 20 s", "12 s", "4.2 s". */
 export function formatDuration(ms: number): string {
+  if (ms < 9_950) return `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s} s`;
   const m = Math.floor(s / 60);

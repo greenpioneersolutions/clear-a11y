@@ -60,7 +60,8 @@
     "commander": "catalog:",
     "tslib": "catalog:",
     "@clear-a11y/browser": "workspace:*",
-    "@clear-a11y/knowledge": "workspace:*"
+    "@clear-a11y/knowledge": "workspace:*",
+    "@clear-a11y/review": "workspace:*"
   },
   "license": "Apache-2.0",
   "repository": {

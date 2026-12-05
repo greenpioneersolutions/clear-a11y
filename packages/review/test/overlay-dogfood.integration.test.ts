@@ -5,9 +5,19 @@ import {
   type StaticServer,
 } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
-import { createScanner } from '@clear-a11y/runner';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startStaticServer } from '@clear-a11y/browser';
+import { createScanner, scan } from '@clear-a11y/runner';
 import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
+  addManualFinding,
+  applyVerdict,
+  createManualFinding,
+  createSession,
+  recordRun,
+  writeSessionOutputs,
   OVERLAY_GLOBAL,
   OVERLAY_TAG,
   overlayConfig,
@@ -113,5 +123,53 @@ describe('review overlay dogfood (integration)', () => {
     expect(without.length).toBeGreaterThan(0);
     expect(describeAll(withOverlay)).toEqual(describeAll(without));
     expect(withOverlay.some((f) => f.target.selector.includes(OVERLAY_TAG))).toBe(false);
+  }, 240_000);
+
+  it('writes an audit report that passes a full Clear A11Y scan', async () => {
+    const pages = ['keyboard/skip-link-missing.html', 'keyboard/focus-order-backward.html'];
+    const result = await scan({ targets: pages.map((p) => fixtures.url(p)), session: browser });
+    let session = createSession({ result, reportPath: 'report.json', tester: 'Demo Tester' });
+    const [first, second, third] = session.findings;
+    if (first)
+      session = applyVerdict(session, {
+        findingId: first.id,
+        verdict: 'confirmed',
+        note: 'Confirmed with a keyboard.',
+        timeSpentMs: 9000,
+      });
+    if (second)
+      session = applyVerdict(session, {
+        findingId: second.id,
+        verdict: 'rejected',
+        timeSpentMs: 12000,
+      });
+    if (third)
+      session = applyVerdict(session, {
+        findingId: third.id,
+        verdict: 'skipped',
+        timeSpentMs: 3000,
+      });
+    session = addManualFinding(
+      session,
+      createManualFinding({
+        page: { url: fixtures.url(pages[0] as string), state: 'default', viewport: 'desktop' },
+        selector: '#site-header a',
+        sc: '2.4.4',
+        note: 'The link text "More" does not say where it goes.',
+        tester: 'Demo Tester',
+      }),
+    );
+    session = recordRun(session, new Date(Date.now() - 60_000), new Date());
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-audit-'));
+    const out = await writeSessionOutputs(dir, session, { name: 'clear-a11y', version: '0.1.0' });
+    expect(await readFile(out.auditHtml, 'utf-8')).toContain('Issues logged by the tester');
+    const server = await startStaticServer({ root: dir });
+    try {
+      const audit = await scan({ targets: [server.url('audit.html')], session: browser });
+      expect(audit.errors).toEqual([]);
+      expect(describeAll(audit.findings)).toEqual([]);
+    } finally {
+      await server.close();
+    }
   }, 240_000);
 });
