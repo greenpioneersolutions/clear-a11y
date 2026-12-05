@@ -1,12 +1,12 @@
-# Clear A11Y benchmark: phase-c-virtual-screen-reader
+# Clear A11Y benchmark: phase-d-widgets
 
-Generated 2026-12-05T07:02:13.868Z. Fixture pages: 248 (132 correct-pattern).
+Generated 2026-12-05T07:43:05.259Z. Fixture pages: 254 (135 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 88.1% (111/126) |
-| Precision of `violation` | 100.0% (72/72) |
-| Findings | 186 (violation 72, likely 75, needs-review 39) |
+| Recall (any tier) | 88.4% (114/129) |
+| Precision of `violation` | 100.0% (75/75) |
+| Findings | 189 (violation 75, likely 75, needs-review 39) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -21,7 +21,7 @@ Generated 2026-12-05T07:02:13.868Z. Fixture pages: 248 (132 correct-pattern).
 | static | 88.9% | 8/9 |
 | visual | 95.0% | 19/20 |
 | voice | 100.0% | 5/5 |
-| widgets | 100.0% | 11/11 |
+| widgets | 100.0% | 14/14 |
 
 ## Issues found, by the layer that found them
 
@@ -34,7 +34,7 @@ Generated 2026-12-05T07:02:13.868Z. Fixture pages: 248 (132 correct-pattern).
 | static | 19 |
 | visual | 18 |
 | voice | 10 |
-| widgets | 14 |
+| widgets | 17 |
 
 ## Recall by WCAG success criterion
 
@@ -60,7 +60,7 @@ Generated 2026-12-05T07:02:13.868Z. Fixture pages: 248 (132 correct-pattern).
 | 1.4.11 | Non-text Contrast | 100.0% | 1/1 |
 | 1.4.12 | Text Spacing | 100.0% | 2/2 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 3/3 |
-| 2.1.1 | Keyboard | 100.0% | 10/10 |
+| 2.1.1 | Keyboard | 100.0% | 13/13 |
 | 2.1.2 | No Keyboard Trap | 100.0% | 1/1 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 1/1 |
 | 2.2.1 | Timing Adjustable | 100.0% | 1/1 |

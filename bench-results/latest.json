@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-05T07:02:13.868Z",
-  "label": "phase-c-virtual-screen-reader",
-  "pages": 248,
-  "correctPatternPages": 132,
-  "expectedIssues": 126,
-  "matchedIssues": 111,
-  "recall": 0.881,
+  "generatedAt": "2026-12-05T07:43:05.259Z",
+  "label": "phase-d-widgets",
+  "pages": 254,
+  "correctPatternPages": 135,
+  "expectedIssues": 129,
+  "matchedIssues": 114,
+  "recall": 0.884,
   "violation": {
-    "total": 72,
-    "truePositive": 72,
+    "total": 75,
+    "truePositive": 75,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 186,
+    "total": 189,
     "byTier": {
-      "violation": 72,
+      "violation": 75,
       "likely": 75,
       "needs-review": 39
     }
@@ -122,8 +122,8 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 10,
-      "matched": 10,
+      "expected": 13,
+      "matched": 13,
       "recall": 1
     },
     "2.1.2": {
@@ -339,8 +339,8 @@
       "recall": 1
     },
     "widgets": {
-      "expected": 11,
-      "matched": 11,
+      "expected": 14,
+      "matched": 14,
       "recall": 1
     }
   },
@@ -352,7 +352,7 @@
     "static": 19,
     "visual": 18,
     "voice": 10,
-    "widgets": 14
+    "widgets": 17
   },
   "missed": [
     {
