@@ -27,7 +27,7 @@ Find issues while people work, not only when someone remembers to run a scan. Se
 
 - [x] Compare runs: `clear-a11y diff` and `diffScans` (new, fixed, recurring).
 - [x] Watch mode for localhost development (`clear-a11y watch`).
-- [ ] Scheduled discovery scans on the self-hosted server, with run history, diffs and webhooks.
+- [x] Scheduled discovery scans on the self-hosted server, with run history, diffs and webhooks.
 - [ ] Remote MCP endpoint on the self-hosted server.
 - [ ] Browser-level SSRF guard for redirects and every request during a scan.
 

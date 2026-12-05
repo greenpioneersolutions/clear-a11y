@@ -18,7 +18,7 @@ Clear A11Y loads untrusted web pages and source repositories, and can send conte
 
 - **Prompt injection**: page or repo content that steers an AI judge's verdict, hides a real barrier, or makes the tool take actions it shouldn't. Page content must always be treated as data, never as instructions.
 - **Path traversal or file disclosure** in the local fixture server, report server or any other server we ship.
-- **Server-side request forgery** in the API server: making it fetch internal or unintended addresses.
+- **Server-side request forgery** in the API server: making it fetch internal or unintended addresses, through scan targets, crawled links, sitemaps, or schedule webhooks.
 - **Credential leakage**: API keys, provider credentials or browser auth state written to reports, logs, screenshots, artifacts or telemetry, or sent to the wrong provider.
 - **Data sent where it shouldn't go**: screenshots or DOM sent to a remote model the user did not configure.
 - **Sandbox escapes** while scanning: a scanned page or repo running code on the host outside the browser or app sandbox.

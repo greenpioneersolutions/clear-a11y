@@ -1465,6 +1465,30 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Why:** Seconds per save keeps people in the loop; reusing the Action's route map and change mapping means one behaviour to learn. Localhost-only keeps a developer tool from becoming a scanner of other people's hosts.
 - **Alternatives:** An in-page overlay (Storybook and TanStack already cover axe in the page); re-scanning everything (too slow); watching the whole repo (walks `node_modules` on Linux); chokidar (not needed on Node 22+).
 
+## 2026-12-04: Scheduled scans: SQLite schedules, UTC cron, diffs per run (ADR 0010)
+
+- **Decision:** Schedules and their run history live in SQLite (`createScheduleStore` in `@clear-a11y/queue`), also when the queue is BullMQ. Cron is five fields or a macro, UTC only, at most once every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES` (15), at most `CLEAR_A11Y_MAX_SCHEDULES` (50). A scheduler loop in the server claims due schedules atomically; missed run times collapse into one run; a slot is skipped while the previous run is in progress. Each successful run is diffed against the schedule's previous successful run and the diff is stored next to the report.
+- **Why:** Works in the default setup with no Redis; atomic claims let several processes share the file; the limits keep an API client from turning the server into a load generator.
+- **Alternatives:** BullMQ repeatable jobs (Redis only); a cron library (a dependency for ~150 lines we test ourselves); local time zones (ambiguous around DST; later).
+
+## 2026-12-04: Sitemap discovery and robots.txt are opt-in crawl options (ADR 0010)
+
+- **Decision:** `crawl.sitemap` and `crawl.robots` default to false. Sitemaps are same-origin only and capped (10 files, 5,000 URLs); robots.txt follows RFC 9309 for the `clear-a11y` agent; listed targets are always scanned. Both are fetched through the browser.
+- **Why:** Staging and preview sites often disallow every crawler, and the user listed the site explicitly; "scan what you asked for" stays the default. Same-origin sitemaps keep a sitemap from steering the crawler to other hosts.
+- **Alternatives:** Robots on by default (scans of staging sites would silently shrink); fetching with Node `fetch` (bypasses the browser's network rules).
+
+## 2026-12-04: Webhooks only for new violations, with their own allowlist (ADR 0010)
+
+- **Decision:** A schedule's webhook is called only when a run has new `violation`-tier findings compared with a previous successful run (never on the first run). Its host passes the scan SSRF guard with `ALLOWED_WEBHOOKS` in place of `ALLOWED_TARGETS`, checked at save and before each call; the socket is pinned to the checked address; redirects are not followed; no retries. Optional HMAC-SHA256 signature (`CLEAR_A11Y_WEBHOOK_SECRET`). The API shows only the webhook's origin, never the URL.
+- **Why:** A chat channel that fires on every run gets muted; `violation` is the tier allowed to fail CI. Outbound requests are the main SSRF surface; chat webhook URLs carry secrets.
+- **Alternatives:** Reusing `ALLOWED_TARGETS` (mixes two different trust lists); notifying on any new finding (noisy); retries with backoff (later, if asked for).
+
+## 2026-12-04: The static test server serves `.xml` as XML
+
+- **Decision:** `startStaticServer` in `@clear-a11y/browser` serves `.xml` as `application/xml`.
+- **Why:** It served it as `application/octet-stream`, which Chromium treats as a download, so sitemap tests against local sites could not load `sitemap.xml`. Real sites serve sitemaps as XML.
+- **Alternatives:** Fetching sitemaps outside the browser (bypasses its network rules).
+
 <!-- Voice, screen reader and keyboard depth (2026-12, phases A–E) -->
 
 ## 2026-12-04: Overlapping rules from different engines are merged into one finding (ADR 0005)

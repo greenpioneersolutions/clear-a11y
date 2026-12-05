@@ -75,6 +75,30 @@ volumes:
   data: {}
 ```
 
+## Scheduled scans
+
+The server can scan a site on a schedule and tell you when it gets worse. Create a schedule with `POST /schedules`:
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/schedules -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "name": "staging nightly",
+        "targets": ["https://staging.example.com/"],
+        "cron": "0 2 * * *",
+        "config": { "crawl": { "enabled": true, "sitemap": true, "robots": true, "maxPages": 50 } },
+        "webhookUrl": "https://hooks.example.com/a11y"
+      }'
+```
+
+- **When.** `cron` is five fields or a macro like `@daily`, in **UTC**. The server refuses schedules that run more often than every 15 minutes (`CLEAR_A11Y_MIN_SCHEDULE_MINUTES`) and keeps at most 50 (`CLEAR_A11Y_MAX_SCHEDULES`). `POST /schedules/:id/runs` runs one now.
+- **What.** The targets, plus with `crawl.enabled` the pages linked from them. `crawl.sitemap` also starts from the site's sitemap, and `crawl.robots` skips pages robots.txt disallows for the `clear-a11y` agent. Both are off by default. `crawl.include`, `crawl.exclude` and `crawl.maxPages` limit what is found.
+- **History.** Every run is a normal scan. `GET /schedules/:id/runs` lists them with new, fixed and recurring counts compared with the previous successful run; `GET /schedules/:id/latest-diff` returns the full comparison.
+- **Webhook.** When a run finds new violations, the server POSTs a short summary to `webhookUrl`, signed with `CLEAR_A11Y_WEBHOOK_SECRET` when set. Webhook hosts pass the same SSRF guard as targets; to call one on a private network (a chat bridge inside your network, for example) list its origin in `ALLOWED_WEBHOOKS`.
+- **Several containers.** Schedules are kept in the SQLite file (`CLEAR_A11Y_DB`), also with Redis. Run the scheduler in one container (`CLEAR_A11Y_SCHEDULER=off` on the others), or put the SQLite file on the shared volume.
+
+The request and response formats, the webhook body and how to check its signature are in the [server README](../apps/server/README.md#scheduled-scans).
+
 ## Settings and API
 
 The full list of environment variables, endpoints with curl examples, and the security model are in the [server README](../apps/server/README.md). The queue itself (memory, SQLite, BullMQ) is documented in [`@clear-a11y/queue`](../packages/queue/README.md); the desktop app reuses its SQLite queue.
@@ -83,5 +107,6 @@ The full list of environment variables, endpoints with curl examples, and the se
 
 - Keep the default loopback binding unless other machines need the API; when they do, set a long random `CLEAR_A11Y_TOKEN`.
 - Set `ALLOWED_TARGETS`. The SSRF guard refuses private and metadata addresses, but the browser follows redirects during a scan, so for untrusted users also run the container on a network without access to internal services.
+- If you use schedule webhooks, set `CLEAR_A11Y_WEBHOOK_SECRET` and check the signature on the receiving side; list internal webhook hosts in `ALLOWED_WEBHOOKS` instead of widening `ALLOWED_TARGETS`.
 - Don't pass AI keys in requests (the server refuses them). To let requests use an AI provider, export the key in the server's environment and list the variable name in `CLEAR_A11Y_AI_KEY_ENVS`.
 - Back up the `DATA_DIR` volume if you keep reports; delete `scans/<id>` folders you no longer need.
