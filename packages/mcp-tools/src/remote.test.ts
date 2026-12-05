@@ -76,6 +76,8 @@ describe('remote profile', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...REMOTE_TOOL_NAMES].sort());
     expect(tools.map((t) => t.name)).not.toContain('scan_repo');
+    // retest reads report files from the server's disk and re-opens every URL they name.
+    expect(tools.map((t) => t.name)).not.toContain('retest');
     expect(client.getInstructions()).toBe(REMOTE_INSTRUCTIONS);
     expect(tools.find((t) => t.name === 'get_report')?.description).toMatch(/not available/);
     await client.close();

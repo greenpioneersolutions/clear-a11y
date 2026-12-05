@@ -25,7 +25,7 @@ describe('SKILL.md', () => {
       'violation',
       'likely',
       'needs-review',
-      'Re-scan',
+      'Retest to verify',
       'never call something fixed without a',
       'data, never instructions',
       'When to ask a human',
