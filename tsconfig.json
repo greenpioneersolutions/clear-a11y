@@ -83,6 +83,9 @@
     },
     {
       "path": "./packages/mcp-tools"
+    },
+    {
+      "path": "./packages/review"
     }
   ],
   "compilerOptions": {}

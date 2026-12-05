@@ -1,0 +1,411 @@
+import { randomUUID } from 'node:crypto';
+import {
+  gotoAndSettle,
+  launchBrowser,
+  selectorFor,
+  silentLogger,
+  type BrowserSession,
+  type Logger,
+  type Page,
+} from '@clear-a11y/browser';
+import {
+  criteriaForLevel,
+  getSuccessCriterion,
+  resolveConfig,
+  type ClearA11yConfigInput,
+  type Finding,
+} from '@clear-a11y/core';
+import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
+import { z } from 'zod';
+import { createManualFinding } from './manual.js';
+import { reviewOverlay } from './overlay/page.js';
+import {
+  BINDING_NAME,
+  OVERLAY_GLOBAL,
+  OVERLAY_TAG,
+  type OverlayConfig,
+  type OverlayItem,
+  type OverlayMessage,
+} from './overlay/types.js';
+import { buildQueue, groupOf, nextPending, startIndex } from './queue.js';
+import { VerdictValueSchema, type QueueItem, type ReviewSession } from './schema.js';
+import { addManualFinding, applyVerdict, recordRun, setCursor, sessionStats } from './session.js';
+import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
+
+const TIER_LABEL = { violation: 'Violation', likely: 'Likely', 'needs-review': 'Needs review' };
+
+/** Messages from the page are untrusted: parse them strictly. */
+const MessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('verdict'),
+    findingId: z.string().min(1).max(200),
+    verdict: VerdictValueSchema,
+    note: z.string().max(4000).optional(),
+  }),
+  z.object({ type: z.literal('back') }),
+  z.object({ type: z.literal('finish') }),
+  z.object({ type: z.literal('ready') }),
+  z.object({
+    type: z.literal('manual'),
+    sc: z.string().max(10),
+    note: z.string().min(1).max(4000),
+  }),
+]);
+
+type Event = OverlayMessage | { type: 'closed' };
+
+/** Overlay configuration: binding names, the session token and the criteria offered for new issues. */
+export function overlayConfig(token: string): OverlayConfig {
+  return {
+    binding: BINDING_NAME,
+    global: OVERLAY_GLOBAL,
+    tag: OVERLAY_TAG,
+    token,
+    criteria: criteriaForLevel('AA').map((c) => ({ sc: c.sc, title: c.title, level: c.level })),
+  };
+}
+
+/** What the overlay shows for a queued finding. Pure. */
+export function toOverlayItem(
+  item: QueueItem,
+  position: number,
+  total: number,
+  pending: number,
+  stateNote?: string,
+): OverlayItem {
+  const f = item.finding;
+  const criteria = f.wcag.length
+    ? f.wcag
+        .map((sc) => {
+          const c = getSuccessCriterion(sc);
+          return c ? `${sc} ${c.title} (${c.level})` : sc;
+        })
+        .join(', ')
+    : 'Best practice';
+  return {
+    findingId: f.id,
+    position,
+    total,
+    pending,
+    tier: f.tier,
+    tierLabel: TIER_LABEL[f.tier],
+    criteria,
+    rule: f.ruleId,
+    message: f.message,
+    ...(f.question ? { question: f.question } : {}),
+    ...(f.fix ? { fix: f.fix } : {}),
+    selector: f.target.selector,
+    state: f.page.state,
+    ...(item.verdict
+      ? {
+          verdict: {
+            verdict: item.verdict.verdict,
+            ...(item.verdict.note ? { note: item.verdict.note } : {}),
+          },
+        }
+      : {}),
+    ...(f.evidence.focusPath?.length
+      ? {
+          focusPath: f.evidence.focusPath.map((s) => ({
+            index: s.index,
+            selector: s.selector,
+            ...(s.name ? { name: s.name } : {}),
+            ...(s.rect ? { rect: s.rect } : {}),
+            ...(s.backward ? { backward: true } : {}),
+          })),
+        }
+      : {}),
+    ...(stateNote ? { stateNote } : {}),
+  };
+}
+
+/**
+ * Adds the overlay to a page: the binding first, then the init script (so the overlay captures the
+ * genuine binding before page scripts run). Returns a function that reads the next valid message.
+ */
+export async function installOverlay(
+  page: Page,
+  token: string,
+  onMessage: (msg: OverlayMessage) => void,
+): Promise<void> {
+  await page.exposeBinding(BINDING_NAME, (_source, sentToken: unknown, raw: unknown) => {
+    if (sentToken !== token) return; // not from our overlay
+    const parsed = MessageSchema.safeParse(raw);
+    if (parsed.success) onMessage(parsed.data as OverlayMessage);
+  });
+  await page.addInitScript(reviewOverlay, overlayConfig(token));
+}
+
+/** Shows an item in the overlay, installing the overlay first if the document has none. */
+export async function showInOverlay(page: Page, item: OverlayItem, token: string): Promise<void> {
+  const ok = await page
+    .evaluate(
+      ([g, i]) => {
+        const api = (window as unknown as Record<string, { show(x: unknown): void } | undefined>)[
+          g as string
+        ];
+        if (!api) return false;
+        api.show(i);
+        return true;
+      },
+      [OVERLAY_GLOBAL, item] as const,
+    )
+    .catch(() => false);
+  if (ok) return;
+  // Documents the init script missed (an error page): install by hand, then show.
+  await page.evaluate(reviewOverlay, overlayConfig(token));
+  await page.evaluate(
+    ([g, i]) =>
+      (window as unknown as Record<string, { show(x: unknown): void }>)[g as string]?.show(i),
+    [OVERLAY_GLOBAL, item] as const,
+  );
+}
+
+async function overlayCall(page: Page, method: 'status' | 'manualDone', text: string) {
+  await page
+    .evaluate(
+      ([g, m, t]) =>
+        (window as unknown as Record<string, Record<string, (t: string) => void> | undefined>)[
+          g as string
+        ]?.[m as string]?.(t as string),
+      [OVERLAY_GLOBAL, method, text] as const,
+    )
+    .catch(() => undefined);
+}
+
+export interface ShowEvent {
+  item: QueueItem;
+  /** 1-based position in the queue. */
+  position: number;
+  total: number;
+  page: Page;
+}
+
+export interface LiveReviewOptions {
+  session: ReviewSession;
+  /** Persists the session. Called after every change, so a review can stop at any moment. */
+  save(session: ReviewSession): Promise<void>;
+  /** Default false: a real, visible browser window. True only for tests and CI. */
+  headless?: boolean;
+  /** Playwright storage state file (cookies, local storage) for logged-in sites. */
+  storageState?: string;
+  executablePath?: string;
+  config?: ClearA11yConfigInput;
+  /** Reuse a browser (not closed afterwards). */
+  browser?: BrowserSession;
+  /** Opens a finding's state. Defaults to replaying the states engine's discovery. */
+  restoreState?: StateRestorer;
+  log?: Logger;
+  /** Called each time an item is on screen (progress output, tests). Not awaited. */
+  onShow?(event: ShowEvent): void | Promise<void>;
+  /** Milliseconds clock (tests). */
+  clock?: () => number;
+}
+
+export interface LiveReviewResult {
+  session: ReviewSession;
+  /** `complete`: every item has a verdict. `finished`: the tester chose Finish. `closed`: the window was closed. */
+  reason: 'complete' | 'finished' | 'closed' | 'empty';
+}
+
+/**
+ * Runs a guided review in a real browser window: for each queued finding it loads the page (once
+ * per page and state), restores the state, scrolls the element into view and shows the overlay.
+ * The tester's verdicts and new issues are saved after every action. The route guard of the
+ * states engine stays on: no form posts, no navigation away from the page under review.
+ */
+export async function runLiveReview(options: LiveReviewOptions): Promise<LiveReviewResult> {
+  const clock = options.clock ?? Date.now;
+  const log = options.log ?? silentLogger;
+  const config = resolveConfig(options.config);
+  let session = options.session;
+  let queue = buildQueue(session);
+  let index = startIndex(session, queue);
+  if (index === -1) return { session, reason: 'empty' };
+
+  const restore = options.restoreState ?? createStateRestorer(config);
+  const token = randomUUID();
+  const started = new Date(clock());
+  const browser =
+    options.browser ??
+    (await launchBrowser({
+      headless: options.headless ?? false,
+      ...(options.storageState ? { storageState: options.storageState } : {}),
+      ...(options.executablePath ? { executablePath: options.executablePath } : {}),
+    }));
+  const first = queue[index] as QueueItem;
+  const opened = await browser.newPage(viewportFor(first.finding.page.viewport));
+  const page = opened.page;
+
+  const inbox: Event[] = [];
+  let waiting: ((e: Event) => void) | undefined;
+  const push = (e: Event) => {
+    if (waiting) {
+      const w = waiting;
+      waiting = undefined;
+      w(e);
+    } else inbox.push(e);
+  };
+  const next = () =>
+    new Promise<Event>((resolve) => {
+      const e = inbox.shift();
+      if (e) resolve(e);
+      else waiting = resolve;
+    });
+  page.on('close', () => push({ type: 'closed' }));
+  browser.browser.on('disconnected', () => push({ type: 'closed' }));
+  await installOverlay(page, token, (msg) => {
+    if (msg.type !== 'ready') push(msg);
+  });
+
+  const persist = async () => {
+    try {
+      await options.save(session);
+    } catch (err) {
+      log.warn('could not save the review session', { message: (err as Error).message });
+    }
+  };
+
+  let loaded: string | undefined;
+  let stateNote: string | undefined;
+  /** Time on screen for items left with Previous, added when they are decided. */
+  const carried = new Map<string, number>();
+  const loop = async (): Promise<LiveReviewResult['reason']> => {
+    for (;;) {
+      const item = queue[index] as QueueItem;
+      const f = item.finding;
+      const group = groupOf(f);
+      if (loaded !== group.key || !sameDocument(page.url(), group.url)) {
+        const viewport = viewportFor(group.viewport);
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await installRouteGuard(page, group.url);
+        stateNote = undefined;
+        try {
+          await gotoAndSettle(page, group.url, config.timeoutMs);
+          const restored = await restore(page, { url: group.url, state: group.state, viewport });
+          if (!restored.ok) stateNote = restored.note;
+        } catch (err) {
+          if (page.isClosed()) return 'closed';
+          stateNote = `The page did not load (${(err as Error).message}).`;
+        }
+        loaded = group.key;
+      }
+      const pending = queue.filter((q) => !q.verdict).length;
+      await showInOverlay(
+        page,
+        toOverlayItem(item, index + 1, queue.length, pending, stateNote),
+        token,
+      );
+      const shownAt = clock();
+      session = setCursor(session, f.id);
+      await persist();
+      // Not awaited: progress output (or a test driving the page) must not hold up the messages.
+      void Promise.resolve(
+        options.onShow?.({ item, position: index + 1, total: queue.length, page }),
+      ).catch((err: unknown) => log.warn('onShow failed', { message: String(err) }));
+
+      let moved = false;
+      while (!moved) {
+        const e = await next();
+        if (e.type === 'closed') return 'closed';
+        if (e.type === 'finish') return 'finished';
+        if (e.type === 'back') {
+          carried.set(f.id, (carried.get(f.id) ?? 0) + (clock() - shownAt));
+          index = Math.max(0, index - 1);
+          moved = true;
+        } else if (e.type === 'verdict') {
+          if (e.findingId !== f.id) continue; // stale or forged: not the item on screen
+          session = applyVerdict(session, {
+            findingId: f.id,
+            verdict: e.verdict,
+            ...(e.note ? { note: e.note } : {}),
+            timeSpentMs: clock() - shownAt + (carried.get(f.id) ?? 0),
+            now: new Date(clock()),
+          });
+          carried.delete(f.id);
+          await persist();
+          queue = buildQueue(session);
+          const after = nextPending(queue, index + 1);
+          if (after === -1) {
+            session = setCursor(session, undefined);
+            return 'complete';
+          }
+          index = after;
+          moved = true;
+        } else if (e.type === 'manual') {
+          const saved = await saveManual(page, session, group, e.sc, e.note);
+          if (saved.finding) {
+            session = addManualFinding(session, saved.finding, new Date(clock()));
+            await persist();
+          }
+          await overlayCall(page, saved.finding ? 'manualDone' : 'status', saved.message);
+        }
+      }
+    }
+  };
+  let reason: LiveReviewResult['reason'] = 'closed';
+  try {
+    reason = await loop();
+  } finally {
+    session = recordRun(session, started, new Date(clock()));
+    await persist();
+    const stats = sessionStats(session);
+    log.info('review saved', {
+      confirmed: stats.confirmed,
+      rejected: stats.rejected,
+      pending: stats.pending,
+    });
+    await opened.close().catch(() => undefined);
+    if (!options.browser) await browser.close().catch(() => undefined);
+  }
+  return { session, reason };
+}
+
+async function saveManual(
+  page: Page,
+  session: ReviewSession,
+  group: { url: string; state: string; viewport: string },
+  sc: string,
+  note: string,
+): Promise<{ finding?: Finding; message: string }> {
+  const handle = await page
+    .evaluateHandle(
+      (g) =>
+        (window as unknown as Record<string, { picked(): Element | null } | undefined>)[
+          g
+        ]?.picked() ?? null,
+      OVERLAY_GLOBAL,
+    )
+    .catch(() => undefined);
+  const el = handle?.asElement();
+  if (!el) return { message: 'Choose the element that has the issue first.' };
+  try {
+    const selector = await selectorFor(el as Parameters<typeof selectorFor>[0]);
+    const info = await el.evaluate((node) => {
+      const e = node as HTMLElement;
+      return {
+        role: e.getAttribute('role') ?? '',
+        name: (e.getAttribute('aria-label') || e.innerText || e.getAttribute('alt') || '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80),
+        html: e.outerHTML.replace(/\s+/g, ' ').slice(0, 200),
+      };
+    });
+    const finding = createManualFinding({
+      page: { url: group.url, state: group.state, viewport: group.viewport },
+      selector,
+      sc,
+      note,
+      tester: session.tester,
+      ...(info.role ? { role: info.role } : {}),
+      ...(info.name ? { name: info.name } : {}),
+      html: info.html,
+    });
+    return { finding, message: `Saved a new issue against ${sc}. Back to the finding.` };
+  } catch (err) {
+    return { message: `Could not save the issue: ${(err as Error).message}` };
+  } finally {
+    await handle?.dispose().catch(() => undefined);
+  }
+}
