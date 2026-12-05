@@ -3,8 +3,11 @@ export { WidgetsConfigSchema, parseWidgetsConfig, type WidgetsConfig } from './l
 export { classifyWidgets, type Detection, type RawElement } from './lib/detect.js';
 export { problemsToFindings } from './lib/findings.js';
 export { reachability, type Reachability, type RovingItem } from './lib/roving.js';
+export { KEYBOARD_CONTRACTS } from './lib/contracts/index.js';
 export {
   WIDGET_KINDS,
+  type ContractCheck,
+  type KeyboardContract,
   type Problem,
   type Step,
   type Widget,

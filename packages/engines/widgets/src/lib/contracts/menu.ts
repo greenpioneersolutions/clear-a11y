@@ -2,13 +2,18 @@ import {
   evaluateMenuButton,
   evaluateMenubar,
   MENU_KEYS,
+  menuKeyboardRule,
   type MenuButtonObservation,
   type MenuKey,
   type MenuOpenResult,
 } from '../../rules/menu-keyboard.js';
 import type { Driver } from '../driver.js';
 import type { RovingItem } from '../roving.js';
-import type { Problem, Step, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Step, Widget } from '../types.js';
+import { HORIZONTAL_KEYS, VERTICAL_KEYS } from './tabs.js';
+
+const MENU_ITEM_KEY = 'ArrowDown';
+const MENU_CLOSE_KEY = 'Escape';
 
 interface MenuRead extends MenuOpenResult {
   items: RovingItem[];
@@ -104,10 +109,10 @@ export async function runMenuButton(drv: Driver, widget: Widget): Promise<Proble
     await drv.press(openKey);
     const steps: Step[] = [{ key: 'start', focused: await drv.focused(true) }];
     for (let i = 0; i <= items.length; i++) {
-      steps.push({ key: 'ArrowDown', focused: await drv.press('ArrowDown') });
+      steps.push({ key: MENU_ITEM_KEY, focused: await drv.press(MENU_ITEM_KEY) });
     }
     obs.steps = steps;
-    await drv.press('Escape');
+    await drv.press(MENU_CLOSE_KEY);
     const after = await drv.evaluate(readMenu, arg);
     obs.escape = { closed: !after.open, focusOnButton: after.focusOnButton };
   }
@@ -144,13 +149,64 @@ export async function runMenubar(drv: Driver, widget: Widget): Promise<Problem[]
   if (start) {
     await drv.focus(start.selector);
     steps.push({ key: 'start', focused: await drv.focused(true) });
-    const [next, prev] = info.vertical ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+    const [next, prev] = info.vertical ? VERTICAL_KEYS : HORIZONTAL_KEYS;
     for (const key of [
-      ...Array<string>(info.items.length).fill(next!),
-      ...Array<string>(info.items.length).fill(prev!),
+      ...Array<string>(info.items.length).fill(next),
+      ...Array<string>(info.items.length).fill(prev),
     ]) {
       steps.push({ key, focused: await drv.press(key) });
     }
   }
   return evaluateMenubar({ menubar: widget.selector, items: info.items, steps });
 }
+
+export const MENU_BUTTON_CONTRACT: KeyboardContract = {
+  kind: 'menu-button',
+  title: 'Menu button',
+  roles: ['button[aria-haspopup="menu"]', 'button[aria-haspopup="true"]', 'menu', 'menuitem'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/',
+  ruleIds: [menuKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'The menu button is in the Tab sequence.',
+    },
+    {
+      keys: [...MENU_KEYS, 'click'],
+      expect:
+        'At least one key opens the menu when the mouse does, and aria-expanded on the button says whether the menu is open.',
+    },
+    {
+      keys: [MENU_ITEM_KEY],
+      expect:
+        'Once open, Down Arrow moves focus (or aria-activedescendant) through the menu items, so every item can be reached.',
+    },
+    {
+      keys: [MENU_CLOSE_KEY],
+      expect: 'Escape closes the menu and puts focus back on the menu button.',
+    },
+  ],
+};
+
+export const MENUBAR_CONTRACT: KeyboardContract = {
+  kind: 'menubar',
+  title: 'Menu bar',
+  roles: ['menubar', 'menuitem'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/menubar/',
+  ruleIds: [menuKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'Tab reaches the menu bar.',
+    },
+    {
+      keys: [...HORIZONTAL_KEYS],
+      expect:
+        'Every top-level item can be reached: either it is in the Tab sequence or the arrow keys move focus to it.',
+    },
+    {
+      keys: [...VERTICAL_KEYS],
+      expect: 'Used instead of Right/Left when the menu bar has aria-orientation="vertical".',
+    },
+  ],
+};

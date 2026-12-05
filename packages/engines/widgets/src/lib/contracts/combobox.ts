@@ -1,11 +1,17 @@
 import {
+  comboboxKeyboardRule,
   evaluateCombobox,
   type ComboboxObservation,
   type ComboNavStep,
   type ComboOpenMethod,
 } from '../../rules/combobox-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+const OPEN_METHODS: readonly ComboOpenMethod[] = ['ArrowDown', 'Alt+ArrowDown', 'typing', 'click'];
+const OPTION_KEY = 'ArrowDown';
+const SELECT_KEY = 'Enter';
+const CLOSE_KEY = 'Escape';
 
 interface ComboRead {
   /** Element that takes focus and keys: the combobox, or the input inside an ARIA 1.1 wrapper. */
@@ -100,7 +106,7 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     if (method === 'typing') await drv.type(typed);
     else await drv.press(method);
   };
-  const methods: ComboOpenMethod[] = ['ArrowDown', 'Alt+ArrowDown', 'typing', 'click'];
+  const methods = OPEN_METHODS;
   const opens = {} as Record<ComboOpenMethod, boolean>;
   for (const m of methods) {
     if (m === 'typing' && !initial.editable) {
@@ -129,20 +135,53 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     obs.options = open.options;
     obs.nav = [navStep('open', open)];
     for (let i = 0; i < 2; i++) {
-      await drv.press('ArrowDown');
-      obs.nav.push(navStep('ArrowDown', await read()));
+      await drv.press(OPTION_KEY);
+      obs.nav.push(navStep(OPTION_KEY, await read()));
     }
     const before = (await read()).value;
     try {
-      await drv.press('Enter');
+      await drv.press(SELECT_KEY);
       const after = await read();
       obs.enter = { popupVisible: after.popupVisible, valueChanged: after.value !== before };
     } catch {
       obs.enter = null; // Enter submitted a form: we cannot judge it
     }
     await doOpen(kb);
-    await drv.press('Escape');
+    await drv.press(CLOSE_KEY);
     obs.escape = { popupVisible: (await read()).popupVisible };
   }
   return evaluateCombobox(obs);
 }
+
+export const COMBOBOX_CONTRACT: KeyboardContract = {
+  kind: 'combobox',
+  title: 'Combobox',
+  roles: ['combobox', 'listbox', 'option'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/combobox/',
+  ruleIds: [comboboxKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'The combobox input is in the Tab sequence.',
+    },
+    {
+      keys: OPEN_METHODS.map((m) => (m === 'typing' ? 'a printable character' : m)),
+      expect:
+        'If a click opens the popup, at least one keyboard method opens it too (typing is tried on editable comboboxes only). While the popup is open, aria-expanded is "true".',
+    },
+    {
+      keys: [OPTION_KEY],
+      expect:
+        'Down Arrow moves to an option, and the move is exposed through aria-activedescendant or real focus, not only a visual highlight.',
+    },
+    {
+      keys: [SELECT_KEY],
+      expect:
+        'Enter selects the active option or closes the popup (reported for review if neither).',
+    },
+    {
+      keys: [CLOSE_KEY],
+      expect: 'Escape closes the popup (reported for review if it does not).',
+    },
+  ],
+};
