@@ -95,4 +95,47 @@ describe('loadServerConfig', () => {
     expect(c.allowedWebhooks.map((r) => r.host)).toEqual(['hooks.example.com']);
     expect(c.webhookSecret).toBe('a-webhook-secret-of-16+');
   });
+
+  it('keeps /mcp off by default and reads its settings', () => {
+    expect(loadServerConfig({})).toMatchObject({
+      mcp: false,
+      mcpAllowedOrigins: [],
+      mcpMaxConcurrent: 1,
+    });
+    const c = loadServerConfig({
+      CLEAR_A11Y_TOKEN: TOKEN,
+      CLEAR_A11Y_MCP: 'on',
+      CLEAR_A11Y_MCP_ALLOWED_ORIGINS: 'https://app.example.com, http://localhost:5173/',
+      CLEAR_A11Y_MCP_MAX_CONCURRENT: '2',
+    });
+    expect(c).toMatchObject({
+      mcp: true,
+      mcpAllowedOrigins: ['https://app.example.com', 'http://localhost:5173'],
+      mcpMaxConcurrent: 2,
+    });
+  });
+
+  it('requires a token for /mcp, and ALLOWED_TARGETS when it is reachable from other machines', () => {
+    expect(() => loadServerConfig({ CLEAR_A11Y_MCP: 'on' })).toThrow(
+      /CLEAR_A11Y_MCP=on needs CLEAR_A11Y_TOKEN/,
+    );
+    expect(() =>
+      loadServerConfig({ CLEAR_A11Y_MCP: 'on', CLEAR_A11Y_TOKEN: TOKEN, HOST: '0.0.0.0' }),
+    ).toThrow(/needs ALLOWED_TARGETS/);
+    expect(
+      loadServerConfig({
+        CLEAR_A11Y_MCP: 'on',
+        CLEAR_A11Y_TOKEN: TOKEN,
+        HOST: '0.0.0.0',
+        ALLOWED_TARGETS: 'https://staging.example.com',
+      }).mcp,
+    ).toBe(true);
+    expect(() =>
+      loadServerConfig({
+        CLEAR_A11Y_MCP: 'on',
+        CLEAR_A11Y_TOKEN: TOKEN,
+        CLEAR_A11Y_MCP_ALLOWED_ORIGINS: 'https://app.example.com/path',
+      }),
+    ).toThrow(ConfigError);
+  });
 });

@@ -388,9 +388,15 @@ importers:
       '@clear-a11y/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@clear-a11y/browser':
+        specifier: workspace:*
+        version: link:../../packages/browser
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@clear-a11y/mcp-tools':
+        specifier: workspace:*
+        version: link:../../packages/mcp-tools
       '@clear-a11y/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -400,6 +406,9 @@ importers:
       '@clear-a11y/runner':
         specifier: workspace:*
         version: link:../../packages/runner
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.2(zod@4.6.7)
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.2.8(reflect-metadata@0.2.2)(rxjs@7.8.2)

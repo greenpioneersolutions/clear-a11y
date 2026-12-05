@@ -4,6 +4,7 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
   type Provider,
+  type Type,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { createBullQueue, createScheduleStore, createSqliteQueue } from '@clear-a11y/queue';
@@ -12,6 +13,8 @@ import { scan } from '@clear-a11y/runner';
 import type { ServerConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { RunsController } from './runs/runs.controller.js';
+import { McpController, McpOriginGuard } from './mcp/mcp.controller.js';
+import { McpService } from './mcp/mcp.service.js';
 import { ScansController } from './scans/scans.controller.js';
 import { ScansService } from './scans/scans.service.js';
 import { ScheduleRunsService } from './schedules/schedule-runs.service.js';
@@ -26,12 +29,14 @@ import { RunStore } from './storage/run-store.js';
 import {
   DNS_LOOKUP,
   JOB_QUEUE,
+  MCP_LAUNCH,
   RESULT_STORE,
   RUN_STORE,
   SCAN_FN,
   SCHEDULE_STORE,
   SERVER_CONFIG,
   WEBHOOK_SENDER,
+  type BrowserLauncher,
   type Lookup,
   type ScanFn,
   type ScanQueue,
@@ -47,6 +52,8 @@ export interface AppOverrides {
   lookup?: Lookup;
   scheduleStore?: ScanScheduleStore;
   webhook?: WebhookSender;
+  /** Browser for the /mcp endpoint. */
+  mcpLaunch?: BrowserLauncher;
 }
 
 /** SQLite at `CLEAR_A11Y_DB` by default; BullMQ when `REDIS_URL` is set. */
@@ -96,10 +103,21 @@ export class AppModule implements OnModuleDestroy {
       ScheduleRunsService,
       WorkerService,
     ];
-    return {
-      module: AppModule,
-      controllers: [HealthController, ScansController, SchedulesController, RunsController],
-      providers,
-    };
+    const controllers: Type[] = [
+      HealthController,
+      ScansController,
+      SchedulesController,
+      RunsController,
+    ];
+    if (config.mcp) {
+      // The remote MCP endpoint exists only when turned on (CLEAR_A11Y_MCP=on).
+      controllers.push(McpController);
+      providers.push(
+        { provide: MCP_LAUNCH, useValue: overrides.mcpLaunch },
+        McpService,
+        McpOriginGuard,
+      );
+    }
+    return { module: AppModule, controllers, providers };
   }
 }
