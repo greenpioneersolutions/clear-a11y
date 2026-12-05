@@ -88,8 +88,17 @@ export async function loadGuidepup(
 
 /** Consecutive silent "next item" presses after which the reader is taken to be done. */
 const MAX_SILENT = 10;
-/** Times the reader is moved into the page when a reading heard at most one distinct thing. */
-const MAX_ENTRIES = 2;
+/** Times the reader is moved into the page when a reading never got into it. */
+const MAX_ENTRIES = 3;
+
+/**
+ * Pure: a reading that never got into the page. It heard at most one distinct phrase, or it
+ * started by saying the same thing three times (VoiceOver left on the window's "web content").
+ */
+export function readingStuck(log: readonly string[]): boolean {
+  if (new Set(log).size <= 1) return true;
+  return log.length >= 3 && log[0] === log[1] && log[1] === log[2];
+}
 
 /** Presses "next item" until `maxStops`, a repeat at the end of the page, or a long silence. */
 async function readOnce(reader: ScreenReaderAdapter, maxStops: number): Promise<string[]> {
@@ -116,8 +125,8 @@ async function readOnce(reader: ScreenReaderAdapter, maxStops: number): Promise<
  * into the page (`enterWebContent`), so the browser window must be in a desktop session.
  * Stops early when the reader says the same thing four times in a row, ignoring silences in
  * between (the end of the page, or a reader stuck outside it), or stays silent `MAX_SILENT` times.
- * When a reading heard at most one distinct phrase (VoiceOver just after it starts can stay on
- * the "web content" group), it moves the reader into the page once more and reads again.
+ * When a reading never got into the page (`readingStuck`: VoiceOver can stay on the window's
+ * "web content" group), it moves the reader into the page again, up to `MAX_ENTRIES` times.
  */
 export async function readAloud(
   reader: ScreenReaderAdapter,
@@ -130,7 +139,7 @@ export async function readAloud(
     for (let entry = 0; entry < MAX_ENTRIES; entry++) {
       await reader.enterWebContent(page);
       log = await readOnce(reader, maxStops);
-      if (new Set(log).size > 1) break;
+      if (!readingStuck(log)) break;
     }
     return log;
   } finally {
