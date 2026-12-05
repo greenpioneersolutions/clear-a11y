@@ -44,7 +44,7 @@ console.log(runtime.mode, runtime.stories, result.summary);
 
 ## Retest
 
-`retest({ previous, previousFile, review?, targets?, repoPath?, config })` retests a previous `ScanResult`: it re-opens the previous pages, states and viewports (or re-lints the repo), finds each finding's element again (selector, source location, role and name, text), re-runs the rules and the fix verifiers (`FIX_VERIFIERS`, for example `clickNotFocusableVerifier`), and returns a normal `ScanResult` with a `retest` block: one status per previous finding and the new finding ids. With `targets` it scans those instead (`scan --previous`). `parseReviewExport` reads the manual findings of a guided-review export. See [docs/retest.md](../../docs/retest.md) and [ADR 0008](../../docs/adr/0008-retest-status-model.md).
+`retest({ previous, previousFile, review?, targets?, repoPath?, config })` retests a previous `ScanResult`: it re-opens the previous pages, states and viewports (or re-lints the repo), finds each finding's element again (selector, source location, role and name, text), re-runs the rules and the fix verifiers (`FIX_VERIFIERS`, for example `clickNotFocusableVerifier`), and returns a normal `ScanResult` with a `retest` block: one status per previous finding and the new finding ids. With `targets` it scans those instead (`scan --previous`). `parseReviewExport` reads the manual findings of a guided-review export. See [docs/retest.md](../../docs/retest.md) and [ADR 0016](../../docs/adr/0016-retest-status-model.md).
 
 ## Benchmark
 

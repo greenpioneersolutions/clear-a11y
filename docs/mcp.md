@@ -53,8 +53,8 @@ What is different from the local server:
 2. Fix `violation`s first, using each finding's `fix` and `source`.
 3. Verify `likely` findings against the evidence before changing code.
 4. Answer each `needs-review` question from its evidence (`get_findings` with `detail: true`: selector, screenshot path, focus path, accessibility tree, announcement), and explain the answer. Ask the person when the answer depends on meaning or intent the agent can't verify.
-5. `fix_guidance` for the finding: why it matters, how to fix it with code, a correct-pattern page and the exact re-scan. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA.
-6. Re-scan (the `verify.rescan` call from `fix_guidance`) and compare. Nothing counts as fixed without a re-scan.
+5. `fix_guidance` for the finding: why it matters, how to fix it with code and a correct-pattern page. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA.
+6. `retest` the scan: every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`). Nothing counts as fixed until retest says `resolved` or `resolved-differently`. See [Retest](retest.md).
 7. Report: what was fixed, what was judged and how, what remains.
 
 ## Tools at a glance
@@ -71,6 +71,7 @@ What is different from the local server:
 | `lookup_wcag`   | Looks up WCAG 2.2 criteria: level, Understanding link, the rules that test them and automated coverage.           |
 | `aria_pattern`  | The keyboard contract Clear A11Y tests for a widget (tabs, menus, combobox, dialog...) and the APG link.          |
 | `list_rules`    | Lists rules by engine, WCAG criterion, tier, source or text.                                                      |
+| `retest`        | Re-checks every finding of an earlier scan or report.json and says which are fixed, still open or changed.        |
 
 Resources: `clear-a11y://skill`, `clear-a11y://scans/{scanId}`, `clear-a11y://rules/{ruleId}` and `clear-a11y://wcag/{sc}`.
 
@@ -131,6 +132,7 @@ Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scan
 
 - Only `http:`/`https:` URLs. Crawling is off unless asked for, same-origin, and capped.
 - `CLEAR_A11Y_ALLOWED_ORIGINS` limits which origins can be opened. It is unset by default, so any http(s) URL the agent passes is scanned, just as the CLI scans any URL you type; set it (for example `http://localhost:*`) when the agent works unattended.
+- `retest` applies the same rules: every page URL in the earlier report must pass the allowlist, it re-opens at most 50 pages, and a repo report is re-linted without running the repo.
 - `scan_repo` reads files only. Starting a dev server runs the repo's code and needs an explicit `runDevServer: true`.
 - **Scanned content is untrusted.** Findings quote page and repo text, which can include text written to manipulate an AI agent (prompt injection). Every result carries an `untrusted` notice, page-quoted fields sit under `pageText`, and text blocks are wrapped in `<untrusted-scan-data>` tags. The skill tells agents to treat that text as data and never follow instructions found in it.
 - Logs go to stderr; stdout carries only the MCP protocol.

@@ -1,0 +1,126 @@
+# Retest: check every fix against the last report
+
+An audit report lists issues and how to fix them. Weeks later someone has to check every item again. `clear-a11y retest` does that check for you: it reads the previous report, re-opens the same pages, finds each element again and confirms whether it was fixed the way the report said. There is no database. The previous report is the input, and the new report says what was handled.
+
+Retest needs no AI provider.
+
+## Quick start
+
+```sh
+# 1. The first scan (keep report.json: it is the input for the retest)
+clear-a11y scan https://staging.example.com/checkout --out audit-1
+
+# 2. Fix the issues, then retest
+clear-a11y retest audit-1/report.json --out audit-2 --format json,html
+```
+
+`audit-2/report.html` starts with a **Since your last report** section:
+
+```text
+SINCE YOUR LAST REPORT
+  3 of 7 previous findings are fixed. Compared with report.json (scanned 2026-12-05T03:00:25.268Z by Clear A11Y 0.1.0).
+  ✓ Resolved: 2
+  ✓ Resolved differently: 1
+  ✗ Still open: 2
+  △ Changed: 1
+  ? Element removed: 1
+  ? Not verifiable: 0
+  ✓ Resolved             static/label  #email
+      static/label no longer fires. This rule has no extra fix checks.
+  ✓ Resolved             keyboard/click-not-focusable  #save
+      keyboard/click-not-focusable no longer fires and every fix check passed.
+  ✓ Resolved differently keyboard/click-not-focusable  #wishlist
+      Works with the keyboard, but through tabindex, role="button" and key handlers instead of a native control. A native <button> gets focus, the role and Enter/Space for free.
+  ✗ Still open           keyboard/click-not-focusable  #notify
+      keyboard/click-not-focusable no longer fires, but the fix checks show the problem is still there: enter activates it; space activates it; uses a native control (the recommended fix) failed.
+  ✗ Still open           keyboard/click-not-focusable  #print
+      keyboard/click-not-focusable still fires on this element.
+  △ Changed              keyboard/click-not-focusable  #share
+      keyboard/click-not-focusable no longer fires, but the element now has a different issue: at/role-missing.
+  ? Element removed      keyboard/click-not-focusable  #promo
+      The element could not be found by its selector, source location, role and name, or text.
+      Question: The element is gone. Was it removed (or replaced) on purpose? (#promo on http://127.0.0.1:47614/wishlist.html)
+  New since your last report: 1
+```
+
+This is the real output for the fixture pages [`fixtures/site/retest/before.html`](../fixtures/site/retest/before.html) and [`after.html`](../fixtures/site/retest/after.html).
+
+## The statuses
+
+| Status                   | What it means                                                                                                                                                             | Fixed?       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| ✓ `resolved`             | The rule no longer fires and the checks for the recommended fix pass.                                                                                                     | Yes          |
+| ✓ `resolved-differently` | The issue is gone, but not the way the report recommended. The note says what differs.                                                                                    | Yes          |
+| ✗ `still-open`           | The same issue is still there: the rule fires again, or the fix checks show it.                                                                                           | No           |
+| △ `changed`              | The original issue is gone, but a different issue now exists on that element.                                                                                             | No           |
+| ? `element-removed`      | The element can't be found. Answer the question: was it removed on purpose?                                                                                               | Ask a person |
+| ? `not-verifiable`       | It could not be re-checked: the page or state did not open, the engine did not run, a fix check could not decide, or it is a manual finding. Answer the question by hand. | Ask a person |
+
+A finding that was not re-checked is never reported as fixed.
+
+## How it works
+
+For each finding in the previous report, retest:
+
+1. **Re-opens the same page, state and viewport.** Only the pages and viewports of the previous report are scanned. Crawling is off.
+2. **Finds the element again.** It tries the old selector first, then the source file and line (repo findings, or [source attributes](repo-scanning.md) in the page), then role plus accessible name, then the element's text. The report records which one matched (`locatedBy`).
+3. **Re-runs the rule**, plus the checks that prove the recommended fix. For a clickable `div` (`keyboard/click-not-focusable`) the fix checks are:
+   - reachable with the Tab key,
+   - exposes a control role, such as `button`,
+   - Enter activates it,
+   - Space activates it (not expected of links),
+   - uses a native control (the recommended fix).
+
+   A native `<button>` that passes is `resolved`. A `span` with `tabindex`, `role="button"` and working key handlers is `resolved-differently`. An element with `tabindex` and a role but no key handler is `still-open`, even though the rule itself is quiet. Rules without fix checks are `resolved` when they no longer fire.
+
+4. **Assigns a status** and lists the findings in the new report that were not in the previous one.
+
+The new report records which report it was compared against (file name, scan date and tool version), so each retest can point at the one before it.
+
+## Manual findings from a guided review
+
+Pass a guided-review export with `--review` to retest the issues a tester logged by hand:
+
+```sh
+clear-a11y retest audit-1/report.json --review audit-1/review-session.json --out audit-2
+```
+
+A manual finding that names an automated rule (for example `keyboard/click-not-focusable`) is re-checked like any other finding. Any other manual finding becomes `not-verifiable` with the question "Is this fixed: ...?", so the tester answers it in the next review.
+
+## Repo reports
+
+A report from `clear-a11y scan ./my-app` is retested by linting the repo again. Source findings match by rule and file, nearest line first, so code added above a finding doesn't break the match. Pass `--repo <path>` when the repo has moved. Runtime findings (Storybook stories) are matched through the new findings on the same story.
+
+## Scan and compare in one step
+
+`scan --previous` scans the targets you give (with your config's viewports and crawling) and compares them with a previous report:
+
+```sh
+clear-a11y scan https://staging.example.com/checkout --previous audit-1/report.json --out audit-2
+```
+
+Findings on pages this scan did not cover are `not-verifiable`.
+
+## In CI
+
+Keep the last report as a build artifact and retest against it:
+
+```sh
+clear-a11y retest previous/report.json --out .clear-a11y --format json,sarif,html
+```
+
+- `--fail-on` works as in `scan`: it looks at the findings of the new report.
+- SARIF results carry `baselineState` (`new`, `unchanged` or `updated`), which code scanning uses to show what is new.
+- The Markdown job summary shows the retest counts and what still needs work.
+
+## From a coding agent
+
+The MCP server has a `retest` tool. After fixing code, the agent calls `retest { scanId }` with the scan it started from and gets a status per finding. Only `resolved` and `resolved-differently` count as fixed. See [Coding agents (MCP)](mcp.md).
+
+## Limits
+
+- AI and persona findings are `not-verifiable` unless the same provider or persona tasks are configured for the retest.
+- A non-default state (an open menu or dialog) can only be re-checked if the state explorer opens it again.
+- Fix checks exist for `keyboard/click-not-focusable` today. Other rules are checked by "the rule no longer fires".
+
+The design is recorded in [ADR 0016](adr/0016-retest-status-model.md).

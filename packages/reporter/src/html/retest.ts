@@ -79,7 +79,7 @@ function renderItem(
 }
 
 /**
- * The "Since your last report" section (ADR 0008): counts per retest status with check marks,
+ * The "Since your last report" section (ADR 0016): counts per retest status with check marks,
  * every previous finding with what happened to it, and the findings that are new in this report.
  */
 export function renderRetest(

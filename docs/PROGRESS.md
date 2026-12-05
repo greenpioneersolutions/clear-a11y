@@ -72,6 +72,15 @@ Goal: deepen testing for people who use voice control, screen readers and keyboa
 - [x] D: keyboard widget contracts (slider, radio group, tree) (`bench-results/phase-d-widgets.md`)
 - [x] E (optional): real screen reader confirmation (`bench-results/phase-e-screen-reader.md`)
 
+## After v0.1: auditor workflow (2026-12)
+
+Four parts, one PR each, in this order (retest first: it needs no AI).
+
+- [x] **D. Retest against a previous report.** `clear-a11y retest <report.json>`, `scan --previous`, `--review <export>`, MCP `retest`. Six statuses (ADR 0016), relocation by selector, source, role and name, then text; fix checks for `keyboard/click-not-focusable`; "Since your last report" in HTML, text and Markdown; SARIF `baselineState`. Fixtures `fixtures/site/retest/` (before, after, ok). Benchmark: see the PR.
+- [ ] **A. Holistic image review** (`ai/alt-text-set`).
+- [ ] **B. ARIA and message communication review** (`ai/aria-communication`).
+- [ ] **C. Recommendations toggle** (`ai.recommend`, `--recommend`).
+
 ---
 
 This file is the run's memory. Resume from the first unticked task. Do not redo ticked work.

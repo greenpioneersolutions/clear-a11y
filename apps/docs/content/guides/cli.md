@@ -92,6 +92,15 @@ clear-a11y diff before.json after.json --json                # the full diff as 
 
 A finding that is missing from the newer report because its page was not scanned again (or failed to load, or its engine errored there) is **not** called fixed. It is counted as "not re-checked" instead, so a partial scan never claims a fix it did not see. `--fail-on` here looks only at new findings, which makes `diff` useful as a "no new barriers" gate in CI.
 
+## Retest after fixing
+
+```sh
+clear-a11y retest reports/report.json --out reports-2 --format json,html
+clear-a11y scan http://localhost:3000/ --previous reports/report.json   # scan and compare in one step
+```
+
+`retest` re-opens the pages of a previous report, finds each element again, re-runs the rule and the checks that prove the recommended fix, and gives every earlier finding a status: resolved, resolved differently, still open, changed, element removed or not verifiable. The new report starts with a "Since your last report" section. Add `--review <file>` to retest a guided review's manual findings too. No AI and no database are needed. See [Retest](/guides/retest/).
+
 ## Explain a finding's rule or a WCAG criterion
 
 ```sh

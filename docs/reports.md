@@ -21,6 +21,7 @@ Decisions worth knowing before you change the template:
 - **Avoid inline controls that wrap next to each other.** The visual engine flags text overlapping controls when inline boxes wrap at 200% zoom or with text spacing. Lists of links are real lists, and the "Details" link in the review queue sits on its own line.
 - **Progressive enhancement.** Without JavaScript every finding and question is visible; the filter form and download button carry `hidden` and the script reveals them. `localStorage` access is wrapped in `try/catch`, and failure is reported in the status region.
 - **Colors** are tokens in `src/html/styles.ts`. `styles.test.ts` checks text pairs at 4.5:1 and non-text pairs at 3:1 in both the light and dark palettes. Change a color there, not inline.
+- **Since your last report.** A retest result (`result.retest`, [ADR 0016](adr/0016-retest-status-model.md)) adds a section before the summary: counts per status, every previous finding as a list item (status as text, what happened, fix checks as pass/fail text, the question for a person, links to the current findings) and the new findings. Check marks are CSS generated content on an empty `aria-hidden` span, for the same reason as the focus path digits; the status label next to each mark carries the meaning. Items use a list, not a table, so they reflow at 320 px. The dogfood test also writes a retest report and scans it at desktop and 320 px.
 - **Determinism.** Findings are sorted (tier, SC, rule, page, state, viewport, selector); no clock is read. The only timestamps are the scan's own `startedAt`/`finishedAt`.
 
 ## Security model
@@ -33,5 +34,6 @@ Decisions worth knowing before you change the template:
 
 - Levels: violation -> `error`, likely -> `warning`, needs-review -> `note`.
 - `partialFingerprints["clearA11y/v1"]` is `finding.id` (a hash of rule, selector, URL, state and viewport), so GitHub can track an alert across runs.
+- Retests ([ADR 0016](adr/0016-retest-status-model.md)): every result gets `baselineState` (`new` when the previous report did not have it, `updated` when it is the same issue on a relocated element, otherwise `unchanged`), and the run's `properties.retest` holds the previous report reference, the counts and one entry per previous finding (status, how it was located, note, question).
 - Location strategy: repo file and line when `finding.source` exists; otherwise the page URL as `artifactLocation.uri` plus a `logicalLocation` (selector, kind `element`, state and viewport in its properties). GitHub code scanning only shows the first kind.
 - Tests validate the required SARIF structure with a hand-written zod shape (no network, no vendored schema).

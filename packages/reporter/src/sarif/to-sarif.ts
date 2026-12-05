@@ -83,7 +83,7 @@ function descriptor(rule: RuleInfo): SarifReportingDescriptor {
 }
 
 /**
- * SARIF `baselineState` for each finding of a retest (ADR 0008): `new` when the previous report
+ * SARIF `baselineState` for each finding of a retest (ADR 0016): `new` when the previous report
  * did not have it, `updated` when it is the same issue on a relocated element, else `unchanged`.
  */
 export function baselineStates(retest: RetestSummary): Map<string, SarifResult['baselineState']> {

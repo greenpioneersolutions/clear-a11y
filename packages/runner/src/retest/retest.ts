@@ -156,7 +156,7 @@ const manualItem = (f: Finding): RetestItem =>
 /**
  * Retests a previous report: re-opens its pages, states and viewports (or re-scans the repo),
  * finds each finding's element again, re-runs the rules plus the checks that prove the
- * recommended fix, and gives every previous finding a status (ADR 0008). Needs no AI and keeps no
+ * recommended fix, and gives every previous finding a status (ADR 0016). Needs no AI and keeps no
  * state: the returned ScanResult is a normal scan of the pages with a `retest` block added.
  */
 export async function retest(options: RetestOptions): Promise<ScanResult> {
