@@ -96,7 +96,7 @@ Status legend: `[ ]` todo, `[x]` done, `[~]` in progress, `BLOCKED` = failed 3 t
 
 ## After v0.1: external proof (2026-12)
 
-- [x] **External benchmark** ([ADR 0021](adr/0021-external-benchmark.md)). GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases vendored in `fixtures/external/` with licenses and NOTICE entries; expected findings from each source's own issue list in `fixtures/expected/external/`; `bench:run -- --suite=external` (offline). First run, no engine tuned: recall 0.628 (268/427; ACT 0.728, GDS 0.524, BAD 0.370), `violation` precision 0.963 (444/461; GDS 0.904, below target), noise on 59 of 340 passing pages. axe-core layer alone: 0.520 (222/427). Gap report: [benchmark-external.md](benchmark-external.md); results `bench-results/external/`.
+- [x] **External benchmark** ([ADR 0023](adr/0023-external-benchmark.md)). GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases vendored in `fixtures/external/` with licenses and NOTICE entries; expected findings from each source's own issue list in `fixtures/expected/external/`; `bench:run -- --suite=external` (offline). First run, no engine tuned: recall 0.628 (268/427; ACT 0.728, GDS 0.524, BAD 0.370), `violation` precision 0.963 (444/461; GDS 0.904, below target), noise on 59 of 340 passing pages. axe-core layer alone: 0.520 (222/427). Gap report: [benchmark-external.md](benchmark-external.md); results `bench-results/external/`.
 - [x] **Audit import.** `clear-a11y bench import-audit <file.csv|json>` scores a sanitized human audit locally, with a mapping file for issues without a selector ([guide](audit-import.md)).
 - Seeded benchmark unchanged by this work (on current `main`): recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0.
 

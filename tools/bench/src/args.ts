@@ -13,7 +13,7 @@ export interface BenchArgs {
   ai?: 'mock';
   /**
    * `seeded` (default): fixtures/site, the pages written alongside the engines.
-   * `external`: fixtures/external, test material we did not write, scored separately (ADR 0021).
+   * `external`: fixtures/external, test material we did not write, scored separately (ADR 0023).
    */
   suite: 'seeded' | 'external';
   /** External suite only: these source ids (alphagov, w3c-bad, act-rules). */

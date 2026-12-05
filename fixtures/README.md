@@ -8,7 +8,7 @@ expected/<area>/<page>.json    What a human auditor would log for that page
 repos/                         Sample repositories for repo scanning
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
-external/<source>/             Test pages written by others, vendored with their licenses (ADR 0021)
+external/<source>/             Test pages written by others, vendored with their licenses (ADR 0023)
 expected/external/<source>.json  Expected findings built from each outside source's own issue list
 ```
 

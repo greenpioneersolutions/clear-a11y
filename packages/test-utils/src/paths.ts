@@ -17,7 +17,7 @@ export const fixturesDir = (): string => join(findWorkspaceRoot(), 'fixtures');
 export const fixturesSiteDir = (): string => join(fixturesDir(), 'site');
 export const fixturesExpectedDir = (): string => join(fixturesDir(), 'expected');
 export const fixturesReposDir = (): string => join(fixturesDir(), 'repos');
-/** Vendored third-party test material, one folder per source (ADR 0021). */
+/** Vendored third-party test material, one folder per source (ADR 0023). */
 export const fixturesExternalDir = (): string => join(fixturesDir(), 'external');
 /** Expected findings for the external sources, one suite file per source. */
 export const fixturesExternalExpectedDir = (): string =>

@@ -10,7 +10,7 @@ pnpm nx run bench:run -- --suite=external          # outside test material -> be
 pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=w3c-bad/WAI/demos/bad/before/
 ```
 
-**Suites.** `seeded` (default) scores `fixtures/site`, written alongside the engines. `external` scores `fixtures/external`: the GDS audit test pages, the W3C Before and After Demonstration and the W3C ACT Rules test cases, against each source's own published issue list (ADR 0021). Each source is served on 127.0.0.1 with every other host refused, so the run is offline. Results are per source and together, and never mixed with the seeded numbers. External pages may carry a `scope`: findings on criteria the source did not evaluate are counted as "outside the source's scope" instead of false positives or noise.
+**Suites.** `seeded` (default) scores `fixtures/site`, written alongside the engines. `external` scores `fixtures/external`: the GDS audit test pages, the W3C Before and After Demonstration and the W3C ACT Rules test cases, against each source's own published issue list (ADR 0023). Each source is served on 127.0.0.1 with every other host refused, so the run is offline. Results are per source and together, and never mixed with the seeded numbers. External pages may carry a `scope`: findings on criteria the source did not evaluate are counted as "outside the source's scope" instead of false positives or noise.
 
 Metrics:
 
