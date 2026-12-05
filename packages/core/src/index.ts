@@ -7,3 +7,4 @@ export * from './expected.js';
 export { stableHash } from './hash.js';
 export * from './report.js';
 export * from './pass.js';
+export * from './diff.js';
