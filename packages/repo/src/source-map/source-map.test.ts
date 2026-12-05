@@ -149,6 +149,12 @@ describe('normalizeRepoPath', () => {
   ])('%s in %s -> %s', (file, root, expected) => {
     expect(normalizeRepoPath(file, root)).toBe(expected);
   });
+  it('handles a root with many slashes in linear time', () => {
+    expect(normalizeRepoPath('/repo/src/App.tsx', '/repo///')).toBe('src/App.tsx');
+    const start = Date.now();
+    normalizeRepoPath('src/App.tsx', `${'/'.repeat(100_000)}x`);
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('literal search', () => {
