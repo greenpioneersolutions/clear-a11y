@@ -17,6 +17,10 @@
         .layout { grid-template-columns: 1fr; }
         .tip { display: block; }
       }
+      /* Narrow windows (reflow at 320 CSS px, SC 1.4.10) get one column in either orientation. */
+      @media (max-width: 40rem) {
+        .layout { grid-template-columns: 1fr; }
+      }
     </style>
   </head>
   <body>
