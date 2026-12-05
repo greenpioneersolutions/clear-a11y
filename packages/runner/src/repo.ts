@@ -57,6 +57,13 @@ import {
   type ScannerOptions,
 } from './scan.js';
 
+/** `s` without trailing slashes. A loop, not /\/+$/: that regex is quadratic on many slashes. */
+function trimTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 /** Engine name on scan errors from the runtime layer (Storybook, dev server). */
 export const REPO_RUNTIME_ENGINE = 'repo-runtime';
 
@@ -256,7 +263,7 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
   } else base = assertLocalStorybookUrl(source.url);
   // A built Storybook is served on a random port: report its pages repo-relative so finding ids
   // stay stable across runs (repo:storybook-static/iframe.html?id=...).
-  const stableBase = source.kind === 'static' ? `repo:${source.dir.replace(/\/+$/, '')}/` : base;
+  const stableBase = source.kind === 'static' ? `repo:${trimTrailingSlashes(source.dir)}/` : base;
   const rebase = (url: string) =>
     url.startsWith(base) ? stableBase + url.slice(base.length) : url;
   summary.origin = stableBase;
