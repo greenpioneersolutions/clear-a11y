@@ -68,6 +68,7 @@ describe('clear-a11y MCP server over stdio', () => {
       [
         'aria_pattern',
         'explain_rule',
+        'fix_context',
         'fix_guidance',
         'get_findings',
         'get_report',
