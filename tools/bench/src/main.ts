@@ -13,6 +13,7 @@ import {
   fixturesPersonasFile,
   fixturesReposDir,
   fixturesSiteDir,
+  recordingsDir,
 } from '@clear-a11y/test-utils';
 import { parseArgs } from './args.js';
 
@@ -25,8 +26,19 @@ async function main() {
   const personas = existsSync(personasFile)
     ? (JSON.parse(await readFile(personasFile, 'utf-8')) as Record<string, unknown>)
     : undefined;
+  // --ai=mock: the AI judges answer from synthetic recordings. Unmatched candidates get the mock's
+  // "uncertain" answer, which is dropped here so it doesn't count as a needs-review question.
+  const ai = args.ai
+    ? {
+        provider: 'mock' as const,
+        recordingsDir: join(recordingsDir(), 'ai'),
+        reportUncertain: false,
+        maxCallsPerScan: 10_000,
+      }
+    : undefined;
   const result = await runFixtureBenchmark({
     ...(personas ? { personas } : {}),
+    ...(ai ? { config: { ai } } : {}),
     siteDir: fixturesSiteDir(),
     expectedDir: fixturesExpectedDir(),
     label: args.label,
@@ -44,7 +56,12 @@ async function main() {
         })
       : undefined;
   const json = JSON.stringify(repo ? { ...result, repo } : result, null, 2) + '\n';
-  const md = benchmarkToMarkdown(result) + (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '');
+  const aiNote = ai
+    ? '\n> AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.\n'
+    : '';
+  const md =
+    benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
+    (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '');
   await mkdir(outDir, { recursive: true });
   await writeFile(join(outDir, 'latest.json'), json);
   await writeFile(join(outDir, 'latest.md'), md);
