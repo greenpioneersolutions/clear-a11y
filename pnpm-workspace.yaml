@@ -4,6 +4,7 @@ packages:
   - 'packages/engines/*'
   - 'tools/*'
   - 'fixtures'
+  - 'fixtures/playwright-example'
 
 # Single version policy: every third-party dependency is declared here once
 # and referenced from package.json files as "catalog:".

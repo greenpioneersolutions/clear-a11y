@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in - Example Shop</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="login.html">Example Shop</a>
+    </header>
+    <main>
+      <h1>Sign in</h1>
+      <div id="errors" class="errors" role="alert"></div>
+      <form id="sign-in" novalidate>
+        <label for="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          aria-describedby="email-error"
+        />
+        <p id="email-error" class="error" hidden></p>
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          aria-describedby="password-error"
+        />
+        <p id="password-error" class="error" hidden></p>
+        <button type="submit">Sign in</button>
+      </form>
+    </main>
+    <script src="login.js"></script>
+  </body>
+</html>

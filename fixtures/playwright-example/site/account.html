@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your account - Example Shop</title>
+    <link rel="stylesheet" href="style.css" />
+    <!-- Behind the "login": without the session cookie, go to the sign-in page. -->
+    <script src="require-session.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="account.html">Example Shop</a>
+      <nav class="menu" aria-label="Account">
+        <button type="button" id="menu-button" aria-expanded="false" aria-controls="account-menu">
+          Account menu
+        </button>
+        <ul id="account-menu" hidden>
+          <li><a href="account.html#orders">Your orders</a></li>
+          <li><a href="account.html#addresses">Addresses</a></li>
+          <li><a href="login.html?signed-out">Sign out</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Your account</h1>
+      <p>You are signed in. This page is only reachable after signing in.</p>
+      <h2 id="orders">Your orders</h2>
+      <p>You have no orders yet.</p>
+      <h2 id="addresses">Addresses</h2>
+      <p>No saved addresses.</p>
+    </main>
+    <script src="account.js"></script>
+  </body>
+</html>

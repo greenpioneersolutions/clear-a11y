@@ -1,0 +1,19 @@
+{
+  "name": "@clear-a11y/playwright-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example: Clear A11Y inside an existing Playwright suite. A sign-in flow whose account page is only reachable after signing in.",
+  "devDependencies": {
+    "@clear-a11y/playwright": "workspace:*",
+    "@playwright/test": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:example",
+      "scope:fixtures",
+      "publish:private"
+    ]
+  },
+  "license": "Apache-2.0"
+}

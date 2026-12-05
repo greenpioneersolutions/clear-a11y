@@ -1,11 +1,15 @@
 // Serves fixtures/site on http://127.0.0.1:<port> (default 4173). Local only.
 // Usage: pnpm nx run fixtures:serve [-- --port=5000]
+// --root=<folder under fixtures/> serves another folder (the Playwright example's site).
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('../site', import.meta.url)));
+const fixturesDir = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const rootArg = process.argv.find((a) => a.startsWith('--root='))?.split('=')[1] ?? 'site';
+const root = resolve(fixturesDir, rootArg);
+if (!root.startsWith(fixturesDir + sep)) throw new Error(`--root must be a folder under fixtures/`);
 const portArg = process.argv.find((a) => a.startsWith('--port='));
 const port = Number(portArg?.split('=')[1] ?? process.env.PORT ?? 4173);
 const types = {

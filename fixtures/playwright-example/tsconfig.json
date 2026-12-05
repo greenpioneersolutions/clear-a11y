@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "out-tsc/e2e",
+    "tsBuildInfoFile": "out-tsc/e2e/tsconfig.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["playwright.config.ts", "e2e/**/*.ts"],
+  "references": [
+    {
+      "path": "../../packages/playwright"
+    }
+  ]
+}
