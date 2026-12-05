@@ -1,0 +1,6 @@
+{
+  "page": "pdf/reports.html",
+  "title": "Grant documents: the page is fine, a linked PDF is not (scored in fixtures/expected-pdf/)",
+  "correctPattern": true,
+  "issues": []
+}

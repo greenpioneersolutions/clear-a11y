@@ -1,0 +1,61 @@
+{
+  "document": "pdf/barriers.pdf",
+  "linkedFrom": "pdf/reports.html",
+  "title": "Grant application guide: two pages with seeded PDF barriers (built by fixtures/scripts/build-pdfs.mjs)",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "pdf/barriers#title",
+      "rule": "pdf/document-title",
+      "wcag": ["2.4.2"],
+      "description": "The metadata has no dc:title and DisplayDocTitle is false, so viewers and screen readers show the file name instead of a title."
+    },
+    {
+      "id": "pdf/barriers#figure",
+      "rule": "pdf/figure-alt",
+      "wcag": ["1.1.1"],
+      "description": "The bar chart on page 2 is tagged as a Figure with no Alt or ActualText."
+    },
+    {
+      "id": "pdf/barriers#table",
+      "rule": "pdf/table-structure",
+      "wcag": ["1.3.1"],
+      "description": "The table on page 2 holds TD cells directly, with no TR rows, so cells have no row or header relationships."
+    },
+    {
+      "id": "pdf/barriers#lang-1",
+      "page": 1,
+      "rule": "pdf/language",
+      "wcag": ["3.1.1"],
+      "description": "The document has no /Lang, so the language of the text on page 1 cannot be determined."
+    },
+    {
+      "id": "pdf/barriers#lang-2",
+      "page": 2,
+      "rule": "pdf/language",
+      "wcag": ["3.1.1"],
+      "description": "The document has no /Lang, so the language of the text on page 2 cannot be determined."
+    },
+    {
+      "id": "pdf/barriers#link",
+      "page": 1,
+      "rule": "pdf/link",
+      "wcag": ["2.4.4", "4.1.2"],
+      "description": "The \"Click here\" link annotation on page 1 has no Contents description."
+    },
+    {
+      "id": "pdf/barriers#tabs",
+      "page": 1,
+      "rule": "pdf/tab-order",
+      "wcag": ["2.4.3"],
+      "description": "Page 1 has a link but no /Tabs /S, so the tab order is not tied to the document structure."
+    },
+    {
+      "id": "pdf/barriers#untagged",
+      "page": 2,
+      "rule": "pdf/untagged",
+      "wcag": ["1.3.1"],
+      "description": "A paragraph on page 2 is neither tagged nor marked as an artifact."
+    }
+  ]
+}

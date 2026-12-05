@@ -1,0 +1,7 @@
+{
+  "document": "pdf/accessible.pdf",
+  "linkedFrom": "pdf/ok.html",
+  "title": "Correct pattern: tagged PDF with a title, language, figure alt text and a described link",
+  "correctPattern": true,
+  "issues": []
+}
