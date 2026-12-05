@@ -50,7 +50,8 @@ Testing the way people who use voice control, screen readers and keyboards actua
 ### v0.2: Real-world calibration
 
 - Seed fixtures from sanitized real audit reports; add the alphagov accessibility-tool-audit page as an external baseline.
-- Use needs-review answers from the desktop app as calibration data for tier thresholds.
+- Use needs-review answers from the desktop app and guided review verdicts (`calibration.json`) as calibration data for tier thresholds.
+- **Shipped:** guided review (`clear-a11y review`, `@clear-a11y/review`): a tester confirms or rejects findings on the live page, logs missed issues and exports an audit report. Next: a "Review live" button in the desktop app, reading calibration data back to tune tiers, and measuring time per item with real testers.
 - Recorded flows (login, checkout) in the crawler.
 
 ### v0.2: Auditor workflow

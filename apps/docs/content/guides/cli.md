@@ -145,6 +145,19 @@ Flags override the file. Every option is listed in the [configuration reference]
 
 Save a logged-in session with Playwright (a storage-state file) and point `auth.storageState` at it in the config file. Never commit that file: it contains your session cookies.
 
+## Review findings on the live page
+
+`clear-a11y review` opens the scanned pages in a real browser window and highlights each finding, so a tester can agree or disagree in one keystroke, log issues the scan missed and export an audit report:
+
+```sh
+clear-a11y review .clear-a11y/report.json --tester "Sam Rivera"
+clear-a11y review http://localhost:3000/                       # scan first, then review
+clear-a11y review .clear-a11y/review/<session id>              # resume
+clear-a11y review .clear-a11y/report.json --import-answers clear-a11y-review-answers.json --no-browser
+```
+
+See [Guided review](/guides/review/).
+
 ## Use it in CI
 
 `--fail-on` sets the lowest tier that makes the command exit with code `1`:
