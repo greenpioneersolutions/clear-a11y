@@ -49,6 +49,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Scan what a pull request changed and report to code scanning, a job summary and an HTML report.',
   },
   {
+    source: 'docs/playwright.md',
+    slug: 'guides/playwright',
+    title: 'Playwright tests',
+    description:
+      'Scan every page and state your Playwright tests reach, with their login: a fixture, a matcher and a merged report.',
+  },
+  {
     source: 'docs/desktop.md',
     slug: 'guides/desktop',
     title: 'Desktop app',
@@ -187,6 +194,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     source: 'docs/adr/0020-ai-recommendations.md',
     slug: 'architecture/adr/0020-ai-recommendations',
     description: 'ADR 0020: AI recommendations are opt-in, always marked and never change a tier.',
+  },
+  {
+    source: 'docs/adr/0021-playwright-fixture.md',
+    slug: 'architecture/adr/0021-playwright-fixture',
+    description:
+      'ADR 0021: scanning inside Playwright tests; read-only engines in place, interactive ones on a new tab.',
   },
   {
     source: 'CONTRIBUTING.md',

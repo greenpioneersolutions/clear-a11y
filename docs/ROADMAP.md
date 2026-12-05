@@ -63,6 +63,14 @@ Review content the way a human auditor does, and make retests nearly free.
 - [x] **ARIA and message communication review** (`ai/aria-communication`): one AI request per page reviews suspicious ARIA labels, descriptions and status, alert and live region messages (including those heard after pressing buttons and submitting forms) against three questions: does it communicate, is it right for this control or state, does it help the user follow the process. [ADR 0018](adr/0018-engine-observations.md), [rule](rules/ai/aria-communication.md).
 - [x] **Optional AI recommendations** (`ai.recommend`, `--recommend`): suggested alt text, labels and messages on failing elements, one per image in a set, written to work together. Marked as AI-generated in JSON, SARIF, HTML and text; never changes a tier. [ADR 0020](adr/0020-ai-recommendations.md).
 
+### v0.2: Where teams already test
+
+Meet teams in the tools and documents they already have.
+
+- [x] **Playwright fixture** (`@clear-a11y/playwright`): an `a11y` fixture, automatic scans after each navigation or at the end of each test, `toHaveNoA11yViolations()`, tests that fail on new violations (tier and baseline configurable), and a reporter that merges every test's findings into JSON, SARIF and HTML. Read-only engines scan the test's page in place, with its login and state; interactive engines are opt-in and run on a new tab in the same context. [ADR 0021](adr/0021-playwright-fixture.md), [guide](playwright.md).
+- [ ] PDF checks with veraPDF: PDFs linked from scanned pages and PDFs in repos.
+- [ ] Cypress adapter: the same fixture, matcher and merged report for Cypress suites.
+
 ### v0.3: Depth
 
 - More APG widget contracts (treegrid, carousel, feed).

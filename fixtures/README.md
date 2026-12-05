@@ -7,6 +7,7 @@ site/<area>/<page>.html        A page with one seeded barrier (or a correct patt
 expected/<area>/<page>.json    What a human auditor would log for that page
 repos/                         Sample repositories for repo scanning
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
+playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
 ```
 
 ## Expected findings format

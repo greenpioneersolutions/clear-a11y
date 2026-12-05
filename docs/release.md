@@ -26,6 +26,7 @@ Changes to the Finding schema, provider policy or other public APIs need an ADR 
 | `@clear-a11y/browser`, `@clear-a11y/crawler`                                          | Playwright sessions, URL discovery                                                         |
 | `@clear-a11y/engine-{static,keyboard,states,visual,at,widgets}`, `@clear-a11y/ai`     | The engines and the AI judges                                                              |
 | `@clear-a11y/runner`, `@clear-a11y/repo`, `@clear-a11y/reporter`, `@clear-a11y/queue` | Orchestration, repo scanning, reports, queues                                              |
+| `@clear-a11y/playwright`                                                              | The Playwright fixture, matcher and reporter (`@playwright/test` is a peer dependency)     |
 
 Each package ships its built `dist/`, its README and the root `LICENSE` (plus `prompts/` for `@clear-a11y/ai` and `SKILL.md` for `@clear-a11y/mcp-tools` and `@clear-a11y/mcp`), never sources, tests or fixtures. `pnpm publish` replaces `workspace:*` and `catalog:` ranges with real versions. Published packages need Node.js 22.13 or newer (`engines.node`); developing in this repo needs a newer floor because of the build tools (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
