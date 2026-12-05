@@ -77,7 +77,7 @@ Goal: deepen testing for people who use voice control, screen readers and keyboa
 Four parts, one PR each, in this order (retest first: it needs no AI).
 
 - [x] **D. Retest against a previous report.** `clear-a11y retest <report.json>`, `scan --previous`, `--review <export>`, MCP `retest`. Six statuses (ADR 0016), relocation by selector, source, role and name, then text; fix checks for `keyboard/click-not-focusable`; "Since your last report" in HTML, text and Markdown; SARIF `baselineState`. Fixtures `fixtures/site/retest/` (before, after, ok). Benchmark: recall 0.868 (112/129), `violation` precision 1.000 (73/73), noise 0.
-- [ ] **A. Holistic image review** (`ai/alt-text-set`).
+- [x] **A. Holistic image review** (`ai/alt-text-set`). A page-level judge reviews all meaningful images together (repeated alts, accurate but off-purpose alts, decorative vs meaningful, unfollowable sequences), with per-image findings at `likely` or `needs-review` and "checked: sufficient" records (ADR 0017). `bench --ai=mock` measures the AI layer offline. Fixtures `fixtures/site/ai/image-set-*.html`. Benchmark: no AI 0.855 (124/145), noise 0; mock provider 0.903 (131/145), AI 10/15; `violation` precision 1.000 (76/76) both.
 - [ ] **B. ARIA and message communication review** (`ai/aria-communication`).
 - [ ] **C. Recommendations toggle** (`ai.recommend`, `--recommend`).
 
@@ -106,6 +106,8 @@ Status legend: `[ ]` todo, `[x]` done, `[~]` in progress, `BLOCKED` = failed 3 t
 | W7c-2 behaviour (3.2.1, 3.2.2, 2.2.2, 1.3.4) | 1.000 (69/69)         | 0.976 (81/83)    | 4 new rules, noise 0; bench now ~9 min; found + fixed a real 3.2.2 bug in the desktop UI.                                                                                                                                                                            |
 | **Wave 7 final** (+ W7c-1: all 55 A/AA SCs)  | 1.000 (72/72)         | 0.858 (97/113)   | recall drops by design (judgment-only and multi-page SCs now expected); 225 pages, noise 0; axe-only on same set: 0.142 (16/113).                                                                                                                                    |
 | D retest (`fixtures/site/retest/`)           | 1.000 (76/76)         | 0.885 (123/139)  | Before: 0.884 (114/129) on `main` with the keyboard widget contracts. +3 pages, +10 expected issues, 9 found; miss = `retest/after.html` #notify (focusable but Enter/Space do nothing: only the retest fix check catches it). Noise 0 on 136 correct-pattern pages. |
+| A alt-text-set (no AI provider)              | 1.000 (76/76)         | 0.855 (124/145)  | Before: 0.885 (123/139). +5 pages, +6 expected issues that need a model; 1 of them (icons whose alt repeats the adjacent text) is also caught by the virtual screen reader's `at/announcement-redundant`. Noise 0 on 137 correct-pattern pages.                      |
+| A alt-text-set, `--ai=mock`                  | 1.000 (76/76)         | 0.903 (131/145)  | Before (main, mock): 0.899 (125/139), AI 4/9. After: AI 10/15, all 6 new found. Noise 2, both there before (`ai/focus-order` on two keyboard -ok pages).                                                                                                             |
 
 ## Wave 0: Plan (serial)
 

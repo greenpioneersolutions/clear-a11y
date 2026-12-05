@@ -157,14 +157,15 @@ We don't support consumer chat-subscription logins. If you don't want an API key
 
 <!-- BENCH:START -->
 
-|                                                                                            | Recall (any tier) | Precision of `violation` | Noise on correct pages |
-| ------------------------------------------------------------------------------------------ | ----------------- | ------------------------ | ---------------------- |
-| axe-core only, same 113 issues                                                             | 14.2% (16/113)    | 100% (14/14)             | 1                      |
-| axe-core only (first scan, 22 issues)                                                      | 27.3% (6/22)      | 100% (8/8)               | 1                      |
-| Clear A11Y, deterministic engines, no AI (139 issues across all 55 WCAG 2.2 A/AA criteria) | 88.5% (123/139)   | 100% (76/76)             | 0 of 136 pages         |
-| Repo layer (sample React, Vue and Storybook repos)                                         | 100% (20/20)      | 100% (7/7)               | 0                      |
+|                                                                                                                | Recall (any tier) | Precision of `violation` | Noise on correct pages |
+| -------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------ | ---------------------- |
+| axe-core only, same 113 issues                                                                                 | 14.2% (16/113)    | 100% (14/14)             | 1                      |
+| axe-core only (first scan, 22 issues)                                                                          | 27.3% (6/22)      | 100% (8/8)               | 1                      |
+| Clear A11Y, deterministic engines, no AI (145 issues across all 55 WCAG 2.2 A/AA criteria)                     | 85.5% (124/145)   | 100% (76/76)             | 0 of 137 pages         |
+| Clear A11Y with the AI layer on the mock provider (recorded answers: measures the plumbing, not model quality) | 90.3% (131/145)   | 100% (76/76)             | 2                      |
+| Repo layer (sample React, Vue and Storybook repos)                                                             | 100% (20/20)      | 100% (7/7)               | 0                      |
 
-By layer: accessibility tree 39/39, keyboard 23/24, states 8/8, widgets 14/14, voice 5/5, visual 19/20, static 9/10, persona 4/10, AI 2/9 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.3.3, 1.4.5, 2.4.6, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks).
+By layer: accessibility tree 39/39, keyboard 23/24, states 8/8, widgets 14/14, voice 5/5, visual 19/20, static 9/10, persona 4/10, AI 3/15 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.1.1 for image sets, 1.3.3, 1.4.5, 2.4.6, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks). With `--ai=mock` the AI layer finds 10/15; its 2 noise items are `ai/focus-order` answers on two keyboard correct-pattern pages.
 
 <!-- BENCH:END -->
 
