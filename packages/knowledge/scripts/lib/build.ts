@@ -195,6 +195,9 @@ const firstParagraphs = (markdown: string, count: number) =>
 
 const sortedSc = (scs: Iterable<string>) => [...new Set(scs)].sort(compareSc);
 
+const AI_TIER_NOTE =
+  'AI findings are likely or needs-review, never violation. The AI layer is off by default and needs a model provider you configure; the MCP server never calls a model.';
+
 /** Builds the knowledge index and reports drift. Pure: all I/O is in the inputs. */
 export function buildIndex(input: BuildInput): BuildOutput {
   const errors: string[] = [];
@@ -219,10 +222,13 @@ export function buildIndex(input: BuildInput): BuildOutput {
         errors.push(`Rule ${id} references WCAG ${sc}, which is not in wcag.ts.`);
   };
 
-  // 1. Engine rules: one doc page each.
-  const ids = new Set(input.rules.map((r) => r.id));
+  // 1. Engine rules: one doc page each. AI judges' rules can be listed in `rules` too (the
+  // runner's allRules() includes them); they are indexed once, in the AI section below.
+  const aiIds = new Set(input.aiRules.map((r) => r.id));
+  const ids = new Set([...input.rules, ...input.aiRules].map((r) => r.id));
   const entries: RuleEntry[] = [];
   for (const rule of input.rules) {
+    if (aiIds.has(rule.id)) continue;
     checkSc(rule.id, rule.wcag);
     const doc = docsByKey.get(rule.id);
     if (!doc || doc.data['tier'] === undefined) {
@@ -278,7 +284,7 @@ export function buildIndex(input: BuildInput): BuildOutput {
     return doc;
   };
 
-  // AI judges: one shared page with a table row per judge.
+  // AI judges: a shared page with a table row per judge, and optionally a page of their own.
   const aiDoc = familyDoc('ai', 'AI judges');
   if (aiDoc) {
     const { sections: aiSections, examples } = sectionsOf(aiDoc);
@@ -289,6 +295,42 @@ export function buildIndex(input: BuildInput): BuildOutput {
       const row = table.find((l) => l.startsWith(`| \`${rule.id}\``));
       if (!row) errors.push(`${aiDoc.path} has no table row for ${rule.id}.`);
       const cells = (row ?? '').split('|').map((c) => c.trim());
+      const own = docsByKey.get(rule.id);
+      if (own && own.data['tier'] !== undefined) {
+        // The judge's own page: its sections and examples, plus the shared page's correct
+        // patterns when it links none of its own.
+        const { sections: ownSections, examples: ownExamples } = sectionsOf(own);
+        const ownFixtures = fixtureLinks(ownExamples, own.path, fileUrl);
+        const howToFix = ownSections.howToFix ?? rule.fix;
+        const entry: RuleEntry = {
+          id: rule.id,
+          source: 'ai',
+          engine: rule.engine,
+          layer: 'ai',
+          engineKey: 'ai',
+          title: rule.title,
+          description: rule.description,
+          wcag: sortedSc(rule.wcag),
+          tier: rule.tier,
+          tierNote: AI_TIER_NOTE,
+          fix: rule.fix,
+          doc: { path: own.path, url: ruleUrl(rule.id), shared: false },
+          sections: {
+            ...(cells[3] ? { whatItCatches: `Candidates: ${cells[3]}` } : {}),
+            ...(aiSections.whoItAffects ? { whoItAffects: aiSections.whoItAffects } : {}),
+            ...ownSections,
+            howToFix,
+          },
+          codeExamples: ownSections.howToFix ? codeBlocks(ownSections.howToFix) : [],
+          fixtures: ownFixtures.some((f) => f.kind === 'ok')
+            ? ownFixtures
+            : [...ownFixtures, ...fixtures.filter((f) => f.kind === 'ok')],
+          links: [],
+        };
+        checkFixtures(entry);
+        entries.push(entry);
+        continue;
+      }
       const entry: RuleEntry = {
         id: rule.id,
         source: 'ai',
@@ -299,8 +341,7 @@ export function buildIndex(input: BuildInput): BuildOutput {
         description: rule.description,
         wcag: sortedSc(rule.wcag),
         tier: rule.tier,
-        tierNote:
-          'AI findings are likely or needs-review, never violation. The AI layer is off by default and needs a model provider you configure; the MCP server never calls a model.',
+        tierNote: AI_TIER_NOTE,
         fix: rule.fix,
         doc: { path: aiDoc.path, url: ruleUrl(aiDoc.key), shared: true },
         sections: {

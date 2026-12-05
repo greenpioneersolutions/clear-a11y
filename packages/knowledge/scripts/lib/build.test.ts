@@ -164,6 +164,40 @@ describe('buildIndex', () => {
     expect(index.families.map((f) => f.id)).toEqual(['ai', 'repo', 'static']);
   });
 
+  it('indexes an AI rule once, from its own page when it has one', () => {
+    const ai = input().aiRules[0] as RuleMeta;
+    const ownPage = `---\nid: ai/alt-text\nwcag: [1.1.1]\ntier: likely\n---\n\n# Alt\n\n## What it catches\n\nAlt text that misses the point.\n\n## How to fix\n\n\`\`\`html\n<img alt="Team photo">\n\`\`\`\n\n## Examples\n\n- Barrier: [\`alt.html\`](../../../fixtures/site/ai/alt.html)\n`;
+    const judges = input().docs.find((d) => d.path === 'docs/rules/ai/judges.md');
+    const { index, errors } = buildIndex(
+      input({
+        // The runner's allRules() lists AI rules too.
+        rules: [rule, ai],
+        docs: [
+          ...input().docs.filter((d) => d.path !== judges?.path),
+          {
+            path: 'docs/rules/ai/judges.md',
+            source: `${judges?.source}\n## Examples\n\n- Correct pattern: [\`ok.html\`](../../../fixtures/site/ai/ok.html)\n`,
+          },
+          { path: 'docs/rules/ai/alt-text.md', source: ownPage },
+        ],
+      }),
+    );
+    expect(errors).toEqual([]);
+    const entries = index.rules.filter((r) => r.id === 'ai/alt-text');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      source: 'ai',
+      doc: { path: 'docs/rules/ai/alt-text.md', shared: false },
+      sections: { whatItCatches: 'Alt text that misses the point.' },
+      codeExamples: [{ lang: 'html', code: '<img alt="Team photo">' }],
+    });
+    // Its own barrier page, plus the shared correct pattern because it links none of its own.
+    expect(entries[0]?.fixtures.map((f) => [f.kind, f.path])).toEqual([
+      ['barrier', 'fixtures/site/ai/alt.html'],
+      ['ok', 'fixtures/site/ai/ok.html'],
+    ]);
+  });
+
   it('keeps keyboard contracts and benchmark coverage', () => {
     const { index } = buildIndex(input());
     expect(index.patterns[0]).toMatchObject({ kind: 'tabs', wcag: ['2.4.7'] });
