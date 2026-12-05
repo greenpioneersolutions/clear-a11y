@@ -284,6 +284,61 @@ export interface ScanOptions extends ScannerOptions {
   signal?: AbortSignal;
 }
 
+export interface ScanUrlsOptions {
+  /** Targets recorded in the result (default: `urls`). */
+  targets?: readonly string[];
+  onProgress?: (progress: ScanProgress) => void;
+  signal?: AbortSignal;
+  log?: Logger;
+  /** Default: now. */
+  startedAt?: string;
+}
+
+/**
+ * Scans `urls` one after another with an open scanner and assembles the canonical ScanResult.
+ * The scanner stays open (watch mode reuses it between runs).
+ */
+export async function scanUrls(
+  scanner: Scanner,
+  urls: readonly string[],
+  options: ScanUrlsOptions = {},
+): Promise<ScanResult> {
+  const startedAt = options.startedAt ?? new Date().toISOString();
+  const all: PageScanResult = { findings: [], pages: [], errors: [] };
+  const resolved: ResolvedFinding[] = [];
+  const progress = (p: ScanProgress) => {
+    try {
+      options.onProgress?.(p);
+    } catch {
+      // A progress observer must not break the scan.
+    }
+  };
+  for (const [i, url] of urls.entries()) {
+    options.signal?.throwIfAborted();
+    progress({ done: i, total: urls.length, url });
+    (options.log ?? silentLogger).info(`scanning ${url}`);
+    const r = await scanner.scanUrl(url);
+    all.findings.push(...r.findings);
+    all.pages.push(...r.pages);
+    all.errors.push(...r.errors);
+    resolved.push(...(r.resolved ?? []));
+  }
+  progress({ done: urls.length, total: urls.length });
+  const findings = finalizeFindings(all.findings);
+  return {
+    schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
+    tool: { name: 'clear-a11y', version: VERSION },
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    targets: [...(options.targets ?? urls)],
+    pages: all.pages,
+    findings,
+    errors: all.errors,
+    summary: summarize(findings, resolved),
+    resolved,
+  };
+}
+
 /** Scans the targets (and, when `config.crawl.enabled`, same-origin pages linked from them). */
 export async function scan(options: ScanOptions): Promise<ScanResult> {
   const startedAt = new Date().toISOString();
@@ -297,39 +352,13 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
           browserLinkSource(scanner.session, config.timeoutMs),
         )
       : targets;
-    const all: PageScanResult = { findings: [], pages: [], errors: [] };
-    const resolved: ResolvedFinding[] = [];
-    const progress = (p: ScanProgress) => {
-      try {
-        options.onProgress?.(p);
-      } catch {
-        // A progress observer must not break the scan.
-      }
-    };
-    for (const [i, url] of urls.entries()) {
-      options.signal?.throwIfAborted();
-      progress({ done: i, total: urls.length, url });
-      (options.log ?? silentLogger).info(`scanning ${url}`);
-      const r = await scanner.scanUrl(url);
-      all.findings.push(...r.findings);
-      all.pages.push(...r.pages);
-      all.errors.push(...r.errors);
-      resolved.push(...(r.resolved ?? []));
-    }
-    progress({ done: urls.length, total: urls.length });
-    const findings = finalizeFindings(all.findings);
-    return {
-      schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
-      tool: { name: 'clear-a11y', version: VERSION },
-      startedAt,
-      finishedAt: new Date().toISOString(),
+    return await scanUrls(scanner, urls, {
       targets,
-      pages: all.pages,
-      findings,
-      errors: all.errors,
-      summary: summarize(findings, resolved),
-      resolved,
-    };
+      startedAt,
+      ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.log ? { log: options.log } : {}),
+    });
   } finally {
     await scanner.close();
   }

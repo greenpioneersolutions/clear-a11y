@@ -120,6 +120,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0006: comparing two runs by finding id (new, fixed, recurring).',
   },
   {
+    source: 'docs/adr/0007-watch-mode.md',
+    slug: 'architecture/adr/0007-watch-mode',
+    description: 'ADR 0007: watch mode re-scans the localhost routes a source change affects.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

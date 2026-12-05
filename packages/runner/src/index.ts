@@ -1,6 +1,14 @@
 export * from './benchmark/index.js';
-export { scan, createScanner, VERSION } from './scan.js';
-export type { ScanOptions, ScanProgress, ScannerOptions, Scanner, PageScanResult } from './scan.js';
+export { scan, scanUrls, createScanner, VERSION } from './scan.js';
+export type {
+  ScanOptions,
+  ScanProgress,
+  ScanUrlsOptions,
+  ScannerOptions,
+  Scanner,
+  PageScanResult,
+} from './scan.js';
+export * from './watch/index.js';
 export { ENGINE_REGISTRY, createEngines, engineKeys, type EngineRegistration } from './engines.js';
 export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
 export {
