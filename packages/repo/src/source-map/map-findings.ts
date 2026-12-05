@@ -34,13 +34,20 @@ export type MappingStrategy = 'attribute' | 'react-debug-source' | SourceCandida
 const SEARCH_EXTENSIONS = ['js', 'jsx', 'mjs', 'ts', 'tsx', 'vue', 'svelte', 'html'];
 const toPosix = (p: string) => p.replace(/\\/g, '/');
 
+/** Removes trailing slashes in linear time (a `/\/+$/` regex backtracks on long runs of `/`). */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
+
 /**
  * Repo-relative POSIX path for a file reference, or undefined when it points outside the repo.
  * Accepts absolute paths (POSIX or Windows), "./src/App.tsx" and dev-server style "/src/App.tsx".
  */
 export function normalizeRepoPath(file: string, repoRoot: string): string | undefined {
   const f = toPosix(file.trim());
-  const root = toPosix(repoRoot).replace(/\/+$/, '');
+  const root = trimTrailingSlashes(toPosix(repoRoot));
   const sameRoot = (a: string, b: string) =>
     /^[a-zA-Z]:/.test(b)
       ? a.toLowerCase().startsWith(`${b.toLowerCase()}/`)
