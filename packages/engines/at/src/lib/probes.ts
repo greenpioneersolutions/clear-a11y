@@ -124,7 +124,7 @@ export class Prober implements ProbeDriver {
 
   /**
    * Shares what assistive technology was told after an action with engines that read observations
-   * (ADR 0010), for example the AI judge that reviews status and live-region messages.
+   * (ADR 0018), for example the AI judge that reviews status and live-region messages.
    */
   private observe(
     report: ProbeReport,

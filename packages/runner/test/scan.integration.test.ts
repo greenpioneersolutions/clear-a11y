@@ -254,7 +254,7 @@ describe('AI judges in a scan (mock provider, synthetic recordings)', () => {
     });
   });
 
-  it('hands engine-at announcements to the AI judges (ADR 0010)', async () => {
+  it('hands engine-at announcements to the AI judges (ADR 0018)', async () => {
     const url = new URL('ai/aria-communication.html', await harness.baseUrl()).href;
     const result = await scan({
       targets: [url],

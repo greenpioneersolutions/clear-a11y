@@ -277,7 +277,7 @@ describe('alt-text-set: the page images reviewed together (mock provider, synthe
 });
 
 describe('aria-communication: labels and messages (mock provider, synthetic recordings)', () => {
-  /** engine-at's announcement recorder, as the runner would hand it over (ADR 0010). */
+  /** engine-at's announcement recorder, as the runner would hand it over (ADR 0018). */
   const announced = (ok: boolean): Observation[] => [
     {
       kind: 'announcement',

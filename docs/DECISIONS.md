@@ -1630,3 +1630,17 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** Image-set fixtures use small SVG files in `fixtures/site/_assets/image-set/` so the judge sees real file names.
 - **Why:** Hardening first (a fooled answer covers the whole set); docs that can't drift; benchmark numbers that never pass off synthetic answers as model quality.
 - **Decision:** The OpenAI and Azure adapters turn optional schema fields into required, nullable ones (OpenAI strict structured outputs require every property in `required`), and the verdict parser reads `null` as absent. The set schema's optional `issue` and `suggestion` fields would otherwise be rejected.
+
+## 2026-12-04: ARIA and message communication judge; engine observations (ADR 0018)
+
+- **Decision:** New set judge `ai/aria-communication`. Code picks suspicious ARIA labels (generic words, one or two characters, different from the visible text), descriptions (pointing, "See above", or one or two vague words) and messages (generic, two words or fewer, or a step without a position), sends them in one request per page and state, and the model answers three questions per item: does it communicate, is it right for this control or state, does it help the user follow the process. Each finding gets the criteria for its kind: labels 2.4.6 and 4.1.2, descriptions 2.4.6, error messages 3.3.1, status messages 4.1.3.
+- **Decision:** engine-at's announcement recorder shares what it heard, with the triggering control, as `Observation`s on the `PageContext` (`recordObservation`, `observations`). The runner runs engines that declare `readsObservations` last in each state, on the still-open shared page, and keeps at most 200 observations per page view. See [ADR 0018](adr/0018-engine-observations.md).
+- **Why:** Live region messages only exist after an action, and engine-at already performs those actions; engines must not import each other.
+- **Alternatives:** The AI engine repeats engine-at's presses (double the interactions, two copies of probe logic); a runner-level announcements phase (moves detection logic into `runner`).
+
+## 2026-12-04: ARIA communication details
+
+- **Decision:** Status-message findings (4.1.3) are capped at `needs-review` per member (`SetMember.maxTier`). 4.1.3 requires status messages to be exposed; whether one says enough is a judgment the criterion only arguably covers, so a person decides (CLAUDE.md: ambiguous mapping means `needs-review`).
+- **Decision:** The judge leaves cases to the judges that already cover them: labels that partly overlap or replace a symbol go to `ai/label-in-name`, errors tied to `aria-invalid` fields to `ai/error-clarity`. Landmark, region, dialog, group and progress bar names are not compared with their content.
+- **Decision:** Set members can carry their own `wcag` and `maxTier`, so one set judge can report under different criteria per element.
+- **Why:** One review per item, under the criterion that fits, without asking a model the same question twice.

@@ -24,7 +24,7 @@ await close();
 await session.close();
 ```
 
-Engines implement `{ name, mutatesPage?, run(ctx) }`. Set `mutatesPage: false` for read-only engines so the runner can share one page load between them.
+Engines implement `{ name, mutatesPage?, run(ctx) }`. Set `mutatesPage: false` for read-only engines so the runner can share one page load between them. Engines can share **observations** (for now, live region announcements with the control that triggered them): a producer calls `ctx.recordObservation?.(o)`, and an engine that sets `readsObservations: true` reads `ctx.observations?.()`. The runner runs readers last in each state ([ADR 0018](../../docs/adr/0018-engine-observations.md)).
 
 ## Egress guard (for servers)
 
