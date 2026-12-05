@@ -2,7 +2,7 @@
 
 > AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.
 
-Generated 2026-12-05T13:18:37.575Z. Fixture pages: 264 (138 correct-pattern).
+Generated 2026-12-05T14:30:40.876Z. Fixture pages: 264 (138 correct-pattern).
 
 | Metric | Value |
 |---|---|
