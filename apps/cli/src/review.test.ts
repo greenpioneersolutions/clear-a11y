@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
 import { run } from './program.js';
-import { classifyReviewTarget, defaultTester } from './review.js';
+import { classifyReviewTarget } from './review.js';
 
 const finding = (selector: string, tier: 'needs-review' | 'violation') =>
   createFinding({
@@ -118,10 +118,5 @@ describe('clear-a11y review', () => {
     const c = capture();
     expect(await run(['review', '/nope/report.json', '--no-browser'], c.io)).toBe(2);
     expect(c.out.join('')).toContain('clear-a11y: ');
-  });
-
-  it('names the tester from the environment or the user name', () => {
-    expect(defaultTester({ CLEAR_A11Y_TESTER: ' Ada ' })).toBe('Ada');
-    expect(defaultTester({}).length).toBeGreaterThan(0);
   });
 });

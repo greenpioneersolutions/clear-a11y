@@ -1,3 +1,4 @@
+import { userInfo } from 'node:os';
 import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -83,4 +84,15 @@ export async function writeSessionOutputs(
   await writeAtomic(out.auditJson, JSON.stringify(audit, null, 2) + '\n');
   await writeAtomic(out.auditHtml, renderAuditHtml(audit));
   return out;
+}
+
+/** Default tester name: $CLEAR_A11Y_TESTER, else the operating system user name. */
+export function defaultTester(env: Record<string, string | undefined> = process.env): string {
+  const fromEnv = env['CLEAR_A11Y_TESTER']?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return userInfo().username || 'Tester';
+  } catch {
+    return 'Tester';
+  }
 }
