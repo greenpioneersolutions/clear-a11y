@@ -90,6 +90,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Check every fix against the last report: resolved, resolved differently, still open, changed, removed or not verifiable. No AI, no database.',
   },
   {
+    source: 'docs/review.md',
+    slug: 'guides/review',
+    title: 'Guided review',
+    description:
+      'Confirm or reject findings on the live page with one keystroke, log missed issues and export an audit report.',
+  },
+  {
     source: 'docs/personas.md',
     slug: 'guides/personas',
     description: 'Keyboard-only and screen-reader persona agents that try to complete your tasks.',
@@ -170,6 +177,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     source: 'docs/adr/0018-engine-observations.md',
     slug: 'architecture/adr/0018-engine-observations',
     description: 'ADR 0018: engines share observations (announcements) through the runner.',
+  },
+  {
+    source: 'docs/adr/0019-human-verdict-layer.md',
+    slug: 'architecture/adr/0019-human-verdict-layer',
+    description: 'ADR 0019: human verdicts are kept apart from findings and never change a tier.',
   },
   {
     source: 'CONTRIBUTING.md',

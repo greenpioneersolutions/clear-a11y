@@ -106,6 +106,14 @@ clear-a11y retest .clear-a11y/report.json --format json,html
 
 Retest reads the previous report, re-opens the same pages, finds each element again and checks that it was fixed the way the report said (for a clickable `div`: reachable with Tab, a button role, Enter and Space work). Every earlier finding becomes resolved, resolved differently, still open, changed, element removed or not verifiable, in a "Since your last report" section at the top of the new report. No AI and no database. See [docs/retest.md](docs/retest.md).
 
+### 6. Review findings on the live page (manual audits)
+
+```sh
+clear-a11y review reports/report.json --tester "Sam Rivera"
+```
+
+A browser window opens on each scanned page with the finding highlighted. Agree (Alt+Shift+A) or disagree (Alt+Shift+D) and move on, log issues the scan missed, and get an audit report (`audit.html` and `audit.json`) with confirmed, rejected and tester-logged issues, the success criteria covered and the review time. Verdicts never change a finding's tier. See [docs/review.md](docs/review.md).
+
 ### From your coding agent (MCP)
 
 ```sh

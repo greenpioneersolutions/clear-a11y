@@ -1,0 +1,127 @@
+# Guided review
+
+Guided review turns a scan into a fast manual audit. You open the scanned pages in a real browser window, and each finding is highlighted on the live page with a small panel next to it. You agree or disagree with one keystroke, add a note if you want, and move on. You can also log barriers the scan missed. At the end you get an audit report (HTML and JSON) to hand to a product team.
+
+You judge findings that are already filled in, with the element, the success criterion and the question in front of you, instead of hunting for issues from scratch.
+
+## Start a review
+
+From a scan you already ran:
+
+```sh
+clear-a11y scan https://localhost:3000/ https://localhost:3000/checkout --format json,html
+clear-a11y review .clear-a11y/report.json --tester "Sam Rivera"
+```
+
+Or scan and review in one step:
+
+```sh
+clear-a11y review https://localhost:3000/ https://localhost:3000/checkout --tester "Sam Rivera"
+```
+
+A Chromium window opens on the first page. Work through the items, then close the window or choose **Finish**. Everything is saved after every action, so you can stop at any moment and pick up later:
+
+```sh
+clear-a11y review .clear-a11y/review/20261204-101500-1a2b3c4d
+```
+
+The tester name defaults to `$CLEAR_A11Y_TESTER`, then your user name. It appears on the audit report.
+
+## What you see
+
+For each finding the overlay:
+
+- outlines the element on the page (scrolled into view),
+- shows the finding's message, WCAG success criterion, tier and, for `needs-review` items, the yes/no question,
+- for keyboard findings, draws the focus path on the page as numbered stops, with backward jumps dashed in red,
+- offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**.
+
+The panel sits in the corner farthest from the element. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something you need to see.
+
+When a finding was seen in a hidden state (an open menu, a dialog, a form after submitting), the page is put back in that state first, using the same state explorer the scan used. If the state can't be reopened, the panel says so and you can open it yourself.
+
+## Keyboard shortcuts
+
+| Action                                | Anywhere on the page | With focus in the panel |
+| ------------------------------------- | -------------------- | ----------------------- |
+| Agree (a real barrier)                | Alt+Shift+A          | A                       |
+| Disagree (not a barrier)              | Alt+Shift+D          | D                       |
+| Skip                                  | Alt+Shift+S          | S                       |
+| Previous item                         | Alt+Shift+B          |                         |
+| Write a note                          | Alt+Shift+N          |                         |
+| New issue on the focused page element | Alt+Shift+M          |                         |
+| Move the panel to the next corner     | Alt+Shift+O          |                         |
+| Hide or show the panel                | Alt+Shift+H          |                         |
+
+Single-letter keys only work while focus is in the panel and not in a text field, so they never clash with the page (WCAG 2.1.4). With focus on the page, Alt+Shift shortcuts leave focus where it is, so you can keep testing with the keyboard; the panel announces the next item in a live region.
+
+## Order of the queue
+
+1. Pages with `needs-review` findings first, then pages whose least certain finding is `likely`, then pages with only violations.
+2. Within a page: the default state first, then each hidden state. Each page and state is loaded once.
+3. Within a page state: `needs-review`, then `likely`, then `violation` (a quick confirm).
+
+## Log an issue the scan missed
+
+Press **New issue**, or focus the element on the page and press Alt+Shift+M. Choose the element (**Choose element on page** and click it, or **Use last focused element**), pick the WCAG success criterion, describe what is wrong and **Save issue**. It becomes a finding from engine `human`, rule `human/manual`, with the selector of the element you chose.
+
+## Verdicts never change findings
+
+Your verdict is stored next to the finding, not in it:
+
+- `confirmed`: you agree it is a real barrier.
+- `rejected`: you disagree. The finding stays in the session and in the audit report, listed as rejected. Rejections are false-positive feedback for the checks.
+- `skipped`: you looked but did not decide.
+
+A verdict never changes a finding's tier and never removes a finding. See [ADR 0019](adr/0019-human-verdict-layer.md).
+
+## Answers from the HTML report
+
+The HTML report has a yes/no queue for `needs-review` findings and a **Download answers (JSON)** button. Merge that file into a review session:
+
+```sh
+clear-a11y review .clear-a11y/report.json --import-answers clear-a11y-review-answers.json
+```
+
+Every needs-review question is phrased so that **Yes means the element meets the criterion**. So "No" becomes `confirmed` and "Yes" becomes `rejected`. Imported answers have no review time. A verdict you gave on the live page always wins over an imported answer. Use `--no-browser` to import and write the audit report without opening a window.
+
+## Logged-in sites
+
+The review browser uses the same storage state as scans: `auth.storageState` in the config file, or `--storage-state <file>`. Never commit that file.
+
+## Safety
+
+The page under review runs with the states engine's route guard on: every non-GET request (form posts, API writes) is blocked, and so is navigation away from the page. You can click around and open menus, but you cannot submit data or leave the page by accident.
+
+The page is untrusted. The overlay only acts on real key presses and clicks, and its messages to the CLI carry a per-session token, so a page script can't record verdicts for you.
+
+## Output
+
+Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
+
+| File               | What it is                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts, time per item, new issues. |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                      |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                     |
+
+The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item.
+
+## Calibration format
+
+`calibration.json` uses the desktop app's export format (`format: "clear-a11y-calibration"`, version 1). Each answer has `answer` (`yes`, `no` or `skip`, following the question convention above: `no` means a barrier) and, from guided review, `verdict` (`confirmed`, `rejected` or `skipped`).
+
+## Options
+
+| Option                    | What it does                                                            |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `--tester <name>`         | Name on the audit report. Ignored when resuming someone else's session. |
+| `-o, --out <dir>`         | Folder for scans of URLs and review sessions (default `.clear-a11y`).   |
+| `-c, --config <file>`     | Config file, for scanning URLs and loading pages.                       |
+| `--storage-state <file>`  | Playwright storage state for logged-in sites.                           |
+| `--page <list>`           | Only review findings on these page URLs.                                |
+| `--import-answers <file>` | Merge the answers downloaded from the HTML report.                      |
+| `--no-browser`            | Do not open a browser: only import answers and write the audit report.  |
+
+`clear-a11y review --help` lists every option; the docs site has the generated CLI reference.

@@ -1644,3 +1644,32 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** The judge leaves cases to the judges that already cover them: labels that partly overlap or replace a symbol go to `ai/label-in-name`, errors tied to `aria-invalid` fields to `ai/error-clarity`. Landmark, region, dialog, group and progress bar names are not compared with their content.
 - **Decision:** Set members can carry their own `wcag` and `maxTier`, so one set judge can report under different criteria per element.
 - **Why:** One review per item, under the criterion that fits, without asking a model the same question twice.
+
+<!-- From guided review (packages/review) -->
+
+## 2026-12-04: Guided review queue order
+
+- **Decision:** Pages with `needs-review` findings come first, then pages whose least certain finding is `likely`, then pages with only violations. Within a page: viewport, the default state, then each hidden state; within a page state: `needs-review`, `likely`, `violation`.
+- **Why:** The brief asks for needs-review first and for each page to load once. A strict global tier order would reload pages up to three times. Ranking pages by their least certain finding keeps the judgment calls first and loads every page and state once.
+- **Alternatives:** Strict tier order across all pages (more reloads, and the tester loses context between visits to the same page).
+
+## 2026-12-04: Review sessions are JSON files, one folder per session
+
+- **Decision:** `<out>/review/<session id>/session.json`, written atomically after every action, next to `calibration.json`, `audit.json` and `audit.html`.
+- **Why:** The CLI has no database, and testers move sessions between machines or attach them to tickets. JSON is easy to inspect and diff. The desktop app keeps its SQLite calibration store.
+- **Alternatives:** SQLite in the CLI (one more moving part, harder to hand over).
+
+## 2026-12-04: Review shortcuts are Alt+Shift chords, single letters only inside the panel
+
+- **Decision:** Alt+Shift+A/D/S (agree, disagree, skip) work anywhere; plain A/D/S only while focus is in the overlay panel and not in a text field.
+- **Why:** WCAG 2.1.4 allows single-character shortcuts only when the component has focus, and the tester is often testing the page itself with the keyboard. Matches the desktop app's Alt+Shift answer keys and uses `KeyboardEvent.code` so keyboard layouts agree.
+- **Alternatives:** Single letters everywhere (clash with typing in the page under test).
+
+## 2026-12-04: The review highlight sits 10px outside the element
+
+- **Decision:** The overlay outlines the element 10px outside its border box, and focus-path numbers are CSS generated content, not text.
+- **Why:** The overlay dogfood scan showed that a 5px offset covered a typical `outline-offset: 2px` focus ring, which hid the very indicator a tester judges for 2.4.7, and that single-digit SVG text trips axe's contrast check.
+
+## 2026-12-04: ADR numbering for guided review
+
+- **Decision:** The human verdict ADR is 0019. ADR 0001 to 0018 are taken on `main` (0007 by watch mode, 0017 by AI set judges, 0018 by engine observations).

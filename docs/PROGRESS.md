@@ -183,6 +183,14 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 
 - [x] Opt-in run analytics (ADR 0004): `analytics.endpoint` config (off by default, `DO_NOT_TRACK=1` respected), run event builder and sender in runner, `clear-a11y scan` sends one event per run, server `POST /runs` and `GET /runs/summary` on SQLite. No detection change, no benchmark delta.
 
+## After v0.1: Guided review
+
+- [x] `@clear-a11y/review` package: review session model (JSON, resumable), queue order, verdict layer (ADR 0019), calibration export, HTML report answer import, manual findings (engine `human`), audit report (HTML + JSON)
+- [x] Live headed review: overlay via `addInitScript` + `exposeBinding` in a shadow root, state replay from the states engine, route guard on, focus path drawn on the page; overlay dogfood scan with zero findings
+- [x] CLI `clear-a11y review <report.json | session | urls>`
+- [ ] Desktop "Review live" button (next PR)
+- [ ] Measure time per item with real testers (the scripted demo only proves the flow)
+
 ## Notes
 
 - S01 baseline by layer: static 100% (4/4), visual 50% (2/4), ai 0/2, at 0/4, keyboard 0/6, states 0/1, widgets 0/1. Report: bench-results/s01-axe-baseline.md.

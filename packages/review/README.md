@@ -37,7 +37,7 @@ await writeSessionOutputs(dir, out.session, tool); // session.json, calibration.
 - **Session model** (`createSession`, `applyVerdict`, `addManualFinding`): tester, source report, scope, per-item verdict and time, saved as JSON after every action and resumable.
 - **Queue** (`buildQueue`, `orderFindings`): needs-review first, then likely, then violation, grouped by page and state so each page loads once.
 - **Live review** (`runLiveReview`): a headed Playwright browser with the scan's storage state, state replay from the states engine, the states engine's route guard (no form posts, no navigation away), and an accessible overlay in a shadow root.
-- **Verdicts** are `confirmed`, `rejected` or `skipped`. They never change a finding's tier and never remove a finding (ADR 0007).
+- **Verdicts** are `confirmed`, `rejected` or `skipped`. They never change a finding's tier and never remove a finding (ADR 0019).
 - **Calibration** (`sessionCalibration`): every verdict in the desktop app's calibration format.
 - **Import** (`importReportAnswers`): answers downloaded from the HTML report's needs-review queue.
 - **Audit report** (`buildAuditReport`, `renderAuditHtml`): confirmed, rejected and manual findings, success criteria covered, tester, dates and review time.
@@ -45,4 +45,4 @@ await writeSessionOutputs(dir, out.session, tool); // session.json, calibration.
 ## Docs
 
 - [Guided review](https://greenpioneersolutions.github.io/clear-a11y/guides/review/)
-- [ADR 0007: Human verdicts are a separate layer](https://greenpioneersolutions.github.io/clear-a11y/architecture/adr/0007-human-verdict-layer/)
+- [ADR 0019: Human verdicts are a separate layer](https://greenpioneersolutions.github.io/clear-a11y/architecture/adr/0019-human-verdict-layer/)
