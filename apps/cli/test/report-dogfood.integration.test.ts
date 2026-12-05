@@ -143,7 +143,19 @@ describe('HTML report dogfood (integration)', () => {
       expect(await page.locator('fieldset.question:visible').count()).toBeGreaterThan(0);
       expect(await page.locator('#filters').isVisible()).toBe(false);
       expect(await page.locator('#download-answers').isVisible()).toBe(false);
-      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      const { width, overflowing } = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        // Name what sticks out, so a failure on another platform's fonts says what to fix.
+        overflowing: Array.from(document.querySelectorAll('body *'))
+          .map((el) => ({ el, right: el.getBoundingClientRect().right }))
+          .filter(({ right }) => right > 320.5)
+          .map(
+            ({ el, right }) =>
+              `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).trim().split(/\s+/).join('.')}` : ''} right=${right.toFixed(1)} "${(el.textContent ?? '').trim().slice(0, 40)}"`,
+          )
+          .slice(0, 10),
+      }));
+      if (width > 320) expect(overflowing).toEqual([]);
       expect(width).toBeLessThanOrEqual(320);
     } finally {
       await context.close();
