@@ -122,10 +122,32 @@ li.issue dd{margin:0;overflow-wrap:anywhere}
 @media print{h2{break-before:auto}li.issue{break-inside:avoid}a{color:inherit}}
 `;
 
+/**
+ * The report's title: the page for a one-page review, else the site and the number of pages
+ * (or just the number when the pages are on several sites).
+ */
+export function auditTitle(report: Pick<AuditReport, 'source' | 'scope'>): string {
+  const pages = report.scope.pages.length ? report.scope.pages : report.source.targets;
+  if (pages.length <= 1) return `Accessibility audit: ${pages[0] ?? 'review'}`;
+  const hosts = new Set(
+    pages.map((p) => {
+      try {
+        return new URL(p).host;
+      } catch {
+        return p;
+      }
+    }),
+  );
+  const [host] = [...hosts];
+  return hosts.size === 1 && host
+    ? `Accessibility audit: ${host} (${pages.length} pages)`
+    : `Accessibility audit: ${pages.length} pages`;
+}
+
 /** Self-contained, accessible HTML audit report (no scripts, no external requests). */
 export function renderAuditHtml(report: AuditReport): string {
   const s = report.summary;
-  const title = `Accessibility audit: ${report.source.targets[0] ?? report.scope.pages[0] ?? 'review'}`;
+  const title = auditTitle(report);
   const meta: [string, string][] = [
     ['Tester', escapeHtml(report.session.tester)],
     ['Review started', date(report.session.createdAt)],

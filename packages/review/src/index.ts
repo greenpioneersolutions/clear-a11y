@@ -5,7 +5,7 @@ export * from './lib/calibration.js';
 export * from './lib/import.js';
 export * from './lib/manual.js';
 export * from './lib/audit.js';
-export { renderAuditHtml } from './lib/audit-html.js';
+export { auditTitle, renderAuditHtml } from './lib/audit-html.js';
 export * from './lib/store.js';
 export * from './lib/states.js';
 export {

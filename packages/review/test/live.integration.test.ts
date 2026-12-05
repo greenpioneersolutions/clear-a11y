@@ -111,7 +111,9 @@ describe('live review (integration)', () => {
           await page.locator('#site-header a').first().focus();
           await kb.press('Alt+Shift+KeyM');
           await page.locator('clear-a11y-review #cr-sc').selectOption('2.4.4');
-          await page.locator('clear-a11y-review #cr-mnote').fill('Link text "More" is unclear.');
+          await page
+            .locator('clear-a11y-review #cr-mnote')
+            .fill('The site name link does not say it goes to the home page.');
           if (SHOTS) await page.screenshot({ path: join(SHOTS, '01b-new-issue-form.png') });
           await page
             .locator('clear-a11y-review')
@@ -203,7 +205,7 @@ describe('live review (integration)', () => {
       engine: 'human',
       ruleId: 'human/manual',
       wcag: ['2.4.4'],
-      message: 'Link text "More" is unclear.',
+      message: 'The site name link does not say it goes to the home page.',
       page: { url: fixtures.url('keyboard/skip-link-missing.html') },
     });
     expect(s.manual[0]?.target.selector).toMatch(/a/);
