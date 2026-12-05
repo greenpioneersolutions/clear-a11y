@@ -39,8 +39,11 @@ describe('external benchmark (integration)', () => {
     }
     expect(pages.every((p) => filters.some((f) => p.startsWith(f)))).toBe(true);
     // The GDS page embeds a video from introducinghtml5.com: the guard refused it, nothing left.
-    expect(blocked.some((b) => b.target.includes('introducinghtml5.com'))).toBe(true);
-    expect(blocked.every((b) => !b.target.includes('127.0.0.1'))).toBe(true);
+    // A blocked target is a full URL for plain HTTP, `host:port` otherwise.
+    const hostOf = (target: string) =>
+      /^[a-z]+:\/\//i.test(target) ? new URL(target).hostname : target.replace(/:\d+$/, '');
+    expect(blocked.some((b) => hostOf(b.target) === 'introducinghtml5.com')).toBe(true);
+    expect(blocked.every((b) => hostOf(b.target) !== '127.0.0.1')).toBe(true);
   }, 240_000);
 });
 

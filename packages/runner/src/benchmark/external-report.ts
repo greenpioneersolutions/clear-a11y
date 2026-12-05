@@ -11,7 +11,7 @@ const noise = (r: BenchmarkResult) =>
   r.correctPatternPages === 0
     ? 'n/a (no passing pages)'
     : `${r.correctPatternPagesWithNoise ?? 0} of ${r.correctPatternPages} pages (${r.correctPatternNoise.length} findings)`;
-const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+const cell = (s: string) => s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 const scTitle = (sc: string) => getSuccessCriterion(sc)?.title ?? '';
 const sourceOf = (page: string) => page.slice(0, page.indexOf('/'));
 
