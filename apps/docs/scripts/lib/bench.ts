@@ -28,7 +28,24 @@ export interface RepoBenchmark {
   byLayer?: Record<string, Ratio>;
 }
 
-export type BenchmarkFile = BenchmarkResult & { repo?: RepoBenchmark };
+/** The PDF-layer block bench:run appends to latest.json (`skipped` without veraPDF). */
+export interface PdfBenchmark {
+  skipped?: string;
+  documents: number;
+  expectedIssues: number;
+  matchedIssues: number;
+  recall: number;
+  violation: {
+    total: number;
+    truePositive: number;
+    falsePositive: number;
+    precision: number | null;
+  };
+  findings: { total: number };
+  correctPatternNoise: unknown[];
+}
+
+export type BenchmarkFile = BenchmarkResult & { repo?: RepoBenchmark; pdf?: PdfBenchmark };
 
 export interface HistoryEntry {
   /** File name without extension, e.g. "wave3" or "s01-axe-baseline". */
@@ -186,6 +203,31 @@ export function renderBenchmark(
         ],
       ),
     );
+  }
+
+  if (latest.pdf) {
+    const p = latest.pdf;
+    out.push('### PDF layer (veraPDF)');
+    if (p.skipped)
+      out.push(
+        `Not measured in this run: ${prose(p.skipped)}. The PDF layer needs veraPDF; see [PDF checks](/guides/pdf/).`,
+      );
+    else {
+      out.push(
+        `Scored separately on ${p.documents} fixture PDFs, found through links on fixture pages and validated with veraPDF's PDF/UA-1 profile, matched by PDF page (or the whole document) plus success criterion.`,
+      );
+      out.push(
+        table(
+          ['Metric', 'Value'],
+          [
+            ['Recall (any tier)', ratio(p.matchedIssues, p.expectedIssues, p.recall)],
+            ['Precision of `violation`', precision(p.violation)],
+            ['Findings', String(p.findings.total)],
+            ['Noise in correct-pattern PDFs', String(p.correctPatternNoise.length)],
+          ],
+        ),
+      );
+    }
   }
 
   if (history.length > 0) {
