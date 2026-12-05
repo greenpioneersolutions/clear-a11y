@@ -156,7 +156,7 @@ And check that:
 User documentation is the docs site in `apps/docs` (Astro Starlight, deployed to GitHub Pages). Preview it with `pnpm nx run docs:dev`.
 
 - **Hand-written site pages** (home, getting started, CLI guide, concepts, contributor guides) are in `apps/docs/content/`.
-- **Guides that live next to their code** (`docs/*.md`, `apps/*/README.md`, `apps/mcp/SKILL.md`, this file, the ADRs) are imported into the site on every build. Edit them where they are; relative links between them become links between pages.
+- **Guides that live next to their code** (`docs/*.md`, `apps/*/README.md`, `packages/mcp-tools/SKILL.md`, this file, the ADRs) are imported into the site on every build. Edit them where they are; relative links between them become links between pages.
 - **Reference pages are generated**: the rules reference from the rule metadata in the code plus `docs/rules/<engine>/<rule>.md`, the CLI reference from the CLI's own definition, the configuration reference from the config schemas, and the benchmark tables from `bench-results/`. The build fails when a rule has no doc page, a doc page has no rule, a page's tier or WCAG criteria differ from the code, or a relative link is broken.
 
 See [apps/docs/README.md](apps/docs/README.md) for details.

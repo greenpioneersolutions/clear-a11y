@@ -137,6 +137,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0010: scheduled scans on the server, with sitemap discovery, run diffs and webhooks.',
   },
   {
+    source: 'docs/adr/0011-remote-mcp.md',
+    slug: 'architecture/adr/0011-remote-mcp',
+    description:
+      'ADR 0011: the server serves the MCP tools at /mcp over Streamable HTTP, with a remote-safe tool set.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

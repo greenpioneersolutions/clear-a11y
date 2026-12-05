@@ -1,6 +1,6 @@
 # Using Clear A11Y from your coding agent (MCP)
 
-`@clear-a11y/mcp` is a Model Context Protocol server. Add it to Claude Code, Cursor, VS Code, Claude Desktop or any MCP client, and your agent can scan pages and repos, walk the keyboard focus order, read findings, write reports, and get fix guidance and explanations tied to its own findings. The package also ships [`SKILL.md`](../apps/mcp/SKILL.md), which teaches the agent how to work with the results.
+`@clear-a11y/mcp` is a Model Context Protocol server. Add it to Claude Code, Cursor, VS Code, Claude Desktop or any MCP client, and your agent can scan pages and repos, walk the keyboard focus order, read findings, write reports, and get fix guidance and explanations tied to its own findings. The package also ships [`SKILL.md`](../packages/mcp-tools/SKILL.md), which teaches the agent how to work with the results. The scan tools can also be served by your team's self-hosted Clear A11Y server ([remote setup](#remote-a-shared-server)).
 
 ## Why an MCP server
 
@@ -18,6 +18,34 @@ Until `@clear-a11y/mcp` is on npm, build it from a clone (`pnpm nx run mcp:build
 Other clients: a stdio server with command `npx` and args `["-y", "@clear-a11y/mcp"]`. Full configuration, including environment variables, is in the [package README](../apps/mcp/README.md).
 
 To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/SKILL.md` in your project. Other agents can read it from the `clear-a11y://skill` resource.
+
+### Remote: a shared server
+
+The [self-hosted server](self-hosting.md) can serve the tools over Streamable HTTP at `/mcp`, so an agent can scan your staging site from the server's browser without installing anything locally. Turn it on in the server's environment:
+
+```sh
+CLEAR_A11Y_MCP=on
+CLEAR_A11Y_TOKEN=change-me-to-a-long-random-string   # /mcp always needs the token
+ALLOWED_TARGETS=https://staging.example.com          # required unless the server only listens on loopback
+```
+
+Then register it in Claude Code with the token as a header:
+
+```sh
+claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
+  --header "Authorization: Bearer $CLEAR_A11Y_TOKEN"
+```
+
+Other clients: a Streamable HTTP server at `https://<your-server>/mcp` with the header `Authorization: Bearer <token>`.
+
+What is different from the local server:
+
+- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files) and no `--boot`. The knowledge tools (`fix_guidance`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
+- **Only allowed targets.** Every URL passes the server's SSRF guard: the origins in `ALLOWED_TARGETS`, otherwise public addresses only. Crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
+- **No server paths.** Results never show file paths on the server. `get_report` returns markdown, JSON or SARIF inline (large reports as a preview); HTML reports and screenshot crops are not available remotely.
+- **Progress.** Long scans send MCP progress notifications while they run.
+- **Shared and limited.** Everyone with the token shares one scan list (20 recent scans) and one browser; `CLEAR_A11Y_MCP_MAX_CONCURRENT` (default 1) scans run at once, and further calls are refused until one finishes.
+- **Browsers.** Requests from a web page must come from an origin listed in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`; agents and CLIs send no `Origin` header.
 
 ## The loop
 
@@ -109,7 +137,7 @@ Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scan
 
 ## Limits today
 
-- Transport is stdio only (no HTTP/SSE yet).
 - `explain_rule` and `fix_guidance` for axe-core rules (`static/*`) give the WCAG mapping, the finding's own fix text and a link to Deque University, not curated code examples.
 - No authenticated scans through the MCP server yet (use the CLI with `auth.storageState`).
+- The remote endpoint is stateless and single-tenant: one token, one shared scan list. There are no user accounts.
 - Repo runtime scans (Storybook, dev server) depend on the installed `@clear-a11y/repo` version; when they are not available, the result says that only source lint ran.

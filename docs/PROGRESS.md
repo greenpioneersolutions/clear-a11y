@@ -159,7 +159,7 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 - [x] A. Compare runs: `diffScans` in core (new, fixed, recurring, plus unverified for places not re-checked), `diffToText` in reporter, `clear-a11y diff` (ADR 0006). Also fixed the 1 px reflow overflow that failed Dogfood on `main`.
 - [x] B. `clear-a11y watch`: re-scans only the localhost routes a source change affects (route map, Next.js, fallback routes) with one open browser and prints new and fixed findings; refuses non-loopback URLs; `--boot` starts the dev script (ADR 0007).
 - [x] C. Scheduled discovery on the server: schedules in SQLite with UTC cron, a scheduler loop next to the worker, `crawl.sitemap` and `crawl.robots` in the crawler, run history with a diff per run, `GET /schedules/:id/latest-diff`, and webhooks for new violations behind `ALLOWED_WEBHOOKS` (ADR 0010).
-- [ ] D. Remote MCP at `/mcp` on the server (Streamable HTTP, bearer token, Origin check, safe tool subset).
+- [x] D. Remote MCP at `/mcp` on the server: tools moved to `@clear-a11y/mcp-tools` and shared with the stdio server; Streamable HTTP (stateless), bearer token always, Origin allowlist, `ALLOWED_TARGETS` mandatory off the loopback, `scan_url`/`keyboard_walk`/`get_findings`/`get_report` only, no server paths, progress notifications (ADR 0011).
 - [ ] E. SSRF hardening: per-request and redirect checks in the browser, so a crawled page or redirect can't reach a private address.
 
 ## After v0.1

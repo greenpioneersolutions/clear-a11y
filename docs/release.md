@@ -17,16 +17,17 @@ Changes to the Finding schema, provider policy or other public APIs need an ADR 
 
 **npm packages.** Every project tagged `publish:public` is released, and they all share **one version** (a fixed release group in `nx.json`) until 1.0:
 
-| Package                                                                               | What it is                                    |
-| ------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `clear-a11y`                                                                          | The CLI (`npx clear-a11y scan <url>`)         |
-| `@clear-a11y/mcp`                                                                     | The MCP server for coding agents (+ SKILL.md) |
-| `@clear-a11y/core`                                                                    | Finding schema, tiers, WCAG map, config       |
-| `@clear-a11y/browser`, `@clear-a11y/crawler`                                          | Playwright sessions, URL discovery            |
-| `@clear-a11y/engine-{static,keyboard,states,visual,at,widgets}`, `@clear-a11y/ai`     | The engines and the AI judges                 |
-| `@clear-a11y/runner`, `@clear-a11y/repo`, `@clear-a11y/reporter`, `@clear-a11y/queue` | Orchestration, repo scanning, reports, queues |
+| Package                                                                               | What it is                                                                                 |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `clear-a11y`                                                                          | The CLI (`npx clear-a11y scan <url>`)                                                      |
+| `@clear-a11y/mcp`                                                                     | The MCP server for coding agents (+ SKILL.md)                                              |
+| `@clear-a11y/mcp-tools`                                                               | The MCP tools and SKILL.md, shared by the stdio server and the self-hosted server's `/mcp` |
+| `@clear-a11y/core`                                                                    | Finding schema, tiers, WCAG map, config                                                    |
+| `@clear-a11y/browser`, `@clear-a11y/crawler`                                          | Playwright sessions, URL discovery                                                         |
+| `@clear-a11y/engine-{static,keyboard,states,visual,at,widgets}`, `@clear-a11y/ai`     | The engines and the AI judges                                                              |
+| `@clear-a11y/runner`, `@clear-a11y/repo`, `@clear-a11y/reporter`, `@clear-a11y/queue` | Orchestration, repo scanning, reports, queues                                              |
 
-Each package ships its built `dist/`, its README and the root `LICENSE` (plus `prompts/` for `@clear-a11y/ai` and `SKILL.md` for `@clear-a11y/mcp`), never sources, tests or fixtures. `pnpm publish` replaces `workspace:*` and `catalog:` ranges with real versions. Published packages need Node.js 22.13 or newer (`engines.node`); developing in this repo needs a newer floor because of the build tools (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+Each package ships its built `dist/`, its README and the root `LICENSE` (plus `prompts/` for `@clear-a11y/ai` and `SKILL.md` for `@clear-a11y/mcp-tools` and `@clear-a11y/mcp`), never sources, tests or fixtures. `pnpm publish` replaces `workspace:*` and `catalog:` ranges with real versions. Published packages need Node.js 22.13 or newer (`engines.node`); developing in this repo needs a newer floor because of the build tools (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 **The GitHub Action** is built from the same release and pushed to the `action-v<major>` branch with an `action-v<version>` tag (see below).
 
