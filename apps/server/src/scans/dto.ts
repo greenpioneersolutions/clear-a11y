@@ -30,6 +30,7 @@ export function createScanRequestSchema(policy: Policy) {
       timeoutMs?: number;
       viewports?: unknown[];
       ai?: Record<string, unknown>;
+      analytics?: { endpoint?: string };
     };
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
@@ -48,6 +49,11 @@ export function createScanRequestSchema(policy: Policy) {
         ['config', 'auth', 'storageState'],
         'is not accepted over the API (it names a file on the server)',
       );
+    }
+    if (config.analytics?.endpoint) {
+      // Run analytics are sent by the CLI only (ADR 0004); a scan request must not make the
+      // server POST to a URL it chose.
+      issue(['config', 'analytics', 'endpoint'], 'is not accepted over the API');
     }
     if (config.output?.dir !== undefined) {
       issue(['config', 'output', 'dir'], 'is decided by the server');
