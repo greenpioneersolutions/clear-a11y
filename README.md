@@ -114,6 +114,21 @@ clear-a11y review reports/report.json --tester "Sam Rivera"
 
 A browser window opens on each scanned page with the finding highlighted. Agree (Alt+Shift+A) or disagree (Alt+Shift+D) and move on, log issues the scan missed, and get an audit report (`audit.html` and `audit.json`) with confirmed, rejected and tester-logged issues, the success criteria covered and the review time. Verdicts never change a finding's tier. See [docs/review.md](docs/review.md).
 
+### In your Playwright tests
+
+```ts
+import { test, expect } from '@clear-a11y/playwright'; // instead of @playwright/test
+
+test('checkout', async ({ page, a11y }) => {
+  await page.goto('/cart');
+  await expect(page).toHaveNoA11yViolations();
+  await page.getByRole('button', { name: 'Edit address' }).click();
+  await a11y.scan({ state: 'address-dialog' });
+});
+```
+
+Your end-to-end tests already sign in and walk through flows; Clear A11Y rides along and scans every page and state they reach, with their login. Set `autoScan: 'navigation'` to scan without touching the tests. Tests fail on new violations (pick the tier, or keep a baseline so only new findings fail), and the `@clear-a11y/playwright/reporter` writes one merged JSON, SARIF and HTML report for the run. Engines that press keys or resize never touch the test's page: they are opt-in and run on a new tab in the same browser context. See [docs/playwright.md](docs/playwright.md) and the [sign-in example](fixtures/playwright-example/README.md).
+
 ### From your coding agent (MCP)
 
 ```sh

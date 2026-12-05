@@ -81,6 +81,13 @@ Four parts, one PR each, in this order (retest first: it needs no AI).
 - [x] **B. ARIA and message communication review** (`ai/aria-communication`). One request per page reviews the names, descriptions and messages a screen reader user hears (vague or generic names, descriptions that point elsewhere, status messages that don't say what happened), using what the announcement recorder heard: engines share observations on the page context, and the runner runs engines that read observations last (ADR 0018). Findings `likely` or `needs-review`. Fixtures `fixtures/site/ai/aria-communication*.html`. Benchmark: no AI 0.828 (125/151), noise 0; mock provider 0.907 (137/151), AI 15/20; `violation` precision 1.000 (77/77) both.
 - [x] **C. Recommendations toggle** (`ai.recommend`, `--recommend`). Off by default: judges are not asked for a suggestion and findings carry the verdict and a short reason. On: each failing element gets `evidence.data.recommendation`, marked AI-generated with provider and model in JSON, HTML, SARIF and text, and `fix` starts with "AI-generated suggestion". Never changes a tier (ADR 0020). Benchmark unchanged: no AI 0.828 (125/151), mock 0.907 (137/151), `violation` precision 1.000 (77/77).
 
+## After v0.1: where teams already test (2026-12)
+
+Two parts, one PR each, the first merged on a green `main` before the second starts.
+
+- [x] **Playwright fixture** (`@clear-a11y/playwright`, ADR 0021). `scanLivePage` in the runner scans a page someone else is driving: read-only engines (`static`, `voice`, `ai`) in place, interactive engines opt-in on a new tab of the same context. Fixture (`a11y.scan`, `findings`, `settled`), `autoScan` (`off`, `navigation`, `end`), `toHaveNoA11yViolations()`, `failOn` by tier, `baseline`, and `@clear-a11y/playwright/reporter` merging findings by id into JSON, SARIF and HTML. `engine-static` now runs under a strict CSP without `bypassCSP`. Example: `fixtures/playwright-example` (sign-in flow, new tag `type:example`). Benchmark unchanged, as expected (the fixture adds no detection): recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0 on 138 correct-pattern pages. The example project is not benchmarked.
+- [ ] **PDF checks with veraPDF.**
+
 ---
 
 This file is the run's memory. Resume from the first unticked task. Do not redo ticked work.

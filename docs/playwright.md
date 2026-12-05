@@ -1,0 +1,160 @@
+# Playwright tests
+
+Your end-to-end tests already sign in, fill forms and walk through checkouts. `@clear-a11y/playwright` lets Clear A11Y ride along: every page and state your tests reach gets scanned, with the login and data the test has at that moment. No new scripts, no separate login setup, no storage-state files.
+
+```ts
+import { test, expect } from '@clear-a11y/playwright';
+
+test('checkout', async ({ page, a11y }) => {
+  await page.goto('/cart');
+  await page.getByRole('button', { name: 'Check out' }).click();
+  await expect(page).toHaveNoA11yViolations();
+
+  await page.getByRole('button', { name: 'Edit address' }).click();
+  await a11y.scan({ state: 'address-dialog' });
+});
+```
+
+## Install
+
+```sh
+npm install --save-dev @clear-a11y/playwright
+```
+
+It works with the `@playwright/test` you already have (1.50 or newer). Clear A11Y doesn't launch a browser of its own: it scans the pages your tests open.
+
+## Set up
+
+1. Import `test` and `expect` from `@clear-a11y/playwright` instead of `@playwright/test`. Everything else about them is unchanged, so your existing tests keep working.
+2. Add the reporter to `playwright.config.ts` to get one merged report for the whole run:
+
+```ts
+import { defineConfig } from '@playwright/test';
+import type { A11yTestOptions } from '@clear-a11y/playwright';
+
+export default defineConfig<A11yTestOptions>({
+  reporter: [['list'], ['@clear-a11y/playwright/reporter', { outputDir: 'clear-a11y-report' }]],
+  use: {
+    a11yOptions: { autoScan: 'navigation' },
+  },
+});
+```
+
+Swapping the import changes nothing on its own: by default nothing is scanned until a test asks. Turn on `autoScan` to scan without touching the tests.
+
+## Scanning
+
+| How                                           | When it scans                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `await a11y.scan()`                           | Now, the page exactly as the test left it. Pass `{ state: 'menu-open' }` to name the state in reports. |
+| `await expect(page).toHaveNoA11yViolations()` | Now, and fails the assertion right away on findings at or above `failOn`.                              |
+| `autoScan: 'navigation'`                      | After each page load and each client-side route change, once per URL in a test.                        |
+| `autoScan: 'end'`                             | When the test finishes, the page as the test left it.                                                  |
+
+`a11y.scan()` returns `{ url, state, findings, failing, errors }`: every finding at every tier, the ones that fail the test, and any engine that could not finish. `a11y.findings()` lists everything found in the test so far, and `await a11y.settled()` waits for automatic scans that are still running.
+
+To scan a popup or a second tab, pass it: `await a11y.scan({ page: popup })`.
+
+## Which engines run where
+
+Scanning must never change what your test is doing. Engines that only read the page run on it in place. Engines that press keys, click or resize the window would move focus, open menus or submit forms under your test, so they are off by default.
+
+| Engine                                                      | Runs                                       | Default                   |
+| ----------------------------------------------------------- | ------------------------------------------ | ------------------------- |
+| `static` (axe-core)                                         | In place, on the test's page               | On                        |
+| `voice` (voice-control labels)                              | In place                                   | On                        |
+| `ai` (AI judges, only with a provider configured)           | In place                                   | Off unless configured     |
+| `keyboard`, `states`, `visual`, `at`, `widgets`, `personas` | On a new tab in the test's browser context | Off (`interactive: true`) |
+
+With `interactive: true`, after the in-place engines finish, Clear A11Y opens a new tab in the same browser context, loads the page's URL there and runs the interactive engines on that tab. The new tab shares the context's cookies and storage, so it is signed in like your test. Your test's own page is never touched.
+
+What to know about interactive engines:
+
+- They see the page as its URL loads, not the state your test built in memory (an open dialog, a half-filled form). The in-place engines cover that state.
+- The new tab shares cookies with your test. The state explorer opens menus and dialogs and submits empty forms to see error messages; point tests with interactive engines at a test environment, not production data.
+- They take seconds per page, not milliseconds. Many teams run them in one or two key tests, or on a nightly job:
+
+```ts
+test.describe('account pages, every engine', () => {
+  test.use({ a11yOptions: { interactive: true } });
+  // ...
+});
+```
+
+## Failing tests
+
+By default a test fails when a scan in it finds a new `violation`, the tier that is deterministic and safe for CI. The scan doesn't throw: the test keeps going, and it fails at the end with every finding listed. The matcher fails at the line that called it.
+
+```text
+Error: expect(page).toHaveNoA11yViolations()
+
+Clear A11Y found 1 accessibility violation:
+  - [violation] static/button-name (WCAG 4.1.2) #close-notice
+    Buttons must have discernible text: ...
+    on http://127.0.0.1:4173/static/button-no-name.html
+```
+
+Change the threshold with `failOn`:
+
+| `failOn`         | Fails on                            |
+| ---------------- | ----------------------------------- |
+| `'violation'`    | `violation` (default)               |
+| `'likely'`       | `violation` and `likely`            |
+| `'needs-review'` | every finding                       |
+| `'off'`          | nothing: findings are only reported |
+
+The matcher takes its own threshold too: `await expect(page).toHaveNoA11yViolations({ failOn: 'likely' })`.
+
+### Only new findings fail (baseline)
+
+On an existing site you may not be able to fix everything before turning this on. Keep a baseline so only new findings fail:
+
+1. Run your suite once with `failOn: 'off'` and the reporter.
+2. Save `clear-a11y-report/report.json` as, say, `a11y-baseline.json` and commit it.
+3. Set `a11yOptions: { baseline: 'a11y-baseline.json' }` (relative to the Playwright config).
+
+Findings already in the baseline are still in the report, but they don't fail tests. A finding is matched by its stable id: rule, element selector, URL, state and viewport. Use a fixed `baseURL` port so URLs match between runs. Refresh the baseline as you fix things, so fixed issues can't come back unnoticed.
+
+## Options
+
+Set them for the whole run in `use: { a11yOptions: { ... } }`, or per file or `describe` with `test.use({ a11yOptions: { ... } })`.
+
+| Option        | Default       | What it does                                                                                               |
+| ------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `autoScan`    | `'off'`       | `'navigation'` scans each page the test lands on; `'end'` scans the page as the test leaves it.            |
+| `failOn`      | `'violation'` | Lowest tier that fails the test, or `'off'`.                                                               |
+| `baseline`    | none          | A previous `report.json`; its findings never fail a test.                                                  |
+| `interactive` | `false`       | Also run the interactive engines on a new tab in the same context.                                         |
+| `engines`     | all enabled   | Limit to these engine keys, e.g. `['static']`.                                                             |
+| `screenshots` | `false`       | Capture screenshot crops as evidence. Off by default: taking one fast-forwards CSS animations on the page. |
+| `config`      | `{}`          | A Clear A11Y config, as in a config file: engine toggles and options, AI provider, `timeoutMs`.            |
+
+`a11y.scan()` and the matcher accept `state`, `interactive`, `engines` and `failOn` for one call.
+
+## The report
+
+The reporter collects the scans of every test (each test attaches its results; nothing is shared between workers), merges them and writes `report.json`, `report.sarif` and `report.html` when the run ends. A finding several tests hit is reported once (deduplicated by its stable id); a page several tests scanned is one page with every state they saw.
+
+```text
+Clear A11Y: 7 findings (6 violation, 1 likely, 0 needs-review, 1 already in the baseline) on 5 pages. Report: clear-a11y-report/report.html
+```
+
+| Reporter option | Default                     | What it does                                      |
+| --------------- | --------------------------- | ------------------------------------------------- |
+| `outputDir`     | `clear-a11y-report`         | Report folder, relative to the Playwright config. |
+| `formats`       | `['json', 'sarif', 'html']` | Which files to write.                             |
+| `summary`       | `true`                      | Print the one-line summary at the end.            |
+
+The report is the same canonical format `clear-a11y scan` writes, so `clear-a11y diff`, `clear-a11y retest`, the [GitHub Action](github-action.md)'s SARIF upload and the [report guide](reports.md) all work with it.
+
+## Content Security Policy
+
+Your test's browser context enforces the site's Content-Security-Policy. When the policy blocks inline scripts, Clear A11Y evaluates axe-core in the page directly instead of adding a script tag, so the in-place engines work on strict-CSP sites. Some interactive engines add helper scripts to their tab; if they report errors on a strict-CSP site, set `bypassCSP: true` in `use` for those tests.
+
+## Limits
+
+- Clear A11Y is tested with Chromium, and some engines use Chromium's DevTools protocol. Run your accessibility tests in a Chromium project.
+- Automatic scans run alongside your test: they don't block it, and a scan that a fast test navigates away from keeps what finished and drops the errors the navigation caused.
+- Cypress is not supported yet (planned; see the [roadmap](ROADMAP.md)).
+
+A complete example, a sign-in flow whose account page is only reachable after signing in, is in [fixtures/playwright-example](../fixtures/playwright-example/README.md).

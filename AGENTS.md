@@ -56,10 +56,12 @@ packages/                     Libraries. All real logic lives here.
   runner/                     Orchestration: crawler -> states -> engines -> findings. Apps call this.
   repo/                       Static lint, Storybook scanning, app boot, source mapping.
   reporter/                   JSON (canonical), SARIF, HTML report with focus-path overlay.
+  playwright/                 Playwright fixture, matcher and reporter: scans inside users' tests. Adapter only.
   knowledge/                  Rule explanations, WCAG lookup, widget contracts, fix guidance (index built from docs/rules).
   queue/                      Queue interface + SQLite impl + BullMQ impl.
   test-utils/                 Fixture server helpers, recorded AI responses, matchers. (private)
 fixtures/                     Seeded-barrier sites, sample repos, expected findings.  (private project)
+  playwright-example/         Example Playwright project using @clear-a11y/playwright. (private, type:example)
 tools/
   bench/                      Benchmark harness: precision/recall by SC and by layer.  (private)
   workspace-plugin/           Local Nx generators: engine, rule, fixture.                (private)
@@ -80,11 +82,12 @@ Every project has a `type:*` tag, a `scope:*` tag, and a `publish:*` tag in its 
 | Tag | Projects | May depend on |
 |---|---|---|
 | `type:app` | apps/* | feature, engine, data-access, util |
-| `type:feature` | runner, crawler, repo, reporter, knowledge, mcp-tools | feature, engine, data-access, util |
+| `type:feature` | runner, crawler, repo, reporter, knowledge, mcp-tools, playwright | feature, engine, data-access, util |
 | `type:engine` | engines/*, ai | data-access, util |
 | `type:data-access` | browser, queue | util |
 | `type:util` | core | util |
 | `type:test` | test-utils, fixtures | data-access, util (devDependency only) |
+| `type:example` | fixtures/playwright-example | feature, engine, data-access, util (as a user's project would) |
 | `type:tool` | tools/* | anything except app |
 
 Additional rules:
@@ -193,6 +196,7 @@ pnpm exec playwright install chromium               # browsers for integration t
 pnpm nx run-many -t lint typecheck test build      # everything
 pnpm nx affected -t lint typecheck test build      # what changed
 pnpm nx run-many -t test-integration               # browser tests against fixtures/
+pnpm nx run @clear-a11y/playwright-example:e2e     # the Playwright fixture example (sign-in flow)
 pnpm nx run fixtures:serve                          # local seeded-barrier site on :4173
 pnpm nx run cli:scan -- <url>                      # scan URLs (repo paths from S09)
 pnpm nx run bench:run                               # precision/recall report -> bench-results/
