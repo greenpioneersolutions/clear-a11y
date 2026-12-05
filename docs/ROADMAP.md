@@ -53,6 +53,15 @@ Testing the way people who use voice control, screen readers and keyboards actua
 - Use needs-review answers from the desktop app as calibration data for tier thresholds.
 - Recorded flows (login, checkout) in the crawler.
 
+### v0.2: Auditor workflow
+
+Review content the way a human auditor does, and make retests nearly free.
+
+- [x] **Retest against a previous report** (`clear-a11y retest`, `scan --previous`, MCP `retest`): six statuses, element relocation, fix checks for the recommended fix, a "Since your last report" section. No AI, no database. [ADR 0016](adr/0016-retest-status-model.md), [guide](retest.md).
+- [ ] Holistic image review: an AI judge that reads all of a page's images together (`ai/alt-text-set`).
+- [ ] ARIA and message communication review (`ai/aria-communication`).
+- [ ] Optional AI recommendations (`ai.recommend`, `--recommend`), always marked as AI-generated.
+
 ### v0.3: Depth
 
 - More APG widget contracts (treegrid, carousel, feed).

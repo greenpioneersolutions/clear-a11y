@@ -98,6 +98,14 @@ Repo findings point at the file and line. See [docs/repo-scanning.md](docs/repo-
 
 While you work, `clear-a11y watch . --url http://localhost:3000/` re-scans only the routes your edits affect on your local dev server and prints what is new and what is fixed. It only scans localhost.
 
+### 5. Retest after fixing
+
+```sh
+clear-a11y retest .clear-a11y/report.json --format json,html
+```
+
+Retest reads the previous report, re-opens the same pages, finds each element again and checks that it was fixed the way the report said (for a clickable `div`: reachable with Tab, a button role, Enter and Space work). Every earlier finding becomes resolved, resolved differently, still open, changed, element removed or not verifiable, in a "Since your last report" section at the top of the new report. No AI and no database. See [docs/retest.md](docs/retest.md).
+
 ### From your coding agent (MCP)
 
 ```sh
@@ -106,7 +114,7 @@ claude mcp add clear-a11y -- node /path/to/clear-a11y/apps/mcp/dist/main.js
 # once published: claude mcp add clear-a11y -- npx -y @clear-a11y/mcp
 ```
 
-Your agent can scan, walk the keyboard focus path, judge `needs-review` items, get code-level fix guidance for each finding, fix the code and re-scan. It can also explain any rule or WCAG criterion (`explain_rule`, `lookup_wcag`, `aria_pattern`), answering from Clear A11Y's own rule docs with links to the W3C text. Your own agent is the judge, so no API key is needed. In a terminal, `clear-a11y explain <rule or SC>` gives the same answers. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](packages/mcp-tools/SKILL.md). Teams can also serve the scan tools from the self-hosted server at `/mcp` ([remote setup](docs/mcp.md#remote-a-shared-server)).
+Your agent can scan, walk the keyboard focus path, judge `needs-review` items, get code-level fix guidance for each finding, fix the code and prove each fix with `retest`. It can also explain any rule or WCAG criterion (`explain_rule`, `lookup_wcag`, `aria_pattern`), answering from Clear A11Y's own rule docs with links to the W3C text. Your own agent is the judge, so no API key is needed. In a terminal, `clear-a11y explain <rule or SC>` gives the same answers. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](packages/mcp-tools/SKILL.md). Teams can also serve the scan tools from the self-hosted server at `/mcp` ([remote setup](docs/mcp.md#remote-a-shared-server)).
 
 ### In pull requests (GitHub Action)
 

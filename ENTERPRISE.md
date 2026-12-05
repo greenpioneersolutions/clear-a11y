@@ -168,6 +168,18 @@ Most enterprise applications start with findings. Don't let that debt block ever
 - Gate **only on `violation`**. `likely` and `needs-review` should never fail a build.
 - There's **no built-in baseline file yet**. Each finding's `id` is a stable hash of rule, target and state, so a small script that compares the `id`s in `report.json` against a stored baseline can fail only on new findings. Treat this as a stopgap, and ask for (or contribute) a built-in baseline.
 
+### Retests in the audit loop
+
+After an audit, keep its `report.json` (and the guided-review export, if testers logged issues by hand). When the team says the fixes are in, run:
+
+```sh
+clear-a11y retest audit-2026-q4/report.json --review audit-2026-q4/review-session.json --out retest-1 --format json,html
+```
+
+Each audit item gets a status: `resolved` (fixed the way the report said, proven by fix checks such as "Enter and Space activate it"), `resolved-differently` (fixed another way; still counts as fixed), `still-open`, `changed` (a different issue now on that element), `element-removed` or `not-verifiable`. The last two come with a yes/no question, so the specialist only looks at what the tool could not settle. The new report records which report it compared against, so `retest-1/report.json` becomes the input for the next round, and a chain of retests is the audit trail. No database is needed. See [docs/retest.md](docs/retest.md).
+
+Use it to close tickets ("resolved" items), to send back incomplete fixes with the failing check in the ticket, and to scope the specialist's retest to the questions.
+
 ### Scheduled scans
 
 Run a nightly job, or the self-hosted server, against staging and production with a crawl. Store each `report.json` and chart `summary.byTier` and `summary.bySc` over time. A spike usually means a shared component, a content change or a third-party script, none of which a PR gate would catch.
@@ -185,7 +197,7 @@ clear-a11y scan . --storybook-static storybook-static      # every story, mapped
 
 **2. Read the report.** Each finding gives the WCAG criterion, the element, who's affected, evidence and a suggested fix. Fix `violation`s first. They're certain, and they'll fail the PR anyway.
 
-**3. Use your coding agent.** Register the MCP server in Claude Code or any MCP client, and the agent can scan, walk the keyboard focus path, judge `needs-review` items, fix the code and re-scan in one loop. The developer's own agent is the judge, so **no API key and no extra AI spend** is needed. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](packages/mcp-tools/SKILL.md). To skip installing it on every laptop, turn on the server's remote `/mcp` endpoint ([docs/mcp.md](docs/mcp.md#remote-a-shared-server)).
+**3. Use your coding agent.** Register the MCP server in Claude Code or any MCP client, and the agent can scan, walk the keyboard focus path, judge `needs-review` items, fix the code and prove each fix with `retest` in one loop. The developer's own agent is the judge, so **no API key and no extra AI spend** is needed. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](packages/mcp-tools/SKILL.md). To skip installing it on every laptop, turn on the server's remote `/mcp` endpoint ([docs/mcp.md](docs/mcp.md#remote-a-shared-server)).
 
 **4. Learn while fixing.** Every rule has a docs page explaining what it catches and how to fix it, written for web developers new to accessibility. Link those pages from your engineering handbook.
 
@@ -254,6 +266,7 @@ Track a few numbers per application and across the portfolio:
 - **New `violation`s merged:** the goal is zero once the gate is on.
 - **Open findings by tier and WCAG criterion,** trending down.
 - **Time from detection to fix** for `violation` and `likely` findings.
+- **Retest outcomes per audit round:** the share of audit items `resolved` or `resolved-differently`, and how many came back `still-open` after a fix was claimed.
 - **`needs-review` questions answered,** and how often the answer was "yes, it's a problem".
 - **Recall against each manual audit:** the share of the auditor's issues Clear A11Y had already found. This is the number that shows the program is working.
 - **Scans before handoff and recurring rules:** use opt-in [run analytics](#analytics-proving-scans-ran-before-handoff) on your own server.

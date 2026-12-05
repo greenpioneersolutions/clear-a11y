@@ -176,7 +176,7 @@ describe('clear-a11y MCP server over stdio', () => {
       counts: Record<string, number>;
       items: { ruleId: string; selector: string; status: string; locatedBy: string }[];
     };
-    // The report records the file name only (ADR 0008); the tool output names the scan it retested.
+    // The report records the file name only (ADR 0016); the tool output names the scan it retested.
     expect(retest.previous.file).toBe('report.json');
     expect(retest.previousScanId).toBe(scanId);
     // Nothing changed on the page: the missing alt text is still open.

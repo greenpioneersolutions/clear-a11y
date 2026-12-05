@@ -83,6 +83,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'What each report format contains and how the HTML report helps you decide.',
   },
   {
+    source: 'docs/retest.md',
+    slug: 'guides/retest',
+    title: 'Retest',
+    description:
+      'Check every fix against the last report: resolved, resolved differently, still open, changed, removed or not verifiable. No AI, no database.',
+  },
+  {
     source: 'docs/personas.md',
     slug: 'guides/personas',
     description: 'Keyboard-only and screen-reader persona agents that try to complete your tasks.',
@@ -147,6 +154,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0012-browser-egress-guard',
     description:
       'ADR 0012: server scans run behind an egress proxy that checks every browser request, including redirects.',
+  },
+  {
+    source: 'docs/adr/0016-retest-status-model.md',
+    slug: 'architecture/adr/0016-retest-status-model',
+    description: 'ADR 0016: retest a previous report; six statuses, relocation and fix checks.',
   },
   {
     source: 'CONTRIBUTING.md',

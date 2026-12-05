@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { FindingSchema, type Finding } from './finding.js';
 
 /**
- * Retest (ADR 0008): a new scan checks every finding of a previous report and gives each one a
+ * Retest (ADR 0016): a new scan checks every finding of a previous report and gives each one a
  * status. Stateless: the previous report is the input, the new report says what was handled.
  *
  * - `resolved`: the rule no longer fires and the fix checks for the recommended fix pass.

@@ -51,7 +51,7 @@ export const ScanResultSchema = z.object({
    */
   resolved: z.array(ResolvedFindingSchema).optional(),
   /**
-   * Present when this scan retested a previous report (ADR 0008): one status per previous finding,
+   * Present when this scan retested a previous report (ADR 0016): one status per previous finding,
    * the new findings, and which report it was compared against. Optional: plain scans omit it.
    */
   retest: RetestSummarySchema.optional(),
