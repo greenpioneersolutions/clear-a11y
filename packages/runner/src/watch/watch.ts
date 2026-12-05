@@ -19,7 +19,7 @@ import {
   type RunningDevServer,
 } from '@clear-a11y/repo';
 import { createScanner, scanUrls, type Scanner, type ScannerOptions } from '../scan.js';
-import { createChangeBatcher, isWatchedPath, type Timers } from './changes.js';
+import { createChangeBatcher, isWatchedPath, trimTrailingSlashes, type Timers } from './changes.js';
 import { assertLoopbackUrl, WatchTargetError } from './loopback.js';
 import { WatchState } from './state.js';
 
@@ -181,7 +181,7 @@ export async function watchRepo(options: WatchOptions): Promise<WatchHandle> {
         : detection.sourceDirs.length
           ? detection.sourceDirs
           : ['.']
-    ).map((d) => d.replace(/\\/g, '/').replace(/\/+$/, '') || '.');
+    ).map((d) => trimTrailingSlashes(d.replace(/\\/g, '/')) || '.');
     const ignore = (options.ignore ?? []).map((d) =>
       isAbsolute(d) ? relative(root, d).split(sep).join('/') : d,
     );

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createFinding, resolveConfig, type Finding } from '@clear-a11y/core';
 import type { BrowserSession } from '@clear-a11y/browser';
 import type { PageScanResult, Scanner } from '../scan.js';
-import { createChangeBatcher, isWatchedPath, type Timers } from './changes.js';
+import { createChangeBatcher, isWatchedPath, trimTrailingSlashes, type Timers } from './changes.js';
 import { assertLoopbackUrl, isLoopbackHost, WatchTargetError } from './loopback.js';
 import { WatchState } from './state.js';
 import { watchRepo, type FileWatcher, type WatchEvent } from './watch.js';
@@ -78,6 +78,17 @@ describe('isLoopbackHost / assertLoopbackUrl', () => {
     expect(() => assertLoopbackUrl('file:///etc/passwd')).toThrow(/http/);
     expect(() => assertLoopbackUrl('http://u:p@localhost/')).toThrow(/credentials/);
     expect(() => assertLoopbackUrl('localhost:3000')).toThrow(WatchTargetError);
+  });
+});
+
+describe('trimTrailingSlashes', () => {
+  it('removes trailing slashes only, quickly even for long runs of slashes', () => {
+    expect(trimTrailingSlashes('src/app///')).toBe('src/app');
+    expect(trimTrailingSlashes('/')).toBe('');
+    expect(trimTrailingSlashes('src/app')).toBe('src/app');
+    const start = Date.now();
+    expect(trimTrailingSlashes(`${'/'.repeat(100_000)}x`)).toBe(`${'/'.repeat(100_000)}x`);
+    expect(Date.now() - start).toBeLessThan(500);
   });
 });
 

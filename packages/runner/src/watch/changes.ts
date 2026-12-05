@@ -3,6 +3,13 @@ import { IGNORED_DIRS } from '@clear-a11y/repo';
 /** Editor and OS noise that never changes what a page renders. */
 const NOISE = /(~|\.swp|\.swx|\.swo|\.tmp|\.temp|\.log|\.DS_Store|4913)$/i;
 
+/** Removes trailing slashes in linear time (a `/\/+$/` regex backtracks on long runs of `/`). */
+export function trimTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end--;
+  return path.slice(0, end);
+}
+
 /**
  * True when a change to this repo-relative POSIX path should trigger a re-scan: not inside
  * node_modules, build output, coverage, `.git` or any other dot-folder, not a dotfile (editor and
@@ -16,10 +23,7 @@ export function isWatchedPath(path: string, extraIgnored: readonly string[] = []
   // Dotfiles: editor and sed temp files (.#x, .x.swp, .!123!x), .env, tool configs.
   if ((parts.at(-1) ?? '').startsWith('.') || NOISE.test(file)) return false;
   return !extraIgnored.some((dir) => {
-    const d = dir
-      .replace(/\\/g, '/')
-      .replace(/^(\.\/)+/, '')
-      .replace(/\/+$/, '');
+    const d = trimTrailingSlashes(dir.replace(/\\/g, '/').replace(/^(\.\/)+/, ''));
     return d !== '' && d !== '.' && (file === d || file.startsWith(`${d}/`));
   });
 }
