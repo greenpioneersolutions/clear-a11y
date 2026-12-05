@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-05T19:49:43.449Z",
-  "pages": 264,
-  "correctPatternPages": 138,
+  "generatedAt": "2026-12-05T22:55:59.420Z",
+  "pages": 266,
+  "correctPatternPages": 140,
   "expectedIssues": 151,
   "matchedIssues": 125,
   "recall": 0.828,
@@ -705,5 +705,72 @@
     "falsePositives": [],
     "correctFileNoise": [],
     "errors": []
+  },
+  "pdf": {
+    "documents": 2,
+    "expectedIssues": 8,
+    "matchedIssues": 8,
+    "recall": 1,
+    "violation": {
+      "total": 1,
+      "truePositive": 1,
+      "falsePositive": 0,
+      "precision": 1
+    },
+    "findings": {
+      "total": 8,
+      "byTier": {
+        "violation": 1,
+        "likely": 7,
+        "needs-review": 0
+      }
+    },
+    "bySc": {
+      "1.1.1": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "1.3.1": {
+        "expected": 2,
+        "matched": 2,
+        "recall": 1
+      },
+      "2.4.2": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "2.4.3": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "2.4.4": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "3.1.1": {
+        "expected": 2,
+        "matched": 2,
+        "recall": 1
+      }
+    },
+    "byDocument": {
+      "pdf/accessible.pdf": {
+        "expected": 0,
+        "matched": 0,
+        "recall": 1
+      },
+      "pdf/barriers.pdf": {
+        "expected": 8,
+        "matched": 8,
+        "recall": 1
+      }
+    },
+    "missed": [],
+    "falsePositives": [],
+    "correctPatternNoise": []
   }
 }
