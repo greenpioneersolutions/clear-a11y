@@ -176,6 +176,13 @@ describe('buildIndex', () => {
     });
   });
 
+  it('labels the coverage "latest" when the benchmark ran without --label', () => {
+    const { label: _label, ...bench } = input().bench;
+    const { index, errors } = buildIndex(input({ bench }));
+    expect(errors).toEqual([]);
+    expect(index.coverage.label).toBe('latest');
+  });
+
   it('reports drift: missing docs, unknown SCs, missing fixtures, orphan docs and unknown contract rules', () => {
     const { errors } = buildIndex(
       input({
