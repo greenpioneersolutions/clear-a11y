@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { ReviewAnswer, ReviewItem } from '../../shared/api-types.js';
+import type { LiveReviewSummary, ReviewAnswer, ReviewItem } from '../../shared/api-types.js';
 import { errorMessage } from '../api.js';
 import { defaultScanId, type ViewProps } from '../app.js';
 import { ErrorText, NoScans, ScanPicker, ViewHeading } from '../components/common.js';
@@ -25,6 +25,10 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const questionRef = useRef<HTMLHeadingElement>(null);
+  const [liveRunning, setLiveRunning] = useState(false);
+  const [liveMessage, setLiveMessage] = useState<string>();
+  const [liveSummary, setLiveSummary] = useState<LiveReviewSummary>();
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     setItems([]);
@@ -40,7 +44,36 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
         setLoaded(true);
       })
       .catch((err) => setError(errorMessage(err)));
+  }, [api, scanId, reload]);
+
+  useEffect(() => {
+    setLiveMessage(undefined);
+    setLiveSummary(undefined);
+    return api.review.onLiveProgress((p) => {
+      if (p.scanId === scanId) setLiveMessage(p.message);
+    });
   }, [api, scanId]);
+
+  const reviewLive = async () => {
+    if (!scanId || liveRunning) return;
+    setLiveRunning(true);
+    setLiveSummary(undefined);
+    setError(undefined);
+    announce('Opening a browser window for live review.');
+    try {
+      const summary = await api.review.live(scanId);
+      setLiveSummary(summary);
+      announce(
+        `Live review ended: ${summary.confirmed} confirmed, ${summary.rejected} rejected, ${summary.pending} not reviewed.`,
+      );
+      // Live verdicts on needs-review findings are answers here too.
+      setReload((n) => n + 1);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLiveRunning(false);
+    }
+  };
 
   const current = items[index];
   // Reset the note when the question changes, before the browser paints it. A plain useEffect runs
@@ -122,6 +155,29 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
               onChange={(id) => navigate({ view: 'review', scanId: id })}
             />
           </div>
+          <section class="card live-review" aria-labelledby="live-review-heading">
+            <h2 id="live-review-heading">Review on the live page</h2>
+            <p>
+              Opens the scanned pages in a browser window and highlights every finding, not only the
+              questions. Agree with Alt+Shift+A, disagree with Alt+Shift+D, and log issues the scan
+              missed. Form posts and navigation away are blocked. The audit report is saved with the
+              session, and you can stop and pick up later.
+            </p>
+            <button
+              type="button"
+              class="button primary"
+              aria-disabled={liveRunning ? 'true' : undefined}
+              onClick={() => void reviewLive()}
+            >
+              {liveRunning ? 'Live review is open' : 'Review live'}
+            </button>
+            {liveMessage ? <p class="hint live-review-status">{liveMessage}</p> : null}
+            {liveSummary ? (
+              <p class="hint">
+                Audit report saved to <span class="mono break">{liveSummary.auditHtml}</span>
+              </p>
+            ) : null}
+          </section>
           <ErrorText message={error} />
           {loaded && !items.length ? <p>This scan has no questions for you.</p> : null}
           {current ? (

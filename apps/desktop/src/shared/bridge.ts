@@ -3,6 +3,7 @@ import type {
   BrowserInstallProgress,
   ClearA11yApi,
   IpcEnvelope,
+  LiveReviewProgress,
   ScanRecord,
   Unsubscribe,
 } from './api-types.js';
@@ -62,6 +63,8 @@ export function createBridge(invoke: Invoke, subscribe: Subscribe): ClearA11yApi
       queue: (scanId) => call('review:queue', { scanId }),
       answer: (input) => call('review:answer', input),
       export: () => call('review:export'),
+      live: (scanId) => call('review:live', { scanId }),
+      onLiveProgress: on<LiveReviewProgress>('review:progress'),
     },
     settings: {
       get: () => call('settings:get'),

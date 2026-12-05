@@ -753,6 +753,14 @@ progress {
   font-weight: 600;
 }
 
+.live-review {
+  margin-bottom: 1.5rem;
+}
+
+.live-review-status {
+  margin-top: 0.75rem;
+}
+
 .question-card h2 {
   font-size: 1.25rem;
 }

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { CalibrationAnswerSchema } from '@clear-a11y/review';
 import { z } from 'zod';
 import type { CalibrationAnswer, CalibrationExport } from '../shared/api-types.js';
 import { readJsonFile, writeJsonFile } from './json-file.js';
@@ -10,6 +11,10 @@ import { readJsonFile, writeJsonFile } from './json-file.js';
  * machine (SQLite table `calibration_answers` in the app database, or a JSON file when
  * node:sqlite is unavailable) and never sent anywhere. One row per finding id: answering the same
  * question again replaces the earlier answer. Answers never change a finding's tier.
+ *
+ * Rows come from two places: the Review questions view (`answer` only) and live review in a
+ * browser window (`answer` plus `verdict`). Both use the calibration format of
+ * `@clear-a11y/review` (ADR 0018).
  */
 export interface CalibrationStore {
   readonly kind: 'sqlite' | 'json';
@@ -28,24 +33,23 @@ export const CALIBRATION_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS calibration_an
   tier_at_time TEXT NOT NULL CHECK (tier_at_time IN ('violation', 'likely', 'needs-review')),
   confidence   REAL NOT NULL,
   answer       TEXT NOT NULL CHECK (answer IN ('yes', 'no', 'skip')),
+  verdict      TEXT CHECK (verdict IN ('confirmed', 'rejected', 'skipped')),
   note         TEXT,
   answered_at  TEXT NOT NULL,
   app_version  TEXT NOT NULL
 )`;
 
-export const CalibrationAnswerSchema = z.object({
-  findingId: z.string().min(1),
-  scanId: z.string(),
-  ruleId: z.string().min(1),
-  engine: z.string().min(1),
-  wcag: z.array(z.string()),
-  tierAtTime: z.enum(['violation', 'likely', 'needs-review']),
-  confidence: z.number().min(0).max(1),
-  answer: z.enum(['yes', 'no', 'skip']),
-  note: z.string().optional(),
-  answeredAt: z.string(),
-  appVersion: z.string(),
-});
+/** Databases made before live review have no `verdict` column: add it (older rows keep NULL). */
+export function migrateCalibrationTable(db: Pick<DatabaseSync, 'exec' | 'prepare'>): void {
+  const columns = db.prepare('PRAGMA table_info(calibration_answers)').all() as { name: string }[];
+  if (!columns.some((c) => c.name === 'verdict')) {
+    db.exec(
+      "ALTER TABLE calibration_answers ADD COLUMN verdict TEXT CHECK (verdict IN ('confirmed', 'rejected', 'skipped'))",
+    );
+  }
+}
+
+export { CalibrationAnswerSchema };
 
 interface Row {
   finding_id: string;
@@ -56,6 +60,7 @@ interface Row {
   tier_at_time: string;
   confidence: number;
   answer: string;
+  verdict: string | null;
   note: string | null;
   answered_at: string;
   app_version: string;
@@ -71,6 +76,7 @@ function fromRow(row: Row): CalibrationAnswer {
     tierAtTime: row.tier_at_time,
     confidence: Number(row.confidence),
     answer: row.answer,
+    ...(row.verdict !== null ? { verdict: row.verdict } : {}),
     ...(row.note !== null ? { note: row.note } : {}),
     answeredAt: row.answered_at,
     appVersion: row.app_version,
@@ -84,14 +90,15 @@ export async function createSqliteCalibrationStore(path: string): Promise<Calibr
   const db: DatabaseSync = new Database(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   db.exec(CALIBRATION_SCHEMA_SQL);
+  migrateCalibrationTable(db);
   const upsert = db.prepare(
     `INSERT INTO calibration_answers
-       (finding_id, scan_id, rule_id, engine, wcag, tier_at_time, confidence, answer, note, answered_at, app_version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (finding_id, scan_id, rule_id, engine, wcag, tier_at_time, confidence, answer, verdict, note, answered_at, app_version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(finding_id) DO UPDATE SET
        scan_id = excluded.scan_id, rule_id = excluded.rule_id, engine = excluded.engine,
        wcag = excluded.wcag, tier_at_time = excluded.tier_at_time, confidence = excluded.confidence,
-       answer = excluded.answer, note = excluded.note, answered_at = excluded.answered_at,
+       answer = excluded.answer, verdict = excluded.verdict, note = excluded.note, answered_at = excluded.answered_at,
        app_version = excluded.app_version`,
   );
   const one = db.prepare('SELECT * FROM calibration_answers WHERE finding_id = ?');
@@ -110,6 +117,7 @@ export async function createSqliteCalibrationStore(path: string): Promise<Calibr
         answer.tierAtTime,
         answer.confidence,
         answer.answer,
+        answer.verdict ?? null,
         answer.note ?? null,
         answer.answeredAt,
         answer.appVersion,

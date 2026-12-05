@@ -4,7 +4,9 @@ import type { BrowserStatus, CalibrationAnswer, IpcEnvelope, Target } from '../s
 import { INVOKE_CHANNELS, isInvokeChannel, type InvokeChannel } from '../shared/channels.js';
 import { describeIssues, IPC_SCHEMAS, type IpcPayload } from '../shared/ipc-schemas.js';
 import { looksLikeBrowsersFolder } from './browsers.js';
+import { answerToVerdict } from '@clear-a11y/review';
 import { toCalibrationExport } from './calibration.js';
+import { LiveReviewError } from './live-review.js';
 import { PROVIDERS, envStatus, testProvider } from './providers.js';
 import { findFinding, findingViews, focusPathViews, reportHtml, reviewItems } from './report.js';
 import type { DesktopServices } from './services.js';
@@ -90,6 +92,7 @@ export function createIpcHandlers(services: DesktopServices, dialogs: DialogDeps
         tierAtTime: finding.tier,
         confidence: finding.confidence,
         answer,
+        verdict: answerToVerdict(answer),
         ...(note?.trim() ? { note: note.trim() } : {}),
         answeredAt: new Date().toISOString(),
         appVersion: services.appVersion,
@@ -103,6 +106,16 @@ export function createIpcHandlers(services: DesktopServices, dialogs: DialogDeps
       return path
         ? { saved: true, path, count: answers.length }
         : { saved: false, count: answers.length };
+    },
+
+    'review:live': async ({ scanId }) => {
+      await scans.result(scanId); // only finished scans with stored results
+      try {
+        return await services.liveReview.start(scanId);
+      } catch (err) {
+        if (err instanceof LiveReviewError) throw new IpcUserError(err.message);
+        throw err;
+      }
     },
 
     'settings:get': () => settings.get(),

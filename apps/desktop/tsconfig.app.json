@@ -15,6 +15,9 @@
       "path": "../../packages/runner/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/review/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/reporter/tsconfig.lib.json"
     },
     {
