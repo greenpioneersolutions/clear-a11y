@@ -1,7 +1,7 @@
 import type { TicketsConfig } from '@clear-a11y/core';
 import type { Attachment } from '../attachments.js';
 import type { TicketDoc } from '../doc.js';
-import { HttpClient, readSecret } from '../http.js';
+import { HttpClient, readSecret, trimTrailingSlashes } from '../http.js';
 import { toHtml } from '../render.js';
 import { keyLabel, parseKeyLabel, TRACKING_LABEL, type PlannedTicket } from '../ticket.js';
 import type { ExistingTicket, TrackerAdapter, TrackerDeps } from './types.js';
@@ -54,7 +54,7 @@ export class AzureDevOpsTracker implements TrackerAdapter {
     const project = deps.project ?? config.project;
     if (!project)
       throw new Error('Set tickets.azureDevOps.project in the config, or pass --project.');
-    this.orgUrl = config.orgUrl.replace(/\/+$/, '');
+    this.orgUrl = trimTrailingSlashes(config.orgUrl);
     this.defaultProject = project;
   }
 

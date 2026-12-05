@@ -1,7 +1,8 @@
 import { parseTicketInput } from './input.js';
 import { codeSpan, escapeMarkdown, toAdf, toHtml, toMarkdown, toPlainText } from './render.js';
 import { buildTickets, keyMarker, parseKeyMarker, routeFor, ticketKey } from './ticket.js';
-import { codeSpansOnly, markdownToBlocks } from './doc.js';
+import { code, codeSpansOnly, link, markdownToBlocks, parseInline, strong, text } from './doc.js';
+import { trimTrailingSlashes } from './http.js';
 import { config, finding, PAGE, report, repoFinding } from '../test/samples.js';
 
 const inputOf = (findings = [finding()]) => parseTicketInput(JSON.stringify(report(findings)));
@@ -183,5 +184,41 @@ describe('markdownToBlocks', () => {
     );
     expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'list', 'code']);
     expect(blocks[2]).toEqual({ type: 'code', lang: 'html', text: '<button>Go</button>' });
+  });
+});
+
+describe('parseInline', () => {
+  it('reads code, bold and links', () => {
+    expect(parseInline('Use `button`, **always**, see [the rule](https://example.com/r).')).toEqual(
+      [
+        text('Use '),
+        code('button'),
+        text(', '),
+        strong('always'),
+        text(', see '),
+        link('the rule', 'https://example.com/r'),
+        text('.'),
+      ],
+    );
+  });
+
+  it('stays fast on input built to make the link pattern backtrack', () => {
+    const inputs = ['[' + '[\\'.repeat(20_000), '[\\](' + '[!](!'.repeat(20_000)];
+    const start = performance.now();
+    for (const md of inputs)
+      expect(
+        parseInline(md)
+          .map((c) => c.text)
+          .join(''),
+      ).toBe(md);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe('trimTrailingSlashes', () => {
+  it('drops every trailing slash and nothing else', () => {
+    expect(trimTrailingSlashes('https://acme.atlassian.net///')).toBe('https://acme.atlassian.net');
+    expect(trimTrailingSlashes('https://api.github.com')).toBe('https://api.github.com');
+    expect(trimTrailingSlashes('/'.repeat(50_000))).toBe('');
   });
 });

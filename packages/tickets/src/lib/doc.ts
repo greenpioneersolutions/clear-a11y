@@ -109,7 +109,9 @@ export function markdownToBlocks(md: string): Block[] {
 /** `code`, **bold** and [text](url) in trusted Markdown; everything else is plain text. */
 export function parseInline(md: string): Inline[] {
   const out: Inline[] = [];
-  const re = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  // Link text and URL exclude brackets and parentheses, so a failed match stops at the next one
+  // and matching stays linear on any input.
+  const re = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^[\]]+)\]\(([^()[\]\s]+)\)/g;
   let last = 0;
   for (let m = re.exec(md); m; m = re.exec(md)) {
     if (m.index > last) out.push(text(md.slice(last, m.index)));

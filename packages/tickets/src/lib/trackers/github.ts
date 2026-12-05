@@ -1,6 +1,6 @@
 import type { TicketsConfig } from '@clear-a11y/core';
 import type { TicketDoc } from '../doc.js';
-import { HttpClient, readSecret } from '../http.js';
+import { HttpClient, readSecret, trimTrailingSlashes } from '../http.js';
 import { toMarkdown } from '../render.js';
 import { keyMarker, parseKeyMarker, TRACKING_LABEL, type PlannedTicket } from '../ticket.js';
 import type { ExistingTicket, TrackerAdapter, TrackerDeps } from './types.js';
@@ -66,7 +66,7 @@ export class GitHubTracker implements TrackerAdapter {
   private url(project: string, path: string): string {
     if (!REPO.test(project))
       throw new Error(`"${project}" is not a GitHub repository like owner/repo.`);
-    return `${this.config.apiUrl.replace(/\/+$/, '')}/repos/${project}${path}`;
+    return `${trimTrailingSlashes(this.config.apiUrl)}/repos/${project}${path}`;
   }
 
   async list(project: string): Promise<ExistingTicket[]> {

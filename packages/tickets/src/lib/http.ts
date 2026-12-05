@@ -26,6 +26,13 @@ export class MissingCredentialError extends Error {
 }
 
 /** Reads a credential from the environment variable named in the config. */
+/** Drops trailing slashes from a base URL (a loop, not a regex, so it stays linear). */
+export function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
+
 export function readSecret(env: NodeJS.ProcessEnv, variable: string, what: string): string {
   const value = env[variable];
   if (!value) throw new MissingCredentialError(variable, what);

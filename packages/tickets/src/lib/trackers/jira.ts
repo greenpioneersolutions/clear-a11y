@@ -1,7 +1,7 @@
 import type { TicketsConfig } from '@clear-a11y/core';
 import type { Attachment } from '../attachments.js';
 import type { TicketDoc } from '../doc.js';
-import { HttpClient, readSecret, TrackerError } from '../http.js';
+import { HttpClient, readSecret, TrackerError, trimTrailingSlashes } from '../http.js';
 import { toAdf } from '../render.js';
 import { keyLabel, parseKeyLabel, TRACKING_LABEL, type PlannedTicket } from '../ticket.js';
 import type { ExistingTicket, TrackerAdapter, TrackerDeps } from './types.js';
@@ -46,7 +46,7 @@ export class JiraTracker implements TrackerAdapter {
     const project = deps.project ?? config.project;
     if (!project)
       throw new Error('Set tickets.jira.project (a project key) in the config, or pass --project.');
-    this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+    this.baseUrl = trimTrailingSlashes(config.baseUrl);
     this.defaultProject = project;
   }
 

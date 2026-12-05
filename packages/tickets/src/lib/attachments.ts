@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { open, realpath } from 'node:fs/promises';
 import { basename, extname, isAbsolute, resolve, sep } from 'node:path';
 import type { AttachmentRef } from './ticket.js';
 
@@ -51,10 +51,16 @@ export async function loadAttachment(
     const root = await realpath(reportDir);
     const file = await realpath(resolve(root, ref.source));
     if (!file.startsWith(root + sep)) return 'the screenshot path leaves the report folder';
-    const info = await stat(file);
-    if (!info.isFile()) return 'the screenshot is not a file';
-    if (info.size > MAX_ATTACHMENT_BYTES) return 'the screenshot is larger than 5 MB';
-    return { fileName: basename(file), contentType: type, data: await readFile(file) };
+    // One handle for the checks and the read, so both see the same file.
+    const handle = await open(file, 'r');
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) return 'the screenshot is not a file';
+      if (info.size > MAX_ATTACHMENT_BYTES) return 'the screenshot is larger than 5 MB';
+      return { fileName: basename(file), contentType: type, data: await handle.readFile() };
+    } finally {
+      await handle.close();
+    }
   } catch {
     return 'the screenshot file was not found next to the report';
   }
