@@ -6,3 +6,6 @@ export * from './run.js';
 export type * from './types.js';
 export * from './fixtures.js';
 export * from './repo.js';
+export * from './external.js';
+export * from './external-report.js';
+export * from './audit/index.js';
