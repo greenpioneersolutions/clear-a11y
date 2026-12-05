@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ReviewAnswer, ReviewItem } from '../../shared/api-types.js';
 import { errorMessage } from '../api.js';
 import { defaultScanId, type ViewProps } from '../app.js';
@@ -43,7 +43,9 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
   }, [api, scanId]);
 
   const current = items[index];
-  useEffect(() => setNote(current?.answer?.note ?? ''), [current?.findingId]);
+  // Reset the note when the question changes, before the browser paints it. A plain useEffect runs
+  // after paint, so a note typed as soon as the question appeared could be wiped.
+  useLayoutEffect(() => setNote(current?.answer?.note ?? ''), [current?.findingId]);
 
   const answered = items.filter((i) => i.answer && i.answer.answer !== 'skip').length;
   const open = items.filter((i) => !i.answer).length;
