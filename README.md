@@ -19,8 +19,9 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `visual`: reflow at 320 px, 200% text, text spacing, real-pixel contrast over images and gradients, target size, hover content
   - `at`: the accessibility tree, names, roles and states, live regions and error announcements
   - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid)
+  - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
   - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
-- **AI second, and only for judgment calls.** Is this alt text meaningful? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only or screen-reader-only and report where they got stuck.
+- **AI second, and only for judgment calls.** Is this alt text meaningful? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.
 - **Every finding has a trust tier:**
   - `violation`: deterministic and high certainty. Allowed to fail CI.
   - `likely`: a strong signal with a small chance of a false positive.

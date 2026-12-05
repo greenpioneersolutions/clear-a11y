@@ -30,7 +30,7 @@ apps/        Thin shells, no detection logic
 packages/    All real logic
   core/        Finding schema, WCAG map, config, tiers (no browser or AI dependencies)
   browser/     Playwright sessions, viewports, page helpers
-  engines/     static, keyboard, states, visual, at, widgets
+  engines/     static, keyboard, states, visual, at, widgets, voice
   ai/          AI provider adapters, judges, persona agents
   crawler/     URL discovery
   runner/      The pipeline: crawler -> states -> engines -> findings; benchmark scoring
@@ -69,16 +69,17 @@ interface Engine {
 
 `PageContext` gives the engine a live Playwright page that is already in the state to test, plus the URL, state name, viewport, config, a place to save screenshot crops, and a logger. It also offers an optional `recordPass` callback: an engine that measured an element and found it compliant (for example real-pixel contrast on a gradient) records a verified pass ([ADR 0003](/architecture/adr/0003-engine-pass-records/)). Engines know nothing about reports, queues or apps.
 
-| Engine            | What it does                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `engine-static`   | Runs axe-core rules tagged with a WCAG A or AA success criterion.                                             |
-| `engine-states`   | Opens menus, dialogs, accordions, tabs, tooltips and form error states, and describes how to replay each one. |
-| `engine-keyboard` | Presses Tab for real: focus order against visual order, focus visible, traps, focus return, skip links.       |
-| `engine-visual`   | Reflow at 320 px, text resize and spacing, contrast measured on real pixels, target size, hover content.      |
-| `engine-at`       | Reads the accessibility tree: names, roles, states, labels, error messages, live regions and announcements.   |
-| `engine-widgets`  | Checks ARIA widgets against the keyboard contracts of the ARIA Authoring Practices: tabs, menus, comboboxes.  |
-| `ai-*` judges     | Optional. Answer narrow judgment questions about candidates that code selected. Never `violation`.            |
-| `persona-*`       | Keyboard-only and screen-reader agents that try to complete tasks you describe.                               |
+| Engine            | What it does                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine-static`   | Runs axe-core rules tagged with a WCAG A or AA success criterion.                                                                           |
+| `engine-states`   | Opens menus, dialogs, accordions, tabs, tooltips and form error states, and describes how to replay each one.                               |
+| `engine-keyboard` | Presses Tab for real: focus order against visual order, focus visible, traps, focus return, skip links.                                     |
+| `engine-visual`   | Reflow at 320 px, text resize and spacing, contrast measured on real pixels, target size, hover content.                                    |
+| `engine-at`       | Reads the accessibility tree: names, roles, states, labels, error messages, live regions and announcements.                                 |
+| `engine-widgets`  | Checks ARIA widgets against the keyboard contracts of the ARIA Authoring Practices: tabs, menus, comboboxes.                                |
+| `engine-voice`    | Simulates voice control: says each control's visible label and "show numbers", and checks what the accessible names let a voice user reach. |
+| `ai-*` judges     | Optional. Answer narrow judgment questions about candidates that code selected. Never `violation`.                                          |
+| `persona-*`       | Keyboard-only, screen-reader and voice-control agents that try to complete tasks you describe.                                              |
 
 Analysis lives in small pure functions (for example `isBackwardJump(prev, next)`) that unit-test without a browser; the engine does the browser work around them. Every rule is listed in the [rules reference](/reference/rules/).
 
