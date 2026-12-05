@@ -5,7 +5,10 @@ import { DISCLOSURE_CONTRACT } from './disclosure.js';
 import { GRID_CONTRACT } from './grid.js';
 import { LISTBOX_CONTRACT } from './listbox.js';
 import { MENUBAR_CONTRACT, MENU_BUTTON_CONTRACT } from './menu.js';
+import { RADIO_GROUP_CONTRACT } from './radio-group.js';
+import { SLIDER_CONTRACT } from './slider.js';
 import { TABS_CONTRACT } from './tabs.js';
+import { TREE_CONTRACT } from './tree.js';
 
 /**
  * What the widgets engine tests for each widget kind, as plain data (keys pressed and what is
@@ -20,4 +23,7 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   dialog: DIALOG_CONTRACT,
   disclosure: DISCLOSURE_CONTRACT,
   grid: GRID_CONTRACT,
+  slider: SLIDER_CONTRACT,
+  radiogroup: RADIO_GROUP_CONTRACT,
+  tree: TREE_CONTRACT,
 });
