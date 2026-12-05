@@ -38,7 +38,14 @@ const report: Array<Record<string, unknown>> = [];
 beforeAll(async () => {
   session = await launchBrowser({ headless: false });
   server = await startFixtureServer();
-});
+  // Warm-up, not asserted: on a freshly started runner VoiceOver can stay on the window's
+  // "web content" group for the first page it is moved into, however often it is moved.
+  const reader = await loadGuidepup(true, silentLogger);
+  const { page, close } = await session.newPage(VIEWPORTS.desktop);
+  await gotoAndSettle(page, server.url('blank.html'));
+  if (reader) await readAloud(reader, page, 5).catch(() => undefined);
+  await close();
+}, 120_000);
 afterAll(async () => {
   const dir = join(import.meta.dirname, '../test-output/screen-reader');
   mkdirSync(dir, { recursive: true });
