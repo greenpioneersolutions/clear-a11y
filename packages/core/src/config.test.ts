@@ -6,6 +6,7 @@ describe('config', () => {
     const c = resolveConfig();
     expect(c.ai.provider).toBe('none');
     expect(c.at.guidepup).toBe(false);
+    expect(c.at.virtualScreenReader).toBe(true);
     expect(c.engines).toEqual({
       static: true,
       states: true,
@@ -49,7 +50,7 @@ describe('per-engine sections', () => {
     });
     expect(c.visual).toEqual({ reflowWidth: 320 });
     expect(c.keyboard).toEqual({});
-    expect(c.at).toEqual({ guidepup: false, liveRegionWaitMs: 500 });
+    expect(c.at).toEqual({ guidepup: false, virtualScreenReader: true, liveRegionWaitMs: 500 });
   });
 });
 

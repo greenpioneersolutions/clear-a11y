@@ -317,6 +317,80 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('virtual screen reader', () => {
+    const VIRTUAL = new Set([
+      'at/reading-order',
+      'at/heading-outline',
+      'at/landmark-navigation',
+      'at/announcement-redundant',
+      'at/announcement-order',
+    ]);
+    const virtual = async (page: string, options?: OpenFixtureOptions) =>
+      (await scan(page, options))
+        .filter((f) => VIRTUAL.has(f.ruleId))
+        .map((f) => `${f.ruleId} ${f.target.selector} ${f.tier} [${f.wcag.join(',')}]`);
+
+    it.each([
+      ['at/reading-order.html', ['at/reading-order #return-steps needs-review [1.3.2]']],
+      [
+        'at/heading-outline.html',
+        [
+          'at/heading-outline #specs-heading needs-review [1.3.1]',
+          'at/heading-outline #reviews-heading likely [1.3.1,2.4.6]',
+        ],
+      ],
+      ['at/landmark-navigation.html', ['at/landmark-navigation #footer-nav needs-review [1.3.1]']],
+      [
+        'at/announcement-redundant.html',
+        [
+          'at/announcement-redundant #basket-link needs-review [1.1.1]',
+          'at/announcement-redundant #photo-jane needs-review [1.1.1]',
+        ],
+      ],
+      ['at/announcement-order.html', ['at/announcement-order #deal-lamp likely [1.3.2]']],
+    ])('finds the seeded barrier on %s', async (page, expected) => {
+      expect((await virtual(page)).sort()).toEqual([...expected].sort());
+    });
+
+    it('carries what the screen reader would say as evidence, and is never a violation', async () => {
+      const findings = (await scan('at/reading-order.html')).filter((f) => VIRTUAL.has(f.ruleId));
+      const [f] = findings;
+      expect(f?.evidence.announcement).toBe(
+        'Step 3: Drop the parcel at any post office. / Step 2: Print the label we email you. / Step 1: Choose the item and the reason for returning it.',
+      );
+      expect(f?.evidence.data).toMatchObject({
+        source: 'virtual-screen-reader',
+        reorderedBy: 'flex-direction: column-reverse',
+      });
+      expect(f?.question).toMatch(/\?$/);
+      const order = (await scan('at/announcement-order.html')).find(
+        (x) => x.ruleId === 'at/announcement-order',
+      );
+      expect(order?.evidence.announcement).toBe('link, Desk lamp Save 20%');
+      expect(order?.evidence.data).toMatchObject({
+        spokenParts: ['Desk lamp', 'Save 20%'],
+        visualParts: ['Save 20%', 'Desk lamp'],
+      });
+    });
+
+    it('can be turned off', async () => {
+      expect(
+        await virtual('at/heading-outline.html', {
+          config: { at: { virtualScreenReader: false } },
+        }),
+      ).toEqual([]);
+    });
+
+    it('reads a page whose Content-Security-Policy forbids inline scripts', async () => {
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>CSP</title>
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+        </head><body><nav></nav><nav></nav><main><h1>Shop</h1></main></body></html>`);
+      const findings = await createAtEngine().run(fx.ctx);
+      expect(findings.map((f) => f.ruleId)).toContain('at/landmark-navigation');
+    });
+  });
+
   it('honors probe limits from config', async () => {
     const findings = await scan('at/status-message.html', {
       config: { at: { probeButtons: 0, probeForms: 0 } },

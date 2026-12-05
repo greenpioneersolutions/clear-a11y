@@ -39,6 +39,18 @@ Playwright and playwright-core (used by @clear-a11y/browser and the apps)
   the Apache 2.0 license."
   Source: https://github.com/microsoft/playwright
 
+Guidepup Virtual Screen Reader, @guidepup/virtual-screen-reader
+(used by @clear-a11y/engine-at)
+  Copyright (c) 2023 Craig Morten.
+  Licensed under the MIT License.
+  engine-at loads the package's browser bundle into scanned pages, unmodified
+  apart from its export statement. The bundle inlines the package's own
+  dependencies (@testing-library/dom, @testing-library/user-event,
+  dom-accessibility-api, html-aria and theirs, such as aria-query, lz-string,
+  pretty-format and react-is); they are MIT-licensed except aria-query
+  (Apache-2.0), and their license files are in their npm tarballs.
+  Source: https://github.com/guidepup/virtual-screen-reader
+
 zod
   Copyright (c) 2025 Colin McDonnell.
   Licensed under the MIT License.

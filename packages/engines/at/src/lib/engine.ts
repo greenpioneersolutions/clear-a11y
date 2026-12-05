@@ -8,6 +8,7 @@ import { ENGINE_NAME } from './engine-name.js';
 import { loadGuidepup } from './guidepup.js';
 import { Prober } from './probes.js';
 import { runTreeChecks } from './tree-checks.js';
+import { runVirtualChecks } from './virtual-checks.js';
 
 export { ENGINE_NAME };
 
@@ -38,7 +39,10 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  * announcements as assistive technology sees them.
  *
  * 1. Tree checks read the CDP accessibility tree of the page in its current state; content checks
- *    flag alt text and link text that code can judge on its own (file names, generic duplicates).
+ *    flag alt text and link text that code can judge on its own (file names, generic duplicates);
+ *    the virtual screen reader reads the page as a screen reader would and checks what it says
+ *    (reading order, heading and landmark navigation, repeated announcements). Its findings are
+ *    never `violation`.
  * 2. Probes reload the page with an announcement recorder installed before the page's scripts,
  *    press buttons and submit forms (or replay a form-invalid state), and compare what changed
  *    on screen with what a screen reader would have been told.
@@ -59,6 +63,7 @@ export function createAtEngine(): Engine {
       }
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
+      findings.push(...(await runVirtualChecks(ctx, config)));
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {

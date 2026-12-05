@@ -1,4 +1,9 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { announcementOrderRule } from './announcement-order.js';
+import { announcementRedundantRule } from './announcement-redundant.js';
+import { landmarkNavigationRule } from './landmark-navigation.js';
+import { headingOutlineRule } from './heading-outline.js';
+import { readingOrderRule } from './reading-order.js';
 import { dragWithoutAlternativeRule } from './drag-without-alternative.js';
 import { motionActuationRule } from './motion-actuation.js';
 import { pointerDownActionRule } from './pointer-down-action.js';
@@ -23,6 +28,11 @@ import { expandedStateMissingRule } from './expanded-state-missing.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  announcementOrderRule,
+  announcementRedundantRule,
+  landmarkNavigationRule,
+  headingOutlineRule,
+  readingOrderRule,
   dragWithoutAlternativeRule,
   motionActuationRule,
   pointerDownActionRule,

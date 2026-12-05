@@ -1,0 +1,15 @@
+{
+  "page": "at/announcement-order.html",
+  "title": "Weekly deals: announcement order barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/announcement-order#1",
+      "wcag": ["1.3.2"],
+      "selector": "#deal-lamp",
+      "layer": "at",
+      "description": "The card link shows \"Save 20%\" above \"Desk lamp\" (CSS order), but a screen reader announces \"Desk lamp Save 20%\".",
+      "ruleId": "at/announcement-order"
+    }
+  ]
+}
