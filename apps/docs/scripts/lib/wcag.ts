@@ -23,6 +23,7 @@ export const LAYER_NAMES: Record<string, string> = {
   visual: 'Visual',
   at: 'Accessibility tree and announcements',
   widgets: 'ARIA widget patterns',
+  voice: 'Voice control',
   ai: 'AI judges',
   persona: 'Persona agents',
   repo: 'Repo (source lint)',
