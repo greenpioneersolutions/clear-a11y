@@ -1,6 +1,6 @@
 import { isAbsolute, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Finding, ScanResult } from '@clear-a11y/core';
+import type { Finding, RetestSummary, ScanResult } from '@clear-a11y/core';
 import { collectRules, PROJECT_URL, type RenderOptions, type RuleInfo } from '../rules.js';
 import { sarifLevel } from './levels.js';
 import type { SarifLocation, SarifLog, SarifReportingDescriptor, SarifResult } from './types.js';
@@ -82,7 +82,26 @@ function descriptor(rule: RuleInfo): SarifReportingDescriptor {
   };
 }
 
-function resultFor(finding: Finding, ruleIndex: number, repoRoot?: string): SarifResult {
+/**
+ * SARIF `baselineState` for each finding of a retest (ADR 0008): `new` when the previous report
+ * did not have it, `updated` when it is the same issue on a relocated element, else `unchanged`.
+ */
+export function baselineStates(retest: RetestSummary): Map<string, SarifResult['baselineState']> {
+  const states = new Map<string, SarifResult['baselineState']>();
+  for (const item of retest.items)
+    if (item.status === 'still-open')
+      for (const id of item.currentFindingIds)
+        states.set(id, id === item.previous.id ? 'unchanged' : 'updated');
+  for (const id of retest.newFindingIds) states.set(id, 'new');
+  return states;
+}
+
+function resultFor(
+  finding: Finding,
+  ruleIndex: number,
+  repoRoot?: string,
+  baseline?: Map<string, SarifResult['baselineState']>,
+): SarifResult {
   const text = finding.fix ? `${finding.message}\nHow to fix: ${finding.fix}` : finding.message;
   return {
     ruleId: finding.ruleId,
@@ -91,6 +110,7 @@ function resultFor(finding: Finding, ruleIndex: number, repoRoot?: string): Sari
     message: { text },
     locations: [sarifLocation(finding, repoRoot)],
     partialFingerprints: { [FINGERPRINT_KEY]: finding.id },
+    ...(baseline ? { baselineState: baseline.get(finding.id) ?? 'unchanged' } : {}),
     properties: {
       tier: finding.tier,
       confidence: finding.confidence,
@@ -111,6 +131,7 @@ export function toSarif(result: ScanResult, options: SarifOptions = {}): SarifLo
   const rules = collectRules(result.findings, options.rules);
   const index = new Map(rules.map((r, i) => [r.id, i]));
   const version = options.toolVersion ?? result.tool.version;
+  const baseline = result.retest ? baselineStates(result.retest) : undefined;
   return {
     $schema: SARIF_SCHEMA_URL,
     version: '2.1.0',
@@ -150,8 +171,26 @@ export function toSarif(result: ScanResult, options: SarifOptions = {}): SarifLo
           },
         ],
         results: result.findings.map((f) =>
-          resultFor(f, index.get(f.ruleId) ?? 0, options.repoRoot),
+          resultFor(f, index.get(f.ruleId) ?? 0, options.repoRoot, baseline),
         ),
+        ...(result.retest
+          ? {
+              properties: {
+                retest: {
+                  previous: result.retest.previous,
+                  counts: result.retest.counts,
+                  items: result.retest.items.map((i) => ({
+                    previousId: i.previous.id,
+                    ruleId: i.previous.ruleId,
+                    status: i.status,
+                    locatedBy: i.locatedBy,
+                    note: i.note,
+                    ...(i.question ? { question: i.question } : {}),
+                  })),
+                },
+              },
+            }
+          : {}),
       },
     ],
   };

@@ -19,6 +19,7 @@ import {
   TIER_PLURAL,
   type RenderedFinding,
 } from './finding.js';
+import { renderRetest } from './retest.js';
 import { renderReviewQueue } from './review-queue.js';
 import { screenshotDataUri } from './screenshot.js';
 import { STYLES } from './styles.js';
@@ -53,8 +54,13 @@ export function sortFindings(findings: readonly Finding[]): Finding[] {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+function ruleMap(result: ScanResult, options: HtmlOptions) {
+  const findings = [...result.findings, ...(result.retest?.items.map((i) => i.previous) ?? [])];
+  return new Map(collectRules(findings, options.rules).map((r) => [r.id, r]));
+}
+
 function prepare(result: ScanResult, options: HtmlOptions): RenderedFinding[] {
-  const rules = new Map(collectRules(result.findings, options.rules).map((r) => [r.id, r]));
+  const rules = ruleMap(result, options);
   const max = options.maxScreenshots ?? 200;
   let embedded = 0;
   return sortFindings(result.findings).map((finding, i) => {
@@ -246,12 +252,13 @@ ${targetsBlock(result.targets)}
 <p class="lead">Scan started ${escapeHtml(result.startedAt)}, finished ${escapeHtml(result.finishedAt)}.</p>
 </div></header>
 <nav class="toc" aria-label="Report sections"><div class="wrap"><ul>
-<li><a href="#summary">Summary</a></li>
+${result.retest ? '<li><a href="#since-last">Since your last report</a></li>\n' : ''}<li><a href="#summary">Summary</a></li>
 ${navTiers}
 <li><a href="#review-queue">Review queue (${reviewCount})</a></li>
 <li><a href="#pages">Pages scanned (${result.pages.length})</a></li>
 </ul></div></nav>
 <main id="main" tabindex="-1"><div class="wrap">
+${result.retest ? renderRetest(result.retest, items, ruleMap(result, options)) : ''}
 ${summarySection(result)}
 ${filtersSection(result)}
 ${TIERS.map((t) => tierSection(t, items)).join('\n')}

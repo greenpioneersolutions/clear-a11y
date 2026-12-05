@@ -138,6 +138,18 @@ button:hover { background: var(--surface); }
 .finding[data-tier="needs-review"] { border-left-color: var(--review-bg); border-left-style: dotted; }
 .message { margin: 0 0 0.75rem; font-size: 1.05rem; }
 .facts { margin: 0; display: grid; gap: 0.4rem; }
+.rt-counts, .rt-new { padding-left: 1.25rem; }
+.rt-items { list-style: none; padding: 0; }
+.rt-counts li { margin: 0.35rem 0; }
+.rt-status { display: inline-block; font-weight: 700; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 4px; }
+.rt-item { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; margin: 0 0 0.75rem; overflow-wrap: anywhere; min-width: 0; }
+.rt-counts li, .rt-new li { overflow-wrap: anywhere; }
+.rt-item[data-status="still-open"], .rt-item[data-status="changed"] { border-left: 6px solid var(--likely-bg); }
+.rt-item[data-status="element-removed"], .rt-item[data-status="not-verifiable"] { border-left: 6px dotted var(--review-bg); }
+.rt-mark::before { content: attr(data-mark) " "; }
+.rt-head { margin: 0 0 0.25rem; }
+.rt-title { font-weight: 600; }
+.rt-checks { margin: 0; padding-left: 1.1rem; }
 .fact { display: grid; grid-template-columns: minmax(7.5rem, 11rem) 1fr; gap: 0.75rem; }
 .fact dt { font-weight: 700; }
 .fact dd { margin: 0; min-width: 0; }

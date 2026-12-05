@@ -74,6 +74,10 @@ Page content is untrusted here too. Every page-derived string is escaped: HTML s
 - **Progressive enhancement.** Everything is readable without JavaScript; the tier, engine and criterion filters and answer saving only add to it.
 - **Accessible by design.** AA contrast in light and dark mode (tokens are unit tested), visible focus, reflow at 320 px and 200% zoom, `prefers-reduced-motion`, print styles. CI scans a generated report with Clear A11Y itself and requires zero findings.
 
+### Since your last report
+
+When the result has a `retest` block (from `clear-a11y retest` or `scan --previous`), the HTML report starts with a "Since your last report" section: counts per status, every previous finding with what happened and its fix checks, and links to the new findings. `toText` and `toMarkdownSummary` show the same counts, and SARIF results get `baselineState` (`new`, `unchanged`, `updated`). See [docs/retest.md](../../docs/retest.md).
+
 ### Security
 
 Page content is untrusted. Every page-derived string (messages, names, selectors, snippets, states, URLs) goes through one `escapeHtml`; only `http(s)` URLs become links; embedded images must be well-formed base64 PNG, JPEG or WebP. Unit tests feed `<script>`, `"><img onerror>`, `</style>` and `javascript:` payloads through every field.

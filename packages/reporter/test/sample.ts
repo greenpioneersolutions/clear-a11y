@@ -138,3 +138,96 @@ export function hostileFinding(): Finding {
     },
   });
 }
+
+/**
+ * A retest result: the sample findings are the current scan; the previous report had a fixed
+ * button, a still-open focus-order finding (same id), a removed element and a hostile manual note.
+ */
+export function sampleRetestResult(): ScanResult {
+  const current = sampleFindings();
+  const [still, ...rest] = current;
+  const fixed = createFinding({
+    ruleId: 'keyboard/click-not-focusable',
+    wcag: ['2.1.1'],
+    tier: 'likely',
+    confidence: 0.8,
+    engine: 'engine-keyboard',
+    page: { url: 'http://127.0.0.1:4173/form.html' },
+    target: { selector: '#save', name: 'Save' },
+    message: '"Save" responds to mouse clicks but cannot be reached with Tab.',
+  });
+  const removed = createFinding({ ...fixed, id: undefined, target: { selector: '#promo' } });
+  const manual = createFinding({
+    ruleId: 'manual/note',
+    wcag: ['3.3.2'],
+    tier: 'likely',
+    confidence: 1,
+    engine: 'human',
+    page: { url: 'http://127.0.0.1:4173/form.html' },
+    target: { selector: XSS.attr },
+    message: XSS.script,
+  });
+  return {
+    ...sampleResult(current),
+    retest: {
+      previous: {
+        file: 'report.json',
+        startedAt: '2026-11-01T10:00:00.000Z',
+        tool: { name: 'clear-a11y', version: '0.1.0' },
+        findings: 3,
+        review: 'review-session.json',
+        manualFindings: 1,
+      },
+      counts: {
+        resolved: 1,
+        'resolved-differently': 0,
+        'still-open': 1,
+        changed: 0,
+        'element-removed': 1,
+        'not-verifiable': 1,
+      },
+      items: [
+        {
+          previous: fixed,
+          status: 'resolved',
+          locatedBy: 'selector',
+          currentSelector: '#save',
+          currentFindingIds: [],
+          checks: [
+            { id: 'focusable', label: 'Reachable with the Tab key', passed: true },
+            { id: 'enter', label: 'Enter activates it', passed: true },
+          ],
+          note: 'keyboard/click-not-focusable no longer fires and every fix check passed.',
+        },
+        {
+          previous: still as Finding,
+          status: 'still-open',
+          locatedBy: 'selector',
+          currentFindingIds: [(still as Finding).id],
+          checks: [],
+          note: 'keyboard/focus-order-backward still fires on this element.',
+        },
+        {
+          previous: removed,
+          status: 'element-removed',
+          locatedBy: 'none',
+          currentFindingIds: [],
+          checks: [],
+          note: 'The element could not be found.',
+          question: 'The element is gone. Was it removed (or replaced) on purpose?',
+        },
+        {
+          previous: manual,
+          status: 'not-verifiable',
+          locatedBy: 'none',
+          currentFindingIds: [],
+          checks: [],
+          note: 'A tester logged this by hand and no automated check covers it.',
+          question: `Is this fixed: "${XSS.script}"?`,
+          manual: true,
+        },
+      ],
+      newFindingIds: rest.map((f) => f.id),
+    },
+  };
+}
