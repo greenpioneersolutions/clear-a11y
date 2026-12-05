@@ -1,6 +1,12 @@
-import { evaluateDialog, type DialogObservation } from '../../rules/dialog-initial-focus.js';
+import {
+  dialogInitialFocusRule,
+  evaluateDialog,
+  type DialogObservation,
+} from '../../rules/dialog-initial-focus.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+const OPEN_KEY = 'Enter';
 
 /** Dialogs often move focus in a timeout or after a transition: wait this long before judging. */
 const OPEN_WAIT_MS = 200;
@@ -56,7 +62,7 @@ export async function runDialog(drv: Driver, widget: Widget): Promise<Problem[]>
   const [initial] = await drv.evaluate(readDialogs, [widget.selector]);
   if (!initial || initial.open) return [];
   await drv.focus(widget.trigger);
-  await drv.press('Enter');
+  await drv.press(OPEN_KEY);
   await drv.page.waitForTimeout(OPEN_WAIT_MS);
   let [r] = await drv.evaluate(readDialogs, [widget.selector]);
   if (!r?.open) {
@@ -87,7 +93,7 @@ export async function probeOrphanDialogs(
     try {
       await drv.fresh();
       await drv.focus(button);
-      await drv.press('Enter');
+      await drv.press(OPEN_KEY);
       await drv.page.waitForTimeout(OPEN_WAIT_MS);
       const list = [...pending];
       const reads = await drv.evaluate(readDialogs, list);
@@ -102,3 +108,31 @@ export async function probeOrphanDialogs(
   }
   return problems;
 }
+
+export const DIALOG_CONTRACT: KeyboardContract = {
+  kind: 'dialog',
+  title: 'Dialog (modal)',
+  roles: ['dialog', 'alertdialog', '<dialog>'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/',
+  ruleIds: [
+    dialogInitialFocusRule.id,
+    'keyboard/escape-does-not-close',
+    'keyboard/focus-not-returned',
+  ],
+  checks: [
+    {
+      keys: [OPEN_KEY],
+      expect:
+        'Pressing Enter on the trigger opens the dialog and moves focus inside it (a mouse click is used as a fallback to test focus).',
+    },
+    {
+      keys: [],
+      expect: 'The open dialog has an accessible name (aria-labelledby, aria-label or title).',
+    },
+    {
+      keys: ['Escape'],
+      expect:
+        'Escape closes the dialog and focus returns to the trigger. engine-keyboard checks these, not the widgets engine.',
+    },
+  ],
+};

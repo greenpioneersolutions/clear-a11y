@@ -1,7 +1,16 @@
-import { evaluateTabsKeyboard } from '../../rules/tabs-keyboard.js';
-import { evaluateTabsSelectedState, type TabPanelState } from '../../rules/tabs-selected-state.js';
+import { evaluateTabsKeyboard, tabsKeyboardRule } from '../../rules/tabs-keyboard.js';
+import {
+  evaluateTabsSelectedState,
+  tabsSelectedStateRule,
+  type TabPanelState,
+} from '../../rules/tabs-selected-state.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Step, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Step, Widget } from '../types.js';
+
+/** Arrow keys for horizontal and vertical (aria-orientation) composites: [next, previous]. */
+export const HORIZONTAL_KEYS = ['ArrowRight', 'ArrowLeft'] as const;
+export const VERTICAL_KEYS = ['ArrowDown', 'ArrowUp'] as const;
+const TABS_BOUNDARY_KEYS = ['Home', 'End'] as const;
 
 interface TabInfo extends TabPanelState {
   tabbable: boolean;
@@ -60,12 +69,11 @@ export async function runTabs(drv: Driver, widget: Widget): Promise<Problem[]> {
   if (start) {
     await drv.focus(start.tab);
     steps.push({ key: 'start', focused: await drv.focused(true) });
-    const [next, prev] = info.vertical ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+    const [next, prev] = info.vertical ? VERTICAL_KEYS : HORIZONTAL_KEYS;
     for (const key of [
-      ...Array<string>(info.tabs.length).fill(next!),
-      ...Array<string>(info.tabs.length).fill(prev!),
-      'Home',
-      'End',
+      ...Array<string>(info.tabs.length).fill(next),
+      ...Array<string>(info.tabs.length).fill(prev),
+      ...TABS_BOUNDARY_KEYS,
     ]) {
       steps.push({ key, focused: await drv.press(key) });
     }
@@ -92,3 +100,32 @@ export async function runTabs(drv: Driver, widget: Widget): Promise<Problem[]> {
   );
   return problems;
 }
+
+export const TABS_CONTRACT: KeyboardContract = {
+  kind: 'tabs',
+  title: 'Tabs',
+  roles: ['tablist', 'tab', 'tabpanel'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/tabs/',
+  ruleIds: [tabsKeyboardRule.id, tabsSelectedStateRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect:
+        'Tab reaches the tab list. Clear A11Y starts on the selected tab, or the first tab in the Tab sequence.',
+    },
+    {
+      keys: [...HORIZONTAL_KEYS, ...TABS_BOUNDARY_KEYS],
+      expect:
+        'Every tab can be reached: either it is in the Tab sequence or the arrow keys move focus to it. A tab reachable by neither is a violation; tabs that only work with Tab are reported for review.',
+    },
+    {
+      keys: [...VERTICAL_KEYS],
+      expect: 'Used instead of Right/Left when the tab list has aria-orientation="vertical".',
+    },
+    {
+      keys: ['click'],
+      expect:
+        'Activating a tab shows its panel and moves aria-selected="true" to that tab, and no other tab still claims to be selected.',
+    },
+  ],
+};

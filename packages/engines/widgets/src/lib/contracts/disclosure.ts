@@ -1,6 +1,12 @@
-import { evaluateDisclosure, type DisclosureState } from '../../rules/disclosure-keyboard.js';
+import {
+  disclosureKeyboardRule,
+  evaluateDisclosure,
+  type DisclosureState,
+} from '../../rules/disclosure-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+const TOGGLE_ACTIONS = ['Enter', 'Space', 'click'] as const;
 
 /** Runs in the page. */
 function readDisclosure(arg: {
@@ -26,7 +32,7 @@ export async function runDisclosure(drv: Driver, widget: Widget): Promise<Proble
   const initial = await drv.evaluate(readDisclosure, arg);
   if (!initial) return [];
   const after = {} as Record<'Enter' | 'Space' | 'click', DisclosureState>;
-  for (const action of ['Enter', 'Space', 'click'] as const) {
+  for (const action of TOGGLE_ACTIONS) {
     await drv.fresh();
     if (action === 'click') await drv.click(widget.selector);
     else {
@@ -46,3 +52,27 @@ export async function runDisclosure(drv: Driver, widget: Widget): Promise<Proble
     after,
   });
 }
+
+export const DISCLOSURE_CONTRACT: KeyboardContract = {
+  kind: 'disclosure',
+  title: 'Disclosure (show/hide)',
+  roles: ['button[aria-expanded]', '[role="button"][aria-expanded]'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/',
+  ruleIds: [disclosureKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'The toggle button is in the Tab sequence.',
+    },
+    {
+      keys: [...TOGGLE_ACTIONS],
+      expect:
+        'If a click toggles the content, Enter and Space toggle it too, like a native button (only one of the two working is reported for review).',
+    },
+    {
+      keys: [],
+      expect:
+        'aria-expanded matches the controlled region at load and after every toggle: "true" only while it is shown.',
+    },
+  ],
+};

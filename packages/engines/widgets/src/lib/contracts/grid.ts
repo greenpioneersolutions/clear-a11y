@@ -1,6 +1,6 @@
-import { evaluateGrid, type GridCell } from '../../rules/grid-keyboard.js';
+import { evaluateGrid, gridKeyboardRule, type GridCell } from '../../rules/grid-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Step, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Step, Widget } from '../types.js';
 
 const CELLS = '[role~="gridcell"], [role~="columnheader"], [role~="rowheader"]';
 
@@ -62,3 +62,22 @@ export async function runGrid(drv: Driver, widget: Widget): Promise<Problem[]> {
   }
   return evaluateGrid({ grid: widget.selector, cells: info.cells, steps });
 }
+
+export const GRID_CONTRACT: KeyboardContract = {
+  kind: 'grid',
+  title: 'Grid (interactive)',
+  roles: ['grid', 'gridcell', 'columnheader', 'rowheader'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/grid/',
+  ruleIds: [gridKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'Tab reaches a cell of the grid, or a control inside one.',
+    },
+    {
+      keys: [...new Set(KEYS)],
+      expect:
+        'The arrow keys move focus from cell to cell. If they do not, every cell holding a control (or tabindex) must be in the Tab sequence; otherwise those controls cannot be used from the keyboard.',
+    },
+  ],
+};

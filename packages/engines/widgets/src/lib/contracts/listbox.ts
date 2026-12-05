@@ -1,6 +1,12 @@
-import { evaluateListbox, type ListboxNavStep } from '../../rules/listbox-keyboard.js';
+import {
+  evaluateListbox,
+  listboxKeyboardRule,
+  type ListboxNavStep,
+} from '../../rules/listbox-keyboard.js';
 import type { Driver } from '../driver.js';
-import type { Problem, Widget } from '../types.js';
+import type { KeyboardContract, Problem, Widget } from '../types.js';
+
+const OPTION_KEY = 'ArrowDown';
 
 interface ListboxRead {
   options: number;
@@ -63,9 +69,9 @@ export async function runListbox(drv: Driver, widget: Widget): Promise<Problem[]
     const start = await drv.evaluate(readListbox, widget.selector);
     nav.push({ key: 'start', ...start!.step });
     for (let i = 0; i < 2; i++) {
-      await drv.press('ArrowDown');
+      await drv.press(OPTION_KEY);
       const r = await drv.evaluate(readListbox, widget.selector);
-      if (r) nav.push({ key: 'ArrowDown', ...r.step });
+      if (r) nav.push({ key: OPTION_KEY, ...r.step });
     }
   }
   return evaluateListbox({
@@ -76,3 +82,22 @@ export async function runListbox(drv: Driver, widget: Widget): Promise<Problem[]
     nav,
   });
 }
+
+export const LISTBOX_CONTRACT: KeyboardContract = {
+  kind: 'listbox',
+  title: 'Listbox',
+  roles: ['listbox', 'option'],
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/listbox/',
+  ruleIds: [listboxKeyboardRule.id],
+  checks: [
+    {
+      keys: ['Tab'],
+      expect: 'Tab reaches the listbox itself or one of its options.',
+    },
+    {
+      keys: [OPTION_KEY],
+      expect:
+        'Down Arrow changes the active option, exposed through aria-activedescendant, focus or aria-selected, not only a visual highlight. If every option is its own Tab stop and the arrow keys do nothing, it is reported for review.',
+    },
+  ],
+};
