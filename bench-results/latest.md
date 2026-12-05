@@ -1,12 +1,12 @@
-# Clear A11Y benchmark: final
+# Clear A11Y benchmark: phase-a-label-in-name
 
-Generated 2026-11-01T07:33:46.669Z. Fixture pages: 225 (120 correct-pattern).
+Generated 2026-12-05T03:13:49.557Z. Fixture pages: 225 (120 correct-pattern).
 
 | Metric | Value |
 |---|---|
 | Recall (any tier) | 85.8% (97/113) |
 | Precision of `violation` | 100.0% (72/72) |
-| Findings | 168 (violation 72, likely 66, needs-review 30) |
+| Findings | 167 (violation 72, likely 65, needs-review 30) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -26,7 +26,7 @@ Generated 2026-11-01T07:33:46.669Z. Fixture pages: 225 (120 correct-pattern).
 
 | Layer | Issues |
 |---|---|
-| at | 36 |
+| at | 35 |
 | keyboard | 20 |
 | persona | 3 |
 | states | 8 |

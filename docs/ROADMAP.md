@@ -31,6 +31,16 @@ Find issues while people work, not only when someone remembers to run a scan. Se
 - [ ] Remote MCP endpoint on the self-hosted server.
 - [ ] Browser-level SSRF guard for redirects and every request during a scan.
 
+### After v0.1: assistive-technology depth (in progress)
+
+Testing the way people who use voice control, screen readers and keyboards actually work, deterministic first. Progress and benchmark deltas per phase are in [PROGRESS.md](PROGRESS.md).
+
+- [x] Overlapping rules across engines report one finding (ADR 0005); fixes the `label-in-name` double report with axe-core 4.14.
+- [ ] Voice control engine (`engine-voice`) and a voice-control persona.
+- [ ] Offline virtual screen reader layer in `engine-at` (reading order, headings, landmarks, announcements).
+- [ ] APG keyboard contracts for slider, radio group and tree.
+- [ ] Optional: real screen reader confirmation (VoiceOver, NVDA) in an opt-in workflow.
+
 ### v0.2: Real-world calibration
 
 - Seed fixtures from sanitized real audit reports; add the alphagov accessibility-tool-audit page as an external baseline.

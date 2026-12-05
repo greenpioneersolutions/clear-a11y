@@ -49,6 +49,21 @@ By layer (final): at 31/31, keyboard 16/16, states 8/8, widgets 11/11, visual 18
 4. **Validate the AI layer with a real provider** (opt-in, recorded) to measure judge precision on the ai/ fixtures, keeping AI findings capped at `likely`.
 5. **Finish the community setup:** maintainers, CODEOWNERS, contact email, verified Code of Conduct text, the server's SSRF guard for redirects (browser request filter), and the reports showing `resolved` (pass-record) items.
 
+## After v0.1: voice control, screen reader and keyboard depth (2026-12)
+
+Goal: deepen testing for people who use voice control, screen readers and keyboards, deterministic first, measured with the benchmark. One PR per phase, each merged on a green `main` before the next.
+
+| Phase                          | Precision (violation) | Recall (overall) | Findings (v / l / nr) | Noise | Notes                                                                                                                         |
+| ------------------------------ | --------------------- | ---------------- | --------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Before (main at 6d2a244)       | 1.000 (72/72)         | 0.858 (97/113)   | 168 (72 / 66 / 30)    | 0     | Same as the v0.1 final run.                                                                                                   |
+| A: label-in-name double report | 1.000 (72/72)         | 0.858 (97/113)   | 167 (72 / 65 / 30)    | 0     | axe-core 4.14 runs `label-content-name-mismatch` by default; it and `at/label-in-name` now merge into one finding (ADR 0005). |
+
+- [x] A: label-in-name double report (`bench-results/phase-a-label-in-name.md`)
+- [ ] B: voice control engine and voice persona
+- [ ] C: virtual screen reader layer
+- [ ] D: keyboard widget contracts (slider, radio group, tree)
+- [ ] E (optional): real screen reader confirmation
+
 ---
 
 This file is the run's memory. Resume from the first unticked task. Do not redo ticked work.
