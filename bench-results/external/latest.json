@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-05T14:45:52.542Z",
+  "generatedAt": "2026-12-05T15:55:56.489Z",
   "overall": {
-    "generatedAt": "2026-12-05T14:45:52.542Z",
+    "generatedAt": "2026-12-05T15:55:56.489Z",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
@@ -1829,7 +1829,7 @@
         "ruleId": "visual/text-resize-clipped",
         "selector": "body > main > marquee",
         "tier": "violation",
-        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 104px of its text because its size is fixed and overflow is hidden."
+        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 102px of its text because its size is fixed and overflow is hidden."
       }
     ],
     "correctPatternNoise": [
@@ -2579,7 +2579,7 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-05T14:45:52.542Z",
+        "generatedAt": "2026-12-05T15:55:56.489Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
@@ -3931,7 +3931,7 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-05T14:45:52.542Z",
+        "generatedAt": "2026-12-05T15:55:56.489Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
@@ -4547,7 +4547,7 @@
             "ruleId": "visual/text-resize-clipped",
             "selector": "body > main > marquee",
             "tier": "violation",
-            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 104px of its text because its size is fixed and overflow is hidden."
+            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 102px of its text because its size is fixed and overflow is hidden."
           }
         ],
         "correctPatternNoise": [],
@@ -4569,7 +4569,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-05T14:45:52.542Z",
+        "generatedAt": "2026-12-05T15:55:56.489Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
