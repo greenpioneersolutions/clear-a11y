@@ -240,6 +240,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
   },
   {
+    source: 'docs/adr/0021-external-benchmark.md',
+    slug: 'architecture/adr/0021-external-benchmark',
+    description:
+      'ADR 0021: scoring against test pages and issue lists we did not write, offline, without tuning.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',
