@@ -107,6 +107,7 @@
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/queue": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",
+    "@clear-a11y/review": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "playwright": "catalog:",
     "preact": "catalog:",

@@ -98,6 +98,7 @@ export const IPC_SCHEMAS = {
   'review:queue': z.strictObject({ scanId: IdSchema }),
   'review:answer': ReviewAnswerSchema,
   'review:export': NoPayload,
+  'review:live': z.strictObject({ scanId: IdSchema }),
   'settings:get': NoPayload,
   'settings:set': SettingsPatchSchema,
   'providers:list': NoPayload,

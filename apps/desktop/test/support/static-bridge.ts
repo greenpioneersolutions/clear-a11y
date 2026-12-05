@@ -90,6 +90,8 @@ function answer(channel: InvokeChannel, p: Record<string, unknown>): unknown {
     }
     case 'review:export':
       return { saved: false, count: 0 };
+    case 'review:live':
+      throw new Error('Live review is turned off in this demo.');
     case 'settings:get':
       return snap.settings;
     case 'settings:set':

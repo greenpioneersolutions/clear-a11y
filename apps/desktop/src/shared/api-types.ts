@@ -149,9 +149,39 @@ export interface CalibrationAnswer {
   tierAtTime: Tier;
   confidence: number;
   answer: ReviewAnswer;
+  /** What the person decided: `confirmed` = a real barrier, `rejected` = a false positive. */
+  verdict?: ReviewVerdict;
   note?: string;
   answeredAt: string;
   appVersion: string;
+}
+
+export type ReviewVerdict = 'confirmed' | 'rejected' | 'skipped';
+
+/** Progress of a live review (event `review:progress`). */
+export interface LiveReviewProgress {
+  scanId: string;
+  phase: 'opening' | 'item' | 'saved' | 'finished' | 'failed';
+  message: string;
+  /** 1-based position of the item on screen, and the queue length. */
+  position?: number;
+  total?: number;
+}
+
+/** How a live review ended (`review.live`). */
+export interface LiveReviewSummary {
+  scanId: string;
+  /** `complete`: every item has a verdict; `finished`: the tester chose Finish; `closed`: the window was closed; `empty`: nothing to review. */
+  reason: 'complete' | 'finished' | 'closed' | 'empty';
+  confirmed: number;
+  rejected: number;
+  skipped: number;
+  pending: number;
+  manual: number;
+  totalTimeMs: number;
+  /** Folder with session.json, audit.html, audit.json and calibration.json. */
+  sessionDir: string;
+  auditHtml: string;
 }
 
 export interface CalibrationExport {
@@ -288,6 +318,12 @@ export interface ClearA11yApi {
     answer(input: ReviewAnswerInput): Promise<CalibrationAnswer>;
     /** Saves every answer as JSON through the native save dialog. */
     export(): Promise<ExportResult>;
+    /**
+     * Opens the scan's pages in a real browser window to confirm or reject every finding on the
+     * live page. Resolves when the window is closed or the review is finished.
+     */
+    live(scanId: string): Promise<LiveReviewSummary>;
+    onLiveProgress(listener: (progress: LiveReviewProgress) => void): Unsubscribe;
   };
   settings: {
     get(): Promise<Settings>;

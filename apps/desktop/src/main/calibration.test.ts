@@ -51,6 +51,11 @@ describe.each(Object.keys(stores))('%s calibration store', (kind) => {
       answer({ answer: 'no', note: 'Footer has one.', answeredAt: '2026-10-31T10:02:00.000Z' }),
     ]);
     await expect(reopened.save(answer({ answer: 'maybe' as 'yes' }))).rejects.toThrow();
+    // Live review rows carry the verdict too.
+    await reopened.save(answer({ findingId: 'f3', answer: 'no', verdict: 'confirmed' }));
+    expect(await reopened.get('f3')).toEqual(
+      answer({ findingId: 'f3', answer: 'no', verdict: 'confirmed' }),
+    );
     await reopened.close();
   });
 });
@@ -76,10 +81,47 @@ describe('calibration_answers table', () => {
       'tier_at_time',
       'confidence',
       'answer',
+      'verdict',
       'note',
       'answered_at',
       'app_version',
     ]);
+  });
+
+  it('adds the verdict column to a database made before live review, keeping its rows', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-cal-'));
+    const path = join(dir, 'clear-a11y.db');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE calibration_answers (
+      finding_id TEXT PRIMARY KEY, scan_id TEXT NOT NULL, rule_id TEXT NOT NULL, engine TEXT NOT NULL,
+      wcag TEXT NOT NULL, tier_at_time TEXT NOT NULL, confidence REAL NOT NULL, answer TEXT NOT NULL,
+      note TEXT, answered_at TEXT NOT NULL, app_version TEXT NOT NULL)`);
+    old
+      .prepare('INSERT INTO calibration_answers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(
+        'f1',
+        '00000000-0000-4000-8000-000000000000',
+        'keyboard/skip-link-missing',
+        'engine-keyboard',
+        '["2.4.1"]',
+        'needs-review',
+        0.5,
+        'yes',
+        null,
+        '2026-10-31T10:00:00.000Z',
+        '0.0.0',
+      );
+    old.close();
+
+    const store = await createSqliteCalibrationStore(path);
+    expect(await store.list()).toEqual([answer()]);
+    await store.save(answer({ findingId: 'f2', answer: 'no', verdict: 'confirmed' }));
+    expect((await store.get('f2'))?.verdict).toBe('confirmed');
+    await store.close();
+    // Opening again doesn't try to add the column twice.
+    const again = await createSqliteCalibrationStore(path);
+    expect(await again.list()).toHaveLength(2);
+    await again.close();
   });
 });
 

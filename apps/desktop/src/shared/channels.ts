@@ -15,6 +15,7 @@ export const INVOKE_CHANNELS = [
   'review:queue',
   'review:answer',
   'review:export',
+  'review:live',
   'settings:get',
   'settings:set',
   'providers:list',
@@ -27,7 +28,12 @@ export const INVOKE_CHANNELS = [
 export type InvokeChannel = (typeof INVOKE_CHANNELS)[number];
 
 /** Main -> renderer events. */
-export const EVENT_CHANNELS = ['scans:progress', 'browsers:progress', 'app:command'] as const;
+export const EVENT_CHANNELS = [
+  'scans:progress',
+  'browsers:progress',
+  'review:progress',
+  'app:command',
+] as const;
 export type EventChannel = (typeof EVENT_CHANNELS)[number];
 
 export const isInvokeChannel = (value: unknown): value is InvokeChannel =>

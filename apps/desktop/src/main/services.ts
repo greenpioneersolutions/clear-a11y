@@ -9,6 +9,7 @@ import {
   createSqliteCalibrationStore,
   type CalibrationStore,
 } from './calibration.js';
+import { LiveReviewService, type RunLiveReview } from './live-review.js';
 import { ResultStore } from './result-store.js';
 import { ScanService, type DesktopJobPayload, type DesktopQueue, type ScanFns } from './scans.js';
 import { SettingsStore, toScanConfig } from './settings.js';
@@ -23,6 +24,7 @@ export function dataPaths(dataDir: string) {
     settings: join(dataDir, 'settings.json'),
     calibrationJson: join(dataDir, 'calibration.json'),
     scans: join(dataDir, 'scans'),
+    review: join(dataDir, 'review'),
   };
 }
 
@@ -30,6 +32,10 @@ export interface DesktopServicesOptions {
   dataDir: string;
   appVersion: string;
   fns: ScanFns;
+  /** `runLiveReview` from `@clear-a11y/review` (the review window). Without it, live review is refused. */
+  liveReview?: RunLiveReview;
+  /** Tests only: run the live review browser without a window. */
+  liveReviewHeadless?: boolean;
   installer: BrowserInstaller;
   /** Playwright's Chromium path (`chromium.executablePath()`). */
   executablePath(): string;
@@ -59,6 +65,7 @@ export interface DesktopServices {
   scans: ScanService;
   calibration: CalibrationStore;
   browsers: BrowserManager;
+  liveReview: LiveReviewService;
   close(): Promise<void>;
 }
 
@@ -110,6 +117,21 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
     onProgress: (p) => o.emit('browsers:progress', p),
     browsersPath: () => env['PLAYWRIGHT_BROWSERS_PATH'] || undefined,
   });
+  const liveReview = new LiveReviewService({
+    root: paths.review,
+    appVersion: o.appVersion,
+    ...(o.liveReview ? { run: o.liveReview } : {}),
+    calibration,
+    result: async (scanId) => (await scans.result(scanId)).result,
+    config: async () => toScanConfig(await settings.get()),
+    executablePath: () => {
+      const status = browsers.status();
+      return status.installed ? status.executablePath : undefined;
+    },
+    onProgress: (p) => o.emit('review:progress', p),
+    env,
+    ...(o.liveReviewHeadless ? { headless: true } : {}),
+  });
   if (o.startWorker !== false) scans.startWorker();
   const info: AppInfo = {
     version: o.appVersion,
@@ -130,6 +152,7 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
     scans,
     calibration,
     browsers,
+    liveReview,
     async close() {
       browsers.cancel();
       await scans.close();
