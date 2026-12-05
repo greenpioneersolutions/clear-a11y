@@ -206,7 +206,9 @@ describe('buildIndex', () => {
     expect(engineKeyOf('persona-keyboard')).toBe('personas');
     expect(engineKeyOf('repo-eslint')).toBeNull();
     expect(lintAnchor('jsx-a11y/alt-text')).toBe('jsx-a11y-alt-text');
-    expect(lintRuleDocUrl('vuejs-accessibility/alt-text')).toMatch(/vue-a11y\.github\.io/);
+    expect(new URL(lintRuleDocUrl('vuejs-accessibility/alt-text') ?? '').hostname).toBe(
+      'vue-a11y.github.io',
+    );
     expect(lintRuleDocUrl('unknown')).toBeUndefined();
   });
 });
