@@ -34,6 +34,13 @@ export interface SetMember {
   name?: string;
   /** Short HTML snippet for evidence. Never sent to the model. */
   html?: string;
+  /** Success criteria for this member's finding, when narrower than the judge's list. */
+  wcag?: string[];
+  /**
+   * Caps this member's finding at `needs-review`: for members whose success criterion only
+   * arguably applies, so a person decides (CLAUDE.md: ambiguous WCAG -> needs-review).
+   */
+  maxTier?: 'needs-review';
 }
 
 export interface SelectOptions {

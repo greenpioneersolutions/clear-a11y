@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: labels and messages that communicate</title>
+    <style>
+      .steps { display: flex; gap: 1rem; list-style: none; padding: 0; }
+      .icon { font-size: 1.25rem; min-width: 44px; min-height: 44px; }
+      .field { display: grid; gap: 0.25rem; max-width: 24rem; margin-block: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery address, checked</h1>
+      <nav aria-label="Checkout progress">
+        <ol class="steps">
+          <li>Basket</li>
+          <li aria-current="step">Delivery</li>
+          <li>Payment</li>
+          <li>Confirm</li>
+        </ol>
+      </nav>
+      <h2>Your basket</h2>
+      <p>
+        Waxed cotton jacket, $189
+        <!-- Correct pattern: the name says what the icon button does, and to what. -->
+        <button class="icon" type="button" aria-label="Remove Waxed cotton jacket from basket"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" /></svg></button>
+      </p>
+      <h2>Create an account</h2>
+      <div class="field">
+        <label for="password-ok">Password</label>
+        <p id="pw-hint-ok">Use at least 12 characters, including a number.</p>
+        <input id="password-ok" type="password" aria-describedby="pw-hint-ok" autocomplete="new-password" />
+      </div>
+      <h2>Address</h2>
+      <p>10 Market Street, Leeds LS1 6DT</p>
+      <!-- Correct pattern: the status message says what happened. -->
+      <button id="save-address-ok" type="button">Save address</button>
+      <p id="save-status-ok" role="status"></p>
+      <!-- Correct pattern: moving on says which step comes next. -->
+      <button id="use-address-ok" type="button">Use this address</button>
+      <div id="step-status-ok" aria-live="polite"></div>
+      <!-- Correct pattern: short, and clear right after the button that caused it. -->
+      <p>Order number: 4417-2209</p>
+      <button id="copy-order" type="button">Copy order number</button>
+      <p id="copy-status" role="status"></p>
+      <p><button type="button">Continue to payment</button></p>
+    </main>
+    <script>
+      document.getElementById('save-address-ok').addEventListener('click', () => {
+        document.getElementById('save-status-ok').textContent =
+          'Address saved: 10 Market Street, Leeds LS1 6DT';
+      });
+      document.getElementById('use-address-ok').addEventListener('click', () => {
+        document.getElementById('step-status-ok').textContent =
+          'Step 3 of 4: Payment. Check your order before you pay.';
+      });
+      document.getElementById('copy-order').addEventListener('click', () => {
+        document.getElementById('copy-status').textContent = 'Copied';
+      });
+    </script>
+  </body>
+</html>

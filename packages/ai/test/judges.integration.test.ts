@@ -1,5 +1,5 @@
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
-import type { PassInput } from '@clear-a11y/browser';
+import type { Observation, PassInput } from '@clear-a11y/browser';
 import { createAiEngine, noneProvider, splitDataBlocks } from '../src/index.js';
 import { expectAiTiers, recordedProvider, runJudges } from './helpers.js';
 import { resolveConfig } from '@clear-a11y/core';
@@ -273,5 +273,117 @@ describe('alt-text-set: the page images reviewed together (mock provider, synthe
     const single = recordedProvider();
     await runJudges((await harness.open('ai/alt-filename.html')).ctx, single, ['alt-text-set']);
     expect(single.requests).toHaveLength(0);
+  });
+});
+
+describe('aria-communication: labels and messages (mock provider, synthetic recordings)', () => {
+  /** engine-at's announcement recorder, as the runner would hand it over (ADR 0010). */
+  const announced = (ok: boolean): Observation[] => [
+    {
+      kind: 'announcement',
+      politeness: 'polite',
+      text: ok ? 'Address saved: 10 Market Street, Leeds LS1 6DT' : 'Done',
+      region: ok ? '#save-status-ok' : '#save-status',
+      trigger: { selector: ok ? '#save-address-ok' : '#save-address', action: 'press' },
+    },
+    {
+      kind: 'announcement',
+      politeness: 'polite',
+      text: ok ? 'Step 3 of 4: Payment. Check your order before you pay.' : 'Next',
+      region: ok ? '#step-status-ok' : '#step-status',
+      trigger: { selector: ok ? '#use-address-ok' : '#use-address', action: 'press' },
+    },
+    ...(ok
+      ? [
+          {
+            kind: 'announcement' as const,
+            politeness: 'polite' as const,
+            text: 'Copied',
+            region: '#copy-status',
+            trigger: { selector: '#copy-order', action: 'press' as const },
+          },
+        ]
+      : []),
+  ];
+
+  it('sends the suspicious labels, descriptions and announced messages with their context', async () => {
+    const provider = recordedProvider();
+    const fx = await harness.open('ai/aria-communication.html');
+    fx.ctx.observations = () => announced(false);
+    await runJudges(fx.ctx, provider, ['aria-communication']);
+    expect(provider.requests).toHaveLength(1);
+    const input = provider.requests[0]!.meta!.input as {
+      progress: string[];
+      items: Array<Record<string, unknown>>;
+    };
+    expect(input.progress).toEqual(['current step: Delivery']);
+    expect(input.items.map((i) => [i['kind'], i['text']])).toEqual([
+      ['label', 'Button'],
+      ['description', 'See above'],
+      ['label', 'Submit form'],
+      ['message', 'Done'],
+      ['message', 'Next'],
+    ]);
+    expect(input.items[3]).toMatchObject({
+      source: 'announced',
+      trigger: { action: 'press', name: 'Save address', role: 'button' },
+    });
+  });
+
+  it('flags each item on its own element, with the right success criteria and tiers', async () => {
+    const fx = await harness.open('ai/aria-communication.html');
+    fx.ctx.observations = () => announced(false);
+    const findings = await runJudges(fx.ctx, recordedProvider(), ['aria-communication']);
+    const remove = expectFinding(findings, {
+      ruleId: 'ai/aria-communication',
+      selector: '#remove-item',
+      tier: 'likely',
+    });
+    expect(remove.wcag).toEqual(['2.4.6', '4.1.2']);
+    expect(remove.fix).toMatch(/^Remove Waxed cotton jacket from basket \(/);
+    expectFinding(findings, {
+      ruleId: 'ai/aria-communication',
+      selector: '#password',
+      wcag: '2.4.6',
+    });
+    const next = expectFinding(findings, {
+      ruleId: 'ai/aria-communication',
+      selector: '#next-step',
+    });
+    expect(next.message).toContain('says the wrong thing');
+    // Plain status messages: WCAG 4.1.3 only arguably covers their wording, so a person decides.
+    for (const selector of ['#save-status', '#step-status']) {
+      const f = expectFinding(findings, {
+        ruleId: 'ai/aria-communication',
+        selector,
+        wcag: '4.1.3',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+    }
+    const step = expectFinding(findings, { selector: '#step-status' });
+    expect(step.message).toContain('follow the process');
+    expectAiTiers(findings);
+  });
+
+  it('sends only the short message on the correct page and records it as checked', async () => {
+    const provider = recordedProvider();
+    const fx = await harness.open('ai/aria-communication-ok.html');
+    fx.ctx.observations = () => announced(true);
+    const passes: PassInput[] = [];
+    fx.ctx.recordPass = (p) => passes.push(p);
+    const findings = await runJudges(fx.ctx, provider, ['aria-communication']);
+    expect(findings).toEqual([]);
+    const input = provider.requests[0]!.meta!.input as { items: Array<{ text: string }> };
+    expect(input.items.map((i) => i.text)).toEqual(['Copied']);
+    expect(passes).toEqual([
+      expect.objectContaining({ selector: '#copy-status', wcag: ['4.1.3'] }),
+    ]);
+  });
+
+  it('sends nothing for a page with clear labels and no messages', async () => {
+    const provider = recordedProvider();
+    await runJudges((await harness.open('ai/ok.html')).ctx, provider, ['aria-communication']);
+    expect(provider.requests).toHaveLength(0);
   });
 });

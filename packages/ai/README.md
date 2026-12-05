@@ -61,22 +61,24 @@ Nothing is sent unless you set `ai.provider`. When you do, for each page and sta
 - For each candidate, one request goes to your provider containing: the versioned prompt, and a small JSON object of page data about that one element: its text (alt text, link text, label, error message), nearby text (its paragraph or list item, the heading above it), the page title, and a few computed values (sizes, colors, focus-stop positions). Link destinations are sent as paths only; query strings are dropped.
 - The **alt-text** judge also sends a PNG crop of the image itself (not the page) unless you set `ai.images: false`.
 - The **alt-text-set** judge sends one request per page (when it has two or more content images) with every image together, in reading order: for each image its alt text, file name (not the URL), size, enclosing link or button text and link path, caption, nearby text, the text before and after it, the nearest heading, which other images share its alt, and (unless `ai.images: false`) PNG crops of up to 8 of the images; plus the page title and main heading.
+- The **aria-communication** judge sends one request per page and state with the suspicious labels, descriptions and messages picked in code (at most `ai.maxCandidatesPerJudge`): for each its kind, text, source (`aria-label`, `aria-labelledby`, `aria-describedby`, announced or on screen), role, the text the control shows or the control it describes, the politeness and the triggering control's name and role (for announced messages), the enclosing paragraph or form group, and the nearest heading; plus the page title, main heading, state name and up to 5 progress hints ("Step 2 of 4"). No screenshots. Announced messages come from engine-at's announcement recorder through the runner (ADR 0010).
 - Never sent: full-page screenshots, full DOM, cookies, form values, auth state, URLs with query strings, your API key to anyone but its provider.
 
 `mock` and a local `ollama` keep everything on your machine.
 
 ## Judges
 
-| Judge (engine)                   | WCAG  | Asks                                                       | Runs in             |
-| -------------------------------- | ----- | ---------------------------------------------------------- | ------------------- |
-| `ai-alt-text`                    | 1.1.1 | Does the alt text convey the image (with a crop)?          | default state       |
-| `ai-alt-text-set`                | 1.1.1 | Do the page's alts work together (one request per page)?   | default state       |
-| `ai-label-in-name`               | 2.5.3 | Does the name match the visible label (ambiguous cases)?   | default state       |
-| `ai-link-purpose`                | 2.4.4 | Is the link's purpose clear from its text and context?     | default state       |
-| `ai-descriptive-headings-labels` | 2.4.6 | Do vague or duplicate headings/labels describe their part? | default state       |
-| `ai-error-clarity`               | 3.3.3 | Does the error message say how to fix the input?           | `form-invalid` only |
-| `ai-color-only`                  | 1.4.1 | Is meaning available without color?                        | default state       |
-| `ai-focus-order`                 | 2.4.3 | Is the Tab order sensible in a non-linear layout?          | default state       |
+| Judge (engine)                   | WCAG                       | Asks                                                                                                                             | Runs in                 |
+| -------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `ai-alt-text`                    | 1.1.1                      | Does the alt text convey the image (with a crop)?                                                                                | default state           |
+| `ai-alt-text-set`                | 1.1.1                      | Do the page's alts work together (one request per page)?                                                                         | default state           |
+| `ai-label-in-name`               | 2.5.3                      | Does the name match the visible label (ambiguous cases)?                                                                         | default state           |
+| `ai-link-purpose`                | 2.4.4                      | Is the link's purpose clear from its text and context?                                                                           | default state           |
+| `ai-descriptive-headings-labels` | 2.4.6                      | Do vague or duplicate headings/labels describe their part?                                                                       | default state           |
+| `ai-error-clarity`               | 3.3.3                      | Does the error message say how to fix the input?                                                                                 | `form-invalid` only     |
+| `ai-color-only`                  | 1.4.1                      | Is meaning available without color?                                                                                              | default state           |
+| `ai-focus-order`                 | 2.4.3                      | Is the Tab order sensible in a non-linear layout?                                                                                | default state           |
+| `ai-aria-communication`          | 2.4.6, 4.1.2, 3.3.1, 4.1.3 | Do ARIA labels, descriptions and messages communicate the right thing, and help users follow the process (one request per page)? | default, `form-invalid` |
 
 Details and how candidates are picked: [`docs/rules/ai/judges.md`](../../docs/rules/ai/judges.md).
 

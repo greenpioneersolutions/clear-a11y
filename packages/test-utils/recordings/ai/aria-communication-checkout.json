@@ -1,0 +1,56 @@
+{
+  "name": "ai/aria-communication-checkout",
+  "source": "synthetic",
+  "request": {
+    "judge": "aria-communication",
+    "promptVersion": 1,
+    "match": { "mainHeading": "Delivery address" }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.85,
+    "reason": "Most labels and messages on this checkout step say nothing a screen reader user can act on.",
+    "items": [
+      {
+        "item": 1,
+        "verdict": "fail",
+        "confidence": 0.9,
+        "issue": "unclear",
+        "reason": "\"Button\" names the role, not what the × does: it removes the jacket from the basket.",
+        "suggestion": "Remove Waxed cotton jacket from basket"
+      },
+      {
+        "item": 2,
+        "verdict": "fail",
+        "confidence": 0.85,
+        "issue": "unclear",
+        "reason": "\"See above\" points somewhere instead of giving the password rules, and nothing above gives them.",
+        "suggestion": "Use at least 12 characters, including a number."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "wrong",
+        "reason": "The button shows \"Continue\" and moves to the payment step; \"Submit form\" says it sends something.",
+        "suggestion": "Continue to payment"
+      },
+      {
+        "item": 4,
+        "verdict": "fail",
+        "confidence": 0.8,
+        "issue": "unclear",
+        "reason": "After \"Save address\", \"Done\" doesn't say the address was saved.",
+        "suggestion": "Address saved: 10 Market Street, Leeds LS1 6DT"
+      },
+      {
+        "item": 5,
+        "verdict": "fail",
+        "confidence": 0.85,
+        "issue": "process-missing",
+        "reason": "The page is step 2 of 4; \"Next\" doesn't say which step comes next or how far along the user is.",
+        "suggestion": "Step 3 of 4: Payment. Check your order before you pay."
+      }
+    ]
+  }
+}

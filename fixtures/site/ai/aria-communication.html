@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: delivery</title>
+    <style>
+      .steps { display: flex; gap: 1rem; list-style: none; padding: 0; }
+      .icon { font-size: 1.25rem; min-width: 44px; min-height: 44px; }
+      .field { display: grid; gap: 0.25rem; max-width: 24rem; margin-block: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery address</h1>
+      <nav aria-label="Checkout progress">
+        <ol class="steps">
+          <li>Basket</li>
+          <li aria-current="step">Delivery</li>
+          <li>Payment</li>
+          <li>Confirm</li>
+        </ol>
+      </nav>
+      <h2>Your basket</h2>
+      <p>
+        Waxed cotton jacket, $189
+        <!-- Seeded barrier (2.4.6, 4.1.2): the only name of the icon button is "Button". -->
+        <button id="remove-item" class="icon" type="button" aria-label="Button">×</button>
+      </p>
+      <h2>Create an account</h2>
+      <div class="field">
+        <label for="password">Password</label>
+        <p id="pw-hint">See above</p>
+        <!-- Seeded barrier (2.4.6): the description points somewhere instead of giving the rules. -->
+        <input id="password" type="password" aria-describedby="pw-hint" autocomplete="new-password" />
+      </div>
+      <h2>Address</h2>
+      <p>10 Market Street, Leeds LS1 6DT</p>
+      <!-- Seeded barrier (4.1.3): the status message says "Done" but not what was done. -->
+      <button id="save-address" type="button">Save address</button>
+      <p id="save-status" role="status"></p>
+      <!-- Seeded barrier (4.1.3): moving on announces "Next", not which step the user is on. -->
+      <button id="use-address" type="button">Use this address</button>
+      <div id="step-status" aria-live="polite"></div>
+      <!-- Seeded barrier (2.4.6, 4.1.2, and 2.5.3): the name says "Submit form" but the button
+           shows "Continue" and only moves to the payment step. -->
+      <p><button id="next-step" type="button" aria-label="Submit form">Continue</button></p>
+    </main>
+    <script>
+      document.getElementById('save-address').addEventListener('click', () => {
+        document.getElementById('save-status').textContent = 'Done';
+      });
+      document.getElementById('use-address').addEventListener('click', () => {
+        document.getElementById('step-status').textContent = 'Next';
+      });
+    </script>
+  </body>
+</html>

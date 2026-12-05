@@ -12,6 +12,7 @@ export const JUDGE_IDS = [
   'error-clarity',
   'color-only',
   'focus-order',
+  'aria-communication',
 ] as const;
 export type JudgeId = (typeof JUDGE_IDS)[number];
 
