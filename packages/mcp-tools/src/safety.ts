@@ -10,6 +10,13 @@ export class InputError extends Error {
   override name = 'InputError';
 }
 
+/** Removes trailing slashes in linear time (a `/\/+$/` regex backtracks on long runs of `/`). */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
+
 /**
  * Parses `CLEAR_A11Y_ALLOWED_ORIGINS`: a comma-separated list of origins such as
  * `http://localhost:3000,https://staging.example.com`. `*` matches any run of characters inside
@@ -19,7 +26,7 @@ export class InputError extends Error {
 export function parseAllowedOrigins(value: string | undefined): RegExp[] {
   return (value ?? '')
     .split(',')
-    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
+    .map((s) => trimTrailingSlashes(s.trim()).toLowerCase())
     .filter(Boolean)
     .map((pattern) => {
       const body = pattern
