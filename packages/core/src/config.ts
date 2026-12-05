@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AnalyticsConfigSchema } from './analytics.js';
 import { TierSchema } from './finding.js';
 
 export const ViewportSchema = z.object({
@@ -202,6 +203,7 @@ export const ConfigSchema = z.object({
     })
     .prefault({})
     .describe('Where and how reports are written.'),
+  analytics: AnalyticsConfigSchema,
   failOn: TierSchema.default('violation').describe(
     'Lowest tier that makes the command exit with code 1. `violation` (the default) is safe for CI. Same as `--fail-on`.',
   ),

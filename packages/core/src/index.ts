@@ -8,3 +8,4 @@ export { stableHash } from './hash.js';
 export * from './report.js';
 export * from './pass.js';
 export * from './diff.js';
+export * from './analytics.js';
