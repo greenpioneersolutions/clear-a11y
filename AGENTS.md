@@ -35,7 +35,7 @@ Nx monorepo using Nx's current recommended TypeScript setup: **pnpm workspaces +
 ```
 apps/                         Deployable or user-facing shells. Thin. No detection logic.
   cli/                        clear-a11y CLI                      (public npm: clear-a11y)
-  mcp/                        MCP server + SKILL.md               (public npm: @clear-a11y/mcp)
+  mcp/                        stdio MCP server                    (public npm: @clear-a11y/mcp)
   action/                     GitHub Action / PR agent            (released as a GitHub Action)
   server/                     NestJS API + BullMQ workers         (private; Docker image)
   desktop/                    Electron app                        (private; GitHub Releases)
@@ -51,6 +51,7 @@ packages/                     Libraries. All real logic lives here.
     visual/                   Reflow, text resize/spacing, real-pixel contrast, target size.
     at/                       Accessibility tree, announcements, live regions; Guidepup opt-in.
   ai/                         Provider adapters, AI judges, persona agents.
+  mcp-tools/                  MCP tools + SKILL.md, shared by apps/mcp and the server's /mcp.
   crawler/                    URL discovery, recorded flows, page + state queue.
   runner/                     Orchestration: crawler -> states -> engines -> findings. Apps call this.
   repo/                       Static lint, Storybook scanning, app boot, source mapping.
@@ -79,7 +80,7 @@ Every project has a `type:*` tag, a `scope:*` tag, and a `publish:*` tag in its 
 | Tag | Projects | May depend on |
 |---|---|---|
 | `type:app` | apps/* | feature, engine, data-access, util |
-| `type:feature` | runner, crawler, repo, reporter, knowledge | feature, engine, data-access, util |
+| `type:feature` | runner, crawler, repo, reporter, knowledge, mcp-tools | feature, engine, data-access, util |
 | `type:engine` | engines/*, ai | data-access, util |
 | `type:data-access` | browser, queue | util |
 | `type:util` | core | util |

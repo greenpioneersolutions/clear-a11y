@@ -131,6 +131,26 @@ Things to plan for:
 - **Several API containers.** Each container writes its own `analytics.db` unless the containers share `DATA_DIR`. SQLite on a network file system isn't recommended, so point `analytics.endpoint` at a single instance.
 - **Retention.** There's no deletion endpoint yet. The data is one SQLite file (tables `runs` and `run_findings`); back it up, query it, or prune it with `sqlite3` as your policy requires.
 
+## Remote MCP for your team's agents
+
+Turn on `CLEAR_A11Y_MCP=on` and the server also serves Clear A11Y's MCP tools at `/mcp`. Agents connect over HTTPS with the team token and scan the sites in `ALLOWED_TARGETS` from the server's browser; nothing to install on laptops.
+
+```sh
+docker run --rm -p 3000:3000 \
+  -e CLEAR_A11Y_TOKEN="$(openssl rand -hex 24)" \
+  -e ALLOWED_TARGETS=https://staging.example.com \
+  -e CLEAR_A11Y_MCP=on \
+  -v clear-a11y-data:/data \
+  clear-a11y/server
+
+claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+- Off the loopback the server refuses to start with `/mcp` on unless `ALLOWED_TARGETS` is set, so the token can only ever scan your sites.
+- Remote agents get `scan_url`, `keyboard_walk`, `get_findings` and `get_report`, never repo scans or server paths. See the [MCP guide](mcp.md#remote-a-shared-server) for what differs from the local server.
+- Scans run in the API process. Budget a browser's worth of CPU and memory per `CLEAR_A11Y_MCP_MAX_CONCURRENT` (default 1).
+
 ## Settings and API
 
 The full list of environment variables, endpoints with curl examples, and the security model are in the [server README](../apps/server/README.md). The queue itself (memory, SQLite, BullMQ) is documented in [`@clear-a11y/queue`](../packages/queue/README.md); the desktop app reuses its SQLite queue.
@@ -139,6 +159,7 @@ The full list of environment variables, endpoints with curl examples, and the se
 
 - Keep the default loopback binding unless other machines need the API; when they do, set a long random `CLEAR_A11Y_TOKEN`.
 - Set `ALLOWED_TARGETS`. The SSRF guard refuses private and metadata addresses, but the browser follows redirects during a scan, so for untrusted users also run the container on a network without access to internal services.
+- Leave `CLEAR_A11Y_MCP` off unless your team's agents need it. When it's on, put TLS in front (the token travels in a header) and don't list origins in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS` unless a web app must call it.
 - If you use schedule webhooks, set `CLEAR_A11Y_WEBHOOK_SECRET` and check the signature on the receiving side; list internal webhook hosts in `ALLOWED_WEBHOOKS` instead of widening `ALLOWED_TARGETS`.
 - Don't pass AI keys in requests (the server refuses them). To let requests use an AI provider, export the key in the server's environment and list the variable name in `CLEAR_A11Y_AI_KEY_ENVS`.
 - Back up the `DATA_DIR` volume if you keep reports; delete `scans/<id>` folders you no longer need.

@@ -1,6 +1,6 @@
 # @clear-a11y/mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It lets your own coding agent (Claude Code, Cursor, VS Code, Claude Desktop and other MCP clients) scan web pages and source repos for accessibility barriers, walk the keyboard focus order, and fetch findings and reports. Built-in knowledge tools explain each rule and WCAG criterion and give code-level fix guidance for a specific finding, with the re-scan that verifies it. A bundled [`SKILL.md`](SKILL.md) teaches the agent the loop: scan, judge the `needs-review` items, get fix guidance, fix the code, re-scan to verify.
+A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It lets your own coding agent (Claude Code, Cursor, VS Code, Claude Desktop and other MCP clients) scan web pages and source repos for accessibility barriers, walk the keyboard focus order, and fetch findings and reports. Built-in knowledge tools explain each rule and WCAG criterion and give code-level fix guidance for a specific finding, with the re-scan that verifies it. A bundled [`SKILL.md`](https://github.com/greenpioneersolutions/clear-a11y/blob/main/packages/mcp-tools/SKILL.md) teaches the agent the loop: scan, judge the `needs-review` items, get fix guidance, fix the code, re-scan to verify.
 
 This is the "no API key" way to get AI judgment: the deterministic engines run locally, and **your agent** does the judging under your own account. The server never calls an AI model and never signs in to any chat subscription.
 
@@ -24,7 +24,7 @@ With an origin allowlist (recommended when the agent works unattended):
 claude mcp add clear-a11y -e CLEAR_A11Y_ALLOWED_ORIGINS='http://localhost:*' -- npx -y @clear-a11y/mcp
 ```
 
-To teach Claude Code the workflow, save [`SKILL.md`](SKILL.md) (it ships in this package, at `@clear-a11y/mcp/SKILL.md`) as `.claude/skills/clear-a11y/SKILL.md` in your project, or under `~/.claude/skills/clear-a11y/` for every project. With the package installed locally:
+To teach Claude Code the workflow, save [`SKILL.md`](https://github.com/greenpioneersolutions/clear-a11y/blob/main/packages/mcp-tools/SKILL.md) (it ships in this package, at `@clear-a11y/mcp/SKILL.md`) as `.claude/skills/clear-a11y/SKILL.md` in your project, or under `~/.claude/skills/clear-a11y/` for every project. With the package installed locally:
 
 ```sh
 mkdir -p .claude/skills/clear-a11y
@@ -49,7 +49,7 @@ Most clients take a JSON entry like this (Claude Desktop `claude_desktop_config.
 }
 ```
 
-The server speaks MCP over stdio. The binary is `clear-a11y-mcp`.
+The server speaks MCP over stdio. The binary is `clear-a11y-mcp`. To share one server with a team over HTTP instead, turn on the `/mcp` endpoint of the self-hosted [Clear A11Y server](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/server) (see the [MCP guide](https://greenpioneersolutions.github.io/clear-a11y/guides/mcp/#remote-a-shared-server)). The tools themselves live in [`@clear-a11y/mcp-tools`](https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/mcp-tools), which both servers use.
 
 ## Configuration
 

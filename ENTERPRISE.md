@@ -185,7 +185,7 @@ clear-a11y scan . --storybook-static storybook-static      # every story, mapped
 
 **2. Read the report.** Each finding gives the WCAG criterion, the element, who's affected, evidence and a suggested fix. Fix `violation`s first. They're certain, and they'll fail the PR anyway.
 
-**3. Use your coding agent.** Register the MCP server in Claude Code or any MCP client, and the agent can scan, walk the keyboard focus path, judge `needs-review` items, fix the code and re-scan in one loop. The developer's own agent is the judge, so **no API key and no extra AI spend** is needed. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](apps/mcp/SKILL.md).
+**3. Use your coding agent.** Register the MCP server in Claude Code or any MCP client, and the agent can scan, walk the keyboard focus path, judge `needs-review` items, fix the code and re-scan in one loop. The developer's own agent is the judge, so **no API key and no extra AI spend** is needed. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](packages/mcp-tools/SKILL.md). To skip installing it on every laptop, turn on the server's remote `/mcp` endpoint ([docs/mcp.md](docs/mcp.md#remote-a-shared-server)).
 
 **4. Learn while fixing.** Every rule has a docs page explaining what it catches and how to fix it, written for web developers new to accessibility. Link those pages from your engineering handbook.
 

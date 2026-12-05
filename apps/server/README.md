@@ -36,6 +36,7 @@ All responses are JSON unless noted. When `CLEAR_A11Y_TOKEN` is set, every endpo
 | `GET /schedules/:id/latest-diff`                 | The newest run compared with the run before it.                      |
 | `POST /runs`                                     | Store a run analytics event sent by the CLI. `201` (`200` if known). |
 | `GET /runs/summary`                              | Runs per repo, top 10 recurring rules, findings by tier.             |
+| `POST /mcp`                                      | Remote MCP endpoint (Streamable HTTP), when `CLEAR_A11Y_MCP=on`.     |
 | `GET /health`                                    | `{ "status": "ok", "version", "queue" }`. No token needed.           |
 
 ### Submit a scan
@@ -276,6 +277,24 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/runs/summary
 - `topRecurringRules`: the 10 rule ids found in the most runs, then by finding count. `repos` counts the distinct repos the rule appeared in.
 - `findingsByTier`: sums the exact counts of every run.
 
+## Remote MCP endpoint
+
+With `CLEAR_A11Y_MCP=on`, the server also serves Clear A11Y's MCP tools at `POST /mcp` (Streamable HTTP, stateless), so coding agents can scan the sites your team allows without installing anything:
+
+```sh
+claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
+  --header "Authorization: Bearer $CLEAR_A11Y_TOKEN"
+```
+
+- Tools: `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. Never `scan_repo`, `--boot` or local paths, and not the knowledge tools (local stdio server only): results show no server paths, `get_report` returns markdown, JSON or SARIF inline, and HTML reports and screenshots are not offered.
+- The endpoint always needs the bearer token, so `CLEAR_A11Y_MCP=on` refuses to start without `CLEAR_A11Y_TOKEN`. When `HOST` is not a loopback address it also refuses to start without `ALLOWED_TARGETS`.
+- Every URL passes the same SSRF guard as `POST /scans`; crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
+- A request with an `Origin` header (a web page) is refused unless that origin is in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`. Agents and CLIs send none.
+- Scans run in the server process with one shared headless browser, `CLEAR_A11Y_MCP_MAX_CONCURRENT` at a time (default 1); more are refused until one finishes. Progress notifications stream back while a scan runs. The 20 most recent scans are kept (in memory, files under `$DATA_DIR/mcp/`); older ones are deleted.
+- `GET` and `DELETE /mcp` answer `405`: there are no sessions.
+
+The tools are the same code as the local `@clear-a11y/mcp` server ([`@clear-a11y/mcp-tools`](../../packages/mcp-tools)). Agent setup and the differences from the local server: [MCP guide](../../docs/mcp.md#remote-a-shared-server).
+
 ## Environment variables
 
 | Variable                          | Default                   | Meaning                                                                                                                                                |
@@ -301,6 +320,9 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/runs/summary
 | `CLEAR_A11Y_MIN_SCHEDULE_MINUTES` | `15`                      | Shortest allowed gap between two runs of a schedule.                                                                                                   |
 | `ALLOWED_WEBHOOKS`                | (none)                    | Comma-separated origins webhooks may call. Without it, any host that resolves only to public addresses.                                                |
 | `CLEAR_A11Y_WEBHOOK_SECRET`       | (none)                    | At least 16 characters. Signs webhook bodies (`X-Clear-A11y-Signature`).                                                                               |
+| `CLEAR_A11Y_MCP`                  | `off`                     | `on` serves the MCP tools at `/mcp`. Needs `CLEAR_A11Y_TOKEN`, and `ALLOWED_TARGETS` when `HOST` is not loopback.                                      |
+| `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`  | (none)                    | Comma-separated browser origins allowed to call `/mcp`. Requests with any other `Origin` header get `403`.                                             |
+| `CLEAR_A11Y_MCP_MAX_CONCURRENT`   | `1`                       | Scans and keyboard walks `/mcp` runs at once (1 to 16).                                                                                                |
 
 ## Security model
 
@@ -312,6 +334,8 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/runs/summary
 - **Limits.** Body size, targets, pages, timeout and a per-IP rate limit on scan creation (also applied to creating, changing and manually running schedules). At most `CLEAR_A11Y_MAX_SCHEDULES` schedules, each at most once every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`. HTTP request timeout is 30 s; scans run in the worker, so `POST /scans` returns at once.
 - **Run analytics.** `POST /runs` accepts only the strict run-event schema: counts, a repo name, a commit hash, and finding ids with rule id and tier. There is no field for URLs, selectors, page text or user names. `POST /scans` refuses `analytics.endpoint`, so a request can't make the server post anywhere.
 - **Reports.** HTML reports are self-contained and served with `Content-Security-Policy: default-src 'none'; img-src data:; ...; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff`.
+
+- **Remote MCP.** `/mcp` is off by default. When on, it always needs the token, checks the `Origin` header against `CLEAR_A11Y_MCP_ALLOWED_ORIGINS` (DNS rebinding), and offers only tools that take URLs: nothing that reads the server's files or runs code. Off the loopback, `ALLOWED_TARGETS` is mandatory, so a leaked token can only scan the sites you listed.
 
 Not in scope: user accounts, multiple tenants, a web UI. Put a reverse proxy with TLS in front when you expose it.
 

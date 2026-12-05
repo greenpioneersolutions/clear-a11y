@@ -56,6 +56,12 @@ The knowledge tools answer from Clear A11Y's own docs and link to the W3C Unders
 and the ARIA Authoring Practices for the standard's own wording. Every answer names its WCAG
 success criteria with a link: cite them in your summary.
 
+On a team's remote server (`/mcp` over HTTP) only `scan_url`, `keyboard_walk`, `get_findings` and
+`get_report` exist: there is no `scan_repo` and no knowledge tools (use the local server for
+those), results show no file paths, `get_report` returns
+markdown, JSON or SARIF inline (no HTML), and URLs outside the server's allowlist are refused. If a
+call says the server is busy, wait for the running scan to finish and try again.
+
 ## Tiers
 
 - **violation**: deterministic and high certainty. Fix it. These are the only findings allowed to

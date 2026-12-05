@@ -1483,6 +1483,18 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Why:** A chat channel that fires on every run gets muted; `violation` is the tier allowed to fail CI. Outbound requests are the main SSRF surface; chat webhook URLs carry secrets.
 - **Alternatives:** Reusing `ALLOWED_TARGETS` (mixes two different trust lists); notifying on any new finding (noisy); retries with backoff (later, if asked for).
 
+## 2026-12-04: MCP tools move to `@clear-a11y/mcp-tools` (ADR 0011)
+
+- **Decision:** The MCP tools, schemas, store, context and `SKILL.md` live in `packages/mcp-tools` (`type:feature`, `scope:mcp`, `publish:public`). `apps/mcp` keeps `main.ts` (stdio), re-exports the package, and copies `SKILL.md` in at build (`mcp:copy-skill`, gitignored) so `@clear-a11y/mcp/SKILL.md` still resolves.
+- **Why:** The server's `/mcp` must reuse the tools without duplication, and an app may not import another app. Keeping `SKILL.md` next to the tools it describes gives both servers one copy.
+- **Alternatives:** Server importing `apps/mcp` (breaks module boundaries); a second copy of the tools (drift); moving only `SKILL.md`'s consumers (pnpm doesn't hoist transitive packages, so `cp node_modules/@clear-a11y/mcp/SKILL.md` would break).
+
+## 2026-12-04: Remote MCP is stateless, token-only, and offers URL tools only (ADR 0011)
+
+- **Decision:** `POST /mcp` (Streamable HTTP, stateless, opt-in `CLEAR_A11Y_MCP=on`) serves `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. Always needs the bearer token; `ALLOWED_TARGETS` is mandatory when `HOST` is not loopback; requests with an `Origin` not in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS` get 403. Every URL goes through the SSRF guard before the browser starts. Output never shows server paths; `get_report` is inline and refuses HTML; screenshots are off. `CLEAR_A11Y_MCP_MAX_CONCURRENT` (1) scans at once, further calls refused. stdio is unchanged.
+- **Why:** A remote browser inside the network is the risk; tying it to the token, a mandatory allowlist and an Origin check bounds what a leaked token or a malicious web page can do. Tools that read server files or run code have no place on a shared server.
+- **Alternatives:** Sessionful transport (more state, no feature needs it); queuing remote scans (MCP calls expect an answer in the request); OAuth (out of scope: no accounts in this slice).
+
 ## 2026-12-04: The static test server serves `.xml` as XML
 
 - **Decision:** `startStaticServer` in `@clear-a11y/browser` serves `.xml` as `application/xml`.
