@@ -356,6 +356,10 @@ async function writeOutputs(run: FixRun, outDir: string): Promise<void> {
   run.outDir = outDir;
 }
 
+/** Text for one Markdown table cell: backslashes first, then pipes, on one line. */
+export const tableCell = (text: string) =>
+  text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
 const pct = (r: number | null) => (r === null ? 'n/a' : `${Math.round(r * 1000) / 10}%`);
 
 /** Plain summary for the terminal. */
@@ -399,7 +403,7 @@ export function fixSummaryMarkdown(run: FixRun): string {
     '| --- | --- | --- | --- |',
     ...run.items.map(
       (i) =>
-        `| \`${i.key}\` | ${i.ruleIds.map((r) => `\`${r}\``).join(', ')} | ${i.outcome}${i.patchFile ? ` (\`${i.patchFile}\`)` : ''}${i.pullRequest ? ` ([#${i.pullRequest.number}](${i.pullRequest.url}))` : ''} | ${i.reason.replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`,
+        `| \`${i.key}\` | ${i.ruleIds.map((r) => `\`${r}\``).join(', ')} | ${i.outcome}${i.patchFile ? ` (\`${i.patchFile}\`)` : ''}${i.pullRequest ? ` ([#${i.pullRequest.number}](${i.pullRequest.url}))` : ''} | ${tableCell(i.reason)} |`,
     ),
   ];
   for (const i of run.items.filter((x) => x.outcome === 'kept' && x.diff))
