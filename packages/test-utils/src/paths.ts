@@ -17,5 +17,7 @@ export const fixturesDir = (): string => join(findWorkspaceRoot(), 'fixtures');
 export const fixturesSiteDir = (): string => join(fixturesDir(), 'site');
 export const fixturesExpectedDir = (): string => join(fixturesDir(), 'expected');
 export const fixturesReposDir = (): string => join(fixturesDir(), 'repos');
+/** Expected findings for the fixture PDFs (the PDF benchmark layer). */
+export const fixturesPdfExpectedDir = (): string => join(fixturesDir(), 'expected-pdf');
 /** Persona tasks for the fixture benchmark (fixtures/personas.json). */
 export const fixturesPersonasFile = (): string => join(fixturesDir(), 'personas.json');
