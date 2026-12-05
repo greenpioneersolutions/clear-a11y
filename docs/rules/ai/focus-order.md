@@ -35,3 +35,4 @@ The finding's `fix` starts with the model's concrete suggestion when it gave one
 ## Examples
 
 - Measured backward jumps are deterministic: see [`keyboard/focus-order-backward`](../keyboard/focus-order-backward.md).
+- Correct pattern: [`fixtures/site/keyboard/focus-order-backward-ok.html`](../../../fixtures/site/keyboard/focus-order-backward-ok.html)

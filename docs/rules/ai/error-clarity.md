@@ -44,3 +44,4 @@ The finding's `fix` starts with the model's concrete suggestion when it gave one
 ## Examples
 
 - Barrier: [`fixtures/site/wcag/3-3-3-error-suggestion.html`](../../../fixtures/site/wcag/3-3-3-error-suggestion.html)
+- Correct pattern: [`fixtures/site/wcag/3-3-3-error-suggestion-ok.html`](../../../fixtures/site/wcag/3-3-3-error-suggestion-ok.html)

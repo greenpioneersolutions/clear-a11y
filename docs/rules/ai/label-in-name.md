@@ -42,3 +42,4 @@ The finding's `fix` starts with the model's concrete suggestion when it gave one
 ## Examples
 
 - Exact mismatches are deterministic: see [`at/label-in-name`](../at/label-in-name.md).
+- Correct pattern: [`fixtures/site/at/label-in-name-ok.html`](../../../fixtures/site/at/label-in-name-ok.html)
