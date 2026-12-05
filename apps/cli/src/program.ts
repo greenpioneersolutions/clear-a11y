@@ -20,16 +20,19 @@ import {
   allRules,
   benchmarkToMarkdown,
   engineKeys,
+  parseRouteMap,
   runFixtureBenchmark,
   scan,
   scanRepo,
   VERSION,
+  watchRepo,
   type RepoRuntimeSummary,
 } from '@clear-a11y/runner';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildConfig, classifyTargets, parseList, parseTier, type ScanFlags } from './options.js';
+import { renderWatchEvent } from './watch-output.js';
 
 export interface Io {
   out(text: string): void;
@@ -206,6 +209,125 @@ export function createProgram(io: Io = processIo): Command {
       );
       for (const w of written) io.out(`Wrote ${w.format}: ${w.path}\n`);
     });
+
+  program
+    .command('watch')
+    .description(
+      "Watch a repo's source files and, after each change, re-scan only the routes it affects on your local dev server, then print what is new and what is fixed. Localhost only: pass --url of a dev server on this machine, or --boot to start the repo's dev script. Writes report.json with the latest state to --out after every run.",
+    )
+    .argument('[repo]', 'the repo to watch', '.')
+    .option('--url <url>', 'your running dev server, e.g. http://localhost:3000/ (localhost only)')
+    .option(
+      '--boot',
+      "start the repo's dev script instead of --url. Runs the repo's code on this machine; only for repos you trust. Never installs dependencies",
+    )
+    .option(
+      '--routes <file>',
+      'route map JSON: source globs to routes, e.g. {"src/pages/checkout/**": ["/checkout"]} (same format as the GitHub Action)',
+    )
+    .option(
+      '--route <list>',
+      'routes scanned at start and when a change maps to no route',
+      wrap(parseList),
+      ['/'],
+    )
+    .option(
+      '--watch <list>',
+      'repo folders to watch (default: the detected source folders)',
+      wrap(parseList),
+    )
+    .option('--debounce <ms>', 'quiet time after the last change before a re-scan', intArg, 300)
+    .option('-c, --config <file>', 'JSON config file (engines, viewports, timeouts)')
+    .option(
+      '-o, --out <dir>',
+      'where report.json with the latest state is written',
+      '.clear-a11y/watch',
+    )
+    .option(
+      '--viewport <list>',
+      'viewports: desktop, mobile, reflow or WIDTHxHEIGHT',
+      wrap(parseList),
+    )
+    .addOption(
+      new Option(
+        '--engines <list>',
+        `only run these engines (${engineKeys().join(', ')})`,
+      ).argParser(wrap(parseList)),
+    )
+    .option('--screenshots', 'capture screenshot evidence (off by default to keep re-scans fast)')
+    .option('--json', 'print one JSON object per event instead of text')
+    .action(
+      async (
+        repoPath: string,
+        flags: {
+          url?: string;
+          boot?: boolean;
+          routes?: string;
+          route: string[];
+          watch?: string[];
+          debounce: number;
+          config?: string;
+          out: string;
+          viewport?: string[];
+          engines?: string[];
+          screenshots?: boolean;
+          json?: boolean;
+        },
+      ) => {
+        const root = resolve(repoPath);
+        const routes = flags.routes
+          ? parseRouteMap(JSON.parse(await readFile(resolve(flags.routes), 'utf-8')))
+          : {};
+        const input = await buildConfig({
+          ...(flags.config ? { config: flags.config } : {}),
+          out: flags.out,
+          format: ['json'],
+          ...(flags.viewport ? { viewport: flags.viewport } : {}),
+          screenshots: flags.screenshots === true,
+        });
+        const outDir = resolve(flags.out);
+        const stop = new AbortController();
+        const onSignal = () => stop.abort();
+        process.once('SIGINT', onSignal);
+        process.once('SIGTERM', onSignal);
+        let baseUrl = flags.url ?? '';
+        try {
+          const handle = await watchRepo({
+            root,
+            ...(flags.url ? { url: flags.url } : {}),
+            ...(flags.boot ? { boot: true } : {}),
+            routes,
+            fallbackRoutes: flags.route,
+            ...(flags.watch ? { watchDirs: flags.watch } : {}),
+            debounceMs: flags.debounce,
+            config: input,
+            ...(flags.engines ? { only: flags.engines } : {}),
+            ignore: [outDir],
+            log: consoleLogger('warn'),
+            signal: stop.signal,
+            onEvent: (event) => {
+              if (event.type === 'ready') baseUrl = event.baseUrl;
+              if (flags.json) {
+                const { type } = event;
+                const body =
+                  type === 'scanned'
+                    ? { type, files: event.files, urls: event.urls, diff: event.diff }
+                    : event;
+                io.out(JSON.stringify(body) + '\n');
+              } else io.out(renderWatchEvent(event, baseUrl, { color: io.color === true }));
+              if (event.type === 'scanned')
+                void writeReports(event.state, outDir, ['json']).catch((err: unknown) =>
+                  io.err(`clear-a11y: could not write report.json: ${String(err)}\n`),
+                );
+            },
+          });
+          await handle.done;
+        } finally {
+          process.off('SIGINT', onSignal);
+          process.off('SIGTERM', onSignal);
+        }
+      },
+    );
 
   program
     .command('diff')
