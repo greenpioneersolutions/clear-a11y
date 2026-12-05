@@ -29,6 +29,30 @@ describe('parseSitemap', () => {
     ).toEqual(['https://a.test/c']);
     expect(parseSitemap('not xml at all')).toEqual({ urls: [], sitemaps: [] });
   });
+
+  it('ignores comments, empty and self-closing locs, and entries without a closing tag', () => {
+    expect(
+      parseSitemap(
+        '<urlset><!-- <url><loc>https://a.test/commented</loc></url> -->' +
+          '<url><loc/></url><url><loc>  </loc></url>' +
+          '<url><LOC>https://a.test/upper</LOC></url>' +
+          '<url><loc>https://a.test/<![CDATA[x>y]]></loc></url>' +
+          '<url><loc>https://a.test/open',
+      ).urls,
+    ).toEqual(['https://a.test/upper', 'https://a.test/x>y']);
+  });
+
+  it('stays linear on hostile input (many unclosed tags)', () => {
+    const start = Date.now();
+    for (const bad of [
+      '<url><loc>'.repeat(200_000),
+      '<url'.repeat(200_000),
+      '<![CDATA['.repeat(200_000),
+      `<url><loc>${'<![CDATA['.repeat(200_000)}</loc></url>`,
+    ])
+      parseSitemap(bad);
+    expect(Date.now() - start).toBeLessThan(2_000);
+  });
 });
 
 describe('sitemap seeding', () => {
