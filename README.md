@@ -114,6 +114,15 @@ clear-a11y review reports/report.json --tester "Sam Rivera"
 
 A browser window opens on each scanned page with the finding highlighted. Agree (Alt+Shift+A) or disagree (Alt+Shift+D) and move on, log issues the scan missed, and get an audit report (`audit.html` and `audit.json`) with confirmed, rejected and tester-logged issues, the success criteria covered and the review time. Verdicts never change a finding's tier. See [docs/review.md](docs/review.md).
 
+### 7. File tickets
+
+```sh
+clear-a11y issues .clear-a11y/report.json --tracker jira            # dry run: prints what it would file
+clear-a11y issues .clear-a11y/report.json --tracker jira --create   # files them
+```
+
+`clear-a11y issues` sends findings to Jira Cloud, Azure DevOps, GitHub Issues or a CSV file, with the message, WCAG criterion, tier, element, page, state and viewport, the evidence (screenshots attached where the tracker allows, the focus path as text), fix guidance with code, the source file and line for repo findings, and the retest command. A tracking key on each ticket means nothing is filed twice, and `--close-resolved` closes tickets a retest or diff proves fixed. Credentials come only from environment variables you name. See [docs/tickets.md](docs/tickets.md).
+
 ### In your Playwright tests
 
 ```ts
