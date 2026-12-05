@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { userInfo } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { consoleLogger } from '@clear-a11y/browser';
 import { resolveConfig, type ClearA11yConfigInput, type ScanResult } from '@clear-a11y/core';
 import { parseScanResult, writeReports } from '@clear-a11y/reporter';
 import {
   createSession,
+  defaultTester,
   formatDuration,
   importReportAnswers,
   isSessionPath,
@@ -40,17 +40,6 @@ const isHttpUrl = (value: string) => {
     return false;
   }
 };
-
-/** Default tester name: $CLEAR_A11Y_TESTER, else the operating system user name. */
-export function defaultTester(env: Record<string, string | undefined> = process.env): string {
-  const fromEnv = env['CLEAR_A11Y_TESTER']?.trim();
-  if (fromEnv) return fromEnv;
-  try {
-    return userInfo().username || 'Tester';
-  } catch {
-    return 'Tester';
-  }
-}
 
 /** What `review` was given: URLs to scan first, a report to start from, or a session to resume. */
 export type ReviewTarget =

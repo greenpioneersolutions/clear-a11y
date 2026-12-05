@@ -24,7 +24,13 @@ import {
   setCursor,
 } from './session.js';
 import { viewportFor } from './states.js';
-import { isSessionPath, loadSession, saveSession, writeSessionOutputs } from './store.js';
+import {
+  defaultTester,
+  isSessionPath,
+  loadSession,
+  saveSession,
+  writeSessionOutputs,
+} from './store.js';
 import { finding, scanResult } from '../../test/data.js';
 
 const A = 'http://127.0.0.1:4173/a.html';
@@ -428,6 +434,11 @@ describe('audit report', () => {
 });
 
 describe('store', () => {
+  it('names the tester from the environment or the user name', () => {
+    expect(defaultTester({ CLEAR_A11Y_TESTER: ' Ada ' })).toBe('Ada');
+    expect(defaultTester({}).length).toBeGreaterThan(0);
+  });
+
   it('saves, loads and writes calibration and audit files', async () => {
     const dir = join(await mkdtemp(join(tmpdir(), 'review-')), 'test-session');
     const s = applyVerdict(sessionOf(), { findingId: finding().id, verdict: 'confirmed' });
