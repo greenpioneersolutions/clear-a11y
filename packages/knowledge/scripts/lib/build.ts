@@ -58,7 +58,8 @@ export interface ContractInput {
 
 /** The parts of bench-results/latest.json the index keeps. */
 export interface BenchInput {
-  label: string;
+  /** Set by `bench:run -- --label=<name>`; a plain `bench:run` writes none. */
+  label?: string;
   generatedAt: string;
   pages: number;
   recall: number;
@@ -406,7 +407,7 @@ export function buildIndex(input: BuildInput): BuildOutput {
 
   // 4. Benchmark coverage snapshot.
   const coverage: CoverageSnapshot = {
-    label: input.bench.label,
+    label: input.bench.label ?? 'latest',
     generatedAt: input.bench.generatedAt,
     pages: input.bench.pages,
     recall: input.bench.recall,
