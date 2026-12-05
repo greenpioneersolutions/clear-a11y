@@ -56,6 +56,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Scan every page and state your Playwright tests reach, with their login: a fixture, a matcher and a merged report.',
   },
   {
+    source: 'docs/pdf.md',
+    slug: 'guides/pdf',
+    title: 'PDF checks',
+    description:
+      'Check PDFs linked from your pages or kept in your repo with veraPDF: install, options, rules and limits.',
+  },
+  {
     source: 'docs/desktop.md',
     slug: 'guides/desktop',
     title: 'Desktop app',
@@ -219,6 +226,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     source: 'docs/adr/0022-ticket-export.md',
     slug: 'architecture/adr/0022-ticket-export',
     description: 'ADR 0022: ticket export to Jira, Azure DevOps and GitHub Issues.',
+  },
+  {
+    source: 'docs/adr/0023-pdf-checks-verapdf.md',
+    slug: 'architecture/adr/0023-pdf-checks-verapdf',
+    description:
+      'ADR 0023: PDF checks with veraPDF; opt-in, findings on the PDF, WCAG mapping only where sound.',
   },
   {
     source: 'docs/adr/0025-fix-pull-requests.md',
