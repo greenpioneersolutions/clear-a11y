@@ -1,25 +1,3 @@
-export {
-  createServer,
-  INSTRUCTIONS,
-  SERVER_NAME,
-  SERVER_VERSION,
-  SKILL_PATH,
-  TOOL_NAMES,
-  type ClearA11yMcpServer,
-} from './server.js';
-export {
-  createContext,
-  optionsFromEnv,
-  type ServerContext,
-  type ServerOptions,
-} from './context.js';
-export { ScanStore, newScanId, type StoredScan } from './store.js';
-export { checkUrl, checkRepoPath, parseAllowedOrigins, InputError } from './safety.js';
-export {
-  compactFinding,
-  filterFindings,
-  paginate,
-  toMarkdown,
-  UNTRUSTED_NOTICE,
-  type CompactFinding,
-} from './format.js';
+// The tools, schemas and server factory live in @clear-a11y/mcp-tools (shared with the remote
+// /mcp endpoint of the self-hosted server). This package is the stdio entry point.
+export * from '@clear-a11y/mcp-tools';

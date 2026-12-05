@@ -6,8 +6,7 @@ for (const method of ['log', 'info', 'debug', 'trace', 'dir'] as const) {
 }
 
 const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
-const { createServer } = await import('./server.js');
-const { optionsFromEnv } = await import('./context.js');
+const { createServer, optionsFromEnv } = await import('@clear-a11y/mcp-tools');
 
 const mcp = createServer(optionsFromEnv());
 let closing = false;
