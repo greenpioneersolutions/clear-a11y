@@ -2,7 +2,7 @@ import { resolveConfig } from './config.js';
 import { layerOf } from './rule.js';
 
 describe('config', () => {
-  it('defaults to no AI provider and all deterministic engines on', () => {
+  it('defaults to no AI provider and all deterministic engines on, except opt-in PDF checks', () => {
     const c = resolveConfig();
     expect(c.ai.provider).toBe('none');
     expect(c.at.guidepup).toBe(false);
@@ -15,6 +15,13 @@ describe('config', () => {
       at: true,
       widgets: true,
       voice: true,
+      pdf: false,
+    });
+    expect(c.pdf).toEqual({
+      sameOrigin: true,
+      maxDocuments: 20,
+      maxBytes: 25_000_000,
+      timeoutMs: 120_000,
     });
     expect(c.viewports[0]).toEqual({ name: 'desktop', width: 1280, height: 800 });
     expect(c.failOn).toBe('violation');

@@ -56,6 +56,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Scan every page and state your Playwright tests reach, with their login: a fixture, a matcher and a merged report.',
   },
   {
+    source: 'docs/pdf.md',
+    slug: 'guides/pdf',
+    title: 'PDF checks',
+    description:
+      'Check PDFs linked from your pages or kept in your repo with veraPDF: install, options, rules and limits.',
+  },
+  {
     source: 'docs/desktop.md',
     slug: 'guides/desktop',
     title: 'Desktop app',
@@ -200,6 +207,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0021-playwright-fixture',
     description:
       'ADR 0021: scanning inside Playwright tests; read-only engines in place, interactive ones on a new tab.',
+  },
+  {
+    source: 'docs/adr/0022-pdf-checks-verapdf.md',
+    slug: 'architecture/adr/0022-pdf-checks-verapdf',
+    description:
+      'ADR 0022: PDF checks with veraPDF; opt-in, findings on the PDF, WCAG mapping only where sound.',
   },
   {
     source: 'CONTRIBUTING.md',

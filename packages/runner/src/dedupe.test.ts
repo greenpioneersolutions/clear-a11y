@@ -177,6 +177,15 @@ describe('createEngines', () => {
     expect(ENGINE_REGISTRY.map((r) => r.key)).toContain('static');
   });
 
+  it('runs the PDF checks only when asked: engines.pdf or --only pdf', () => {
+    const names = (config: Parameters<typeof resolveConfig>[0], only?: string[]) =>
+      createEngines(resolveConfig(config), only).map((e) => e.name);
+    expect(names({})).not.toContain('engine-pdf');
+    expect(names({ engines: { pdf: true } })).toContain('engine-pdf');
+    expect(names({}, ['pdf'])).toEqual(['engine-pdf']);
+    expect(createEngines(resolveConfig(), ['pdf'])[0]?.mutatesPage).toBe(false);
+  });
+
   it('registers the AI judges only when a provider is configured (default none sends nothing)', () => {
     const names = (config: Parameters<typeof resolveConfig>[0], only?: string[]) =>
       createEngines(resolveConfig(config), only).map((e) => e.name);

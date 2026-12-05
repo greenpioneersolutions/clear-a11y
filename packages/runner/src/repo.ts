@@ -49,6 +49,8 @@ import {
   type StoryIndexEntry,
 } from '@clear-a11y/repo';
 import { finalizeFindings } from './dedupe.js';
+import { scanRepoPdfs } from './repo-pdf.js';
+import type { PdfValidator } from '@clear-a11y/engine-pdf';
 import {
   createScanner,
   VERSION,
@@ -76,6 +78,8 @@ export interface RepoScanOptions
   devServer?: Pick<StartDevServerOptions, 'spawn' | 'onSpawn'>;
   /** Test hook for reading a running Storybook's index. */
   fetch?: FetchLike;
+  /** Validator for the PDF layer (`engines.pdf`). Default: veraPDF as `config.pdf` describes. */
+  pdfValidator?: PdfValidator;
 }
 
 export interface RepoRuntimeSummary {
@@ -424,11 +428,22 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
   const runtimeFindings = finalizeFindings(out.findings);
   summary.pages = new Set(out.pages.map((p) => p.url)).size;
   summary.findings = runtimeFindings.length;
-  const findings = finalizeFindings([...staticScan.result.findings, ...runtimeFindings]);
+  // PDF layer (opt-in): PDFs kept in the repo, validated with veraPDF.
+  const pdfOn = options.only?.length ? options.only.includes('pdf') : ctx.config.engines.pdf;
+  const pdf = pdfOn
+    ? await scanRepoPdfs(root, ctx.config, repoConfig, log, options.pdfValidator)
+    : undefined;
+  for (const n of pdf?.notices ?? []) log.warn(n);
+  out.pages.push(...(pdf?.pages ?? []));
+  const findings = finalizeFindings([
+    ...staticScan.result.findings,
+    ...runtimeFindings,
+    ...(pdf?.findings ?? []),
+  ]);
   const target = repoTarget(root);
   return {
     detection: staticScan.detection,
-    notices: [...staticScan.notices, ...out.notices],
+    notices: [...staticScan.notices, ...out.notices, ...(pdf?.notices ?? [])],
     runtime: summary,
     result: {
       ...staticScan.result,

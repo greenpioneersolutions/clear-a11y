@@ -1,4 +1,11 @@
-export { retest, splitManual, viewportByName, repoPathOf, type RetestOptions } from './retest.js';
+export {
+  retest,
+  splitManual,
+  viewportByName,
+  repoPathOf,
+  pageViewsToReopen,
+  type RetestOptions,
+} from './retest.js';
 export { locateElement, normalizeName, isIdSelector, type Location } from './locate.js';
 export {
   FIX_VERIFIERS,

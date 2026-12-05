@@ -1709,7 +1709,7 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 
 ## 2026-12-05: Clear A11Y inside Playwright tests (ADR 0021)
 
-- **Decision:** ADR number 0021 (0018 is engine observations, 0019 the human verdict layer, 0020 AI recommendations). New public package `@clear-a11y/playwright` (`packages/playwright`, `type:feature`, `scope:playwright`, `publish:public`), generated with `@nx/js:library`. It only adapts: the logic is `scanLivePage` in `@clear-a11y/runner`. `@playwright/test` is a peer dependency (`>=1.50.0`). See [ADR 0020](adr/0021-playwright-fixture.md).
+- **Decision:** ADR number 0021 (0018 is engine observations, 0019 the human verdict layer, 0020 AI recommendations). New public package `@clear-a11y/playwright` (`packages/playwright`, `type:feature`, `scope:playwright`, `publish:public`), generated with `@nx/js:library`. It only adapts: the logic is `scanLivePage` in `@clear-a11y/runner`. `@playwright/test` is a peer dependency (`>=1.50.0`). See [ADR 0021](adr/0021-playwright-fixture.md).
 - **Decision:** Engines with `mutatesPage: false` (`static`, `voice`, `ai`) run on the test's page in place. Every other engine is interactive: off by default, and with `interactive: true` it runs through the runner's normal scanner on a new tab of the test's browser context (`contextSession`), so the login carries over and the test's page is never touched.
 - **Why:** Scanning must never change what the test does. A new tab in the same context keeps everything the test configured on the context (credentials, headers, locale, permissions); a fresh context with copied storage state would lose those.
 - **Alternatives:** Interactive engines on by default (slow, and the state explorer submits forms in a context that shares cookies with the test); a fresh context per scan (loses context options).
@@ -1728,3 +1728,21 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** The example project `fixtures/playwright-example` is its own Nx project with a new tag, `type:example` (may depend on feature, engine, data-access and util projects, like a user's project), so it can import the public package. Its site lives in the project, not under `fixtures/site/`, so the benchmark doesn't change; `fixtures/scripts/serve.mjs` gained `--root=<folder under fixtures/>` to serve it. Its `e2e` target is inferred by `@nx/playwright` and runs in CI with the other affected `e2e` targets.
 - **Why:** Predictable for teams adopting it in an existing suite; nothing shared between Playwright workers; the example and the tests exercise the package exactly as users will.
 - **Alternatives:** Wrapping page actions to scan after each step (fragile across Playwright versions, slow); one report file per worker merged afterwards (needs a shared folder; attachments are Playwright's own channel).
+
+## 2026-12-05: PDF checks with veraPDF (ADR 0022)
+
+- **Decision:** New engine `@clear-a11y/engine-pdf` (engine generator), read-only and off by default (`engines.pdf: false`, `--engines pdf`). It runs the veraPDF command line with the built-in PDF/UA-1 profile; `pdf.profile` swaps in another profile file. See [ADR 0022](adr/0022-pdf-checks-verapdf.md).
+- **Decision:** veraPDF 1.30.4 has no built-in WCAG profile (checked with `verapdf --list`). The experimental WCAG 2.2 machine profile from veraPDF-validation-profiles works with `--profile` (checked against the fixture PDFs); it is documented as an opt-in, not bundled.
+- **Decision:** Without veraPDF or Java the engine logs one line per scan and reports nothing; it never fails a scan. veraPDF errors and unreadable PDFs show on the PDF's row in "Pages scanned".
+- **Decision:** Findings are reported on the PDF (`state: 'document'`, `viewport: 'none'`), one per rule and PDF page (or `document`), so a PDF linked from many pages is reported once. Repo PDFs are `repo:<path>` with `source.line` 1.
+- **Decision:** 14 grouped rules; WCAG mapping only where W3C's PDF techniques support it (`PDF_UA1_MAP`). Font, Unicode, identifier, XFA and encryption requirements are logged, not reported. Only `pdf/figure-alt` is a `violation`.
+- **Why:** Reuse the PDF Association's validator instead of writing our own; keep contributors Java-free; keep `violation` precision.
+- **Alternatives:** Our own checks with pdf.js; reporting every PDF/UA failure; findings on the linking page; PDF issues in the site benchmark.
+
+## 2026-12-05: PDF checks details
+
+- **Decision:** Discovery reads links, areas, embeds, objects and iframes in the default state at the first viewport. Downloads use `page.context().request`, which shares cookies and goes through the browser's proxy, so the egress guard applies (checked: a private address through the guard gets a 403 and a blocked entry). Same origin by default; a redirect to another origin is not followed into a check.
+- **Decision:** `Engine.takeDocuments?()` (optional, `@clear-a11y/browser`) lets the runner list checked PDFs as scanned pages without changing the Finding or ScanResult schema.
+- **Decision:** PDF rules are written in one rules file and their doc pages by hand from the generator's template, not with the rule generator: it creates an HTML barrier and correct-pattern page per rule, but PDF barriers are seeded in fixture PDFs.
+- **Decision:** Fixture PDFs are built by `fixtures/scripts/build-pdfs.mjs` with no dependencies and our own Type 3 font (glyphs drawn as blocks, real text through a ToUnicode map), so no font or document licence is involved. A fixtures test fails when the checked-in PDFs differ from what the script builds. `accessible.pdf` passes PDF/UA-1; `barriers.pdf` seeds 8 issues on 2 pages.
+- **Decision:** The benchmark scores PDFs in a separate section, from `fixtures/expected-pdf/*.json`, by PDF page (or document) and success criterion. Without veraPDF it records "skipped" with the reason. CI's new `pdf` job installs Temurin 21 and the veraPDF 1.30.4 CLI (checksummed installer, CLI pack only) and runs the PDF integration tests and the PDF benchmark; no other job needs Java.

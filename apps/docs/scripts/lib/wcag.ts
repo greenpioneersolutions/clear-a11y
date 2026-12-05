@@ -27,6 +27,7 @@ export const LAYER_NAMES: Record<string, string> = {
   ai: 'AI judges',
   persona: 'Persona agents',
   repo: 'Repo (source lint)',
+  pdf: 'PDF documents (veraPDF)',
 };
 
 export const LAYER_ORDER = Object.keys(LAYER_NAMES);

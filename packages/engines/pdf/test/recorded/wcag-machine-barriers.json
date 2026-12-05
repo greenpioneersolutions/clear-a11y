@@ -1,0 +1,255 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.30.4",
+          "buildDate": 1794251220000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.30.4",
+          "buildDate": 1794251400000
+        },
+        {
+          "id": "apps",
+          "version": "1.30.0",
+          "buildDate": 1794259140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "barriers.pdf",
+          "size": 6308
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 101,
+              "failedRules": 6,
+              "passedChecks": 548,
+              "failedChecks": 12,
+              "tags": [
+                "figure",
+                "metadata",
+                "critical",
+                "alt-text",
+                "minor",
+                "structure",
+                "artifact",
+                "major",
+                "machine",
+                "syntax",
+                "text",
+                "page",
+                "lang"
+              ],
+              "ruleSummaries": [
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 14289-1:2014",
+                  "clause": "7.2",
+                  "testNumber": 34,
+                  "status": "failed",
+                  "failedChecks": 7,
+                  "tags": ["major", "machine", "text", "lang"],
+                  "description": "Natural language for text in page content shall be determined",
+                  "object": "SETextItem",
+                  "test": "gContainsCatalogLang == true || Lang != null",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](8 0 obj PDPage)/contentStream[0](21 0 obj PDSemanticContentStream)/content[0]{mcid:0}/contentItem[0]{mcid:0}",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](8 0 obj PDPage)/contentStream[0](21 0 obj PDSemanticContentStream)/content[1]{mcid:1}/contentItem[0]{mcid:1}",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](8 0 obj PDPage)/contentStream[0](21 0 obj PDSemanticContentStream)/content[2]{mcid:2}/contentItem[0]{mcid:2}",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](9 0 obj PDPage)/contentStream[0](22 0 obj PDSemanticContentStream)/content[0]{mcid:0}/contentItem[0]{mcid:0}",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](9 0 obj PDPage)/contentStream[0](22 0 obj PDSemanticContentStream)/content[2]/contentItem[0]",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](9 0 obj PDPage)/contentStream[0](22 0 obj PDSemanticContentStream)/content[3]{mcid:2}/contentItem[0]{mcid:2}",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](9 0 obj PDPage)/contentStream[0](22 0 obj PDSemanticContentStream)/content[4]{mcid:3}/contentItem[0]{mcid:3}",
+                      "errorMessage": "Natural language for text in page content cannot be determined",
+                      "errorArguments": []
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 14289-1:2014",
+                  "clause": "7.18.3",
+                  "testNumber": 1,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "tags": ["minor", "machine", "page"],
+                  "description": "Every page on which there is an annotation shall contain in its page dictionary the key Tabs, and its value shall be S",
+                  "object": "PDPage",
+                  "test": "containsAnnotations == false || Tabs == 'S'",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](8 0 obj PDPage)",
+                      "errorMessage": "A page with annotation(s) contains Tabs key with value null instead of S",
+                      "errorArguments": [null]
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 14289-1:2014",
+                  "clause": "7.1",
+                  "testNumber": 3,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "tags": ["artifact", "critical", "machine"],
+                  "description": "Content shall be marked as Artifact or tagged as real content",
+                  "object": "SESimpleContentItem",
+                  "test": "isTaggedContent == true || parentsTags.contains('Artifact') == true",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](9 0 obj PDPage)/contentStream[0](22 0 obj PDSemanticContentStream)/content[2]/contentItem[0]",
+                      "errorMessage": "Content is neither marked as Artifact nor tagged as real content",
+                      "errorArguments": []
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 14289-1:2014",
+                  "clause": "7.1",
+                  "testNumber": 10,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "tags": ["minor", "machine", "syntax"],
+                  "description": "The document catalog dictionary shall include a ViewerPreferences dictionary containing a DisplayDocTitle key, whose value shall be true",
+                  "object": "CosDocument",
+                  "test": "DisplayDocTitle == true",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root",
+                      "errorMessage": "ViewerPreferences dictionary is not present in the document Catalog, or DisplayDocTitle key is set to false or is not present in the ViewerPreferences dictionary (ViewerPreferences = dictionary(size = 1), DisplayDocTitle = false)",
+                      "errorArguments": ["dictionary(size = 1)", "false"]
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 14289-1:2014",
+                  "clause": "7.1",
+                  "testNumber": 9,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "tags": ["metadata", "major", "machine"],
+                  "description": "The Metadata stream in the document's catalog dictionary shall contain a dc:title entry, where dc is the recommended prefix for the Dublin Core metadata schema as defined in the XMP specification, which clearly identifies the document",
+                  "object": "MainXMPPackage",
+                  "test": "dc_title != null && dc_title != ''",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/metadata[0](5 0 obj PDMetadata)/XMPPackage[0]",
+                      "errorMessage": "Metadata stream does not contain dc:title",
+                      "errorArguments": []
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 14289-1:2014",
+                  "clause": "7.3",
+                  "testNumber": 1,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "tags": ["figure", "major", "alt-text", "machine", "structure"],
+                  "description": "Figure tags shall include an alternative representation or replacement text that represents the contents marked with the Figure tag as noted in ISO 32000-1:2008, 14.7.2, Table 323",
+                  "object": "SEFigure",
+                  "test": "(Alt != null && Alt != '') || ActualText != null",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/StructTreeRoot[0](6 0 obj PDStructTreeRoot)/K[0](7 0 obj SEDocument Document)/K[4](15 0 obj SEFigure Figure)",
+                      "errorMessage": "Figure structure element neither has an alternate description nor a replacement text",
+                      "errorArguments": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "jobEndStatus": "normal",
+            "profileName": "WCAG 2.2 machine validation profile",
+            "statement": "PDF file is not compliant with Validation Profile requirements.",
+            "compliant": false
+          }
+        ],
+        "processingTime": {
+          "start": 1796491615159,
+          "finish": 1796491615312,
+          "duration": "00:00:00.153",
+          "difference": 153
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1796491615129,
+        "finish": 1796491615327,
+        "duration": "00:00:00.198",
+        "difference": 198
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "featuresSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "repairSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "failedEncryptedJobs": 0,
+      "failedParsingJobs": 0,
+      "validationSummary": {
+        "compliantPdfaCount": 0,
+        "failedJobCount": 0,
+        "totalJobCount": 1,
+        "nonCompliantPdfaCount": 1,
+        "successfulJobCount": 1
+      },
+      "multiJob": false
+    }
+  }
+}

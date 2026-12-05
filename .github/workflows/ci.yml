@@ -69,3 +69,77 @@ jobs:
           name: bench-results
           path: bench-results/
           if-no-files-found: ignore
+
+  # PDF checks need veraPDF and Java, which nothing else needs: only this job installs them. Every
+  # other job (and every contributor without Java) skips the PDF integration tests with a reason.
+  pdf:
+    name: PDF checks (veraPDF)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERAPDF_VERSION: 1.30.4
+      VERAPDF_SHA256: 04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install veraPDF (CLI only, pinned and checksummed)
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/verapdf-installer"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/installer.zip" \
+            "https://software.verapdf.org/releases/1.30/verapdf-greenfield-${VERAPDF_VERSION}-installer.zip"
+          echo "${VERAPDF_SHA256}  $dir/installer.zip" | sha256sum -c -
+          unzip -q "$dir/installer.zip" -d "$dir"
+          cat > "$dir/auto-install.xml" <<XML
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+              <installpath>$RUNNER_TEMP/verapdf</installpath>
+            </com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="false"/>
+              <pack index="1" name="veraPDF CLI" selected="true"/>
+              <pack index="2" name="veraPDF Documentation" selected="false"/>
+              <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          XML
+          java -jar "$dir/verapdf-greenfield-${VERAPDF_VERSION}/verapdf-izpack-installer-${VERAPDF_VERSION}.jar" "$dir/auto-install.xml"
+          echo "$RUNNER_TEMP/verapdf" >> "$GITHUB_PATH"
+
+      - name: Check veraPDF runs
+        run: verapdf --version
+
+      - name: PDF engine integration tests
+        run: pnpm nx run @clear-a11y/engine-pdf:test-integration
+
+      - name: PDF runner integration tests (linked PDFs and repo PDFs)
+        run: pnpm nx run @clear-a11y/runner:test-integration -- test/pdf.integration.test.ts
+
+      - name: PDF benchmark layer
+        run: pnpm nx run bench:run -- --filter=pdf --out=bench-results-pdf
+
+      - name: Add PDF benchmark results to the job summary
+        if: always()
+        run: |
+          if [ -f bench-results-pdf/latest.md ]; then
+            cat bench-results-pdf/latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No PDF benchmark results were written." >> "$GITHUB_STEP_SUMMARY"
+          fi

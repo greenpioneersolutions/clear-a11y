@@ -38,7 +38,7 @@ import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
-import { runEngine } from './run-engine.js';
+import { runEngine, takeDocuments } from './run-engine.js';
 import { withTimeout } from './timeout.js';
 
 export const VERSION: string = (
@@ -252,6 +252,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     async scanUrl(url) {
       const out: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
       for (const viewport of config.viewports) await scanViewport(url, viewport, out);
+      out.pages.push(...takeDocuments(engines));
       const passes = out.passes ?? [];
       const { findings, resolved } = resolveWithPasses(
         mergeOverlappingRules(dropStateDuplicates(out.findings)),
