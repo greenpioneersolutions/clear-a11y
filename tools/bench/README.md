@@ -6,13 +6,17 @@ Benchmark harness (project `bench`, private). Serves `fixtures/site` on localhos
 pnpm nx run bench:run                              # writes bench-results/latest.{json,md}
 pnpm nx run bench:run -- --label=s01-axe-baseline  # also writes bench-results/s01-axe-baseline.{json,md}
 pnpm nx run bench:run -- --filter=keyboard/        # only pages under keyboard/
+pnpm nx run bench:run -- --suite=external          # outside test material -> bench-results/external/latest.{json,md}
+pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=w3c-bad/WAI/demos/bad/before/
 ```
+
+**Suites.** `seeded` (default) scores `fixtures/site`, written alongside the engines. `external` scores `fixtures/external`: the GDS audit test pages, the W3C Before and After Demonstration and the W3C ACT Rules test cases, against each source's own published issue list (ADR 0021). Each source is served on 127.0.0.1 with every other host refused, so the run is offline. Results are per source and together, and never mixed with the seeded numbers. External pages may carry a `scope`: findings on criteria the source did not evaluate are counted as "outside the source's scope" instead of false positives or noise.
 
 Metrics:
 
 - **Recall**: expected issues matched by a finding of any tier / all expected issues.
 - **Precision of `violation`**: `violation` findings that match an expected issue / all `violation` findings. Target: at least 0.95.
 - **Recall by WCAG SC** (primary SC of each issue) and **by layer** (the layer we expect to catch it), plus **found by** (which layers actually caught it).
-- **Noise**: any finding on a correct-pattern page.
+- **Noise**: any finding on a correct-pattern page (also reported as the number of correct-pattern pages with at least one finding).
 
 See `fixtures/README.md` for the matching rules.
