@@ -24,6 +24,7 @@ import {
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
+import { assertLandedOnTarget } from '../egress.js';
 import { createEngines } from '../engines.js';
 import { scanRepo, type RepoScanOptions } from '../repo.js';
 import { allRules } from '../rules.js';
@@ -289,8 +290,23 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
       ) {
         const open = async () => {
           const opened = await scanner.session.newPage(viewport);
-          await gotoAndSettle(opened.page, f.page.url, config.timeoutMs);
-          return opened;
+          try {
+            const navigatedAt = new Date().toISOString();
+            await gotoAndSettle(opened.page, f.page.url, config.timeoutMs);
+            // Same rule as the scanner's own page loads (ADR 0012): a page that ends up outside
+            // the allowed targets is not checked, and the fix check is inconclusive.
+            if (options.egress)
+              await assertLandedOnTarget(
+                opened.page.url(),
+                options.egress,
+                scanner.session,
+                navigatedAt,
+              );
+            return opened;
+          } catch (err) {
+            await opened.close().catch(() => undefined);
+            throw err;
+          }
         };
         facts.verification = await verifier
           .verify({ previous: f, selector: loc.selector, open })
