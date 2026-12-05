@@ -21,6 +21,16 @@ Progress through the bootstrap is tracked in [PROGRESS.md](PROGRESS.md). Detaile
 
 Every wave must improve or hold recall against the S01 axe-only baseline, and hold precision of `violation` at or above 0.95.
 
+### Continuous checks (in progress, 2026-12)
+
+Find issues while people work, not only when someone remembers to run a scan. Self-hosted only: no SaaS and no default call to anyone else's server.
+
+- [x] Compare runs: `clear-a11y diff` and `diffScans` (new, fixed, recurring).
+- [ ] Watch mode for localhost development (`clear-a11y watch`).
+- [ ] Scheduled discovery scans on the self-hosted server, with run history, diffs and webhooks.
+- [ ] Remote MCP endpoint on the self-hosted server.
+- [ ] Browser-level SSRF guard for redirects and every request during a scan.
+
 ### v0.2: Real-world calibration
 
 - Seed fixtures from sanitized real audit reports; add the alphagov accessibility-tool-audit page as an external baseline.

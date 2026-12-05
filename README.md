@@ -82,6 +82,7 @@ clear-a11y scan http://localhost:3000/ --fail-on violation    # exit code 1 for 
 - It's safe to run against a live site. While it opens menus and submits forms empty to see their error states, every form post and every navigation away from the page is blocked in the browser, so nothing reaches your server.
 - Open `reports/report.html`. It's an accessible report with screenshot crops, focus-path diagrams and a yes/no queue for the `needs-review` items. `report.json` is the canonical output, and SARIF is available for code scanning.
 - For pages behind a login, save a Playwright storage state and pass it with a config file: `{ "auth": { "storageState": "auth.json" } }` and `--config clear-a11y.json`. Never commit that file.
+- Compare two runs with `clear-a11y diff old/report.json new/report.json`: it lists new, fixed and recurring findings, and `--fail-on violation` fails only on new ones.
 - `clear-a11y scan --help` lists every option. The docs site has the full CLI and configuration reference.
 
 ### 4. Scan your repo

@@ -47,7 +47,7 @@ describe('describeProgram', () => {
   it('covers every command of the real CLI', () => {
     const ref = describeProgram(createProgram());
     expect(ref.name).toBe('clear-a11y');
-    expect(ref.commands.map((c) => c.name)).toEqual(['scan', 'report', 'bench']);
+    expect(ref.commands.map((c) => c.name)).toEqual(['scan', 'report', 'diff', 'bench']);
     const scan = ref.commands[0];
     expect(scan?.options.find((o) => o.flags.includes('--out'))?.default).toBe('.clear-a11y');
     expect(scan?.options.every((o) => o.description.length > 0)).toBe(true);

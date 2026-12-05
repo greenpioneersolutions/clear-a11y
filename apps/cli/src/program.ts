@@ -1,6 +1,7 @@
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { consoleLogger } from '@clear-a11y/browser';
 import {
+  diffScans,
   resolveConfig,
   tierAtLeast,
   type Finding,
@@ -8,6 +9,7 @@ import {
   type Tier,
 } from '@clear-a11y/core';
 import {
+  diffToText,
   parseFormats,
   parseScanResult,
   toText,
@@ -33,6 +35,8 @@ export interface Io {
   out(text: string): void;
   err(text: string): void;
   setExitCode(code: number): void;
+  /** True when `out` is an interactive terminal that may get ANSI colours. */
+  color?: boolean;
 }
 
 const processIo: Io = {
@@ -41,6 +45,7 @@ const processIo: Io = {
   setExitCode: (c) => {
     process.exitCode = c;
   },
+  color: Boolean(process.stdout.isTTY) && !process.env['NO_COLOR'],
 };
 
 const intArg = (v: string) => {
@@ -201,6 +206,42 @@ export function createProgram(io: Io = processIo): Command {
       );
       for (const w of written) io.out(`Wrote ${w.format}: ${w.path}\n`);
     });
+
+  program
+    .command('diff')
+    .description(
+      'Compare two report.json files from scans of the same site or repo: which findings are new, fixed or recurring. A finding only counts as fixed when the newer scan checked the same page, state and viewport again; the rest are listed as not re-checked.',
+    )
+    .argument('<baseline>', 'the earlier report.json')
+    .argument('<current>', 'the newer report.json')
+    .option('--json', 'print the diff as JSON instead of a summary')
+    .option('--show-recurring', 'also list recurring findings, not just their count')
+    .option('--max <n>', 'findings listed per section in the summary', intArg, 10)
+    .option(
+      '--fail-on <tier>',
+      'exit with code 1 when a new finding at or above this tier appears: violation, likely, needs-review',
+      wrap(parseTier),
+    )
+    .action(
+      async (
+        baselinePath: string,
+        currentPath: string,
+        flags: { json?: boolean; showRecurring?: boolean; max: number; failOn?: Tier },
+      ) => {
+        const read = async (p: string) => parseScanResult(await readFile(resolve(p), 'utf-8'));
+        const diff = diffScans(await read(baselinePath), await read(currentPath));
+        if (flags.json) io.out(JSON.stringify(diff, null, 2) + '\n');
+        else
+          io.out(
+            diffToText(diff, {
+              maxPerList: flags.max,
+              color: io.color === true,
+              ...(flags.showRecurring ? { showRecurring: true } : {}),
+            }),
+          );
+        if (flags.failOn && shouldFail(diff.new, flags.failOn)) io.setExitCode(1);
+      },
+    );
 
   program
     .command('bench')

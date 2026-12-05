@@ -50,7 +50,12 @@ describe('options', () => {
 
 describe('program', () => {
   it('defines scan, report and bench commands', () => {
-    expect(createProgram().commands.map((c) => c.name())).toEqual(['scan', 'report', 'bench']);
+    expect(createProgram().commands.map((c) => c.name())).toEqual([
+      'scan',
+      'report',
+      'diff',
+      'bench',
+    ]);
   });
 
   it('renders HTML and SARIF from an existing report.json', async () => {
@@ -94,6 +99,56 @@ describe('program', () => {
     expect(await run(['report', 'x.json', '--format', 'pdf'], h.io)).toBeGreaterThan(0);
     expect(h.err.join('')).toContain('Unknown report format');
     expect(await run(['report', join(tmpdir(), 'missing-clear-a11y.json')], io().io)).toBe(2);
+  });
+
+  it('diffs two report.json files and fails on new findings at the chosen tier', async () => {
+    const url = 'http://127.0.0.1/form.html';
+    const make = (selector: string, tier: 'violation' | 'likely') =>
+      createFinding({
+        ruleId: 'keyboard/focus-not-visible',
+        wcag: ['2.4.7'],
+        tier,
+        confidence: 0.9,
+        engine: 'engine-keyboard',
+        page: { url },
+        target: { selector },
+        message: `No visible focus on ${selector}.`,
+      });
+    const report = (findings: ReturnType<typeof make>[]): ScanResult => ({
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings,
+      errors: [],
+      summary: summarize(findings),
+    });
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-diff-cmd-'));
+    const before = join(dir, 'before.json');
+    const after = join(dir, 'after.json');
+    await writeFile(
+      before,
+      JSON.stringify(report([make('#a', 'violation'), make('#b', 'likely')])),
+    );
+    await writeFile(after, JSON.stringify(report([make('#a', 'violation'), make('#c', 'likely')])));
+
+    const h = io();
+    expect(await run(['diff', before, after], h.io)).toBe(0);
+    const text = h.out.join('');
+    expect(text.split('\n')[0]).toBe('1 new, 1 fixed, 1 recurring');
+    expect(text).toContain('#c');
+    expect(text).not.toContain('\u001b[');
+
+    expect(await run(['diff', before, after, '--fail-on', 'likely'], io().io)).toBe(1);
+    expect(await run(['diff', before, after, '--fail-on', 'violation'], io().io)).toBe(0);
+
+    const j = io();
+    expect(await run(['diff', before, after, '--json'], j.io)).toBe(0);
+    const json = JSON.parse(j.out.join(''));
+    expect(json.summary).toMatchObject({ new: 1, fixed: 1, recurring: 1, unverified: 0 });
+    expect(json.fixed[0].target.selector).toBe('#b');
   });
 
   it('prints help and version with exit code 0', async () => {

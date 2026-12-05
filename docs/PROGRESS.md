@@ -132,6 +132,16 @@ Status legend: `[ ]` todo, `[x]` done, `[~]` in progress, `BLOCKED` = failed 3 t
 - [x] Repo hygiene pass (root clean; no build output, secrets or real-site screenshots tracked (only synthetic test keys in redaction tests and one generated texture); 24/24 projects tagged; graph acyclic (enforced by lint); 0 broken relative doc links; tmp/ ignored)
 - [x] Final full checks + run summary at top of this file
 
+## Continuous scans (2026-12)
+
+Find issues while people work: compare runs, a localhost watch mode, scheduled discovery scans and a remote MCP endpoint on the self-hosted server. One pull request per phase, each merged on a green `main`.
+
+- [x] A. Compare runs: `diffScans` in core (new, fixed, recurring, plus unverified for places not re-checked), `diffToText` in reporter, `clear-a11y diff` (ADR 0006). Also fixed the 1 px reflow overflow that failed Dogfood on `main`.
+- [ ] B. `clear-a11y watch`: re-scan the localhost routes a source change affects and print new and fixed findings.
+- [ ] C. Scheduled discovery on the server: schedules in SQLite, a scheduler in the worker, sitemap and robots.txt in the crawler, run history, `latest-diff`, webhooks.
+- [ ] D. Remote MCP at `/mcp` on the server (Streamable HTTP, bearer token, Origin check, safe tool subset).
+- [ ] E. SSRF hardening: per-request and redirect checks in the browser, so a crawled page or redirect can't reach a private address.
+
 ## Notes
 
 - Open follow-up: browser request filter so the server's SSRF guard also covers redirects/DNS changes during a scan (S12 request).
