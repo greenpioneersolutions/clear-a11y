@@ -36,7 +36,7 @@ Find issues while people work, not only when someone remembers to run a scan. Se
 Testing the way people who use voice control, screen readers and keyboards actually work, deterministic first. Progress and benchmark deltas per phase are in [PROGRESS.md](PROGRESS.md).
 
 - [x] Overlapping rules across engines report one finding (ADR 0005); fixes the `label-in-name` double report with axe-core 4.14.
-- [ ] Voice control engine (`engine-voice`) and a voice-control persona.
+- [x] Voice control engine (`engine-voice`) and a voice-control persona (ADR 0009).
 - [ ] Offline virtual screen reader layer in `engine-at` (reading order, headings, landmarks, announcements).
 - [ ] APG keyboard contracts for slider, radio group and tree.
 - [ ] Optional: real screen reader confirmation (VoiceOver, NVDA) in an opt-in workflow.
