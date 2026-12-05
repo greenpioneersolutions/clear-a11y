@@ -188,7 +188,7 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 - [x] `@clear-a11y/review` package: review session model (JSON, resumable), queue order, verdict layer (ADR 0019), calibration export, HTML report answer import, manual findings (engine `human`), audit report (HTML + JSON)
 - [x] Live headed review: overlay via `addInitScript` + `exposeBinding` in a shadow root, state replay from the states engine, route guard on, focus path drawn on the page; overlay dogfood scan with zero findings
 - [x] CLI `clear-a11y review <report.json | session | urls>`
-- [ ] Desktop "Review live" button (next PR)
+- [x] Desktop "Review live" button: headed review window from the Review questions view, sessions per scan under `review/<scan id>/`, verdicts stored as calibration rows (new `verdict` column, migrated in place)
 - [ ] Measure time per item with real testers (the scripted demo only proves the flow)
 
 ## Notes
