@@ -1,5 +1,5 @@
 import { createFinding, type Finding } from './finding.js';
-import { PassRecordSchema, resolveWithPasses, type PassRecord } from './pass.js';
+import { checkedRecords, PassRecordSchema, resolveWithPasses, type PassRecord } from './pass.js';
 import { ScanResultSchema, summarize, SCAN_RESULT_SCHEMA_VERSION } from './report.js';
 
 const page = { url: 'http://localhost/visual/ok.html', state: 'default', viewport: 'desktop' };
@@ -95,5 +95,41 @@ describe('ScanResult with resolved findings', () => {
     expect(ScanResultSchema.parse(result).resolved).toHaveLength(1);
     const { resolved: _omit, ...older } = result;
     expect(ScanResultSchema.parse(older).resolved).toBeUndefined();
+  });
+});
+
+describe('checkedRecords (ADR 0009)', () => {
+  const ai = (selector: string, state = 'default'): PassRecord => ({
+    ruleId: 'ai/alt-text-set',
+    wcag: ['1.1.1'],
+    engine: 'ai-alt-text-set',
+    page: { url: 'http://x/', state, viewport: 'desktop' },
+    selector,
+    evidence: { data: { checked: 'sufficient' } },
+  });
+
+  it('keeps AI passes once per rule, element and page view, and drops deterministic ones', () => {
+    const records = checkedRecords([pass, ai('#a'), ai('#a'), ai('#b'), ai('#a', 'dialog')]);
+    expect(records.map((p) => [p.selector, p.page.state])).toEqual([
+      ['#a', 'default'],
+      ['#b', 'default'],
+      ['#a', 'dialog'],
+    ]);
+  });
+
+  it('is an optional report field', () => {
+    const base = {
+      schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
+      tool: { name: 'clear-a11y', version: '0' },
+      startedAt: '',
+      finishedAt: '',
+      targets: [],
+      pages: [],
+      findings: [],
+      errors: [],
+      summary: summarize([]),
+    };
+    expect(ScanResultSchema.parse(base).checked).toBeUndefined();
+    expect(ScanResultSchema.parse({ ...base, checked: [ai('#a')] }).checked).toHaveLength(1);
   });
 });

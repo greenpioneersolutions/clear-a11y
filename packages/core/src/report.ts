@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FindingListSchema, type Finding, type Tier } from './finding.js';
-import { ResolvedFindingSchema, type ResolvedFinding } from './pass.js';
+import { PassRecordSchema, ResolvedFindingSchema, type ResolvedFinding } from './pass.js';
 import { RetestSummarySchema } from './retest.js';
 
 export const SCAN_RESULT_SCHEMA_VERSION = 1 as const;
@@ -55,6 +55,12 @@ export const ScanResultSchema = z.object({
    * the new findings, and which report it was compared against. Optional: plain scans omit it.
    */
   retest: RetestSummarySchema.optional(),
+  /**
+   * Elements an AI judge reviewed and judged sufficient ("checked: sufficient", ADR 0009), as pass
+   * records from `ai-*` engines. Never used to drop a finding. Optional: omitted when no AI judge
+   * recorded a pass (always, with the default provider `none`).
+   */
+  checked: z.array(PassRecordSchema).optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;
 

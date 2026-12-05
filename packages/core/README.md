@@ -30,7 +30,7 @@ tierAtLeast(finding.tier, 'likely'); // true: use it to gate CI
 resolveConfig({ viewports: [{ name: 'mobile', width: 375, height: 812 }] }); // validated, defaults filled in
 ```
 
-`needs-review` findings must carry a yes/no `question` for the human reviewer; `createFinding` throws otherwise. Reports from `clear-a11y scan` are `ScanResult` objects: validate them with `ScanResultSchema`. A retest adds an optional `retest` block (`RetestSummarySchema`): one `RetestItem` per previous finding with its status (`RETEST_STATUSES`), and `decideRetestStatus` is the pure rule that assigns it (see [ADR 0016](../../docs/adr/0016-retest-status-model.md)).
+`needs-review` findings must carry a yes/no `question` for the human reviewer; `createFinding` throws otherwise. Reports from `clear-a11y scan` are `ScanResult` objects: validate them with `ScanResultSchema`. A retest adds an optional `retest` block (`RetestSummarySchema`): one `RetestItem` per previous finding with its status (`RETEST_STATUSES`), and `decideRetestStatus` is the pure rule that assigns it (see [ADR 0016](../../docs/adr/0016-retest-status-model.md)). An optional `checked` list holds the pass records AI judges made for elements they reviewed and judged sufficient (`checkedRecords`, [ADR 0017](../../docs/adr/0017-ai-set-judges.md)); they never drop a finding.
 
 The Finding schema is a public API. Changes to it go through an architecture decision record and are called out in the changelog.
 

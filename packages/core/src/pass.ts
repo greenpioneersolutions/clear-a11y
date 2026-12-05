@@ -69,3 +69,20 @@ export function resolveWithPasses(
   }
   return { findings: kept, resolved };
 }
+
+/**
+ * The "checked: sufficient" records for a report (ADR 0009): passes recorded by AI judges for
+ * elements they reviewed and judged sufficient, one per rule, element and page view. Deterministic
+ * passes are left out (ADR 0003: they are numerous and only matter when they resolve a finding).
+ * AI passes never resolve a finding; they only tell the reader what was reviewed.
+ */
+export function checkedRecords(passes: readonly PassRecord[]): PassRecord[] {
+  const seen = new Set<string>();
+  return passes.filter((p) => {
+    if (!isAiEngine(p.engine)) return false;
+    const key = JSON.stringify([p.ruleId, p.selector, p.page.url, p.page.state, p.page.viewport]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
