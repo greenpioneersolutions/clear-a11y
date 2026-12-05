@@ -11,6 +11,7 @@ import {
   type BrowserSession,
   type OpenedPage,
   type Engine,
+  type Observation,
   type PageContext,
   type Logger,
   type Page,
@@ -98,6 +99,9 @@ export interface Scanner {
 
 const DEFAULT_STATE: DiscoveredState = { id: 'default', meta: { kind: 'default' } };
 
+/** Observations kept per page, state and viewport (ADR 0010); later ones are dropped. */
+export const MAX_OBSERVATIONS = 200;
+
 export async function createScanner(options: ScannerOptions = {}): Promise<Scanner> {
   const config = resolveConfig(options.config);
   const log = options.log ?? silentLogger;
@@ -183,6 +187,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       return undefined;
     });
     if (!base) return;
+    // Observations (ADR 0010) are shared by the engines of one page, state and viewport.
+    let observations: Observation[] = [];
     const ctxFor =
       (p: typeof base.page, state: DiscoveredState) => (recordPass?: PageContext['recordPass']) =>
         createPageContext({
@@ -195,6 +201,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
           artifacts,
           log,
           ...(recordPass ? { recordPass } : {}),
+          recordObservation: (o) => {
+            if (observations.length < MAX_OBSERVATIONS) observations.push(o);
+          },
+          observations: () => observations,
         });
 
     let states: DiscoveredState[] = [DEFAULT_STATE];
@@ -247,12 +257,12 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         continue;
       }
       page.states.push(state.id);
+      observations = [];
       // States are explored from the default page only; the explorer itself skips replayed states.
       const applies = (e: Engine) => isDefault || e.name !== STATES_ENGINE;
-      for (const engine of readOnly.filter(applies)) {
+      for (const engine of readOnly.filter(applies).filter((e) => !e.readsObservations)) {
         await runEngine(engine, ctxFor(shared.page, state), out);
       }
-      if (shared !== base) await shared.close();
       for (const engine of mutating.filter(applies)) {
         const fresh = await open(url, viewport, isDefault ? undefined : state).catch(
           () => undefined,
@@ -261,6 +271,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         await runEngine(engine, ctxFor(fresh.page, state), out);
         await fresh.close();
       }
+      // Engines that read observations run last, on the untouched shared page (ADR 0010).
+      for (const engine of readOnly.filter(applies).filter((e) => e.readsObservations)) {
+        await runEngine(engine, ctxFor(shared.page, state), out);
+      }
+      if (shared !== base) await shared.close();
     }
     await base.close();
   }
