@@ -134,15 +134,21 @@ export interface TargetPolicy {
 
 export type TargetCheck = { ok: true } | { ok: false; reason: string };
 
+/** Like `TargetCheck`, plus the addresses that were vetted (empty when an allowlist matched). */
+export type VettedTarget =
+  { ok: true; url: URL; addresses: string[]; allowlisted: boolean } | { ok: false; reason: string };
+
 /**
- * SSRF guard for one scan target:
+ * The SSRF rules, returning what was checked:
  * - only http(s), no credentials in the URL;
  * - with an allowlist: the origin must be on it (and then private addresses are fine: the
  *   operator allowed them explicitly);
  * - otherwise the host must resolve only to public addresses (checked on the resolved IPs, not
  *   the name, so a public name pointing at 10.0.0.1 is refused).
+ * Connect to one of `addresses` (not the name again) to rule out a DNS answer that changes
+ * between the check and the request.
  */
-export async function checkTarget(target: string, policy: TargetPolicy): Promise<TargetCheck> {
+export async function vetTarget(target: string, policy: TargetPolicy): Promise<VettedTarget> {
   let url: URL;
   try {
     url = new URL(target);
@@ -155,21 +161,21 @@ export async function checkTarget(target: string, policy: TargetPolicy): Promise
   if (url.username || url.password) {
     return { ok: false, reason: 'must not contain credentials' };
   }
-  if (policy.allowlist.length) {
-    return matchesAllowlist(url, policy.allowlist)
-      ? { ok: true }
-      : { ok: false, reason: 'is not in ALLOWED_TARGETS' };
-  }
   const host = bareHost(url.hostname);
+  const resolveHost = async () => {
+    if (isIP(host)) return [host];
+    return (policy.lookup ?? systemLookup)(host);
+  };
+  if (policy.allowlist.length) {
+    if (!matchesAllowlist(url, policy.allowlist))
+      return { ok: false, reason: 'is not in ALLOWED_TARGETS' };
+    return { ok: true, url, addresses: [], allowlisted: true };
+  }
   let addresses: string[];
-  if (isIP(host)) {
-    addresses = [host];
-  } else {
-    try {
-      addresses = await (policy.lookup ?? systemLookup)(host);
-    } catch {
-      return { ok: false, reason: 'host could not be resolved' };
-    }
+  try {
+    addresses = await resolveHost();
+  } catch {
+    return { ok: false, reason: 'host could not be resolved' };
   }
   if (!addresses.length) return { ok: false, reason: 'host could not be resolved' };
   if (addresses.some(isNonPublicAddress)) {
@@ -179,5 +185,11 @@ export async function checkTarget(target: string, policy: TargetPolicy): Promise
         'resolves to a private, loopback or link-local address; list its origin in ALLOWED_TARGETS to allow it',
     };
   }
-  return { ok: true };
+  return { ok: true, url, addresses, allowlisted: false };
+}
+
+/** SSRF guard for one scan target (see `vetTarget` for the rules). */
+export async function checkTarget(target: string, policy: TargetPolicy): Promise<TargetCheck> {
+  const vetted = await vetTarget(target, policy);
+  return vetted.ok ? { ok: true } : vetted;
 }
