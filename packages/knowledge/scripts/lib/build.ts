@@ -2,6 +2,7 @@ import { compareSc, layerOf, type RuleMeta, type Tier } from '@clear-a11y/core';
 import type {
   CoverageSnapshot,
   FamilyEntry,
+  FixtureLink,
   KnowledgeIndex,
   Link,
   PatternEntry,
@@ -78,6 +79,8 @@ export interface BuildInput {
   axeRules: readonly AxeRuleInput[];
   axeVersion: string;
   contracts: readonly ContractInput[];
+  /** Barrier and correct-pattern files of the sample repos, by lint rule (`repoFixturePairs`). */
+  repoFixtures?: readonly RepoFixtureInput[];
   bench: BenchInput;
   /** Docs site base URL, ending in "/". */
   docsUrl: string;
@@ -87,6 +90,75 @@ export interface BuildInput {
   exists(repoPath: string): boolean;
   /** Whether a WCAG success criterion exists in @clear-a11y/core's WCAG table. */
   isSc(sc: string): boolean;
+}
+
+/** A sample-repo file seeded with a lint rule's barrier, and its correct version when there is one. */
+export interface RepoFixtureInput {
+  /** Lint rule id without the `repo/` prefix, e.g. "jsx-a11y/alt-text". */
+  rule: string;
+  /** Repo-relative path of the barrier file, e.g. "fixtures/repos/react-sample/src/Card.tsx". */
+  barrier: string;
+  ok?: { path: string; code?: string };
+}
+
+/** The parts of a sample repo's `expected.json` that pairing needs. */
+export interface RepoExpectedInput {
+  repo: string;
+  correctFiles?: readonly string[];
+  issues: readonly { file?: string; rule?: string }[];
+}
+
+/** Largest correct-pattern file embedded in the index, in characters. */
+export const MAX_FIXTURE_CODE = 4_000;
+
+/**
+ * Pairs each sample-repo issue with its correct-pattern file by the fixtures' naming convention:
+ * the barrier in `src/Card.tsx`, the correct pattern in `src/CardOk.tsx` (listed in
+ * `correctFiles`). Pure; the generator reads the code.
+ */
+export function repoFixturePairs(
+  repos: readonly RepoExpectedInput[],
+): { rule: string; barrier: string; ok?: string }[] {
+  const out: { rule: string; barrier: string; ok?: string }[] = [];
+  for (const r of [...repos].sort((a, b) => a.repo.localeCompare(b.repo))) {
+    const correct = new Set(r.correctFiles ?? []);
+    for (const issue of r.issues) {
+      if (!issue.file || !issue.rule) continue;
+      const m = /^(.*?)(\.[^./]+)$/.exec(issue.file);
+      const okFile = m ? `${m[1]}Ok${m[2]}` : undefined;
+      out.push({
+        rule: issue.rule,
+        barrier: `fixtures/repos/${r.repo}/${issue.file}`,
+        ...(okFile && correct.has(okFile) ? { ok: `fixtures/repos/${r.repo}/${okFile}` } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** Fixture links of one lint rule: up to three barriers and three correct patterns. */
+function repoFixtureLinks(
+  rule: string,
+  input: readonly RepoFixtureInput[],
+  fileUrl: (p: string) => string,
+): FixtureLink[] {
+  const barriers = new Map<string, FixtureLink>();
+  const oks = new Map<string, FixtureLink>();
+  for (const f of input) {
+    if (f.rule !== rule) continue;
+    if (barriers.size < 3 && !barriers.has(f.barrier))
+      barriers.set(f.barrier, { path: f.barrier, url: fileUrl(f.barrier), kind: 'barrier' });
+    if (f.ok && oks.size < 3 && !oks.has(f.ok.path))
+      oks.set(f.ok.path, {
+        path: f.ok.path,
+        url: fileUrl(f.ok.path),
+        kind: 'ok',
+        ...(f.ok.code !== undefined && f.ok.code.length <= MAX_FIXTURE_CODE
+          ? { code: f.ok.code }
+          : {}),
+      });
+  }
+  return [...barriers.values(), ...oks.values()];
 }
 
 export interface BuildOutput {
@@ -399,7 +471,7 @@ export function buildIndex(input: BuildInput): BuildOutput {
       const extra: Link[] = pluginDoc
         ? [{ label: `Lint rule docs: ${lint.id}`, url: pluginDoc }]
         : [];
-      entries.push({
+      const entry: RuleEntry = {
         id,
         source: 'lint',
         engine: 'repo-eslint',
@@ -424,9 +496,11 @@ export function buildIndex(input: BuildInput): BuildOutput {
         },
         sections: { whatItCatches: lint.message, howToFix: lint.fix },
         codeExamples: [],
-        fixtures: [],
+        fixtures: repoFixtureLinks(lint.id, input.repoFixtures ?? [], fileUrl),
         links: extra,
-      });
+      };
+      entries.push(entry);
+      checkFixtures(entry);
     }
   }
 

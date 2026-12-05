@@ -42,3 +42,20 @@ export {
   renderWcagLookup,
   type FixRenderOptions,
 } from './lib/render.js';
+export {
+  fixBundle,
+  readRepoSource,
+  renderFixBundle,
+  sourceSnippet,
+  sourceLanguage,
+  locationKey,
+  BUNDLE_UNTRUSTED_NOTICE,
+  DEFAULT_CONTEXT_LINES,
+  MAX_SOURCE_BYTES,
+  type BundleFinding,
+  type BundlePattern,
+  type BundleRule,
+  type FixBundle,
+  type FixBundleOptions,
+  type SourceSnippet,
+} from './lib/bundle.js';

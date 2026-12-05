@@ -35,6 +35,8 @@
           "{workspaceRoot}/docs/rules/**/*.md",
           "{workspaceRoot}/bench-results/latest.json",
           "{workspaceRoot}/fixtures/site/**/*",
+          "{workspaceRoot}/fixtures/repos/*/expected.json",
+          "{workspaceRoot}/fixtures/repos/**/*Ok.*",
           "^production",
           {
             "externalDependencies": [

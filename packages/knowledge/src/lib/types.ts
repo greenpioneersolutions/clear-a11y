@@ -28,6 +28,11 @@ export interface FixtureLink {
   url: string;
   /** `barrier`: the seeded problem. `ok`: the correct pattern, which produces no findings. */
   kind: 'barrier' | 'ok' | 'other';
+  /**
+   * The file's source, for small correct-pattern files of sample repos (repo lint rules), so the
+   * pattern ships with the package. Absent for pages: open `url`.
+   */
+  code?: string;
 }
 
 /** Sections of a rule's doc page, as Markdown (links made absolute). Missing when the doc has none. */
