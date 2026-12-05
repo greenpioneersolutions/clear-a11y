@@ -201,19 +201,23 @@ We don't support consumer chat-subscription logins. If you don't want an API key
 
 <!-- BENCH:START -->
 
-|                                                                                                                | Recall (any tier) | Precision of `violation` | Noise on correct pages |
-| -------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------ | ---------------------- |
-| axe-core only, same 113 issues                                                                                 | 14.2% (16/113)    | 100% (14/14)             | 1                      |
-| axe-core only (first scan, 22 issues)                                                                          | 27.3% (6/22)      | 100% (8/8)               | 1                      |
-| Clear A11Y, deterministic engines, no AI (151 issues across all 55 WCAG 2.2 A/AA criteria)                     | 82.8% (125/151)   | 100% (77/77)             | 0 of 138 pages         |
-| Clear A11Y with the AI layer on the mock provider (recorded answers: measures the plumbing, not model quality) | 90.7% (137/151)   | 100% (77/77)             | 2                      |
-| Repo layer (sample React, Vue, Storybook and fix-sample repos)                                                 | 100% (29/29)      | 100% (11/11)             | 0                      |
+|                                                                                                                | Recall (any tier) | Precision of `violation` | Noise on correct pages  |
+| -------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------ | ----------------------- |
+| axe-core only, same 113 issues                                                                                 | 14.2% (16/113)    | 100% (14/14)             | 1                       |
+| axe-core only (first scan, 22 issues)                                                                          | 27.3% (6/22)      | 100% (8/8)               | 1                       |
+| Clear A11Y, deterministic engines, no AI (151 issues across all 55 WCAG 2.2 A/AA criteria)                     | 82.8% (125/151)   | 100% (77/77)             | 0 of 138 pages          |
+| Clear A11Y with the AI layer on the mock provider (recorded answers: measures the plumbing, not model quality) | 90.7% (137/151)   | 100% (77/77)             | 2                       |
+| Repo layer (sample React, Vue, Storybook and fix-sample repos)                                                 | 100% (29/29)      | 100% (11/11)             | 0                       |
+| **External baseline:** pages and issue lists we did not write (GDS, W3C BAD, W3C ACT Rules; 427 issues), no AI | 62.8% (268/427)   | 96.3% (444/461)          | 59 of 340 passing pages |
+| External baseline, axe-core layer only                                                                         | 52.0% (222/427)   | 98.3% (405/412)          | 27 of 340 passing pages |
 
 By layer: accessibility tree 40/40, keyboard 23/24, states 8/8, widgets 14/14, voice 5/5, visual 19/20, static 9/10, persona 4/10, AI 3/20 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.1.1 for image sets, 1.3.3, 1.4.5, 2.4.6 and 4.1.3 for vague labels and messages, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks). With `--ai=mock` the AI layer finds 15/20; its 2 noise items are `ai/focus-order` answers on two keyboard correct-pattern pages.
 
+**External baseline.** Three outside sources are vendored in `fixtures/external/` and scored against each source's own published list of what is wrong (the GDS accessibility tool audit pages, W3C's Before and After Demonstration with its evaluation reports, and the W3C ACT Rules test cases), offline, with no engine tuned to them. By source: ACT Rules 72.8%, GDS 52.4%, W3C BAD 37.0%. Precision of `violation` on the GDS pages is 90.4%, below our 0.95 target. Caveats: the sources don't name elements, so a finding with the right criterion on the right page counts; GDS barriers are mapped to WCAG by us in a reviewed file; these are test and demonstration pages, not a real audit. The misses, ranked, are in [docs/benchmark-external.md](docs/benchmark-external.md); the method is [ADR 0021](docs/adr/0021-external-benchmark.md). To score against your own sanitized audit, use `clear-a11y bench import-audit` ([guide](docs/audit-import.md)).
+
 <!-- BENCH:END -->
 
-**Read this before quoting these numbers.** The fixtures were written alongside the engines that detect them, so a high recall shows the engines catch the barriers we designed; it does not yet show 80% of a real audit. The next milestone is scoring against sanitized real-world audit findings. The full method, per-layer and per-criterion tables are on the docs site ("How coverage is measured") and in [`bench-results/latest.md`](bench-results/latest.md).
+**Read this before quoting these numbers.** The fixtures were written alongside the engines that detect them, so a high recall shows the engines catch the barriers we designed; it does not yet show 80% of a real audit. The external baseline above is the first measurement on pages we didn't write; the next milestone is scoring against sanitized real-world audit findings. The full method, per-layer and per-criterion tables are on the docs site ("How coverage is measured") and in [`bench-results/latest.md`](bench-results/latest.md).
 
 ## Documentation
 

@@ -66,6 +66,20 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     },
   },
   {
+    source: 'docs/audit-import.md',
+    slug: 'guides/audit-import',
+    title: 'Score against your own audit',
+    description:
+      'Measure how much of your own sanitized human audit Clear A11Y finds, privately on your machine.',
+  },
+  {
+    source: 'docs/benchmark-external.md',
+    slug: 'concepts/benchmark-external',
+    title: 'External baseline and gap report',
+    description:
+      'How Clear A11Y scores on accessibility test pages written by others (GDS, W3C BAD, W3C ACT Rules), and what it misses.',
+  },
+  {
     source: 'docs/self-hosting.md',
     slug: 'guides/self-hosting',
     title: 'Self-hosting',

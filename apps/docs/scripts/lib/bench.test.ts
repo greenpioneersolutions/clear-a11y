@@ -6,6 +6,7 @@ import {
   isHistoryFile,
   precision,
   renderBenchmark,
+  renderExternalBenchmark,
   type BenchmarkFile,
 } from './bench.ts';
 
@@ -125,5 +126,51 @@ describe('renderBenchmark', () => {
     const wave2 = md.indexOf('| Wave 2 | 97.0% (65/67) | +69.7 pts |');
     expect(baseline).toBeGreaterThan(0);
     expect(wave2).toBeGreaterThan(baseline);
+  });
+});
+
+describe('renderExternalBenchmark', () => {
+  const lookup = getSuccessCriterion;
+  const source = (id: string) => ({
+    id,
+    name: `Source ${id}`,
+    url: `https://example.org/${id}`,
+    issueList: 'https://example.org/list',
+    license: 'MIT',
+    licenseFile: 'LICENSE',
+    version: 'v1',
+    retrieved: '2026-12-05',
+    siteDir: 'site',
+    method: 'm',
+  });
+
+  it('says when no external run has been recorded', () => {
+    expect(renderExternalBenchmark(undefined, lookup)).toMatch(/has not been recorded yet/);
+  });
+
+  it('renders one row per source plus the total, with noise and scope columns', () => {
+    const md = renderExternalBenchmark(
+      {
+        suite: 'external',
+        generatedAt: '2026-12-05T10:00:00.000Z',
+        overall: result({ correctPatternPagesWithNoise: 1, outsideScope: 7 }),
+        sources: [
+          {
+            source: source('act'),
+            excluded: 3,
+            result: result({ correctPatternPagesWithNoise: 1, outsideScope: 7 }),
+          },
+        ],
+      },
+      lookup,
+    );
+    expect(md).toContain(
+      'Latest run: 10 pages from 1 outside sources (4 of them passing examples)',
+    );
+    expect(md).toContain(
+      '| [Source act](https://example.org/act) | 75.0% (6/8) | 100.0% (5/5) | 1 of 4 pages | 7 | 3 list items |',
+    );
+    expect(md).toContain('| **All external sources** | 75.0% (6/8) |');
+    expect(md).toContain('[1.1.1 Non-text Content](https://www.w3.org/');
   });
 });
