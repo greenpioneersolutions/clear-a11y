@@ -1,0 +1,23 @@
+{
+  "name": "ai/fix/avatar",
+  "source": "synthetic",
+  "note": "A correct fix: retest resolves the finding and finds nothing new. Kept.",
+  "request": {
+    "judge": "fix-patch",
+    "promptVersion": 1,
+    "match": {
+      "file": "src/Avatar.tsx"
+    }
+  },
+  "response": {
+    "decision": "patch",
+    "edits": [
+      {
+        "find": "<img className=\"avatar\" src={photo} data-name={name} width={48} height={48} />",
+        "replace": "<img className=\"avatar\" src={photo} alt={name} data-name={name} width={48} height={48} />"
+      }
+    ],
+    "explanation": "The profile photo had no alt text, so screen reader users heard nothing (or the file name). It now uses the person's name as its alt text.",
+    "confidence": 0.92
+  }
+}

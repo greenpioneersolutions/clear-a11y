@@ -1,0 +1,27 @@
+{
+  "name": "ai/fix/newsletter-form",
+  "source": "synthetic",
+  "note": "A correct fix with two edits. Kept.",
+  "request": {
+    "judge": "fix-patch",
+    "promptVersion": 1,
+    "match": {
+      "file": "src/NewsletterForm.tsx"
+    }
+  },
+  "response": {
+    "decision": "patch",
+    "edits": [
+      {
+        "find": "<label className=\"field-label\">Email</label>",
+        "replace": "<label className=\"field-label\" htmlFor=\"newsletter-email\">\n        Email\n      </label>"
+      },
+      {
+        "find": "<input type=\"email\" name=\"email\" />",
+        "replace": "<input id=\"newsletter-email\" type=\"email\" name=\"email\" />"
+      }
+    ],
+    "explanation": "The \"Email\" label was not tied to its input, so the field had no programmatic name. The label now points at the input with htmlFor, and the input has the matching id.",
+    "confidence": 0.9
+  }
+}

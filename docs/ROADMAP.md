@@ -63,7 +63,7 @@ Review content the way a human auditor does, and make retests nearly free.
 - [x] **ARIA and message communication review** (`ai/aria-communication`): one AI request per page reviews suspicious ARIA labels, descriptions and status, alert and live region messages (including those heard after pressing buttons and submitting forms) against three questions: does it communicate, is it right for this control or state, does it help the user follow the process. [ADR 0018](adr/0018-engine-observations.md), [rule](rules/ai/aria-communication.md).
 - [x] **Optional AI recommendations** (`ai.recommend`, `--recommend`): suggested alt text, labels and messages on failing elements, one per image in a set, written to work together. Marked as AI-generated in JSON, SARIF, HTML and text; never changes a tier. [ADR 0020](adr/0020-ai-recommendations.md).
 - [x] **Ticket export** (`clear-a11y issues`): file findings in Jira Cloud, Azure DevOps, GitHub Issues or a CSV file with evidence, fix guidance and the retest command; no duplicates; close tickets a retest proves fixed. Dry run by default. [ADR 0022](adr/0022-ticket-export.md), [guide](tickets.md).
-- [ ] **Fix pull requests verified by retest**: your agent or model drafts the patch, retest proves it, a person approves.
+- [x] **Fix pull requests verified by retest**: your agent or model drafts the patch, retest proves it, a person approves. `clear-a11y fix` writes verified `.patch` files or draft pull requests labeled `ai-suggested`; `fix_context` gives a coding agent the same context with no AI. [ADR 0025](adr/0025-fix-pull-requests.md), [guide](fixes.md).
 
 ### v0.2: Where teams already test
 

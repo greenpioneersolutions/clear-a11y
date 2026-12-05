@@ -123,6 +123,16 @@ clear-a11y issues .clear-a11y/report.json --tracker jira --create   # files them
 
 `clear-a11y issues` sends findings to Jira Cloud, Azure DevOps, GitHub Issues or a CSV file, with the message, WCAG criterion, tier, element, page, state and viewport, the evidence (screenshots attached where the tracker allows, the focus path as text), fix guidance with code, the source file and line for repo findings, and the retest command. A tracking key on each ticket means nothing is filed twice, and `--close-resolved` closes tickets a retest or diff proves fixed. Credentials come only from environment variables you name. See [docs/tickets.md](docs/tickets.md).
 
+### 8. Draft fixes
+
+```sh
+clear-a11y fix .clear-a11y/report.json --context   # no model: one fix context bundle per location for your agent
+clear-a11y fix .clear-a11y/report.json -c clear-a11y.json        # with fix.enabled and your model: verified .patch files
+clear-a11y fix .clear-a11y/report.json -c clear-a11y.json --pr   # ...or draft pull requests labeled ai-suggested
+```
+
+For repo findings with a file and line, your own model drafts a patch, and Clear A11Y keeps it only if a retest in a scratch copy of the repo says every finding there is resolved and nothing new appears. A patch guard drops anything an accessibility fix never needs (URLs, scripts, imports, raw HTML, silenced checks), and source that reads like instructions to an AI is never sent. Off until `fix.enabled` is set, at most 10 locations per run, never pushed to the default branch and never merged. Without a model, `--context` or the MCP tool `fix_context` gives your coding agent the same context. See [docs/fixes.md](docs/fixes.md).
+
 ### In your Playwright tests
 
 ```ts
@@ -197,7 +207,7 @@ We don't support consumer chat-subscription logins. If you don't want an API key
 | axe-core only (first scan, 22 issues)                                                                          | 27.3% (6/22)      | 100% (8/8)               | 1                      |
 | Clear A11Y, deterministic engines, no AI (151 issues across all 55 WCAG 2.2 A/AA criteria)                     | 82.8% (125/151)   | 100% (77/77)             | 0 of 138 pages         |
 | Clear A11Y with the AI layer on the mock provider (recorded answers: measures the plumbing, not model quality) | 90.7% (137/151)   | 100% (77/77)             | 2                      |
-| Repo layer (sample React, Vue and Storybook repos)                                                             | 100% (20/20)      | 100% (7/7)               | 0                      |
+| Repo layer (sample React, Vue, Storybook and fix-sample repos)                                                 | 100% (29/29)      | 100% (11/11)             | 0                      |
 
 By layer: accessibility tree 40/40, keyboard 23/24, states 8/8, widgets 14/14, voice 5/5, visual 19/20, static 9/10, persona 4/10, AI 3/20 (the AI layer is measured with no provider configured; judgment-only criteria such as 1.1.1 for image sets, 1.3.3, 1.4.5, 2.4.6 and 4.1.3 for vague labels and messages, 3.1.2 and 3.3.3 need a model, and multi-page criteria such as 3.2.3 and 3.3.7 need persona tasks). With `--ai=mock` the AI layer finds 15/20; its 2 noise items are `ai/focus-order` answers on two keyboard correct-pattern pages.
 

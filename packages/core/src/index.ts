@@ -12,3 +12,4 @@ export * from './analytics.js';
 export * from './retest.js';
 export * from './recommendation.js';
 export * from './tickets.js';
+export * from './fix.js';

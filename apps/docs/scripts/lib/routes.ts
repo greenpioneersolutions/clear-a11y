@@ -111,6 +111,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'File findings in Jira, Azure DevOps, GitHub Issues or a CSV file with evidence and fix guidance, without duplicates, and close the ones a retest proves fixed.',
   },
   {
+    source: 'docs/fixes.md',
+    slug: 'guides/fixes',
+    title: 'Fix pull requests',
+    description:
+      'Draft fixes for repo findings with your own model, keep only the ones a retest proves, and open them as draft pull requests.',
+  },
+  {
     source: 'docs/personas.md',
     slug: 'guides/personas',
     description: 'Keyboard-only and screen-reader persona agents that try to complete your tasks.',
@@ -212,6 +219,11 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     source: 'docs/adr/0022-ticket-export.md',
     slug: 'architecture/adr/0022-ticket-export',
     description: 'ADR 0022: ticket export to Jira, Azure DevOps and GitHub Issues.',
+  },
+  {
+    source: 'docs/adr/0025-fix-pull-requests.md',
+    slug: 'architecture/adr/0025-fix-pull-requests',
+    description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
   },
   {
     source: 'CONTRIBUTING.md',

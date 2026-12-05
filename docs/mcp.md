@@ -40,7 +40,7 @@ Other clients: a Streamable HTTP server at `https://<your-server>/mcp` with the 
 
 What is different from the local server:
 
-- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
+- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
 - **Only allowed targets.** Every URL passes the server's SSRF guard: the origins in `ALLOWED_TARGETS`, otherwise public addresses only. Crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
 - **No server paths.** Results never show file paths on the server. `get_report` returns markdown, JSON or SARIF inline (large reports as a preview); HTML reports and screenshot crops are not available remotely.
 - **Progress.** Long scans send MCP progress notifications while they run.
@@ -53,7 +53,7 @@ What is different from the local server:
 2. Fix `violation`s first, using each finding's `fix` and `source`.
 3. Verify `likely` findings against the evidence before changing code.
 4. Answer each `needs-review` question from its evidence (`get_findings` with `detail: true`: selector, screenshot path, focus path, accessibility tree, announcement), and explain the answer. Ask the person when the answer depends on meaning or intent the agent can't verify.
-5. `fix_guidance` for the finding: why it matters, how to fix it with code and a correct-pattern page. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA.
+5. `fix_guidance` for the finding: why it matters, how to fix it with code and a correct-pattern page. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA. For a `scan_repo` finding, `fix_context` gives everything at that source line in one bundle (see [Fix pull requests](fixes.md)).
 6. `retest` the scan: every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`). Nothing counts as fixed until retest says `resolved` or `resolved-differently`. See [Retest](retest.md).
 7. Report: what was fixed, what was judged and how, what remains.
 
@@ -67,6 +67,7 @@ What is different from the local server:
 | `get_findings`  | Filters and pages through findings; `detail: true` adds evidence.                                                 |
 | `get_report`    | Writes markdown, JSON, SARIF or HTML and returns the path (small text reports inline).                            |
 | `fix_guidance`  | Joins one finding with its rule's fix: code example, correct-pattern page, steps and the re-scan that verifies.   |
+| `fix_context`   | For a `scan_repo` finding: every finding at that line, guidance, correct-pattern code and the numbered source.    |
 | `explain_rule`  | Explains a rule: what it checks, why it matters, who it affects, how to fix it with code, how to verify.          |
 | `lookup_wcag`   | Looks up WCAG 2.2 criteria: level, Understanding link, the rules that test them and automated coverage.           |
 | `aria_pattern`  | The keyboard contract Clear A11Y tests for a widget (tabs, menus, combobox, dialog...) and the APG link.          |

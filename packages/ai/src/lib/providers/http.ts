@@ -123,4 +123,9 @@ export function requireApiKey(
   return key;
 }
 
-export const trimSlash = (url: string) => url.replace(/\/+$/, '');
+/** The URL without trailing slashes. A loop, not a regex, so it stays linear on any input. */
+export function trimSlash(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}

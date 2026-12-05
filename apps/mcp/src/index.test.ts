@@ -11,6 +11,7 @@ describe('@clear-a11y/mcp', () => {
       'get_findings',
       'get_report',
       'fix_guidance',
+      'fix_context',
       'explain_rule',
       'lookup_wcag',
       'aria_pattern',

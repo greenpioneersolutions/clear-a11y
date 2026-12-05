@@ -2,7 +2,7 @@
 
 Accessibility knowledge tied to [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) findings: what each rule checks and why, how to fix it in code, correct-pattern example pages, how to verify a fix, WCAG 2.2 lookups with automated coverage, and the keyboard contracts Clear A11Y tests for custom widgets.
 
-It powers the MCP server's knowledge tools (`fix_guidance`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) and the CLI's `clear-a11y explain`. It runs offline: no browser, no network, no AI.
+It powers the MCP server's knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) and the CLI's `clear-a11y explain`. It runs offline: no browser, no network, no AI.
 
 - **Grounded in our own docs.** The data is an index generated at build time from the rule pages in [`docs/rules/`](../../docs/rules/), the rule metadata of every engine, the repo lint rule map, the axe-core rule list, the widget keyboard contracts and `bench-results/latest.json`. It ships inside the package.
 - **Linked, not copied.** Answers name their WCAG success criteria with a link to the W3C Understanding document, link to the ARIA Authoring Practices patterns and to Deque University for axe-core rules, and never include W3C, APG or Deque prose.
@@ -42,15 +42,17 @@ const guidance = fixGuidance(finding, { scanKind: 'url' });
 console.log(guidance.steps, guidance.verify.cli);
 ```
 
-| Function                                       | Returns                                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `explainRule(id)`                              | `RuleExplanation`, or `undefined`. Accepts full ids, lint ids without `repo/`, or a unique last segment.  |
-| `lookupWcag(query, { limit })`                 | `WcagLookup`: criteria matching a number (`2.4.7`), a prefix (`2.4`) or title words, with rules/coverage. |
-| `ariaPattern(name)`                            | `PatternExplanation` for tabs, menu-button, menubar, combobox, listbox, dialog, disclosure or grid.       |
-| `listRules(filter)`                            | Rules filtered by `engine`, `wcag`, `tier`, `source` (`engine`, `ai`, `axe`, `lint`) or `query`.          |
-| `fixGuidance(finding, { scanKind, repoRoot })` | `FixGuidance`: location, WCAG links, how to fix with code, correct pattern, steps and a `VerifyPlan`.     |
-| `explain(query)`                               | A rule, a WCAG lookup, or suggestions: the logic behind `clear-a11y explain`.                             |
-| `render*`                                      | Markdown for each answer, as the MCP server and CLI print it.                                             |
+| Function                                       | Returns                                                                                                     |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `explainRule(id)`                              | `RuleExplanation`, or `undefined`. Accepts full ids, lint ids without `repo/`, or a unique last segment.    |
+| `lookupWcag(query, { limit })`                 | `WcagLookup`: criteria matching a number (`2.4.7`), a prefix (`2.4`) or title words, with rules/coverage.   |
+| `ariaPattern(name)`                            | `PatternExplanation` for tabs, menu-button, menubar, combobox, listbox, dialog, disclosure or grid.         |
+| `listRules(filter)`                            | Rules filtered by `engine`, `wcag`, `tier`, `source` (`engine`, `ai`, `axe`, `lint`) or `query`.            |
+| `fixGuidance(finding, { scanKind, repoRoot })` | `FixGuidance`: location, WCAG links, how to fix with code, correct pattern, steps and a `VerifyPlan`.       |
+| `fixBundle(finding, { findings, sourceText })` | `FixBundle` for a repo finding: every finding at its line, guidance, correct-pattern code, numbered source. |
+| `readRepoSource(repoRoot, file)`               | The source file, read safely (relative path inside the repo, source extensions, at most 1 MB).              |
+| `explain(query)`                               | A rule, a WCAG lookup, or suggestions: the logic behind `clear-a11y explain`.                               |
+| `render*`                                      | Markdown for each answer, as the MCP server and CLI print it.                                               |
 
 `KNOWLEDGE` is the raw index (`KnowledgeIndex`): every rule with its doc sections, code examples and fixture links, the keyboard contracts, and the benchmark coverage snapshot (label and date included).
 

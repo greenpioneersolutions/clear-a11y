@@ -1,5 +1,13 @@
 import type { RuleMeta } from '@clear-a11y/core';
-import { buildIndex, engineKeyOf, lintAnchor, lintRuleDocUrl, type BuildInput } from './build.ts';
+import {
+  buildIndex,
+  engineKeyOf,
+  lintAnchor,
+  lintRuleDocUrl,
+  MAX_FIXTURE_CODE,
+  repoFixturePairs,
+  type BuildInput,
+} from './build.ts';
 
 const rule: RuleMeta = {
   id: 'keyboard/thing',
@@ -251,5 +259,56 @@ describe('buildIndex', () => {
       'vue-a11y.github.io',
     );
     expect(lintRuleDocUrl('unknown')).toBeUndefined();
+  });
+});
+
+describe('repo fixtures', () => {
+  it('pairs a sample-repo barrier file with its Ok file when it is a correct file', () => {
+    expect(
+      repoFixturePairs([
+        {
+          repo: 'shop',
+          correctFiles: ['src/CardOk.tsx'],
+          issues: [
+            { file: 'src/Card.tsx', rule: 'jsx-a11y/alt-text' },
+            { file: 'src/Form.tsx', rule: 'jsx-a11y/no-autofocus' },
+            { file: 'src/Other.tsx' },
+          ],
+        },
+      ]),
+    ).toEqual([
+      {
+        rule: 'jsx-a11y/alt-text',
+        barrier: 'fixtures/repos/shop/src/Card.tsx',
+        ok: 'fixtures/repos/shop/src/CardOk.tsx',
+      },
+      { rule: 'jsx-a11y/no-autofocus', barrier: 'fixtures/repos/shop/src/Form.tsx' },
+    ]);
+  });
+
+  it('links them on the lint rule, embeds small correct files and checks they exist', () => {
+    const repoFixtures = [
+      {
+        rule: 'jsx-a11y/alt-text',
+        barrier: 'fixtures/repos/shop/src/Card.tsx',
+        ok: { path: 'fixtures/repos/shop/src/CardOk.tsx', code: '<img alt="Red shoe" />' },
+      },
+      {
+        rule: 'jsx-a11y/alt-text',
+        barrier: 'fixtures/repos/shop/src/Big.tsx',
+        ok: { path: 'fixtures/repos/shop/src/BigOk.tsx', code: 'x'.repeat(MAX_FIXTURE_CODE + 1) },
+      },
+    ];
+    const { index, errors } = buildIndex(input({ repoFixtures }));
+    const alt = index.rules.find((r) => r.id === 'repo/jsx-a11y/alt-text');
+    expect(alt?.fixtures.map((f) => [f.kind, f.path, f.code])).toEqual([
+      ['barrier', 'fixtures/repos/shop/src/Card.tsx', undefined],
+      ['barrier', 'fixtures/repos/shop/src/Big.tsx', undefined],
+      ['ok', 'fixtures/repos/shop/src/CardOk.tsx', '<img alt="Red shoe" />'],
+      ['ok', 'fixtures/repos/shop/src/BigOk.tsx', undefined],
+    ]);
+    expect(errors).toEqual([]);
+    const missing = buildIndex(input({ repoFixtures, exists: () => false }));
+    expect(missing.errors.some((e) => e.includes('fixtures/repos/shop/src/CardOk.tsx'))).toBe(true);
   });
 });

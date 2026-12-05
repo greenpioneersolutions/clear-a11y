@@ -1,7 +1,9 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
+import { scanRepo } from '@clear-a11y/runner';
+import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
   classifyTargets,
@@ -74,7 +76,7 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, watch, diff, issues, bench and explain commands', () => {
+  it('defines scan, retest, report, review, watch, diff, issues, fix, bench and explain commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
@@ -83,6 +85,7 @@ describe('program', () => {
       'watch',
       'diff',
       'issues',
+      'fix',
       'bench',
       'explain',
     ]);
@@ -403,4 +406,62 @@ describe('explain', () => {
     expect(code).toBe(1);
     expect(text).toMatch(/Did you mean: .*keyboard\/focus-not-visible/);
   });
+});
+
+describe('fix', () => {
+  let dir: string;
+  let reportFile: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'clear-a11y-fix-cli-'));
+    reportFile = join(dir, 'report.json');
+    const scanned = await scanRepo({ path: join(fixturesReposDir(), 'fix-sample') });
+    await writeFile(reportFile, JSON.stringify(scanned.result));
+  }, 60_000);
+
+  it('is off by default: lists the fixable locations and writes nothing', async () => {
+    const h = io();
+    expect(await run(['fix', reportFile, '-o', join(dir, 'off')], { ...h.io, env: {} })).toBe(0);
+    const text = h.out.join('');
+    expect(text).toContain('8 locations in report.json could get a drafted fix:');
+    expect(text).toContain('src/MenuButton.tsx:5');
+    expect(text).toContain('Drafting fixes is off.');
+    await expect(readdir(join(dir, 'off'))).rejects.toThrow();
+  });
+
+  it('--context writes fix context bundles without any AI', async () => {
+    const h = io();
+    const out = join(dir, 'context');
+    expect(
+      await run(['fix', reportFile, '--context', '--max', '2', '-o', out], { ...h.io, env: {} }),
+    ).toBe(0);
+    expect((await readdir(out)).sort()).toEqual(['01-avatar-3.md', '02-hero-7.md']);
+    expect(await readFile(join(out, '01-avatar-3.md'), 'utf-8')).toContain('## Correct pattern');
+  });
+
+  it('needs an AI provider when enabled, and caps --max at 50', async () => {
+    const config = join(dir, 'enabled.json');
+    await writeFile(config, JSON.stringify({ fix: { enabled: true } }));
+    const h = io();
+    expect(await run(['fix', reportFile, '-c', config], { ...h.io, env: {} })).toBe(1);
+    expect(h.err.join('')).toMatch(/no AI provider is configured/);
+    expect(await run(['fix', reportFile, '--max', '51'], io().io)).toBe(1);
+  });
+
+  it('drafts with the configured model, keeps verified patches and reports the success rate', async () => {
+    const config = join(dir, 'mock.json');
+    await writeFile(
+      config,
+      JSON.stringify({
+        fix: { enabled: true },
+        ai: { provider: 'mock', recordingsDir: join(recordingsDir(), 'ai', 'fix') },
+      }),
+    );
+    const h = io();
+    const out = join(dir, 'fixes');
+    expect(await run(['fix', reportFile, '-c', config, '-o', out], { ...h.io, env: {} })).toBe(0);
+    const text = h.out.join('');
+    expect(text).toContain('Fix success rate: 50% of locations; 57.1% of drafted patches');
+    expect(text).toMatch(/✗ src\/Toolbar.tsx:7 .*\n\s+Dropped: retest still finds/);
+    expect((await readdir(out)).filter((f) => f.endsWith('.patch'))).toHaveLength(4);
+  }, 120_000);
 });

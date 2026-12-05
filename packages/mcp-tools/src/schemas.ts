@@ -334,6 +334,24 @@ export const fixGuidanceInput = {
     .describe('The finding id from scan_url, scan_repo or get_findings.'),
 };
 
+export const fixContextInput = {
+  scanId,
+  findingId: z
+    .string()
+    .min(1)
+    .max(128)
+    .describe(
+      'A finding id from scan_repo or get_findings (repo findings have a source file and line).',
+    ),
+  contextLines: z
+    .number()
+    .int()
+    .min(3)
+    .max(80)
+    .optional()
+    .describe('Lines of source before and after the finding (default 20).'),
+};
+
 export const ariaPatternInput = {
   name: z
     .string()
@@ -445,6 +463,55 @@ export const lookupWcagOutput = {
   ),
   more: z.number(),
   note: z.string(),
+};
+
+const bundleFinding = z.looseObject({
+  id: z.string(),
+  ruleId: z.string(),
+  tier: TIER,
+  confidence: z.number(),
+  wcag: z.array(z.string()),
+  message: z.string(),
+  fix: z.string().optional(),
+  question: z.string().optional(),
+});
+
+export const fixContextOutput = {
+  scanId: z.string(),
+  findingId: z.string(),
+  location: z.looseObject({
+    file: z.string(),
+    line: z.number(),
+    column: z.number().optional(),
+    component: z.string().optional(),
+  }),
+  findings: z.array(bundleFinding),
+  guidance: z.looseObject({ ruleId: z.string(), howToFix: z.string() }),
+  rules: z.array(
+    z.looseObject({
+      ruleId: z.string(),
+      ruleTitle: z.string(),
+      howToFix: z.string(),
+      docUrl: z.string().optional(),
+    }),
+  ),
+  correctPattern: z.array(
+    z.looseObject({ path: z.string(), url: z.string(), code: z.string().optional() }),
+  ),
+  source: z
+    .looseObject({
+      file: z.string(),
+      firstLine: z.number(),
+      lastLine: z.number(),
+      focusLine: z.number(),
+      text: z.string(),
+      numbered: z.string(),
+    })
+    .optional(),
+  sourceError: z.string().optional(),
+  steps: z.array(z.string()),
+  verify: z.looseObject({ cli: z.string(), mcp: z.looseObject({ tool: z.string() }) }),
+  untrusted: z.string(),
 };
 
 export const fixGuidanceOutput = {
