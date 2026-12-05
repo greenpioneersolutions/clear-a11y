@@ -63,11 +63,12 @@ Goal: deepen testing for people who use voice control, screen readers and keyboa
 | A: label-in-name double report      | 1.000 (72/72)         | 0.858 (97/113)   | 167 (72 / 65 / 30)    | 0     | axe-core 4.14 runs `label-content-name-mismatch` by default; it and `at/label-in-name` now merge into one finding (ADR 0005).                                                                                                                                        |
 | B: voice control engine and persona | 1.000 (72/72)         | 0.866 (103/119)  | 177 (72 / 73 / 32)    | 0     | New `engine-voice` (5 rules, voice layer 5/5) and a voice-control persona (persona 4/10). 6 new expected issues; voice findings that repeat `at/role-missing` or the label-in-name group merge into one.                                                             |
 | C: virtual screen reader            | 1.000 (72/72)         | 0.881 (111/126)  | 186 (72 / 75 / 39)    | 0     | Virtual screen reader in `engine-at` (5 rules; at layer 38/38). 7 new expected issues; `at/reading-order` also finds the CSS-reordered steps on the 1.3.2 page that no layer found before (visual 19/20). The screen-reader persona hears live-region announcements. |
+| D: keyboard widget contracts        | 1.000 (75/75)         | 0.884 (114/129)  | 189 (75 / 75 / 39)    | 0     | APG contracts for slider, radio group and tree view in `engine-widgets` (widgets layer 14/14, 2.1.1 13/13). 3 new expected issues, each found as a `violation` by a measured key press.                                                                              |
 
 - [x] A: label-in-name double report (`bench-results/phase-a-label-in-name.md`)
 - [x] B: voice control engine and voice persona (`bench-results/phase-b-voice.md`)
 - [x] C: virtual screen reader layer (`bench-results/phase-c-virtual-screen-reader.md`)
-- [ ] D: keyboard widget contracts (slider, radio group, tree)
+- [x] D: keyboard widget contracts (slider, radio group, tree) (`bench-results/phase-d-widgets.md`)
 - [ ] E (optional): real screen reader confirmation
 
 ---
