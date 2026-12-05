@@ -36,7 +36,7 @@ For each finding the overlay:
 - for keyboard findings, draws the focus path on the page as numbered stops, with backward jumps dashed in red,
 - offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**.
 
-The panel sits in the corner farthest from the element. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something you need to see.
+The panel sits in the corner farthest from the element. When you move keyboard focus on the page to something the panel covers, the panel moves to another corner so it never hides focus. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something else you need to see.
 
 When a finding was seen in a hidden state (an open menu, a dialog, a form after submitting), the page is put back in that state first, using the same state explorer the scan used. If the state can't be reopened, the panel says so and you can open it yourself.
 

@@ -112,6 +112,7 @@ describe('live review (integration)', () => {
           await kb.press('Alt+Shift+KeyM');
           await page.locator('clear-a11y-review #cr-sc').selectOption('2.4.4');
           await page.locator('clear-a11y-review #cr-mnote').fill('Link text "More" is unclear.');
+          if (SHOTS) await page.screenshot({ path: join(SHOTS, '01b-new-issue-form.png') });
           await page
             .locator('clear-a11y-review')
             .getByRole('button', { name: 'Save issue' })
