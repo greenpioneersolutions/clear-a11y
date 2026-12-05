@@ -18,7 +18,6 @@ import {
 } from '@clear-a11y/browser';
 import {
   checkedRecords,
-  PassRecordSchema,
   resolveConfig,
   resolveWithPasses,
   summarize,
@@ -39,6 +38,7 @@ import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+import { runEngine } from './run-engine.js';
 import { withTimeout } from './timeout.js';
 
 export const VERSION: string = (
@@ -144,41 +144,6 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     return opened;
   }
 
-  async function runEngine(
-    engine: Engine,
-    makeCtx: (recordPass: NonNullable<PageContext['recordPass']>) => PageContext,
-    out: PageScanResult,
-  ) {
-    // Passes are tagged with the engine the runner called, so an engine can't speak for another.
-    // Passes arriving after the engine settled (it timed out and kept running) are ignored.
-    let open = true;
-    const ctx = makeCtx((pass) => {
-      if (!open) return;
-      const record = PassRecordSchema.safeParse({
-        ...pass,
-        engine: engine.name,
-        page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
-      });
-      if (record.success) (out.passes ??= []).push(record.data);
-      else log.debug(`${engine.name}: invalid pass record ignored`, { pass });
-    });
-    try {
-      out.findings.push(...(await withTimeout(engine.run(ctx), config.timeoutMs, engine.name)));
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      log.warn(`${engine.name} failed`, { url: ctx.url, state: ctx.state, message });
-      out.errors.push({
-        url: ctx.url,
-        state: ctx.state,
-        viewport: ctx.viewport.name,
-        engine: engine.name,
-        message,
-      });
-    } finally {
-      open = false;
-    }
-  }
-
   async function scanViewport(url: string, viewport: Viewport, out: PageScanResult) {
     const page: ScannedPage = { url, viewport: viewport.name, states: [] };
     out.pages.push(page);
@@ -261,19 +226,19 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       // States are explored from the default page only; the explorer itself skips replayed states.
       const applies = (e: Engine) => isDefault || e.name !== STATES_ENGINE;
       for (const engine of readOnly.filter(applies).filter((e) => !e.readsObservations)) {
-        await runEngine(engine, ctxFor(shared.page, state), out);
+        await runEngine(engine, ctxFor(shared.page, state), out, { config, log });
       }
       for (const engine of mutating.filter(applies)) {
         const fresh = await open(url, viewport, isDefault ? undefined : state).catch(
           () => undefined,
         );
         if (!fresh) continue;
-        await runEngine(engine, ctxFor(fresh.page, state), out);
+        await runEngine(engine, ctxFor(fresh.page, state), out, { config, log });
         await fresh.close();
       }
       // Engines that read observations run last, on the untouched shared page (ADR 0018).
       for (const engine of readOnly.filter(applies).filter((e) => e.readsObservations)) {
-        await runEngine(engine, ctxFor(shared.page, state), out);
+        await runEngine(engine, ctxFor(shared.page, state), out, { config, log });
       }
       if (shared !== base) await shared.close();
     }

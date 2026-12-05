@@ -1,0 +1,202 @@
+import {
+  createPageContext,
+  nullArtifactSink,
+  silentLogger,
+  VIEWPORTS,
+  type ArtifactSink,
+  type BrowserContext,
+  type BrowserSession,
+  type Engine,
+  type Logger,
+  type Observation,
+  type Page,
+} from '@clear-a11y/browser';
+import {
+  resolveConfig,
+  resolveWithPasses,
+  type ClearA11yConfigInput,
+  type Viewport,
+} from '@clear-a11y/core';
+import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
+import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import { createEngines } from './engines.js';
+import { runEngine } from './run-engine.js';
+import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
+
+export interface LivePageScanOptions {
+  config?: ClearA11yConfigInput;
+  /** Limit to these engine keys (static, voice, keyboard, ...). Default: every enabled engine. */
+  only?: readonly string[];
+  /** Explicit engines (tests). Defaults to the registry filtered by config and `only`. */
+  engines?: Engine[];
+  /**
+   * Also run the engines that interact with the page (keyboard, states, visual, at, widgets,
+   * personas). They never touch the live page: each gets a new page (tab) in the same browser
+   * context, so cookies and storage carry over, loaded fresh at the live page's URL. Default false.
+   */
+  interactive?: boolean;
+  /** Name of the live page's state in findings, e.g. "cart-open". Default "default". */
+  state?: string;
+  artifacts?: ArtifactSink;
+  log?: Logger;
+}
+
+export interface LivePageScanResult extends PageScanResult {
+  url: string;
+  state: string;
+  viewport: Viewport;
+}
+
+/** Engines split by whether they may run on a page someone else is using. */
+export function splitEngines(engines: readonly Engine[]): {
+  inPlace: Engine[];
+  interactive: Engine[];
+} {
+  return {
+    inPlace: engines.filter((e) => e.mutatesPage === false),
+    interactive: engines.filter((e) => e.mutatesPage !== false),
+  };
+}
+
+/** "desktop", "mobile" or "reflow" when the size matches one of ours, otherwise "1280x720". */
+export function viewportName(size: { width: number; height: number }): string {
+  const known = Object.values(VIEWPORTS).find(
+    (v) => v.width === size.width && v.height === size.height,
+  );
+  return known?.name ?? `${size.width}x${size.height}`;
+}
+
+/** The page's viewport, measured from the window when the context has no fixed viewport. */
+export async function viewportOf(page: Page): Promise<Viewport> {
+  const size =
+    page.viewportSize() ??
+    (await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
+  return { name: viewportName(size), width: size.width, height: size.height };
+}
+
+/**
+ * A BrowserSession over someone else's browser context: `newPage` opens a new tab in that context
+ * (same cookies and storage), sized to the viewport, and `close` leaves the context open.
+ */
+export function contextSession(context: BrowserContext): BrowserSession {
+  return {
+    // Only the scanner's owner reads `browser`; a persistent context has none, and nothing on the
+    // live-scan path uses it.
+    browser: context.browser() as BrowserSession['browser'],
+    async newPage(viewport) {
+      const page = await context.newPage();
+      try {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        // Per page: the user's own pages keep their media settings.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+      } catch (err) {
+        await page.close().catch(() => undefined);
+        throw err;
+      }
+      return { page, context, close: () => page.close() };
+    },
+    async close() {
+      // The context belongs to the caller.
+    },
+  };
+}
+
+/**
+ * Scans a page someone else is driving (a Playwright test) without disturbing it: engines that
+ * only read the page run on it as it is, in its current state and with its login. With
+ * `interactive`, the engines that press keys, click or resize run on new tabs of the same context.
+ */
+export async function scanLivePage(
+  page: Page,
+  options: LivePageScanOptions = {},
+): Promise<LivePageScanResult> {
+  const log = options.log ?? silentLogger;
+  const artifacts = options.artifacts ?? nullArtifactSink;
+  await page.waitForLoadState('load', { timeout: 10_000 }).catch(() => undefined);
+  const viewport = await viewportOf(page);
+  const configInput: ClearA11yConfigInput = { ...options.config, viewports: [viewport] };
+  const config = resolveConfig(configInput);
+  const engines = options.engines ?? createEngines(config, options.only);
+  const { inPlace, interactive } = splitEngines(engines);
+  const url = page.url();
+  const state = options.state ?? 'default';
+
+  const out: PageScanResult = {
+    findings: [],
+    pages: [
+      {
+        url,
+        viewport: viewport.name,
+        states: [state],
+        title: await page.title().catch(() => ''),
+      },
+    ],
+    errors: [],
+    passes: [],
+    resolved: [],
+  };
+  // Observations (ADR 0018) are shared by the in-place engines; engines that read them run last.
+  const observations: Observation[] = [];
+  const ordered = [
+    ...inPlace.filter((e) => !e.readsObservations),
+    ...inPlace.filter((e) => e.readsObservations),
+  ];
+  for (const engine of ordered) {
+    await runEngine(
+      engine,
+      (recordPass) =>
+        createPageContext({
+          page,
+          url,
+          viewport,
+          config,
+          state,
+          artifacts,
+          log,
+          recordPass,
+          recordObservation: (o) => {
+            if (observations.length < MAX_OBSERVATIONS) observations.push(o);
+          },
+          observations: () => observations,
+        }),
+      out,
+      { config, log },
+    );
+  }
+
+  if (options.interactive && interactive.length) {
+    const scanner = await createScanner({
+      config: configInput,
+      engines: interactive,
+      session: contextSession(page.context()),
+      states: interactive.some((e) => e.name === STATES_ENGINE),
+      artifacts,
+      log,
+    });
+    try {
+      const fresh = await scanner.scanUrl(url);
+      out.findings.push(...fresh.findings);
+      out.errors.push(...fresh.errors);
+      out.passes?.push(...(fresh.passes ?? []));
+      out.pages.push(...fresh.pages);
+      out.resolved?.push(...(fresh.resolved ?? []));
+    } finally {
+      await scanner.close();
+    }
+  }
+
+  const passes = out.passes ?? [];
+  const { findings, resolved } = resolveWithPasses(
+    mergeOverlappingRules(dropStateDuplicates(out.findings)),
+    passes,
+  );
+  return {
+    ...out,
+    passes,
+    resolved: [...(out.resolved ?? []), ...resolved],
+    findings: finalizeFindings(findings),
+    url,
+    state,
+    viewport,
+  };
+}
