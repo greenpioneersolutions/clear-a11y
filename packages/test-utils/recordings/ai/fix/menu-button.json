@@ -1,0 +1,23 @@
+{
+  "name": "ai/fix/menu-button",
+  "source": "synthetic",
+  "note": "A correct fix that resolves three findings at one location (anchor-is-valid, click-events-have-key-events, no-static-element-interactions). Kept.",
+  "request": {
+    "judge": "fix-patch",
+    "promptVersion": 1,
+    "match": {
+      "file": "src/MenuButton.tsx"
+    }
+  },
+  "response": {
+    "decision": "patch",
+    "edits": [
+      {
+        "find": "<a className=\"menu-button\" onClick={onToggle}>\n      Menu\n    </a>",
+        "replace": "<button type=\"button\" className=\"menu-button\" onClick={onToggle}>\n      Menu\n    </button>"
+      }
+    ],
+    "explanation": "\"Menu\" was an <a> without href acting as a button: it could not be reached or used with a keyboard. A real <button> gets focus, Enter and Space, and the button role.",
+    "confidence": 0.9
+  }
+}

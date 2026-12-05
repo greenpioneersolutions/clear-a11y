@@ -1,0 +1,23 @@
+{
+  "name": "ai/fix/logo",
+  "source": "synthetic",
+  "note": "A correct fix. Kept.",
+  "request": {
+    "judge": "fix-patch",
+    "promptVersion": 1,
+    "match": {
+      "file": "src/Logo.tsx"
+    }
+  },
+  "response": {
+    "decision": "patch",
+    "edits": [
+      {
+        "find": "<img src=\"/logo.svg\" width={120} height={32} />",
+        "replace": "<img src=\"/logo.svg\" alt=\"Home\" width={120} height={32} />"
+      }
+    ],
+    "explanation": "The logo link's only content was an image without alt text, so the link had no name. The alt text now says where the link goes.",
+    "confidence": 0.85
+  }
+}

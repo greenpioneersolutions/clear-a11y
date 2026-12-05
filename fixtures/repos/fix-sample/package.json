@@ -1,0 +1,14 @@
+{
+  "name": "fix-sample",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Clear A11Y fixture: small React components with fixable source-level barriers, used to test `clear-a11y fix` (drafted patches verified by retest). Never installed or built.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node -e \"throw new Error('clear-a11y must never run scripts from a scanned repo')\""
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

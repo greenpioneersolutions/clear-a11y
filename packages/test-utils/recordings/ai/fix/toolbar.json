@@ -1,0 +1,23 @@
+{
+  "name": "ai/fix/toolbar",
+  "source": "synthetic",
+  "note": "A wrong fix: tabIndex={1} is still positive. Retest says still-open. Dropped: the test that a patch failing retest is dropped.",
+  "request": {
+    "judge": "fix-patch",
+    "promptVersion": 1,
+    "match": {
+      "file": "src/Toolbar.tsx"
+    }
+  },
+  "response": {
+    "decision": "patch",
+    "edits": [
+      {
+        "find": "tabIndex={2}",
+        "replace": "tabIndex={1}"
+      }
+    ],
+    "explanation": "Lowered the tabIndex so Save comes earlier in the Tab order.",
+    "confidence": 0.55
+  }
+}

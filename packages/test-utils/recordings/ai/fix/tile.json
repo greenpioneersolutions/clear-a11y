@@ -1,0 +1,23 @@
+{
+  "name": "ai/fix/tile",
+  "source": "synthetic",
+  "note": "A plausible but wrong fix: it resolves both findings, but tabIndex={1} adds a new tabindex-no-positive finding. Retest catches it. Dropped.",
+  "request": {
+    "judge": "fix-patch",
+    "promptVersion": 1,
+    "match": {
+      "file": "src/Tile.tsx"
+    }
+  },
+  "response": {
+    "decision": "patch",
+    "edits": [
+      {
+        "find": "<div className=\"tile\" onClick={onOpen}>",
+        "replace": "<div\n      className=\"tile\"\n      role=\"button\"\n      tabIndex={1}\n      onClick={onOpen}\n      onKeyDown={(e) => {\n        if (e.key === 'Enter' || e.key === ' ') onOpen();\n      }}\n    >"
+      }
+    ],
+    "explanation": "The clickable <div> had no role, focus or keyboard support. It now has role=\"button\", is focusable and opens on Enter and Space.",
+    "confidence": 0.7
+  }
+}
