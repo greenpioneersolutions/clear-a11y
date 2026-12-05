@@ -6,8 +6,10 @@ import {
   tierAtLeast,
   type Finding,
   type ScanResult,
+  FIX_MAX_PER_RUN,
   TICKET_GROUPINGS,
   TICKET_TRACKERS,
+  type ClearA11yConfigInput,
   TIERS as TIERS_LIST,
   type TicketGrouping,
   type TicketTracker,
@@ -42,6 +44,13 @@ import {
   renderWcagLookup,
   type ExplainResult,
 } from '@clear-a11y/knowledge';
+import {
+  fixSummaryText,
+  reportRepoRoot,
+  runFix,
+  selectTargets,
+  writeContextBundles,
+} from '@clear-a11y/fix';
 import {
   exportTickets,
   planToText,
@@ -635,6 +644,114 @@ export function createProgram(io: Io = processIo): Command {
     );
 
   program
+    .command('fix')
+    .description(
+      'Draft fixes for repo findings that have a source location, with your own AI model. Each patch is applied to a scratch copy of the repo and kept only when the patch guard passes and a retest proves every finding at that location resolved with no new findings. Writes .patch files and fix-summary.md; --pr opens draft pull requests labeled ai-suggested. Off by default (fix.enabled) and at most 10 locations per run; never pushes to the default branch and never merges. With --context it writes fix context bundles for your coding agent instead, with no AI.',
+    )
+    .argument('<report>', 'a report.json from `clear-a11y scan <repo-path>`')
+    .option(
+      '-c, --config <file>',
+      'JSON config file with "fix" and "ai" sections (see docs: fix pull requests)',
+    )
+    .option('--repo <path>', 'where the repo is now (default: the path in the report)')
+    .option(
+      '--tier <list>',
+      'tiers to fix (default: fix.tiers, else violation,likely)',
+      wrap((v) => parseList(v).map(parseTierValue)),
+    )
+    .option(
+      '--max <n>',
+      `most locations in one run (default: fix.maxFixes, else 10; at most ${FIX_MAX_PER_RUN})`,
+      wrap((v) => {
+        const n = intArg(v);
+        if (n > FIX_MAX_PER_RUN) throw new Error(`--max takes at most ${FIX_MAX_PER_RUN}`);
+        return n;
+      }),
+    )
+    .option(
+      '--finding <ids>',
+      'only the locations of these finding ids (comma-separated)',
+      parseList,
+    )
+    .option('-o, --out <dir>', 'where patches and fix-summary.md go', '.clear-a11y/fixes')
+    .option(
+      '--pr',
+      'open a draft pull request for each kept fix on a new clear-a11y/fix/... branch (GitHub; token from the variable named by fix.github.tokenEnv, default GITHUB_TOKEN)',
+    )
+    .option(
+      '--base <branch>',
+      'branch the pull requests target (default: the repository default branch)',
+    )
+    .option(
+      '--context',
+      'write a fix context bundle (findings, rule guidance, correct pattern, source snippet, how to verify) per location for your coding agent; no AI',
+    )
+    .option('--json', 'print the run as JSON')
+    .action(
+      async (
+        reportPath: string,
+        flags: {
+          config?: string;
+          repo?: string;
+          tier?: Tier[];
+          max?: number;
+          finding?: string[];
+          out: string;
+          pr?: boolean;
+          base?: string;
+          context?: boolean;
+          json?: boolean;
+        },
+      ) => {
+        const configInput: ClearA11yConfigInput = flags.config
+          ? (JSON.parse(await readFile(resolve(flags.config), 'utf-8')) as ClearA11yConfigInput)
+          : {};
+        const report = parseScanResult(await readFile(resolve(reportPath), 'utf-8'));
+        const common = {
+          report,
+          reportPath,
+          config: configInput,
+          ...(flags.repo ? { repoRoot: resolve(flags.repo) } : {}),
+          ...(flags.tier ? { tiers: flags.tier } : {}),
+          ...(flags.max ? { max: flags.max } : {}),
+          ...(flags.finding ? { findingIds: flags.finding } : {}),
+        };
+        const outDir = resolve(flags.out);
+        if (flags.context) {
+          const { files } = await writeContextBundles({ ...common, outDir });
+          if (flags.json) io.out(JSON.stringify({ outDir, files }, null, 2) + '\n');
+          else
+            io.out(
+              `Wrote ${files.length} fix context bundle${files.length === 1 ? '' : 's'} to ${flags.out}:\n${files.map((f) => `  ${f}`).join('\n')}\nGive one to your coding agent, then prove the fix with: clear-a11y retest ${reportPath}\n`,
+            );
+          return;
+        }
+        const config = resolveConfig(configInput);
+        if (!config.fix.enabled) {
+          io.out(fixDisabledText(report, common, basename(reportPath)));
+          return;
+        }
+        if (config.ai.provider === 'none') {
+          io.err(
+            'fix.enabled is on but no AI provider is configured (ai.provider is "none"). Set ai.provider and its key variable (see docs: AI providers), or run with --context and give the bundles to your coding agent.\n',
+          );
+          io.setExitCode(1);
+          return;
+        }
+        const run = await runFix({
+          ...common,
+          outDir,
+          ...(flags.pr ? { pullRequests: true } : {}),
+          ...(flags.base ? { base: flags.base } : {}),
+          env: io.env ?? process.env,
+          ...(flags.json ? {} : { log: (line: string) => io.err(`${line}\n`) }),
+        });
+        io.out(flags.json ? JSON.stringify(run, null, 2) + '\n' : fixSummaryText(run));
+        if (run.counts.error > 0) io.setExitCode(1);
+      },
+    );
+
+  program
     .command('bench')
     .description(
       'Score Clear A11Y against a fixture site with expected findings (precision of violation, recall by WCAG SC and layer).',
@@ -701,6 +818,31 @@ const parseTierValue = (v: string): Tier => {
     throw new Error(`--tier takes ${TIERS_LIST.join(', ')}`);
   return v as Tier;
 };
+
+/** What `clear-a11y fix` prints while drafting is off: the fixable locations and how to proceed. */
+export function fixDisabledText(
+  report: ScanResult,
+  options: { config?: ClearA11yConfigInput; tiers?: Tier[]; max?: number; findingIds?: string[] },
+  reportName: string,
+): string {
+  if (!reportRepoRoot(report))
+    return 'This report is not a repo scan. `clear-a11y fix` works on findings with a source location: scan the repo with `clear-a11y scan <repo-path>`.\n';
+  const fix = resolveConfig(options.config).fix;
+  const { targets } = selectTargets(report, {
+    tiers: options.tiers ?? fix.tiers,
+    max: options.max ?? fix.maxFixes,
+    ...(options.findingIds ? { findingIds: options.findingIds } : {}),
+  });
+  return [
+    `${targets.length} location${targets.length === 1 ? '' : 's'} in ${reportName} could get a drafted fix:`,
+    ...targets.map((t) => `  ${t.key}  ${t.findings.map((f) => f.ruleId).join(', ')}`),
+    '',
+    'Drafting fixes is off. It sends source snippets to your AI provider, so turn it on in your config:',
+    '  { "fix": { "enabled": true }, "ai": { "provider": "anthropic" } }',
+    'Or, with no AI here: clear-a11y fix --context writes a fix context bundle per location for your coding agent (or use the MCP tool fix_context).',
+    '',
+  ].join('\n');
+}
 
 function oneOf<T extends string>(value: string, allowed: readonly T[], flag: string): T {
   if (!(allowed as readonly string[]).includes(value))

@@ -62,7 +62,8 @@
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/review": "workspace:*",
-    "@clear-a11y/tickets": "workspace:*"
+    "@clear-a11y/tickets": "workspace:*",
+    "@clear-a11y/fix": "workspace:*"
   },
   "license": "Apache-2.0",
   "repository": {
