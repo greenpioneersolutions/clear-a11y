@@ -1,0 +1,659 @@
+import type {
+  OverlayApi,
+  OverlayConfig,
+  OverlayFocusStop,
+  OverlayItem,
+  OverlayMessage,
+} from './types.js';
+
+/**
+ * The review overlay. Runs inside the reviewed page (installed with `page.addInitScript`), so it
+ * must be self-contained: no imports at runtime, no closures over module scope.
+ *
+ * - Everything renders in an open shadow root on a zero-size, fixed host element, so page styles
+ *   don't leak in and the page's layout doesn't change. Open (not closed) so assistive technology,
+ *   Playwright and Clear A11Y itself can test the overlay.
+ * - Page scripts are untrusted: actions only count for trusted (real user) events, and messages to
+ *   Node carry a per-session token captured before any page script runs.
+ * - Shortcuts: Alt+Shift+<key> anywhere; plain A / D / S while focus is in the panel (WCAG 2.1.4:
+ *   single-key shortcuts only when the component has focus).
+ */
+export function reviewOverlay(config: OverlayConfig): void {
+  type Win = Window & Record<string, unknown>;
+  const win = window as unknown as Win;
+  if (win[config.global]) return;
+  // Captured now, before page scripts can replace it.
+  const binding = win[config.binding] as
+    ((token: string, msg: OverlayMessage) => unknown) | undefined;
+  const send = (msg: OverlayMessage) => {
+    const fn = binding ?? (win[config.binding] as typeof binding);
+    try {
+      void Promise.resolve(fn?.(config.token, msg)).catch(() => undefined);
+    } catch {
+      // The binding is gone (page closing).
+    }
+  };
+
+  let host: HTMLElement | null = null;
+  let root: ShadowRoot | null = null;
+  let item: OverlayItem | null = null;
+  let target: Element | null = null;
+  let picked: Element | null = null;
+  let lastPageFocus: Element | null = null;
+  let view: 'item' | 'manual' = 'item';
+  let picking = false;
+  let busy = false;
+  let corner: 'br' | 'bl' | 'tr' | 'tl' | null = null;
+  let shownOnce = false;
+  let frame = 0;
+  let refocus = false;
+  let timer = 0;
+  const q = <T extends Element = HTMLElement>(sel: string) => root?.querySelector(sel) as T | null;
+
+  const STYLE = `
+:host{all:initial!important;position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;contain:none!important}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+.hl{position:fixed;pointer-events:none;border:3px solid #b0005b;box-shadow:0 0 0 2px #fff;border-radius:4px}
+.hl.pick{border-style:dashed}
+svg.path{position:fixed;left:0;top:0;pointer-events:none;overflow:visible}
+.stop{position:fixed;pointer-events:none;width:24px;height:24px;border-radius:50%;background:#0b4dbd;border:2px solid #fff;box-shadow:0 0 0 1px #1b1b1b}
+.stop.back{background:#b3261e}
+.stop::before{content:attr(data-n);display:block;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center}
+.panel{position:fixed;pointer-events:auto;width:min(24rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#fff;color:#1b1b1b;border:2px solid #1b1b1b;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.35);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left;letter-spacing:normal;word-spacing:normal}
+.panel[data-corner=br]{right:8px;bottom:8px}.panel[data-corner=bl]{left:8px;bottom:8px}
+.panel[data-corner=tr]{right:8px;top:8px}.panel[data-corner=tl]{left:8px;top:8px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#1b1b1b;color:#fff}
+h2,h3{margin:0;font-size:15px;font-weight:700}
+h2:focus,h3:focus{outline:3px solid #ffbf47;outline-offset:2px}
+.body{padding:10px}
+p{margin:0 0 8px}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
+.tier{display:inline-block;font-weight:700;padding:0 6px;border:1px solid #1b1b1b;border-radius:4px}
+.tier[data-tier=violation]{background:#fde8e7;color:#8a1c14}.tier[data-tier=likely]{background:#fff3d6;color:#5c3d00}.tier[data-tier=needs-review]{background:#e6efff;color:#0b3a8c}
+.question{background:#f3f4f6;border-left:4px solid #0b4dbd;padding:6px 8px}
+.warn{background:#fff3d6;border-left:4px solid #8a5a00;padding:6px 8px}
+.saved{font-weight:600}
+label{display:block;font-weight:600;margin:8px 0 4px}
+textarea,select{display:block;width:100%;font:inherit;color:#1b1b1b;background:#fff;border:1px solid #5c5c5c;border-radius:4px;padding:6px;min-height:44px}
+textarea{resize:vertical}
+.actions,.more{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+button{font:inherit;font-weight:600;min-height:32px;min-width:44px;padding:4px 10px;border-radius:6px;border:2px solid #1b1b1b;background:#fff;color:#1b1b1b;cursor:pointer}
+button.primary{background:#0b4dbd;border-color:#0b4dbd;color:#fff}
+button.danger{background:#8a1c14;border-color:#8a1c14;color:#fff}
+.bar button{border-color:#fff;background:#1b1b1b;color:#fff}
+button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ffbf47;outline-offset:2px;box-shadow:0 0 0 5px #1b1b1b}
+button[aria-disabled=true]{opacity:.7;cursor:progress}
+kbd{font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid currentColor;border-radius:3px;padding:0 3px;margin-left:4px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600}
+ul{margin:6px 0 0;padding-left:18px}
+.error{color:#8a1c14;font-weight:600}
+.status{margin:0;padding:0 10px 8px;min-height:0}
+.status:empty{padding:0}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:no-preference){.panel{transition:none}}
+@media (forced-colors:active){.hl{border-color:Highlight}.panel{border-color:CanvasText}}
+`;
+
+  const SKELETON = `
+<div class="hl" hidden></div>
+<aside class="panel" data-corner="br" aria-labelledby="cr-title">
+  <div class="bar">
+    <h2 id="cr-title" tabindex="-1">Clear A11Y review</h2>
+    <button type="button" data-act="collapse" aria-expanded="true" aria-controls="cr-body" aria-keyshortcuts="Alt+Shift+H">Hide</button>
+  </div>
+  <div class="body" id="cr-body">
+    <section class="item-view" aria-label="Finding">
+      <p><span class="tier"></span> <span class="sc"></span></p>
+      <p class="msg"></p>
+      <p class="question" hidden><strong>Question:</strong> <span class="qtext"></span></p>
+      <p class="warn" hidden></p>
+      <p><strong>Element:</strong> <code class="sel"></code></p>
+      <p class="path-note" hidden></p>
+      <p class="saved" hidden></p>
+      <label for="cr-note">Note (optional)</label>
+      <textarea id="cr-note" rows="2" aria-keyshortcuts="Alt+Shift+N"></textarea>
+      <div class="actions" role="group" aria-label="Verdict">
+        <button type="button" class="primary" data-act="confirmed" aria-keyshortcuts="Alt+Shift+A">Agree<kbd aria-hidden="true">A</kbd></button>
+        <button type="button" class="danger" data-act="rejected" aria-keyshortcuts="Alt+Shift+D">Disagree<kbd aria-hidden="true">D</kbd></button>
+        <button type="button" data-act="skipped" aria-keyshortcuts="Alt+Shift+S">Skip<kbd aria-hidden="true">S</kbd></button>
+      </div>
+      <div class="more">
+        <button type="button" data-act="back" aria-keyshortcuts="Alt+Shift+B">Previous</button>
+        <button type="button" data-act="manual" aria-keyshortcuts="Alt+Shift+M">New issue</button>
+        <button type="button" data-act="move" aria-keyshortcuts="Alt+Shift+O">Move panel</button>
+        <button type="button" data-act="finish">Finish</button>
+      </div>
+      <details><summary>Keyboard shortcuts</summary><ul>
+        <li>Agree: Alt+Shift+A (or A in this panel)</li>
+        <li>Disagree: Alt+Shift+D (or D in this panel)</li>
+        <li>Skip: Alt+Shift+S (or S in this panel)</li>
+        <li>Previous item: Alt+Shift+B</li>
+        <li>Note: Alt+Shift+N</li>
+        <li>New issue on the focused element: Alt+Shift+M</li>
+        <li>Move panel: Alt+Shift+O. Hide or show panel: Alt+Shift+H</li>
+      </ul></details>
+    </section>
+    <section class="manual-view" hidden aria-labelledby="cr-manual-h">
+      <h3 id="cr-manual-h" tabindex="-1">New issue</h3>
+      <p class="picked-text">No element chosen yet.</p>
+      <div class="more">
+        <button type="button" data-act="pick">Choose element on page</button>
+        <button type="button" data-act="use-focused">Use last focused element</button>
+      </div>
+      <label for="cr-sc">WCAG success criterion</label>
+      <select id="cr-sc"></select>
+      <label for="cr-mnote">What is wrong (required)</label>
+      <textarea id="cr-mnote" rows="3" aria-describedby="cr-merr"></textarea>
+      <p id="cr-merr" class="error" hidden></p>
+      <div class="actions">
+        <button type="button" class="primary" data-act="save-manual">Save issue</button>
+        <button type="button" data-act="cancel-manual">Cancel</button>
+      </div>
+    </section>
+  </div>
+  <p class="status" role="status"></p>
+</aside>`;
+
+  const inOverlay = (e: Event) => !!host && e.composedPath().includes(host);
+  const text = (sel: string, value: string) => {
+    const el = q(sel);
+    if (el) el.textContent = value;
+  };
+  const announce = (value: string) => {
+    const el = q('.status');
+    if (!el) return;
+    el.textContent = '';
+    // A fresh text node so screen readers announce repeats too.
+    window.setTimeout(() => {
+      if (el) el.textContent = value;
+    }, 50);
+  };
+
+  const find = (selector: string): Element | null => {
+    try {
+      return document.querySelector(selector);
+    } catch {
+      return null;
+    }
+  };
+
+  const describeEl = (el: Element | null): string => {
+    if (!el) return 'No element chosen yet.';
+    const tag = el.tagName.toLowerCase();
+    const label = (
+      el.getAttribute('aria-label') ||
+      (el as HTMLElement).innerText ||
+      el.getAttribute('alt') ||
+      el.getAttribute('title') ||
+      ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+    return `Element: <${tag}>${label ? ` "${label}"` : ''}`;
+  };
+
+  const placeBox = (box: HTMLElement, el: Element | null) => {
+    if (!el || !el.isConnected) {
+      box.hidden = true;
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.style.left = `${r.left - 10}px`;
+    box.style.top = `${r.top - 10}px`;
+    box.style.width = `${r.width + 20}px`;
+    box.style.height = `${r.height + 20}px`;
+  };
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  /**
+   * Draws the focus path: lines in an SVG, numbered badges as positioned elements whose number is
+   * CSS generated content (decorative and aria-hidden; the panel describes the path in text).
+   */
+  const drawPath = (stops: readonly OverlayFocusStop[] | undefined) => {
+    let layer = q('.path-layer');
+    if (!stops?.length) {
+      layer?.remove();
+      return;
+    }
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'path-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      root?.insertBefore(layer, root.querySelector('.panel'));
+    }
+    const points = stops.slice(0, 80).map((s) => {
+      const el = find(s.selector);
+      const r = el?.getBoundingClientRect();
+      if (r && (r.width || r.height)) {
+        return { s, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      if (s.rect) {
+        return {
+          s,
+          x: s.rect.x - window.scrollX + s.rect.width / 2,
+          y: s.rect.y - window.scrollY + s.rect.height / 2,
+        };
+      }
+      return null;
+    });
+    while (layer.firstChild) layer.firstChild.remove();
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'path');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('width', String(window.innerWidth));
+    svg.setAttribute('height', String(window.innerHeight));
+    layer.appendChild(svg);
+    let prev: { x: number; y: number } | null = null;
+    for (const p of points) {
+      if (!p) continue;
+      if (prev) {
+        const line = document.createElementNS(SVG, 'line');
+        line.setAttribute('x1', String(prev.x));
+        line.setAttribute('y1', String(prev.y));
+        line.setAttribute('x2', String(p.x));
+        line.setAttribute('y2', String(p.y));
+        line.setAttribute('stroke', p.s.backward ? '#b3261e' : '#0b4dbd');
+        line.setAttribute('stroke-width', p.s.backward ? '4' : '2.5');
+        if (p.s.backward) line.setAttribute('stroke-dasharray', '8 5');
+        svg.appendChild(line);
+      }
+      prev = p;
+    }
+    for (const p of points) {
+      if (!p) continue;
+      const badge = document.createElement('div');
+      badge.className = p.s.backward ? 'stop back' : 'stop';
+      badge.dataset['n'] = String(p.s.index + 1);
+      badge.style.left = `${p.x - 12}px`;
+      badge.style.top = `${p.y - 12}px`;
+      layer.appendChild(badge);
+    }
+  };
+
+  const autoCorner = (): 'br' | 'bl' | 'tr' | 'tl' => {
+    const r = target?.getBoundingClientRect();
+    if (!r) return 'br';
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const right = cx < window.innerWidth / 2;
+    const bottom = cy < window.innerHeight / 2;
+    return `${bottom ? 'b' : 't'}${right ? 'r' : 'l'}` as 'br' | 'bl' | 'tr' | 'tl';
+  };
+
+  const tick = () => {
+    frame = 0;
+    if (!root) return;
+    const box = q('.hl');
+    if (box) {
+      if (picking) {
+        box.classList.add('pick');
+      } else {
+        box.classList.remove('pick');
+        placeBox(box, view === 'manual' ? picked : target);
+      }
+    }
+    if (item?.focusPath?.length && view === 'item') drawPath(item.focusPath);
+    else drawPath(undefined);
+    const panel = q('.panel');
+    if (panel) panel.dataset['corner'] = corner ?? autoCorner();
+  };
+  const schedule = () => {
+    if (!frame) frame = window.requestAnimationFrame(tick);
+  };
+
+  const setBusy = (value: boolean) => {
+    busy = value;
+    root?.querySelectorAll('.item-view button[data-act]').forEach((b) => {
+      if (value) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    });
+  };
+
+  const showView = (next: 'item' | 'manual', focus: boolean) => {
+    view = next;
+    const itemView = q('.item-view');
+    const manualView = q('.manual-view');
+    if (itemView) itemView.hidden = next !== 'item';
+    if (manualView) manualView.hidden = next !== 'manual';
+    if (focus) q(next === 'item' ? '#cr-title' : '#cr-manual-h')?.focus();
+    schedule();
+  };
+
+  const openManual = (el: Element | null) => {
+    picked = el;
+    text('.picked-text', describeEl(el));
+    const err = q('#cr-merr');
+    if (err) err.hidden = true;
+    showView('manual', true);
+  };
+
+  const stopPicking = (chosen: Element | null) => {
+    picking = false;
+    document.removeEventListener('mousemove', onPickMove, true);
+    document.removeEventListener('click', onPickClick, true);
+    for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
+      document.removeEventListener(t, swallow, true);
+    }
+    if (chosen) picked = chosen;
+    text('.picked-text', describeEl(picked));
+    announce(chosen ? `Chosen. ${describeEl(chosen)}` : 'Choosing cancelled.');
+    q<HTMLButtonElement>('[data-act=pick]')?.focus();
+    schedule();
+  };
+  const swallow = (e: Event) => {
+    if (inOverlay(e)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const onPickMove = (e: MouseEvent) => {
+    if (inOverlay(e)) return;
+    const box = q('.hl');
+    const el = e.target instanceof Element ? e.target : null;
+    if (box) placeBox(box, el);
+  };
+  const onPickClick = (e: MouseEvent) => {
+    if (inOverlay(e) || !e.isTrusted) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    stopPicking(e.target instanceof Element ? e.target : null);
+  };
+  const startPicking = () => {
+    picking = true;
+    document.addEventListener('mousemove', onPickMove, true);
+    document.addEventListener('click', onPickClick, true);
+    for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
+      document.addEventListener(t, swallow, true);
+    }
+    announce('Click the element on the page that has the issue. Press Escape to cancel.');
+    schedule();
+  };
+
+  const act = (action: string, fromPanel: boolean) => {
+    if (!item) return;
+    switch (action) {
+      case 'confirmed':
+      case 'rejected':
+      case 'skipped': {
+        if (busy || view !== 'item') return;
+        const note = (q<HTMLTextAreaElement>('#cr-note')?.value ?? '').trim();
+        refocus = fromPanel;
+        setBusy(true);
+        announce(
+          action === 'confirmed'
+            ? 'Agreed. Saving.'
+            : action === 'rejected'
+              ? 'Disagreed. Saving.'
+              : 'Skipped. Saving.',
+        );
+        send({
+          type: 'verdict',
+          findingId: item.findingId,
+          verdict: action,
+          ...(note ? { note } : {}),
+        });
+        return;
+      }
+      case 'back':
+        if (busy || view !== 'item') return;
+        refocus = fromPanel;
+        setBusy(true);
+        send({ type: 'back' });
+        return;
+      case 'finish':
+        if (busy) return;
+        setBusy(true);
+        announce('Finishing the review.');
+        send({ type: 'finish' });
+        return;
+      case 'note':
+        showView('item', false);
+        q('#cr-note')?.focus();
+        return;
+      case 'manual':
+        openManual(lastPageFocus);
+        return;
+      case 'move': {
+        const order: ('br' | 'bl' | 'tl' | 'tr')[] = ['br', 'bl', 'tl', 'tr'];
+        const now = corner ?? autoCorner();
+        corner = order[(order.indexOf(now) + 1) % order.length] ?? 'br';
+        const names = { br: 'bottom right', bl: 'bottom left', tl: 'top left', tr: 'top right' };
+        announce(`Panel moved to the ${names[corner]}.`);
+        schedule();
+        return;
+      }
+      case 'collapse': {
+        const body = q('#cr-body');
+        const btn = q('[data-act=collapse]');
+        if (!body || !btn) return;
+        body.hidden = !body.hidden;
+        btn.setAttribute('aria-expanded', String(!body.hidden));
+        btn.textContent = body.hidden ? 'Show' : 'Hide';
+        return;
+      }
+      case 'pick':
+        startPicking();
+        return;
+      case 'use-focused':
+        picked = lastPageFocus;
+        text('.picked-text', describeEl(picked));
+        announce(picked ? describeEl(picked) : 'No element on the page had focus yet.');
+        schedule();
+        return;
+      case 'save-manual': {
+        const note = (q<HTMLTextAreaElement>('#cr-mnote')?.value ?? '').trim();
+        const sc = q<HTMLSelectElement>('#cr-sc')?.value ?? '';
+        const err = q('#cr-merr');
+        const noteEl = q('#cr-mnote');
+        const problem = !picked
+          ? 'Choose the element that has the issue first.'
+          : !note
+            ? 'Describe what is wrong before saving.'
+            : '';
+        if (problem) {
+          if (err) {
+            err.textContent = problem;
+            err.hidden = false;
+          }
+          if (!note) noteEl?.setAttribute('aria-invalid', 'true');
+          (note ? q('[data-act=pick]') : noteEl)?.focus();
+          return;
+        }
+        noteEl?.removeAttribute('aria-invalid');
+        if (err) err.hidden = true;
+        send({ type: 'manual', sc, note });
+        announce('Saving the new issue.');
+        return;
+      }
+      case 'cancel-manual':
+        picked = null;
+        showView('item', true);
+        announce('New issue cancelled.');
+        return;
+    }
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (!e.isTrusted || !root) return;
+    if (picking && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      stopPicking(null);
+      return;
+    }
+    const fromPanel = inOverlay(e);
+    const inner = e.composedPath()[0];
+    const typing =
+      inner instanceof HTMLTextAreaElement ||
+      inner instanceof HTMLSelectElement ||
+      inner instanceof HTMLInputElement;
+    let action: string | undefined;
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      action = (
+        {
+          KeyA: 'confirmed',
+          KeyD: 'rejected',
+          KeyS: 'skipped',
+          KeyB: 'back',
+          KeyN: 'note',
+          KeyM: 'manual',
+          KeyO: 'move',
+          KeyH: 'collapse',
+        } as Record<string, string>
+      )[e.code];
+    } else if (
+      fromPanel &&
+      !typing &&
+      view === 'item' &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.shiftKey
+    ) {
+      action = ({ KeyA: 'confirmed', KeyD: 'rejected', KeyS: 'skipped' } as Record<string, string>)[
+        e.code
+      ];
+    }
+    if (!action) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    act(action, fromPanel);
+  };
+
+  const onFocusIn = (e: FocusEvent) => {
+    if (inOverlay(e)) return;
+    const el = e.composedPath()[0];
+    if (el instanceof Element) lastPageFocus = el;
+  };
+
+  const mount = () => {
+    if (host) return;
+    host = document.createElement(config.tag);
+    root = host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = STYLE;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = SKELETON;
+    root.append(style, tpl.content);
+    const select = q<HTMLSelectElement>('#cr-sc');
+    for (const c of config.criteria) {
+      const o = document.createElement('option');
+      o.value = c.sc;
+      o.textContent = `${c.sc} ${c.title} (${c.level})`;
+      select?.appendChild(o);
+    }
+    root.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const btn = (e.target as Element | null)?.closest?.('button[data-act]');
+      const name = btn?.getAttribute('data-act');
+      if (name) act(name, true);
+    });
+    (document.body ?? document.documentElement).appendChild(host);
+  };
+
+  const api: OverlayApi = {
+    show(next) {
+      mount();
+      item = next;
+      picked = null;
+      if (picking) stopPicking(null);
+      target = find(next.selector);
+      if (target && typeof (target as HTMLElement).scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      }
+      text('#cr-title', `Item ${next.position} of ${next.total}`);
+      const tier = q('.tier');
+      if (tier) {
+        tier.textContent = next.tierLabel;
+        tier.dataset['tier'] = next.tier;
+      }
+      text('.sc', next.criteria);
+      text('.msg', next.message);
+      const qEl = q('.question');
+      if (qEl) qEl.hidden = !next.question;
+      text('.qtext', next.question ?? '');
+      text('.sel', next.selector);
+      const warnings = [
+        next.stateNote ?? '',
+        target
+          ? ''
+          : 'This element was not found on the page in this state. Judge from the description, or skip.',
+      ].filter(Boolean);
+      const warn = q('.warn');
+      if (warn) {
+        warn.hidden = !warnings.length;
+        warn.textContent = warnings.join(' ');
+      }
+      const pathNote = q('.path-note');
+      if (pathNote) {
+        const stops = next.focusPath ?? [];
+        const back = stops.filter((s) => s.backward).map((s) => s.index + 1);
+        pathNote.hidden = !stops.length;
+        pathNote.textContent = stops.length
+          ? `Focus path: ${stops.length} numbered stops are drawn on the page${back.length ? `; focus jumps backward at stop ${back.join(', ')}` : ''}.`
+          : '';
+      }
+      const saved = q('.saved');
+      if (saved) {
+        const label = { confirmed: 'Agreed', rejected: 'Disagreed', skipped: 'Skipped' };
+        saved.hidden = !next.verdict;
+        saved.textContent = next.verdict
+          ? `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
+          : '';
+      }
+      const note = q<HTMLTextAreaElement>('#cr-note');
+      if (note) note.value = next.verdict?.note ?? '';
+      const mnote = q<HTMLTextAreaElement>('#cr-mnote');
+      if (mnote) mnote.value = '';
+      setBusy(false);
+      const first = !shownOnce;
+      shownOnce = true;
+      showView('item', first || refocus);
+      refocus = false;
+      announce(
+        `Item ${next.position} of ${next.total}, ${next.pending} left. ${next.tierLabel}, ${next.criteria}. ${next.message}`,
+      );
+      schedule();
+    },
+    status(value) {
+      setBusy(false);
+      announce(value);
+    },
+    manualDone(value) {
+      picked = null;
+      showView('item', true);
+      announce(value);
+    },
+    picked: () => picked,
+    destroy() {
+      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      if (frame) window.cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+      host?.remove();
+      host = null;
+      root = null;
+      item = null;
+      delete win[config.global];
+    },
+  };
+
+  window.addEventListener('keydown', onKey, true);
+  document.addEventListener('focusin', onFocusIn, true);
+  window.addEventListener('scroll', schedule, true);
+  window.addEventListener('resize', schedule);
+  // Layout can move without scroll or resize (late content, animations): re-place now and then.
+  timer = window.setInterval(() => {
+    if (item) schedule();
+  }, 400);
+  Object.defineProperty(win, config.global, { value: api, configurable: true });
+  send({ type: 'ready' });
+}

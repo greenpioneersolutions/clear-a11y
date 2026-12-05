@@ -1,0 +1,194 @@
+import { randomUUID } from 'node:crypto';
+import type { Finding, ScanResult } from '@clear-a11y/core';
+import {
+  REVIEW_SESSION_FORMAT,
+  ReviewSessionSchema,
+  type ReviewSession,
+  type Verdict,
+  type VerdictValue,
+} from './schema.js';
+
+export interface CreateSessionInput {
+  result: ScanResult;
+  /** Path of the report as the user gave it. */
+  reportPath: string;
+  tester: string;
+  /** Limit the review to these page URLs. Defaults to every page with findings. */
+  pages?: readonly string[];
+  now?: Date;
+  id?: string;
+}
+
+/** Sortable, filesystem-safe session id: `20261204-101500-1a2b3c4d`. */
+export function newSessionId(now = new Date()): string {
+  const stamp = now
+    .toISOString()
+    .replace(/\.\d+Z$/, '')
+    .replace(/[-:]/g, '')
+    .replace('T', '-');
+  return `${stamp}-${randomUUID().slice(0, 8)}`;
+}
+
+/** Pages with findings, in the order the report lists them. */
+export function pagesWithFindings(findings: readonly Finding[]): string[] {
+  return [...new Set(findings.map((f) => f.page.url))];
+}
+
+export function createSession(input: CreateSessionInput): ReviewSession {
+  const now = (input.now ?? new Date()).toISOString();
+  const tester = input.tester.trim();
+  if (!tester) throw new Error('a review session needs a tester name');
+  const known = pagesWithFindings(input.result.findings);
+  const pages = input.pages?.length ? [...input.pages] : known;
+  const unknown = pages.filter((p) => !known.includes(p));
+  if (input.pages?.length && unknown.length === pages.length) {
+    throw new Error(
+      `none of the pages in scope have findings in this report: ${unknown.join(', ')}`,
+    );
+  }
+  return ReviewSessionSchema.parse({
+    format: REVIEW_SESSION_FORMAT,
+    version: 1,
+    id: input.id ?? newSessionId(input.now),
+    tester,
+    source: {
+      report: input.reportPath,
+      tool: input.result.tool,
+      scannedAt: input.result.finishedAt,
+      targets: input.result.targets,
+    },
+    scope: { pages },
+    createdAt: now,
+    updatedAt: now,
+    findings: input.result.findings,
+    verdicts: {},
+    manual: [],
+    runs: [],
+  });
+}
+
+/** Findings on pages in scope. */
+export function inScope(session: ReviewSession): Finding[] {
+  const pages = new Set(session.scope.pages);
+  return session.findings.filter((f) => pages.has(f.page.url));
+}
+
+export interface VerdictInput {
+  findingId: string;
+  verdict: VerdictValue;
+  note?: string;
+  /** Time on screen for this visit; added to earlier visits. */
+  timeSpentMs?: number;
+  source?: Verdict['source'];
+  now?: Date;
+}
+
+/**
+ * Records a verdict and returns the updated session (the input is not changed). Deciding again
+ * replaces the verdict and adds the time. Findings are never removed and tiers never change.
+ */
+export function applyVerdict(session: ReviewSession, input: VerdictInput): ReviewSession {
+  if (!session.findings.some((f) => f.id === input.findingId)) {
+    throw new Error(`no finding ${input.findingId} in this session`);
+  }
+  const now = (input.now ?? new Date()).toISOString();
+  const previous = session.verdicts[input.findingId];
+  const note = input.note?.trim();
+  const verdict: Verdict = {
+    findingId: input.findingId,
+    verdict: input.verdict,
+    ...(note ? { note } : {}),
+    decidedAt: now,
+    timeSpentMs: Math.max(0, Math.round((previous?.timeSpentMs ?? 0) + (input.timeSpentMs ?? 0))),
+    source: input.source ?? 'live',
+  };
+  return {
+    ...session,
+    updatedAt: now,
+    verdicts: { ...session.verdicts, [input.findingId]: verdict },
+  };
+}
+
+export function addManualFinding(
+  session: ReviewSession,
+  finding: Finding,
+  now = new Date(),
+): ReviewSession {
+  return { ...session, updatedAt: now.toISOString(), manual: [...session.manual, finding] };
+}
+
+export function recordRun(session: ReviewSession, startedAt: Date, endedAt: Date): ReviewSession {
+  if (endedAt <= startedAt) return session;
+  return {
+    ...session,
+    updatedAt: endedAt.toISOString(),
+    runs: [...session.runs, { startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString() }],
+  };
+}
+
+export function setCursor(session: ReviewSession, findingId: string | undefined): ReviewSession {
+  const { cursor: _old, ...rest } = session;
+  return findingId ? { ...rest, cursor: findingId } : rest;
+}
+
+export interface SessionStats {
+  inScope: number;
+  confirmed: number;
+  rejected: number;
+  skipped: number;
+  pending: number;
+  manual: number;
+  /** Sum of live review runs. */
+  totalTimeMs: number;
+  /** Sum of time on screen of items decided live. */
+  itemTimeMs: number;
+  /** Items decided live (confirmed, rejected or skipped). */
+  liveDecided: number;
+  /** itemTimeMs / liveDecided, or 0. */
+  averageItemMs: number;
+}
+
+export function sessionStats(session: ReviewSession): SessionStats {
+  const findings = inScope(session);
+  let confirmed = 0;
+  let rejected = 0;
+  let skipped = 0;
+  let itemTimeMs = 0;
+  let liveDecided = 0;
+  for (const f of findings) {
+    const v = session.verdicts[f.id];
+    if (!v) continue;
+    if (v.verdict === 'confirmed') confirmed++;
+    else if (v.verdict === 'rejected') rejected++;
+    else skipped++;
+    if (v.source === 'live') {
+      liveDecided++;
+      itemTimeMs += v.timeSpentMs;
+    }
+  }
+  const totalTimeMs = session.runs.reduce(
+    (sum, r) => sum + Math.max(0, Date.parse(r.endedAt) - Date.parse(r.startedAt)),
+    0,
+  );
+  return {
+    inScope: findings.length,
+    confirmed,
+    rejected,
+    skipped,
+    pending: findings.length - confirmed - rejected - skipped,
+    manual: session.manual.length,
+    totalTimeMs,
+    itemTimeMs,
+    liveDecided,
+    averageItemMs: liveDecided ? Math.round(itemTimeMs / liveDecided) : 0,
+  };
+}
+
+/** "1 h 5 min", "3 min 20 s", "12 s". */
+export function formatDuration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min${s % 60 ? ` ${s % 60} s` : ''}`;
+  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+}

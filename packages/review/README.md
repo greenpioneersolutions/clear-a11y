@@ -1,0 +1,48 @@
+# @clear-a11y/review
+
+Guided review for Clear A11Y. A human accessibility tester opens the reviewed site in a real browser window, and each finding from a scan is highlighted on the live page. They agree or disagree with one keystroke, add a note, log issues the scan missed, and export an audit report to hand to a product team.
+
+The tester judges findings that are already filled in instead of hunting for issues from scratch.
+
+## Install
+
+```sh
+npm install @clear-a11y/review
+npx playwright install chromium
+```
+
+Most people use it through the CLI: `clear-a11y review <report.json>` or `clear-a11y review <url>`. See the [guided review guide](https://greenpioneersolutions.github.io/clear-a11y/guides/review/).
+
+## Minimal example
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { parseScanResult } from '@clear-a11y/reporter';
+import { createSession, runLiveReview, sessionDir, writeSessionOutputs } from '@clear-a11y/review';
+
+const result = parseScanResult(await readFile('.clear-a11y/report.json', 'utf-8'));
+let session = createSession({ result, reportPath: '.clear-a11y/report.json', tester: 'Sam' });
+const dir = sessionDir('.clear-a11y/review', session.id);
+const tool = { name: 'clear-a11y', version: '0.1.0' };
+
+const out = await runLiveReview({
+  session,
+  save: (s) => writeSessionOutputs(dir, s, tool).then(() => undefined),
+});
+await writeSessionOutputs(dir, out.session, tool); // session.json, calibration.json, audit.json, audit.html
+```
+
+## What it provides
+
+- **Session model** (`createSession`, `applyVerdict`, `addManualFinding`): tester, source report, scope, per-item verdict and time, saved as JSON after every action and resumable.
+- **Queue** (`buildQueue`, `orderFindings`): needs-review first, then likely, then violation, grouped by page and state so each page loads once.
+- **Live review** (`runLiveReview`): a headed Playwright browser with the scan's storage state, state replay from the states engine, the states engine's route guard (no form posts, no navigation away), and an accessible overlay in a shadow root.
+- **Verdicts** are `confirmed`, `rejected` or `skipped`. They never change a finding's tier and never remove a finding (ADR 0007).
+- **Calibration** (`sessionCalibration`): every verdict in the desktop app's calibration format.
+- **Import** (`importReportAnswers`): answers downloaded from the HTML report's needs-review queue.
+- **Audit report** (`buildAuditReport`, `renderAuditHtml`): confirmed, rejected and manual findings, success criteria covered, tester, dates and review time.
+
+## Docs
+
+- [Guided review](https://greenpioneersolutions.github.io/clear-a11y/guides/review/)
+- [ADR 0007: Human verdicts are a separate layer](https://greenpioneersolutions.github.io/clear-a11y/architecture/adr/0007-human-verdict-layer/)

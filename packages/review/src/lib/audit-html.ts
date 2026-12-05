@@ -1,0 +1,207 @@
+import type { Finding } from '@clear-a11y/core';
+import { getSuccessCriterion } from '@clear-a11y/core';
+import type { AuditItem, AuditReport } from './audit.js';
+import { byPage } from './audit.js';
+import { formatDuration } from './session.js';
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const TIER_LABEL: Record<Finding['tier'], string> = {
+  violation: 'Violation',
+  likely: 'Likely',
+  'needs-review': 'Needs review',
+};
+
+const date = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+};
+
+function criteria(f: Finding): string {
+  if (!f.wcag.length) return 'Best practice (no WCAG criterion)';
+  return f.wcag
+    .map((sc) => {
+      const c = getSuccessCriterion(sc);
+      return c
+        ? `<a href="${escapeHtml(c.understanding)}">${escapeHtml(sc)} ${escapeHtml(c.title)}</a> (${c.level})`
+        : escapeHtml(sc);
+    })
+    .join(', ');
+}
+
+function issue(
+  f: Finding,
+  n: number,
+  opts: { verdict?: AuditItem['verdict']; kind: 'confirmed' | 'manual' | 'rejected' | 'other' },
+) {
+  const v = opts.verdict;
+  const facts: [string, string][] = [
+    ...(opts.kind === 'other'
+      ? [['Status', v ? 'Skipped' : 'Not reviewed'] as [string, string]]
+      : []),
+    ['WCAG', criteria(f)],
+    ['Element', `<code>${escapeHtml(f.target.selector)}</code>`],
+  ];
+  if (f.page.state !== 'default') facts.push(['Page state', escapeHtml(f.page.state)]);
+  if (f.page.viewport !== 'desktop') facts.push(['Viewport', escapeHtml(f.page.viewport)]);
+  if (opts.kind === 'manual') {
+    facts.push(['Logged by', escapeHtml(String(f.evidence.data?.['tester'] ?? 'tester'))]);
+  } else {
+    facts.push(['Found by', `${escapeHtml(f.engine)}, rule <code>${escapeHtml(f.ruleId)}</code>`]);
+    facts.push(['Scan tier', TIER_LABEL[f.tier]]);
+  }
+  if (f.fix && opts.kind !== 'rejected') facts.push(['How to fix', escapeHtml(f.fix)]);
+  if (v?.note) facts.push(['Tester note', escapeHtml(v.note)]);
+  if (f.evidence.html) facts.push(['HTML', `<code>${escapeHtml(f.evidence.html)}</code>`]);
+  return (
+    `<li class="issue"><h4>${n}. ${escapeHtml(f.message)}</h4><dl>` +
+    facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('') +
+    `</dl></li>`
+  );
+}
+
+function pageSections(
+  list: readonly { finding: Finding; verdict?: AuditItem['verdict'] }[],
+  kind: 'confirmed' | 'manual' | 'rejected' | 'other',
+  headingLevel = 3,
+): string {
+  let n = 0;
+  return byPage(list.map((i) => ({ ...i, page: i.finding.page })))
+    .map(
+      ([url, items]) =>
+        `<section class="page"><h${headingLevel}>Page: <span class="url">${escapeHtml(url)}</span></h${headingLevel}><ol class="issues">` +
+        items
+          .map((i) => issue(i.finding, ++n, { ...(i.verdict ? { verdict: i.verdict } : {}), kind }))
+          .join('') +
+        `</ol></section>`,
+    )
+    .join('');
+}
+
+const STYLES = `
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1b1b1b;background:#fff}
+main{max-width:60rem;margin:0 auto;padding:1.5rem 1rem 3rem}
+h1{font-size:1.8rem;line-height:1.25;margin:0 0 .5rem}
+h2{font-size:1.4rem;margin:2.5rem 0 .75rem;padding-top:.5rem;border-top:2px solid #1b1b1b}
+h3{font-size:1.1rem;margin:1.5rem 0 .5rem}
+h4{font-size:1rem;margin:0 0 .5rem}
+a{color:#0b4dbd;text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,summary:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
+code{font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f5;padding:.05em .3em;border-radius:3px;overflow-wrap:anywhere}
+.url{overflow-wrap:anywhere;font-weight:normal}
+.lead{font-size:1.05rem;margin:.25rem 0 1rem}
+dl.meta{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:1rem 0}
+dl.meta dt{font-weight:600}
+dl.meta dd{margin:0;overflow-wrap:anywhere}
+.stats{display:flex;flex-wrap:wrap;gap:.75rem;padding:0;margin:1rem 0;list-style:none}
+.stats li{border:1px solid #6b6b6b;border-radius:6px;padding:.5rem .9rem;min-width:8.5rem}
+.stats strong{display:block;font-size:1.5rem;line-height:1.2}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}
+caption{text-align:left;font-weight:600;padding:.25rem 0}
+th,td{border:1px solid #8a8a8a;padding:.4rem .6rem;text-align:left;vertical-align:top}
+thead th{background:#eef0f3}
+td.num,th.num{text-align:right}
+ol.issues{padding-left:0;list-style:none}
+li.issue{border:1px solid #6b6b6b;border-left:6px solid #b3261e;border-radius:6px;padding:.75rem 1rem;margin:0 0 1rem}
+.rejected li.issue{border-left-color:#5c5c5c}
+.other li.issue{border-left-color:#0b4dbd}
+li.issue dl{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margin:0}
+li.issue dt{font-weight:600}
+li.issue dd{margin:0;overflow-wrap:anywhere}
+.note{background:#f6f7f9;border-left:4px solid #6b6b6b;padding:.5rem .75rem}
+@media (max-width:40rem){dl.meta,li.issue dl{grid-template-columns:1fr}dl.meta dd,li.issue dd{margin-bottom:.4rem}}
+@media print{h2{break-before:auto}li.issue{break-inside:avoid}a{color:inherit}}
+`;
+
+/** Self-contained, accessible HTML audit report (no scripts, no external requests). */
+export function renderAuditHtml(report: AuditReport): string {
+  const s = report.summary;
+  const title = `Accessibility audit: ${report.source.targets[0] ?? report.scope.pages[0] ?? 'review'}`;
+  const meta: [string, string][] = [
+    ['Tester', escapeHtml(report.session.tester)],
+    ['Review started', date(report.session.createdAt)],
+    ['Last updated', date(report.session.updatedAt)],
+    ['Review time', escapeHtml(formatDuration(report.session.totalTimeMs))],
+    [
+      'Average per item',
+      report.session.averageItemMs ? escapeHtml(formatDuration(report.session.averageItemMs)) : '–',
+    ],
+    ['Pages reviewed', report.scope.pages.map((p) => `<code>${escapeHtml(p)}</code>`).join('<br>')],
+    [
+      'Automated scan',
+      `${escapeHtml(report.source.tool.name)} ${escapeHtml(report.source.tool.version)}, ${date(report.source.scannedAt)}`,
+    ],
+    ['Session', `<code>${escapeHtml(report.session.id)}</code>`],
+  ];
+  const stat = (n: number, label: string) => `<li><strong>${n}</strong> ${label}</li>`;
+  const criteriaTable = report.criteria.length
+    ? `<div class="table-wrap"><table><caption>Success criteria with at least one tester decision</caption>` +
+      `<thead><tr><th scope="col">Success criterion</th><th scope="col">Level</th><th scope="col" class="num">Issues</th><th scope="col" class="num">Confirmed</th><th scope="col" class="num">Logged by tester</th><th scope="col" class="num">Rejected</th></tr></thead><tbody>` +
+      report.criteria
+        .map(
+          (c) =>
+            `<tr><th scope="row">${escapeHtml(c.sc)} ${escapeHtml(c.title)}</th><td>${escapeHtml(c.level)}</td><td class="num">${c.issues}</td><td class="num">${c.confirmed}</td><td class="num">${c.manual}</td><td class="num">${c.rejected}</td></tr>`,
+        )
+        .join('') +
+      `</tbody></table></div>`
+    : '<p>No decisions were made in this review yet.</p>';
+
+  const manual = report.manual.map((finding) => ({ finding }));
+  const section = (
+    id: string,
+    heading: string,
+    intro: string,
+    body: string,
+    empty: string,
+    cls = '',
+  ) =>
+    `<section id="${id}" aria-labelledby="${id}-h"${cls ? ` class="${cls}"` : ''}><h2 id="${id}-h">${heading}</h2><p>${intro}</p>${body || `<p>${empty}</p>`}</section>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<style>${STYLES}</style>
+</head>
+<body>
+<main>
+<h1>${escapeHtml(title)}</h1>
+<p class="lead">A guided accessibility review: an automated Clear A11Y scan, with every finding judged on the live page by a tester, plus the issues the tester logged themselves.</p>
+<dl class="meta">${meta.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+<nav aria-label="Sections"><ul>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#criteria">Success criteria covered</a></li>
+<li><a href="#issues">Confirmed issues (${s.confirmed})</a></li>
+<li><a href="#manual">Issues logged by the tester (${s.manual})</a></li>
+<li><a href="#rejected">Rejected findings (${s.rejected})</a></li>
+<li><a href="#open">Skipped and not reviewed (${s.skipped + s.notReviewed})</a></li>
+</ul></nav>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">Summary</h2>
+<ul class="stats">${stat(s.issues, 'issues to fix')}${stat(s.confirmed, 'confirmed findings')}${stat(s.manual, 'logged by the tester')}${stat(s.rejected, 'rejected as not a barrier')}${stat(s.skipped, 'skipped')}${stat(s.notReviewed, 'not reviewed')}</ul>
+<p class="note">Rejected findings stay in this report as feedback on the automated checks. A tester's decision never changes a finding's tier.${s.notReviewed ? ` ${s.notReviewed} of ${s.inScope} findings were not reviewed yet; they are listed at the end.` : ''}</p>
+</section>
+<section id="criteria" aria-labelledby="criteria-h"><h2 id="criteria-h">Success criteria covered</h2>
+<p>"Covered" means the tester decided at least one finding for the criterion or logged an issue against it. It does not mean the criterion was fully tested on every page.</p>
+${criteriaTable}
+</section>
+${section('issues', 'Confirmed issues', 'Findings from the automated scan that the tester confirmed as real barriers.', pageSections(report.confirmed, 'confirmed'), 'The tester confirmed no automated findings.')}
+${section('manual', 'Issues logged by the tester', 'Barriers the tester found that the automated scan did not report.', pageSections(manual, 'manual'), 'The tester logged no issues of their own.')}
+${section('rejected', 'Rejected findings', 'Automated findings the tester judged not to be barriers (false positives). Kept as feedback for the checks.', pageSections(report.rejected, 'rejected'), 'The tester rejected no findings.', 'rejected')}
+${section('open', 'Skipped and not reviewed', 'Findings without a decision. Review them before treating this audit as complete.', pageSections([...report.skipped, ...report.notReviewed], 'other'), 'Every finding has a decision.', 'other')}
+<p><small>Generated ${date(report.generatedAt)} by ${escapeHtml(report.tool.name)} ${escapeHtml(report.tool.version)}.</small></p>
+</main>
+</body>
+</html>
+`;
+}
