@@ -220,6 +220,10 @@ The GitHub Action ([`docs/github-action.md`](github-action.md)) scans only what 
 2. Routes are scanned as site pages. Stories and changed source files go through one `scanRepo` call from `@clear-a11y/runner`: `repo.include` is the shallowest folders holding the changed files, `repo.storyFilter` the matched story ids and `repo.maxStories` what is left of the page budget. Story findings therefore get the same runtime → source mapping as a full repo scan.
 3. `limitResultToFiles(result, changedFiles, { keepUrl })` keeps lint findings in the changed files and everything on the scanned story pages; repo-wide coverage notices are kept. `mergeScanResults` combines pages, stories and lint into one `ScanResult`.
 
+## Watch mode (`clear-a11y watch`)
+
+Watch mode is the change-set idea run continuously on a developer's machine. It watches the detected source folders (or `--watch`) with `fs.watch`, debounces a burst of saves, maps the changed files to routes with `targetsForChanges` (the route map, Next.js conventions, else the fallback routes) and re-scans only those routes on a loopback dev server with one long-lived browser. Results are compared per route with `diffScans`, so a re-scan of `/checkout` never reports findings of `/` as fixed. Every route the configuration names is scanned once at the start to give later runs a baseline. The orchestration is `watchRepo` in `@clear-a11y/runner`; the CLI only renders its events. See [ADR 0007](adr/0007-watch-mode.md).
+
 ## Extension points
 
 - `@clear-a11y/runner` exports `scanRepo(options)` (static + runtime) returning `{ result, detection, notices, runtime }`; `@clear-a11y/repo` keeps the static-only `scanRepo` and the browser-free building blocks: `parseStoryIndex`, `selectStories`, `storyIframeUrl`, `chooseRuntime`, `detectFramework`, `buildDevCommand`, `planDevServer`, `startDevServer`, `killTree`.
