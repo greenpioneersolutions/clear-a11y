@@ -63,7 +63,18 @@
       "publish:public"
     ],
     "targets": {
-      "test-integration": {}
+      "test-integration": {},
+      "test-screen-reader": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": false,
+        "options": {
+          "command": "vitest run -c vitest.screen-reader.config.mts",
+          "cwd": "{projectRoot}"
+        }
+      }
     }
   }
 }

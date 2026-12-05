@@ -1,0 +1,71 @@
+name: Real screen reader
+
+# Opt-in confirmation with a real screen reader (VoiceOver on macOS, NVDA on Windows) through
+# Guidepup. It reads the virtual screen reader's fixture pages aloud and checks that the real
+# reader can only raise confidence on findings that already exist: it never creates, removes or
+# re-tiers one. Manual trigger only: it needs a desktop runner and installs Guidepup for this run,
+# so it is never part of ci.yml and contributors never need it. No secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      reader:
+        description: Screen reader to drive
+        type: choice
+        options: [voiceover, nvda]
+        default: voiceover
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.reader }}
+  cancel-in-progress: true
+
+env:
+  NX_NO_CLOUD: true
+  NX_DAEMON: false
+  # Guidepup and its setup CLI, pinned. Not a project dependency: installed for this run only.
+  GUIDEPUP_VERSION: 0.41.0
+  GUIDEPUP_SETUP_VERSION: 0.30.0
+
+jobs:
+  screen-reader:
+    name: Confirm findings with ${{ inputs.reader }}
+    runs-on: ${{ inputs.reader == 'nvda' && 'windows-latest' || 'macos-latest' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      # The guidepup/setup-action GitHub Action is archived; its README points to this CLI.
+      - name: Set up the OS for screen reader automation
+        run: npx --yes "@guidepup/setup@${GUIDEPUP_SETUP_VERSION}" setup --ci
+
+      - name: Install Guidepup and the screen reader assets for it
+        env:
+          READER: ${{ inputs.reader }}
+        run: |
+          pnpm add -w -D "@guidepup/guidepup@${GUIDEPUP_VERSION}"
+          npx --yes "@guidepup/setup@${GUIDEPUP_SETUP_VERSION}" install "$READER"
+
+      - name: Read the fixtures with the real screen reader
+        run: pnpm nx run @clear-a11y/engine-at:test-screen-reader
+        env:
+          CLEAR_A11Y_GUIDEPUP: '1'
+
+      - name: Upload what the screen reader said
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-reader-${{ inputs.reader }}
+          path: |
+            packages/engines/at/test-output/screen-reader/
+            recordings/
+          if-no-files-found: ignore

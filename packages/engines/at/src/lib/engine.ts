@@ -5,7 +5,8 @@ import { runContentChecks } from './content-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
-import { loadGuidepup } from './guidepup.js';
+import { confirmFindings } from './confirm.js';
+import { loadGuidepup, readAloud } from './guidepup.js';
 import { Prober } from './probes.js';
 import { runTreeChecks } from './tree-checks.js';
 import { runVirtualChecks } from './virtual-checks.js';
@@ -67,9 +68,18 @@ export function createAtEngine(): Engine {
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {
-        ctx.log.info(
-          `engine-at: ${screenReader.name} available through Guidepup; findings come from the recorder`,
-        );
+        // A real screen reader can only raise confidence on what the checks above found.
+        try {
+          await ctx.page.bringToFront();
+          const log = await readAloud(screenReader, config.guidepupMaxStops);
+          const confirmed = confirmFindings(findings, log, screenReader.name);
+          findings.splice(0, findings.length, ...confirmed);
+          ctx.log.info(
+            `engine-at: ${screenReader.name} read ${log.length} phrase(s) on ${ctx.url} and confirmed ${confirmed.filter((f) => f.evidence.data?.['confirmedBy']).length} finding(s)`,
+          );
+        } catch (err) {
+          ctx.log.warn(`engine-at: ${screenReader.name} could not read ${ctx.url}: ${String(err)}`);
+        }
       }
 
       if (phases.buttons || phases.forms || phases.replay) {

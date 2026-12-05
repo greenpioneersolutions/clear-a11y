@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const AtConfigSchema = z.object({
   /** Real screen reader via Guidepup (macOS VoiceOver, Windows NVDA). Opt-in only; never in CI. */
   guidepup: z.boolean().default(false),
+  /** With `guidepup`: press the real screen reader's "next item" key at most this many times. */
+  guidepupMaxStops: z.number().int().positive().default(300),
   /**
    * Read every page with Guidepup's Virtual Screen Reader (in the page, offline) and check what
    * it would say: reading order, heading and landmark navigation, repeated announcements.
