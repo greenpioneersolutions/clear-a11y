@@ -56,7 +56,7 @@ Testing the way people who use voice control, screen readers and keyboards actua
 ### v0.3: Depth
 
 - Screen reader verification with Guidepup on macOS/Windows runners (opt-in).
-- More APG widget contracts (tree, treegrid, carousel, slider, feed).
+- More APG widget contracts (treegrid, carousel, feed).
 - Source mapping for Vue, Svelte and Angular runtime findings.
 
 ### v1.0: Stable API
