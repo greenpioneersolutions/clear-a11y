@@ -21,6 +21,7 @@ import {
   benchmarkToMarkdown,
   engineKeys,
   parseRouteMap,
+  reportRun,
   runFixtureBenchmark,
   scan,
   scanRepo,
@@ -46,6 +47,8 @@ export interface Io {
   setExitCode(code: number): void;
   /** True when `out` is an interactive terminal that may get ANSI colours. */
   color?: boolean;
+  /** Environment for `DO_NOT_TRACK` and the analytics token. Default: `process.env`. */
+  env?: NodeJS.ProcessEnv;
 }
 
 const processIo: Io = {
@@ -185,6 +188,15 @@ export function createProgram(io: Io = processIo): Command {
         for (const note of notes) io.out(`Note: ${note}\n`);
         for (const w of written) io.out(`Wrote ${w.format}: ${w.path}\n`);
       }
+      // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
+      await reportRun({
+        result,
+        target: target.kind === 'repo' ? 'repo' : 'url',
+        analytics: config.analytics,
+        gitDir: target.kind === 'repo' ? target.path : process.cwd(),
+        env: io.env ?? process.env,
+        warn: io.err,
+      });
       if (shouldFail(result.findings, config.failOn)) io.setExitCode(1);
     });
 
