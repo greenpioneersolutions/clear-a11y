@@ -23,21 +23,33 @@ export function toViewport(value: string): Viewport {
   return { name: value, width: w, height: h };
 }
 
-/** Validates scan_url arguments beyond the schema and builds the targets and config. */
-export function planUrlScan(args: ScanUrlArgs, allowed: readonly RegExp[], dir: string) {
+/**
+ * Validates scan_url arguments beyond the schema and builds the targets and config. `remote`
+ * (the server's /mcp) caps crawled pages at the server's limit and turns screenshots off: remote
+ * clients can't open files on the server.
+ */
+export function planUrlScan(
+  args: ScanUrlArgs,
+  allowed: readonly RegExp[],
+  dir: string,
+  remote?: { maxPages: number },
+) {
   const raw = [...(args.url ? [args.url] : []), ...(args.urls ?? [])];
   if (!raw.length) throw new InputError('Pass `url` (one URL) or `urls` (a list of URLs).');
   const targets = [...new Set(raw.map((u) => checkUrl(u, allowed)))];
   if (targets.length > 10) throw new InputError('At most 10 URLs per scan.');
   if (args.maxPages && !args.crawl) throw new InputError('maxPages only applies with crawl: true.');
+  const maxPages = Math.min(args.maxPages ?? DEFAULT_CRAWL_PAGES, remote?.maxPages ?? Infinity);
+  if (remote && args.maxPages && args.maxPages > remote.maxPages)
+    throw new InputError(`maxPages is at most ${remote.maxPages} on this server.`);
   const config: ClearA11yConfigInput = {
     ...(args.viewports ? { viewports: args.viewports.map(toViewport) } : {}),
     crawl: {
       enabled: args.crawl === true,
-      maxPages: args.maxPages ?? DEFAULT_CRAWL_PAGES,
+      maxPages,
       sameOrigin: true,
     },
-    output: { dir, formats: ['json'], screenshots: args.screenshots !== false },
+    output: { dir, formats: ['json'], screenshots: !remote && args.screenshots !== false },
     // The calling agent is the judge; this server never calls a model.
     ai: { provider: 'none' },
   };
@@ -59,17 +71,20 @@ export function progressLogger(log: Logger, progress: (message: string) => void)
 
 export async function runScanUrl(ctx: ServerContext, args: ScanUrlArgs, extra?: ToolExtra) {
   const { id, dir } = prepareScan(ctx);
-  const { targets, config } = planUrlScan(args, ctx.allowed, dir);
+  const { targets, config } = planUrlScan(args, ctx.allowed, dir, ctx.remote);
+  for (const target of targets) await ctx.remote?.checkTarget(target);
   const progress = progressReporter(extra);
-  progress(`starting scan of ${targets.length} URL(s)`);
-  const result = await scan({
-    targets,
-    config,
-    outDir: dir,
-    ...(args.engines ? { only: args.engines } : {}),
-    ...(args.states === false ? { states: false } : {}),
-    session: await ctx.session(),
-    log: progressLogger(ctx.log, progress),
+  const result = await ctx.limit(async () => {
+    progress(`starting scan of ${targets.length} URL(s)`);
+    return scan({
+      targets,
+      config,
+      outDir: dir,
+      ...(args.engines ? { only: args.engines } : {}),
+      ...(args.states === false ? { states: false } : {}),
+      session: await ctx.session(),
+      log: progressLogger(ctx.log, progress),
+    });
   });
   const notices: string[] = [];
   if (result.pages.some((p) => p.error))

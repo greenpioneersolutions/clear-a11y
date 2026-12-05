@@ -72,11 +72,14 @@ export async function runKeyboardWalk(
   extra?: ToolExtra,
 ): Promise<KeyboardWalkOutput> {
   const url = checkUrl(args.url, ctx.allowed);
-  progressReporter(extra)(`walking ${url}`);
-  const walk = await keyboardWalk(url, {
-    session: await ctx.session(),
-    ...(args.viewport ? { viewport: toViewport(args.viewport) } : {}),
-    maxStops: args.maxStops ?? 100,
+  await ctx.remote?.checkTarget(url);
+  const walk = await ctx.limit(async () => {
+    progressReporter(extra)(`walking ${url}`);
+    return keyboardWalk(url, {
+      session: await ctx.session(),
+      ...(args.viewport ? { viewport: toViewport(args.viewport) } : {}),
+      maxStops: args.maxStops ?? 100,
+    });
   });
   return walkOutput(walk);
 }

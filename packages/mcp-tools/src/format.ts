@@ -58,8 +58,9 @@ export interface CompactFinding {
 }
 
 /** Resolves an evidence screenshot path (relative to the scan dir) to an absolute path. */
-function screenshotPath(value: string | undefined, dir: string): string | undefined {
-  if (!value || value.startsWith('memory:') || value.startsWith('data:')) return undefined;
+function screenshotPath(value: string | undefined, dir: string | null): string | undefined {
+  if (dir === null || !value || value.startsWith('memory:') || value.startsWith('data:'))
+    return undefined;
   return isAbsolute(value) ? value : join(dir, value);
 }
 
@@ -74,8 +75,11 @@ export function windowFocusPath(path: readonly FocusStop[], max = LIMITS.focusPa
   return path.slice(from, from + max);
 }
 
-/** Token-efficient copy of a finding: long text truncated, screenshots as paths, no raw blobs. */
-export function compactFinding(f: Finding, dir: string, detail = false): CompactFinding {
+/**
+ * Token-efficient copy of a finding: long text truncated, screenshots as paths, no raw blobs.
+ * `dir` null leaves screenshot paths out (remote clients can't open server files).
+ */
+export function compactFinding(f: Finding, dir: string | null, detail = false): CompactFinding {
   const ev = f.evidence ?? {};
   const pageText: NonNullable<CompactFinding['pageText']> = {};
   if (f.target.name) pageText.name = truncate(f.target.name, LIMITS.name);
@@ -202,7 +206,7 @@ const mdEscape = (s: string) => s.replace(/([\\`*_[\]<>|])/g, '\\$1');
 /** Markdown report: summary, then every finding grouped by tier (capped), then errors. */
 export function toMarkdown(
   result: ScanResult,
-  options: { dir: string; maxFindings?: number; notices?: readonly string[] },
+  options: { dir: string | null; maxFindings?: number; notices?: readonly string[] },
 ): string {
   const max = options.maxFindings ?? 200;
   const s = compactSummary(result);

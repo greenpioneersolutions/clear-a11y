@@ -220,7 +220,7 @@ export const scanOutput = {
   ),
   errorCount: z.number(),
   notices: z.array(z.string()),
-  reportDir: z.string(),
+  reportDir: z.string().optional(),
   untrusted: z.string(),
   next: z.string(),
 };
@@ -250,7 +250,7 @@ export const getFindingsOutput = {
 export const getReportOutput = {
   scanId: z.string(),
   format: z.enum(REPORT_FORMATS),
-  path: z.string(),
+  path: z.string().optional(),
   bytes: z.number(),
   inline: z.boolean(),
   text: z.string().optional(),

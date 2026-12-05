@@ -3,6 +3,8 @@ export {
   INSTRUCTIONS,
   SERVER_NAME,
   SERVER_VERSION,
+  REMOTE_INSTRUCTIONS,
+  REMOTE_TOOL_NAMES,
   SKILL_PATH,
   TOOL_NAMES,
   type ClearA11yMcpServer,
@@ -10,6 +12,7 @@ export {
 export {
   createContext,
   optionsFromEnv,
+  type RemoteOptions,
   type ServerContext,
   type ServerOptions,
 } from './context.js';
