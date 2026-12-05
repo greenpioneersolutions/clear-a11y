@@ -1,5 +1,6 @@
 import type { ScanResult } from '@clear-a11y/core';
 import type { JobQueue, ScanJobPayload, ScanJobResult, ScheduleStore } from '@clear-a11y/queue';
+import type { BrowserSession } from '@clear-a11y/browser';
 import type { ScanOptions } from '@clear-a11y/runner';
 import type { Lookup } from './security/ssrf.js';
 
@@ -12,6 +13,7 @@ export const DNS_LOOKUP = Symbol('DNS_LOOKUP');
 export const SCHEDULE_STORE = Symbol('SCHEDULE_STORE');
 export const WEBHOOK_SENDER = Symbol('WEBHOOK_SENDER');
 export const RUN_STORE = Symbol('RUN_STORE');
+export const MCP_LAUNCH = Symbol('MCP_LAUNCH');
 
 export type ScanQueue = JobQueue<ScanJobPayload, ScanJobResult>;
 export type ScanFn = (options: ScanOptions) => Promise<ScanResult>;
@@ -23,3 +25,6 @@ export type WebhookSender = (
   url: string,
   payload: unknown,
 ) => Promise<import('./schedules/webhook.js').WebhookResult>;
+
+/** Launches the headless browser the remote MCP endpoint shares (swappable in tests). */
+export type BrowserLauncher = () => Promise<BrowserSession>;

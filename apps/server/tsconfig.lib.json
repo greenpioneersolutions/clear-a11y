@@ -23,7 +23,13 @@
       "path": "../../packages/queue/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/mcp-tools/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/browser/tsconfig.lib.json"
     },
     {
       "path": "../../packages/ai/tsconfig.lib.json"

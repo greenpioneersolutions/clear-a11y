@@ -41,6 +41,12 @@ export interface ServerConfig {
   allowedWebhooks: AllowRule[];
   /** Signs webhook bodies (HMAC-SHA256) when set. */
   webhookSecret?: string;
+  /** Serve the remote MCP endpoint at /mcp. Needs a token; off the loopback, ALLOWED_TARGETS too. */
+  mcp: boolean;
+  /** Browser origins allowed to call /mcp (`Origin` header). Requests without one are allowed. */
+  mcpAllowedOrigins: string[];
+  /** Scans and keyboard walks /mcp runs at once. */
+  mcpMaxConcurrent: number;
 }
 
 const LOOPBACK_NAMES = new Set(['localhost', 'ip6-localhost', 'ip6-loopback']);
@@ -83,6 +89,9 @@ const EnvSchema = z.object({
   CLEAR_A11Y_MIN_SCHEDULE_MINUTES: int(1, 10_080).default(15),
   ALLOWED_WEBHOOKS: z.string().default(''),
   CLEAR_A11Y_WEBHOOK_SECRET: z.string().optional(),
+  CLEAR_A11Y_MCP: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('off'),
+  CLEAR_A11Y_MCP_ALLOWED_ORIGINS: z.string().default(''),
+  CLEAR_A11Y_MCP_MAX_CONCURRENT: int(1, 16).default(1),
 });
 
 const list = (value: string) =>
@@ -136,6 +145,30 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   if (e.CLEAR_A11Y_WEBHOOK_SECRET !== undefined && e.CLEAR_A11Y_WEBHOOK_SECRET.length < 16) {
     throw new ConfigError('CLEAR_A11Y_WEBHOOK_SECRET must be at least 16 characters.');
   }
+  const mcp = ['true', '1', 'on'].includes(e.CLEAR_A11Y_MCP);
+  if (mcp && !token) {
+    throw new ConfigError(
+      'CLEAR_A11Y_MCP=on needs CLEAR_A11Y_TOKEN: the /mcp endpoint always requires "Authorization: Bearer <token>".',
+    );
+  }
+  if (mcp && !isLoopbackHost(host) && !allowedTargets.length) {
+    throw new ConfigError(
+      `CLEAR_A11Y_MCP=on with HOST=${host} needs ALLOWED_TARGETS: list the origins remote agents may scan.`,
+    );
+  }
+  const mcpAllowedOrigins = list(e.CLEAR_A11Y_MCP_ALLOWED_ORIGINS).map((o) => {
+    let url: URL;
+    try {
+      url = new URL(o);
+    } catch {
+      throw new ConfigError(`CLEAR_A11Y_MCP_ALLOWED_ORIGINS: "${o}" is not an origin.`);
+    }
+    if (url.origin === 'null' || url.origin !== o.replace(/\/+$/, ''))
+      throw new ConfigError(
+        `CLEAR_A11Y_MCP_ALLOWED_ORIGINS: "${o}" must be an origin such as https://app.example.com (no path).`,
+      );
+    return url.origin;
+  });
   const dataDir = resolve(e.DATA_DIR);
   return {
     host,
@@ -161,5 +194,8 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     minScheduleMinutes: e.CLEAR_A11Y_MIN_SCHEDULE_MINUTES,
     allowedWebhooks,
     ...(e.CLEAR_A11Y_WEBHOOK_SECRET ? { webhookSecret: e.CLEAR_A11Y_WEBHOOK_SECRET } : {}),
+    mcp,
+    mcpAllowedOrigins,
+    mcpMaxConcurrent: e.CLEAR_A11Y_MCP_MAX_CONCURRENT,
   };
 }

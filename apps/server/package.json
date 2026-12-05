@@ -50,10 +50,13 @@
   },
   "dependencies": {
     "@clear-a11y/ai": "workspace:*",
+    "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/mcp-tools": "workspace:*",
     "@clear-a11y/queue": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
