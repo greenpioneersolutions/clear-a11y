@@ -10,7 +10,7 @@ import type { JobStatus, Schedule, ScheduleRun, ScanJobPayload } from '@clear-a1
 import type { ServerConfig } from '../config.js';
 import { issuesOf, ScansService, toView } from '../scans/scans.service.js';
 import { createScanRequestSchema } from '../scans/dto.js';
-import type { Lookup } from '../security/ssrf.js';
+import type { Lookup } from '@clear-a11y/browser';
 import { ResultStore } from '../storage/result-store.js';
 import {
   DNS_LOOKUP,

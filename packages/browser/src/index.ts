@@ -23,3 +23,20 @@ export { captureElement, padRect } from './screenshot.js';
 export { startStaticServer, resolveInside } from './server.js';
 export type { StaticServer } from './server.js';
 export type { Page, BrowserContext, CDPSession, Locator, ElementHandle } from 'playwright';
+export {
+  checkTarget,
+  isNonPublicAddress,
+  matchesAllowlist,
+  parseAllowlist,
+  systemLookup,
+  vetTarget,
+} from './egress/ssrf.js';
+export type { AllowRule, Lookup, TargetCheck, TargetPolicy, VettedTarget } from './egress/ssrf.js';
+export { decideEgress, startEgressGuard } from './egress/guard.js';
+export type {
+  BlockedRequest,
+  EgressDecision,
+  EgressGuard,
+  EgressOptions,
+  EgressPolicy,
+} from './egress/guard.js';
