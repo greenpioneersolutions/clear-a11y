@@ -86,7 +86,7 @@ button.danger{background:#8a1c14;border-color:#8a1c14;color:#fff}
 .bar button{border-color:#fff;background:#1b1b1b;color:#fff}
 button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ffbf47;outline-offset:2px;box-shadow:0 0 0 5px #1b1b1b}
 button[aria-disabled=true]{opacity:.7;cursor:progress}
-kbd{font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid currentColor;border-radius:3px;padding:0 3px;margin-left:4px}
+.keys{margin:6px 0 0;font-size:13px;color:#333}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 ul{margin:6px 0 0;padding-left:18px}
 .error{color:#8a1c14;font-weight:600}
@@ -117,10 +117,11 @@ ul{margin:6px 0 0;padding-left:18px}
       <label for="cr-note">Note (optional)</label>
       <textarea id="cr-note" rows="2" aria-keyshortcuts="Alt+Shift+N"></textarea>
       <div class="actions" role="group" aria-label="Verdict">
-        <button type="button" class="primary" data-act="confirmed" aria-keyshortcuts="Alt+Shift+A">Agree<kbd aria-hidden="true">A</kbd></button>
-        <button type="button" class="danger" data-act="rejected" aria-keyshortcuts="Alt+Shift+D">Disagree<kbd aria-hidden="true">D</kbd></button>
-        <button type="button" data-act="skipped" aria-keyshortcuts="Alt+Shift+S">Skip<kbd aria-hidden="true">S</kbd></button>
+        <button type="button" class="primary" data-act="confirmed" aria-keyshortcuts="Alt+Shift+A">Agree</button>
+        <button type="button" class="danger" data-act="rejected" aria-keyshortcuts="Alt+Shift+D">Disagree</button>
+        <button type="button" data-act="skipped" aria-keyshortcuts="Alt+Shift+S">Skip</button>
       </div>
+      <p class="keys">Keys: A, D or S in this panel; Alt+Shift+A, D or S anywhere.</p>
       <div class="more">
         <button type="button" data-act="back" aria-keyshortcuts="Alt+Shift+B">Previous</button>
         <button type="button" data-act="manual" aria-keyshortcuts="Alt+Shift+M">New issue</button>
