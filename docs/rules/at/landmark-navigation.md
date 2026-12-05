@@ -12,7 +12,7 @@ tier: needs-review
 
 ## What it catches
 
-The virtual screen reader navigates the page by landmark (banner, navigation, main, complementary, contentinfo, search, form, region) and reports a landmark announced exactly like an earlier one of the same kind: two `<nav>` elements without names are both "navigation". The later one is reported, and the earlier ones are listed in `evidence.data.same`.
+The virtual screen reader navigates the page by landmark (banner, navigation, main, complementary, contentinfo, search, form, region) and reports a landmark announced exactly like an earlier one of the same kind: two `<nav>` elements without names are both "navigation". The later one is reported, and the earlier ones are listed in `evidence.data.same`. A `<form>` or `region` without an accessible name is skipped: it is not a landmark ([HTML-AAM](https://www.w3.org/TR/html-aam-1.0/), WAI-ARIA), so screen readers don't list it, even though the virtual screen reader says "form".
 
 Found by the **virtual screen reader**: engine-at loads [Guidepup's Virtual Screen Reader](https://github.com/guidepup/virtual-screen-reader) into the page (offline, nothing is fetched) and reads the page the way a screen reader's virtual cursor does. It is a model of a screen reader, not a real one, so this rule never reports a `violation`. Turn it off with `"at": { "virtualScreenReader": false }`.
 

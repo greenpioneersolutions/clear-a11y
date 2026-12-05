@@ -207,6 +207,9 @@ const LANDMARK_ROLES = [
   'search',
 ];
 
+/** Roles that are landmarks only when they have an accessible name. */
+const NAMED_ONLY = new Set(['form', 'region']);
+
 /** Parses "navigation, Main" or "banner" into a landmark; undefined for anything else. */
 export function parseLandmark(phrase: string): Landmark | undefined {
   const [role, ...rest] = clean(phrase).split(', ');
@@ -218,7 +221,8 @@ export function parseLandmark(phrase: string): Landmark | undefined {
  * Landmarks a screen reader user can't tell apart: two or more of the same role announced with
  * the same name (or none), like "navigation", "navigation". Returns each later duplicate with
  * the landmarks it is confused with. `banner`, `main` and `contentinfo` normally appear once, so
- * a repeat of those counts too.
+ * a repeat of those counts too. A `form` or `region` without a name is not a landmark (HTML-AAM,
+ * WAI-ARIA), so real screen readers don't list it, even though the virtual one says "form".
  */
 export function duplicateLandmarks(
   landmarks: readonly Landmark[],
@@ -226,6 +230,7 @@ export function duplicateLandmarks(
   const seen = new Map<string, Landmark[]>();
   const out: Array<{ landmark: Landmark; same: Landmark[] }> = [];
   for (const l of landmarks) {
+    if (NAMED_ONLY.has(l.role) && !l.name) continue;
     const key = `${l.role}|${l.name.toLowerCase()}`;
     const earlier = seen.get(key) ?? [];
     if (earlier.length) out.push({ landmark: l, same: [...earlier] });
