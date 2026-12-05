@@ -17,6 +17,70 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
 }
 
 /**
+ * Rules in different engines that detect the same barrier on the same element. Within a group,
+ * findings on the same page, state, viewport and selector are one issue, not one per engine.
+ * The first rule of a group is preferred when tier and confidence are equal.
+ *
+ * - axe-core 4.14 runs `label-content-name-mismatch` by default (it is tagged wcag21a), and
+ *   engine-at's `at/label-in-name` checks the same 2.5.3 requirement from the accessibility tree.
+ */
+export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
+  ['static/label-content-name-mismatch', 'at/label-in-name'],
+];
+
+/**
+ * Collapses findings from overlapping rules (see `OVERLAPPING_RULES`) on the same element into
+ * the strongest one: the most severe tier, then the highest confidence, then the group's order.
+ * The kept finding takes the evidence fields it lacks from the others, the union of their WCAG
+ * criteria, and lists the dropped rule ids in `evidence.data.alsoReportedBy`.
+ */
+export function mergeOverlappingRules(
+  findings: readonly Finding[],
+  groups: readonly (readonly string[])[] = OVERLAPPING_RULES,
+): Finding[] {
+  const groupOf = new Map<string, { group: number; rank: number }>();
+  groups.forEach((rules, group) => rules.forEach((r, rank) => groupOf.set(r, { group, rank })));
+  const key = (f: Finding, group: number) =>
+    JSON.stringify([group, f.page.url, f.page.state, f.page.viewport, f.target.selector]);
+  const buckets = new Map<string, Finding[]>();
+  for (const f of findings) {
+    const g = groupOf.get(f.ruleId);
+    if (!g) continue;
+    const k = key(f, g.group);
+    buckets.set(k, [...(buckets.get(k) ?? []), f]);
+  }
+  const rank = (f: Finding) => groupOf.get(f.ruleId)?.rank ?? 0;
+  const replaced = new Map<Finding, Finding | null>();
+  for (const bucket of buckets.values()) {
+    if (new Set(bucket.map((f) => f.ruleId)).size < 2) continue;
+    const [best, ...rest] = [...bucket].sort(
+      (a, b) => compareTiers(a.tier, b.tier) || b.confidence - a.confidence || rank(a) - rank(b),
+    ) as [Finding, ...Finding[]];
+    const others = rest.filter((f) => f.ruleId !== best.ruleId);
+    const evidence = { ...best.evidence };
+    for (const o of others) {
+      for (const [k, v] of Object.entries(o.evidence) as [keyof Finding['evidence'], unknown][]) {
+        if (k !== 'data' && evidence[k] === undefined) Object.assign(evidence, { [k]: v });
+      }
+    }
+    const data = Object.assign({}, ...others.map((o) => o.evidence.data), best.evidence.data, {
+      alsoReportedBy: [...new Set(others.map((o) => o.ruleId))],
+    }) as Record<string, unknown>;
+    const merged: Finding = {
+      ...best,
+      wcag: [...new Set([...best.wcag, ...others.flatMap((o) => o.wcag)])],
+      evidence: { ...evidence, data },
+    };
+    for (const f of bucket) replaced.set(f, f === best ? merged : null);
+  }
+  if (!replaced.size) return [...findings];
+  return findings.flatMap((f) => {
+    const r = replaced.get(f);
+    return r === undefined ? [f] : r === null ? [] : [r];
+  });
+}
+
+/**
  * Drops findings from replayed states that the default state of the same page and viewport already
  * reported for the same rule and selector: a barrier visible in every state is one issue, not one
  * per state. Dedupe is by `ruleId + selector`, not by id, because the id includes the state.

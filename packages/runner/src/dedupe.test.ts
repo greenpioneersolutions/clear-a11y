@@ -1,5 +1,5 @@
 import { createFinding, resolveConfig } from '@clear-a11y/core';
-import { dropStateDuplicates, finalizeFindings } from './dedupe.js';
+import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines, ENGINE_REGISTRY } from './engines.js';
 import { withTimeout } from './timeout.js';
 
@@ -65,6 +65,66 @@ describe('dropStateDuplicates', () => {
       'menu:open#nav static/color-contrast #a desktop',
       'menu:open#nav static/label #a mobile',
     ]);
+  });
+});
+
+describe('mergeOverlappingRules', () => {
+  const make = (
+    ruleId: string,
+    tier: 'violation' | 'likely' | 'needs-review',
+    o: { selector?: string; state?: string; engine?: string; confidence?: number } = {},
+  ) =>
+    createFinding({
+      ruleId,
+      wcag: ['2.5.3'],
+      tier,
+      confidence: o.confidence ?? 0.8,
+      engine: o.engine ?? (ruleId.startsWith('static/') ? 'engine-static' : 'engine-at'),
+      page: { url: 'u', state: o.state ?? 'default' },
+      target: { selector: o.selector ?? '#search' },
+      message: ruleId,
+      evidence: ruleId.startsWith('at/')
+        ? { axTree: 'button "Find products"', data: { visibleLabel: 'Search' } }
+        : { html: '<button>', data: { axeRule: 'label-content-name-mismatch' } },
+      ...(tier === 'needs-review' ? { question: 'q?' } : {}),
+    });
+
+  it('keeps one finding per barrier when overlapping rules hit the same element', () => {
+    const out = mergeOverlappingRules([
+      make('at/label-in-name', 'likely'),
+      make('static/label-content-name-mismatch', 'violation', { confidence: 0.95 }),
+    ]);
+    expect(out).toHaveLength(1);
+    const [kept] = out;
+    expect(kept!.ruleId).toBe('static/label-content-name-mismatch');
+    expect(kept!.tier).toBe('violation');
+    // Evidence from the dropped finding is kept, and the report says who else saw it.
+    expect(kept!.evidence.axTree).toBe('button "Find products"');
+    expect(kept!.evidence.html).toBe('<button>');
+    expect(kept!.evidence.data).toEqual({
+      axeRule: 'label-content-name-mismatch',
+      visibleLabel: 'Search',
+      alsoReportedBy: ['at/label-in-name'],
+    });
+  });
+
+  it('prefers the more severe tier, then the higher confidence', () => {
+    const out = mergeOverlappingRules([
+      make('static/label-content-name-mismatch', 'needs-review', { confidence: 0.5 }),
+      make('at/label-in-name', 'likely'),
+    ]);
+    expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['at/label-in-name likely']);
+    expect(out[0]!.question).toBeUndefined();
+  });
+
+  it('leaves findings on other elements, states and rules alone', () => {
+    const findings = [
+      make('at/label-in-name', 'likely'),
+      make('static/label-content-name-mismatch', 'violation', { selector: '#other' }),
+      make('static/label-content-name-mismatch', 'violation', { state: 'menu:open' }),
+      make('static/image-alt', 'violation'),
+    ];
+    expect(mergeOverlappingRules(findings)).toEqual(findings);
   });
 });
 
