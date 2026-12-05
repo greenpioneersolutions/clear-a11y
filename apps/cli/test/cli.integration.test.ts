@@ -1,4 +1,6 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fixturesReposDir, startFixtureServer } from '@clear-a11y/test-utils';
@@ -104,5 +106,99 @@ describe('clear-a11y scan (integration)', () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe('clear-a11y scan: opt-in run analytics (integration)', () => {
+  let collector: Server;
+  let collectorUrl: string;
+  let events: { auth?: string; body: string }[];
+
+  beforeAll(async () => {
+    events = [];
+    collector = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        events.push({ auth: req.headers.authorization, body });
+        res.writeHead(req.url === '/runs' ? 201 : 500).end();
+      });
+    });
+    await new Promise<void>((r) => collector.listen(0, '127.0.0.1', r));
+    collectorUrl = `http://127.0.0.1:${(collector.address() as AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    await new Promise((r) => collector.close(r));
+  });
+
+  async function scanWith(analytics: Record<string, string> | undefined, env: NodeJS.ProcessEnv) {
+    const server = await startFixtureServer();
+    const out = await mkdtemp(join(tmpdir(), 'clear-a11y-cli-analytics-'));
+    const config = join(out, 'clear-a11y.json');
+    await writeFile(config, JSON.stringify(analytics ? { analytics } : {}));
+    const stderr: string[] = [];
+    try {
+      const code = await run(
+        [
+          'scan',
+          server.url('static/img-missing-alt.html?user=jane'),
+          '--config',
+          config,
+          '--out',
+          out,
+          '--engines',
+          'static',
+          '--no-screenshots',
+        ],
+        { out: () => undefined, err: (t) => stderr.push(t), setExitCode: () => undefined, env },
+      );
+      return { code, stderr: stderr.join('') };
+    } finally {
+      await server.close();
+    }
+  }
+
+  it('sends nothing by default', async () => {
+    events.length = 0;
+    const { code, stderr } = await scanWith(undefined, {});
+    expect(code).toBe(1);
+    expect(events).toEqual([]);
+    expect(stderr).toBe('');
+  });
+
+  it('sends nothing when DO_NOT_TRACK=1', async () => {
+    events.length = 0;
+    await scanWith({ endpoint: `${collectorUrl}/runs` }, { DO_NOT_TRACK: '1' });
+    expect(events).toEqual([]);
+  });
+
+  it('sends one event with counts and ids, and no page content', async () => {
+    events.length = 0;
+    const { code } = await scanWith(
+      { endpoint: `${collectorUrl}/runs`, repo: 'acme/web', tokenEnv: 'A11Y_TOKEN' },
+      { A11Y_TOKEN: 'analytics-token-0123456789' },
+    );
+    expect(code).toBe(1);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.auth).toBe('Bearer analytics-token-0123456789');
+    const event = JSON.parse(events[0]?.body ?? '{}');
+    expect(event).toMatchObject({
+      repo: { name: 'acme/web' },
+      target: { type: 'url', pages: 1 },
+      counts: { byTier: { violation: expect.any(Number) } },
+    });
+    expect(event.findings).toContainEqual(
+      expect.objectContaining({ ruleId: 'static/image-alt', tier: 'violation' }),
+    );
+    expect(events[0]?.body).not.toMatch(/127\.0\.0\.1|img-missing-alt|jane|selector|<img/);
+  });
+
+  it('a failed send prints one line and does not change the exit code', async () => {
+    events.length = 0;
+    const { code, stderr } = await scanWith({ endpoint: `${collectorUrl}/broken` }, {});
+    expect(code).toBe(1);
+    expect(stderr).toBe(
+      'clear-a11y: analytics event not sent (HTTP 500). The scan is unaffected.\n',
+    );
   });
 });
