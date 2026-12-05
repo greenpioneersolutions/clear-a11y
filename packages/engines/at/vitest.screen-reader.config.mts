@@ -15,6 +15,10 @@ export default defineConfig(() => ({
     testTimeout: 600_000,
     hookTimeout: 120_000,
     fileParallelism: false,
+    // Driving VoiceOver or NVDA on a hosted runner is flaky: the reader sometimes stays on the
+    // browser window instead of entering the page. A failed page is read again from scratch and
+    // must still announce its heading; confirmations.json keeps every attempt.
+    retry: 2,
     reporters: ['default'],
   },
 }));
