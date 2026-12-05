@@ -49,13 +49,14 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, report and bench commands', () => {
+  it('defines scan, report, watch, diff, bench and explain commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'report',
       'watch',
       'diff',
       'bench',
+      'explain',
     ]);
   });
 
@@ -264,5 +265,42 @@ describe('program', () => {
     expect(shouldFail([f], 'violation')).toBe(false);
     expect(shouldFail([f], 'likely')).toBe(true);
     expect(shouldFail([], 'needs-review')).toBe(false);
+  });
+});
+
+describe('explain', () => {
+  const runExplain = async (...args: string[]) => {
+    const o = io();
+    let code = -1;
+    const exit = await run(['explain', ...args], { ...o.io, setExitCode: (c) => (code = c) });
+    return { text: o.out.join(''), code: code === -1 ? exit : code };
+  };
+
+  it('explains a rule with its WCAG link, fix code and re-scan command', async () => {
+    const { text, code } = await runExplain('keyboard/focus-not-visible');
+    expect(code).toBe(0);
+    expect(text).toMatch(/^# Focus indicator not visible \(`keyboard\/focus-not-visible`\)/);
+    expect(text).toContain('https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html');
+    expect(text).toContain(':focus-visible');
+    expect(text).toContain("clear-a11y scan '<page url>' --engines keyboard");
+  });
+
+  it('looks up a success criterion by number or title words', async () => {
+    expect((await runExplain('1.4.3')).text).toMatch(
+      /## 1\.4\.3 Contrast \(Minimum\) \(Level AA\)/,
+    );
+    expect((await runExplain('focus', 'visible')).text).toMatch(/## 2\.4\.7 Focus Visible/);
+  });
+
+  it('prints JSON with --json', async () => {
+    const { text } = await runExplain('static/image-alt', '--json');
+    const parsed = JSON.parse(text) as { kind: string; rule: { id: string } };
+    expect(parsed).toMatchObject({ kind: 'rule', rule: { id: 'static/image-alt' } });
+  });
+
+  it('exits 1 with suggestions when nothing matches', async () => {
+    const { text, code } = await runExplain('keyboard/focus-not-visibl');
+    expect(code).toBe(1);
+    expect(text).toMatch(/Did you mean: .*keyboard\/focus-not-visible/);
   });
 });

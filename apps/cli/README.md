@@ -94,6 +94,17 @@ clear-a11y bench --site fixtures/site --expected fixtures/expected
 
 Prints precision of `violation` findings and recall by WCAG success criterion and engine layer.
 
+## Explain a rule or a WCAG criterion
+
+```sh
+clear-a11y explain keyboard/focus-not-visible   # a rule from a finding
+clear-a11y explain 2.4.7                         # a WCAG 2.2 success criterion (or a guideline: 2.4)
+clear-a11y explain focus visible                 # words from a criterion title
+clear-a11y explain static/image-alt --json       # structured output
+```
+
+For a rule: what it checks, why it matters (its WCAG criteria with W3C Understanding links), who it affects, how to fix it with code, correct-pattern example pages and how to verify the fix (the re-scan command and a manual check). For a criterion: its level, Understanding link, the rules that test it and whether automated coverage exists. Answers come from the rule docs built into Clear A11Y: offline, no AI. They never say a page conforms to WCAG. Exits `1` when nothing matches, with suggestions.
+
 Exit codes: `0` success, `1` findings at or above `--fail-on`, `2` usage or runtime error.
 
 ## Documentation

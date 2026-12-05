@@ -92,6 +92,16 @@ clear-a11y diff before.json after.json --json                # the full diff as 
 
 A finding that is missing from the newer report because its page was not scanned again (or failed to load, or its engine errored there) is **not** called fixed. It is counted as "not re-checked" instead, so a partial scan never claims a fix it did not see. `--fail-on` here looks only at new findings, which makes `diff` useful as a "no new barriers" gate in CI.
 
+## Explain a finding's rule or a WCAG criterion
+
+```sh
+clear-a11y explain keyboard/focus-not-visible
+clear-a11y explain 2.4.7
+clear-a11y explain focus visible
+```
+
+Prints what a rule checks, why it matters, how to fix it with code, a correct-pattern example page and how to verify the fix; or, for a WCAG 2.2 success criterion, its level, W3C Understanding link, the rules that test it and whether automated coverage exists. It works offline and never calls a model. Add `--json` for structured output. Coding agents get the same answers from the [MCP server](/guides/mcp/).
+
 ## Choose engines
 
 ```sh

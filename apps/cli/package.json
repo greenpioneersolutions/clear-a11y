@@ -59,7 +59,8 @@
     "@clear-a11y/reporter": "workspace:*",
     "commander": "catalog:",
     "tslib": "catalog:",
-    "@clear-a11y/browser": "workspace:*"
+    "@clear-a11y/browser": "workspace:*",
+    "@clear-a11y/knowledge": "workspace:*"
   },
   "license": "Apache-2.0",
   "repository": {

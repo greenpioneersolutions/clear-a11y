@@ -28,6 +28,12 @@ import {
   watchRepo,
   type RepoRuntimeSummary,
 } from '@clear-a11y/runner';
+import {
+  explain,
+  renderRuleExplanation,
+  renderWcagLookup,
+  type ExplainResult,
+} from '@clear-a11y/knowledge';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -407,7 +413,35 @@ export function createProgram(io: Io = processIo): Command {
       },
     );
 
+  program
+    .command('explain')
+    .description(
+      'Explain a rule or a WCAG 2.2 success criterion: what it checks, why it matters, how to fix it (with code) and how to verify the fix. Answers from the rule docs built into Clear A11Y: offline, no AI. Links to the W3C Understanding documents for the standard itself.',
+    )
+    .argument(
+      '<query...>',
+      'a rule id (keyboard/focus-not-visible, static/image-alt, repo/jsx-a11y/alt-text), a success criterion (2.4.7), a guideline (2.4) or words from a criterion title (focus visible)',
+    )
+    .option('--json', 'print the structured answer as JSON')
+    .action((words: string[], flags: { json?: boolean }) => {
+      const result = explain(words.join(' '));
+      if (flags.json) io.out(JSON.stringify(result, null, 2) + '\n');
+      else io.out(explainText(result) + '\n');
+      if (result.kind === 'none') io.setExitCode(1);
+    });
+
   return program;
+}
+
+/** Terminal text for `clear-a11y explain`. */
+export function explainText(result: ExplainResult): string {
+  if (result.kind === 'rule') return renderRuleExplanation(result.rule);
+  if (result.kind === 'wcag') return renderWcagLookup(result.wcag);
+  return [
+    `No rule or WCAG success criterion matches "${result.query}".`,
+    ...(result.suggestions.length ? [`Did you mean: ${result.suggestions.join(', ')}?`] : []),
+    'Try a rule id such as keyboard/focus-not-visible, a criterion such as 2.4.7, or words from a criterion title.',
+  ].join('\n');
 }
 
 /** Runs the CLI. Returns the exit code instead of exiting, so it can be tested in-process. */
