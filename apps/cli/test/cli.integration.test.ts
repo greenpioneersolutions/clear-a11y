@@ -201,4 +201,29 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
       'clear-a11y: analytics event not sent (HTTP 500). The scan is unaffected.\n',
     );
   });
+
+  it('a retest is a scan too: it sends one event', async () => {
+    const server = await startFixtureServer();
+    const out = await mkdtemp(join(tmpdir(), 'clear-a11y-cli-analytics-retest-'));
+    const config = join(out, 'clear-a11y.json');
+    const io = {
+      out: () => undefined,
+      err: () => undefined,
+      setExitCode: () => undefined,
+      env: {},
+    };
+    const common = ['--engines', 'static', '--no-screenshots', '-c', config];
+    try {
+      await writeFile(config, '{}');
+      await run(['scan', server.url('static/img-missing-alt.html'), ...common, '-o', out], io);
+      await writeFile(config, JSON.stringify({ analytics: { endpoint: `${collectorUrl}/runs` } }));
+      events.length = 0;
+      const previous = join(out, 'report.json');
+      await run(['retest', previous, ...common, '-o', join(out, 'retest')], io);
+      expect(events).toHaveLength(1);
+      expect(JSON.parse(events[0]?.body ?? '{}')).toMatchObject({ target: { type: 'url' } });
+    } finally {
+      await server.close();
+    }
+  });
 });

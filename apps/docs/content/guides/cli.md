@@ -173,7 +173,7 @@ AI is off by default (`ai.provider` is `none`): no page content leaves your mach
 
 ## Run analytics (opt-in)
 
-The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per scan to it, so the accessibility team can see that scans ran before handoff:
+The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per scan (`scan` or `retest`) to it, so the accessibility team can see that scans ran before handoff:
 
 ```json
 {
