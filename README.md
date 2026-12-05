@@ -18,7 +18,7 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `states`: opens menus, dialogs, accordions, tooltips and form error states so every other engine checks them too
   - `visual`: reflow at 320 px, 200% text, text spacing, real-pixel contrast over images and gradients, target size, hover content
   - `at`: the accessibility tree, names, roles and states, live regions and error announcements, plus a virtual screen reader that reads each page aloud (offline) to check reading order, heading and landmark navigation and repeated announcements
-  - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid)
+  - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid, slider, radio group, tree view)
   - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
   - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
 - **AI second, and only for judgment calls.** Is this alt text meaningful? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.

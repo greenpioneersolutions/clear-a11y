@@ -104,4 +104,18 @@ describe('classifyWidgets', () => {
     ]);
     expect(d2.widgets).toEqual([]);
   });
+
+  it('finds custom sliders, radio groups and trees, but not native range inputs', () => {
+    const d = classifyWidgets([
+      el({ selector: '#volume', role: 'slider' }),
+      el({ selector: '#native', tag: 'input', role: 'slider' }),
+      el({ selector: '#delivery', role: 'radiogroup' }),
+      el({ selector: '#files', tag: 'ul', role: 'tree' }),
+    ]);
+    expect(d.widgets).toEqual([
+      { kind: 'slider', selector: '#volume' },
+      { kind: 'radiogroup', selector: '#delivery' },
+      { kind: 'tree', selector: '#files' },
+    ]);
+  });
 });

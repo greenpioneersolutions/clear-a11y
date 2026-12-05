@@ -21,7 +21,7 @@ const findings = await engine.run(pageContext); // PageContext from @clear-a11y/
 
 ## How it works
 
-1. **Detect** widgets by role and markup: `role="tablist"`, menu buttons (`aria-haspopup="menu"`), `role="menubar"`, `role="combobox"`, standalone `role="listbox"`, `role="grid"`, disclosure buttons (`aria-expanded` outside a composite widget) and hidden dialogs with their triggers.
+1. **Detect** widgets by role and markup: `role="tablist"`, menu buttons (`aria-haspopup="menu"`), `role="menubar"`, `role="combobox"`, standalone `role="listbox"`, `role="grid"`, disclosure buttons (`aria-expanded` outside a composite widget), hidden dialogs with their triggers, custom sliders (`role="slider"`, not `<input type="range">`), radio groups with `role="radio"` options and `role="tree"`.
 2. **Drive** each widget with a keyboard script (Arrow keys, Home, End, Enter, Space, Escape) and read back focus, `aria-selected`, `aria-expanded`, `aria-activedescendant` and visibility. Every script starts from a fresh load of the page, so one widget's leftovers (an open popup, moved focus) never affect the next.
 3. **Judge** the recorded steps with small pure evaluators (`evaluateTabsKeyboard(obs)`, `evaluateMenuButton(obs)`, ...) that are unit tested without a browser.
 
@@ -29,16 +29,19 @@ The engine runs once per page and viewport, in the `default` state: its scripts 
 
 ## Rules
 
-| Rule                                                                                  | WCAG         | Tier                     | Catches                                                                                                          |
-| ------------------------------------------------------------------------------------- | ------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| [`widgets/tabs-keyboard`](../../../docs/rules/widgets/tabs-keyboard.md)               | 2.1.1        | violation / needs-review | Tabs neither in the Tab sequence nor reachable with arrow keys; Tab-only tabs for review                         |
-| [`widgets/tabs-selected-state`](../../../docs/rules/widgets/tabs-selected-state.md)   | 4.1.2        | violation                | `aria-selected` not following the shown panel                                                                    |
-| [`widgets/menu-keyboard`](../../../docs/rules/widgets/menu-keyboard.md)               | 2.1.1, 4.1.2 | violation / needs-review | Menus that open only with the mouse, unreachable items, stale `aria-expanded`; missing keys or Escape for review |
-| [`widgets/combobox-keyboard`](../../../docs/rules/widgets/combobox-keyboard.md)       | 2.1.1, 4.1.2 | violation / needs-review | Popups that open only with the mouse, unreachable options, stale `aria-expanded`, visual-only active option      |
-| [`widgets/listbox-keyboard`](../../../docs/rules/widgets/listbox-keyboard.md)         | 2.1.1, 4.1.2 | violation / needs-review | Unfocusable listboxes, arrows that do nothing, visual-only active option                                         |
-| [`widgets/dialog-initial-focus`](../../../docs/rules/widgets/dialog-initial-focus.md) | 2.4.3, 4.1.2 | likely / violation       | Focus left behind an opened dialog (likely); dialog without a name (violation)                                   |
-| [`widgets/disclosure-keyboard`](../../../docs/rules/widgets/disclosure-keyboard.md)   | 2.1.1, 4.1.2 | violation / needs-review | Click-only toggles, `aria-expanded` that disagrees with what is shown                                            |
-| [`widgets/grid-keyboard`](../../../docs/rules/widgets/grid-keyboard.md)               | 2.1.1        | violation / needs-review | Grid controls unreachable because arrow keys do nothing                                                          |
+| Rule                                                                                  | WCAG         | Tier                     | Catches                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| [`widgets/tabs-keyboard`](../../../docs/rules/widgets/tabs-keyboard.md)               | 2.1.1        | violation / needs-review | Tabs neither in the Tab sequence nor reachable with arrow keys; Tab-only tabs for review                                  |
+| [`widgets/tabs-selected-state`](../../../docs/rules/widgets/tabs-selected-state.md)   | 4.1.2        | violation                | `aria-selected` not following the shown panel                                                                             |
+| [`widgets/menu-keyboard`](../../../docs/rules/widgets/menu-keyboard.md)               | 2.1.1, 4.1.2 | violation / needs-review | Menus that open only with the mouse, unreachable items, stale `aria-expanded`; missing keys or Escape for review          |
+| [`widgets/combobox-keyboard`](../../../docs/rules/widgets/combobox-keyboard.md)       | 2.1.1, 4.1.2 | violation / needs-review | Popups that open only with the mouse, unreachable options, stale `aria-expanded`, visual-only active option               |
+| [`widgets/listbox-keyboard`](../../../docs/rules/widgets/listbox-keyboard.md)         | 2.1.1, 4.1.2 | violation / needs-review | Unfocusable listboxes, arrows that do nothing, visual-only active option                                                  |
+| [`widgets/dialog-initial-focus`](../../../docs/rules/widgets/dialog-initial-focus.md) | 2.4.3, 4.1.2 | likely / violation       | Focus left behind an opened dialog (likely); dialog without a name (violation)                                            |
+| [`widgets/disclosure-keyboard`](../../../docs/rules/widgets/disclosure-keyboard.md)   | 2.1.1, 4.1.2 | violation / needs-review | Click-only toggles, `aria-expanded` that disagrees with what is shown                                                     |
+| [`widgets/grid-keyboard`](../../../docs/rules/widgets/grid-keyboard.md)               | 2.1.1        | violation / needs-review | Grid controls unreachable because arrow keys do nothing                                                                   |
+| [`widgets/slider-keyboard`](../../../docs/rules/widgets/slider-keyboard.md)           | 2.1.1, 4.1.2 | violation / needs-review | Sliders no key moves, thumbs that move while `aria-valuenow` stays; Home/End that miss the ends for review                |
+| [`widgets/radio-group-keyboard`](../../../docs/rules/widgets/radio-group-keyboard.md) | 2.1.1, 4.1.2 | violation / needs-review | Radios the arrow keys can't reach, a checked look `aria-checked` doesn't follow; Tab-only groups for review               |
+| [`widgets/tree-keyboard`](../../../docs/rules/widgets/tree-keyboard.md)               | 2.1.1, 4.1.2 | violation / needs-review | Items Down Arrow can't reach, branches that open only with a click, stale `aria-expanded`; Enter-only branches for review |
 
 ### Tier policy: APG is guidance, WCAG is the bar
 

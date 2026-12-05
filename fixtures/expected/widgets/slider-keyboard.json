@@ -1,0 +1,15 @@
+{
+  "page": "widgets/slider-keyboard.html",
+  "title": "Volume: slider barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/slider-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#volume",
+      "layer": "widgets",
+      "description": "The volume slider has a Tab stop, but only a mouse click on its track changes the value: no key does.",
+      "ruleId": "widgets/slider-keyboard"
+    }
+  ]
+}

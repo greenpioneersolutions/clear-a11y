@@ -66,6 +66,11 @@ export function classifyWidgets(raw: readonly RawElement[]): Detection {
     else if (e.role === 'listbox' && !e.controlledByCombobox && e.composite !== 'combobox')
       widgets.push({ kind: 'listbox', selector: e.selector });
     else if (e.role === 'grid') widgets.push({ kind: 'grid', selector: e.selector });
+    // Native <input type="range"> and radio inputs already work with the keyboard.
+    else if (e.role === 'slider' && e.tag !== 'input')
+      widgets.push({ kind: 'slider', selector: e.selector });
+    else if (e.role === 'radiogroup') widgets.push({ kind: 'radiogroup', selector: e.selector });
+    else if (e.role === 'tree') widgets.push({ kind: 'tree', selector: e.selector });
     else if (isButtonish(e)) {
       if (
         e.hasPopup !== null &&
@@ -161,6 +166,9 @@ function collectRaw(): RawElement[] {
         'dialog',
         'alertdialog',
         'button',
+        'slider',
+        'radiogroup',
+        'tree',
       ].includes(role ?? '');
     if (!relevant) continue;
     const target = byId(el.getAttribute('aria-controls'));

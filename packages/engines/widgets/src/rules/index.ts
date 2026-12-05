@@ -1,4 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { treeKeyboardRule } from './tree-keyboard.js';
+import { radioGroupKeyboardRule } from './radio-group-keyboard.js';
+import { sliderKeyboardRule } from './slider-keyboard.js';
 import { gridKeyboardRule } from './grid-keyboard.js';
 import { disclosureKeyboardRule } from './disclosure-keyboard.js';
 import { dialogInitialFocusRule } from './dialog-initial-focus.js';
@@ -10,6 +13,9 @@ import { tabsKeyboardRule } from './tabs-keyboard.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  treeKeyboardRule,
+  radioGroupKeyboardRule,
+  sliderKeyboardRule,
   gridKeyboardRule,
   disclosureKeyboardRule,
   dialogInitialFocusRule,
