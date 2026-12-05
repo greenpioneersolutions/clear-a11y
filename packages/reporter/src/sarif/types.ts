@@ -56,6 +56,8 @@ export interface SarifResult {
   message: SarifMessage;
   locations: SarifLocation[];
   partialFingerprints?: Record<string, string>;
+  /** Compared with a previous run (retest): new, unchanged or updated (same issue, moved). */
+  baselineState?: 'new' | 'unchanged' | 'updated' | 'absent';
   properties?: SarifPropertyBag;
 }
 
@@ -86,6 +88,7 @@ export interface SarifRun {
   originalUriBaseIds?: Record<string, SarifArtifactLocation>;
   invocations?: SarifInvocation[];
   results: SarifResult[];
+  properties?: SarifPropertyBag;
 }
 
 export interface SarifLog {

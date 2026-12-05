@@ -1,5 +1,5 @@
 export { toJson, parseScanResult } from './json.js';
-export { toText } from './text.js';
+export { toText, retestText } from './text.js';
 export { diffToText, type DiffTextOptions } from './diff-text.js';
 export { toMarkdownSummary, type MarkdownSummaryOptions } from './markdown/summary.js';
 export { escapeMarkdown, markdownCode, markdownLink } from './markdown/escape.js';
@@ -27,3 +27,13 @@ export { escapeHtml, safeHttpUrl } from './html/escape.js';
 export { layoutFocusPath, type FocusPathLayout } from './html/focus-path.js';
 export { screenshotDataUri, MAX_SCREENSHOT_BYTES } from './html/screenshot.js';
 export { collectRules, helpUriFor, type RenderOptions, type RuleInfo } from './rules.js';
+export {
+  RETEST_LABEL,
+  RETEST_MEANING,
+  RETEST_MARK,
+  RETEST_ORDER,
+  retestHeadline,
+  previousLabel,
+} from './retest/index.js';
+export { renderRetest } from './html/retest.js';
+export { baselineStates } from './sarif/to-sarif.js';

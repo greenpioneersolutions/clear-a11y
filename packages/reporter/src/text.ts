@@ -1,9 +1,36 @@
 import { compareTiers, getSuccessCriterion, type ScanResult } from '@clear-a11y/core';
+import {
+  previousLabel,
+  RETEST_LABEL,
+  RETEST_MARK,
+  RETEST_ORDER,
+  retestHeadline,
+} from './retest/labels.js';
+
+/** The "Since your last report" block for terminals: counts, then every item that needs work. */
+export function retestText(result: ScanResult): string[] {
+  const r = result.retest;
+  if (!r) return [];
+  const lines = [
+    'SINCE YOUR LAST REPORT',
+    `  ${retestHeadline(r)} Compared with ${previousLabel(r)}.`,
+    ...RETEST_ORDER.map((s) => `  ${RETEST_MARK[s]} ${RETEST_LABEL[s]}: ${r.counts[s] ?? 0}`),
+  ];
+  const order = (s: (typeof RETEST_ORDER)[number]) => RETEST_ORDER.indexOf(s);
+  for (const i of [...r.items].sort((a, b) => order(a.status) - order(b.status)))
+    lines.push(
+      `  ${RETEST_MARK[i.status]} ${RETEST_LABEL[i.status].padEnd(20)} ${i.previous.ruleId}  ${i.previous.target.selector}`,
+      `      ${i.note}`,
+      ...(i.question ? [`      Question: ${i.question}`] : []),
+    );
+  lines.push(`  New since your last report: ${r.newFindingIds.length}`, '');
+  return lines;
+}
 
 /** Short human summary for terminals. */
 export function toText(result: ScanResult, options: { maxPerTier?: number } = {}): string {
   const max = options.maxPerTier ?? 20;
-  const lines: string[] = [];
+  const lines: string[] = retestText(result);
   const { byTier } = result.summary;
   lines.push(
     `Scanned ${result.pages.length} page view(s): ${result.summary.total} finding(s) — ` +

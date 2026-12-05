@@ -6,6 +6,41 @@ import {
   type Tier,
 } from '@clear-a11y/core';
 import { escapeMarkdown, markdownCode, markdownLink } from './escape.js';
+import {
+  previousLabel,
+  RETEST_LABEL,
+  RETEST_MARK,
+  RETEST_ORDER,
+  retestHeadline,
+} from '../retest/labels.js';
+
+/** "Since your last report" for job summaries and PR comments: counts, then what still needs work. */
+function retestMarkdown(result: ScanResult, max: number): string[] {
+  const r = result.retest;
+  if (!r) return [];
+  const out = [
+    '### Since your last report',
+    '',
+    `${escapeMarkdown(retestHeadline(r))} Compared with ${escapeMarkdown(previousLabel(r), 300)}.`,
+    '',
+    '| Status | Count |',
+    '| --- | ---: |',
+    ...RETEST_ORDER.map((s) => `| ${RETEST_MARK[s]} ${RETEST_LABEL[s]} | ${r.counts[s] ?? 0} |`),
+    `| New findings | ${r.newFindingIds.length} |`,
+    '',
+  ];
+  const open = r.items.filter((i) => !['resolved', 'resolved-differently'].includes(i.status));
+  if (open.length && max > 0) {
+    out.push('| Status | Rule | Element | What happened |', '| --- | --- | --- | --- |');
+    for (const i of open.slice(0, max))
+      out.push(
+        `| ${RETEST_MARK[i.status]} ${RETEST_LABEL[i.status]} | ${markdownCode(i.previous.ruleId, 80)} | ${markdownCode(i.previous.target.selector)} | ${escapeMarkdown(i.note)} |`,
+      );
+    if (open.length > max) out.push('', `… and ${open.length - max} more in the full report.`);
+    out.push('');
+  }
+  return out;
+}
 
 export interface MarkdownSummaryOptions {
   /** Most findings listed in the table (default 50). The rest are counted. */
@@ -97,6 +132,8 @@ export function toMarkdownSummary(
     for (const note of options.notes) out.push(`- ${escapeMarkdown(note, 500)}`);
     out.push('');
   }
+
+  out.push(...retestMarkdown(result, maxFindings));
 
   if (result.findings.length && maxFindings > 0) {
     const sorted = sortFindings(result.findings);
