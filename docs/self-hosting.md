@@ -115,7 +115,7 @@ Your accessibility team can use this server to see that developers ran Clear A11
    }
    ```
 
-   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. After each `clear-a11y scan`, the CLI posts one event with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the scan. `DO_NOT_TRACK=1` turns sending off.
+   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. After each `clear-a11y scan` or `clear-a11y retest`, the CLI posts one event with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the scan. `DO_NOT_TRACK=1` turns sending off.
 
 3. **Read the summary:**
 
