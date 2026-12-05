@@ -30,3 +30,4 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0006](0006-run-diff.md)                 | Comparing runs (new, fixed, recurring)              | Accepted |
 | [0007](0007-watch-mode.md)               | Watch mode for local development                    | Accepted |
 | [0008](0008-finding-linked-knowledge.md) | Accessibility knowledge tied to findings            | Accepted |
+| [0009](0009-voice-control-engine.md)     | A voice control engine and persona                  | Accepted |
