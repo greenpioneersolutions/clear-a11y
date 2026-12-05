@@ -21,7 +21,7 @@ Progress through the bootstrap is tracked in [PROGRESS.md](PROGRESS.md). Detaile
 
 Every wave must improve or hold recall against the S01 axe-only baseline, and hold precision of `violation` at or above 0.95.
 
-### Continuous checks (in progress, 2026-12)
+### Continuous checks (2026-12)
 
 Find issues while people work, not only when someone remembers to run a scan. Self-hosted only: no SaaS and no default call to anyone else's server.
 
@@ -29,7 +29,7 @@ Find issues while people work, not only when someone remembers to run a scan. Se
 - [x] Watch mode for localhost development (`clear-a11y watch`).
 - [x] Scheduled discovery scans on the self-hosted server, with run history, diffs and webhooks.
 - [x] Remote MCP endpoint on the self-hosted server.
-- [ ] Browser-level SSRF guard for redirects and every request during a scan.
+- [x] Browser-level SSRF guard for redirects and every request during a scan.
 
 ### After v0.1: assistive-technology depth (in progress)
 

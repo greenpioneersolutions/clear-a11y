@@ -47,7 +47,7 @@ By layer (final): at 31/31, keyboard 16/16, states 8/8, widgets 11/11, visual 18
 2. **Run the CI-only paths once with network:** Electron smoke test + packaging, Docker image build, BullMQ against real Redis, the release workflow in dry-run mode, and the docs Pages deploy.
 3. **Close the deterministic gaps:** a reading-order vs visual-order check (1.3.2), a header-row heuristic for tables axe treats as layout (1.3.1), a flash detector (2.3.1), and persona tasks for the multi-page fixture sets.
 4. **Validate the AI layer with a real provider** (opt-in, recorded) to measure judge precision on the ai/ fixtures, keeping AI findings capped at `likely`.
-5. **Finish the community setup:** maintainers, CODEOWNERS, contact email, verified Code of Conduct text, the server's SSRF guard for redirects (browser request filter), and the reports showing `resolved` (pass-record) items.
+5. **Finish the community setup:** maintainers, CODEOWNERS, contact email, verified Code of Conduct text, and the reports showing `resolved` (pass-record) items.
 
 ### Shipped since v0.1
 
@@ -160,15 +160,13 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 - [x] B. `clear-a11y watch`: re-scans only the localhost routes a source change affects (route map, Next.js, fallback routes) with one open browser and prints new and fixed findings; refuses non-loopback URLs; `--boot` starts the dev script (ADR 0007).
 - [x] C. Scheduled discovery on the server: schedules in SQLite with UTC cron, a scheduler loop next to the worker, `crawl.sitemap` and `crawl.robots` in the crawler, run history with a diff per run, `GET /schedules/:id/latest-diff`, and webhooks for new violations behind `ALLOWED_WEBHOOKS` (ADR 0010).
 - [x] D. Remote MCP at `/mcp` on the server: tools moved to `@clear-a11y/mcp-tools` and shared with the stdio server; Streamable HTTP (stateless), bearer token always, Origin allowlist, `ALLOWED_TARGETS` mandatory off the loopback, `scan_url`/`keyboard_walk`/`get_findings`/`get_report` only, no server paths, progress notifications (ADR 0011).
-- [ ] E. SSRF hardening: per-request and redirect checks in the browser, so a crawled page or redirect can't reach a private address.
+- [x] E. SSRF hardening: server scans run behind a browser egress guard (a local forwarding proxy) that checks every request, redirect hop, frame and socket and pins it to the checked address; pages that land outside the allowed targets are reported, not scanned (ADR 0012).
 
 ## After v0.1
 
 - [x] Opt-in run analytics (ADR 0004): `analytics.endpoint` config (off by default, `DO_NOT_TRACK=1` respected), run event builder and sender in runner, `clear-a11y scan` sends one event per run, server `POST /runs` and `GET /runs/summary` on SQLite. No detection change, no benchmark delta.
 
 ## Notes
-
-- Open follow-up: browser request filter so the server's SSRF guard also covers redirects/DNS changes during a scan (S12 request).
 
 - S01 baseline by layer: static 100% (4/4), visual 50% (2/4), ai 0/2, at 0/4, keyboard 0/6, states 0/1, widgets 0/1. Report: bench-results/s01-axe-baseline.md.
 - Playwright pinned to 1.61.1 to match locally cached Chromium 1228 (see DECISIONS.md).

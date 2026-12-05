@@ -1495,6 +1495,12 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Why:** A remote browser inside the network is the risk; tying it to the token, a mandatory allowlist and an Origin check bounds what a leaked token or a malicious web page can do. Tools that read server files or run code have no place on a shared server.
 - **Alternatives:** Sessionful transport (more state, no feature needs it); queuing remote scans (MCP calls expect an answer in the request); OAuth (out of scope: no accounts in this slice).
 
+## 2026-12-04: Server scans run behind a browser egress guard (ADR 0012)
+
+- **Decision:** `startEgressGuard` in `@clear-a11y/browser` is a forwarding proxy on 127.0.0.1 (HTTP absolute-form and CONNECT) that resolves each destination, allows listed origins or public addresses only, and connects to the checked address. `launchBrowser({ egress })` routes Chromium through it with `<-loopback>` and WebRTC limited to the proxy. With `egress`, the runner also requires each page to land on an allowed target after redirects. The server's worker and remote MCP always use it; the CLI, local MCP, watch and desktop don't. The SSRF rules moved from `apps/server` to `@clear-a11y/browser`. This closes the S12 request for a browser request filter (the "residual risk" above).
+- **Why:** Redirects, sub-resources and DNS rebinding during a scan were the server's open SSRF gap, and scheduled crawls and remote agents widen who drives the browser. A proxy sees every connection, including redirect hops `route()` misses, and can pin each one to the checked address.
+- **Alternatives:** `route()` filter (misses redirects, can't pin DNS); manual redirect following (navigations only); container firewall only (outside our control; still recommended as defence in depth).
+
 ## 2026-12-04: The static test server serves `.xml` as XML
 
 - **Decision:** `startStaticServer` in `@clear-a11y/browser` serves `.xml` as `application/xml`.

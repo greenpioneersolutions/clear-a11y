@@ -158,7 +158,7 @@ The full list of environment variables, endpoints with curl examples, and the se
 ## Security checklist
 
 - Keep the default loopback binding unless other machines need the API; when they do, set a long random `CLEAR_A11Y_TOKEN`.
-- Set `ALLOWED_TARGETS`. The SSRF guard refuses private and metadata addresses, but the browser follows redirects during a scan, so for untrusted users also run the container on a network without access to internal services.
+- Set `ALLOWED_TARGETS`. The SSRF guard refuses private and metadata addresses for targets, and the browser's egress guard applies the same rules to every request during a scan, including redirects and sub-resources. For untrusted users, also run the container on a network without access to internal services (defence in depth).
 - Leave `CLEAR_A11Y_MCP` off unless your team's agents need it. When it's on, put TLS in front (the token travels in a header) and don't list origins in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS` unless a web app must call it.
 - If you use schedule webhooks, set `CLEAR_A11Y_WEBHOOK_SECRET` and check the signature on the receiving side; list internal webhook hosts in `ALLOWED_WEBHOOKS` instead of widening `ALLOWED_TARGETS`.
 - Don't pass AI keys in requests (the server refuses them). To let requests use an AI provider, export the key in the server's environment and list the variable name in `CLEAR_A11Y_AI_KEY_ENVS`.

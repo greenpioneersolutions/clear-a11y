@@ -143,6 +143,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0011: the server serves the MCP tools at /mcp over Streamable HTTP, with a remote-safe tool set.',
   },
   {
+    source: 'docs/adr/0012-browser-egress-guard.md',
+    slug: 'architecture/adr/0012-browser-egress-guard',
+    description:
+      'ADR 0012: server scans run behind an egress proxy that checks every browser request, including redirects.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

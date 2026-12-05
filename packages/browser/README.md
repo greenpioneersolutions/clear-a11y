@@ -26,6 +26,23 @@ await session.close();
 
 Engines implement `{ name, mutatesPage?, run(ctx) }`. Set `mutatesPage: false` for read-only engines so the runner can share one page load between them.
 
+## Egress guard (for servers)
+
+When a scan runs on behalf of someone else, launch the browser behind the egress guard. Every request (each redirect hop, image, frame, script, fetch and WebSocket) then goes through a local proxy that allows only listed origins or public addresses and connects to the address it checked:
+
+```ts
+import { launchBrowser, parseAllowlist } from '@clear-a11y/browser';
+
+const session = await launchBrowser({
+  egress: {
+    allowlist: parseAllowlist('https://staging.example.com'),
+    onBlock: (b) => console.warn(`blocked ${b.target}: ${b.reason}`),
+  },
+});
+```
+
+`vetTarget`/`checkTarget` apply the same rules to a URL before you navigate, and `decideEgress` is the per-request decision. Local tools scanning what the user typed don't need the guard.
+
 ## Documentation
 
 - Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (engine contract, configuration)

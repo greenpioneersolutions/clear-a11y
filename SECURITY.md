@@ -19,6 +19,7 @@ Clear A11Y loads untrusted web pages and source repositories. It can send conten
 - **Prompt injection**: page or repo content that steers an AI judge's verdict, hides a real barrier, or makes the tool take actions it shouldn't. Page content must always be treated as data, never as instructions.
 - **Path traversal or file disclosure** in the local fixture server, report server or any other server we ship.
 - **Server-side request forgery** in the API server: making it fetch internal or unintended addresses, through scan targets, crawled links, sitemaps, schedule webhooks, or the remote MCP endpoint.
+- **Egress guard bypasses**: a scanned page reaching a private or reserved address despite the server's browser egress guard (redirects, sub-resources, frames, WebSockets, WebRTC, DNS rebinding).
 - **Remote MCP endpoint** (`/mcp` on the server): reaching it without the token, from a browser origin that isn't allowed, or getting it to read server files, scan a repo, or reveal server paths.
 - **Credential leakage**: API keys, provider credentials or browser auth state written to reports, logs, screenshots, artifacts or telemetry, or sent to the wrong provider.
 - **Data sent where it shouldn't go**: screenshots or DOM sent to a remote model the user did not configure. Also any network call from run analytics when `analytics.endpoint` is empty or `DO_NOT_TRACK=1` is set, any run event sent anywhere but the configured endpoint, and any page content (text, DOM, selectors, URLs, screenshots) or user name in a run event.

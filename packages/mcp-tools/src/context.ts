@@ -29,7 +29,7 @@ export interface RemoteOptions {
   maxConcurrent?: number;
   /**
    * Browser egress policy: the shared browser is launched behind the egress guard, and every page
-   * must land on an allowed target after redirects (see `startEgressGuard`, ADR 0010).
+   * must land on an allowed target after redirects (see `startEgressGuard`, ADR 0012).
    */
   egress?: EgressOptions;
 }

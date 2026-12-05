@@ -34,3 +34,4 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0009](0009-voice-control-engine.md)     | A voice control engine and persona                  | Accepted |
 | [0010](0010-scheduled-scans.md)          | Scheduled scans on the server                       | Accepted |
 | [0011](0011-remote-mcp.md)               | Remote MCP on the self-hosted server                | Accepted |
+| [0012](0012-browser-egress-guard.md)     | Browser egress guard for server scans               | Accepted |
