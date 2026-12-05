@@ -1,0 +1,102 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ExternalSuiteSchema, getSuccessCriterion, LAYERS } from '@clear-a11y/core';
+import {
+  actScope,
+  AAA,
+  buildExternalExpected,
+  LAYER_BY_SC,
+  parseBadReport,
+} from '../scripts/external-expected.mjs';
+import { externalDir, externalExpectedDir } from './index.js';
+
+const built = buildExternalExpected();
+const ids = Object.keys(built);
+const notice = readFileSync(join(externalDir, '..', '..', 'NOTICE'), 'utf-8');
+
+describe('external suites', () => {
+  it('has one suite file per vendored source', () => {
+    expect(readdirSync(externalExpectedDir).sort()).toEqual(ids.map((id) => `${id}.json`).sort());
+    expect(
+      readdirSync(externalDir, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name)
+        .sort(),
+    ).toEqual([...ids].sort());
+  });
+
+  it.each(ids)('%s matches what the generator builds from the source list (no drift)', (id) => {
+    const onDisk = readFileSync(join(externalExpectedDir, `${id}.json`), 'utf-8');
+    expect(onDisk, 'run: node fixtures/scripts/external-expected.mjs').toBe(built[id]);
+  });
+
+  it.each(ids)('%s is valid, licensed, attributed and points at vendored pages', (id) => {
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built[id] as string));
+    const root = join(externalDir, id);
+    expect(suite.source.id).toBe(id);
+    expect(existsSync(join(root, suite.source.licenseFile)), 'license file').toBe(true);
+    expect(existsSync(join(root, 'SOURCE.md')), 'SOURCE.md').toBe(true);
+    expect(notice, 'NOTICE attribution').toContain(`fixtures/external/${id}`);
+    expect(suite.pages.length).toBeGreaterThan(0);
+    for (const page of suite.pages) {
+      expect(existsSync(join(root, suite.source.siteDir, page.page)), page.page).toBe(true);
+      expect(page.source, page.page).toMatch(/^https:\/\//);
+      if (page.correctPattern) expect(page.issues).toEqual([]);
+      else expect(page.issues.length, page.page).toBeGreaterThan(0);
+      for (const issue of page.issues) {
+        expect(issue.source, issue.id).toMatch(/^https:\/\//);
+        expect(LAYERS as readonly string[]).toContain(issue.layer);
+        for (const sc of [...issue.wcag, ...(page.scope ?? [])]) {
+          expect(getSuccessCriterion(sc), `${issue.id}: unknown SC ${sc}`).toBeDefined();
+          expect(AAA.has(sc), `${issue.id}: ${sc} is AAA`).toBe(false);
+        }
+        if (page.scope)
+          expect(
+            issue.wcag.some((sc) => page.scope?.includes(sc)),
+            issue.id,
+          ).toBe(true);
+      }
+    }
+    for (const e of suite.excluded) expect(e.reason.length, e.item).toBeGreaterThan(10);
+  });
+
+  it('gives every WCAG 2.2 A/AA criterion an expected layer', () => {
+    for (const [sc, layer] of Object.entries(LAYER_BY_SC)) {
+      expect(getSuccessCriterion(sc), sc).toBeDefined();
+      expect(LAYERS as readonly string[]).toContain(layer);
+    }
+  });
+
+  it('reads a W3C BAD evaluation report row by row', () => {
+    const html = `
+      <tr class="criterion fail"><td></td><td>1.3.1</td><th><a href="#">Info and Relationships</a></th><td>... <em>(Level A)</em></td><td>Fail</td></tr>
+      <tr class="evaluation fail"><td></td><td></td><th>Failures</th><td colspan="2"><ul>
+        <li><a href="#">Failure F2</a> - text presentation</li><li>Failure F68 - labels</li></ul></td></tr>
+      <tr class="criterion pass"><td></td><td>1.4.6</td><th>Contrast (Enhanced)</th><td><em>(Level AAA)</em></td><td>Pass</td></tr>`;
+    expect(parseBadReport(html)).toEqual([
+      {
+        sc: '1.3.1',
+        level: 'A',
+        name: 'Info and Relationships',
+        status: 'fail',
+        failures: ['Failure F2 - text presentation', 'Failure F68 - labels'],
+      },
+      { sc: '1.4.6', level: 'AAA', name: 'Contrast (Enhanced)', status: 'pass', failures: [] },
+    ]);
+  });
+
+  it("keeps only an ACT rule's A/AA conformance requirements", () => {
+    expect(
+      actScope({
+        ruleAccessibilityRequirements: {
+          'wcag20:2.4.4': { forConformance: true },
+          'wcag20:2.4.9': { forConformance: true },
+          'wcag20:4.1.2': { forConformance: true },
+          'wcag20:1.3.1': {},
+          'wcag-technique:H30': { forConformance: false },
+        },
+      }),
+    ).toEqual(['2.4.4', '4.1.2']);
+    expect(actScope({ ruleAccessibilityRequirements: null })).toEqual([]);
+  });
+});

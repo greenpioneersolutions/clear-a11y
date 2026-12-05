@@ -26,7 +26,7 @@
   "plugins": [
     {
       "plugin": "@nx/js/typescript",
-      "exclude": ["fixtures/repos/**"],
+      "exclude": ["fixtures/repos/**", "fixtures/external/**"],
       "options": {
         "typecheck": {
           "targetName": "typecheck"
@@ -41,7 +41,7 @@
     },
     {
       "plugin": "@nx/eslint/plugin",
-      "exclude": ["fixtures/repos/**"],
+      "exclude": ["fixtures/repos/**", "fixtures/external/**"],
       "options": {
         "targetName": "lint"
       }
@@ -49,7 +49,7 @@
     {
       "plugin": "@nx/vitest",
       "include": ["**/vitest.config.mts"],
-      "exclude": ["fixtures/repos/**"],
+      "exclude": ["fixtures/repos/**", "fixtures/external/**"],
       "options": {
         "testTargetName": "test",
         "ciTargetName": "test-ci",
@@ -58,14 +58,14 @@
     },
     {
       "plugin": "@nx/playwright/plugin",
-      "exclude": ["fixtures/repos/**"],
+      "exclude": ["fixtures/repos/**", "fixtures/external/**"],
       "options": {
         "targetName": "e2e"
       }
     },
     {
       "plugin": "@nx/vitest",
-      "exclude": ["fixtures/repos/**"],
+      "exclude": ["fixtures/repos/**", "fixtures/external/**"],
       "options": {
         "testTargetName": "test",
         "ciTargetName": "test-ci",
