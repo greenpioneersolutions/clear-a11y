@@ -276,6 +276,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@clear-a11y/fix':
+        specifier: workspace:*
+        version: link:../../packages/fix
       '@clear-a11y/knowledge':
         specifier: workspace:*
         version: link:../../packages/knowledge
@@ -661,6 +664,31 @@ importers:
       '@clear-a11y/test-utils':
         specifier: workspace:*
         version: link:../../test-utils
+
+  packages/fix:
+    dependencies:
+      '@clear-a11y/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@clear-a11y/core':
+        specifier: workspace:*
+        version: link:../core
+      '@clear-a11y/knowledge':
+        specifier: workspace:*
+        version: link:../knowledge
+      '@clear-a11y/runner':
+        specifier: workspace:*
+        version: link:../runner
+      '@clear-a11y/tickets':
+        specifier: workspace:*
+        version: link:../tickets
+      tslib:
+        specifier: 'catalog:'
+        version: 2.9.1
+    devDependencies:
+      '@clear-a11y/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
 
   packages/knowledge:
     dependencies:
