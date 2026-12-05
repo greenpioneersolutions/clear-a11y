@@ -11,7 +11,13 @@ import {
   type BrowserSession,
 } from '@clear-a11y/browser';
 import { startFixtureServer } from '@clear-a11y/test-utils';
-import { confirmFindings, createAtEngine, loadGuidepup, readAloud } from '../src/index.js';
+import {
+  confirmFindings,
+  createAtEngine,
+  loadGuidepup,
+  readAloud,
+  spokenInOrder,
+} from '../src/index.js';
 
 /**
  * The real screen reader may only raise confidence on what the deterministic checks and the
@@ -55,6 +61,10 @@ async function open(path: string, at: Record<string, unknown> = {}) {
   return { page, ctx, close };
 }
 
+/** True when the reader announced the heading as a heading, not just its words in a title. */
+const announcedHeading = (log: readonly string[], heading: string) =>
+  log.some((phrase) => /\bheading\b/i.test(phrase) && spokenInOrder([phrase], [heading]));
+
 const brief = (fs: readonly Finding[]) => fs.map((f) => `${f.id} ${f.ruleId} ${f.tier}`).sort();
 
 describe.each(PAGES)('real screen reader on %s', (path) => {
@@ -64,22 +74,25 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
     await plain.close();
     expect(findings.length).toBeGreaterThan(0);
 
-    const reader = await loadGuidepup(true, silentLogger);
+    const steps: string[] = [];
+    const reader = await loadGuidepup(true, {
+      ...silentLogger,
+      debug: (message: string) => void steps.push(message),
+    });
     expect(reader).toBeDefined();
     const live = await open(path);
-    await live.page.bringToFront();
-    const log = await readAloud(reader!, 150);
+    const heading = ((await live.page.locator('h1').first().textContent()) ?? '').trim();
+    const log = await readAloud(reader!, live.page, 150);
     await live.close();
-    expect(log.length).toBeGreaterThan(0);
 
     const confirmed = confirmFindings(findings, log, reader!.name);
-    expect(brief(confirmed)).toEqual(brief(findings));
-    confirmed.forEach((f, i) =>
-      expect(f.confidence).toBeGreaterThanOrEqual(findings[i]!.confidence),
-    );
+    // Recorded before the assertions, so a failing run still uploads what the reader said.
     report.push({
       page: path,
       reader: reader!.name,
+      heading,
+      readThePage: announcedHeading(log, heading),
+      steps,
       spoken: log,
       findings: confirmed.map((f) => ({
         ruleId: f.ruleId,
@@ -89,6 +102,14 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
         confirmedBy: f.evidence.data?.['confirmedBy'] ?? null,
       })),
     });
+
+    // The reader read the page itself, not only the browser's tabs, toolbar or window title.
+    expect(heading).not.toBe('');
+    expect(announcedHeading(log, heading)).toBe(true);
+    expect(brief(confirmed)).toEqual(brief(findings));
+    confirmed.forEach((f, i) =>
+      expect(f.confidence).toBeGreaterThanOrEqual(findings[i]!.confidence),
+    );
   });
 
   it('with at.guidepup on, the engine reports the same findings as without it', async () => {

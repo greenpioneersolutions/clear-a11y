@@ -70,8 +70,7 @@ export function createAtEngine(): Engine {
       if (screenReader) {
         // A real screen reader can only raise confidence on what the checks above found.
         try {
-          await ctx.page.bringToFront();
-          const log = await readAloud(screenReader, config.guidepupMaxStops);
+          const log = await readAloud(screenReader, ctx.page, config.guidepupMaxStops);
           const confirmed = confirmFindings(findings, log, screenReader.name);
           findings.splice(0, findings.length, ...confirmed);
           ctx.log.info(
