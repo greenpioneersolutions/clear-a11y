@@ -1,0 +1,23 @@
+{
+  "page": "at/heading-outline.html",
+  "title": "Ridge runner trail shoe: heading outline barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/heading-outline#1",
+      "wcag": ["1.3.1"],
+      "selector": "#specs-heading",
+      "layer": "at",
+      "description": "\"Specifications\" is an h4 directly after an h2: heading navigation suggests a missing h3 section.",
+      "ruleId": "at/heading-outline"
+    },
+    {
+      "id": "at/heading-outline#2",
+      "wcag": ["1.3.1", "2.4.6"],
+      "selector": "#reviews-heading",
+      "layer": "at",
+      "description": "The reviews heading contains only a decorative icon, so a screen reader announces \"heading, level 2\" with no text.",
+      "ruleId": "at/heading-outline"
+    }
+  ]
+}

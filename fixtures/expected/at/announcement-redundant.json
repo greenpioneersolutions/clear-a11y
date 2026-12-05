@@ -1,0 +1,23 @@
+{
+  "page": "at/announcement-redundant.html",
+  "title": "Outdoor shop team: redundant announcements barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/announcement-redundant#1",
+      "wcag": ["1.1.1"],
+      "selector": "#basket-link",
+      "layer": "at",
+      "description": "The basket icon's alt text repeats the link text, so a screen reader announces \"link, Basket Basket\".",
+      "ruleId": "at/announcement-redundant"
+    },
+    {
+      "id": "at/announcement-redundant#2",
+      "wcag": ["1.1.1"],
+      "selector": "#photo-jane",
+      "layer": "at",
+      "description": "The photo's alt text \"Jane Doe\" repeats the name printed right under it, so it is read twice.",
+      "ruleId": "at/announcement-redundant"
+    }
+  ]
+}

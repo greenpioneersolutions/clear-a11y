@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Outdoor shop: landmark navigation correct pattern</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#shoes">Shoes</a></li>
+          <li><a href="#jackets">Jackets</a></li>
+          <li><a href="#tents">Tents</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Outdoor shop</h1>
+      <!-- Correct pattern: each navigation landmark has its own name. -->
+      <p>Everything you need for a weekend on the trail.</p>
+    </main>
+    <footer>
+      <nav id="footer-nav" aria-label="Footer">
+        <ul>
+          <li><a href="#delivery">Delivery</a></li>
+          <li><a href="#returns">Returns</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </nav>
+    </footer>
+  </body>
+</html>

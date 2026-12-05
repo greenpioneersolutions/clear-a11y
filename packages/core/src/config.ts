@@ -175,6 +175,12 @@ export const ConfigSchema = z.object({
         .describe(
           'Also run a real screen reader through Guidepup. Opt-in only, needs a desktop session, and is never required in CI.',
         ),
+      virtualScreenReader: z
+        .boolean()
+        .default(true)
+        .describe(
+          "Read each page with Guidepup's Virtual Screen Reader (offline, in the page) and check reading order, heading and landmark navigation and repeated announcements. Its findings are never `violation`s.",
+        ),
     })
     .prefault({})
     .describe('Options for the accessibility-tree engine.'),

@@ -1,0 +1,78 @@
+import { capVirtualTier, virtualFindings } from './virtual-checks.js';
+import { toClassicScript, virtualReaderScript } from './virtual-reader.js';
+import type { VirtualReading } from './spoken.js';
+
+const ctx = {
+  url: 'http://x/',
+  state: 'default',
+  viewport: { name: 'desktop', width: 1280, height: 800 },
+};
+const empty: VirtualReading = { items: [], headings: [], landmarks: [], truncated: false };
+
+describe('virtual screen reader', () => {
+  it('turns an ES module bundle into a script that sets a window global', () => {
+    const script = toClassicScript(
+      'var a=1,b=2;export{a as Virtual,b as virtual};\n//# sourceMappingURL=x.map',
+      '__vsr',
+    );
+    const w: Record<string, unknown> = {};
+    new Function('window', script)(w);
+    expect(w['__vsr']).toEqual({ Virtual: 1, virtual: 2 });
+    expect(script).not.toContain('export{');
+    expect(script).not.toContain('sourceMappingURL');
+  });
+
+  it('fails loudly when the bundle has no export clause', () => {
+    expect(() => toClassicScript('var a = 1;', '__vsr')).toThrow(/no export clause/);
+  });
+
+  it('loads the installed bundle', () => {
+    const script = virtualReaderScript();
+    expect(script).toContain('window["__clearA11yVsr"]');
+    expect(script.length).toBeGreaterThan(100_000);
+  });
+
+  it('never reports a violation', () => {
+    expect(capVirtualTier('violation')).toBe('likely');
+    expect(capVirtualTier('likely')).toBe('likely');
+    expect(capVirtualTier('needs-review')).toBe('needs-review');
+  });
+
+  it('builds findings with the spoken phrase and their source', () => {
+    const findings = virtualFindings(ctx, {
+      ...empty,
+      headings: [
+        { phrase: 'heading, Shop, level 1', selector: 'h1' },
+        { phrase: 'heading, level 2', selector: '#empty' },
+      ],
+      landmarks: [
+        { phrase: 'navigation', selector: '#a' },
+        { phrase: 'navigation', selector: '#b' },
+      ],
+    });
+    expect(findings.map((f) => `${f.ruleId} ${f.target.selector} ${f.tier}`)).toEqual([
+      'at/heading-outline #empty likely',
+      'at/landmark-navigation #b needs-review',
+    ]);
+    for (const f of findings) {
+      expect(f.evidence.data).toMatchObject({ source: 'virtual-screen-reader' });
+      expect(f.evidence.announcement).toBeTruthy();
+      expect(f.tier).not.toBe('violation');
+    }
+    expect(findings[1]?.evidence.data).toMatchObject({ same: ['#a'] });
+  });
+
+  it('reports nothing for a page that reads in order', () => {
+    expect(
+      virtualFindings(ctx, {
+        ...empty,
+        items: [
+          { index: 0, phrase: 'heading, Shop, level 1', selector: 'h1' },
+          { index: 1, phrase: 'link, Basket', selector: '#basket' },
+        ],
+        headings: [{ phrase: 'heading, Shop, level 1', selector: 'h1' }],
+        landmarks: [{ phrase: 'main', selector: 'main' }],
+      }),
+    ).toEqual([]);
+  });
+});

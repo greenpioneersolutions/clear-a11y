@@ -36,6 +36,7 @@ catalog:
   vitest: ~5.0.5
   zod: ^4.6.7
   axe-core: 4.14.0
+  '@guidepup/virtual-screen-reader': 0.33.0
   commander: ^15.0.0
   '@modelcontextprotocol/sdk': ^1.32.2
   eslint-plugin-jsx-a11y: ^6.10.2
