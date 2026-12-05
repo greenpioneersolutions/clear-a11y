@@ -137,5 +137,12 @@ describe('loadServerConfig', () => {
         CLEAR_A11Y_MCP_ALLOWED_ORIGINS: 'https://app.example.com/path',
       }),
     ).toThrow(ConfigError);
+    expect(
+      loadServerConfig({
+        CLEAR_A11Y_MCP: 'on',
+        CLEAR_A11Y_TOKEN: TOKEN,
+        CLEAR_A11Y_MCP_ALLOWED_ORIGINS: 'https://app.example.com///',
+      }).mcpAllowedOrigins,
+    ).toEqual(['https://app.example.com']);
   });
 });

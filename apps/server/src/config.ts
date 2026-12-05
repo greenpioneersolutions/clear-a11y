@@ -3,6 +3,13 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { parseAllowlist, type AllowRule } from './security/ssrf.js';
 
+/** Removes trailing slashes in linear time (a `/\/+$/` regex backtracks on long runs of `/`). */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
+
 export interface ServerConfig {
   host: string;
   port: number;
@@ -163,7 +170,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     } catch {
       throw new ConfigError(`CLEAR_A11Y_MCP_ALLOWED_ORIGINS: "${o}" is not an origin.`);
     }
-    if (url.origin === 'null' || url.origin !== o.replace(/\/+$/, ''))
+    if (url.origin === 'null' || url.origin !== trimTrailingSlashes(o))
       throw new ConfigError(
         `CLEAR_A11Y_MCP_ALLOWED_ORIGINS: "${o}" must be an origin such as https://app.example.com (no path).`,
       );
