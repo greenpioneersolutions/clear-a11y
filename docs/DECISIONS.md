@@ -1551,3 +1551,26 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
   - A vendor endpoint or opt-out default: rejected, because it breaks the no-SaaS and nothing-leaves-by-default principles.
   - Sending `report.json`: rejected, because it contains page content.
   - Hashed repo names: rejected, because they make the summary unreadable and the organization owns both ends.
+
+## 2026-12-04: A virtual screen reader layer in engine-at (ADR 0013)
+
+- **Decision:** engine-at loads `@guidepup/virtual-screen-reader` (MIT, pinned 0.33.0) into each page state, offline and read-only, and checks what it would say: `at/reading-order` (1.3.2, needs-review), `at/heading-outline` (1.3.1/2.4.6, likely for an empty heading, needs-review for a skipped level), `at/landmark-navigation` (1.3.1, needs-review), `at/announcement-redundant` (1.1.1/2.4.4, needs-review) and `at/announcement-order` (1.3.2, likely). `capVirtualTier` keeps all of them below `violation`. The bundle's export clause is rewritten into a window global and evaluated over CDP, so a strict Content-Security-Policy doesn't block it. On by default (`at.virtualScreenReader`); `packages/core` gains only that documented option.
+- **Why:** These barriers only show up when a page is read in sequence. The virtual screen reader runs in CI and on forks with no desktop session, and its spoken phrase is good evidence. Its own docs say it augments real readers, so its findings never fail CI on their own.
+- **Alternatives:** A real screen reader in CI (needs a desktop session; kept as the opt-in Phase E workflow that only raises confidence); DOM-only reading order (no spoken evidence, misses `aria-owns`); `addScriptTag` (blocked by CSP).
+
+## 2026-12-04: The announcement recorder moves to @clear-a11y/browser
+
+- **Decision:** `installAtRecorder` and its types move from engine-at to `@clear-a11y/browser`; engine-at re-exports them from `lib/recorder.ts`. The screen-reader persona installs the recorder and its observations include the live-region announcements since the last action.
+- **Why:** The persona (in `@clear-a11y/ai`) must hear what a screen reader would announce, and engines never import each other. `browser` is the data-access layer both already depend on.
+- **Alternatives:** Copy the recorder into `ai` (two copies of a 350-line in-page script would drift); let the runner pass announcements to the persona (the persona needs them after each of its own actions, inside its loop).
+
+## 2026-12-04: reading-order and announcement-order split one barrier by where it is
+
+- **Decision:** CSS that reorders the children of a container is `at/reading-order` (several stops); CSS or `aria-labelledby` that reorders the pieces of one control's name is `at/announcement-order` (one announcement). reading-order skips containers that are controls with name pieces, so one barrier is one finding. `aria-labelledby` that combines a control with text outside it ("Remove" + "Desk lamp") is not checked: that order is a choice.
+- **Why:** Zero noise on correct patterns, and one finding per barrier.
+
+## 2026-12-04: Persona prompt versions are per constraint
+
+- **Decision:** `PERSONA_PROMPT_VERSIONS` maps each constraint to its prompt version. The screen-reader prompt is v2 (it explains `announced`); keyboard-only and voice-control stay at v1, and `PERSONA_PROMPT_VERSION` keeps meaning their version. The synthetic screen-reader recordings move to `promptVersion: 2`.
+- **Why:** Prompts are versioned files and recordings key on the version they were made with. Bumping one shared number would invalidate every persona recording for a change to one prompt.
+- **Alternatives:** One shared version (re-records unrelated personas); editing v1 in place (breaks the rule that a prompt change gets a new version).
