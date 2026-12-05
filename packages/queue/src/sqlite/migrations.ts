@@ -29,6 +29,36 @@ export const MIGRATIONS: readonly string[] = [
      finished_at  TEXT
    );
    CREATE INDEX IF NOT EXISTS jobs_queue_status_seq ON jobs (queue, status, seq);`,
+  // v2: scheduled scans (ScheduleStore). Times in *_at INTEGER columns are epoch milliseconds.
+  `CREATE TABLE IF NOT EXISTS schedules (
+     seq          INTEGER PRIMARY KEY AUTOINCREMENT,
+     id           TEXT    NOT NULL UNIQUE,
+     name         TEXT,
+     targets      TEXT    NOT NULL,
+     cron         TEXT    NOT NULL,
+     config       TEXT,
+     enabled      INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+     webhook_url  TEXT,
+     next_run_at  INTEGER,
+     last_run_at  INTEGER,
+     created_at   TEXT    NOT NULL,
+     updated_at   TEXT    NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS schedules_due ON schedules (enabled, next_run_at);
+   CREATE TABLE IF NOT EXISTS schedule_runs (
+     seq           INTEGER PRIMARY KEY AUTOINCREMENT,
+     schedule_id   TEXT    NOT NULL REFERENCES schedules (id) ON DELETE CASCADE,
+     job_id        TEXT    NOT NULL UNIQUE,
+     scheduled_for TEXT    NOT NULL,
+     trigger       TEXT    NOT NULL DEFAULT 'schedule' CHECK (trigger IN ('schedule', 'manual')),
+     status        TEXT    NOT NULL DEFAULT 'queued'
+                   CHECK (status IN ('queued', 'succeeded', 'failed')),
+     diff          TEXT,
+     webhook       TEXT,
+     created_at    TEXT    NOT NULL,
+     finished_at   TEXT
+   );
+   CREATE INDEX IF NOT EXISTS schedule_runs_schedule_seq ON schedule_runs (schedule_id, seq);`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

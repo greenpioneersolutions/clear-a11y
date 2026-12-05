@@ -85,6 +85,31 @@ Rules every implementation follows (checked by the shared contract suite):
 
 `ScanJobPayloadSchema` (Zod) is the payload the Clear A11Y server queues: `targets` (absolute http(s) URLs, 1 to 100), optional `config` (the `clear-a11y.config.json` shape, validated by `ConfigSchema` from `@clear-a11y/core`, unknown top-level keys refused) and an optional `label`. `ScanJobResult` is the summary a scan job stores (`resultRef`, `summary`, `pages`, `errors`).
 
+## Schedules
+
+Recurring jobs on cron, stored in SQLite next to the queue (separate tables, same file works):
+
+```ts
+import { createScheduleStore, startScheduler } from '@clear-a11y/queue';
+
+const schedules = await createScheduleStore({ path: './clear-a11y.db' });
+schedules.create({ targets: ['https://staging.example.com/'], cron: '0 2 * * *' });
+
+const scheduler = startScheduler({
+  store: schedules,
+  queue, // any JobQueue
+  toPayload: (s) => ({ targets: s.targets, label: `schedule: ${s.name ?? s.id}` }),
+});
+// later
+await scheduler.stop();
+schedules.close();
+```
+
+- `parseCron`/`nextRun` handle five-field expressions and `@daily`-style macros, in UTC (Vixie semantics when both day fields are set). `shortestInterval` lets a caller enforce a minimum gap.
+- `claimDue` takes every due schedule and moves its next run forward in one `UPDATE ... RETURNING`, so several schedulers sharing the file never start the same run. A schedule that missed several run times runs once.
+- `tickSchedules` skips a schedule while its previous run's job is still queued or running.
+- Run history (`addRun`, `listRuns`, `lastSucceeded`, `finishRun`, `setWebhookResult`) keeps what the caller needs to compare each run with the previous one.
+
 ## Testing your own implementation
 
 ```ts
