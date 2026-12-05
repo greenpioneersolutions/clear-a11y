@@ -8,7 +8,9 @@ import {
   fixturesExpectedDir,
   fixturesPersonasFile,
   fixturesSiteDir,
+  recordingsDir,
 } from '@clear-a11y/test-utils';
+import { join } from 'node:path';
 import { runFixtureBenchmark, scan } from '../src/index.js';
 
 const harness = fixtureHarness();
@@ -218,6 +220,51 @@ const finding = (ruleId: string, state: string, url: string, selector = 'body') 
     target: { selector },
     message: 'test',
   });
+
+describe('AI judges in a scan (mock provider, synthetic recordings)', () => {
+  const ai = {
+    provider: 'mock' as const,
+    recordingsDir: join(recordingsDir(), 'ai'),
+    reportUncertain: false,
+    judges: ['alt-text-set' as const],
+  };
+
+  it('reports image-set findings per image and lists "checked: sufficient" records', async () => {
+    const base = await harness.baseUrl();
+    const result = await scan({
+      targets: [
+        new URL('ai/image-set-redundant.html', base).href,
+        new URL('ai/image-set-ok.html', base).href,
+      ],
+      only: ['ai'],
+      config: { ai, output: { screenshots: false } },
+    });
+    for (const selector of ['#photo-front', '#photo-back', '#photo-lining', '#colours'])
+      expectFinding(result.findings, { ruleId: 'ai/alt-text-set', selector, tier: 'likely' });
+    expect(result.findings.every((f) => f.tier !== 'violation')).toBe(true);
+    // The correct-pattern page: no findings, eleven images checked and judged sufficient.
+    expect(result.findings.filter((f) => f.page.url.endsWith('image-set-ok.html'))).toEqual([]);
+    expect(result.checked).toHaveLength(11);
+    expect(result.checked?.[0]).toMatchObject({
+      ruleId: 'ai/alt-text-set',
+      // Stamped by the runner with the engine it called (ADR 0003), not the judge.
+      engine: 'ai-judges',
+      selector: '#ok-front',
+      evidence: { data: { checked: 'sufficient' } },
+    });
+  });
+
+  it('records nothing as checked without a provider', async () => {
+    const url = new URL('ai/image-set-ok.html', await harness.baseUrl()).href;
+    const result = await scan({
+      targets: [url],
+      only: ['ai'],
+      config: { output: { screenshots: false } },
+    });
+    expect(result.findings).toEqual([]);
+    expect(result).not.toHaveProperty('checked');
+  });
+});
 
 describe('state pipeline (integration)', () => {
   it('finds a barrier that only exists inside an opened menu, in that state only', async () => {

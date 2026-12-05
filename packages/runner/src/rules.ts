@@ -1,4 +1,4 @@
-import { personaRule } from '@clear-a11y/ai';
+import { personaRule, rules as aiRules } from '@clear-a11y/ai';
 import type { RuleMeta } from '@clear-a11y/core';
 import { rules as atRules } from '@clear-a11y/engine-at';
 import { rules as keyboardRules } from '@clear-a11y/engine-keyboard';
@@ -21,6 +21,7 @@ export function allRules(): RuleMeta[] {
     ...atRules,
     ...widgetsRules,
     ...voiceRules,
+    ...aiRules,
     personaRule,
   ].sort((a, b) => a.id.localeCompare(b.id));
 }

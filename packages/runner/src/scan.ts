@@ -16,6 +16,7 @@ import {
   type Page,
 } from '@clear-a11y/browser';
 import {
+  checkedRecords,
   PassRecordSchema,
   resolveConfig,
   resolveWithPasses,
@@ -331,6 +332,8 @@ export interface CollectedScan {
   pages: ScannedPage[];
   errors: ScanError[];
   resolved: ResolvedFinding[];
+  /** AI "checked: sufficient" records (ADR 0009). */
+  checked?: PassRecord[];
 }
 
 /**
@@ -342,7 +345,7 @@ export async function collectScan(
   urls: readonly string[],
   options: Pick<ScanUrlsOptions, 'onProgress' | 'signal' | 'log'> = {},
 ): Promise<CollectedScan> {
-  const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [] };
+  const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [], checked: [] };
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -359,6 +362,7 @@ export async function collectScan(
     all.pages.push(...r.pages);
     all.errors.push(...r.errors);
     all.resolved.push(...(r.resolved ?? []));
+    all.checked?.push(...checkedRecords(r.passes ?? []));
   }
   progress({ done: urls.length, total: urls.length });
   return { ...all, findings: finalizeFindings(all.findings) };
@@ -380,6 +384,7 @@ export function toScanResult(
     errors: collected.errors,
     summary: summarize(collected.findings, collected.resolved),
     resolved: collected.resolved,
+    ...(collected.checked?.length ? { checked: collected.checked } : {}),
   };
 }
 
