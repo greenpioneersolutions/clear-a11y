@@ -40,7 +40,7 @@ export function findingsPage(scan: StoredScan, args: GetFindingsArgs): GetFindin
     offset: page.offset,
     limit: page.limit,
     nextOffset: page.nextOffset,
-    findings: page.items.map((f) => compactFinding(f, scan.dir, detail)),
+    findings: page.items.map((f) => compactFinding(f, scan.hidePaths ? null : scan.dir, detail)),
     untrusted: UNTRUSTED_NOTICE,
   };
 }

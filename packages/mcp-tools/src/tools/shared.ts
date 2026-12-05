@@ -30,7 +30,8 @@ export interface ScanOutput {
   errors: { engine: string; url: string; state: string; message: string }[];
   errorCount: number;
   notices: string[];
-  reportDir: string;
+  /** Absent for remote clients. */
+  reportDir?: string;
   untrusted: string;
   next: string;
 }
@@ -46,7 +47,11 @@ export async function storeScan(
   ctx: ServerContext,
   scan: Omit<StoredScan, 'createdAt'>,
 ): Promise<StoredScan> {
-  const stored: StoredScan = { ...scan, createdAt: new Date().toISOString() };
+  const stored: StoredScan = {
+    ...scan,
+    createdAt: new Date().toISOString(),
+    ...(ctx.remote ? { hidePaths: true } : {}),
+  };
   await writeReports(scan.result, scan.dir, ['json']);
   ctx.store.add(stored);
   return stored;
@@ -67,14 +72,16 @@ export function scanOutput(scan: StoredScan, top = TOP_FINDINGS): ScanOutput {
   if (summary.total > top) steps.push('Page through the rest with get_findings.');
   const next = !result.findings.length
     ? 'No findings. Automated checks cannot prove a page accessible; suggest a manual keyboard and screen reader check of key flows.'
-    : `${steps.join(' ')} Re-scan after fixing to verify. get_report writes markdown, SARIF, JSON or HTML.`;
+    : `${steps.join(' ')} Re-scan after fixing to verify. ${scan.hidePaths ? 'get_report returns markdown, SARIF or JSON.' : 'get_report writes markdown, SARIF, JSON or HTML.'}`;
   return {
     scanId: scan.id,
     kind: scan.kind,
     targets: result.targets,
     pagesScanned: result.pages.length,
     summary,
-    topFindings: sorted.slice(0, top).map((f) => compactFinding(f, scan.dir)),
+    topFindings: sorted
+      .slice(0, top)
+      .map((f) => compactFinding(f, scan.hidePaths ? null : scan.dir)),
     moreFindings: Math.max(0, sorted.length - top),
     errors: result.errors.slice(0, 10).map((e) => ({
       engine: e.engine,
@@ -84,7 +91,7 @@ export function scanOutput(scan: StoredScan, top = TOP_FINDINGS): ScanOutput {
     })),
     errorCount: result.errors.length,
     notices: scan.notices,
-    reportDir: scan.dir,
+    ...(scan.hidePaths ? {} : { reportDir: scan.dir }),
     untrusted: UNTRUSTED_NOTICE,
     next,
   };
@@ -104,7 +111,8 @@ export function scanText(out: ScanOutput): string {
       untrustedBlock(out.topFindings.map(findingLine).join('\n')),
     );
   }
-  lines.push('', `Reports: ${out.reportDir}`, `Next: ${out.next}`, '', UNTRUSTED_NOTICE);
+  if (out.reportDir) lines.push('', `Reports: ${out.reportDir}`);
+  lines.push('', `Next: ${out.next}`, '', UNTRUSTED_NOTICE);
   return lines.join('\n');
 }
 

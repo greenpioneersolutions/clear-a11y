@@ -12,6 +12,8 @@ export interface StoredScan {
   repoRoot?: string;
   /** Coverage notes worth repeating to the user (e.g. "source lint only"). */
   notices: string[];
+  /** Scans made for remote clients: tool output never shows server file paths. */
+  hidePaths?: boolean;
 }
 
 /** `s-<time>-<random>`: sortable, short, and safe to use as a directory name. */

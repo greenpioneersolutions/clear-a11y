@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import {
   consoleLogger,
@@ -7,10 +8,25 @@ import {
 } from '@clear-a11y/browser';
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type { ServerNotification, ServerRequest } from '@modelcontextprotocol/sdk/types.js';
-import { parseAllowedOrigins } from './safety.js';
+import { InputError, parseAllowedOrigins } from './safety.js';
 import { ScanStore } from './store.js';
 
 export type ToolExtra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+
+/**
+ * Settings for serving remote clients (the self-hosted server's /mcp endpoint). With these, only
+ * the remote tools are offered (scan_url, keyboard_walk, get_findings, get_report), tool output
+ * never shows server file paths, and every URL goes through `checkTarget` before the browser
+ * opens it.
+ */
+export interface RemoteOptions {
+  /** Throws (an `InputError` for a readable message) when a URL may not be scanned. */
+  checkTarget(url: string): Promise<void>;
+  /** Most pages a crawl may reach. */
+  maxPages: number;
+  /** Scans and walks running at once across all clients; more are refused. Default 1. */
+  maxConcurrent?: number;
+}
 
 export interface ServerOptions {
   /** Base directory for scan artifacts and reports. Default `<cwd>/.clear-a11y/mcp`. */
@@ -25,6 +41,8 @@ export interface ServerOptions {
   log?: Logger;
   /** Browser launcher (tests). */
   launch?: () => Promise<BrowserSession>;
+  /** Serve remote clients (see RemoteOptions). Absent: the local (stdio) tool set. */
+  remote?: RemoteOptions;
 }
 
 export interface ServerContext {
@@ -33,6 +51,13 @@ export interface ServerContext {
   cwd: string;
   allowed: RegExp[];
   log: Logger;
+  /** Set when serving remote clients. */
+  remote?: Required<RemoteOptions>;
+  /**
+   * Runs browser work within the concurrency limit (remote: `maxConcurrent`, refusing more;
+   * local: no limit).
+   */
+  limit<T>(work: () => Promise<T>): Promise<T>;
   /** Shared browser, launched on first use and reused across tool calls. */
   session(): Promise<BrowserSession>;
   close(): Promise<void>;
@@ -55,6 +80,21 @@ export function optionsFromEnv(env: NodeJS.ProcessEnv = process.env): ServerOpti
 }
 
 export function createContext(options: ServerOptions = {}): ServerContext {
+  const context = buildContext(options);
+  if (context.remote) {
+    // Remote scans live on the server's disk only while the store remembers them.
+    const add = context.store.add.bind(context.store);
+    context.store.add = (scan) => {
+      const evicted = add(scan);
+      for (const old of evicted)
+        void rm(old.dir, { recursive: true, force: true }).catch(() => undefined);
+      return evicted;
+    };
+  }
+  return context;
+}
+
+function buildContext(options: ServerOptions): ServerContext {
   const cwd = options.cwd ?? process.cwd();
   const outDir = options.outDir
     ? isAbsolute(options.outDir)
@@ -63,12 +103,27 @@ export function createContext(options: ServerOptions = {}): ServerContext {
     : join(cwd, '.clear-a11y', 'mcp');
   const launch = options.launch ?? (() => launchBrowser());
   let browser: Promise<BrowserSession> | undefined;
+  const remote = options.remote ? { maxConcurrent: 1, ...options.remote } : undefined;
+  let running = 0;
   return {
     store: new ScanStore(options.maxScans ?? 20),
     outDir,
     cwd,
     allowed: parseAllowedOrigins(options.allowedOrigins),
     log: options.log ?? consoleLogger('warn'),
+    ...(remote ? { remote } : {}),
+    async limit(work) {
+      if (remote && running >= remote.maxConcurrent)
+        throw new InputError(
+          `The server is already running ${running} scan(s), its limit. Try again when one finishes.`,
+        );
+      running++;
+      try {
+        return await work();
+      } finally {
+        running--;
+      }
+    },
     session() {
       if (!browser) {
         const launching: Promise<BrowserSession> = launch().then(
