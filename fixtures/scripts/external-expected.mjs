@@ -120,11 +120,11 @@ const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const decode = (s) =>
   s
     .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&'); // last, so "&amp;lt;" stays "&lt;"
 const text = (html) =>
   decode(html.replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
