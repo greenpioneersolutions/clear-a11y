@@ -125,6 +125,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0007: watch mode re-scans the localhost routes a source change affects.',
   },
   {
+    source: 'docs/adr/0010-scheduled-scans.md',
+    slug: 'architecture/adr/0010-scheduled-scans',
+    description:
+      'ADR 0010: scheduled scans on the server, with sitemap discovery, run diffs and webhooks.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',
