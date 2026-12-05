@@ -1,6 +1,6 @@
 import type { Engine, Logger, PageContext } from '@clear-a11y/browser';
 import { PassRecordSchema, type ClearA11yConfig, type Finding } from '@clear-a11y/core';
-import type { ScanError, PassRecord } from '@clear-a11y/core';
+import type { ScanError, ScannedPage, PassRecord } from '@clear-a11y/core';
 import { withTimeout } from './timeout.js';
 
 /** Where `runEngine` collects an engine's output. */
@@ -50,4 +50,16 @@ export async function runEngine(
   } finally {
     open = false;
   }
+}
+
+/**
+ * Documents other than web pages (PDFs) that engines checked since the last call, deduplicated by
+ * URL, so reports list them among the scanned pages.
+ */
+export function takeDocuments(engines: readonly Engine[]): ScannedPage[] {
+  const docs = new Map<string, ScannedPage>();
+  for (const engine of engines)
+    for (const doc of engine.takeDocuments?.() ?? [])
+      if (!docs.has(doc.url)) docs.set(doc.url, doc);
+  return [...docs.values()];
 }

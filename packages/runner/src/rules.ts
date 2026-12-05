@@ -7,6 +7,7 @@ import { rules as statesRules } from '@clear-a11y/engine-states';
 import { rules as visualRules } from '@clear-a11y/engine-visual';
 import { rules as widgetsRules } from '@clear-a11y/engine-widgets';
 import { rules as voiceRules } from '@clear-a11y/engine-voice';
+import { rules as pdfRules } from '@clear-a11y/engine-pdf';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -21,6 +22,7 @@ export function allRules(): RuleMeta[] {
     ...atRules,
     ...widgetsRules,
     ...voiceRules,
+    ...pdfRules,
     ...aiRules,
     personaRule,
   ].sort((a, b) => a.id.localeCompare(b.id));

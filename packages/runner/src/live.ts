@@ -20,7 +20,7 @@ import {
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines } from './engines.js';
-import { runEngine } from './run-engine.js';
+import { runEngine, takeDocuments } from './run-engine.js';
 import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
 
 export interface LivePageScanOptions {
@@ -163,6 +163,7 @@ export async function scanLivePage(
       { config, log },
     );
   }
+  out.pages.push(...takeDocuments(inPlace));
 
   if (options.interactive && interactive.length) {
     const scanner = await createScanner({

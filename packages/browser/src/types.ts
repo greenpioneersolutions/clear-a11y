@@ -1,4 +1,11 @@
-import type { ClearA11yConfig, Evidence, Finding, Rect, Viewport } from '@clear-a11y/core';
+import type {
+  ClearA11yConfig,
+  Evidence,
+  Finding,
+  Rect,
+  ScannedPage,
+  Viewport,
+} from '@clear-a11y/core';
 import type { Page } from 'playwright';
 
 export interface Logger {
@@ -98,6 +105,11 @@ export interface Engine {
    */
   readsObservations?: boolean;
   run(ctx: PageContext): Promise<Finding[]>;
+  /**
+   * Documents other than the page that the engine checked since the last call (the PDF engine's
+   * PDFs), so reports list them as scanned. The runner calls it after each page. Optional.
+   */
+  takeDocuments?(): ScannedPage[];
 }
 
 /** Helpers installed in the page as `window.__clearA11y` by `ensureHelpers(page)`. */
