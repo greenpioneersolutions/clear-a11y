@@ -15,14 +15,23 @@ import type {
   TraceStep,
 } from '../types.js';
 
-/** Versions of the persona prompts (prompts/persona-*.v<N>.md). */
+/** Version of the keyboard-only and voice-control persona prompts (prompts/persona-*.v<N>.md). */
 export const PERSONA_PROMPT_VERSION = 1;
+/** Prompt version per constraint. The screen-reader prompt is v2: it also hears announcements. */
+export const PERSONA_PROMPT_VERSIONS: Readonly<Record<Constraint, number>> = {
+  'keyboard-only': PERSONA_PROMPT_VERSION,
+  'screen-reader': 2,
+  'voice-control': PERSONA_PROMPT_VERSION,
+};
 export const PERSONA_SYSTEM_PROMPT_VERSION = 1;
 
 /** Steps of history sent with each request. */
 const RECENT_STEPS = 8;
 /** Lines of screen text / accessibility tree sent with each request. */
 const MAX_LINES = 120;
+/** Announcements sent with each request, and characters of each. */
+const MAX_ANNOUNCEMENTS = 10;
+const MAX_ANNOUNCEMENT_CHARS = 200;
 
 /** Thrown when the model's answer is not a valid action: the executor counts a failed step. */
 export class PlannerOutputError extends Error {}
@@ -38,7 +47,8 @@ function srLine(n: SrNode): string {
 
 /**
  * The page data for one planning request: only what the persona perceives. Keyboard: the
- * focused element and the visible text. Screen reader: the accessibility tree outline. Plus the
+ * focused element and the visible text. Screen reader: the accessibility tree outline and what
+ * live regions announced after the last action. Plus the
  * goal, the page path, the test data the persona may type, and the last few steps.
  */
 export function plannerInput(
@@ -78,10 +88,16 @@ export function plannerInput(
       numbers: obs.numbers?.map((c) => `${c.n}: ${c.role} "${c.label}"`) ?? null,
     };
   }
+  const announced = (obs.announcements ?? [])
+    .slice(0, MAX_ANNOUNCEMENTS)
+    .map((a) => a.slice(0, MAX_ANNOUNCEMENT_CHARS));
   return {
     ...common,
     focusedRef: obs.focusedRef ?? null,
     tree: obs.nodes.slice(0, MAX_LINES).map(srLine),
+    // Only when something was announced, so inputs (and recordings) without announcements keep
+    // their shape.
+    ...(announced.length ? { announced } : {}),
   };
 }
 
@@ -109,7 +125,8 @@ export function createAiPlanner(options: AiPlannerOptions): AiPlanner {
   const constraint = task.constraint;
   const nonce = options.nonce ?? (() => randomBytes(9).toString('hex'));
   const system = loadPrompt('persona-system', PERSONA_SYSTEM_PROMPT_VERSION).body;
-  const template = loadPrompt(promptIdOf(constraint), PERSONA_PROMPT_VERSION).body;
+  const promptVersion = PERSONA_PROMPT_VERSIONS[constraint];
+  const template = loadPrompt(promptIdOf(constraint), promptVersion).body;
   let model: string | undefined;
   let injection: string | undefined;
 
@@ -124,7 +141,7 @@ export function createAiPlanner(options: AiPlannerOptions): AiPlanner {
           ? [obs.focused?.name ?? '', ...obs.screen]
           : obs.constraint === 'voice-control'
             ? [...obs.screen, ...(obs.numbers ?? []).map((c) => c.label)]
-            : obs.nodes.map((n) => n.name),
+            : [...obs.nodes.map((n) => n.name), ...(obs.announcements ?? [])],
       );
       const id = promptIdOf(constraint);
       const req: CompletionRequest = {
@@ -134,7 +151,7 @@ export function createAiPlanner(options: AiPlannerOptions): AiPlanner {
         jsonSchema: actionJsonSchema(constraint),
         meta: {
           judge: id,
-          promptVersion: PERSONA_PROMPT_VERSION,
+          promptVersion,
           key: recordingKey(id, input),
           input,
         },

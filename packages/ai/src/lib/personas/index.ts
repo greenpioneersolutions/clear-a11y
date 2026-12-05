@@ -40,6 +40,7 @@ export {
   promptIdOf,
   PlannerOutputError,
   PERSONA_PROMPT_VERSION,
+  PERSONA_PROMPT_VERSIONS,
   PERSONA_SYSTEM_PROMPT_VERSION,
   type AiPlanner,
   type AiPlannerOptions,

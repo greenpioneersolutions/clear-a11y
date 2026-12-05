@@ -3,7 +3,7 @@
   "source": "synthetic",
   "request": {
     "judge": "persona-screen-reader",
-    "promptVersion": 1,
+    "promptVersion": 2,
     "match": {
       "step": 1,
       "page": "/persona/signup-screen-reader-blocked.html"

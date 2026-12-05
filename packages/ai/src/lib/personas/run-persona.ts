@@ -1,6 +1,7 @@
 import {
   ensureHelpers,
   getCdpSession,
+  installAtRecorder,
   silentLogger,
   type CDPSession,
   type Logger,
@@ -72,6 +73,8 @@ class PersonaPage {
   /** Voice: the numbered choices on screen, and what the software did with the last command. */
   private overlay: VoiceTarget[] | undefined;
   private voiceOutcome: VoiceOutcome | undefined;
+  /** Screen reader: what live regions announced after the last action. */
+  private announced: string[] = [];
 
   constructor(
     readonly page: Page,
@@ -81,6 +84,30 @@ class PersonaPage {
   async prepare(): Promise<void> {
     await ensureHelpers(this.page);
     await this.page.evaluate(installMutationCounter);
+    // The screen reader hears live regions: engine-at's announcement recorder (idempotent).
+    if (this.constraint === 'screen-reader') await this.page.evaluate(installAtRecorder);
+  }
+
+  /** Screen reader: starts listening for live-region announcements caused by the next action. */
+  async listen(): Promise<void> {
+    if (this.constraint !== 'screen-reader') return;
+    this.announced = [];
+    await this.safely(() => this.page.evaluate(() => window.__clearA11yAt?.mark(null))).catch(
+      () => undefined,
+    );
+  }
+
+  /**
+   * Screen reader: what live regions announced since `listen`, in order (repeats of the same
+   * message in a row count once). Empty after a navigation: the new page has its own recorder.
+   */
+  async hear(): Promise<string[]> {
+    if (this.constraint !== 'screen-reader') return [];
+    const texts = await this.page
+      .evaluate(() => window.__clearA11yAt?.report().announcements.map((a) => a.text) ?? [])
+      .catch(() => [] as string[]);
+    this.announced = texts.filter((t, i) => t && t !== texts[i - 1]);
+    return this.announced;
   }
 
   /** Runs `fn` against the page, retrying once a navigation has settled. */
@@ -166,6 +193,7 @@ class PersonaPage {
         url: this.page.url(),
         nodes,
         ...(focusedRef ? { focusedRef } : {}),
+        ...(this.announced.length ? { announcements: [...this.announced] } : {}),
         changed,
       };
     });
@@ -345,6 +373,10 @@ const toStop = (f: FocusedInfo, index: number): FocusStop => ({
   },
 });
 
+/** `announced "Draft saved", "1 item in basket"` for the trace. */
+export const announcedText = (texts: readonly string[]): string =>
+  `announced ${texts.map((t) => JSON.stringify(t.length > 120 ? `${t.slice(0, 119)}…` : t)).join(', ')}`;
+
 const brief = (f: FocusedInfo | null) =>
   f ? { selector: f.selector, role: f.role, name: f.name } : null;
 
@@ -466,6 +498,7 @@ export async function runPersona(page: Page, options: RunPersonaOptions): Promis
 
       const before = await p.snapshot();
       const focusBefore = task.constraint === 'keyboard-only' ? await p.focused() : null;
+      await p.listen();
       let acted: TraceStep['focused'];
       if (action.type === 'press') {
         await page.keyboard.press(action.key);
@@ -498,6 +531,7 @@ export async function runPersona(page: Page, options: RunPersonaOptions): Promis
         if (selector) acted = { ...acted, selector };
       }
       await p.settle(settleMs);
+      const announced = await p.hear();
       const after = await p.snapshot();
       changed = changedBetween(before, after);
 
@@ -506,6 +540,7 @@ export async function runPersona(page: Page, options: RunPersonaOptions): Promis
         const heard = p.heard();
         if (heard) result = `${heard}; ${result}`;
       }
+      if (announced.length) result = `${announcedText(announced)}; ${result}`;
       let focused: TraceStep['focused'] = acted;
       if (task.constraint === 'keyboard-only') {
         const f = await p.focused();

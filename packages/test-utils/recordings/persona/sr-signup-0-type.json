@@ -3,7 +3,7 @@
   "source": "synthetic",
   "request": {
     "judge": "persona-screen-reader",
-    "promptVersion": 1,
+    "promptVersion": 2,
     "match": {
       "step": 0
     }
