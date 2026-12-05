@@ -26,6 +26,25 @@
       "publish:public"
     ],
     "targets": {
+      "copy-skill": {
+        "command": "node -e \"require('node:fs').copyFileSync('../../packages/mcp-tools/SKILL.md', 'SKILL.md')\"",
+        "options": {
+          "cwd": "apps/mcp"
+        },
+        "inputs": [
+          "{workspaceRoot}/packages/mcp-tools/SKILL.md"
+        ],
+        "outputs": [
+          "{projectRoot}/SKILL.md"
+        ],
+        "cache": true
+      },
+      "build": {
+        "dependsOn": [
+          "^build",
+          "copy-skill"
+        ]
+      },
       "test-integration": {
         "dependsOn": [
           "build",
@@ -35,17 +54,13 @@
     }
   },
   "dependencies": {
-    "@clear-a11y/browser": "workspace:*",
-    "@clear-a11y/core": "workspace:*",
-    "@clear-a11y/knowledge": "workspace:*",
-    "@clear-a11y/reporter": "workspace:*",
-    "@clear-a11y/runner": "workspace:*",
+    "@clear-a11y/mcp-tools": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",
-    "tslib": "catalog:",
-    "zod": "catalog:"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@clear-a11y/test-utils": "workspace:*"
+    "@clear-a11y/test-utils": "workspace:*",
+    "@clear-a11y/core": "workspace:*"
   },
   "description": "Clear A11Y MCP server: lets your own coding agent scan sites and repos for accessibility barriers, walk the keyboard focus path, fetch findings and reports, and get fix guidance, rule explanations and WCAG lookups tied to its findings.",
   "keywords": [

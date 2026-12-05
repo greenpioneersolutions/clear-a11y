@@ -30,7 +30,7 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Use Clear A11Y from Claude Code, Cursor and other MCP clients, with your own agent as the judge.',
   },
   {
-    source: 'apps/mcp/SKILL.md',
+    source: 'packages/mcp-tools/SKILL.md',
     slug: 'guides/mcp-skill',
     title: 'The agent skill (SKILL.md)',
     description: 'The skill that teaches a coding agent the scan, judge, fix and verify loop.',

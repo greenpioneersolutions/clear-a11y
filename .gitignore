@@ -66,3 +66,6 @@ tmp/
 
 # Knowledge index (nx run knowledge:generate; tsc copies it into dist/)
 packages/knowledge/src/generated/
+
+# Copied from packages/mcp-tools at build (nx run mcp:copy-skill)
+apps/mcp/SKILL.md

@@ -80,6 +80,9 @@
     },
     {
       "path": "./packages/engines/voice"
+    },
+    {
+      "path": "./packages/mcp-tools"
     }
   ],
   "compilerOptions": {}
