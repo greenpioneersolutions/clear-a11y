@@ -6,6 +6,10 @@ Contributor notes for `packages/reporter`. User-facing format docs are in the pa
 
 `report.json` (`ScanResult` from `@clear-a11y/core`) is canonical. `toSarif` and `toHtml` are pure functions of it (plus optional rule metadata), so `clear-a11y report report.json --format html,sarif` can regenerate both at any time. They never add, merge or drop findings; tests check that SARIF has one result per finding.
 
+## Comparing runs
+
+`diffScans(baseline, current)` in `@clear-a11y/core` compares two `ScanResult`s by finding id and returns a `RunDiff` (schema `RunDiffSchema`): `new`, `fixed` and `recurring` findings, plus `unverified` ones (in the baseline, absent now, but the current run did not check the same page, state, viewport and engine again, so they are neither fixed nor recurring). `diffToText` in `@clear-a11y/reporter` renders it for a terminal, and `clear-a11y diff <baseline> <current>` puts both on the command line. Watch mode and scheduled scans build on the same function. See [ADR 0006](adr/0006-run-diff.md).
+
 ## HTML report: accessibility decisions
 
 The report is a UI we ship, so it must pass Clear A11Y (AGENTS.md principle 7). `apps/cli/test/report-dogfood.integration.test.ts` scans fixture pages, writes `report.html`, serves it, scans it with every engine and requires **zero** findings of any tier. It also checks that the page makes no network requests, works without JavaScript at 320 px, and that filters, saving and downloading answers work.

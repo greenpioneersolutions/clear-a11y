@@ -1,0 +1,157 @@
+import { diffScans, RunDiffSchema } from './diff.js';
+import { createFinding, type Finding, type FindingInput } from './finding.js';
+import { summarize, type ScanResult, type ScannedPage } from './report.js';
+
+const URL_A = 'http://localhost:3000/';
+const URL_B = 'http://localhost:3000/checkout';
+
+const finding = (selector: string, overrides: Partial<FindingInput> = {}): Finding =>
+  createFinding({
+    ruleId: 'keyboard/focus-not-visible',
+    wcag: ['2.4.7'],
+    tier: 'violation',
+    confidence: 0.95,
+    engine: 'engine-keyboard',
+    page: { url: URL_A },
+    target: { selector },
+    message: `No visible focus on ${selector}.`,
+    ...overrides,
+  });
+
+const page = (url: string, extra: Partial<ScannedPage> = {}): ScannedPage => ({
+  url,
+  viewport: 'desktop',
+  states: ['default'],
+  ...extra,
+});
+
+const result = (
+  findings: Finding[],
+  pages: ScannedPage[] = [page(URL_A), page(URL_B)],
+  errors: ScanResult['errors'] = [],
+  startedAt = '2026-12-01T10:00:00.000Z',
+): ScanResult => ({
+  schemaVersion: 1,
+  tool: { name: 'clear-a11y', version: '0.0.0-test' },
+  startedAt,
+  finishedAt: startedAt.replace('10:00:00', '10:01:00'),
+  targets: [URL_A],
+  pages,
+  findings,
+  errors,
+  summary: summarize(findings),
+});
+
+describe('diffScans', () => {
+  const kept = finding('#kept');
+  const gone = finding('#gone', { tier: 'likely' });
+  const added = finding('#added');
+
+  it('labels findings new, fixed or recurring by stable id', () => {
+    const diff = diffScans(result([kept, gone]), result([kept, added]));
+    expect(diff.new.map((f) => f.target.selector)).toEqual(['#added']);
+    expect(diff.fixed.map((f) => f.target.selector)).toEqual(['#gone']);
+    expect(diff.recurring.map((f) => f.target.selector)).toEqual(['#kept']);
+    expect(diff.unverified).toEqual([]);
+    expect(diff.summary).toEqual({
+      new: 1,
+      fixed: 1,
+      recurring: 1,
+      unverified: 0,
+      newByTier: { violation: 1, likely: 0, 'needs-review': 0 },
+      fixedByTier: { violation: 0, likely: 1, 'needs-review': 0 },
+    });
+  });
+
+  it('reports the current version of a recurring finding', () => {
+    const before = finding('#kept', { message: 'old wording' });
+    const after = finding('#kept', { message: 'new wording' });
+    expect(before.id).toBe(after.id);
+    expect(diffScans(result([before]), result([after])).recurring[0]?.message).toBe('new wording');
+  });
+
+  it('treats everything as new when there is no baseline', () => {
+    const diff = diffScans(undefined, result([kept, added]));
+    expect(diff.baseline).toBeUndefined();
+    expect(diff.new).toHaveLength(2);
+    expect(diff.fixed).toEqual([]);
+    expect(diff.summary.new).toBe(2);
+  });
+
+  it('does not call a finding fixed when its page was not scanned again', () => {
+    const elsewhere = finding('#cart', { page: { url: URL_B } });
+    const diff = diffScans(result([kept, elsewhere]), result([kept], [page(URL_A)]));
+    expect(diff.fixed).toEqual([]);
+    expect(diff.unverified.map((f) => f.target.selector)).toEqual(['#cart']);
+    expect(diff.summary.unverified).toBe(1);
+  });
+
+  it('does not call a finding fixed when its page failed to load', () => {
+    const diff = diffScans(
+      result([kept]),
+      result([], [page(URL_A, { error: 'net::ERR_CONNECTION_REFUSED', states: [] })]),
+    );
+    expect(diff.fixed).toEqual([]);
+    expect(diff.unverified).toHaveLength(1);
+  });
+
+  it('does not call a finding fixed when its state or viewport was not scanned', () => {
+    const inMenu = finding('#menu a', { page: { url: URL_A, state: 'menu:open' } });
+    const onMobile = finding('#nav', { page: { url: URL_A, viewport: 'mobile' } });
+    const diff = diffScans(result([inMenu, onMobile]), result([], [page(URL_A)]));
+    expect(diff.fixed).toEqual([]);
+    expect(diff.unverified).toHaveLength(2);
+  });
+
+  it('does not call a finding fixed when its engine failed on that page this time', () => {
+    const errors = [
+      {
+        url: URL_A,
+        state: 'default',
+        viewport: 'desktop',
+        engine: 'engine-keyboard',
+        message: 'engine-keyboard timed out',
+      },
+    ];
+    const other = finding('#img', { engine: 'engine-static', ruleId: 'static/image-alt' });
+    const diff = diffScans(result([kept, other]), result([], undefined, errors));
+    expect(diff.unverified.map((f) => f.target.selector)).toEqual(['#kept']);
+    expect(diff.fixed.map((f) => f.target.selector)).toEqual(['#img']);
+  });
+
+  it('sorts each list by tier, then page and selector', () => {
+    const diff = diffScans(
+      undefined,
+      result([
+        finding('#b', { tier: 'likely' }),
+        finding('#z'),
+        finding('#a'),
+        finding('#q', {
+          tier: 'needs-review',
+          question: 'Is the label meaningful?',
+        }),
+      ]),
+    );
+    expect(diff.new.map((f) => f.target.selector)).toEqual(['#a', '#z', '#b', '#q']);
+  });
+
+  it('records which runs were compared and validates against its schema', () => {
+    const diff = diffScans(
+      result([gone]),
+      result([kept], undefined, [], '2026-12-02T10:00:00.000Z'),
+    );
+    expect(diff.baseline).toEqual({
+      startedAt: '2026-12-01T10:00:00.000Z',
+      finishedAt: '2026-12-01T10:01:00.000Z',
+      targets: [URL_A],
+    });
+    expect(diff.current.startedAt).toBe('2026-12-02T10:00:00.000Z');
+    expect(RunDiffSchema.parse(diff)).toEqual(diff);
+  });
+
+  it('ignores duplicate ids inside one result', () => {
+    const diff = diffScans(result([kept, kept]), result([kept, kept, added, added]));
+    expect(diff.recurring).toHaveLength(1);
+    expect(diff.new).toHaveLength(1);
+  });
+});
