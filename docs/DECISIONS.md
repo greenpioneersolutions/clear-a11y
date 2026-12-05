@@ -1586,3 +1586,9 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** engine-widgets adds `widgets/slider-keyboard`, `widgets/radio-group-keyboard` and `widgets/tree-keyboard` (2.1.1, 4.1.2), detected by explicit ARIA role only. Unreachable or inoperable widgets, and ARIA state that doesn't follow what the keys do on screen, are `violation`. Working widgets that differ from the APG's recommended keys are `needs-review` with a question.
 - **Why:** These custom widgets are often mouse-only or announce a stale value. Measured key presses and state are deterministic. The APG is guidance, so a difference from it alone does not fail CI.
 - **Alternatives:** Every APG deviation as `violation` (a Tab-only radio group passes 2.1.1); testing native range and radio inputs (the browser provides their keys).
+
+## 2026-12-04: A real screen reader only raises confidence (ADR 0015)
+
+- **Decision:** With `at.guidepup` on, engine-at reads the page with VoiceOver or NVDA through Guidepup and `confirmFindings` raises the confidence of virtual-screen-reader findings whose words the real reader says in the same order, adding `evidence.data.confirmedBy`. It never creates, removes or re-tiers a finding. The opt-in `screen-reader.yml` workflow (manual trigger, macOS or Windows) sets up the reader with the `@guidepup/setup` CLI and runs a separate `test-screen-reader` target.
+- **Why:** A real reader is the strongest evidence for what a user hears, but its phrasing varies by version and settings, and it needs a desktop session no fork or `ci.yml` run has.
+- **Alternatives:** Real-reader findings (phrasing isn't proof); raising tiers (these rules need human judgment); running on every PR (slow, costly, unavailable on forks); the archived `guidepup/setup-action`.
