@@ -72,3 +72,21 @@ describe('RuleMetaSchema', () => {
     expect(RuleMetaSchema.safeParse({ ...base, id: 'no-slash' }).success).toBe(false);
   });
 });
+
+describe('fix section', () => {
+  it('is off by default, limited per run and names the token variable only', () => {
+    const c = resolveConfig();
+    expect(c.fix.enabled).toBe(false);
+    expect(c.fix.maxFixes).toBe(10);
+    expect(c.fix.tiers).toEqual(['violation', 'likely']);
+    expect(c.fix.github.tokenEnv).toBe('GITHUB_TOKEN');
+    expect(c.fix.github.labels).toEqual(['ai-suggested', 'accessibility']);
+  });
+
+  it('rejects more than 50 fixes per run, bad repo slugs and non-https API URLs', () => {
+    expect(() => resolveConfig({ fix: { maxFixes: 51 } })).toThrow();
+    expect(() => resolveConfig({ fix: { github: { repo: 'not a repo' } } })).toThrow();
+    expect(() => resolveConfig({ fix: { github: { apiUrl: 'http://api.github.com' } } })).toThrow();
+    expect(() => resolveConfig({ fix: { github: { tokenEnv: 'ghp_abc-123' } } })).toThrow();
+  });
+});
