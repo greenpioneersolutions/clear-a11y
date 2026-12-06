@@ -9,6 +9,7 @@ import request from 'supertest';
 import { createApp } from './app.js';
 import { loadServerConfig } from './config.js';
 import { RunStore } from './storage/run-store.js';
+import { capFindings, LIFECYCLE_MAX_FINDINGS } from './runs/runs.controller.js';
 
 const TOKEN = 'test-token-0123456789';
 const auth = { Authorization: `Bearer ${TOKEN}` };
@@ -298,6 +299,28 @@ describe('run analytics v2 API', () => {
     ]);
   });
 
+  it('stores offset timestamps as UTC so time filters are exact', async () => {
+    const offset = '2026-12-01T01:00:00+02:00'; // 2026-11-30T23:00:00.000Z
+    await http()
+      .post('/runs')
+      .set(auth)
+      .send(eventV2({ repo: { name: 'acme/offset' }, timestamp: offset }))
+      .expect(201);
+    await http()
+      .post('/runs')
+      .set(auth)
+      .send(eventV2({ repo: { name: 'acme/offset' }, timestamp: '2026-11-29T12:00:00Z' }))
+      .expect(201);
+    const get = async (qs: string) =>
+      (await http().get(`/runs/summary?repo=acme/offset${qs}`).set(auth).expect(200)).body;
+    const byRepo = (await get('')).runsByRepo;
+    expect(byRepo[0].lastRunAt).toBe('2026-11-30T23:00:00.000Z');
+    expect((await get('&until=2026-11-30')).runs).toBe(2);
+    expect((await get('&since=2026-12-01')).runs).toBe(0);
+    // A UTC event without milliseconds at exactly the `until` instant is included.
+    expect((await get('&until=2026-11-29T12:00:00Z')).runs).toBe(1);
+  });
+
   it('reports runs by source and summed outcomes', async () => {
     const { body } = await http().get('/runs/summary?repo=acme/life').set(auth).expect(200);
     expect(body.bySource).toEqual([
@@ -331,10 +354,24 @@ describe('run analytics v2 API', () => {
     expect(body.findings).toEqual([]);
     expect(body.summary.open.total).toBe(1);
     expect(body.summary.newInWindow).toBe(2);
-    expect(body.summary.fixedInWindow).toBeGreaterThanOrEqual(2);
+    expect(body.summary.fixedInWindow).toBe(2);
     expect(body.summary.reopenedInWindow).toBe(1);
-    expect(body.trend.length).toBeGreaterThanOrEqual(3);
+    expect(body.trend).toHaveLength(3);
     expect(body.trend[0].weekStart).toBe('2026-11-02T00:00:00.000Z');
+    // Week of 11-02: a and b new, b fixed. Week of 11-09: a fixed by the retest. Week of 11-16: b reopened.
+    const points = body.trend.map(
+      (t: { new: number; fixed: number; reopened: number; open: { total: number } }) => [
+        t.new,
+        t.fixed,
+        t.reopened,
+        t.open.total,
+      ],
+    );
+    expect(points).toEqual([
+      [2, 1, 0, 1],
+      [0, 1, 0, 0],
+      [0, 0, 1, 1],
+    ]);
   });
 
   it('lists findings on request, filtered by status', async () => {
@@ -359,6 +396,22 @@ describe('run analytics v2 API', () => {
       .set(auth)
       .expect(200);
     expect(ignored.body.summary.newInWindow).toBe(2);
+  });
+});
+
+describe('capFindings', () => {
+  it('keeps everything at or under the cap', () => {
+    expect(capFindings([1, 2, 3], 3)).toEqual({ findings: [1, 2, 3], truncated: false });
+  });
+  it('cuts to the cap and flags truncation', () => {
+    expect(capFindings([1, 2, 3, 4], 3)).toEqual({ findings: [1, 2, 3], truncated: true });
+  });
+  it('defaults to the exported lifecycle cap', () => {
+    expect(LIFECYCLE_MAX_FINDINGS).toBe(5000);
+    const big = Array.from({ length: LIFECYCLE_MAX_FINDINGS + 1 }, (_, i) => i);
+    const out = capFindings(big);
+    expect(out.findings).toHaveLength(LIFECYCLE_MAX_FINDINGS);
+    expect(out.truncated).toBe(true);
   });
 });
 

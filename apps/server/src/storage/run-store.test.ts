@@ -78,12 +78,20 @@ describe('RunStore v2', () => {
       old
         .prepare(`INSERT INTO run_findings VALUES ('r1','f1','static/image-alt','violation')`)
         .run();
+      old
+        .prepare(
+          `INSERT INTO runs VALUES ('r2','2026-12-01T00:00:00Z','2026-12-01T01:00:00+02:00','0.1.0','acme/old',NULL,'url',1,0,0,0,0,'{}',0)`,
+        )
+        .run();
       old.close();
 
       const store = await RunStore.open(path);
       const runs = store.lifecycleRuns({});
-      expect(runs).toHaveLength(1);
-      expect(runs[0]).toMatchObject({
+      expect(runs).toHaveLength(2);
+      // The offset v1 row is normalized to UTC with milliseconds (and sorts first).
+      expect(runs[0]?.timestamp).toBe('2026-11-30T23:00:00.000Z');
+      expect(runs[1]?.timestamp).toBe('2026-12-01T00:00:00.000Z');
+      expect(runs[1]).toMatchObject({
         runId: 'r1',
         repo: 'acme/old',
         source: 'cli',
@@ -91,7 +99,7 @@ describe('RunStore v2', () => {
         truncated: false,
         findings: [{ id: 'f1', ruleId: 'static/image-alt', tier: 'violation' }],
       });
-      expect(store.summary().runs).toBe(1);
+      expect(store.summary().runs).toBe(2);
       store.close();
 
       const check = new DatabaseSync(path);
@@ -104,6 +112,17 @@ describe('RunStore v2', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('stores timestamps as UTC with milliseconds', async () => {
+    const store = await RunStore.open(':memory:');
+    store.add(v2({ timestamp: '2026-12-01T01:00:00+02:00' }));
+    store.add(v2({ timestamp: '2026-12-01T00:00:00Z' }));
+    expect(store.lifecycleRuns({}).map((r) => r.timestamp)).toEqual([
+      '2026-11-30T23:00:00.000Z',
+      '2026-12-01T00:00:00.000Z',
+    ]);
+    store.close();
   });
 
   it('refuses a database newer than the supported schema', async () => {

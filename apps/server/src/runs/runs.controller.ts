@@ -16,7 +16,16 @@ import { issuesOf } from '../scans/scans.service.js';
 import type { RunStore } from '../storage/run-store.js';
 import { RUN_STORE } from '../tokens.js';
 
-const LIFECYCLE_MAX_FINDINGS = 5000;
+/** At most this many findings are listed by `GET /runs/lifecycle?findings=...`. */
+export const LIFECYCLE_MAX_FINDINGS = 5000;
+
+/** Caps a findings list; `truncated` is true when something was cut. */
+export function capFindings<T>(
+  all: readonly T[],
+  cap = LIFECYCLE_MAX_FINDINGS,
+): { findings: T[]; truncated: boolean } {
+  return { findings: all.slice(0, cap), truncated: all.length > cap };
+}
 
 interface StatusResponse {
   status(code: number): unknown;
@@ -55,6 +64,7 @@ export class RunsController {
   }
 
   /** Totals for the runs matching `repo`, `since`, `until` and `source` (all optional). */
+  // Offset `since`/`until` in a query string must URL-encode `+` as `%2B` (a bare `+` is a space).
   @Get('summary')
   summary(@Query() query: Record<string, unknown>) {
     return this.store.summary(parseRunsQuery(query));
@@ -65,6 +75,7 @@ export class RunsController {
    * stored runs. The `source` filter does not apply here: lifecycle is a cross-source view.
    * `findings=open|fixed|all` also lists the findings (at most 5000); default `none` omits them.
    */
+  // Offset `since`/`until` in a query string must URL-encode `+` as `%2B` (a bare `+` is a space).
   @Get('lifecycle')
   lifecycle(@Query() query: Record<string, unknown>) {
     const { findings: mode, ...q } = parseLifecycleQuery(query);
@@ -78,10 +89,10 @@ export class RunsController {
     });
     const all =
       mode === 'none' ? [] : report.findings.filter((f) => mode === 'all' || f.status === mode);
-    const truncated = all.length > LIFECYCLE_MAX_FINDINGS;
+    const { findings, truncated } = capFindings(all);
     return {
       ...report,
-      findings: all.slice(0, LIFECYCLE_MAX_FINDINGS),
+      findings,
       ...(truncated ? { findingsTruncated: true } : {}),
     };
   }

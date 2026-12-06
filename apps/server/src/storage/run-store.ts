@@ -118,6 +118,8 @@ export class RunStore {
         const current = db.prepare('PRAGMA user_version').get() as { user_version: number };
         if (current.user_version === 1) {
           db.exec(MIGRATE_V1_TO_V2);
+          // v1 stored timestamps raw; normalize offsets and missing milliseconds to UTC.
+          db.exec("UPDATE runs SET timestamp = strftime('%Y-%m-%dT%H:%M:%fZ', timestamp)");
           db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
         }
         db.exec('COMMIT');
@@ -150,7 +152,8 @@ export class RunStore {
         .run(
           event.runId,
           receivedAt.toISOString(),
-          event.timestamp,
+          // UTC with milliseconds, so string comparison and ORDER BY match time order.
+          new Date(event.timestamp).toISOString(),
           event.tool.version,
           event.repo?.name ?? null,
           event.repo?.commit ?? null,
