@@ -12,7 +12,12 @@
     "src/**/*.test.ts",
     "src/**/*.spec.ts",
     "test/**/*.ts",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/test/**/*.ts"
   ],
-  "references": [{ "path": "./tsconfig.lib.json" }]
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    }
+  ]
 }
