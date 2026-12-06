@@ -12,6 +12,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./page-helpers": {
+      "@clear-a11y/source": "./src/page-helpers.ts",
+      "types": "./dist/page-helpers.d.ts",
+      "import": "./dist/page-helpers.js",
+      "default": "./dist/page-helpers.js"
     }
   },
   "dependencies": {
