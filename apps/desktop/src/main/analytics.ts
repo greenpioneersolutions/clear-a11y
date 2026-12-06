@@ -26,7 +26,6 @@ export interface SendReviewEventDeps {
   env?: NodeJS.ProcessEnv;
   fetch?: ReportRunOptions['fetch'];
   warn?: (line: string) => void;
-  gitDir?: string;
 }
 
 /**
@@ -52,7 +51,10 @@ export async function sendReviewEvent(
     target: 'url',
     review: reviewOutcomeCounts(session),
     analytics: AnalyticsConfigSchema.parse(settings.analytics),
-    gitDir: deps.gitDir ?? process.cwd(),
+    // The app's working folder is arbitrary (and may sit inside some unrelated repo), so never
+    // read git info from it. The repo name comes only from `analytics.repo`.
+    gitDir: process.cwd(),
+    git: async () => undefined,
     ...(deps.env ? { env: deps.env } : {}),
     ...(deps.warn ? { warn: deps.warn } : {}),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),

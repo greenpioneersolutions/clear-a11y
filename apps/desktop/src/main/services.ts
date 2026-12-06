@@ -53,6 +53,8 @@ export interface DesktopServicesOptions {
   electronVersion?: string;
   heartbeatMs?: number;
   onError?(err: unknown): void;
+  /** Tests only: called after each end-of-review analytics attempt has settled (sent or not). */
+  onReviewReported?(): void;
 }
 
 export interface DesktopServices {
@@ -140,7 +142,8 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
             warn: (line) => o.onError?.(new Error(line.trim())),
           }),
         )
-        .catch((err) => o.onError?.(err));
+        .catch((err) => o.onError?.(err))
+        .finally(() => o.onReviewReported?.());
     },
     env,
     ...(o.liveReviewHeadless ? { headless: true } : {}),

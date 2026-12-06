@@ -48,6 +48,23 @@ describe('settings', () => {
     expect((await readdir(dir)).some((f) => f.startsWith('settings.json.corrupt-'))).toBe(true);
   });
 
+  it('loads an old settings file without analytics, without quarantining it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-settings-'));
+    const file = join(dir, 'settings.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        ai: { provider: 'none' },
+        scan: { crawl: true, maxPages: 7 },
+        browsers: {},
+      }),
+    );
+    const loaded = await new SettingsStore(file).get();
+    expect(loaded.analytics).toEqual({ endpoint: '' });
+    expect(loaded.scan).toEqual({ crawl: true, maxPages: 7 });
+    expect((await readdir(dir)).some((f) => f.startsWith('settings.json.corrupt-'))).toBe(false);
+  });
+
   it('never stores a key: unknown fields such as apiKey are rejected', () => {
     expect(() =>
       applyPatch(defaultSettings(), {

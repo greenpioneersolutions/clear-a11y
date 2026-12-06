@@ -353,9 +353,10 @@ function AnalyticsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce'>
     <form class="card" onSubmit={save} noValidate aria-labelledby="analytics-heading">
       <h2 id="analytics-heading">Run analytics</h2>
       <p>
-        Nothing is sent unless you set an endpoint. When you finish a guided review, the app sends
-        one summary to your own server: how many findings you confirmed, rejected and skipped, and
-        how many you logged yourself. It never sends page text, URLs or findings.
+        Nothing is sent unless you set an endpoint. When a guided review ends, the app sends one
+        summary to your own server: how many findings you confirmed, rejected and skipped, and how
+        many you logged yourself, plus the repo name you set here. It never sends page text, URLs or
+        findings.
       </p>
       <div class="field">
         <label for="analytics-endpoint">Endpoint URL (optional)</label>

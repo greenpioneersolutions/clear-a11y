@@ -135,19 +135,24 @@ describe('live review from the desktop app', () => {
       sent.push({ url, body: JSON.parse(String(init.body)) });
       return new Response(null, { status: 201 });
     };
-    h = await createHarness({ liveReview: fakeWindow(3).run, exists: () => true, fetch });
+    let reported = 0;
+    h = await createHarness({
+      liveReview: fakeWindow(3).run,
+      exists: () => true,
+      fetch,
+      onReviewReported: () => (reported += 1),
+    });
     const scanId = await finishedScan(h);
 
     await call(h, 'review:live', { scanId });
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(reported).toBe(1));
     expect(sent).toEqual([]);
 
     await call(h, 'settings:set', {
       analytics: { endpoint: 'https://a11y.example.com/runs', repo: 'acme/web' },
     });
     await call(h, 'review:live', { scanId });
-    await until(async () => sent.length > 0);
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(reported).toBe(2));
     expect(sent).toHaveLength(1);
     expect(sent[0]?.url).toBe('https://a11y.example.com/runs');
     expect(sent[0]?.body).toMatchObject({

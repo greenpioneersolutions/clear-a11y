@@ -113,4 +113,28 @@ describe('sendReviewEvent', () => {
     expect(failed.status).toBe('failed');
     expect(warnings).toHaveLength(1);
   });
+
+  it('never reads git info from the working folder: repo comes only from analytics.repo', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetch = async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return { ok: true, status: 201 };
+    };
+    // The test process runs inside a git checkout, so real detection would find a commit.
+    await sendReviewEvent(
+      session,
+      { analytics: { endpoint: 'https://a11y.example.com/runs' } },
+      { env: {}, fetch },
+    );
+    await sendReviewEvent(
+      session,
+      { analytics: { endpoint: 'https://a11y.example.com/runs', repo: 'acme/web' } },
+      { env: {}, fetch },
+    );
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).not.toHaveProperty('repo');
+    expect(bodies[0]).not.toHaveProperty('commit');
+    expect(bodies[1]).toMatchObject({ repo: 'acme/web' });
+    expect(bodies[1]).not.toHaveProperty('commit');
+  });
 });
