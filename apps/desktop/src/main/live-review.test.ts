@@ -129,6 +129,34 @@ describe('live review from the desktop app', () => {
     expect(progress.at(-1)).toMatchObject({ phase: 'finished' });
   });
 
+  it('reports verdict counts once per run end, and only when an endpoint is set', async () => {
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+    const fetch = async (url: string, init: RequestInit) => {
+      sent.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(null, { status: 201 });
+    };
+    h = await createHarness({ liveReview: fakeWindow(3).run, exists: () => true, fetch });
+    const scanId = await finishedScan(h);
+
+    await call(h, 'review:live', { scanId });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sent).toEqual([]);
+
+    await call(h, 'settings:set', {
+      analytics: { endpoint: 'https://a11y.example.com/runs', repo: 'acme/web' },
+    });
+    await call(h, 'review:live', { scanId });
+    await until(async () => sent.length > 0);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toBe('https://a11y.example.com/runs');
+    expect(sent[0]?.body).toMatchObject({
+      source: 'desktop',
+      review: { confirmed: 2, rejected: 1, skipped: 0, manual: 0 },
+      findings: [],
+    });
+  });
+
   it('resumes the same session for the same scan', async () => {
     const win = fakeWindow(1);
     h = await createHarness({ liveReview: win.run, exists: () => true });

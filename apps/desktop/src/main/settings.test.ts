@@ -7,6 +7,7 @@ describe('settings', () => {
   it('defaults to provider none and no crawling', () => {
     expect(defaultSettings()).toEqual({
       ai: { provider: 'none' },
+      analytics: { endpoint: '' },
       scan: { crawl: false, maxPages: 10 },
       browsers: {},
     });
@@ -51,6 +52,34 @@ describe('settings', () => {
     expect(() =>
       applyPatch(defaultSettings(), {
         ai: { provider: 'anthropic', apiKey: 'sk-ant-x' } as unknown as { provider: 'anthropic' },
+      }),
+    ).toThrow();
+  });
+
+  it('accepts and persists analytics settings: endpoint, repo and a token variable NAME', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-settings-'));
+    const file = join(dir, 'settings.json');
+    const store = new SettingsStore(file);
+    const analytics = {
+      endpoint: 'https://a11y.example.com/runs',
+      repo: 'acme/web',
+      tokenEnv: 'A11Y_TOKEN',
+    };
+    await store.set({ analytics });
+    expect(JSON.parse(await readFile(file, 'utf8')).analytics).toEqual(analytics);
+    expect((await new SettingsStore(file).get()).analytics).toEqual(analytics);
+  });
+
+  it('rejects a bad endpoint and a token value in place of a variable name', () => {
+    expect(() => applyPatch(defaultSettings(), { analytics: { endpoint: 'ftp://x' } })).toThrow();
+    expect(() =>
+      applyPatch(defaultSettings(), {
+        analytics: { endpoint: '', tokenEnv: 'abc def' },
+      }),
+    ).toThrow();
+    expect(() =>
+      applyPatch(defaultSettings(), {
+        analytics: { endpoint: '', token: 'x' } as unknown as { endpoint: string },
       }),
     ).toThrow();
   });

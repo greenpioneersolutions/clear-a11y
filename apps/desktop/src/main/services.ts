@@ -12,6 +12,7 @@ import {
 import { LiveReviewService, type RunLiveReview } from './live-review.js';
 import { ResultStore } from './result-store.js';
 import { ScanService, type DesktopJobPayload, type DesktopQueue, type ScanFns } from './scans.js';
+import { sendReviewEvent } from './analytics.js';
 import { SettingsStore, toScanConfig } from './settings.js';
 import { TargetStore } from './targets.js';
 
@@ -129,6 +130,18 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
       return status.installed ? status.executablePath : undefined;
     },
     onProgress: (p) => o.emit('review:progress', p),
+    onRunEnd: (session) => {
+      void settings
+        .get()
+        .then((current) =>
+          sendReviewEvent(session, current, {
+            env,
+            ...(o.fetch ? { fetch: o.fetch } : {}),
+            warn: (line) => o.onError?.(new Error(line.trim())),
+          }),
+        )
+        .catch((err) => o.onError?.(err));
+    },
     env,
     ...(o.liveReviewHeadless ? { headless: true } : {}),
   });
