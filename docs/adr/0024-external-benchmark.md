@@ -1,4 +1,4 @@
-# ADR 0023: External benchmark method
+# ADR 0024: External benchmark method
 
 - Status: Accepted
 - Date: 2026-12-05

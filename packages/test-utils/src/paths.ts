@@ -19,7 +19,7 @@ export const fixturesExpectedDir = (): string => join(fixturesDir(), 'expected')
 export const fixturesReposDir = (): string => join(fixturesDir(), 'repos');
 /** Expected findings for the fixture PDFs (the PDF benchmark layer). */
 export const fixturesPdfExpectedDir = (): string => join(fixturesDir(), 'expected-pdf');
-/** Vendored third-party test material, one folder per source (ADR 0023). */
+/** Vendored third-party test material, one folder per source (ADR 0024). */
 export const fixturesExternalDir = (): string => join(fixturesDir(), 'external');
 /** Expected findings for the external sources, one suite file per source. */
 export const fixturesExternalExpectedDir = (): string =>

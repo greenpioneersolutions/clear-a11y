@@ -43,7 +43,7 @@ The results are written to `bench-results/latest.json` and `latest.md`. A run ta
 
 ## External baseline
 
-Pages we did not write, scored the same way with three differences: the expected findings come from each source's own list; issues match on page and success criterion (`*` selector), because the sources hold one barrier per page or report per criterion; and findings on criteria a source did not evaluate are counted as "outside the source's scope", not as false positives. Reproduce it with `pnpm nx run bench:run -- --suite=external`. The method is [ADR 0023](/architecture/adr/0023-external-benchmark/).
+Pages we did not write, scored the same way with three differences: the expected findings come from each source's own list; issues match on page and success criterion (`*` selector), because the sources hold one barrier per page or report per criterion; and findings on criteria a source did not evaluate are counted as "outside the source's scope", not as false positives. Reproduce it with `pnpm nx run bench:run -- --suite=external`. The method is [ADR 0024](/architecture/adr/0024-external-benchmark/).
 
 {{external-benchmark}}
 

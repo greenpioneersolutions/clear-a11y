@@ -248,15 +248,15 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0023: PDF checks with veraPDF; opt-in, findings on the PDF, WCAG mapping only where sound.',
   },
   {
+    source: 'docs/adr/0024-external-benchmark.md',
+    slug: 'architecture/adr/0024-external-benchmark',
+    description:
+      'ADR 0024: scoring against test pages and issue lists we did not write, offline, without tuning.',
+  },
+  {
     source: 'docs/adr/0025-fix-pull-requests.md',
     slug: 'architecture/adr/0025-fix-pull-requests',
     description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
-  },
-  {
-    source: 'docs/adr/0023-external-benchmark.md',
-    slug: 'architecture/adr/0023-external-benchmark',
-    description:
-      'ADR 0023: scoring against test pages and issue lists we did not write, offline, without tuning.',
   },
   {
     source: 'CONTRIBUTING.md',

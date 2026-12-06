@@ -37,7 +37,7 @@ export const ExpectedPageSchema = z.object({
 });
 export type ExpectedPage = z.infer<typeof ExpectedPageSchema>;
 
-/** An outside source of test pages and its published issue list (ADR 0023). */
+/** An outside source of test pages and its published issue list (ADR 0024). */
 export const ExternalSourceSchema = z.object({
   /** Folder name under fixtures/external/ and the page prefix in combined results. */
   id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),

@@ -78,6 +78,6 @@ pnpm nx run bench:run -- --suite=external                    # -> bench-results/
 pnpm nx run bench:run -- --suite=external --sources=act-rules
 ```
 
-Two rules: don't edit vendored pages, and don't tune an engine to them. When the external run shows a miss you want to fix, write a seeded fixture for the barrier, fix the engine against that, then re-run both suites. The results and the gap report are on [External baseline and gap report](/concepts/benchmark-external/); the method is [ADR 0023](/architecture/adr/0023-external-benchmark/).
+Two rules: don't edit vendored pages, and don't tune an engine to them. When the external run shows a miss you want to fix, write a seeded fixture for the barrier, fix the engine against that, then re-run both suites. The results and the gap report are on [External baseline and gap report](/concepts/benchmark-external/); the method is [ADR 0024](/architecture/adr/0024-external-benchmark/).
 
 To score Clear A11Y against your own team's audit instead, see [Score against your own audit](/guides/audit-import/).
