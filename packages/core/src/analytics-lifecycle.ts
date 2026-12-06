@@ -1,0 +1,257 @@
+import { LIFECYCLE_SOURCES, type CoverageScope, type RunEventSource } from './analytics.js';
+import { TIERS, type Tier } from './finding.js';
+import { TIER_RANK } from './tiers.js';
+
+const DAY = 86_400_000;
+export const LIFECYCLE_MAX_TREND_WEEKS = 104;
+
+export interface LifecycleRun {
+  runId: string;
+  repo: string | null;
+  timestamp: string;
+  source: RunEventSource;
+  scope: CoverageScope;
+  truncated: boolean;
+  /** Covered page hashes. */
+  pages?: readonly string[];
+  /** `page` is a page hash. */
+  findings: readonly { id: string; ruleId: string; tier: Tier; page?: string }[];
+  retestFixed?: readonly string[];
+}
+
+export interface LifecycleWindow {
+  since?: string;
+  until?: string;
+}
+
+export interface FindingLifecycle {
+  repo: string | null;
+  id: string;
+  ruleId: string;
+  tier: Tier;
+  firstSeen: string;
+  lastSeen: string;
+  status: 'open' | 'fixed';
+  fixedAt?: string;
+  reopened: number;
+  timeToFixMs?: number;
+}
+
+export type TierTotals = Record<Tier, number> & { total: number };
+
+export interface LifecycleTrendPoint {
+  weekStart: string;
+  runs: number;
+  open: TierTotals;
+  new: number;
+  fixed: number;
+  reopened: number;
+}
+
+export interface LifecycleReport {
+  window: LifecycleWindow;
+  summary: {
+    open: TierTotals;
+    newInWindow: number;
+    fixedInWindow: number;
+    reopenedInWindow: number;
+    timeToFix: {
+      count: number;
+      medianMs: number | null;
+      byTier: Record<Tier, { count: number; medianMs: number | null }>;
+    };
+  };
+  trend: LifecycleTrendPoint[];
+  findings: FindingLifecycle[];
+}
+
+/** Start (00:00 UTC) of the Monday of the week containing `ms`. */
+export function weekStartUtc(ms: number): number {
+  const d = new Date(ms);
+  const back = (d.getUTCDay() + 6) % 7; // days since Monday
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back);
+}
+
+export function median(values: readonly number[]): number | null {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? (s[mid] as number) : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
+}
+
+const zero = (): TierTotals => ({ violation: 0, likely: 0, 'needs-review': 0, total: 0 });
+
+type Transition = {
+  at: number;
+  kind: 'new' | 'fixed' | 'reopened' | 'retier';
+  from?: Tier;
+  to?: Tier;
+};
+
+function apply(open: TierTotals, t: Transition): void {
+  if (t.kind === 'new' || t.kind === 'reopened') {
+    open[t.to as Tier]++;
+    open.total++;
+  } else if (t.kind === 'fixed') {
+    open[t.from as Tier]--;
+    open.total--;
+  } else {
+    open[t.from as Tier]--;
+    open[t.to as Tier]++;
+  }
+}
+
+export function computeLifecycle(
+  runs: readonly LifecycleRun[],
+  window: LifecycleWindow = {},
+): LifecycleReport {
+  const since = window.since ? Date.parse(window.since) : -Infinity;
+  const until = window.until ? Date.parse(window.until) : Infinity;
+  const usable = runs
+    .filter((r) => LIFECYCLE_SOURCES.includes(r.source) && Date.parse(r.timestamp) <= until)
+    .sort(
+      (a, b) =>
+        Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.runId.localeCompare(b.runId),
+    );
+  const streams = new Map<string, Map<string, FindingLifecycle & { page?: string }>>();
+  const transitions: Transition[] = [];
+  const runTimes: number[] = [];
+  for (const r of usable) {
+    const at = Date.parse(r.timestamp);
+    runTimes.push(at);
+    const key = r.repo ?? '\u0000';
+    let state = streams.get(key);
+    if (!state) streams.set(key, (state = new Map()));
+    const seen = new Set<string>();
+    for (const x of r.findings) {
+      seen.add(x.id);
+      const cur = state.get(x.id);
+      if (!cur) {
+        state.set(x.id, {
+          repo: r.repo,
+          id: x.id,
+          ruleId: x.ruleId,
+          tier: x.tier,
+          firstSeen: r.timestamp,
+          lastSeen: r.timestamp,
+          status: 'open',
+          reopened: 0,
+          ...(x.page ? { page: x.page } : {}),
+        });
+        transitions.push({ at, kind: 'new', to: x.tier });
+        continue;
+      }
+      if (cur.status === 'fixed') {
+        cur.status = 'open';
+        cur.reopened++;
+        delete cur.fixedAt;
+        delete cur.timeToFixMs;
+        transitions.push({ at, kind: 'reopened', to: x.tier });
+      } else if (cur.tier !== x.tier) {
+        transitions.push({ at, kind: 'retier', from: cur.tier, to: x.tier });
+      }
+      cur.tier = x.tier;
+      cur.ruleId = x.ruleId;
+      cur.lastSeen = r.timestamp;
+      if (x.page) cur.page = x.page;
+    }
+    const pages = r.pages ? new Set(r.pages) : undefined;
+    const retestFixed = new Set(r.retestFixed ?? []);
+    const fullCover = r.scope === 'full' && !r.truncated;
+    for (const cur of state.values()) {
+      if (cur.status !== 'open' || seen.has(cur.id)) continue;
+      const covered =
+        retestFixed.has(cur.id) ||
+        (!r.truncated &&
+          (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
+      if (!covered) continue;
+      cur.status = 'fixed';
+      cur.fixedAt = r.timestamp;
+      cur.timeToFixMs = at - Date.parse(cur.firstSeen);
+      transitions.push({ at, kind: 'fixed', from: cur.tier });
+    }
+  }
+
+  const inWindow = (at: number): boolean => at >= since && at <= until;
+  const count = (kind: Transition['kind']): number =>
+    transitions.filter((t) => t.kind === kind && inWindow(t.at)).length;
+
+  const open = zero();
+  for (const t of transitions) apply(open, t);
+
+  const all = [...streams.values()].flatMap((m) => [...m.values()]);
+  const fixedInRange = all.filter(
+    (x) => x.status === 'fixed' && x.fixedAt !== undefined && inWindow(Date.parse(x.fixedAt)),
+  );
+  const ttf = (list: typeof fixedInRange) =>
+    list.map((x) => x.timeToFixMs).filter((v): v is number => v !== undefined);
+  const byTier = {} as Record<Tier, { count: number; medianMs: number | null }>;
+  for (const tier of TIERS) {
+    const vals = ttf(fixedInRange.filter((x) => x.tier === tier));
+    byTier[tier] = { count: vals.length, medianMs: median(vals) };
+  }
+  const allVals = ttf(fixedInRange);
+
+  const trend: LifecycleTrendPoint[] = [];
+  if (runTimes.length) {
+    const first = weekStartUtc(Math.max(since, runTimes[0] as number));
+    const last = weekStartUtc(Math.min(until, runTimes[runTimes.length - 1] as number));
+    let i = 0;
+    const carried = zero();
+    for (let w = first; w <= last; w += 7 * DAY) {
+      const end = w + 7 * DAY;
+      while (i < transitions.length && (transitions[i] as Transition).at < w) {
+        apply(carried, transitions[i] as Transition);
+        i++;
+      }
+      let n = 0;
+      let fx = 0;
+      let ro = 0;
+      const point = { ...carried };
+      let j = i;
+      while (j < transitions.length && (transitions[j] as Transition).at < end) {
+        const t = transitions[j] as Transition;
+        apply(point, t);
+        if (t.kind === 'new') n++;
+        else if (t.kind === 'fixed') fx++;
+        else if (t.kind === 'reopened') ro++;
+        j++;
+      }
+      trend.push({
+        weekStart: new Date(w).toISOString(),
+        runs: runTimes.filter((t) => t >= w && t < end).length,
+        open: point,
+        new: n,
+        fixed: fx,
+        reopened: ro,
+      });
+    }
+  }
+
+  const findings: FindingLifecycle[] = all
+    .map(({ page: _page, ...rest }) => rest as FindingLifecycle)
+    .sort(
+      (a, b) =>
+        Number(a.status === 'fixed') - Number(b.status === 'fixed') ||
+        (a.repo === b.repo ? 0 : a.repo === null ? 1 : b.repo === null ? -1 : a.repo < b.repo ? -1 : 1) ||
+        TIER_RANK[a.tier] - TIER_RANK[b.tier] ||
+        (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+
+  return {
+    window: {
+      ...(window.since !== undefined ? { since: window.since } : {}),
+      ...(window.until !== undefined ? { until: window.until } : {}),
+    },
+    summary: {
+      open,
+      newInWindow: count('new'),
+      fixedInWindow: count('fixed'),
+      reopenedInWindow: count('reopened'),
+      timeToFix: { count: allVals.length, medianMs: median(allVals), byTier },
+    },
+    trend: trend.slice(-LIFECYCLE_MAX_TREND_WEEKS),
+    findings,
+  };
+}
