@@ -2,7 +2,10 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  NotFoundException,
+  Param,
   Headers,
   Inject,
   Post,
@@ -11,7 +14,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { computeLifecycle, RunEventSchema } from '@clear-a11y/core';
-import { parseLifecycleQuery, parseRunsQuery } from './query.js';
+import { parseDeleteRunsQuery, parseLifecycleQuery, parseRunsQuery } from './query.js';
 import { issuesOf } from '../scans/scans.service.js';
 import type { RunStore } from '../storage/run-store.js';
 import { RUN_STORE } from '../tokens.js';
@@ -95,5 +98,19 @@ export class RunsController {
       findings,
       ...(truncated ? { findingsTruncated: true } : {}),
     };
+  }
+
+  /** Deletes runs (and their findings) matching `repo` and/or `before`; one is required. */
+  @Delete()
+  deleteMany(@Query() query: Record<string, unknown>) {
+    return { deleted: this.store.delete(parseDeleteRunsQuery(query)) };
+  }
+
+  /** Deletes one run and its findings. */
+  @Delete(':runId')
+  deleteOne(@Param('runId') runId: string) {
+    const deleted = this.store.delete({ runId });
+    if (deleted === 0) throw new NotFoundException('No such run.');
+    return { deleted };
   }
 }

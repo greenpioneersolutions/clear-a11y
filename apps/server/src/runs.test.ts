@@ -454,3 +454,80 @@ describe('RunStore', () => {
     store.close();
   });
 });
+
+describe('run analytics deletion API', () => {
+  let dir: string;
+  let app: INestApplication;
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'clear-a11y-runs-del-'));
+    const config = loadServerConfig({ DATA_DIR: dir, CLEAR_A11Y_TOKEN: TOKEN });
+    app = await createApp(config, {
+      logger: false,
+      queue: createMemoryQueue<ScanJobPayload, ScanJobResult>(),
+      scan: async () => {
+        throw new Error('not used');
+      },
+    });
+    await app.init();
+  });
+  afterAll(async () => {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const post = (e: RunEvent) => http().post('/runs').set(auth).send(e).expect(201);
+  const runsCount = async () =>
+    ((await http().get('/runs/summary').set(auth).expect(200)).body as { runs: number }).runs;
+
+  it('requires the bearer token', async () => {
+    await http().delete('/runs?repo=acme/web').expect(401);
+    await http().delete(`/runs/${randomUUID()}`).expect(401);
+  });
+
+  it('deletes one run by id and answers 404 for an unknown id', async () => {
+    const e = eventV2({ repo: { name: 'acme/del-one', commit: 'abcdef1' } });
+    await post(e);
+    const res = await http().delete(`/runs/${e.runId}`).set(auth).expect(200);
+    expect(res.body).toEqual({ deleted: 1 });
+    await http().delete(`/runs/${e.runId}`).set(auth).expect(404);
+    await http().delete(`/runs/${randomUUID()}`).set(auth).expect(404);
+  });
+
+  it('refuses a bulk delete with no filter', async () => {
+    const before = await runsCount();
+    await http().delete('/runs').set(auth).expect(400);
+    expect(await runsCount()).toBe(before);
+  });
+
+  it('refuses an invalid repo or date', async () => {
+    await http().delete('/runs?repo=not%20a%20repo').set(auth).expect(400);
+    await http().delete('/runs?before=yesterday').set(auth).expect(400);
+  });
+
+  it('deletes by repo, and by repo with a date-only before (start of that UTC day)', async () => {
+    const repo = { name: 'acme/del-many', commit: 'abcdef1' };
+    await post(eventV2({ repo, timestamp: '2026-03-01T10:00:00.000Z' }));
+    await post(eventV2({ repo, timestamp: '2026-03-02T10:00:00.000Z' }));
+    await post(eventV2({ repo, timestamp: '2026-03-03T10:00:00.000Z' }));
+    const part = await http()
+      .delete('/runs?repo=acme/del-many&before=2026-03-02')
+      .set(auth)
+      .expect(200);
+    expect(part.body).toEqual({ deleted: 1 });
+    const rest = await http().delete('/runs?repo=acme/del-many').set(auth).expect(200);
+    expect(rest.body).toEqual({ deleted: 2 });
+  });
+
+  it('deletes by before alone with an ISO datetime', async () => {
+    await post(
+      eventV2({
+        repo: { name: 'acme/del-old', commit: 'abcdef1' },
+        timestamp: '2020-01-01T00:00:00.000Z',
+      }),
+    );
+    const res = await http().delete('/runs?before=2021-01-01T00:00:00.000Z').set(auth).expect(200);
+    expect(res.body).toEqual({ deleted: 1 });
+  });
+});

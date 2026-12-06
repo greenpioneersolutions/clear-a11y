@@ -68,3 +68,34 @@ export function parseRunsQuery(raw: unknown): RunsQuery {
 export function parseLifecycleQuery(raw: unknown): LifecycleQuery {
   return parseWith(LifecycleQuerySchema, raw);
 }
+
+/** `DELETE /runs?repo=&before=`: at least one of the two is required. */
+export const DeleteRunsQuerySchema = z
+  .object({
+    repo: z.string().refine(isValidRepoName, { message: 'Not a valid repo name.' }).optional(),
+    before: dateParam.optional(),
+  })
+  .refine((q) => q.repo !== undefined || q.before !== undefined, {
+    message: 'Give repo, before or both.',
+    path: ['repo'],
+  });
+export type DeleteRunsQuery = z.infer<typeof DeleteRunsQuerySchema>;
+
+/** Parses the delete filter; a date-only `before` means the start of that UTC day. */
+export function parseDeleteRunsQuery(raw: unknown): { repo?: string; before?: string } {
+  const parsed = DeleteRunsQuerySchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    throw new BadRequestException({ message: 'Invalid query.', issues: issuesOf(parsed.error) });
+  }
+  const { repo, before } = parsed.data;
+  return {
+    ...(repo !== undefined ? { repo } : {}),
+    ...(before !== undefined
+      ? {
+          before: /^\d{4}-\d{2}-\d{2}$/.test(before)
+            ? `${before}T00:00:00.000Z`
+            : new Date(before).toISOString(),
+        }
+      : {}),
+  };
+}

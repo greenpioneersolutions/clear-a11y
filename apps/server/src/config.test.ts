@@ -77,6 +77,19 @@ describe('loadServerConfig', () => {
     expect(() => loadServerConfig(env)).toThrow(message);
   });
 
+  it('reads the analytics retention days (0 keeps everything)', () => {
+    expect(loadServerConfig({}).analyticsRetentionDays).toBe(0);
+    expect(
+      loadServerConfig({ CLEAR_A11Y_ANALYTICS_RETENTION_DAYS: '90' }).analyticsRetentionDays,
+    ).toBe(90);
+    expect(() => loadServerConfig({ CLEAR_A11Y_ANALYTICS_RETENTION_DAYS: '-1' })).toThrow(
+      /CLEAR_A11Y_ANALYTICS_RETENTION_DAYS/,
+    );
+    expect(() => loadServerConfig({ CLEAR_A11Y_ANALYTICS_RETENTION_DAYS: '36501' })).toThrow(
+      /CLEAR_A11Y_ANALYTICS_RETENTION_DAYS/,
+    );
+  });
+
   it('reads the schedule and webhook settings', () => {
     expect(loadServerConfig({})).toMatchObject({
       scheduler: true,

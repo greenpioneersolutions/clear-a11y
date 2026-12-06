@@ -288,3 +288,72 @@ describe('RunStore v2', () => {
     store.close();
   });
 });
+
+describe('RunStore retention and deletion', () => {
+  const at = (timestamp: string, o: Partial<RunEvent> = {}) =>
+    v2({ timestamp, runId: randomUUID(), ...o });
+
+  async function seeded() {
+    const store = await RunStore.open(':memory:');
+    const old1 = at('2026-01-01T00:00:00.000Z');
+    const old2 = at('2026-01-02T00:00:00.000Z', {
+      repo: { name: 'acme/other', commit: 'abcdef1' },
+    });
+    const fresh = at('2026-12-01T00:00:00.000Z');
+    for (const e of [old1, old2, fresh]) store.add(e);
+    return { store, old1, old2, fresh };
+  }
+  const findingCount = (store: RunStore) =>
+    (store as unknown as { db: DatabaseSync }).db
+      .prepare('SELECT COUNT(*) AS n FROM run_findings')
+      .get() as { n: number };
+
+  it('prunes runs older than the cutoff, with their findings', async () => {
+    const { store } = await seeded();
+    expect(findingCount(store).n).toBe(6);
+    expect(store.prune(new Date('2026-06-01T00:00:00.000Z'))).toBe(2);
+    expect(store.summary().runs).toBe(1);
+    expect(findingCount(store).n).toBe(2);
+    expect(store.prune(new Date('2026-06-01T00:00:00.000Z'))).toBe(0);
+    store.close();
+  });
+
+  it('keeps a run exactly at the cutoff', async () => {
+    const { store } = await seeded();
+    expect(store.prune(new Date('2026-01-01T00:00:00.000Z'))).toBe(0);
+    store.close();
+  });
+
+  it('deletes by run id', async () => {
+    const { store, old1 } = await seeded();
+    expect(store.delete({ runId: old1.runId })).toBe(1);
+    expect(store.delete({ runId: old1.runId })).toBe(0);
+    expect(store.summary().runs).toBe(2);
+    expect(findingCount(store).n).toBe(4);
+    store.close();
+  });
+
+  it('deletes by repo, by before, and by both', async () => {
+    const a = await seeded();
+    expect(a.store.delete({ repo: 'acme/web' })).toBe(2);
+    expect(a.store.summary().runs).toBe(1);
+    a.store.close();
+
+    const b = await seeded();
+    expect(b.store.delete({ before: '2026-06-01T00:00:00.000Z' })).toBe(2);
+    expect(b.store.summary().runs).toBe(1);
+    b.store.close();
+
+    const c = await seeded();
+    expect(c.store.delete({ repo: 'acme/web', before: '2026-06-01T00:00:00.000Z' })).toBe(1);
+    expect(c.store.summary().runs).toBe(2);
+    c.store.close();
+  });
+
+  it('deletes nothing without a filter', async () => {
+    const { store } = await seeded();
+    expect(store.delete({})).toBe(0);
+    expect(store.summary().runs).toBe(3);
+    store.close();
+  });
+});

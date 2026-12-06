@@ -332,6 +332,38 @@ export class RunStore {
     };
   }
 
+  /** Deletes runs older than `before` (by event timestamp) and their findings. Returns the count. */
+  prune(before: Date): number {
+    const res = this.db
+      .prepare('DELETE FROM runs WHERE timestamp < :before')
+      .run({ before: before.toISOString() });
+    return Number(res.changes);
+  }
+
+  /**
+   * Deletes runs by id, repo and/or `before` (an ISO datetime; runs strictly older). Filters
+   * combine with AND; with no filter nothing is deleted. Findings go with their run (cascade).
+   */
+  delete(filter: { runId?: string; repo?: string; before?: string }): number {
+    const where: string[] = [];
+    const params: Record<string, string> = {};
+    if (filter.runId !== undefined) {
+      where.push('run_id = :runId');
+      params['runId'] = filter.runId;
+    }
+    if (filter.repo !== undefined) {
+      where.push('repo = :repo');
+      params['repo'] = filter.repo;
+    }
+    if (filter.before !== undefined) {
+      where.push('timestamp < :before');
+      params['before'] = new Date(filter.before).toISOString();
+    }
+    if (where.length === 0) return 0;
+    const res = this.db.prepare(`DELETE FROM runs WHERE ${where.join(' AND ')}`).run(params);
+    return Number(res.changes);
+  }
+
   close(): void {
     if (this.db.isOpen) this.db.close();
   }
