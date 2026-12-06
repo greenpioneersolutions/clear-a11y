@@ -1,18 +1,31 @@
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
-import { scanRepo } from '@clear-a11y/runner';
+import { scanRepo, type AppScanOptions } from '@clear-a11y/runner';
 import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
   classifyTargets,
   parseList,
+  parsePlatform,
   parseTier,
   parseViewport,
   recommendNote,
 } from './options.js';
 import { createProgram, run, runtimeNote, shouldFail } from './program.js';
+
+/** What the CLI passes to `scanApp` (`recordDir` is optional in AppScanOptions). */
+type AppScanCall = AppScanOptions & { recordDir?: string };
+
+// Only `scanApp` is replaced (app scans need Appium and a device); every other runner export is real.
+const { scanAppMock } = vi.hoisted(() => ({
+  scanAppMock: vi.fn<(options: AppScanCall) => Promise<ScanResult>>(),
+}));
+vi.mock('@clear-a11y/runner', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  scanApp: scanAppMock,
+}));
 
 const io = () => {
   const out: string[] = [];
@@ -464,4 +477,320 @@ describe('fix', () => {
     expect(text).toMatch(/✗ src\/Toolbar.tsx:7 .*\n\s+Dropped: retest still finds/);
     expect((await readdir(out)).filter((f) => f.endsWith('.patch'))).toHaveLength(4);
   }, 120_000);
+});
+
+describe('app scans', () => {
+  const appId = 'org.cleara11y.fixture';
+  const appResult = (tier: 'violation' | 'likely'): ScanResult => {
+    const url = `app://${appId}/missing-label`;
+    const finding = createFinding({
+      ruleId: 'native/missing-label',
+      wcag: ['4.1.2'],
+      tier,
+      confidence: 0.95,
+      engine: 'engine-native',
+      page: { url, viewport: 'android' },
+      target: { selector: 'id=cart_button', role: 'button' },
+      message: 'The button has no accessibility label.',
+    });
+    return {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [`app://${appId}`],
+      pages: [{ url, viewport: 'android', states: ['default'] }],
+      findings: [finding],
+      errors: [],
+      summary: summarize([finding]),
+    };
+  };
+  const lastCall = (): AppScanCall => {
+    const call = scanAppMock.mock.calls.at(-1);
+    if (!call) throw new Error('scanApp was not called');
+    return call[0];
+  };
+
+  beforeEach(() => {
+    scanAppMock.mockReset();
+  });
+
+  it('classifies one app:// target by its app id', async () => {
+    expect(await classifyTargets([`app://${appId}`])).toEqual({ kind: 'app', appId });
+    expect(await classifyTargets(['app://com.Example.Shop-iOS'])).toEqual({
+      kind: 'app',
+      appId: 'com.Example.Shop-iOS',
+    });
+    // The app id is the host: a path, query or trailing slash is not part of it.
+    expect(await classifyTargets([`APP://${appId}/settings?x=1`])).toEqual({ kind: 'app', appId });
+    expect(await classifyTargets([`app://${appId}/`])).toEqual({ kind: 'app', appId });
+  });
+
+  it('rejects an app:// target mixed with other targets, or without an app id', async () => {
+    await expect(classifyTargets([`app://${appId}`, 'https://example.test/'])).rejects.toThrow(
+      /one app at a time/,
+    );
+    await expect(classifyTargets(['https://example.test/', `app://${appId}`])).rejects.toThrow(
+      /one app at a time/,
+    );
+    await expect(classifyTargets([`app://${appId}`, 'app://com.other'])).rejects.toThrow(
+      /one app at a time/,
+    );
+    await expect(classifyTargets(['app://'])).rejects.toThrow(/names no app/);
+    await expect(classifyTargets(['app:///home'])).rejects.toThrow(/names no app/);
+    await expect(classifyTargets(['app://com.example shop'])).rejects.toThrow(/not an app id/);
+    await expect(classifyTargets(['app://user@com.example'])).rejects.toThrow(/not an app id/);
+  });
+
+  it('parses --platform', () => {
+    expect(parsePlatform('android')).toBe('android');
+    expect(parsePlatform('ios')).toBe('ios');
+    expect(() => parsePlatform('windows')).toThrow(
+      '--platform must be android or ios, not "windows"',
+    );
+    expect(() => parsePlatform('iOS')).toThrow(/--platform must be android or ios/);
+  });
+
+  it('maps every app flag into the native section, with the app id from the target', async () => {
+    const config = await buildConfig(
+      {
+        out: 'r',
+        format: ['json'],
+        screenshots: true,
+        app: 'build/app-release.apk',
+        platform: 'android',
+        screen: ['clearfixture://screen/home', 'clearfixture://screen/contrast'],
+        appiumUrl: 'http://127.0.0.1:4724',
+        device: 'Pixel 8',
+        keyboard: true,
+        explore: true,
+        screenReader: true,
+        sourceRoot: 'fixtures/native/app',
+        record: 'recorded',
+      },
+      appId,
+    );
+    expect(config.native).toEqual({
+      appId,
+      app: resolve('build/app-release.apk'),
+      platform: 'android',
+      screens: ['clearfixture://screen/home', 'clearfixture://screen/contrast'],
+      appiumUrl: 'http://127.0.0.1:4724',
+      device: 'Pixel 8',
+      keyboard: true,
+      explore: { enabled: true },
+      screenReader: true,
+      sourceRoot: resolve('fixtures/native/app'),
+    });
+    // --record is where captures are saved, not a config option.
+    expect(config.native).not.toHaveProperty('record');
+  });
+
+  it('keeps a remote app build URL as given', async () => {
+    const config = await buildConfig(
+      {
+        out: 'r',
+        format: ['json'],
+        screenshots: true,
+        app: 'https://builds.example.test/app.apk',
+      },
+      appId,
+    );
+    expect(config.native).toEqual({ appId, app: 'https://builds.example.test/app.apk' });
+  });
+
+  it('lets app flags win over the config file and keeps the rest of its native section', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-native-'));
+    const file = join(dir, 'c.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        native: {
+          appId: 'com.from.file',
+          platform: 'ios',
+          screens: ['shop://home'],
+          fontScales: [1.5, 2],
+          explore: { maxTaps: 5 },
+        },
+      }),
+    );
+    const config = await buildConfig(
+      {
+        config: file,
+        out: 'r',
+        format: ['json'],
+        screenshots: true,
+        platform: 'android',
+        screen: ['shop://settings'],
+        explore: true,
+      },
+      appId,
+    );
+    expect(config.native).toEqual({
+      appId,
+      platform: 'android',
+      screens: ['shop://settings'],
+      fontScales: [1.5, 2],
+      explore: { maxTaps: 5, enabled: true },
+    });
+    // Without flags or an app target, the file's native section is left alone.
+    const plain = await buildConfig({
+      config: file,
+      out: 'r',
+      format: ['json'],
+      screenshots: true,
+    });
+    expect(plain.native).toEqual({
+      appId: 'com.from.file',
+      platform: 'ios',
+      screens: ['shop://home'],
+      fontScales: [1.5, 2],
+      explore: { maxTaps: 5 },
+    });
+    expect(
+      (await buildConfig({ out: 'r', format: ['json'], screenshots: true })).native,
+    ).toBeUndefined();
+  });
+
+  it('rejects an unknown --platform in buildConfig', async () => {
+    await expect(
+      buildConfig({ out: 'r', format: ['json'], screenshots: true, platform: 'symbian' }, appId),
+    ).rejects.toThrow(/--platform must be android or ios/);
+  });
+
+  it('scan app://<appId> calls scanApp with the native config, writes reports and fails on violations', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-app-scan-'));
+    const out = join(dir, 'out');
+    scanAppMock.mockResolvedValue(appResult('violation'));
+    const h = io();
+    const exit = await run(
+      [
+        'scan',
+        `app://${appId}`,
+        '--app',
+        'build/app.apk',
+        '--platform',
+        'android',
+        '--screen',
+        'clearfixture://screen/missing-label',
+        '--screen',
+        'clearfixture://screen/contrast',
+        '--appium-url',
+        'http://127.0.0.1:4724',
+        '--device',
+        'emulator-5554',
+        '--keyboard',
+        '--explore',
+        '--screen-reader',
+        '--source-root',
+        'src',
+        '--record',
+        join(dir, 'recorded'),
+        '--format',
+        'json',
+        '--out',
+        out,
+      ],
+      { ...h.io, env: {} },
+    );
+    // The default --fail-on is violation, and the app has one.
+    expect(exit).toBe(1);
+    expect(scanAppMock).toHaveBeenCalledTimes(1);
+    const call = lastCall();
+    expect(call.outDir).toBe(out);
+    expect(call.recordDir).toBe(join(dir, 'recorded'));
+    expect(typeof call.log?.info).toBe('function');
+    expect(call.config.native).toMatchObject({
+      appId,
+      app: resolve('build/app.apk'),
+      platform: 'android',
+      screens: ['clearfixture://screen/missing-label', 'clearfixture://screen/contrast'],
+      appiumUrl: 'http://127.0.0.1:4724',
+      device: 'emulator-5554',
+      keyboard: true,
+      explore: { enabled: true, maxScreens: 10, maxTaps: 30 },
+      screenReader: true,
+      sourceRoot: resolve('src'),
+      // Defaults are filled in: scanApp gets a resolved config.
+      fontScales: [2],
+      orientation: true,
+    });
+    expect(call.config.output.dir).toBe(out);
+    const report = JSON.parse(await readFile(join(out, 'report.json'), 'utf-8')) as ScanResult;
+    expect(report.targets).toEqual([`app://${appId}`]);
+    expect(report.findings[0]?.ruleId).toBe('native/missing-label');
+    expect(h.out.join('')).toContain(`Wrote json: ${join(out, 'report.json')}`);
+  });
+
+  it('passes no recordDir without --record and exits 0 below the fail-on tier', async () => {
+    const out = join(await mkdtemp(join(tmpdir(), 'clear-a11y-app-scan-')), 'out');
+    scanAppMock.mockResolvedValue(appResult('likely'));
+    const h = io();
+    expect(
+      await run(['scan', `app://${appId}`, '--out', out, '--json'], { ...h.io, env: {} }),
+    ).toBe(0);
+    const call = lastCall();
+    expect(call).not.toHaveProperty('recordDir');
+    expect(call.config.native).toMatchObject({
+      appId,
+      screens: [],
+      keyboard: false,
+      screenReader: false,
+      explore: { enabled: false },
+    });
+    expect(call.config.native.app).toBeUndefined();
+    expect(call.config.native.platform).toBeUndefined();
+    expect((JSON.parse(h.out.join('')) as ScanResult).findings).toHaveLength(1);
+  });
+
+  it('exits 2 with one line on app usage errors, without scanning', async () => {
+    const cases: Array<[string[], RegExp]> = [
+      [['scan', 'app://'], /names no app/],
+      [['scan', `app://${appId}`, 'https://example.test/'], /one app at a time/],
+      [['scan', `app://${appId}`, '--platform', 'windows'], /--platform must be android or ios/],
+      [['scan', `app://${appId}`, '--previous', 'report.json'], /--previous/],
+    ];
+    for (const [argv, message] of cases) {
+      const h = io();
+      expect(await run(argv, h.io)).toBe(2);
+      const err = h.err.join('');
+      expect(err).toMatch(message);
+      expect(err.trimEnd().split('\n')).toHaveLength(1);
+    }
+    expect(scanAppMock).not.toHaveBeenCalled();
+  });
+
+  it('exits 2 with the runner message when the app scan cannot start', async () => {
+    scanAppMock.mockRejectedValue(
+      new Error('native.appId is required: the Android package name or iOS bundle id'),
+    );
+    const h = io();
+    const out = join(await mkdtemp(join(tmpdir(), 'clear-a11y-app-scan-')), 'out');
+    expect(await run(['scan', `app://${appId}`, '--out', out], h.io)).toBe(2);
+    expect(h.err.join('')).toBe(
+      'clear-a11y: native.appId is required: the Android package name or iOS bundle id\n',
+    );
+    await expect(readFile(join(out, 'report.json'))).rejects.toThrow();
+  });
+
+  it('documents every app scan option in the scan command', () => {
+    const scan = createProgram().commands.find((c) => c.name() === 'scan');
+    const flags = [
+      '--app <path>',
+      '--platform <android|ios>',
+      '--screen <link...>',
+      '--appium-url <url>',
+      '--device <name>',
+      '--keyboard',
+      '--explore',
+      '--screen-reader',
+      '--source-root <dir>',
+      '--record <dir>',
+    ];
+    for (const flag of flags) {
+      const option = scan?.options.find((o) => o.flags === flag);
+      expect(option, flag).toBeDefined();
+      expect(option?.description.startsWith('app scans:'), flag).toBe(true);
+    }
+  });
 });

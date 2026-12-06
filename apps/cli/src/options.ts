@@ -56,6 +56,23 @@ export interface ScanFlags {
   review?: string;
   /** `--recommend`: sets `ai.recommend` (AI-generated suggestions; needs an AI provider). */
   recommend?: boolean;
+  // App scans (`scan app://<appId>`): mapped into the `native` config section.
+  /** `--app`: app build to install (.apk, .app, .ipa). */
+  app?: string;
+  /** `--platform`: `android` or `ios`, checked by `parsePlatform`. */
+  platform?: string;
+  /** `--screen`: deep links, one per screen. */
+  screen?: string[];
+  appiumUrl?: string;
+  device?: string;
+  /** `--keyboard`: Android external-keyboard walk. */
+  keyboard?: boolean;
+  explore?: boolean;
+  /** `--screen-reader`: Android TalkBack confirmation. */
+  screenReader?: boolean;
+  sourceRoot?: string;
+  /** `--record`: folder where captures are saved (not part of the config). */
+  record?: string;
 }
 
 /** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
@@ -67,7 +84,36 @@ export interface RetestFlags extends Pick<
   repo?: string;
 }
 
-export type ScanTarget = { kind: 'repo'; path: string } | { kind: 'site'; urls: string[] };
+export type ScanTarget =
+  | { kind: 'repo'; path: string }
+  | { kind: 'site'; urls: string[] }
+  | { kind: 'app'; appId: string };
+
+export type NativePlatform = 'android' | 'ios';
+
+/** `--platform`: "android" or "ios". */
+export function parsePlatform(value: string): NativePlatform {
+  if (value === 'android' || value === 'ios') return value;
+  throw new Error(`--platform must be android or ios, not "${value}".`);
+}
+
+const APP_SCHEME = /^app:\/\//i;
+/** Android package names and iOS bundle ids: dot-separated letters, digits, "_" and "-". */
+const APP_ID = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/;
+
+/** The app id of an `app://<appId>` target: its host, without any path, query or fragment. */
+export function parseAppTarget(target: string): string {
+  const appId = target.replace(APP_SCHEME, '').split(/[/?#]/, 1)[0] ?? '';
+  if (!appId)
+    throw new Error(
+      `"${target}" names no app. Write app://<appId> with the Android package name or iOS bundle id, e.g. app://com.example.shop.`,
+    );
+  if (!APP_ID.test(appId))
+    throw new Error(
+      `"${appId}" is not an app id. Use the Android package name or iOS bundle id, e.g. app://com.example.shop.`,
+    );
+  return appId;
+}
 
 const isUrl = (value: string) => {
   try {
@@ -78,10 +124,19 @@ const isUrl = (value: string) => {
 };
 
 /**
- * Decides what `scan` targets mean: one existing local directory is a source repo; otherwise every
- * target must be an http(s) (or file:) URL. Anything else is a usage error.
+ * Decides what `scan` targets mean: one `app://<appId>` is a native app; one existing local
+ * directory is a source repo; otherwise every target must be an http(s) (or file:) URL. Anything
+ * else is a usage error.
  */
 export async function classifyTargets(targets: readonly string[]): Promise<ScanTarget> {
+  const app = targets.find((t) => APP_SCHEME.test(t));
+  if (app !== undefined) {
+    if (targets.length > 1)
+      throw new Error(
+        'Scan one app at a time (app://<appId>), and do not mix it with URLs or repo paths.',
+      );
+    return { kind: 'app', appId: parseAppTarget(app) };
+  }
   const dirs: string[] = [];
   for (const t of targets) {
     const info = await stat(t).catch(() => undefined);
@@ -100,10 +155,40 @@ export async function classifyTargets(targets: readonly string[]): Promise<ScanT
   return { kind: 'site', urls: [...targets] };
 }
 
-/** Merges a config file (if any) with command-line flags. Flags win. */
+type NativeConfigInput = NonNullable<ClearA11yConfigInput['native']>;
+
+/** A local path made absolute (Appium and the runner may run elsewhere); URLs are kept as given. */
+const localPath = (value: string): string =>
+  /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : resolve(value);
+
+/** The `native` section from app-scan flags (only the flags that were given). */
+function nativeFromFlags(
+  flags: Partial<ScanFlags>,
+  file: NativeConfigInput | undefined,
+  appId: string | undefined,
+): NativeConfigInput {
+  return {
+    ...(appId ? { appId } : {}),
+    ...(flags.app ? { app: localPath(flags.app) } : {}),
+    ...(flags.platform ? { platform: parsePlatform(flags.platform) } : {}),
+    ...(flags.screen?.length ? { screens: [...flags.screen] } : {}),
+    ...(flags.appiumUrl ? { appiumUrl: flags.appiumUrl } : {}),
+    ...(flags.device ? { device: flags.device } : {}),
+    ...(flags.keyboard ? { keyboard: true } : {}),
+    ...(flags.explore ? { explore: { ...file?.explore, enabled: true } } : {}),
+    ...(flags.screenReader ? { screenReader: true } : {}),
+    ...(flags.sourceRoot ? { sourceRoot: resolve(flags.sourceRoot) } : {}),
+  };
+}
+
+/**
+ * Merges a config file (if any) with command-line flags. Flags win. `appId` comes from an
+ * `app://<appId>` target and goes to `native.appId`.
+ */
 export async function buildConfig(
   flags: Pick<ScanFlags, 'config' | 'out' | 'format' | 'screenshots' | 'failOn'> &
     Partial<ScanFlags>,
+  appId?: string,
 ): Promise<ClearA11yConfigInput> {
   const file: ClearA11yConfigInput = flags.config
     ? JSON.parse(await readFile(flags.config, 'utf-8'))
@@ -116,6 +201,7 @@ export async function buildConfig(
     ...(flags.boot ? { boot: true } : {}),
     ...(flags.maxStories ? { maxStories: flags.maxStories } : {}),
   };
+  const native = nativeFromFlags(flags, file.native, appId);
   return {
     ...file,
     ...(flags.viewport?.length ? { viewports: flags.viewport.map(parseViewport) } : {}),
@@ -132,6 +218,7 @@ export async function buildConfig(
     },
     ...(flags.failOn ? { failOn: flags.failOn } : {}),
     ...(Object.keys(repo).length ? { repo: { ...file.repo, ...repo } } : {}),
+    ...(Object.keys(native).length ? { native: { ...file.native, ...native } } : {}),
     ...(flags.recommend ? { ai: { ...file.ai, recommend: true } } : {}),
   };
 }
