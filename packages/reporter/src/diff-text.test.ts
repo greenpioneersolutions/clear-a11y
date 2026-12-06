@@ -91,7 +91,16 @@ describe('diffToText', () => {
       target: { selector: 'cart_button' },
       message: 'The cart button has no label.',
     });
-    const other = { ...finding, page: { ...finding.page, url: screen } };
+    const other = createFinding({
+      ruleId: 'native/missing-label',
+      wcag: ['4.1.2'],
+      tier: 'violation',
+      confidence: 0.9,
+      engine: 'engine-native',
+      page: { url: screen },
+      target: { selector: 'cart_button' },
+      message: 'The cart button has no label.',
+    });
     const result: ScanResult = {
       ...run([finding, other]),
       targets: ['app://org.cleara11y.fixture'],
