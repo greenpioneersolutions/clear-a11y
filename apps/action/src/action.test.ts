@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createFinding, summarize, type Finding, type ScanResult } from '@clear-a11y/core';
+import {
+  createFinding,
+  SCAN_RESULT_SCHEMA_VERSION,
+  summarize,
+  type Finding,
+  type ScanResult,
+} from '@clear-a11y/core';
 import { rangeFromEvent } from './event.js';
 import {
   parseBaseUrl,
@@ -10,7 +16,7 @@ import {
   readInputs,
   type GetInput,
 } from './inputs.js';
-import { browserInstallHint, foldersFor, repoRelativeDir } from './main.js';
+import { browserInstallHint, foldersFor, repoRelativeDir, sendRunAnalytics } from './main.js';
 import {
   COMMENT_MARKER,
   failingCount,
@@ -276,5 +282,113 @@ describe('main helpers', () => {
 
   it('tells users how to install Chromium', () => {
     expect(browserInstallHint()).toMatch(/npx playwright(@[\d.]+)? install --with-deps chromium/);
+  });
+});
+
+describe('sendRunAnalytics', () => {
+  const finding = createFinding({
+    ruleId: 'static/image-alt',
+    wcag: ['1.1.1'],
+    tier: 'violation',
+    confidence: 1,
+    engine: 'engine-static',
+    page: { url: 'http://127.0.0.1/a.html' },
+    target: { selector: '#hero' },
+    message: 'Image has no text alternative.',
+  });
+  const result: ScanResult = {
+    schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
+    tool: { name: 'clear-a11y', version: '0.1.0' },
+    startedAt: '2026-12-04T10:00:00.000Z',
+    finishedAt: '2026-12-04T10:00:01.000Z',
+    targets: ['http://127.0.0.1/a.html'],
+    pages: [{ url: 'http://127.0.0.1/a.html', viewport: 'desktop', states: ['default'] }],
+    findings: [finding],
+    errors: [],
+    summary: summarize([finding]),
+  };
+  const sha = 'c'.repeat(40);
+  const noGit = {
+    GITHUB_REPOSITORY: 'acme/web',
+    GITHUB_SHA: sha,
+    GITHUB_WORKSPACE: '/nonexistent-clear-a11y-workspace',
+  };
+
+  function spyFetch(status = 201) {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return new Response(null, { status });
+    };
+    return { calls, fetch };
+  }
+
+  it('sends one action event with the repo from GITHUB_REPOSITORY', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs' } },
+      target: 'url',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe('https://a.test/runs');
+    expect(calls[0]?.body).toMatchObject({
+      source: 'action',
+      repo: 'acme/web',
+      coverage: { scope: 'partial' },
+    });
+  });
+
+  it('lets analytics.scope and analytics.repo win', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full', repo: 'o/other' } },
+      target: 'repo',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls[0]?.body).toMatchObject({ repo: 'o/other', coverage: { scope: 'full' } });
+  });
+
+  it('sends nothing without analytics.endpoint', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: {},
+      target: 'url',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('turns a send failure into a warning and does not throw', async () => {
+    const out: string[] = [];
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    try {
+      const { fetch } = spyFetch(500);
+      await expect(
+        sendRunAnalytics({
+          result,
+          config: { analytics: { endpoint: 'https://a.test/runs' } },
+          target: 'url',
+          env: noGit,
+          cwd: noGit.GITHUB_WORKSPACE,
+          fetch,
+        }),
+      ).resolves.toBeUndefined();
+    } finally {
+      write.mockRestore();
+    }
+    expect(out.join('')).toMatch(/::warning::.*analytics event not sent/);
   });
 });

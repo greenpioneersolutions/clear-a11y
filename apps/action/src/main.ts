@@ -5,6 +5,8 @@ import * as core from '@actions/core';
 import type { Logger } from '@clear-a11y/browser';
 import {
   SCAN_RESULT_SCHEMA_VERSION,
+  isValidRepoName,
+  resolveConfig,
   summarize,
   type ClearA11yConfigInput,
   type ScanResult,
@@ -19,7 +21,7 @@ import {
   type ChangeTargets,
 } from '@clear-a11y/repo';
 import { toMarkdownSummary, writeReports } from '@clear-a11y/reporter';
-import { allRules, scan, scanRepo, VERSION } from '@clear-a11y/runner';
+import { allRules, reportRun, scan, scanRepo, VERSION } from '@clear-a11y/runner';
 import { readEventRange, type CommitRange } from './event.js';
 import { readInputs, type ActionInputs } from './inputs.js';
 import { failureMessage, tierCounts, upsertPrComment } from './outputs.js';
@@ -41,6 +43,38 @@ export interface RunResult {
   scannedUrls: string[];
   changedFiles?: string[];
   summary: string;
+}
+
+/**
+ * Opt-in run analytics: a no-op unless `analytics.endpoint` is in the config file. The repo is
+ * `GITHUB_REPOSITORY` unless `analytics.repo` is set. A failure is a warning, never an error.
+ */
+export async function sendRunAnalytics(options: {
+  result: ScanResult;
+  config: ClearA11yConfigInput;
+  target: 'repo' | 'url';
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  fetch?: typeof fetch;
+}): Promise<void> {
+  try {
+    const analytics = resolveConfig(options.config).analytics;
+    const repo = options.env['GITHUB_REPOSITORY']?.trim();
+    await reportRun({
+      result: options.result,
+      source: 'action',
+      scope: 'partial',
+      target: options.target,
+      analytics,
+      ...(repo && isValidRepoName(repo) ? { repo } : {}),
+      gitDir: options.cwd,
+      env: options.env,
+      warn: (line) => core.warning(line.trim()),
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+    });
+  } catch (err) {
+    core.warning(`clear-a11y: analytics event not sent (${(err as Error).message}).`);
+  }
 }
 
 const actionsLogger: Logger = {
@@ -301,6 +335,15 @@ export async function run(options: RunOptions = {}): Promise<RunResult> {
   const summaryFile = env['GITHUB_STEP_SUMMARY'];
   if (summaryFile) await appendFile(summaryFile, `${summary}\n`);
   else core.info(summary);
+
+  await sendRunAnalytics({
+    result,
+    config: inputs.config,
+    target: lint || stories.length ? 'repo' : 'url',
+    env,
+    cwd,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
 
   const counts = tierCounts(result);
   core.setOutput('violations', counts.violation);
