@@ -32,6 +32,7 @@
 7. Export = `GET /runs/export?format=csv|json&kind=runs|findings`, CSV cells starting with `= + - @ \t \r` are prefixed with `'` (formula-injection guard).
 8. Retention = `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` (0 = keep forever, default), pruned at start-up and every 24 h; `DELETE /runs/:runId` and `DELETE /runs?repo=&before=` (at least one filter required).
 9. Version bumps and changelog come from `nx release` + conventional commits; no manual bumps.
+10. Time to fix is measured from the finding's most recent opening (first seen, or its latest reopen) to the fix, so time spent fixed never counts.
 
 ---
 
