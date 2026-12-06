@@ -1,5 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { diffScans, type RunDiff, type ScanResult } from '@clear-a11y/core';
+import {
+  diffScans,
+  isValidRepoName,
+  stableHash,
+  type RunDiff,
+  type ScanResult,
+} from '@clear-a11y/core';
 import {
   startScheduler,
   type Job,
@@ -8,11 +14,14 @@ import {
   type ScheduleRun,
   type SchedulerHandle,
 } from '@clear-a11y/queue';
+import { buildRunEvent } from '@clear-a11y/runner';
 import type { ServerConfig } from '../config.js';
 import { ResultStore } from '../storage/result-store.js';
+import type { RunStore } from '../storage/run-store.js';
 import {
   JOB_QUEUE,
   RESULT_STORE,
+  RUN_STORE,
   SCHEDULE_STORE,
   SERVER_CONFIG,
   WEBHOOK_SENDER,
@@ -21,6 +30,12 @@ import {
   type WebhookSender,
 } from '../tokens.js';
 import { schedulePayload, type StoredDiffSummary } from './schedules.service.js';
+
+/** The analytics repo stream of a schedule: `schedules/<id>`, hashed when the id is not a valid name part. */
+export function scheduleStream(scheduleId: string): string {
+  const name = `schedules/${scheduleId}`;
+  return isValidRepoName(name) ? name : `schedules/${stableHash(scheduleId)}`;
+}
 
 /** The most new violations a webhook body lists (the full list is at `links.diff`). */
 export const WEBHOOK_MAX_VIOLATIONS = 20;
@@ -76,6 +91,7 @@ export class ScheduleRunsService {
     @Inject(JOB_QUEUE) private readonly queue: ScanQueue,
     @Inject(RESULT_STORE) private readonly results: ResultStore,
     @Inject(WEBHOOK_SENDER) private readonly sendWebhook: WebhookSender,
+    @Inject(RUN_STORE) private readonly runs: RunStore,
   ) {}
 
   start(): void {
@@ -115,6 +131,19 @@ export class ScheduleRunsService {
         ...(baselineJobId ? { baselineJobId } : {}),
       };
       const finished = this.store.finishRun(job.id, { status: 'succeeded', diff: summary });
+
+      try {
+        this.runs.add(
+          buildRunEvent(result, {
+            target: 'url',
+            source: 'schedule',
+            scope: 'full',
+            repo: scheduleStream(run.scheduleId),
+          }),
+        );
+      } catch (err) {
+        this.log.warn(`[${job.id}] Could not record run analytics: ${(err as Error).message}`);
+      }
 
       const schedule = this.store.get(run.scheduleId);
       if (!schedule?.webhookUrl || !baselineJobId || diff.summary.newByTier.violation < 1) return;
