@@ -17,11 +17,16 @@ describe('cliScanScope', () => {
     ['routes', { routes: 'routes.json' }],
     ['maxStories', { maxStories: 5 }],
     ['previous', { previous: 'report.json' }],
+    ['engines', { engines: ['static'] }],
   ])('is partial for a repo scan with %s', (_name, flags) => {
     expect(cliScanScope({ kind: 'repo' }, flags)).toBe('partial');
   });
 
   it('ignores unset narrowing flags', () => {
     expect(cliScanScope({ kind: 'repo' }, { changed: undefined, since: false })).toBe('full');
+  });
+
+  it('treats an empty --engines list as not narrowing', () => {
+    expect(cliScanScope({ kind: 'repo' }, { engines: [] })).toBe('full');
   });
 });

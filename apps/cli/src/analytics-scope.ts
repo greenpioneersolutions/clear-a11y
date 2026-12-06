@@ -9,10 +9,15 @@ export interface ScopeNarrowingFlags {
   maxStories?: unknown;
   /** `--previous`: a retest only re-checks what the earlier report held. */
   previous?: unknown;
+  /** `--engines <list>`: running only some engines leaves the other engines' findings unchecked. */
+  engines?: readonly string[];
 }
 
+/** An empty `--engines` list narrows nothing, so only a non-empty list counts as set. */
+const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
+
 const isSet = (value: unknown): boolean =>
-  value !== undefined && value !== null && value !== false && value !== '';
+  value !== undefined && value !== null && value !== false && value !== '' && !isEmptyList(value);
 
 /**
  * Coverage scope of a `scan` run for run analytics: `full` only for a repo target with no flag that
@@ -29,6 +34,7 @@ export function cliScanScope(
     flags.routes,
     flags.maxStories,
     flags.previous,
+    flags.engines,
   ].some(isSet);
   return narrowed ? 'partial' : 'full';
 }
