@@ -63,6 +63,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Check PDFs linked from your pages or kept in your repo with veraPDF: install, options, rules and limits.',
   },
   {
+    source: 'docs/native.md',
+    slug: 'guides/native',
+    title: 'Native apps',
+    description:
+      'Scan iOS and Android apps with Appium: requirements, quick start, rules, React Native source mapping, recording, tests and limits.',
+  },
+  {
     source: 'docs/desktop.md',
     slug: 'guides/desktop',
     title: 'Desktop app',
