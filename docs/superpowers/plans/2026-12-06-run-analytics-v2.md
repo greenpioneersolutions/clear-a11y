@@ -33,6 +33,8 @@
 8. Retention = `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` (0 = keep forever, default), pruned at start-up and every 24 h; `DELETE /runs/:runId` and `DELETE /runs?repo=&before=` (at least one filter required).
 9. Version bumps and changelog come from `nx release` + conventional commits; no manual bumps.
 10. Time to fix is measured from the finding's most recent opening (first seen, or its latest reopen) to the fix, so time spent fixed never counts.
+11. Page keys keep the Storybook story `id` query parameter (story iframe URLs differ only by `?id=`), so each story has its own page hash; every other query string and fragment is still dropped.
+12. Any page with a load error (`page.error`) or any engine error downgrades `full` to `partial`. If an event is still over `RUN_EVENT_MAX_BYTES` after hashes are dropped, the builder trims the findings list and sets `truncated: true` (counts stay exact).
 
 ---
 
