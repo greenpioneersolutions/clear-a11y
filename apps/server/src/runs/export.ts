@@ -31,7 +31,8 @@ export const FINDING_EXPORT_COLUMNS = [
 ] as const;
 
 /** A string cell starting with one of these is read as a formula by spreadsheets. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+/** Leading whitespace is skipped first: some spreadsheets trim it and then evaluate the formula. */
+const FORMULA_START = /^[ \t\r\n]*[=+\-@]|^[\t\r]/;
 
 function cell(value: ExportCell | undefined): string {
   if (value === null || value === undefined) return '';

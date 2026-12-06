@@ -21,7 +21,7 @@ describe('toCsv', () => {
     expect(csv).toBe('a,b,c,d\r\n"x,y","say ""hi""","l1\nl2","l1\r\nl2"\r\n');
   });
 
-  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx'])(
+  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', ' =1+1', '  @SUM(A1)'])(
     'guards a string starting with %j',
     (v) => {
       const out = toCsv([{ a: v }], ['a']).split('\r\n')[1] ?? '';
