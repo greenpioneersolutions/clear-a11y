@@ -28,7 +28,7 @@ export interface RunEventContext {
   target: RunEventTargetType;
   /** Which entry point produced the run. */
   source: RunEventSource;
-  /** How much of the target the run covered. Any engine error downgrades `full` to `partial`. */
+  /** How much of the target the run covered. Any engine or page load error downgrades `full` to `partial`. */
   scope: CoverageScope;
   /** Salt for page hashes; when absent, no hashes are sent. */
   pageHashSalt?: string;
@@ -79,9 +79,13 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     context.timestamp ??
     (Number.isNaN(finishedAt.getTime()) ? new Date() : finishedAt).toISOString();
   const scope: CoverageScope =
-    context.scope === 'full' && result.errors.length === 0 ? 'full' : 'partial';
+    context.scope === 'full' && result.errors.length === 0 && result.pages.every((p) => !p.error)
+      ? 'full'
+      : 'partial';
+  // One id per build: the size fallback re-assembles the event and must keep it.
+  const runId = context.runId ?? randomUUID();
 
-  const assemble = (withHashes: boolean): unknown => {
+  const assemble = (withHashes: boolean, maxFindings = RUN_EVENT_MAX_FINDINGS): unknown => {
     let hashes: string[] | undefined;
     const indexByKey = new Map<string, number>();
     const salt = context.pageHashSalt;
@@ -90,8 +94,7 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
       if (keys.length > 0 && keys.length <= RUN_EVENT_MAX_PAGES) {
         const byHash = new Map(keys.map((k) => [hashPage(salt, k), k] as const));
         hashes = [...byHash.keys()].sort();
-        const keyByHash = byHash;
-        hashes.forEach((h, i) => indexByKey.set(keyByHash.get(h) ?? '', i));
+        hashes.forEach((h, i) => indexByKey.set(byHash.get(h) ?? '', i));
       }
     }
     const findings = result.findings
@@ -119,7 +122,7 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
       : undefined;
     return {
       schemaVersion: RUN_EVENT_SCHEMA_VERSION,
-      runId: context.runId ?? randomUUID(),
+      runId,
       timestamp,
       tool: {
         name: 'clear-a11y',
@@ -132,16 +135,28 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
       target: { type: context.target, pages: pageCount(result) },
       coverage: { scope, ...(hashes ? { pages: hashes } : {}) },
       counts: { total: result.findings.length, byTier, bySc },
-      findings: findings.slice(0, RUN_EVENT_MAX_FINDINGS),
-      ...(findings.length > RUN_EVENT_MAX_FINDINGS ? { truncated: true } : {}),
+      findings: findings.slice(0, maxFindings),
+      ...(findings.length > maxFindings ? { truncated: true } : {}),
       ...(retest ? { retest } : {}),
       ...(context.review ? { review: context.review } : {}),
       ...(context.fix ? { fix: context.fix } : {}),
     };
   };
 
+  const tooBig = (c: unknown): boolean => JSON.stringify(c).length > RUN_EVENT_MAX_BYTES;
   let candidate = assemble(true);
   // Page hashes are the first thing to go when the event would not fit the server's body limit.
-  if (JSON.stringify(candidate).length > RUN_EVENT_MAX_BYTES) candidate = assemble(false);
+  if (tooBig(candidate)) candidate = assemble(false);
+  if (tooBig(candidate)) {
+    // Then findings: keep the longest prefix that fits. Counts stay exact.
+    let lo = 0;
+    let hi = Math.min(result.findings.length, RUN_EVENT_MAX_FINDINGS);
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (tooBig(assemble(false, mid))) hi = mid - 1;
+      else lo = mid;
+    }
+    candidate = assemble(false, lo);
+  }
   return RunEventV2Schema.parse(candidate);
 }

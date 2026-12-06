@@ -8,11 +8,23 @@ import type { ScanResult } from '@clear-a11y/core';
  */
 export function pageKey(url: string, state: string, viewport: string): string {
   let location: string;
+  let query = '';
   try {
     const u = new URL(url);
-    location = `${u.origin}${u.pathname}`;
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      location = `${u.origin}${u.pathname}`;
+      query = u.search;
+    } else throw new Error('not an http url');
   } catch {
-    location = url.split('#')[0]?.split('?')[0] ?? url;
+    const noFragment = url.split('#')[0] ?? url;
+    const at = noFragment.indexOf('?');
+    location = at === -1 ? noFragment : noFragment.slice(0, at);
+    query = at === -1 ? '' : noFragment.slice(at);
+  }
+  // Storybook renders every story on iframe.html, so the story id is what tells pages apart.
+  if (location.endsWith('iframe.html')) {
+    const id = new URLSearchParams(query).get('id');
+    if (id) location += `?id=${id}`;
   }
   return `${viewport} ${state} ${location}`;
 }

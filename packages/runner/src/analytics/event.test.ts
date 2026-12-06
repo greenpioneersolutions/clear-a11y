@@ -1,15 +1,24 @@
 import {
+  countRetestStatuses,
   createFinding,
   RUN_EVENT_MAX_BYTES,
   RUN_EVENT_MAX_FINDINGS,
   RUN_EVENT_MAX_PAGES,
   RunEventSchema,
+  RunEventV2Schema,
   SCAN_RESULT_SCHEMA_VERSION,
   summarize,
   type Finding,
+  type RetestItem,
   type ScanResult,
 } from '@clear-a11y/core';
+import { randomUUID } from 'node:crypto';
 import { buildRunEvent } from './event.js';
+vi.mock('node:crypto', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:crypto')>();
+  return { ...actual, randomUUID: vi.fn(actual.randomUUID) };
+});
+
 import { coveredPageKeys, hashPage } from './page-hash.js';
 
 /** Distinctive strings planted in every page-derived field. None may appear in the event. */
@@ -188,7 +197,7 @@ describe('buildRunEvent', () => {
 
   it('caps the finding list but keeps exact counts', () => {
     const many = Array.from({ length: RUN_EVENT_MAX_FINDINGS + 5 }, (_, i) => leakyFinding(i));
-    const event = buildRunEvent(result(many), { target: 'repo' });
+    const event = buildRunEvent(result(many), { target: 'repo', source: 'cli', scope: 'partial' });
     expect(event.findings).toHaveLength(RUN_EVENT_MAX_FINDINGS);
     expect(event.truncated).toBe(true);
     expect(event.counts.total).toBe(RUN_EVENT_MAX_FINDINGS + 5);
@@ -208,6 +217,17 @@ describe('buildRunEvent', () => {
     expect(withError.coverage.scope).toBe('partial');
     const clean = buildRunEvent({ ...result(findings), errors: [] }, { ...context, scope: 'full' });
     expect(clean.coverage.scope).toBe('full');
+  });
+
+  it('downgrades full to partial when a page failed to load', () => {
+    const input = result(findings);
+    input.errors = [];
+    expect(buildRunEvent(input, { ...context, scope: 'full' }).coverage.scope).toBe('full');
+    input.pages = [
+      ...input.pages,
+      { url: 'https://down.test/', viewport: 'desktop', states: [], error: 'boom' },
+    ];
+    expect(buildRunEvent(input, { ...context, scope: 'full' }).coverage.scope).toBe('partial');
   });
 
   describe('page hashes', () => {
@@ -232,8 +252,14 @@ describe('buildRunEvent', () => {
       expect(event.coverage.pages).toEqual(expected);
       const [errored, mobile, cartFinding] = event.findings;
       expect(errored?.page).toBeUndefined();
-      const mobileHash = hashPage(salt, coveredPageKeys(input).find((k) => k.startsWith('mobile'))!);
-      const cartHash = hashPage(salt, coveredPageKeys(input).find((k) => k.includes('/cart'))!);
+      const mobileHash = hashPage(
+        salt,
+        coveredPageKeys(input).find((k) => k.startsWith('mobile'))!,
+      );
+      const cartHash = hashPage(
+        salt,
+        coveredPageKeys(input).find((k) => k.includes('/cart'))!,
+      );
       expect(event.coverage.pages?.[mobile?.page ?? -1]).toBe(mobileHash);
       expect(event.coverage.pages?.[cartFinding?.page ?? -1]).toBe(cartHash);
       expect(RunEventSchema.safeParse(event).success).toBe(true);
@@ -258,56 +284,106 @@ describe('buildRunEvent', () => {
       expect(event.findings.every((f) => f.page === undefined)).toBe(true);
     });
 
-    it('drops the hashes when the event would exceed the size budget', () => {
+    describe('size budget', () => {
       const longRule = `static/${'a'.repeat(100)}`;
-      const many = Array.from({ length: 1000 }, (_, i) =>
-        leakyFinding(i, {
-          ruleId: longRule,
-          page: { url: cart, state: 'default', viewport: 'desktop' },
-        }),
-      );
-      const input = result(many);
-      const event = buildRunEvent(input, { ...context, pageHashSalt: salt });
-      // The same page with one finding keeps its hashes: only the size budget drops them.
-      const small = buildRunEvent(
-        { ...input, findings: many.slice(0, 1) },
-        { ...context, pageHashSalt: salt },
-      );
-      expect(JSON.stringify(small).length).toBeLessThan(RUN_EVENT_MAX_BYTES);
-      expect(small.coverage.pages).toHaveLength(1);
-      expect(event.coverage.pages).toBeUndefined();
-      expect(event.findings.every((f) => f.page === undefined)).toBe(true);
+      const manyOnCart = (n: number) =>
+        Array.from({ length: n }, (_, i) =>
+          leakyFinding(i, {
+            ruleId: longRule,
+            page: { url: cart, state: 'default', viewport: 'desktop' },
+          }),
+        );
+      const size = (e: unknown) => JSON.stringify(e).length;
+
+      it('drops the hashes first, with every finding kept', () => {
+        const input = (n: number) => result(manyOnCart(n));
+        const salted = (n: number) => buildRunEvent(input(n), { ...context, pageHashSalt: salt });
+        // First finding count where the hashes no longer fit.
+        let n = 1;
+        while (n < RUN_EVENT_MAX_FINDINGS && salted(n).coverage.pages) n++;
+        expect(n).toBeGreaterThan(1);
+        expect(n).toBeLessThan(RUN_EVENT_MAX_FINDINGS);
+        const dropped = salted(n);
+        expect(dropped.coverage.pages).toBeUndefined();
+        expect(dropped.findings).toHaveLength(n);
+        expect(dropped.truncated).toBeUndefined();
+        expect(dropped.findings.every((f) => f.page === undefined)).toBe(true);
+        expect(size(dropped)).toBeLessThanOrEqual(RUN_EVENT_MAX_BYTES);
+        // The one before it kept its hashes.
+        expect(salted(n - 1).coverage.pages).toHaveLength(2);
+      });
+
+      it('then trims findings, keeping exact counts and a valid event under the budget', () => {
+        const many = manyOnCart(RUN_EVENT_MAX_FINDINGS);
+        const event = buildRunEvent(result(many), { ...context, pageHashSalt: salt });
+        expect(event.coverage.pages).toBeUndefined();
+        expect(event.truncated).toBe(true);
+        expect(event.findings.length).toBeGreaterThan(0);
+        expect(event.findings.length).toBeLessThan(RUN_EVENT_MAX_FINDINGS);
+        expect(event.counts.total).toBe(RUN_EVENT_MAX_FINDINGS);
+        expect(event.counts.byTier.violation).toBe(RUN_EVENT_MAX_FINDINGS);
+        expect(size(event)).toBeLessThanOrEqual(RUN_EVENT_MAX_BYTES);
+        expect(RunEventV2Schema.safeParse(event).success).toBe(true);
+      });
+
+      it('computes the run id once even when the event is assembled again', () => {
+        const { runId: _runId, ...noRunId } = context;
+        void _runId;
+        vi.mocked(randomUUID).mockClear();
+        const event = buildRunEvent(result(manyOnCart(RUN_EVENT_MAX_FINDINGS)), {
+          ...noRunId,
+          pageHashSalt: salt,
+        });
+        expect(event.truncated).toBe(true);
+        expect(randomUUID).toHaveBeenCalledTimes(1);
+        expect(event.runId).toMatch(/^[0-9a-f-]{36}$/);
+      });
     });
   });
 
   describe('retest block', () => {
-    const item = (previous: Finding, status: 'resolved' | 'still-open' | 'resolved-differently') =>
-      ({
-        previous,
-        status,
-        locatedBy: 'selector',
-        currentFindingIds: [],
-        checks: [],
-        note: 'n',
-      }) as const;
-    const [f1, f2, f3] = findings as [Finding, Finding, Finding];
-    const retestResult = (): ScanResult => ({
-      ...result([]),
-      retest: {
-        previous: {
-          file: 'a.json',
-          startedAt: '2026-12-01T00:00:00.000Z',
-          tool: { name: 'clear-a11y', version: '0.1.0' },
-          findings: 3,
-        },
-        counts: { resolved: 1, 'resolved-differently': 1, 'still-open': 1 },
-        items: [item(f1, 'resolved'), item(f2, 'still-open'), item(f3, 'resolved-differently')],
-        newFindingIds: [],
-      },
+    const item = (
+      previous: Finding,
+      status: 'resolved' | 'still-open' | 'resolved-differently',
+    ): RetestItem => ({
+      previous,
+      status,
+      locatedBy: 'selector',
+      currentFindingIds: [],
+      checks: [],
+      note: 'n',
     });
+    const [f1, f2, f3] = findings as [Finding, Finding, Finding];
+    const retestResult = (): ScanResult => {
+      const items = [
+        item(f1, 'resolved'),
+        item(f2, 'still-open'),
+        item(f3, 'resolved-differently'),
+      ];
+      return {
+        ...result([]),
+        retest: {
+          previous: {
+            file: 'a.json',
+            startedAt: '2026-12-01T00:00:00.000Z',
+            tool: { name: 'clear-a11y', version: '0.1.0' },
+            findings: 3,
+          },
+          counts: countRetestStatuses(items),
+          items,
+          newFindingIds: [],
+        },
+      };
+    };
 
     it('fills missing statuses with 0 and lists fixed ids', () => {
-      const event = buildRunEvent(retestResult(), { ...context, source: 'retest' });
+      const r = retestResult();
+      // A report written by an older version can carry a partial counts object.
+      r.retest = {
+        ...r.retest!,
+        counts: { resolved: 1, 'resolved-differently': 1, 'still-open': 1 },
+      } as unknown as ScanResult['retest'];
+      const event = buildRunEvent(r, { ...context, source: 'retest' });
       expect(event.retest).toEqual({
         counts: {
           resolved: 1,

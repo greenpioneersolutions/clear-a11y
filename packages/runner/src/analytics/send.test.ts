@@ -388,4 +388,22 @@ describe('reportRun: v2 fields', () => {
     });
     expect(viaConfig.status === 'sent' && viaConfig.event.repo).toEqual({ name: 'payments' });
   });
+
+  it('ignores an options.repo that is not a plain name and falls back to the git remote', async () => {
+    const git: GitRunner = async (args) =>
+      args.includes('rev-parse') ? undefined : 'https://h.test/x/other.git';
+    const outcome = await reportRun({
+      ...base,
+      git,
+      source: 'action',
+      repo: 'https://user:token@github.com/acme/web',
+      analytics: analytics('https://a.test/runs'),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(outcome.status).toBe('sent');
+    const repo = outcome.status === 'sent' ? outcome.event.repo : undefined;
+    expect(repo?.name).not.toMatch(/token|user/);
+    expect(repo?.name).toBe('x/other');
+  });
 });

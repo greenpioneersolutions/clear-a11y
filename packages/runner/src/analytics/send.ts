@@ -1,3 +1,4 @@
+import { isValidRepoName } from '@clear-a11y/core';
 import type {
   AnalyticsConfig,
   CoverageScope,
@@ -119,7 +120,10 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
     const token = tokenEnv ? env[tokenEnv]?.trim() : undefined;
     if (tokenEnv && !token) return fail(`environment variable ${tokenEnv} is empty`);
     const git = await detectGitInfo(options.gitDir, options.git ?? runGit);
-    const name = repo ?? options.repo ?? git.name;
+    const name =
+      repo ??
+      (options.repo && isValidRepoName(options.repo) ? options.repo : undefined) ??
+      git.name;
     let pageHashSalt: string | undefined;
     if (pageHashes && pageHashSaltEnv) {
       pageHashSalt = env[pageHashSaltEnv]?.trim() || undefined;
