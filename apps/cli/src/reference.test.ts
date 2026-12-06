@@ -58,6 +58,7 @@ describe('describeProgram', () => {
       'fix',
       'bench',
       'explain',
+      'analytics',
     ]);
     const scan = ref.commands[0];
     expect(scan?.options.find((o) => o.flags.includes('--out'))?.default).toBe('.clear-a11y');

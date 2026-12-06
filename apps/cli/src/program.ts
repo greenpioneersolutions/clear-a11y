@@ -19,8 +19,10 @@ import {
   diffToText,
   parseFormats,
   parseScanResult,
+  renderAnalyticsHtml,
   toText,
   writeReports,
+  type AnalyticsDashboardData,
   type ReportFormat,
 } from '@clear-a11y/reporter';
 import {
@@ -58,6 +60,7 @@ import {
   type TicketAction,
 } from '@clear-a11y/tickets';
 import { Command, InvalidArgumentError, Option } from 'commander';
+import { z } from 'zod';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
@@ -81,7 +84,15 @@ export interface Io {
   color?: boolean;
   /** Environment for `DO_NOT_TRACK` and the analytics token. Default: `process.env`. */
   env?: NodeJS.ProcessEnv;
+  /** HTTP client for `clear-a11y analytics`. Default: the global `fetch`. Tests pass a fake. */
+  fetch?: AnalyticsFetch;
 }
+
+/** The part of `fetch` that `clear-a11y analytics` uses. */
+export type AnalyticsFetch = (
+  url: string,
+  init: RequestInit,
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 const processIo: Io = {
   out: (t) => process.stdout.write(t),
@@ -847,8 +858,237 @@ export function createProgram(io: Io = processIo): Command {
       if (result.kind === 'none') io.setExitCode(1);
     });
 
+  program
+    .command('analytics')
+    .description(
+      'Build the run analytics dashboard from your self-hosted Clear A11Y server: reads GET /runs/summary and GET /runs/lifecycle and writes analytics.json and a self-contained, accessible analytics.html (open findings by tier, new and fixed findings, median time to fix, a weekly trend, runs by repo and source, top recurring rules, retest, review and fix outcomes). The bearer token is read from an environment variable and never printed.',
+    )
+    .requiredOption(
+      '--server <url>',
+      'base URL of your Clear A11Y server, e.g. https://a11y.internal.example.com (http or https)',
+      wrap(analyticsServerUrl),
+    )
+    .option('--repo <name>', 'only runs of this repo (owner/name)')
+    .option('--since <date>', 'start of the window: YYYY-MM-DD or an ISO date-time')
+    .option('--until <date>', 'end of the window: YYYY-MM-DD (the whole day) or an ISO date-time')
+    .option(
+      '--token-env <name>',
+      'environment variable that holds the server bearer token',
+      'CLEAR_A11Y_ANALYTICS_TOKEN',
+    )
+    .option(
+      '-o, --out <dir>',
+      'where analytics.json and analytics.html go',
+      '.clear-a11y/analytics',
+    )
+    .option('--json', 'print analytics.json to stdout instead of a summary')
+    .action(
+      async (flags: {
+        server: string;
+        repo?: string;
+        since?: string;
+        until?: string;
+        tokenEnv: string;
+        out: string;
+        json?: boolean;
+      }) => {
+        const env = io.env ?? process.env;
+        const token = env[flags.tokenEnv]?.trim() || undefined;
+        const query = {
+          ...(flags.repo ? { repo: flags.repo } : {}),
+          ...(flags.since ? { since: flags.since } : {}),
+          ...(flags.until ? { until: flags.until } : {}),
+        };
+        const fail = (message: string) => {
+          io.err(`clear-a11y analytics: ${message}\n`);
+          io.setExitCode(1);
+        };
+        const get = (path: '/runs/summary' | '/runs/lifecycle') =>
+          fetchAnalyticsJson(io.fetch ?? ((url, init) => fetch(url, init)), {
+            url: analyticsEndpoint(flags.server, path, query),
+            path,
+            token,
+            tokenEnv: flags.tokenEnv,
+          });
+        const summaryRes = await get('/runs/summary');
+        if (!summaryRes.ok) return fail(summaryRes.message);
+        const summary = RunsSummaryResponseSchema.safeParse(summaryRes.body);
+        if (!summary.success) return fail(unexpectedShape('/runs/summary'));
+        const lifecycleRes = await get('/runs/lifecycle');
+        if (!lifecycleRes.ok) return fail(lifecycleRes.message);
+        const lifecycle = LifecycleResponseSchema.safeParse(lifecycleRes.body);
+        if (!lifecycle.success) return fail(unexpectedShape('/runs/lifecycle'));
+
+        const data: AnalyticsDashboardData = {
+          generatedAt: new Date().toISOString(),
+          server: flags.server,
+          query,
+          summary: summary.data,
+          lifecycle: lifecycle.data,
+        };
+        const outDir = resolve(flags.out);
+        await mkdir(outDir, { recursive: true });
+        const json = JSON.stringify(data, null, 2) + '\n';
+        const jsonPath = join(outDir, 'analytics.json');
+        const htmlPath = join(outDir, 'analytics.html');
+        await writeFile(jsonPath, json);
+        await writeFile(htmlPath, renderAnalyticsHtml(data));
+        if (flags.json) {
+          io.out(json);
+          return;
+        }
+        const s = data.lifecycle.summary;
+        io.out(
+          `${data.summary.runs} run${data.summary.runs === 1 ? '' : 's'} in the window. ` +
+            `Open findings: ${s.open.total} (${s.open.violation} violation, ${s.open.likely} likely, ${s.open['needs-review']} needs review); ` +
+            `${s.newInWindow} new and ${s.fixedInWindow} fixed in the window.\n`,
+        );
+        io.out(`Wrote json: ${jsonPath}\nWrote html: ${htmlPath}\n`);
+      },
+    );
+
   return program;
 }
+
+const count = z.number().int().nonnegative();
+const tierTotals = z.object({
+  violation: z.number().int(),
+  likely: z.number().int(),
+  'needs-review': z.number().int(),
+  total: z.number().int(),
+});
+const outcomeCounts = z.record(z.string(), z.number()).nullable();
+
+/** The `GET /runs/summary` response, as the dashboard reads it (unknown fields are dropped). */
+export const RunsSummaryResponseSchema = z.object({
+  runs: count,
+  runsByRepo: z.array(
+    z.object({ repo: z.string().nullable(), runs: count, lastRunAt: z.string() }),
+  ),
+  topRecurringRules: z.array(
+    z.object({ ruleId: z.string(), runs: count, repos: count, findings: count }),
+  ),
+  findingsByTier: tierTotals,
+  bySource: z.array(z.object({ source: z.string(), runs: count })).default([]),
+  outcomes: z
+    .object({ retest: outcomeCounts, review: outcomeCounts, fix: outcomeCounts })
+    .default({ retest: null, review: null, fix: null }),
+});
+
+const timeToFix = z.object({ count, medianMs: z.number().nonnegative().nullable() });
+
+/** The `GET /runs/lifecycle` response without its findings list. */
+export const LifecycleResponseSchema = z.object({
+  window: z.object({ since: z.string().optional(), until: z.string().optional() }),
+  summary: z.object({
+    open: tierTotals,
+    newInWindow: count,
+    fixedInWindow: count,
+    reopenedInWindow: count,
+    timeToFix: timeToFix.extend({
+      byTier: z.object({ violation: timeToFix, likely: timeToFix, 'needs-review': timeToFix }),
+    }),
+  }),
+  trend: z.array(
+    z.object({
+      weekStart: z.string(),
+      runs: count,
+      open: tierTotals,
+      new: count,
+      fixed: count,
+      reopened: count,
+    }),
+  ),
+});
+
+/** Timeout for each analytics request. */
+export const ANALYTICS_FETCH_TIMEOUT_MS = 10_000;
+
+/** Checks `--server`: an http(s) URL without credentials, query or fragment. Returns it normalized. */
+export function analyticsServerUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('--server must be an http or https URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    throw new Error('--server must be an http or https URL');
+  if (url.username || url.password)
+    throw new Error(
+      '--server must not contain a user name or password; put the token in the variable named by --token-env',
+    );
+  url.search = '';
+  url.hash = '';
+  return url.href.replace(/\/+$/, '');
+}
+
+/** `<server>/runs/summary?repo=...&since=...&until=...` (the server path is kept as a prefix). */
+export function analyticsEndpoint(
+  server: string,
+  path: string,
+  query: { repo?: string; since?: string; until?: string },
+): string {
+  const url = new URL(`${server.replace(/\/+$/, '')}${path}`);
+  for (const key of ['repo', 'since', 'until'] as const) {
+    const value = query[key];
+    if (value) url.searchParams.set(key, value);
+  }
+  return url.href;
+}
+
+type AnalyticsResponse = { ok: true; body: unknown } | { ok: false; message: string };
+
+/** One GET with the bearer token. Never throws, and no message ever contains the token. */
+export async function fetchAnalyticsJson(
+  doFetch: AnalyticsFetch,
+  options: { url: string; path: string; token: string | undefined; tokenEnv: string },
+): Promise<AnalyticsResponse> {
+  const { path, token, tokenEnv } = options;
+  let res: Awaited<ReturnType<AnalyticsFetch>>;
+  try {
+    res = await doFetch(options.url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': `clear-a11y/${VERSION}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      // Refuse redirects, so the token only ever goes to the server named by --server.
+      redirect: 'error',
+      signal: AbortSignal.timeout(ANALYTICS_FETCH_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const e = err as { name?: string; cause?: { code?: string } };
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError')
+      return {
+        ok: false,
+        message: `${path} timed out after ${ANALYTICS_FETCH_TIMEOUT_MS / 1000} s.`,
+      };
+    return {
+      ok: false,
+      message: `could not reach the server for ${path} (${e?.cause?.code ? `network error ${e.cause.code}` : 'network error or redirect'}).`,
+    };
+  }
+  if (res.status === 401 || res.status === 403) {
+    const hint = token
+      ? `Check the token in ${tokenEnv}.`
+      : `${tokenEnv} is not set; put the server's bearer token in it (or name another variable with --token-env).`;
+    return { ok: false, message: `the server refused ${path} (HTTP ${res.status}). ${hint}` };
+  }
+  if (!res.ok) {
+    const hint = res.status === 400 ? ' Check --repo, --since and --until.' : '';
+    return { ok: false, message: `the server answered HTTP ${res.status} for ${path}.${hint}` };
+  }
+  try {
+    return { ok: true, body: await res.json() };
+  } catch {
+    return { ok: false, message: `the server did not return JSON for ${path}.` };
+  }
+}
+
+const unexpectedShape = (path: string) =>
+  `the server's ${path} response is not what this version of clear-a11y expects. Is the server older than the CLI?`;
 
 const parseTierValue = (v: string): Tier => {
   if (!(TIERS_LIST as readonly string[]).includes(v))

@@ -76,7 +76,7 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, watch, diff, issues, fix, bench and explain commands', () => {
+  it('defines scan, retest, report, review, watch, diff, issues, fix, bench, explain and analytics commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
@@ -88,6 +88,7 @@ describe('program', () => {
       'fix',
       'bench',
       'explain',
+      'analytics',
     ]);
   });
 
@@ -464,4 +465,208 @@ describe('fix', () => {
     expect(text).toMatch(/✗ src\/Toolbar.tsx:7 .*\n\s+Dropped: retest still finds/);
     expect((await readdir(out)).filter((f) => f.endsWith('.patch'))).toHaveLength(4);
   }, 120_000);
+});
+
+describe('analytics', () => {
+  const tiers = (violation: number, likely: number, review: number) => ({
+    violation,
+    likely,
+    'needs-review': review,
+    total: violation + likely + review,
+  });
+  const ttf = { count: 1, medianMs: 86_400_000 };
+  const SUMMARY = {
+    runs: 4,
+    runsByRepo: [{ repo: 'acme/shop', runs: 4, lastRunAt: '2026-11-29T14:05:00.000Z' }],
+    topRecurringRules: [{ ruleId: 'static/image-alt', runs: 3, repos: 1, findings: 6 }],
+    findingsByTier: tiers(3, 2, 1),
+    bySource: [{ source: 'cli', runs: 4 }],
+    outcomes: { retest: null, review: null, fix: null },
+  };
+  const LIFECYCLE = {
+    window: { since: '2026-11-01T00:00:00.000Z' },
+    summary: {
+      open: tiers(1, 1, 0),
+      newInWindow: 3,
+      fixedInWindow: 1,
+      reopenedInWindow: 0,
+      timeToFix: {
+        ...ttf,
+        byTier: { violation: ttf, likely: { count: 0, medianMs: null }, 'needs-review': ttf },
+      },
+    },
+    trend: [
+      {
+        weekStart: '2026-11-23T00:00:00.000Z',
+        runs: 4,
+        open: tiers(1, 1, 0),
+        new: 3,
+        fixed: 1,
+        reopened: 0,
+      },
+    ],
+    findings: [],
+  };
+  const TOKEN = 'secret-analytics-token';
+
+  function fakeFetch(status = 200) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetch = async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const body = new URL(url).pathname.endsWith('/runs/summary') ? SUMMARY : LIFECYCLE;
+      return { ok: status >= 200 && status < 300, status, json: async () => body };
+    };
+    return { calls, fetch };
+  }
+
+  it('fetches the summary and lifecycle with the token and writes analytics.json and analytics.html', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-analytics-'));
+    const f = fakeFetch();
+    const h = io();
+    const code = await run(
+      [
+        'analytics',
+        '--server',
+        'https://a11y.example.test/base/',
+        '--repo',
+        'acme/shop',
+        '--since',
+        '2026-11-01',
+        '-o',
+        dir,
+      ],
+      { ...h.io, env: { CLEAR_A11Y_ANALYTICS_TOKEN: TOKEN }, fetch: f.fetch },
+    );
+    expect(code).toBe(0);
+    expect(f.calls.map((c) => c.url)).toEqual([
+      'https://a11y.example.test/base/runs/summary?repo=acme%2Fshop&since=2026-11-01',
+      'https://a11y.example.test/base/runs/lifecycle?repo=acme%2Fshop&since=2026-11-01',
+    ]);
+    for (const { init } of f.calls) {
+      expect((init.headers as Record<string, string>)['Authorization']).toBe(`Bearer ${TOKEN}`);
+      expect(init.redirect).toBe('error');
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    }
+    const data = JSON.parse(await readFile(join(dir, 'analytics.json'), 'utf-8'));
+    expect(data).toMatchObject({
+      server: 'https://a11y.example.test/base',
+      query: { repo: 'acme/shop', since: '2026-11-01' },
+      summary: SUMMARY,
+      lifecycle: { summary: LIFECYCLE.summary, trend: LIFECYCLE.trend },
+    });
+    const html = await readFile(join(dir, 'analytics.html'), 'utf-8');
+    expect(html).toContain('<h1>Accessibility analytics</h1>');
+    expect(html).toContain('<code>static/image-alt</code>');
+    const printed = h.out.join('') + h.err.join('');
+    expect(printed).toContain('Open findings: 2 (1 violation, 1 likely, 0 needs review)');
+    expect(printed).toContain(`Wrote html: ${join(dir, 'analytics.html')}`);
+    expect(printed + html + JSON.stringify(data)).not.toContain(TOKEN);
+  });
+
+  it('reads the token from the variable named by --token-env and prints JSON with --json', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-analytics-'));
+    const f = fakeFetch();
+    const h = io();
+    const code = await run(
+      [
+        'analytics',
+        '--server',
+        'http://localhost:3000',
+        '--token-env',
+        'MY_TOKEN',
+        '--json',
+        '-o',
+        dir,
+      ],
+      { ...h.io, env: { MY_TOKEN: TOKEN }, fetch: f.fetch },
+    );
+    expect(code).toBe(0);
+    expect(f.calls[0]?.url).toBe('http://localhost:3000/runs/summary');
+    expect((f.calls[0]?.init.headers as Record<string, string>)['Authorization']).toBe(
+      `Bearer ${TOKEN}`,
+    );
+    expect(JSON.parse(h.out.join(''))).toMatchObject({ summary: { runs: 4 } });
+  });
+
+  it('exits 1 with a clear message when the server refuses the token, and writes nothing', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-analytics-'));
+    const out = join(dir, 'out');
+    const f = fakeFetch(401);
+    const h = io();
+    const code = await run(['analytics', '--server', 'https://a11y.example.test', '-o', out], {
+      ...h.io,
+      env: { CLEAR_A11Y_ANALYTICS_TOKEN: TOKEN },
+      fetch: f.fetch,
+    });
+    expect(code).toBe(1);
+    expect(f.calls).toHaveLength(1);
+    const err = h.err.join('');
+    expect(err).toContain('the server refused /runs/summary (HTTP 401)');
+    expect(err).toContain('Check the token in CLEAR_A11Y_ANALYTICS_TOKEN');
+    expect(err + h.out.join('')).not.toContain(TOKEN);
+    await expect(readdir(out)).rejects.toThrow();
+  });
+
+  it('says which variable to set when no token is configured', async () => {
+    const f = fakeFetch(401);
+    const h = io();
+    const code = await run(['analytics', '--server', 'https://a11y.example.test'], {
+      ...h.io,
+      env: {},
+      fetch: f.fetch,
+    });
+    expect(code).toBe(1);
+    expect(f.calls[0]?.init.headers).not.toHaveProperty('Authorization');
+    expect(h.err.join('')).toContain('CLEAR_A11Y_ANALYTICS_TOKEN is not set');
+  });
+
+  it('exits 1 on other errors, network failures and unexpected responses', async () => {
+    const h1 = io();
+    expect(
+      await run(['analytics', '--server', 'https://a11y.example.test', '--since', 'x'], {
+        ...h1.io,
+        env: {},
+        fetch: fakeFetch(400).fetch,
+      }),
+    ).toBe(1);
+    expect(h1.err.join('')).toContain(
+      'HTTP 400 for /runs/summary. Check --repo, --since and --until.',
+    );
+
+    const h2 = io();
+    const offline = async () => {
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+    };
+    expect(
+      await run(['analytics', '--server', 'https://a11y.example.test'], {
+        ...h2.io,
+        env: {},
+        fetch: offline,
+      }),
+    ).toBe(1);
+    expect(h2.err.join('')).toContain('network error ECONNREFUSED');
+
+    const h3 = io();
+    const wrong = async () => ({ ok: true, status: 200, json: async () => ({ hello: 'world' }) });
+    expect(
+      await run(['analytics', '--server', 'https://a11y.example.test'], {
+        ...h3.io,
+        env: {},
+        fetch: wrong,
+      }),
+    ).toBe(1);
+    expect(h3.err.join('')).toContain("the server's /runs/summary response is not what");
+  });
+
+  it('only accepts http(s) server URLs without credentials', async () => {
+    for (const server of ['file:///etc/passwd', 'not a url', 'https://user:pw@a11y.example.test']) {
+      const h = io();
+      const f = fakeFetch();
+      expect(
+        await run(['analytics', '--server', server], { ...h.io, fetch: f.fetch }),
+      ).toBeGreaterThan(0);
+      expect(f.calls).toHaveLength(0);
+      expect(h.err.join('')).toMatch(/--server must/);
+    }
+  });
 });
