@@ -1,0 +1,215 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { RunEvent } from '@clear-a11y/core';
+import { RunStore } from './run-store.js';
+
+const HASH_A = 'a'.repeat(32);
+const HASH_B = 'b'.repeat(32);
+
+function v2(overrides: Partial<RunEvent> = {}): RunEvent {
+  return {
+    schemaVersion: 2,
+    runId: randomUUID(),
+    timestamp: '2026-12-05T10:00:00.000Z',
+    tool: { name: 'clear-a11y', version: '0.2.0' },
+    repo: { name: 'acme/web', commit: 'abcdef1' },
+    source: 'retest',
+    target: { type: 'url', pages: 2 },
+    coverage: { scope: 'full', pages: [HASH_A, HASH_B] },
+    counts: {
+      total: 2,
+      byTier: { violation: 1, likely: 1, 'needs-review': 0 },
+      bySc: { '1.1.1': 2 },
+    },
+    findings: [
+      { id: 'f1', ruleId: 'static/image-alt', tier: 'violation', page: 1 },
+      { id: 'f2', ruleId: 'visual/contrast', tier: 'likely' },
+    ],
+    retest: {
+      counts: {
+        resolved: 1,
+        'resolved-differently': 0,
+        'still-open': 1,
+        changed: 0,
+        'element-removed': 0,
+        'not-verifiable': 0,
+      },
+      fixed: ['old1', 'old2'],
+    },
+    review: { confirmed: 1, rejected: 2, skipped: 3, manual: 4 },
+    fix: { drafted: 1, kept: 2, dropped: 3, skipped: 4, error: 5 },
+    ...overrides,
+  };
+}
+
+const V1_SCHEMA = `
+CREATE TABLE runs (
+  run_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, timestamp TEXT NOT NULL,
+  tool_version TEXT NOT NULL, repo TEXT, git_commit TEXT, target_type TEXT NOT NULL,
+  pages INTEGER NOT NULL, total INTEGER NOT NULL, violation INTEGER NOT NULL,
+  likely INTEGER NOT NULL, needs_review INTEGER NOT NULL, by_sc TEXT NOT NULL,
+  truncated INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX runs_repo ON runs (repo);
+CREATE TABLE run_findings (
+  run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
+  finding_id TEXT NOT NULL, rule_id TEXT NOT NULL, tier TEXT NOT NULL,
+  PRIMARY KEY (run_id, finding_id)
+);
+CREATE INDEX run_findings_rule ON run_findings (rule_id);
+PRAGMA user_version = 1;
+`;
+
+describe('RunStore v2', () => {
+  it('migrates a v1 database and keeps its rows as cli/partial', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-migrate-'));
+    try {
+      const path = join(dir, 'analytics.db');
+      const old = new DatabaseSync(path);
+      old.exec(V1_SCHEMA);
+      old
+        .prepare(
+          `INSERT INTO runs VALUES ('r1','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z','0.1.0','acme/old',NULL,'url',1,1,1,0,0,'{}',0)`,
+        )
+        .run();
+      old
+        .prepare(`INSERT INTO run_findings VALUES ('r1','f1','static/image-alt','violation')`)
+        .run();
+      old.close();
+
+      const store = await RunStore.open(path);
+      const runs = store.lifecycleRuns({});
+      expect(runs).toHaveLength(1);
+      expect(runs[0]).toMatchObject({
+        runId: 'r1',
+        repo: 'acme/old',
+        source: 'cli',
+        scope: 'partial',
+        truncated: false,
+        findings: [{ id: 'f1', ruleId: 'static/image-alt', tier: 'violation' }],
+      });
+      expect(store.summary().runs).toBe(1);
+      store.close();
+
+      const check = new DatabaseSync(path);
+      expect(
+        (check.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
+      ).toBe(2);
+      check.close();
+      // Reopening a v2 database is a no-op.
+      (await RunStore.open(path)).close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a database newer than the supported schema', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-newer-'));
+    try {
+      const path = join(dir, 'analytics.db');
+      const db = new DatabaseSync(path);
+      db.exec('PRAGMA user_version = 3');
+      db.close();
+      await expect(RunStore.open(path)).rejects.toThrow(/newer server/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('round-trips source, scope, page hashes, finding pages and retest/review/fix blocks', async () => {
+    const store = await RunStore.open(':memory:');
+    const e = v2();
+    expect(store.add(e)).toBe(true);
+    const [run] = store.lifecycleRuns({});
+    expect(run).toEqual({
+      runId: e.runId,
+      repo: 'acme/web',
+      timestamp: e.timestamp,
+      source: 'retest',
+      scope: 'full',
+      truncated: false,
+      pages: [HASH_A, HASH_B],
+      findings: [
+        { id: 'f1', ruleId: 'static/image-alt', tier: 'violation', page: HASH_B },
+        { id: 'f2', ruleId: 'visual/contrast', tier: 'likely' },
+      ],
+      retestFixed: ['old1', 'old2'],
+    });
+    store.close();
+  });
+
+  it('stores the review and fix blocks as JSON', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-blocks-'));
+    try {
+      const path = join(dir, 'analytics.db');
+      const store = await RunStore.open(path);
+      store.add(v2());
+      store.close();
+      const db = new DatabaseSync(path);
+      const row = db.prepare('SELECT review, fix FROM runs').get() as {
+        review: string;
+        fix: string;
+      };
+      expect(JSON.parse(row.review)).toEqual({ confirmed: 1, rejected: 2, skipped: 3, manual: 4 });
+      expect(JSON.parse(row.fix)).toEqual({
+        drafted: 1,
+        kept: 2,
+        dropped: 3,
+        skipped: 4,
+        error: 5,
+      });
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('lifecycleRuns returns oldest first and filters by repo and until', async () => {
+    const store = await RunStore.open(':memory:');
+    const at = (timestamp: string, name: string) =>
+      v2({ timestamp, repo: { name }, retest: undefined, review: undefined, fix: undefined });
+    const late = at('2026-12-03T00:00:00.000Z', 'acme/web');
+    const early = at('2026-12-01T00:00:00.000Z', 'acme/web');
+    const other = at('2026-12-02T00:00:00.000Z', 'acme/other');
+    for (const e of [late, early, other]) store.add(e);
+    expect(store.lifecycleRuns({}).map((r) => r.runId)).toEqual([
+      early.runId,
+      other.runId,
+      late.runId,
+    ]);
+    expect(store.lifecycleRuns({ repo: 'acme/web' }).map((r) => r.runId)).toEqual([
+      early.runId,
+      late.runId,
+    ]);
+    expect(store.lifecycleRuns({ until: '2026-12-02T00:00:00.000Z' }).map((r) => r.runId)).toEqual([
+      early.runId,
+      other.runId,
+    ]);
+    expect(
+      store.lifecycleRuns({ repo: 'acme/web', until: '2026-12-02T00:00:00.000Z' }),
+    ).toHaveLength(1);
+    expect(store.lifecycleRuns({ repo: 'nope' })).toEqual([]);
+    expect(store.lifecycleRuns({})[0]?.retestFixed).toBeUndefined();
+    store.close();
+  });
+
+  it('deleting a run cascades to its findings', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-cascade-'));
+    try {
+      const path = join(dir, 'analytics.db');
+      const store = await RunStore.open(path);
+      const e = v2();
+      store.add(e);
+      const db = (store as unknown as { db: DatabaseSync }).db;
+      db.prepare('DELETE FROM runs WHERE run_id = ?').run(e.runId);
+      const row = db.prepare('SELECT COUNT(*) AS n FROM run_findings').get() as { n: number };
+      expect(Number(row.n)).toBe(0);
+      store.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
-import type { RunEvent } from '@clear-a11y/core';
+import type { RunEvent, RunEventV1 } from '@clear-a11y/core';
 import { createMemoryQueue, type ScanJobPayload, type ScanJobResult } from '@clear-a11y/queue';
 import request from 'supertest';
 import { createApp } from './app.js';
@@ -15,9 +15,9 @@ const auth = { Authorization: `Bearer ${TOKEN}` };
 
 function event(
   repo: string | undefined,
-  findings: [string, RunEvent['findings'][number]['tier']][],
-  overrides: Partial<RunEvent> = {},
-): RunEvent {
+  findings: [string, RunEventV1['findings'][number]['tier']][],
+  overrides: Partial<RunEventV1> = {},
+): RunEventV1 {
   const byTier = { violation: 0, likely: 0, 'needs-review': 0 };
   for (const [, tier] of findings) byTier[tier]++;
   return {
@@ -29,6 +29,27 @@ function event(
     target: { type: 'url', pages: 3 },
     counts: { total: findings.length, byTier, bySc: { '1.1.1': findings.length } },
     findings: findings.map(([ruleId, tier], i) => ({ id: `f${i}${ruleId.length}`, ruleId, tier })),
+    ...overrides,
+  };
+}
+
+/** A v2 event with coverage, page hashes and retest/review/fix blocks. */
+function eventV2(overrides: Partial<RunEvent> = {}): RunEvent {
+  return {
+    schemaVersion: 2,
+    runId: randomUUID(),
+    timestamp: '2026-12-05T10:00:00.000Z',
+    tool: { name: 'clear-a11y', version: '0.2.0' },
+    repo: { name: 'acme/v2', commit: 'abcdef1' },
+    source: 'retest',
+    target: { type: 'url', pages: 2 },
+    coverage: { scope: 'partial', pages: ['a'.repeat(32), 'b'.repeat(32)] },
+    counts: {
+      total: 1,
+      byTier: { violation: 1, likely: 0, 'needs-review': 0 },
+      bySc: { '1.1.1': 1 },
+    },
+    findings: [{ id: 'f1', ruleId: 'static/image-alt', tier: 'violation', page: 1 }],
     ...overrides,
   };
 }
@@ -121,6 +142,19 @@ describe('run analytics API', () => {
     expect(res.body.runsByRepo).toContainEqual(
       expect.objectContaining({ repo: 'acme/retry', runs: 1 }),
     );
+  });
+
+  it('accepts v1 and v2 events and refuses a v2 event with an unknown field', async () => {
+    await http().post('/runs').set(auth).send(event('acme/v1', [])).expect(201);
+    const v2 = eventV2();
+    const res = await http().post('/runs').set(auth).send(v2).expect(201);
+    expect(res.body).toEqual({ runId: v2.runId, stored: true });
+    const bad = { ...eventV2(), url: 'https://shop.test/' };
+    await http().post('/runs').set(auth).send(bad).expect(400);
+    const badIndex = eventV2({
+      findings: [{ id: 'f1', ruleId: 'static/image-alt', tier: 'violation', page: 5 }],
+    });
+    await http().post('/runs').set(auth).send(badIndex).expect(400);
   });
 
   it('refuses events with page content or unknown fields', async () => {

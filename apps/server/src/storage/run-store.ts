@@ -1,7 +1,14 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import type { AnyRunEvent, Tier } from '@clear-a11y/core';
+import {
+  normalizeRunEvent,
+  type AnyRunEvent,
+  type CoverageScope,
+  type LifecycleRun,
+  type RunEventSource,
+  type Tier,
+} from '@clear-a11y/core';
 
 /** `GET /runs/summary`. */
 export interface RunsSummary {
@@ -15,7 +22,7 @@ export interface RunsSummary {
   findingsByTier: Record<Tier, number> & { total: number };
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS runs (
@@ -32,17 +39,39 @@ CREATE TABLE IF NOT EXISTS runs (
   likely       INTEGER NOT NULL,
   needs_review INTEGER NOT NULL,
   by_sc        TEXT NOT NULL,
-  truncated    INTEGER NOT NULL DEFAULT 0
+  truncated    INTEGER NOT NULL DEFAULT 0,
+  source       TEXT NOT NULL DEFAULT 'cli',
+  scope        TEXT NOT NULL DEFAULT 'partial',
+  page_hashes  TEXT,
+  retest       TEXT,
+  review       TEXT,
+  fix          TEXT
 );
 CREATE INDEX IF NOT EXISTS runs_repo ON runs (repo);
+CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
+CREATE INDEX IF NOT EXISTS runs_repo_timestamp ON runs (repo, timestamp);
 CREATE TABLE IF NOT EXISTS run_findings (
   run_id     TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
   finding_id TEXT NOT NULL,
   rule_id    TEXT NOT NULL,
   tier       TEXT NOT NULL,
+  page_hash  TEXT,
   PRIMARY KEY (run_id, finding_id)
 );
 CREATE INDEX IF NOT EXISTS run_findings_rule ON run_findings (rule_id);
+`;
+
+/** v1 -> v2: new columns carry the v1 meaning (a CLI run covering an unknown part). */
+const MIGRATE_V1_TO_V2 = `
+ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'cli';
+ALTER TABLE runs ADD COLUMN scope TEXT NOT NULL DEFAULT 'partial';
+ALTER TABLE runs ADD COLUMN page_hashes TEXT;
+ALTER TABLE runs ADD COLUMN retest TEXT;
+ALTER TABLE runs ADD COLUMN review TEXT;
+ALTER TABLE runs ADD COLUMN fix TEXT;
+ALTER TABLE run_findings ADD COLUMN page_hash TEXT;
+CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
+CREATE INDEX IF NOT EXISTS runs_repo_timestamp ON runs (repo, timestamp);
 `;
 
 /**
@@ -66,21 +95,37 @@ export class RunStore {
       db.close();
       throw new Error(`Analytics database ${path} is from a newer server (schema ${version}).`);
     }
+    if (version === 1) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.exec(MIGRATE_V1_TO_V2);
+        db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        db.close();
+        throw err;
+      }
+    }
     db.exec(SCHEMA);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     return new RunStore(db);
   }
 
   /** Stores an event. Returns false when a run with the same id was already stored. */
-  add(event: AnyRunEvent, receivedAt = new Date()): boolean {
+  add(input: AnyRunEvent, receivedAt = new Date()): boolean {
     const { db } = this;
+    const event = normalizeRunEvent(input);
+    const pages = event.coverage.pages;
+    const json = (v: unknown) => (v === undefined ? null : JSON.stringify(v));
     db.exec('BEGIN IMMEDIATE');
     try {
       const inserted = db
         .prepare(
           `INSERT OR IGNORE INTO runs (run_id, received_at, timestamp, tool_version, repo, git_commit,
-             target_type, pages, total, violation, likely, needs_review, by_sc, truncated)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             target_type, pages, total, violation, likely, needs_review, by_sc, truncated,
+             source, scope, page_hashes, retest, review, fix)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           event.runId,
@@ -97,21 +142,92 @@ export class RunStore {
           event.counts.byTier['needs-review'],
           JSON.stringify(event.counts.bySc),
           event.truncated ? 1 : 0,
+          event.source,
+          event.coverage.scope,
+          json(pages),
+          json(event.retest),
+          json(event.review),
+          json(event.fix),
         );
       if (Number(inserted.changes) === 0) {
         db.exec('ROLLBACK');
         return false;
       }
       const finding = db.prepare(
-        'INSERT OR IGNORE INTO run_findings (run_id, finding_id, rule_id, tier) VALUES (?, ?, ?, ?)',
+        'INSERT OR IGNORE INTO run_findings (run_id, finding_id, rule_id, tier, page_hash) VALUES (?, ?, ?, ?, ?)',
       );
-      for (const f of event.findings) finding.run(event.runId, f.id, f.ruleId, f.tier);
+      for (const f of event.findings) {
+        const hash = f.page === undefined ? null : (pages?.[f.page] ?? null);
+        finding.run(event.runId, f.id, f.ruleId, f.tier, hash);
+      }
       db.exec('COMMIT');
       return true;
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
     }
+  }
+
+  /** Runs as lifecycle input, oldest first. `until` is an ISO timestamp (inclusive). */
+  lifecycleRuns(filter: { repo?: string; until?: string } = {}): LifecycleRun[] {
+    const { db } = this;
+    const repo = filter.repo ?? null;
+    const until = filter.until ?? null;
+    const rows = db
+      .prepare(
+        `SELECT run_id, repo, timestamp, source, scope, truncated, page_hashes, retest
+         FROM runs WHERE (? IS NULL OR repo = ?) AND (? IS NULL OR timestamp <= ?)
+         ORDER BY timestamp, run_id`,
+      )
+      .all(repo, repo, until, until) as {
+      run_id: string;
+      repo: string | null;
+      timestamp: string;
+      source: string;
+      scope: string;
+      truncated: number;
+      page_hashes: string | null;
+      retest: string | null;
+    }[];
+    const findings = db
+      .prepare(
+        `SELECT f.run_id, f.finding_id, f.rule_id, f.tier, f.page_hash
+         FROM run_findings f JOIN runs r ON r.run_id = f.run_id
+         WHERE (? IS NULL OR r.repo = ?) AND (? IS NULL OR r.timestamp <= ?)
+         ORDER BY f.rowid`,
+      )
+      .all(repo, repo, until, until) as {
+      run_id: string;
+      finding_id: string;
+      rule_id: string;
+      tier: Tier;
+      page_hash: string | null;
+    }[];
+    const byRun = new Map<string, LifecycleRun['findings'][number][]>();
+    for (const f of findings) {
+      const list = byRun.get(f.run_id) ?? [];
+      list.push({
+        id: f.finding_id,
+        ruleId: f.rule_id,
+        tier: f.tier,
+        ...(f.page_hash ? { page: f.page_hash } : {}),
+      });
+      byRun.set(f.run_id, list);
+    }
+    return rows.map((r) => {
+      const retest = r.retest ? (JSON.parse(r.retest) as { fixed?: string[] }) : undefined;
+      return {
+        runId: r.run_id,
+        repo: r.repo,
+        timestamp: r.timestamp,
+        source: r.source as RunEventSource,
+        scope: r.scope as CoverageScope,
+        truncated: Number(r.truncated) === 1,
+        ...(r.page_hashes ? { pages: JSON.parse(r.page_hashes) as string[] } : {}),
+        findings: byRun.get(r.run_id) ?? [],
+        ...(retest?.fixed ? { retestFixed: retest.fixed } : {}),
+      };
+    });
   }
 
   summary(): RunsSummary {
