@@ -1,0 +1,39 @@
+import type { FocusStop, ScanResult } from '@clear-a11y/core';
+
+// Panel <-> service worker messages, sent over a `chrome.runtime.connect({ name: 'panel' })` port.
+
+export type Mode = 'solo' | 'local';
+export type Connection = 'off' | 'connecting' | 'pair-required' | 'ready' | 'error';
+export interface TabInfo {
+  id: number;
+  url: string;
+  title: string;
+}
+
+export type PanelRequest =
+  | { type: 'init'; tabId?: number } // tabId override (tests, ?tabId=)
+  | { type: 'connect'; port: number }
+  | { type: 'disconnect' }
+  | { type: 'pair'; code: string }
+  | { type: 'scan'; tabId: number; interactive: boolean }
+  | { type: 'set-interactive'; origin: string; allowed: boolean }
+  | { type: 'highlight'; tabId: number; selector: string; label: string }
+  | { type: 'focus-path'; tabId: number; stops: FocusStop[] }
+  | { type: 'clear-overlay'; tabId: number };
+
+export type PanelEvent =
+  | { type: 'tab'; tab: TabInfo | undefined; interactiveAllowed: boolean }
+  | {
+      type: 'connection';
+      connection: Connection;
+      mode: Mode;
+      port: number;
+      bridgeVersion?: string;
+      aiProvider?: string;
+      message?: string;
+    }
+  | { type: 'pair-result'; ok: boolean; message?: string }
+  | { type: 'scan-progress'; message: string }
+  | { type: 'scan-result'; result: ScanResult; html?: string; savedTo?: string }
+  | { type: 'scan-error'; message: string }
+  | { type: 'overlay-error'; message: string };

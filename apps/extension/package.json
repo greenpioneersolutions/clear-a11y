@@ -1,0 +1,59 @@
+{
+  "name": "@clear-a11y/extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clear A11Y Chrome extension (MV3): a side panel that audits the tab you are looking at, signed in, in any state.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "nx": {
+    "name": "extension",
+    "tags": [
+      "type:app",
+      "scope:extension",
+      "publish:private"
+    ],
+    "targets": {
+      "build": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "production",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "cache": true,
+        "options": {
+          "command": "node scripts/build.mjs",
+          "cwd": "{projectRoot}"
+        }
+      },
+      "test-integration": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@clear-a11y/bridge": "workspace:*",
+    "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/engine-static": "workspace:*",
+    "@clear-a11y/knowledge": "workspace:*",
+    "preact": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@clear-a11y/test-utils": "workspace:*",
+    "@types/chrome": "catalog:",
+    "esbuild": "catalog:",
+    "playwright": "catalog:"
+  }
+}

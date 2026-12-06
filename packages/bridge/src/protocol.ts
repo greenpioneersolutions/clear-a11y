@@ -99,3 +99,5 @@ export function parseServerMessage(raw: string): ServerMessage | undefined {
   const parsed = ServerMessageSchema.safeParse(parseJson(raw));
   return parsed.success ? parsed.data : undefined;
 }
+
+export * from './constants.js';
