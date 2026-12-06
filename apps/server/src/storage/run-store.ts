@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import type { RunEvent, Tier } from '@clear-a11y/core';
+import type { AnyRunEvent, Tier } from '@clear-a11y/core';
 
 /** `GET /runs/summary`. */
 export interface RunsSummary {
@@ -72,7 +72,7 @@ export class RunStore {
   }
 
   /** Stores an event. Returns false when a run with the same id was already stored. */
-  add(event: RunEvent, receivedAt = new Date()): boolean {
+  add(event: AnyRunEvent, receivedAt = new Date()): boolean {
     const { db } = this;
     db.exec('BEGIN IMMEDIATE');
     try {

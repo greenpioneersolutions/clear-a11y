@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import {
   isValidRepoName,
   RUN_EVENT_MAX_FINDINGS,
-  RUN_EVENT_SCHEMA_VERSION,
-  RunEventSchema,
+  RUN_EVENT_V1_SCHEMA_VERSION,
+  RunEventV1Schema,
   stableHash,
-  type RunEvent,
+  type RunEventV1,
   type RunEventTargetType,
   type ScanResult,
 } from '@clear-a11y/core';
@@ -36,7 +36,7 @@ function pageCount(result: ScanResult): number {
  * and tiers: nothing from the page (URLs, titles, selectors, names, messages, evidence, source
  * paths) ever goes into the event. The result is validated against the strict `RunEventSchema`.
  */
-export function buildRunEvent(result: ScanResult, context: RunEventContext): RunEvent {
+export function buildRunEvent(result: ScanResult, context: RunEventContext): RunEventV1 {
   const byTier = { violation: 0, likely: 0, 'needs-review': 0 };
   const bySc: Record<string, number> = {};
   for (const f of result.findings) {
@@ -61,8 +61,8 @@ export function buildRunEvent(result: ScanResult, context: RunEventContext): Run
   const timestamp =
     context.timestamp ??
     (Number.isNaN(finishedAt.getTime()) ? new Date() : finishedAt).toISOString();
-  return RunEventSchema.parse({
-    schemaVersion: RUN_EVENT_SCHEMA_VERSION,
+  return RunEventV1Schema.parse({
+    schemaVersion: RUN_EVENT_V1_SCHEMA_VERSION,
     runId: context.runId ?? randomUUID(),
     timestamp,
     tool: {
