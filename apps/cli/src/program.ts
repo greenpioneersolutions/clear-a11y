@@ -69,6 +69,7 @@ import {
   type RetestFlags,
   type ScanFlags,
 } from './options.js';
+import { cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
 import { addReviewCommand } from './review.js';
 
@@ -283,6 +284,7 @@ export function createProgram(io: Io = processIo): Command {
       await reportRun({
         result,
         source: 'cli',
+        scope: cliScanScope({ kind: target.kind === 'repo' ? 'repo' : 'url' }, flags),
         target: target.kind === 'repo' ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
@@ -356,6 +358,7 @@ export function createProgram(io: Io = processIo): Command {
       await reportRun({
         result,
         source: 'retest',
+        scope: 'partial',
         target: repoTarget ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
@@ -475,6 +478,7 @@ export function createProgram(io: Io = processIo): Command {
         process.once('SIGINT', onSignal);
         process.once('SIGTERM', onSignal);
         let baseUrl = flags.url ?? '';
+        let latest: ScanResult | undefined;
         try {
           const handle = await watchRepo({
             root,
@@ -499,6 +503,7 @@ export function createProgram(io: Io = processIo): Command {
                     : event;
                 io.out(JSON.stringify(body) + '\n');
               } else io.out(renderWatchEvent(event, baseUrl, { color: io.color === true }));
+              if (event.type === 'scanned') latest = event.state;
               if (event.type === 'scanned')
                 void writeReports(event.state, outDir, ['json']).catch((err: unknown) =>
                   io.err(`clear-a11y: could not write report.json: ${String(err)}\n`),
@@ -506,6 +511,18 @@ export function createProgram(io: Io = processIo): Command {
             },
           });
           await handle.done;
+          // One run analytics event per watch session (ADR 0004), when a scan happened.
+          if (latest)
+            await reportRun({
+              result: latest,
+              source: 'watch',
+              scope: 'partial',
+              target: 'repo',
+              analytics: resolveConfig(input).analytics,
+              gitDir: root,
+              env: io.env ?? process.env,
+              warn: io.err,
+            });
         } finally {
           process.off('SIGINT', onSignal);
           process.off('SIGTERM', onSignal);
@@ -750,6 +767,24 @@ export function createProgram(io: Io = processIo): Command {
         });
         io.out(flags.json ? JSON.stringify(run, null, 2) + '\n' : fixSummaryText(run));
         if (run.counts.error > 0) io.setExitCode(1);
+        // The fix event carries counts only, never findings (ADR 0004).
+        await reportRun({
+          result: { ...report, findings: [], pages: [], errors: [] },
+          source: 'fix',
+          scope: 'partial',
+          target: 'repo',
+          fix: {
+            drafted: run.counts.drafted,
+            kept: run.counts.kept,
+            dropped: run.counts.dropped,
+            skipped: run.counts.skipped,
+            error: run.counts.error,
+          },
+          analytics: config.analytics,
+          gitDir: flags.repo ? resolve(flags.repo) : process.cwd(),
+          env: io.env ?? process.env,
+          warn: io.err,
+        });
       },
     );
 

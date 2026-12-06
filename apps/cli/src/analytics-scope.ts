@@ -1,0 +1,34 @@
+import type { CoverageScope } from '@clear-a11y/core';
+
+/** Flags that limit which files, stories or routes a scan looks at. */
+export interface ScopeNarrowingFlags {
+  changed?: unknown;
+  since?: unknown;
+  routes?: unknown;
+  /** `--max-stories`: a story cap leaves stories unchecked. */
+  maxStories?: unknown;
+  /** `--previous`: a retest only re-checks what the earlier report held. */
+  previous?: unknown;
+}
+
+const isSet = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== false && value !== '';
+
+/**
+ * Coverage scope of a `scan` run for run analytics: `full` only for a repo target with no flag that
+ * narrows what is scanned. Every URL scan is `partial` (only the listed pages were checked).
+ */
+export function cliScanScope(
+  target: { kind: 'url' | 'repo' },
+  flags: ScopeNarrowingFlags,
+): CoverageScope {
+  if (target.kind !== 'repo') return 'partial';
+  const narrowed = [
+    flags.changed,
+    flags.since,
+    flags.routes,
+    flags.maxStories,
+    flags.previous,
+  ].some(isSet);
+  return narrowed ? 'partial' : 'full';
+}
