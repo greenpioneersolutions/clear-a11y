@@ -531,3 +531,160 @@ describe('run analytics deletion API', () => {
     expect(res.body).toEqual({ deleted: 1 });
   });
 });
+
+describe('run analytics export API', () => {
+  let dir: string;
+  let app: INestApplication;
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'clear-a11y-runs-export-'));
+    const config = loadServerConfig({ DATA_DIR: dir, CLEAR_A11Y_TOKEN: TOKEN });
+    app = await createApp(config, {
+      logger: false,
+      queue: createMemoryQueue<ScanJobPayload, ScanJobResult>(),
+      scan: async () => {
+        throw new Error('not used');
+      },
+    });
+    await app.init();
+    const post = (e: RunEvent) => http().post('/runs').set(auth).send(e).expect(201);
+    // acme/exp: finding `a` seen on day 1, gone from the full run on day 2 (fixed).
+    // other/exp: one run from a different source, with a repo name that needs no quoting.
+    await post(
+      eventV2({
+        runId: 'run-exp-1',
+        repo: { name: 'acme/exp', commit: 'abc1234' },
+        source: 'cli',
+        timestamp: '2026-10-01T10:00:00.000Z',
+        coverage: { scope: 'full' },
+        findings: [{ id: 'a', ruleId: 'static/image-alt', tier: 'violation' }],
+      }),
+    );
+    await post(
+      eventV2({
+        runId: 'run-exp-2',
+        repo: { name: 'acme/exp', commit: 'def5678' },
+        source: 'cli',
+        timestamp: '2026-10-02T10:00:00.000Z',
+        coverage: { scope: 'full' },
+        counts: { total: 0, byTier: { violation: 0, likely: 0, 'needs-review': 0 }, bySc: {} },
+        findings: [],
+      }),
+    );
+    await post(
+      eventV2({
+        runId: 'run-exp-3',
+        repo: { name: 'other/exp', commit: 'abc1234' },
+        source: 'action',
+        timestamp: '2026-10-03T10:00:00.000Z',
+      }),
+    );
+  });
+  afterAll(async () => {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('requires the bearer token', async () => {
+    await http().get('/runs/export').expect(401);
+  });
+
+  it('exports runs as JSON by default, oldest first', async () => {
+    const { body } = await http().get('/runs/export').set(auth).expect(200);
+    expect(body.map((r: { run_id: string }) => r.run_id)).toEqual([
+      'run-exp-1',
+      'run-exp-2',
+      'run-exp-3',
+    ]);
+    expect(body[0]).toEqual({
+      run_id: 'run-exp-1',
+      timestamp: '2026-10-01T10:00:00.000Z',
+      repo: 'acme/exp',
+      commit: 'abc1234',
+      source: 'cli',
+      scope: 'full',
+      target_type: 'url',
+      pages: 2,
+      total: 1,
+      violation: 1,
+      likely: 0,
+      needs_review: 0,
+      truncated: 0,
+    });
+  });
+
+  it('exports runs as CSV with the right headers and a header row', async () => {
+    const res = await http().get('/runs/export?format=csv&kind=runs').set(auth).expect(200);
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="clear-a11y-runs.csv"');
+    const lines = res.text.split('\r\n');
+    expect(lines[0]).toBe(
+      'run_id,timestamp,repo,commit,source,scope,target_type,pages,total,violation,likely,needs_review,truncated',
+    );
+    expect(lines[1]).toBe(
+      'run-exp-1,2026-10-01T10:00:00.000Z,acme/exp,abc1234,cli,full,url,2,1,1,0,0,0',
+    );
+    expect(lines).toHaveLength(5); // header, 3 rows, trailing empty after the final CRLF
+  });
+
+  it('applies repo, source, since and until to runs', async () => {
+    const ids = async (qs: string) =>
+      (
+        (await http().get(`/runs/export?${qs}`).set(auth).expect(200)).body as { run_id: string }[]
+      ).map((r) => r.run_id);
+    expect(await ids('repo=acme/exp')).toEqual(['run-exp-1', 'run-exp-2']);
+    expect(await ids('source=action')).toEqual(['run-exp-3']);
+    expect(await ids('since=2026-10-02')).toEqual(['run-exp-2', 'run-exp-3']);
+    expect(await ids('until=2026-10-02')).toEqual(['run-exp-1', 'run-exp-2']);
+  });
+
+  it('exports the finding lifecycle as JSON', async () => {
+    const { body } = await http()
+      .get('/runs/export?kind=findings&repo=acme/exp')
+      .set(auth)
+      .expect(200);
+    expect(body).toEqual([
+      {
+        repo: 'acme/exp',
+        id: 'a',
+        rule_id: 'static/image-alt',
+        tier: 'violation',
+        status: 'fixed',
+        first_seen: '2026-10-01T10:00:00.000Z',
+        last_seen: '2026-10-01T10:00:00.000Z',
+        fixed_at: '2026-10-02T10:00:00.000Z',
+        time_to_fix_ms: 86_400_000,
+        reopened: 0,
+      },
+    ]);
+  });
+
+  it('exports the finding lifecycle as CSV; the source filter does not apply', async () => {
+    const res = await http()
+      .get('/runs/export?kind=findings&format=csv&repo=acme/exp&source=action')
+      .set(auth)
+      .expect(200);
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.text.split('\r\n').slice(0, 2)).toEqual([
+      'repo,id,rule_id,tier,status,first_seen,last_seen,fixed_at,time_to_fix_ms,reopened',
+      'acme/exp,a,static/image-alt,violation,fixed,2026-10-01T10:00:00.000Z,2026-10-01T10:00:00.000Z,2026-10-02T10:00:00.000Z,86400000,0',
+    ]);
+  });
+
+  it('writes an empty cell for a null repo or fixed_at', async () => {
+    const res = await http()
+      .get('/runs/export?kind=findings&format=csv&repo=other/exp')
+      .set(auth)
+      .expect(200);
+    const row = res.text.split('\r\n')[1] ?? '';
+    expect(row).toMatch(/,open,[^,]+,[^,]+,,,0$/);
+  });
+
+  it('refuses a bad format, kind, repo or date with a 400', async () => {
+    for (const qs of ['format=xml', 'kind=pages', 'repo=not%20a%20repo', 'since=nope']) {
+      const res = await http().get(`/runs/export?${qs}`).set(auth).expect(400);
+      expect(res.body.issues.length).toBeGreaterThan(0);
+    }
+  });
+});

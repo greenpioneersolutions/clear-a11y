@@ -14,7 +14,13 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { computeLifecycle, RunEventSchema } from '@clear-a11y/core';
-import { parseDeleteRunsQuery, parseLifecycleQuery, parseRunsQuery } from './query.js';
+import {
+  parseDeleteRunsQuery,
+  parseExportQuery,
+  parseLifecycleQuery,
+  parseRunsQuery,
+} from './query.js';
+import { FINDING_EXPORT_COLUMNS, RUN_EXPORT_COLUMNS, toCsv, type ExportRow } from './export.js';
 import { issuesOf } from '../scans/scans.service.js';
 import type { RunStore } from '../storage/run-store.js';
 import { RUN_STORE } from '../tokens.js';
@@ -32,6 +38,7 @@ export function capFindings<T>(
 
 interface StatusResponse {
   status(code: number): unknown;
+  setHeader(name: string, value: string): unknown;
 }
 
 /**
@@ -98,6 +105,50 @@ export class RunsController {
       findings,
       ...(truncated ? { findingsTruncated: true } : {}),
     };
+  }
+
+  /**
+   * Export for spreadsheets and BI: `kind=runs` (one row per run, filtered like the summary) or
+   * `kind=findings` (the finding lifecycle; `source` does not apply, as in `/runs/lifecycle`),
+   * as `format=json` (default) or `csv`. Not capped: the data is bounded by the retention setting.
+   * Declared before any `:param` route so `export` is never read as a run id.
+   */
+  // Offset `since`/`until` in a query string must URL-encode `+` as `%2B` (a bare `+` is a space).
+  @Get('export')
+  export(@Query() query: Record<string, unknown>, @Res({ passthrough: true }) res: StatusResponse) {
+    const { format, kind, ...q } = parseExportQuery(query);
+    let rows: ExportRow[];
+    let columns: readonly string[];
+    if (kind === 'runs') {
+      rows = this.store.exportRuns(q);
+      columns = RUN_EXPORT_COLUMNS;
+    } else {
+      const runs = this.store.lifecycleRuns({
+        ...(q.repo ? { repo: q.repo } : {}),
+        ...(q.until ? { until: q.until } : {}),
+      });
+      const report = computeLifecycle(runs, {
+        ...(q.since ? { since: q.since } : {}),
+        ...(q.until ? { until: q.until } : {}),
+      });
+      rows = report.findings.map((f) => ({
+        repo: f.repo,
+        id: f.id,
+        rule_id: f.ruleId,
+        tier: f.tier,
+        status: f.status,
+        first_seen: f.firstSeen,
+        last_seen: f.lastSeen,
+        fixed_at: f.fixedAt ?? null,
+        time_to_fix_ms: f.timeToFixMs ?? null,
+        reopened: f.reopened,
+      }));
+      columns = FINDING_EXPORT_COLUMNS;
+    }
+    if (format === 'json') return rows;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="clear-a11y-${kind}.csv"`);
+    return toCsv(rows, columns);
   }
 
   /** Deletes runs (and their findings) matching `repo` and/or `before`; one is required. */

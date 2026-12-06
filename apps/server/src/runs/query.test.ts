@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseLifecycleQuery, parseRunsQuery } from './query.js';
+import { parseExportQuery, parseLifecycleQuery, parseRunsQuery } from './query.js';
 
 describe('parseRunsQuery', () => {
   it('accepts an empty query', () => {
@@ -52,4 +52,28 @@ describe('parseLifecycleQuery', () => {
     expect(parseLifecycleQuery({ findings: 'open' }).findings).toBe('open');
     expect(() => parseLifecycleQuery({ findings: 'some' })).toThrow(BadRequestException);
   });
+});
+
+describe('parseExportQuery', () => {
+  it('defaults format to json and kind to runs', () => {
+    expect(parseExportQuery({})).toEqual({ format: 'json', kind: 'runs' });
+  });
+
+  it('accepts csv and findings and normalizes the run filters', () => {
+    expect(
+      parseExportQuery({ format: 'csv', kind: 'findings', repo: 'acme/web', until: '2026-12-01' }),
+    ).toEqual({
+      format: 'csv',
+      kind: 'findings',
+      repo: 'acme/web',
+      until: '2026-12-01T23:59:59.999Z',
+    });
+  });
+
+  it.each([{ format: 'xml' }, { kind: 'pages' }, { since: '2026-12-05', until: '2026-12-01' }])(
+    'rejects %j with a 400',
+    (raw) => {
+      expect(() => parseExportQuery(raw)).toThrow(BadRequestException);
+    },
+  );
 });

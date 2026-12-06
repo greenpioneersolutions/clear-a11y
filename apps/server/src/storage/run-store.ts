@@ -9,6 +9,7 @@ import {
   type RunEventSource,
   type Tier,
 } from '@clear-a11y/core';
+import type { RUN_EXPORT_COLUMNS } from '../runs/export.js';
 import type { RunsQuery } from '../runs/query.js';
 
 /** `GET /runs/summary`. */
@@ -330,6 +331,45 @@ export class RunStore {
       bySource: bySource.map((r) => ({ source: r.source, runs: Number(r.runs) })),
       outcomes,
     };
+  }
+
+  /**
+   * One row per run matching `q`, oldest first, for `GET /runs/export`. Same filter as
+   * `summary`. No row cap: the table is bounded by the retention setting.
+   */
+  exportRuns(
+    q: RunsQuery = {},
+  ): Record<(typeof RUN_EXPORT_COLUMNS)[number], string | number | null>[] {
+    const rows = this.db
+      .prepare(
+        `SELECT run_id, timestamp, repo, git_commit AS "commit", source, scope, target_type,
+           pages, total, violation, likely, needs_review, truncated
+         FROM runs
+         WHERE (:repo IS NULL OR repo = :repo) AND (:since IS NULL OR timestamp >= :since)
+           AND (:until IS NULL OR timestamp <= :until) AND (:source IS NULL OR source = :source)
+         ORDER BY timestamp, run_id`,
+      )
+      .all({
+        repo: q.repo ?? null,
+        since: q.since ?? null,
+        until: q.until ?? null,
+        source: q.source ?? null,
+      }) as Record<string, string | number | null>[];
+    return rows.map((r) => ({
+      run_id: r['run_id'] ?? null,
+      timestamp: r['timestamp'] ?? null,
+      repo: r['repo'] ?? null,
+      commit: r['commit'] ?? null,
+      source: r['source'] ?? null,
+      scope: r['scope'] ?? null,
+      target_type: r['target_type'] ?? null,
+      pages: Number(r['pages']),
+      total: Number(r['total']),
+      violation: Number(r['violation']),
+      likely: Number(r['likely']),
+      needs_review: Number(r['needs_review']),
+      truncated: Number(r['truncated']),
+    }));
   }
 
   /** Deletes runs older than `before` (by event timestamp) and their findings. Returns the count. */

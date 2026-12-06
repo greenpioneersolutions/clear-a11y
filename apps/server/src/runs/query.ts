@@ -69,6 +69,26 @@ export function parseLifecycleQuery(raw: unknown): LifecycleQuery {
   return parseWith(LifecycleQuerySchema, raw);
 }
 
+export const EXPORT_FORMATS = ['csv', 'json'] as const;
+export const EXPORT_KINDS = ['runs', 'findings'] as const;
+
+/** `GET /runs/export`: the run filters plus `format` (default json) and `kind` (default runs). */
+export const ExportQuerySchema = z
+  .object({
+    repo: z.string().refine(isValidRepoName, { message: 'Not a valid repo name.' }).optional(),
+    since: dateParam.optional(),
+    until: dateParam.optional(),
+    source: RunEventSourceSchema.optional(),
+    format: z.enum(EXPORT_FORMATS).default('json'),
+    kind: z.enum(EXPORT_KINDS).default('runs'),
+  })
+  .refine(sinceBeforeUntil, { message: 'since must be before until', path: ['since'] });
+export type ExportQuery = z.infer<typeof ExportQuerySchema>;
+
+export function parseExportQuery(raw: unknown): ExportQuery {
+  return parseWith(ExportQuerySchema, raw);
+}
+
 /** `DELETE /runs?repo=&before=`: at least one of the two is required. */
 export const DeleteRunsQuerySchema = z
   .object({
