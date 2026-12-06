@@ -1,0 +1,67 @@
+{
+  "name": "@clear-a11y/native-testing",
+  "version": "0.0.0",
+  "description": "Scan native app screens inside your existing mobile tests (WebdriverIO/Appium service, or any runner that can read the page source) with Clear A11Y.",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "android",
+    "ios",
+    "appium",
+    "webdriverio",
+    "mobile",
+    "testing"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/greenpioneersolutions/clear-a11y.git",
+    "directory": "packages/native-testing"
+  },
+  "homepage": "https://greenpioneersolutions.github.io/clear-a11y/",
+  "bugs": {
+    "url": "https://github.com/greenpioneersolutions/clear-a11y/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/device": "workspace:*",
+    "@clear-a11y/reporter": "workspace:*",
+    "@clear-a11y/runner": "workspace:*",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {},
+  "nx": {
+    "name": "native-testing",
+    "tags": [
+      "type:feature",
+      "scope:native",
+      "publish:public"
+    ]
+  }
+}

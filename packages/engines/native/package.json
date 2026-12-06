@@ -1,0 +1,64 @@
+{
+  "name": "@clear-a11y/engine-native",
+  "version": "0.0.0",
+  "description": "Checks native iOS and Android app screens captured through Appium: labels, roles, reading order, target size, contrast, text scaling, orientation and external keyboard access.",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "android",
+    "ios",
+    "mobile",
+    "testing"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/greenpioneersolutions/clear-a11y.git",
+    "directory": "packages/engines/native"
+  },
+  "homepage": "https://greenpioneersolutions.github.io/clear-a11y/",
+  "bugs": {
+    "url": "https://github.com/greenpioneersolutions/clear-a11y/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/device": "workspace:*",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@clear-a11y/test-utils": "workspace:*"
+  },
+  "nx": {
+    "tags": [
+      "type:engine",
+      "scope:native",
+      "publish:public"
+    ]
+  }
+}

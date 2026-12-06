@@ -76,3 +76,4 @@ export {
   type FixProblem,
   type PreparedFixRequest,
 } from './lib/fix/draft.js';
+export { createNativeAiEngine, nativeAiRules } from './lib/native/engine.js';

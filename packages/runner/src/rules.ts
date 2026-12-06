@@ -1,4 +1,4 @@
-import { personaRule, rules as aiRules } from '@clear-a11y/ai';
+import { nativeAiRules, personaRule, rules as aiRules } from '@clear-a11y/ai';
 import type { RuleMeta } from '@clear-a11y/core';
 import { rules as atRules } from '@clear-a11y/engine-at';
 import { rules as keyboardRules } from '@clear-a11y/engine-keyboard';
@@ -8,6 +8,7 @@ import { rules as visualRules } from '@clear-a11y/engine-visual';
 import { rules as widgetsRules } from '@clear-a11y/engine-widgets';
 import { rules as voiceRules } from '@clear-a11y/engine-voice';
 import { rules as pdfRules } from '@clear-a11y/engine-pdf';
+import { rules as nativeRules } from '@clear-a11y/engine-native';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -23,7 +24,9 @@ export function allRules(): RuleMeta[] {
     ...widgetsRules,
     ...voiceRules,
     ...pdfRules,
+    ...nativeRules,
     ...aiRules,
+    ...nativeAiRules,
     personaRule,
   ].sort((a, b) => a.id.localeCompare(b.id));
 }

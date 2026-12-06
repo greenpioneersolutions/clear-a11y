@@ -135,3 +135,7 @@ export type {
 } from './runtime/dev-server.js';
 export { chooseRuntime } from './runtime/choose.js';
 export type { RuntimePlan } from './runtime/choose.js';
+
+// Native apps: React Native testID -> source location
+export { mapTestIds, mapNativeFindingsToSource } from './native/test-ids.js';
+export type { TestIdOptions } from './native/test-ids.js';
