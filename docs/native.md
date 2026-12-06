@@ -31,7 +31,7 @@ Only an unlabeled control is a `violation`, safe to fail CI on. `likely` means a
 
 ## Requirements
 
-- **Node** 22.13 or later, to run Clear A11Y.
+- **Node.js** 22.23.4 or newer, 24 or 26, to run Clear A11Y.
 - **Appium 2** with a driver for your platform: `uiautomator2` for Android, `xcuitest` for iOS. Appium is not bundled and Clear A11Y never installs it.
 - **A device**: an Android emulator or phone, or an iOS simulator or phone, with your app installed or available as a build (`.apk`, `.app` or `.ipa`).
 - Xcode (iOS) or the Android SDK with `adb` (Android), as Appium requires.
@@ -58,7 +58,7 @@ clear-a11y scan app://com.example.shop --app app.apk --screen myapp://home --scr
 - Each `--screen` is a deep link that opens one screen. Without any, Clear A11Y scans the screen shown after the app launches.
 - Findings are reported on `app://<appId>/<screen>`. The screen name is the last part of the link.
 
-Open `.clear-a11y/report.html`. Other options: `--platform android|ios` (default: from the build's extension), `--appium-url`, `--device`, `--keyboard`, `--explore`, `--screen-reader`, `--source-root`, `--record`. `clear-a11y scan --help` lists them all.
+Open `reports/report.html`. Other options: `--platform android|ios` (default: from the build's extension), `--appium-url`, `--device`, `--keyboard`, `--explore`, `--screen-reader`, `--source-root`, `--record`. `clear-a11y scan --help` lists them all.
 
 ## Configuration
 
