@@ -9,6 +9,7 @@ import {
   type RunEventSource,
   type Tier,
 } from '@clear-a11y/core';
+import type { RunsQuery } from '../runs/query.js';
 
 /** `GET /runs/summary`. */
 export interface RunsSummary {
@@ -20,6 +21,21 @@ export interface RunsSummary {
   topRecurringRules: { ruleId: string; runs: number; repos: number; findings: number }[];
   /** Findings in all runs, by tier (from each event's exact counts). */
   findingsByTier: Record<Tier, number> & { total: number };
+  /** Runs per source, most runs first. */
+  bySource: { source: RunEventSource; runs: number }[];
+  /** Retest, review and fix outcomes summed over the window; null when no run reported the block. */
+  outcomes: {
+    retest: Record<string, number> | null;
+    review: Record<string, number> | null;
+    fix: Record<string, number> | null;
+  };
+}
+
+/** Adds the counts of `block` (a JSON object of numbers) into `into`. */
+function addCounts(into: Record<string, number> | null, block: unknown): Record<string, number> {
+  const out = into ?? {};
+  for (const [k, v] of Object.entries(block as Record<string, number>)) out[k] = (out[k] ?? 0) + v;
+  return out;
 }
 
 const SCHEMA_VERSION = 2;
@@ -98,8 +114,12 @@ export class RunStore {
     if (version === 1) {
       db.exec('BEGIN IMMEDIATE');
       try {
-        db.exec(MIGRATE_V1_TO_V2);
-        db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+        // Another process may have migrated while we waited for the write lock.
+        const current = db.prepare('PRAGMA user_version').get() as { user_version: number };
+        if (current.user_version === 1) {
+          db.exec(MIGRATE_V1_TO_V2);
+          db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+        }
         db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');
@@ -230,30 +250,65 @@ export class RunStore {
     });
   }
 
-  summary(): RunsSummary {
+  /** Totals over the runs matching `q` (repo, since, until, source; all optional). */
+  summary(q: RunsQuery = {}): RunsSummary {
     const { db } = this;
+    const clause = (p: string) =>
+      `WHERE (:repo IS NULL OR ${p}repo = :repo) AND (:since IS NULL OR ${p}timestamp >= :since) ` +
+      `AND (:until IS NULL OR ${p}timestamp <= :until) AND (:source IS NULL OR ${p}source = :source)`;
+    const where = clause('');
+    const whereR = clause('r.'); // for queries that join run_findings
+    const params = {
+      repo: q.repo ?? null,
+      since: q.since ?? null,
+      until: q.until ?? null,
+      source: q.source ?? null,
+    };
     const totals = db
       .prepare(
         `SELECT COUNT(*) AS runs, COALESCE(SUM(total), 0) AS total,
            COALESCE(SUM(violation), 0) AS violation, COALESCE(SUM(likely), 0) AS likely,
            COALESCE(SUM(needs_review), 0) AS needs_review
-         FROM runs`,
+         FROM runs ${where}`,
       )
-      .get() as Record<'runs' | 'total' | 'violation' | 'likely' | 'needs_review', number>;
+      .get(params) as Record<'runs' | 'total' | 'violation' | 'likely' | 'needs_review', number>;
     const runsByRepo = db
       .prepare(
         `SELECT repo, COUNT(*) AS runs, MAX(timestamp) AS lastRunAt
-         FROM runs GROUP BY repo ORDER BY runs DESC, repo IS NULL, repo`,
+         FROM runs ${where} GROUP BY repo ORDER BY runs DESC, repo IS NULL, repo`,
       )
-      .all() as { repo: string | null; runs: number; lastRunAt: string }[];
+      .all(params) as { repo: string | null; runs: number; lastRunAt: string }[];
     const topRecurringRules = db
       .prepare(
         `SELECT f.rule_id AS ruleId, COUNT(DISTINCT f.run_id) AS runs,
            COUNT(DISTINCT COALESCE(r.repo, '')) AS repos, COUNT(*) AS findings
          FROM run_findings f JOIN runs r ON r.run_id = f.run_id
+         ${whereR}
          GROUP BY f.rule_id ORDER BY runs DESC, findings DESC, ruleId LIMIT 10`,
       )
-      .all() as { ruleId: string; runs: number; repos: number; findings: number }[];
+      .all(params) as { ruleId: string; runs: number; repos: number; findings: number }[];
+    const bySource = db
+      .prepare(
+        `SELECT source, COUNT(*) AS runs FROM runs ${where}
+         GROUP BY source ORDER BY runs DESC, source`,
+      )
+      .all(params) as { source: RunEventSource; runs: number }[];
+    const blocks = db.prepare(`SELECT retest, review, fix FROM runs ${where}`).all(params) as {
+      retest: string | null;
+      review: string | null;
+      fix: string | null;
+    }[];
+    const outcomes: RunsSummary['outcomes'] = { retest: null, review: null, fix: null };
+    for (const row of blocks) {
+      if (row.retest) {
+        outcomes.retest = addCounts(
+          outcomes.retest,
+          (JSON.parse(row.retest) as { counts: object }).counts,
+        );
+      }
+      if (row.review) outcomes.review = addCounts(outcomes.review, JSON.parse(row.review));
+      if (row.fix) outcomes.fix = addCounts(outcomes.fix, JSON.parse(row.fix));
+    }
     return {
       runs: Number(totals.runs),
       runsByRepo: runsByRepo.map((r) => ({ ...r, runs: Number(r.runs) })),
@@ -269,6 +324,8 @@ export class RunStore {
         'needs-review': Number(totals.needs_review),
         total: Number(totals.total),
       },
+      bySource: bySource.map((r) => ({ source: r.source, runs: Number(r.runs) })),
+      outcomes,
     };
   }
 

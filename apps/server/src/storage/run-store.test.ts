@@ -212,4 +212,60 @@ describe('RunStore v2', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('opening an already-migrated v2 database twice in a row works', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-twice-'));
+    try {
+      const path = join(dir, 'analytics.db');
+      const old = new DatabaseSync(path);
+      old.exec(V1_SCHEMA);
+      old.close();
+      const [one, two] = [await RunStore.open(path), await RunStore.open(path)];
+      one.close();
+      two.close();
+      (await RunStore.open(path)).close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('summary applies the same filter to every query and sums outcomes', async () => {
+    const store = await RunStore.open(':memory:');
+    const at = (timestamp: string, o: Partial<RunEvent>) => v2({ timestamp, ...o });
+    store.add(at('2026-12-01T10:00:00.000Z', { repo: { name: 'a/one' }, source: 'cli' }));
+    store.add(at('2026-12-02T10:00:00.000Z', { repo: { name: 'a/one' }, source: 'retest' }));
+    store.add(
+      at('2026-12-03T10:00:00.000Z', {
+        repo: { name: 'a/two' },
+        source: 'retest',
+        retest: undefined,
+        review: undefined,
+        fix: undefined,
+      }),
+    );
+    const all = store.summary();
+    expect(all.runs).toBe(3);
+    expect(all.bySource).toEqual([
+      { source: 'retest', runs: 2 },
+      { source: 'cli', runs: 1 },
+    ]);
+    expect(all.outcomes.review).toEqual({ confirmed: 2, rejected: 4, skipped: 6, manual: 8 });
+    expect(all.outcomes.retest).toMatchObject({ resolved: 2, 'still-open': 2 });
+    const one = store.summary({ repo: 'a/one', source: 'retest' });
+    expect(one.runs).toBe(1);
+    expect(one.topRecurringRules).toEqual([
+      { ruleId: 'static/image-alt', runs: 1, repos: 1, findings: 1 },
+      { ruleId: 'visual/contrast', runs: 1, repos: 1, findings: 1 },
+    ]);
+    expect(one.findingsByTier.total).toBe(2);
+    const window = store.summary({
+      since: '2026-12-02T00:00:00.000Z',
+      until: '2026-12-02T23:59:59.999Z',
+    });
+    expect(window.runs).toBe(1);
+    expect(window.runsByRepo).toHaveLength(1);
+    const none = store.summary({ repo: 'a/two' });
+    expect(none.outcomes).toEqual({ retest: null, review: null, fix: null });
+    store.close();
+  });
 });

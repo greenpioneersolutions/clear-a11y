@@ -6,13 +6,17 @@ import {
   Headers,
   Inject,
   Post,
+  Query,
   Res,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { RunEventSchema } from '@clear-a11y/core';
+import { computeLifecycle, RunEventSchema } from '@clear-a11y/core';
+import { parseLifecycleQuery, parseRunsQuery } from './query.js';
 import { issuesOf } from '../scans/scans.service.js';
 import type { RunStore } from '../storage/run-store.js';
 import { RUN_STORE } from '../tokens.js';
+
+const LIFECYCLE_MAX_FINDINGS = 5000;
 
 interface StatusResponse {
   status(code: number): unknown;
@@ -50,8 +54,35 @@ export class RunsController {
     return { runId: parsed.data.runId, stored };
   }
 
+  /** Totals for the runs matching `repo`, `since`, `until` and `source` (all optional). */
   @Get('summary')
-  summary() {
-    return this.store.summary();
+  summary(@Query() query: Record<string, unknown>) {
+    return this.store.summary(parseRunsQuery(query));
+  }
+
+  /**
+   * Finding lifecycle (open, fixed, reopened, time to fix) and weekly trend, computed from the
+   * stored runs. The `source` filter does not apply here: lifecycle is a cross-source view.
+   * `findings=open|fixed|all` also lists the findings (at most 5000); default `none` omits them.
+   */
+  @Get('lifecycle')
+  lifecycle(@Query() query: Record<string, unknown>) {
+    const { findings: mode, ...q } = parseLifecycleQuery(query);
+    const runs = this.store.lifecycleRuns({
+      ...(q.repo ? { repo: q.repo } : {}),
+      ...(q.until ? { until: q.until } : {}),
+    });
+    const report = computeLifecycle(runs, {
+      ...(q.since ? { since: q.since } : {}),
+      ...(q.until ? { until: q.until } : {}),
+    });
+    const all =
+      mode === 'none' ? [] : report.findings.filter((f) => mode === 'all' || f.status === mode);
+    const truncated = all.length > LIFECYCLE_MAX_FINDINGS;
+    return {
+      ...report,
+      findings: all.slice(0, LIFECYCLE_MAX_FINDINGS),
+      ...(truncated ? { findingsTruncated: true } : {}),
+    };
   }
 }

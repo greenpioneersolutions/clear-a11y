@@ -79,6 +79,7 @@ describe('run analytics API', () => {
   it('requires the bearer token for both endpoints', async () => {
     await http().post('/runs').send(event('acme/web', [])).expect(401);
     await http().get('/runs/summary').expect(401);
+    await http().get('/runs/lifecycle').expect(401);
     await http()
       .get('/runs/summary')
       .set({ Authorization: 'Bearer wrong-token-xxxxxxxx' })
@@ -92,6 +93,8 @@ describe('run analytics API', () => {
       runsByRepo: [],
       topRecurringRules: [],
       findingsByTier: { violation: 0, likely: 0, 'needs-review': 0, total: 0 },
+      bySource: [],
+      outcomes: { retest: null, review: null, fix: null },
     });
   });
 
@@ -130,6 +133,8 @@ describe('run analytics API', () => {
         { ruleId: 'keyboard/focus-order-backward', runs: 1, repos: 1, findings: 1 },
       ],
       findingsByTier: { violation: 3, likely: 3, 'needs-review': 1, total: 7 },
+      bySource: [{ source: 'cli', runs: 4 }],
+      outcomes: { retest: null, review: null, fix: null },
     });
   });
 
@@ -175,6 +180,185 @@ describe('run analytics API', () => {
     await bad({ ...event('acme/web', []), runId: 'not-a-uuid' });
     await bad({});
     await http().post('/runs').set(auth).set('content-type', 'text/plain').send('hi').expect(415);
+  });
+});
+
+describe('run analytics v2 API', () => {
+  let dir: string;
+  let app: INestApplication;
+  const http = () => request(app.getHttpServer());
+  const stream = { name: 'acme/life', commit: 'abcdef1' };
+  const when = (timestamp: string, o: Partial<RunEvent>) =>
+    eventV2({
+      repo: stream,
+      timestamp,
+      retest: undefined,
+      review: undefined,
+      fix: undefined,
+      ...o,
+    });
+  const findings = (...ids: string[]): RunEvent['findings'] =>
+    ids.map((id) => ({ id, ruleId: 'static/image-alt', tier: 'violation' as const }));
+  const counts = (n: number): RunEvent['counts'] => ({
+    total: n,
+    byTier: { violation: n, likely: 0, 'needs-review': 0 },
+    bySc: { '1.1.1': n },
+  });
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'clear-a11y-runs2-'));
+    const config = loadServerConfig({ DATA_DIR: dir, CLEAR_A11Y_TOKEN: TOKEN });
+    app = await createApp(config, {
+      logger: false,
+      queue: createMemoryQueue<ScanJobPayload, ScanJobResult>(),
+      scan: async () => {
+        throw new Error('not used');
+      },
+    });
+    await app.init();
+    const post = (e: RunEvent) => http().post('/runs').set(auth).send(e).expect(201);
+    // Full run finds a, b; a later full run finds only a (b fixed); a partial run finds nothing;
+    // then a full run finds b again (reopened).
+    await post(
+      when('2026-11-02T10:00:00.000Z', {
+        source: 'cli',
+        coverage: { scope: 'full' },
+        counts: counts(2),
+        findings: findings('a', 'b'),
+      }),
+    );
+    await post(
+      when('2026-11-03T10:00:00.000Z', {
+        source: 'cli',
+        coverage: { scope: 'full' },
+        counts: counts(1),
+        findings: findings('a'),
+      }),
+    );
+    await post(
+      when('2026-11-10T10:00:00.000Z', {
+        source: 'retest',
+        coverage: { scope: 'partial' },
+        counts: counts(0),
+        findings: [],
+        retest: {
+          counts: {
+            resolved: 1,
+            'resolved-differently': 0,
+            'still-open': 0,
+            changed: 0,
+            'element-removed': 0,
+            'not-verifiable': 0,
+          },
+          fixed: ['a'],
+        },
+        review: { confirmed: 1, rejected: 0, skipped: 0, manual: 0 },
+      }),
+    );
+    await post(
+      when('2026-11-17T10:00:00.000Z', {
+        source: 'action',
+        coverage: { scope: 'full' },
+        counts: counts(1),
+        findings: findings('b'),
+        fix: { drafted: 2, kept: 1, dropped: 1, skipped: 0, error: 0 },
+      }),
+    );
+    await post(
+      eventV2({
+        repo: { name: 'acme/other' },
+        timestamp: '2026-11-20T10:00:00.000Z',
+        source: 'watch',
+      }),
+    );
+  });
+  afterAll(async () => {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('filters the summary by repo, source and date range', async () => {
+    const get = async (qs: string) =>
+      (await http().get(`/runs/summary${qs}`).set(auth).expect(200)).body;
+    expect((await get('')).runs).toBe(5);
+    expect((await get('?repo=acme/life')).runs).toBe(4);
+    expect((await get('?source=retest')).runs).toBe(1);
+    expect((await get('?repo=acme/life&source=cli')).runs).toBe(2);
+    // Date-only `until` includes the whole day.
+    expect((await get('?until=2026-11-03')).runs).toBe(2);
+    expect((await get('?until=2026-11-02')).runs).toBe(1);
+    expect((await get('?since=2026-11-10&until=2026-11-17')).runs).toBe(2);
+    expect((await get('?since=2026-12-01')).runs).toBe(0);
+    const narrow = await get('?repo=acme/life&source=cli');
+    expect(narrow.runsByRepo).toEqual([
+      { repo: 'acme/life', runs: 2, lastRunAt: '2026-11-03T10:00:00.000Z' },
+    ]);
+    expect(narrow.topRecurringRules).toEqual([
+      { ruleId: 'static/image-alt', runs: 2, repos: 1, findings: 3 },
+    ]);
+  });
+
+  it('reports runs by source and summed outcomes', async () => {
+    const { body } = await http().get('/runs/summary?repo=acme/life').set(auth).expect(200);
+    expect(body.bySource).toEqual([
+      { source: 'cli', runs: 2 },
+      { source: 'action', runs: 1 },
+      { source: 'retest', runs: 1 },
+    ]);
+    expect(body.outcomes.retest).toMatchObject({ resolved: 1, 'still-open': 0 });
+    expect(body.outcomes.review).toEqual({ confirmed: 1, rejected: 0, skipped: 0, manual: 0 });
+    expect(body.outcomes.fix).toEqual({ drafted: 2, kept: 1, dropped: 1, skipped: 0, error: 0 });
+    const cli = await http().get('/runs/summary?source=cli').set(auth).expect(200);
+    expect(cli.body.outcomes).toEqual({ retest: null, review: null, fix: null });
+  });
+
+  it('rejects bad query parameters with 400 and issues', async () => {
+    for (const qs of [
+      '?repo=https://user:pw@github.com/a/b',
+      '?since=yesterday',
+      '?since=2026-12-05&until=2026-12-01',
+      '?source=nope',
+    ]) {
+      const res = await http().get(`/runs/summary${qs}`).set(auth).expect(400);
+      expect(res.body.issues.length).toBeGreaterThan(0);
+    }
+    await http().get('/runs/lifecycle?findings=some').set(auth).expect(400);
+    await http().get('/runs/lifecycle?since=nope').set(auth).expect(400);
+  });
+
+  it('reports the lifecycle and a weekly trend', async () => {
+    const { body } = await http().get('/runs/lifecycle?repo=acme/life').set(auth).expect(200);
+    expect(body.findings).toEqual([]);
+    expect(body.summary.open.total).toBe(1);
+    expect(body.summary.newInWindow).toBe(2);
+    expect(body.summary.fixedInWindow).toBeGreaterThanOrEqual(2);
+    expect(body.summary.reopenedInWindow).toBe(1);
+    expect(body.trend.length).toBeGreaterThanOrEqual(3);
+    expect(body.trend[0].weekStart).toBe('2026-11-02T00:00:00.000Z');
+  });
+
+  it('lists findings on request, filtered by status', async () => {
+    const all = (await http().get('/runs/lifecycle?repo=acme/life&findings=all').set(auth)).body;
+    expect(all.findings.map((f: { id: string }) => f.id).sort()).toEqual(['a', 'b']);
+    expect(all.findingsTruncated).toBeUndefined();
+    const open = (await http().get('/runs/lifecycle?repo=acme/life&findings=open').set(auth)).body;
+    expect(open.findings.map((f: { id: string }) => f.id)).toEqual(['b']);
+    const fixed = (await http().get('/runs/lifecycle?repo=acme/life&findings=fixed').set(auth))
+      .body;
+    expect(fixed.findings.map((f: { id: string }) => f.id)).toEqual(['a']);
+  });
+
+  it('applies since and until to the lifecycle window and ignores source', async () => {
+    const early = (
+      await http().get('/runs/lifecycle?repo=acme/life&until=2026-11-03').set(auth).expect(200)
+    ).body;
+    expect(early.summary.open.total).toBe(1);
+    expect(early.window.until).toBe('2026-11-03T23:59:59.999Z');
+    const ignored = await http()
+      .get('/runs/lifecycle?repo=acme/life&source=retest')
+      .set(auth)
+      .expect(200);
+    expect(ignored.body.summary.newInWindow).toBe(2);
   });
 });
 
