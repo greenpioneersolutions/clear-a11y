@@ -29,7 +29,10 @@ const T2 = '2026-11-04T10:00:00.000Z';
 
 describe('computeLifecycle', () => {
   it('marks a finding fixed by a later full run and records time to fix', () => {
-    const r = computeLifecycle([run({ timestamp: T1, findings: [f('a')] }), run({ timestamp: T2 })]);
+    const r = computeLifecycle([
+      run({ timestamp: T1, findings: [f('a')] }),
+      run({ timestamp: T2 }),
+    ]);
     expect(r.findings).toHaveLength(1);
     expect(r.findings[0]).toMatchObject({
       id: 'a',
@@ -52,7 +55,10 @@ describe('computeLifecycle', () => {
 
   it('fixes on a partial run only when its pages include the finding page hash', () => {
     const base = run({ timestamp: T1, findings: [f('a', 'violation', 'p1')] });
-    const covered = computeLifecycle([base, run({ timestamp: T2, scope: 'partial', pages: ['p1'] })]);
+    const covered = computeLifecycle([
+      base,
+      run({ timestamp: T2, scope: 'partial', pages: ['p1'] }),
+    ]);
     expect(covered.findings[0]?.status).toBe('fixed');
     const other = computeLifecycle([base, run({ timestamp: T2, scope: 'partial', pages: ['p2'] })]);
     expect(other.findings[0]?.status).toBe('open');
@@ -200,7 +206,9 @@ describe('computeLifecycle', () => {
     expect(LIFECYCLE_MAX_TREND_WEEKS).toBe(104);
     expect(r.trend).toHaveLength(104);
     expect(r.trend[103]?.weekStart).toBe('2026-12-07T00:00:00.000Z');
-    expect(r.trend[0]?.weekStart).toBe(new Date(Date.UTC(2026, 11, 7) - 103 * 7 * DAY).toISOString());
+    expect(r.trend[0]?.weekStart).toBe(
+      new Date(Date.UTC(2026, 11, 7) - 103 * 7 * DAY).toISOString(),
+    );
     expect(r.trend[0]?.open.total).toBe(1);
   });
 
@@ -228,6 +236,58 @@ describe('computeLifecycle', () => {
     expect(r.summary.timeToFix.medianMs).toBeNull();
     expect(r.trend).toEqual([]);
     expect(r.findings).toEqual([]);
+  });
+});
+
+describe('computeLifecycle fix round 1', () => {
+  const T3 = '2026-11-06T10:00:00.000Z';
+  const T4 = '2026-11-09T10:00:00.000Z';
+
+  it('measures time to fix from the latest reopening', () => {
+    const r = computeLifecycle([
+      run({ timestamp: T1, findings: [f('a')] }),
+      run({ timestamp: T2 }),
+      run({ timestamp: T3, findings: [f('a')] }),
+      run({ timestamp: T4 }),
+    ]);
+    expect(r.findings[0]).toMatchObject({
+      status: 'fixed',
+      reopened: 1,
+      timeToFixMs: Date.parse(T4) - Date.parse(T3),
+    });
+    expect(r.findings[0]).not.toHaveProperty('openedAt');
+  });
+
+  it('throws RangeError for unparseable since or until', () => {
+    expect(() => computeLifecycle([], { since: 'nope' })).toThrow(RangeError);
+    expect(() => computeLifecycle([], { since: 'nope' })).toThrow('invalid since: nope');
+    expect(() => computeLifecycle([], { until: 'nope' })).toThrow(RangeError);
+    expect(() => computeLifecycle([], { until: 'nope' })).toThrow('invalid until: nope');
+  });
+
+  it('treats empty-string bounds as absent and does not echo them', () => {
+    const r = computeLifecycle([run({ timestamp: T1, findings: [f('a')] })], {
+      since: '',
+      until: '',
+    });
+    expect(r.window).toEqual({});
+    expect(r.summary.newInWindow).toBe(1);
+  });
+
+  it('ignores runs with an unparseable timestamp', () => {
+    const r = computeLifecycle([
+      run({ timestamp: T1, findings: [f('a')] }),
+      run({ timestamp: 'garbage', runId: 'bad' }),
+    ]);
+    expect(r.findings[0]?.status).toBe('open');
+    expect(r.summary.open.total).toBe(1);
+  });
+
+  it('starts the trend at the first run week when since is earlier', () => {
+    const r = computeLifecycle([run({ timestamp: T1, findings: [f('a')] })], {
+      since: '2020-01-01T00:00:00.000Z',
+    });
+    expect(r.trend[0]?.weekStart).toBe(new Date(weekStartUtc(Date.parse(T1))).toISOString());
   });
 });
 

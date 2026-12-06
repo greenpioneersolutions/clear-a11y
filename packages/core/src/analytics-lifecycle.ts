@@ -16,6 +16,7 @@ export interface LifecycleRun {
   pages?: readonly string[];
   /** `page` is a page hash. */
   findings: readonly { id: string; ruleId: string; tier: Tier; page?: string }[];
+  /** Only filled by the event builder for retest events. */
   retestFixed?: readonly string[];
 }
 
@@ -101,19 +102,47 @@ function apply(open: TierTotals, t: Transition): void {
   }
 }
 
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Repo order: ascending by code point, null last. */
+function compareRepo(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return cmp(a, b);
+}
+
+function parseBound(name: 'since' | 'until', value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) throw new RangeError(`invalid ${name}: ${value}`);
+  return ms;
+}
+
+/**
+ * Replays runs per repo to derive each finding's lifecycle, summary and weekly trend.
+ * Runs with an unparseable timestamp are ignored. Time to fix is measured from the finding's
+ * most recent opening (first seen, or the latest reopen). The first trend point covers its whole
+ * UTC week, so it can include transitions just before `since`.
+ */
 export function computeLifecycle(
   runs: readonly LifecycleRun[],
   window: LifecycleWindow = {},
 ): LifecycleReport {
-  const since = window.since ? Date.parse(window.since) : -Infinity;
-  const until = window.until ? Date.parse(window.until) : Infinity;
+  const sinceMs = parseBound('since', window.since);
+  const untilMs = parseBound('until', window.until);
+  const since = sinceMs ?? -Infinity;
+  const until = untilMs ?? Infinity;
   const usable = runs
-    .filter((r) => LIFECYCLE_SOURCES.includes(r.source) && Date.parse(r.timestamp) <= until)
-    .sort(
-      (a, b) =>
-        Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.runId.localeCompare(b.runId),
-    );
-  const streams = new Map<string, Map<string, FindingLifecycle & { page?: string }>>();
+    .filter(
+      (r) =>
+        LIFECYCLE_SOURCES.includes(r.source) &&
+        !Number.isNaN(Date.parse(r.timestamp)) &&
+        Date.parse(r.timestamp) <= until,
+    )
+    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || cmp(a.runId, b.runId));
+  type State = FindingLifecycle & { page?: string; openedAt: number };
+  const streams = new Map<string, Map<string, State>>();
   const transitions: Transition[] = [];
   const runTimes: number[] = [];
   for (const r of usable) {
@@ -136,6 +165,7 @@ export function computeLifecycle(
           lastSeen: r.timestamp,
           status: 'open',
           reopened: 0,
+          openedAt: at,
           ...(x.page ? { page: x.page } : {}),
         });
         transitions.push({ at, kind: 'new', to: x.tier });
@@ -144,6 +174,7 @@ export function computeLifecycle(
       if (cur.status === 'fixed') {
         cur.status = 'open';
         cur.reopened++;
+        cur.openedAt = at;
         delete cur.fixedAt;
         delete cur.timeToFixMs;
         transitions.push({ at, kind: 'reopened', to: x.tier });
@@ -155,6 +186,7 @@ export function computeLifecycle(
       cur.lastSeen = r.timestamp;
       if (x.page) cur.page = x.page;
     }
+    if (!r.truncated && r.scope !== 'full' && !r.pages?.length && !r.retestFixed?.length) continue;
     const pages = r.pages ? new Set(r.pages) : undefined;
     const retestFixed = new Set(r.retestFixed ?? []);
     const fullCover = r.scope === 'full' && !r.truncated;
@@ -162,12 +194,11 @@ export function computeLifecycle(
       if (cur.status !== 'open' || seen.has(cur.id)) continue;
       const covered =
         retestFixed.has(cur.id) ||
-        (!r.truncated &&
-          (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
+        (!r.truncated && (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
       if (!covered) continue;
       cur.status = 'fixed';
       cur.fixedAt = r.timestamp;
-      cur.timeToFixMs = at - Date.parse(cur.firstSeen);
+      cur.timeToFixMs = at - cur.openedAt;
       transitions.push({ at, kind: 'fixed', from: cur.tier });
     }
   }
@@ -229,20 +260,20 @@ export function computeLifecycle(
   }
 
   const findings: FindingLifecycle[] = all
-    .map(({ page: _page, ...rest }) => rest as FindingLifecycle)
+    .map(({ page: _page, openedAt: _openedAt, ...rest }) => rest as FindingLifecycle)
     .sort(
       (a, b) =>
         Number(a.status === 'fixed') - Number(b.status === 'fixed') ||
-        (a.repo === b.repo ? 0 : a.repo === null ? 1 : b.repo === null ? -1 : a.repo < b.repo ? -1 : 1) ||
+        compareRepo(a.repo, b.repo) ||
         TIER_RANK[a.tier] - TIER_RANK[b.tier] ||
-        (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0) ||
-        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        cmp(a.ruleId, b.ruleId) ||
+        cmp(a.id, b.id),
     );
 
   return {
     window: {
-      ...(window.since !== undefined ? { since: window.since } : {}),
-      ...(window.until !== undefined ? { until: window.until } : {}),
+      ...(sinceMs !== undefined ? { since: window.since as string } : {}),
+      ...(untilMs !== undefined ? { until: window.until as string } : {}),
     },
     summary: {
       open,
