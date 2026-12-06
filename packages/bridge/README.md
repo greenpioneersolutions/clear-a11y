@@ -1,0 +1,26 @@
+# @clear-a11y/bridge
+
+The local engine behind the [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) Chrome extension. The bridge is a WebSocket server that binds to loopback only (`127.0.0.1:7341`). The extension connects to it, pairs with a one-time code printed in your terminal, and then asks it to scan the tab you are looking at. The full engine runs on your machine, so no page content leaves it unless you configured an AI provider.
+
+## Install
+
+```sh
+npm install @clear-a11y/bridge
+```
+
+## Example
+
+The message protocol is shared by the extension and the bridge. It is browser-safe and only needs `zod` and `@clear-a11y/core`.
+
+```ts
+import { PROTOCOL_VERSION } from '@clear-a11y/bridge';
+import { parseServerMessage } from '@clear-a11y/bridge/protocol';
+
+socket.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0' }));
+socket.onmessage = (event) => {
+  const message = parseServerMessage(String(event.data)); // undefined when invalid
+  if (message?.type === 'pair-required') promptForCode();
+};
+```
+
+See the [documentation](https://greenpioneersolutions.github.io/clear-a11y/).

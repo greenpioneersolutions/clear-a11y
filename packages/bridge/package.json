@@ -1,0 +1,76 @@
+{
+  "name": "@clear-a11y/bridge",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./protocol": {
+      "@clear-a11y/source": "./src/protocol.ts",
+      "types": "./dist/protocol.d.ts",
+      "import": "./dist/protocol.js",
+      "default": "./dist/protocol.js"
+    }
+  },
+  "nx": {
+    "name": "bridge",
+    "tags": [
+      "type:feature",
+      "scope:bridge",
+      "publish:public"
+    ]
+  },
+  "dependencies": {
+    "@clear-a11y/browser": "workspace:*",
+    "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/reporter": "workspace:*",
+    "@clear-a11y/runner": "workspace:*",
+    "playwright": "catalog:",
+    "tslib": "catalog:",
+    "ws": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@clear-a11y/test-utils": "workspace:*",
+    "@types/ws": "catalog:"
+  },
+  "description": "The local Clear A11Y bridge: a loopback-only WebSocket server that the Chrome extension connects to, so scans of the page you are looking at run on your machine with the full engine.",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "chrome-extension",
+    "bridge",
+    "testing"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/greenpioneersolutions/clear-a11y.git",
+    "directory": "packages/bridge"
+  },
+  "homepage": "https://greenpioneersolutions.github.io/clear-a11y/",
+  "bugs": {
+    "url": "https://github.com/greenpioneersolutions/clear-a11y/issues"
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}

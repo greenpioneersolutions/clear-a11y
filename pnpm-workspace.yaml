@@ -36,6 +36,8 @@ catalog:
   vite: ^8.3.0
   vitest: ~5.0.5
   zod: ^4.6.7
+  ws: ^8.23.1
+  '@types/ws': ^8.18.2
   axe-core: 4.14.0
   '@guidepup/virtual-screen-reader': 0.33.0
   commander: ^15.0.0
