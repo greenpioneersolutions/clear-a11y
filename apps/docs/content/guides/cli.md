@@ -180,6 +180,35 @@ clear-a11y scan ./my-app --boot   # no Storybook: start the dev server (runs the
 
 See [Repo scanning](/guides/repo-scanning/).
 
+## Scan a native app
+
+Pass `app://` and the app's Android package name or iOS bundle id to scan a native iOS or Android app:
+
+```sh
+clear-a11y scan app://com.example.shop --app app-release.apk --screen myapp://home --screen myapp://settings
+clear-a11y scan app://com.example.shop --platform ios --device "iPhone 16"          # already installed
+clear-a11y scan app://com.example.shop --app app.apk --keyboard --explore --source-root ./src
+```
+
+Clear A11Y drives the app through [Appium](https://appium.io/) on an emulator, simulator or device that you start. Appium is not bundled: install it with its `uiautomator2` (Android) or `xcuitest` (iOS) driver and start it (`npx appium`). If Appium does not answer at `--appium-url` (default `http://127.0.0.1:4723`), the scan stops with a one-line message.
+
+For each screen, Clear A11Y opens its deep link (or, with no `--screen`, the screen shown after launch) and checks it as it opens, at 200% text size and in landscape: labels, roles, reading order, target size, contrast, text scaling and orientation. Findings are reported on `app://<appId>/<screen>`, where the screen name is the link's last path segment.
+
+| Option                      | What it does                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--app <path>`              | App build to install first: `.apk` (Android), `.app` (iOS simulator) or `.ipa`. Omit it when the app is already installed.                                |
+| `--platform <android\|ios>` | The platform. Default: from the `--app` file extension.                                                                                                   |
+| `--screen <link...>`        | Deep links to scan, one per screen. Repeat the flag for more screens.                                                                                     |
+| `--appium-url <url>`        | The Appium server.                                                                                                                                        |
+| `--device <name>`           | Emulator, simulator or device name. Default: the one Appium picks.                                                                                        |
+| `--keyboard`                | Android only: walk each screen with an external keyboard (Tab) to check that every control is reachable, focus is visible, and there is no keyboard trap. |
+| `--explore`                 | Tap each control once and also scan new screens it opens, within limits. It never types text.                                                             |
+| `--screen-reader`           | Android only, opt-in: swipe through each screen with TalkBack and use what it says to confirm findings. Needs TalkBack on the emulator.                   |
+| `--source-root <dir>`       | React Native source folder: findings on elements with a `testID` get the file and line that sets it.                                                      |
+| `--record <dir>`            | Also save every screen capture (page source and screenshots) to this folder, so it can be scanned again without a device.                                 |
+
+Except `--record`, these options also live in the `native` section of the config file (see the [configuration reference](/reference/configuration/)); flags win. Scan one app at a time, and don't mix an `app://` target with URLs or a repo path. `--previous` does not work with app scans yet: compare two app reports with `clear-a11y diff`.
+
 ## AI judges
 
 AI is off by default (`ai.provider` is `none`): no page content leaves your machine. To turn on the AI judges for judgment calls such as "is this alt text meaningful?", configure your own provider. See [AI providers](/guides/providers/).
