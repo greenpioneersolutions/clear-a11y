@@ -1,4 +1,5 @@
-export { buildRunEvent, type RunEventContext } from './event.js';
+export { buildRunEvent, type RunEventContext, type RunEventInput } from './event.js';
+export { coveredPageKeys, hashPage, pageKey } from './page-hash.js';
 export { detectGitInfo, repoNameFromRemote, runGit, type GitInfo, type GitRunner } from './git.js';
 export {
   ANALYTICS_TIMEOUT_MS,

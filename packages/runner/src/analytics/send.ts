@@ -1,5 +1,11 @@
-import type { AnalyticsConfig, RunEvent, RunEventTargetType, ScanResult } from '@clear-a11y/core';
-import { buildRunEvent } from './event.js';
+import type {
+  AnalyticsConfig,
+  CoverageScope,
+  RunEvent,
+  RunEventSource,
+  RunEventTargetType,
+} from '@clear-a11y/core';
+import { buildRunEvent, type RunEventContext, type RunEventInput } from './event.js';
 import { detectGitInfo, runGit, type GitRunner } from './git.js';
 
 /** How long one send may take before it is abandoned. */
@@ -68,8 +74,16 @@ export async function sendRunEvent(
 }
 
 export interface ReportRunOptions {
-  result: ScanResult;
+  result: RunEventInput;
   target: RunEventTargetType;
+  /** Which entry point produced the run. */
+  source: RunEventSource;
+  /** Default `partial`. `analytics.scope` in the config wins over it. */
+  scope?: CoverageScope;
+  /** Repo name to use when `analytics.repo` is unset (before the git remote). */
+  repo?: string;
+  review?: RunEventContext['review'];
+  fix?: RunEventContext['fix'];
   /** The resolved `analytics` config section. */
   analytics: AnalyticsConfig | undefined;
   /** Folder to read the git repo name and commit from: the scanned repo, or the current folder. */
@@ -96,7 +110,7 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
   const env = options.env ?? process.env;
   const off = analyticsOffReason(options.analytics, env);
   if (off || !options.analytics) return { status: 'off', reason: off ?? 'off' };
-  const { endpoint, repo, tokenEnv } = options.analytics;
+  const { endpoint, repo, tokenEnv, pageHashes, pageHashSaltEnv, scope } = options.analytics;
   const fail = (reason: string, event?: RunEvent): ReportRunOutcome => {
     options.warn?.(`clear-a11y: analytics event not sent (${reason}). The scan is unaffected.\n`);
     return { status: 'failed', reason, ...(event ? { event } : {}) };
@@ -105,9 +119,23 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
     const token = tokenEnv ? env[tokenEnv]?.trim() : undefined;
     if (tokenEnv && !token) return fail(`environment variable ${tokenEnv} is empty`);
     const git = await detectGitInfo(options.gitDir, options.git ?? runGit);
-    const name = repo ?? git.name;
+    const name = repo ?? options.repo ?? git.name;
+    let pageHashSalt: string | undefined;
+    if (pageHashes && pageHashSaltEnv) {
+      pageHashSalt = env[pageHashSaltEnv]?.trim() || undefined;
+      if (!pageHashSalt) {
+        options.warn?.(
+          `clear-a11y: page hashes are off because environment variable ${pageHashSaltEnv} is empty.\n`,
+        );
+      }
+    }
     const event = buildRunEvent(options.result, {
       target: options.target,
+      source: options.source,
+      scope: scope ?? options.scope ?? 'partial',
+      ...(pageHashSalt ? { pageHashSalt } : {}),
+      ...(options.review ? { review: options.review } : {}),
+      ...(options.fix ? { fix: options.fix } : {}),
       ...(name ? { repo: name } : {}),
       ...(git.commit ? { commit: git.commit } : {}),
     });

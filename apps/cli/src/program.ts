@@ -282,6 +282,7 @@ export function createProgram(io: Io = processIo): Command {
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
       await reportRun({
         result,
+        source: 'cli',
         target: target.kind === 'repo' ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
@@ -354,6 +355,7 @@ export function createProgram(io: Io = processIo): Command {
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
       await reportRun({
         result,
+        source: 'retest',
         target: repoTarget ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
