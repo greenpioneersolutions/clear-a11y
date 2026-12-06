@@ -37,6 +37,13 @@ export interface LivePageScanOptions {
   interactive?: boolean;
   /** Name of the live page's state in findings, e.g. "cart-open". Default "default". */
   state?: string;
+  /**
+   * With `interactive`: run the interactive engines in a browser the scanner launches itself,
+   * signed in with this Playwright storage-state file, instead of new tabs in the live page's
+   * context. For hosts that must never open tabs in the user's browser (the Chrome extension
+   * bridge, ADR 0026). The caller owns and deletes the file.
+   */
+  isolatedStorageState?: string;
   artifacts?: ArtifactSink;
   log?: Logger;
 }
@@ -97,6 +104,26 @@ export function contextSession(context: BrowserContext): BrowserSession {
     },
     async close() {
       // The context belongs to the caller.
+    },
+  };
+}
+
+/**
+ * Chooses where the interactive engines run: new tabs in the live page's context, or (with an
+ * isolated storage-state file) a browser the scanner launches itself, signed in with that file.
+ */
+export function interactiveScannerOptions(input: {
+  config: ClearA11yConfigInput;
+  context: BrowserContext;
+  isolatedStorageState?: string;
+}): { config: ClearA11yConfigInput; session?: BrowserSession } {
+  if (!input.isolatedStorageState) {
+    return { config: input.config, session: contextSession(input.context) };
+  }
+  return {
+    config: {
+      ...input.config,
+      auth: { ...input.config.auth, storageState: input.isolatedStorageState },
     },
   };
 }
@@ -167,9 +194,14 @@ export async function scanLivePage(
 
   if (options.interactive && interactive.length) {
     const scanner = await createScanner({
-      config: configInput,
+      ...interactiveScannerOptions({
+        config: configInput,
+        context: page.context(),
+        ...(options.isolatedStorageState
+          ? { isolatedStorageState: options.isolatedStorageState }
+          : {}),
+      }),
       engines: interactive,
-      session: contextSession(page.context()),
       states: interactive.some((e) => e.name === STATES_ENGINE),
       artifacts,
       log,

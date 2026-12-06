@@ -1,5 +1,5 @@
-import type { Engine } from '@clear-a11y/browser';
-import { splitEngines, viewportName } from './live.js';
+import type { BrowserContext, Engine } from '@clear-a11y/browser';
+import { interactiveScannerOptions, splitEngines, viewportName } from './live.js';
 
 const engine = (name: string, mutatesPage?: boolean): Engine => ({
   name,
@@ -28,5 +28,31 @@ describe('viewportName', () => {
   });
   it('names other sizes by their dimensions', () => {
     expect(viewportName({ width: 1280, height: 720 })).toBe('1280x720');
+  });
+});
+
+describe('interactiveScannerOptions', () => {
+  it('reuses the live context when no isolated session is given', () => {
+    const ctx = {} as BrowserContext;
+    const o = interactiveScannerOptions({ config: {}, context: ctx });
+    expect(o.session).toBeDefined();
+    expect(o.config.auth?.storageState).toBeUndefined();
+  });
+  it('launches its own browser with the copied session when isolatedStorageState is set', () => {
+    const o = interactiveScannerOptions({
+      config: { auth: {} },
+      context: {} as BrowserContext,
+      isolatedStorageState: '/tmp/s.json',
+    });
+    expect(o.session).toBeUndefined();
+    expect(o.config.auth?.storageState).toBe('/tmp/s.json');
+  });
+  it('keeps other config when overriding auth', () => {
+    const o = interactiveScannerOptions({
+      config: { timeoutMs: 5000 },
+      context: {} as BrowserContext,
+      isolatedStorageState: '/x',
+    });
+    expect(o.config.timeoutMs).toBe(5000);
   });
 });
