@@ -25,4 +25,4 @@ You don't need one for a new rule (agree on it in a "Rule proposal" issue), a bu
 
 | RFC | Title    | Status |
 | --- | -------- | ------ |
-| –   | None yet | –      |
+| [0001](0001-native-app-scanning.md) | Native app scanning | Accepted |
