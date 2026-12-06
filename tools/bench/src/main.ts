@@ -3,15 +3,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import {
   benchmarkToMarkdown,
+  nativeBenchmarkToMarkdown,
   pdfBenchmarkToMarkdown,
   repoBenchmarkToMarkdown,
   runFixtureBenchmark,
+  runNativeBenchmark,
   runPdfBenchmark,
   runRepoBenchmark,
 } from '@clear-a11y/runner';
 import {
   findWorkspaceRoot,
   fixturesExpectedDir,
+  fixturesNativeExpectedDir,
+  fixturesNativeRecordedDir,
   fixturesPdfExpectedDir,
   fixturesPersonasFile,
   fixturesReposDir,
@@ -68,16 +72,36 @@ async function main() {
           onDocument: (doc, n) => console.log(`  ${doc}: ${n} finding(s)`),
         })
       : undefined;
+  // Native layer: recorded app screens scanned offline (no device), scored separately.
+  // Without recordings the section records why it was skipped (the site numbers are unchanged).
+  const native =
+    !args.filter || args.filter.startsWith('native')
+      ? await runNativeBenchmark({
+          recordedDir: fixturesNativeRecordedDir(),
+          expectedDir: fixturesNativeExpectedDir(),
+          onScreen: (platform, screen, n) =>
+            console.log(`  native/${platform}/${screen}: ${n} finding(s)`),
+        })
+      : undefined;
   const json =
-    JSON.stringify({ ...result, ...(repo ? { repo } : {}), ...(pdf ? { pdf } : {}) }, null, 2) +
-    '\n';
+    JSON.stringify(
+      {
+        ...result,
+        ...(repo ? { repo } : {}),
+        ...(pdf ? { pdf } : {}),
+        ...(native ? { native } : {}),
+      },
+      null,
+      2,
+    ) + '\n';
   const aiNote = ai
     ? '\n> AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.\n'
     : '';
   const md =
     benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
     (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
-    (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '');
+    (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
+    (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '');
   await mkdir(outDir, { recursive: true });
   await writeFile(join(outDir, 'latest.json'), json);
   await writeFile(join(outDir, 'latest.md'), md);
@@ -107,6 +131,18 @@ async function main() {
         `violation precision ${pp === null ? 'n/a' : (pp * 100).toFixed(1) + '%'} (${pdf.violation.truePositive}/${pdf.violation.total}) · ` +
         `noise in correct PDFs ${pdf.correctPatternNoise.length}`,
     );
+  }
+  if (native?.skipped) console.log(`Native layer: skipped (${native.skipped})`);
+  else if (native) {
+    for (const [platform, p] of Object.entries(native.platforms)) {
+      if (!p) continue;
+      const np = p.violation.precision;
+      console.log(
+        `Native layer (${platform}): recall ${(p.recall * 100).toFixed(1)}% (${p.matchedIssues}/${p.expectedIssues}) · ` +
+          `violation precision ${np === null ? 'n/a' : (np * 100).toFixed(1) + '%'} (${p.violation.truePositive}/${p.violation.total}) · ` +
+          `noise on correct screens ${p.correctPatternNoise.length}`,
+      );
+    }
   }
   console.log(`Report: ${join(outDir, 'latest.md')}`);
 }
