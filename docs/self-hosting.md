@@ -151,6 +151,10 @@ claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
 - Remote agents get `scan_url`, `keyboard_walk`, `get_findings` and `get_report`, never repo scans or server paths. See the [MCP guide](mcp.md#remote-a-shared-server) for what differs from the local server.
 - Scans run in the API process. Budget a browser's worth of CPU and memory per `CLEAR_A11Y_MCP_MAX_CONCURRENT` (default 1).
 
+## Native app scans
+
+The server can also scan Android and iOS apps (`POST /scans` with `kind: "app"`), driving an emulator, simulator or device through an Appium server. It is off by default. Turn it on with `CLEAR_A11Y_ALLOW_APP_SCANS=on` on a machine that has Appium 3, the device and its tools (`adb` for Android, Xcode's `xcrun simctl` for iOS simulators), and set `CLEAR_A11Y_APPIUM_URL` if Appium is not at `http://127.0.0.1:4723`. Requests cannot choose another Appium server, a build file or a source folder. The Docker image has no Appium, `adb` or Xcode, so app scans fit a worker on the device's host better than a container. The request body, the refused fields and the limits are in the [server README](../apps/server/README.md#native-app-scans); how app scans work is in [Native apps](native.md).
+
 ## Settings and API
 
 The full list of environment variables, endpoints with curl examples, and the security model are in the [server README](../apps/server/README.md). The queue itself (memory, SQLite, BullMQ) is documented in [`@clear-a11y/queue`](../packages/queue/README.md); the desktop app reuses its SQLite queue.
@@ -159,6 +163,7 @@ The full list of environment variables, endpoints with curl examples, and the se
 
 - Keep the default loopback binding unless other machines need the API; when they do, set a long random `CLEAR_A11Y_TOKEN`.
 - Set `ALLOWED_TARGETS`. The SSRF guard refuses private and metadata addresses for targets, and the browser's egress guard applies the same rules to every request during a scan, including redirects and sub-resources. For untrusted users, also run the container on a network without access to internal services (defence in depth).
+- Leave `CLEAR_A11Y_ALLOW_APP_SCANS` off unless your team scans apps through this server: anyone with the token can then drive the device it is connected to.
 - Leave `CLEAR_A11Y_MCP` off unless your team's agents need it. When it's on, put TLS in front (the token travels in a header) and don't list origins in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS` unless a web app must call it.
 - If you use schedule webhooks, set `CLEAR_A11Y_WEBHOOK_SECRET` and check the signature on the receiving side; list internal webhook hosts in `ALLOWED_WEBHOOKS` instead of widening `ALLOWED_TARGETS`.
 - Don't pass AI keys in requests (the server refuses them). To let requests use an AI provider, export the key in the server's environment and list the variable name in `CLEAR_A11Y_AI_KEY_ENVS`.
