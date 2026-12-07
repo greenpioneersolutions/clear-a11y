@@ -658,6 +658,47 @@ describe('analytics', () => {
     expect(h3.err.join('')).toContain("the server's /runs/summary response is not what");
   });
 
+  it('reports a timeout while reading the body as a timeout, not as bad JSON', async () => {
+    const h = io();
+    const slow = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+      },
+    });
+    expect(
+      await run(['analytics', '--server', 'https://a11y.example.test'], {
+        ...h.io,
+        env: {},
+        fetch: slow,
+      }),
+    ).toBe(1);
+    expect(h.err.join('')).toContain('/runs/summary timed out after');
+    expect(h.err.join('')).not.toContain('did not return JSON');
+  });
+
+  it('warns once when the token would travel over plain http to a non-loopback host', async () => {
+    for (const [server, warns] of [
+      ['http://a11y.example.test', true],
+      ['http://localhost:3000', false],
+      ['http://127.0.0.5:3000', false],
+      ['http://[::1]:3000', false],
+      ['https://a11y.example.test', false],
+    ] as const) {
+      const h = io();
+      const f = fakeFetch(401);
+      await run(['analytics', '--server', server], {
+        ...h.io,
+        env: { CLEAR_A11Y_ANALYTICS_TOKEN: TOKEN },
+        fetch: f.fetch,
+      });
+      const err = h.err.join('');
+      expect(err.match(/sent unencrypted/g)?.length ?? 0).toBe(warns ? 1 : 0);
+      expect(err).not.toContain(TOKEN);
+    }
+  });
+
   it('only accepts http(s) server URLs without credentials', async () => {
     for (const server of ['file:///etc/passwd', 'not a url', 'https://user:pw@a11y.example.test']) {
       const h = io();

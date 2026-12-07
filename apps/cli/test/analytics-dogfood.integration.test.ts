@@ -175,7 +175,7 @@ describe('analytics dashboard dogfood (integration)', () => {
     expect(empty).toContain('No runs in this window.');
   });
 
-  it('passes a full Clear A11Y scan at desktop and 320 px: zero violations', async () => {
+  it('passes a full Clear A11Y scan at desktop and 320 px: zero findings', async () => {
     const result = await scan({
       targets: urls,
       session,
@@ -186,15 +186,41 @@ describe('analytics dashboard dogfood (integration)', () => {
         ],
       },
     });
-    const violations = result.findings
-      .filter((f) => f.tier === 'violation')
-      .map(
-        (f) => `${f.ruleId} ${f.target.selector} [${f.page.url} ${f.page.viewport}]: ${f.message}`,
-      );
+    const summary = result.findings.map(
+      (f) =>
+        `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.url} ${f.page.viewport}]: ${f.message}`,
+    );
     expect(result.errors).toEqual([]);
     expect(result.pages.map((p) => p.error)).toEqual(result.pages.map(() => undefined));
-    expect(violations).toEqual([]);
+    expect(summary).toEqual([]);
   }, 600_000);
+
+  it('does not overflow the page sideways at 320 px', async () => {
+    for (const url of urls) {
+      const opened = await session.newPage({ name: 'reflow', width: 320, height: 640 });
+      try {
+        await opened.page.goto(url);
+        const { width, overflowing } = await opened.page.evaluate(() => ({
+          width: document.documentElement.scrollWidth,
+          // Name what sticks out, so a failure on another platform's fonts says what to fix.
+          // Content inside a scrolling table region is allowed to be wider than the page.
+          overflowing: Array.from(document.querySelectorAll('body *'))
+            .filter((el) => !el.closest('.table-scroll'))
+            .map((el) => ({ el, right: el.getBoundingClientRect().right }))
+            .filter(({ right }) => right > 320.5)
+            .map(
+              ({ el, right }) =>
+                `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).trim().split(/\s+/).join('.')}` : ''} right=${right.toFixed(1)} "${(el.textContent ?? '').trim().slice(0, 40)}"`,
+            )
+            .slice(0, 10),
+        }));
+        if (width > 320) expect(overflowing).toEqual([]);
+        expect(width).toBeLessThanOrEqual(320);
+      } finally {
+        await opened.close();
+      }
+    }
+  });
 
   it('makes no network requests besides the dashboard itself', async () => {
     const opened = await session.newPage({ name: 'desktop', width: 1280, height: 800 });

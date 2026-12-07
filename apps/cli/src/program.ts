@@ -899,6 +899,10 @@ export function createProgram(io: Io = processIo): Command {
           ...(flags.since ? { since: flags.since } : {}),
           ...(flags.until ? { until: flags.until } : {}),
         };
+        if (isInsecureRemote(flags.server))
+          io.err(
+            `clear-a11y analytics: warning: ${flags.server} is plain http on a non-loopback host, so the token is sent unencrypted. Use https.\n`,
+          );
         const fail = (message: string) => {
           io.err(`clear-a11y analytics: ${message}\n`);
           io.setExitCode(1);
@@ -1037,6 +1041,20 @@ export function analyticsEndpoint(
   return url.href;
 }
 
+/** True for a plain-http URL whose host is not loopback (localhost, 127.0.0.0/8, ::1). */
+export function isInsecureRemote(server: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(server);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:') return false;
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1') return false;
+  return !/^127(\.\d{1,3}){3}$/.test(host);
+}
+
 type AnalyticsResponse = { ok: true; body: unknown } | { ok: false; message: string };
 
 /** One GET with the bearer token. Never throws, and no message ever contains the token. */
@@ -1082,7 +1100,13 @@ export async function fetchAnalyticsJson(
   }
   try {
     return { ok: true, body: await res.json() };
-  } catch {
+  } catch (err) {
+    const name = (err as { name?: string } | null)?.name;
+    if (name === 'TimeoutError' || name === 'AbortError')
+      return {
+        ok: false,
+        message: `${path} timed out after ${ANALYTICS_FETCH_TIMEOUT_MS / 1000} s.`,
+      };
     return { ok: false, message: `the server did not return JSON for ${path}.` };
   }
 }

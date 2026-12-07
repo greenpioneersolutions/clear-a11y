@@ -132,7 +132,11 @@ function headlineSection(data: AnalyticsDashboardData): string {
       escapeHtml(formatDuration(s.timeToFix.medianMs)),
       `over ${plural(s.timeToFix.count, 'fixed finding')}`,
     ) +
-    stat('Runs in window', num(summary.runs), `from ${plural(summary.runsByRepo.length, 'repo')}`) +
+    stat(
+      'Runs in window',
+      num(summary.runs),
+      `from ${plural(summary.runsByRepo.filter((r) => r.repo !== null).length, 'repo')}`,
+    ) +
     `</dl>`;
   const tierRows = TIERS.map((t) => [
     TIER_PLURAL[t],
@@ -158,8 +162,8 @@ function headlineSection(data: AnalyticsDashboardData): string {
       'Open findings, fixes and time to fix by tier',
       [
         { label: 'Tier' },
-        { label: 'Open now', num: true },
-        { label: 'Fixed in window', num: true },
+        { label: 'Open at end of window', num: true },
+        { label: 'Fixes timed', num: true },
         { label: 'Median time to fix', num: true },
         { label: 'Reported by runs', num: true },
       ],
@@ -167,7 +171,7 @@ function headlineSection(data: AnalyticsDashboardData): string {
       'None',
       true,
     ) +
-    `<p class="note">"Open now" and "fixed" follow each finding across runs of the same repo. "Reported by runs" adds up every run's findings, so a finding seen in five runs counts five times.</p>` +
+    `<p class="note">"Open at end of window" and "Fixes timed" follow each finding across runs of the same repo. "Reported by runs" adds up every run's findings, so a finding seen in five runs counts five times.</p>` +
     `</section>`
   );
 }
@@ -232,6 +236,10 @@ function reposSection(data: AnalyticsDashboardData): string {
   );
 }
 
+/** A label from a map, or the raw key when the map has no own entry (so `constructor` stays itself). */
+const labelOf = (labels: Record<string, string>, key: string): string =>
+  Object.hasOwn(labels, key) ? (labels[key] as string) : key;
+
 const SOURCE_LABEL: Record<string, string> = {
   cli: 'CLI',
   action: 'GitHub Action',
@@ -245,7 +253,7 @@ const SOURCE_LABEL: Record<string, string> = {
 
 function sourcesSection(data: AnalyticsDashboardData): string {
   const rows = data.summary.bySource.map((s) => [
-    escapeHtml(SOURCE_LABEL[s.source] ?? s.source),
+    escapeHtml(labelOf(SOURCE_LABEL, s.source)),
     num(s.runs),
   ]);
   return (
@@ -306,11 +314,32 @@ const OUTCOME_LABEL: Record<'retest' | 'review' | 'fix', Record<string, string>>
   },
 };
 
+const OUTCOME_ORDER: Record<'retest' | 'review' | 'fix', readonly string[]> = {
+  retest: RETEST_STATUSES,
+  review: ['confirmed', 'rejected', 'skipped', 'manual'],
+  fix: ['drafted', 'kept', 'dropped', 'skipped', 'error'],
+};
+
+/** Known outcomes in a fixed order, then any unknown keys sorted. */
+function orderedOutcomes(
+  kind: 'retest' | 'review' | 'fix',
+  counts: Record<string, number>,
+): [string, number][] {
+  const known = OUTCOME_ORDER[kind];
+  const keys = Object.keys(counts);
+  const first = known.filter((k) => Object.hasOwn(counts, k));
+  const rest = keys.filter((k) => !known.includes(k)).sort();
+  return [...first, ...rest].map((k) => [k, counts[k] as number]);
+}
+
 function outcomesSection(data: AnalyticsDashboardData): string {
   const block = (kind: 'retest' | 'review' | 'fix', title: string, what: string) => {
     const counts = data.summary.outcomes[kind];
     const rows = counts
-      ? Object.entries(counts).map(([k, v]) => [escapeHtml(OUTCOME_LABEL[kind][k] ?? k), num(v)])
+      ? orderedOutcomes(kind, counts).map(([k, v]) => [
+          escapeHtml(labelOf(OUTCOME_LABEL[kind], k)),
+          num(v),
+        ])
       : [];
     return (
       `<h3 id="${kind}-h">${title}</h3>` +

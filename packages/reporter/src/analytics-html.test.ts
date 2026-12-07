@@ -183,6 +183,32 @@ describe('renderAnalyticsHtml', () => {
     expect(html).toContain('<th scope="row">Kept (proven by a retest)</th><td class="num">2</td>');
   });
 
+  it('labels the tier columns honestly and counts only named repos', () => {
+    expect(html).toContain('<th scope="col" class="num">Open at end of window</th>');
+    expect(html).toContain('<th scope="col" class="num">Fixes timed</th>');
+    expect(html).not.toContain('Open now');
+    expect(html).toContain('from 1 repo</span>');
+  });
+
+  it('falls back to the raw key for names that are only inherited, and orders outcomes', () => {
+    const data = sample();
+    data.summary.bySource = [{ source: 'constructor', runs: 1 }];
+    data.summary.outcomes = {
+      retest: { zzz: 1, 'still-open': 2, resolved: 3, aaa: 4 },
+      review: { manual: 1, confirmed: 2, constructor: 3 },
+      fix: { error: 1, drafted: 2 },
+    };
+    const out = renderAnalyticsHtml(data);
+    expect(out).toContain('<th scope="row">constructor</th><td class="num">1</td>');
+    expect(out).not.toContain('function Object()');
+    const order = (labels: string[]) => labels.map((l) => out.indexOf(`<th scope="row">${l}</th>`));
+    const sorted = (xs: number[]) =>
+      xs.every((x, i) => x >= 0 && (i === 0 || x > (xs[i - 1] as number)));
+    expect(sorted(order(['Resolved', 'Still open', 'aaa', 'zzz']))).toBe(true);
+    expect(sorted(order(['Confirmed', 'Added by hand', 'constructor']))).toBe(true);
+    expect(sorted(order(['Drafted', 'Error']))).toBe(true);
+  });
+
   it('escapes planted strings in repo names, rule ids, sources, outcomes and the server', () => {
     const data = sample();
     data.query.repo = HOSTILE;
