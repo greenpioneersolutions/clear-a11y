@@ -100,12 +100,14 @@ describe('RunStore v2', () => {
         truncated: false,
         findings: [{ id: 'f1', ruleId: 'static/image-alt', tier: 'violation' }],
       });
-      // v1 events never said whether AI was on.
-      expect(runs[1]).not.toHaveProperty('ai');
+      // v1 events never listed opt-in families.
+      expect(runs[1]).not.toHaveProperty('optIn');
       expect(store.summary().runs).toBe(2);
-      // The migrated table takes v2 events with coverage.ai.
-      expect(store.add(v2({ coverage: { scope: 'full', ai: true }, findings: [] }))).toBe(true);
-      expect(store.lifecycleRuns({}).at(-1)?.ai).toBe(true);
+      // The migrated table takes v2 events with coverage.optIn.
+      expect(
+        store.add(v2({ coverage: { scope: 'full', optIn: ['ai', 'pdf'] }, findings: [] })),
+      ).toBe(true);
+      expect(store.lifecycleRuns({}).at(-1)?.optIn).toEqual(['ai', 'pdf']);
       store.close();
 
       const check = new DatabaseSync(path);
@@ -167,25 +169,25 @@ describe('RunStore v2', () => {
     store.close();
   });
 
-  it('stores the target type and coverage.ai (true, false or not given)', async () => {
+  it('stores the target type and coverage.optIn (families, empty or not given)', async () => {
     const store = await RunStore.open(':memory:');
     const at = (timestamp: string, o: Partial<RunEvent>) =>
       v2({ timestamp, findings: [], retest: undefined, ...o });
     store.add(
       at('2026-12-01T00:00:00.000Z', {
         target: { type: 'repo', pages: 0 },
-        coverage: { scope: 'full', ai: true },
+        coverage: { scope: 'full', optIn: ['ai', 'persona'] },
       }),
     );
-    store.add(at('2026-12-02T00:00:00.000Z', { coverage: { scope: 'full', ai: false } }));
+    store.add(at('2026-12-02T00:00:00.000Z', { coverage: { scope: 'full', optIn: [] } }));
     store.add(at('2026-12-03T00:00:00.000Z', { coverage: { scope: 'full' } }));
     const runs = store.lifecycleRuns({});
-    expect(runs.map((r) => [r.target, r.ai])).toEqual([
-      ['repo', true],
-      ['url', false],
+    expect(runs.map((r) => [r.target, r.optIn])).toEqual([
+      ['repo', ['ai', 'persona']],
+      ['url', []],
       ['url', undefined],
     ]);
-    expect(runs[2]).not.toHaveProperty('ai');
+    expect(runs[2]).not.toHaveProperty('optIn');
     store.close();
   });
 

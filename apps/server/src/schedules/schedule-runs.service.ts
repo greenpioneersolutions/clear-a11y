@@ -4,6 +4,7 @@ import {
   isValidRepoName,
   resolveConfig,
   stableHash,
+  type OptInFamily,
   type RunDiff,
   type ScanResult,
 } from '@clear-a11y/core';
@@ -15,7 +16,12 @@ import {
   type ScheduleRun,
   type SchedulerHandle,
 } from '@clear-a11y/queue';
-import { buildRunEvent, type RunNarrowing } from '@clear-a11y/runner';
+import {
+  buildRunEvent,
+  enginesNarrowedByConfig,
+  optInFromConfig,
+  type RunNarrowing,
+} from '@clear-a11y/runner';
 import type { ServerConfig } from '../config.js';
 import { ResultStore } from '../storage/result-store.js';
 import type { RunStore } from '../storage/run-store.js';
@@ -39,18 +45,24 @@ export function scheduleStream(scheduleId: string): string {
 }
 
 /**
- * Run analytics coverage of a scheduled scan: a crawl that stopped at its page limit
- * (`crawl.maxPages`) left linked pages unchecked, so the run is narrowed to the pages it scanned.
- * `ai` says whether the job's config had an AI provider on.
+ * Run analytics coverage of a scheduled scan: a config that switches off a default engine narrows
+ * the run to `engines`; a crawl that stopped at its page limit (`crawl.maxPages`) left linked
+ * pages unchecked, so the run is narrowed to the pages it scanned. `optIn` lists the opt-in rule
+ * families (AI judges, PDF, personas) the job's config had on.
  */
 export function scheduleCoverage(
   payload: Pick<ScanJobPayload, 'config'>,
   result: Pick<ScanResult, 'pages'>,
-): { narrowed?: RunNarrowing; ai: boolean } {
+): { narrowed?: RunNarrowing; optIn: OptInFamily[] } {
   const config = resolveConfig(payload.config ?? {});
   const capped =
     config.crawl.enabled && new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
-  return { ...(capped ? { narrowed: 'pages' as const } : {}), ai: config.ai.provider !== 'none' };
+  const narrowed: RunNarrowing | undefined = enginesNarrowedByConfig(config)
+    ? 'engines'
+    : capped
+      ? 'pages'
+      : undefined;
+  return { ...(narrowed ? { narrowed } : {}), optIn: optInFromConfig(config) };
 }
 
 /** The most new violations a webhook body lists (the full list is at `links.diff`). */

@@ -3,15 +3,28 @@ import { dirname } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   normalizeRunEvent,
+  OptInFamilySchema,
   type AnyRunEvent,
   type CoverageScope,
   type LifecycleRun,
+  type OptInFamily,
   type RunEventSource,
   type RunEventTargetType,
   type Tier,
 } from '@clear-a11y/core';
 import type { RUN_EXPORT_COLUMNS } from '../runs/export.js';
 import type { RunsQuery } from '../runs/query.js';
+
+/** The stored `opt_in` JSON array; anything that is not a known family is dropped. */
+function parseOptIn(text: string): OptInFamily[] {
+  try {
+    const list = JSON.parse(text) as unknown;
+    if (!Array.isArray(list)) return [];
+    return list.filter((v): v is OptInFamily => OptInFamilySchema.safeParse(v).success);
+  } catch {
+    return [];
+  }
+}
 
 /** `GET /runs/summary`. */
 export interface RunsSummary {
@@ -64,7 +77,7 @@ CREATE TABLE IF NOT EXISTS runs (
   retest       TEXT,
   review       TEXT,
   fix          TEXT,
-  ai           INTEGER
+  opt_in       TEXT
 );
 CREATE INDEX IF NOT EXISTS runs_repo ON runs (repo);
 CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
@@ -81,8 +94,8 @@ CREATE INDEX IF NOT EXISTS run_findings_rule ON run_findings (rule_id);
 `;
 
 /**
- * v1 -> v2: new columns carry the v1 meaning (a CLI run covering an unknown part). `ai` is null
- * when the event did not say whether an AI provider was on.
+ * v1 -> v2: new columns carry the v1 meaning (a CLI run covering an unknown part). `opt_in` (a JSON
+ * array of opt-in rule families) is null when the event did not list them.
  */
 const MIGRATE_V1_TO_V2 = `
 ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'cli';
@@ -91,7 +104,7 @@ ALTER TABLE runs ADD COLUMN page_hashes TEXT;
 ALTER TABLE runs ADD COLUMN retest TEXT;
 ALTER TABLE runs ADD COLUMN review TEXT;
 ALTER TABLE runs ADD COLUMN fix TEXT;
-ALTER TABLE runs ADD COLUMN ai INTEGER;
+ALTER TABLE runs ADD COLUMN opt_in TEXT;
 ALTER TABLE run_findings ADD COLUMN page_hash TEXT;
 CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
 CREATE INDEX IF NOT EXISTS runs_repo_timestamp ON runs (repo, timestamp);
@@ -153,7 +166,7 @@ export class RunStore {
         .prepare(
           `INSERT OR IGNORE INTO runs (run_id, received_at, timestamp, tool_version, repo, git_commit,
              target_type, pages, total, violation, likely, needs_review, by_sc, truncated,
-             source, scope, page_hashes, retest, review, fix, ai)
+             source, scope, page_hashes, retest, review, fix, opt_in)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
@@ -178,7 +191,7 @@ export class RunStore {
           json(event.retest),
           json(event.review),
           json(event.fix),
-          event.coverage.ai === undefined ? null : event.coverage.ai ? 1 : 0,
+          json(event.coverage.optIn),
         );
       if (Number(inserted.changes) === 0) {
         db.exec('ROLLBACK');
@@ -207,7 +220,7 @@ export class RunStore {
     const rows = db
       .prepare(
         `SELECT run_id, repo, target_type, timestamp, source, scope, truncated, page_hashes,
-           retest, ai
+           retest, opt_in
          FROM runs WHERE (? IS NULL OR repo = ?) AND (? IS NULL OR timestamp <= ?)
          ORDER BY timestamp, run_id`,
       )
@@ -221,7 +234,7 @@ export class RunStore {
       truncated: number;
       page_hashes: string | null;
       retest: string | null;
-      ai: number | null;
+      opt_in: string | null;
     }[];
     const findings = db
       .prepare(
@@ -258,7 +271,7 @@ export class RunStore {
         source: r.source as RunEventSource,
         scope: r.scope as CoverageScope,
         truncated: Number(r.truncated) === 1,
-        ...(r.ai === null ? {} : { ai: Number(r.ai) === 1 }),
+        ...(r.opt_in === null ? {} : { optIn: parseOptIn(r.opt_in) }),
         ...(r.page_hashes ? { pages: JSON.parse(r.page_hashes) as string[] } : {}),
         findings: byRun.get(r.run_id) ?? [],
         ...(retest?.fixed ? { retestFixed: retest.fixed } : {}),

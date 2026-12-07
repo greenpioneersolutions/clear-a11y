@@ -398,12 +398,13 @@ describe('run analytics v2 API', () => {
     expect(ignored.body.summary.newInWindow).toBe(2);
   });
 
-  it('keeps URL and repo runs apart and fixes AI findings only from runs with AI on', async () => {
+  it('keeps URL and repo runs apart and fixes opt-in findings only from runs with the family on', async () => {
     const repo = { name: 'acme/ai-stream' };
     const post = (e: RunEvent) => http().post('/runs').set(auth).send(e).expect(201);
-    const both: RunEvent['findings'] = [
+    const all: RunEvent['findings'] = [
       { id: 'static1', ruleId: 'static/image-alt', tier: 'violation' },
       { id: 'judge1', ruleId: 'ai/alt-text-quality', tier: 'likely' },
+      { id: 'pdf1', ruleId: 'pdf/untagged', tier: 'violation' },
     ];
     const status = async () => {
       const { body } = await http()
@@ -417,33 +418,78 @@ describe('run analytics v2 API', () => {
         ]),
       );
     };
-    const urlRun = (timestamp: string, ai: boolean, findings: RunEvent['findings']) =>
+    const urlRun = (
+      timestamp: string,
+      optIn: ('ai' | 'pdf' | 'persona')[] | undefined,
+      findings: RunEvent['findings'],
+    ) =>
       when(timestamp, {
         repo,
         source: 'cli',
         target: { type: 'url', pages: 1 },
-        coverage: { scope: 'full', ai },
+        coverage: { scope: 'full', ...(optIn ? { optIn } : {}) },
         counts: counts(findings.length),
         findings,
       });
-    await post(urlRun('2026-11-02T10:00:00.000Z', true, both));
+    await post(urlRun('2026-11-02T10:00:00.000Z', ['ai', 'pdf'], all));
     // A full repo scan of the same repo is another stream: it fixes nothing from URL scans.
     await post(
       when('2026-11-03T10:00:00.000Z', {
         repo,
         source: 'cli',
         target: { type: 'repo', pages: 0 },
-        coverage: { scope: 'full', ai: true },
+        coverage: { scope: 'full', optIn: ['ai', 'pdf'] },
         counts: counts(0),
         findings: [],
       }),
     );
-    expect(await status()).toEqual({ 'url:static1': 'open', 'url:judge1': 'open' });
-    // A full URL run without AI fixes the deterministic finding, not the AI-judge one.
-    await post(urlRun('2026-11-04T10:00:00.000Z', false, []));
-    expect(await status()).toEqual({ 'url:static1': 'fixed', 'url:judge1': 'open' });
-    await post(urlRun('2026-11-05T10:00:00.000Z', true, []));
-    expect(await status()).toEqual({ 'url:static1': 'fixed', 'url:judge1': 'fixed' });
+    expect(await status()).toEqual({
+      'url:static1': 'open',
+      'url:judge1': 'open',
+      'url:pdf1': 'open',
+    });
+    // A full URL run with no opt-in family fixes only the deterministic finding.
+    await post(urlRun('2026-11-04T10:00:00.000Z', undefined, []));
+    expect(await status()).toEqual({
+      'url:static1': 'fixed',
+      'url:judge1': 'open',
+      'url:pdf1': 'open',
+    });
+    // PDF checks on, AI off: the PDF finding is fixed, the AI-judge one stays open.
+    await post(urlRun('2026-11-05T10:00:00.000Z', ['pdf'], []));
+    expect(await status()).toEqual({
+      'url:static1': 'fixed',
+      'url:judge1': 'open',
+      'url:pdf1': 'fixed',
+    });
+    await post(urlRun('2026-11-06T10:00:00.000Z', ['ai'], []));
+    expect(await status()).toEqual({
+      'url:static1': 'fixed',
+      'url:judge1': 'fixed',
+      'url:pdf1': 'fixed',
+    });
+  });
+
+  it('refuses an event with an unknown or repeated opt-in family', async () => {
+    const event = (optIn: unknown) => {
+      const e = eventV2();
+      return { ...e, coverage: { ...e.coverage, optIn } };
+    };
+    await http()
+      .post('/runs')
+      .set(auth)
+      .send(event(['ai', 'persona']))
+      .expect(201);
+    await http()
+      .post('/runs')
+      .set(auth)
+      .send(event(['voice']))
+      .expect(400);
+    await http()
+      .post('/runs')
+      .set(auth)
+      .send(event(['ai', 'ai']))
+      .expect(400);
   });
 });
 

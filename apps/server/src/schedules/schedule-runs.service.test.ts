@@ -106,7 +106,7 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
     expect(event.coverage.scope).toBe('partial');
   });
 
-  it('records a crawl that hit its page limit as partial, and whether AI was on', async () => {
+  it('records a crawl that hit its page limit as partial, and the opt-in families', async () => {
     const { service, add } = setup();
     const capped = {
       ...job,
@@ -117,9 +117,9 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
     } as Job<ScanJobPayload, ScanJobResult>;
     await service.onSucceeded(capped, scan(false));
     const event = (add.mock.calls[0] as unknown[])[0] as {
-      coverage: { scope: string; ai: boolean };
+      coverage: { scope: string; optIn: string[] };
     };
-    expect(event.coverage).toEqual({ scope: 'partial', ai: true });
+    expect(event.coverage).toEqual({ scope: 'partial', optIn: ['ai'] });
   });
 
   it('logs a failing store and still calls the webhook', async () => {
@@ -142,19 +142,34 @@ describe('scheduleCoverage', () => {
   });
 
   it('is not narrowed without a crawl, or when the crawl stopped below its limit', () => {
-    expect(scheduleCoverage({}, pages(3))).toEqual({ ai: false });
+    expect(scheduleCoverage({}, pages(3))).toEqual({ optIn: [] });
     const crawl = { config: { crawl: { enabled: true, maxPages: 5 } } };
-    expect(scheduleCoverage(crawl, pages(4))).toEqual({ ai: false });
+    expect(scheduleCoverage(crawl, pages(4))).toEqual({ optIn: [] });
   });
 
   it('is page-narrowed when the crawl reached its page limit', () => {
     const crawl = { config: { crawl: { enabled: true, maxPages: 5 } } };
-    expect(scheduleCoverage(crawl, pages(5))).toEqual({ narrowed: 'pages', ai: false });
+    expect(scheduleCoverage(crawl, pages(5))).toEqual({ narrowed: 'pages', optIn: [] });
     // The default limit applies when the config sets none.
     expect(scheduleCoverage({ config: { crawl: { enabled: true } } }, pages(20))).toEqual({
       narrowed: 'pages',
-      ai: false,
+      optIn: [],
     });
+  });
+
+  it('is engine-narrowed when the config switches off a default engine, even with a capped crawl', () => {
+    expect(scheduleCoverage({ config: { engines: { keyboard: false } } }, pages(3))).toEqual({
+      narrowed: 'engines',
+      optIn: [],
+    });
+    const cappedOff = { config: { crawl: { enabled: true, maxPages: 2 }, engines: { at: false } } };
+    expect(scheduleCoverage(cappedOff, pages(2))).toEqual({ narrowed: 'engines', optIn: [] });
+  });
+
+  it('lists the opt-in families the config had on', () => {
+    expect(
+      scheduleCoverage({ config: { ai: { provider: 'mock' }, engines: { pdf: true } } }, pages(1)),
+    ).toEqual({ optIn: ['ai', 'pdf'] });
   });
 });
 
