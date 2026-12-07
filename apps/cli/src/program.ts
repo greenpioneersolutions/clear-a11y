@@ -252,6 +252,7 @@ export function createProgram(io: Io = processIo): Command {
       const recommend = recommendNote(flags, config.ai.provider);
       if (recommend) notes.push(recommend);
       let result: ScanResult;
+      let storiesCapped = false;
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
       const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
@@ -276,6 +277,7 @@ export function createProgram(io: Io = processIo): Command {
           log,
         });
         result = scanned.result;
+        storiesCapped = scanned.runtime.storiesCapped === true;
         notes.push(runtimeNote(scanned.runtime), ...scanned.runtime.notes);
       } else {
         result = await scan({
@@ -295,7 +297,10 @@ export function createProgram(io: Io = processIo): Command {
       await reportRun({
         result,
         source: 'cli',
-        scope: cliScanScope({ kind: target.kind === 'repo' ? 'repo' : 'url' }, flags),
+        scope: cliScanScope(
+          { kind: target.kind === 'repo' ? 'repo' : 'url' },
+          { ...flags, storiesCapped },
+        ),
         target: target.kind === 'repo' ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),

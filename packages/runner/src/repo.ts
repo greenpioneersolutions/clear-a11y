@@ -88,6 +88,8 @@ export interface RepoRuntimeSummary {
   origin?: string;
   /** Stories scanned (Storybook mode). */
   stories?: number;
+  /** True when `repo.maxStories` left some stories unscanned (Storybook mode). */
+  storiesCapped?: boolean;
   /** Runtime pages scanned (stories or crawled pages). */
   pages: number;
   /** Runtime findings after dedupe. */
@@ -250,6 +252,7 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
     out.notices.push(
       `${index.invalid} Storybook index entries were not understood and were skipped.`,
     );
+  if (selection.truncated) summary.storiesCapped = true;
   if (selection.truncated)
     out.notices.push(
       `Scanned the first ${selection.stories.length} of ${selection.stories.length + selection.truncated} stories (repo.maxStories); raise it or narrow repo.storyFilter.`,

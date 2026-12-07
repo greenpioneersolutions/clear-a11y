@@ -22,6 +22,14 @@ describe('cliScanScope', () => {
     expect(cliScanScope({ kind: 'repo' }, flags)).toBe('partial');
   });
 
+  it('is partial when the story limit was hit without --max-stories', () => {
+    expect(cliScanScope({ kind: 'repo' }, { storiesCapped: true })).toBe('partial');
+  });
+
+  it('is full when the story limit was not hit', () => {
+    expect(cliScanScope({ kind: 'repo' }, { storiesCapped: false })).toBe('full');
+  });
+
   it('ignores unset narrowing flags', () => {
     expect(cliScanScope({ kind: 'repo' }, { changed: undefined, since: false })).toBe('full');
   });

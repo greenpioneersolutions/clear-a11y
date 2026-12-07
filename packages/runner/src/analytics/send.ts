@@ -74,12 +74,18 @@ export async function sendRunEvent(
   }
 }
 
+/** Sources whose coverage the user can know, so `analytics.scope` may override the caller's scope. */
+const SCOPE_OVERRIDE_SOURCES: ReadonlySet<RunEventSource> = new Set(['cli', 'action']);
+
 export interface ReportRunOptions {
   result: RunEventInput;
   target: RunEventTargetType;
   /** Which entry point produced the run. */
   source: RunEventSource;
-  /** Default `partial`. `analytics.scope` in the config wins over it. */
+  /**
+   * Default `partial`. For `cli` and `action` runs, `analytics.scope` in the config wins over it;
+   * other sources ignore that setting because their coverage is not what the config describes.
+   */
   scope?: CoverageScope;
   /** Repo name to use when `analytics.repo` is unset (before the git remote). */
   repo?: string;
@@ -136,7 +142,10 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
     const event = buildRunEvent(options.result, {
       target: options.target,
       source: options.source,
-      scope: scope ?? options.scope ?? 'partial',
+      scope:
+        (SCOPE_OVERRIDE_SOURCES.has(options.source) ? scope : undefined) ??
+        options.scope ??
+        'partial',
       ...(pageHashSalt ? { pageHashSalt } : {}),
       ...(options.review ? { review: options.review } : {}),
       ...(options.fix ? { fix: options.fix } : {}),

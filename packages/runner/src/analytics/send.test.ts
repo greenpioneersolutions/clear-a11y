@@ -315,6 +315,33 @@ describe('reportRun: v2 fields', () => {
     expect(configWins.status === 'sent' && configWins.event.coverage.scope).toBe('partial');
   });
 
+  it.each(['retest', 'watch', 'playwright'] as const)(
+    'ignores analytics.scope for source %s',
+    async (source) => {
+      const outcome = await reportRun({
+        ...base,
+        source,
+        scope: 'partial',
+        analytics: analytics('https://a.test/runs', { scope: 'full' }),
+        env: {},
+        fetch: spyFetch().fetch,
+      });
+      expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('partial');
+    },
+  );
+
+  it('honours analytics.scope for the action source', async () => {
+    const outcome = await reportRun({
+      ...base,
+      source: 'action',
+      scope: 'partial',
+      analytics: analytics('https://a.test/runs', { scope: 'full' }),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('full');
+  });
+
   it('sends page hashes when pageHashes is on and the salt variable is set', async () => {
     const spy = spyFetch();
     const outcome = await reportRun({

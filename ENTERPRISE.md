@@ -316,7 +316,7 @@ Every event names its source. Each source sends one event per run:
 | `schedule`   | [Scheduled scans](docs/self-hosting.md#scheduled-scans) on the self-hosted server          | After each successful scheduled run           | `full`    |
 | `desktop`    | The [desktop app](docs/desktop.md), in **Settings → Run analytics**                        | When a guided review (**Review live**) ends   | `partial` |
 
-- A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`, and so does a repo scan limited with `--engines`, `--max-stories` or `--previous`.
+- A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`, and so does a repo scan limited with `--engines`, `--max-stories` or `--previous`, or one that hit the story limit (50 by default) and left stories unscanned.
 - A retest also sends its status counts and the ids of earlier findings it proved fixed (`resolved` or `resolved-differently`).
 - A fix run sends only counts: patches drafted, kept, dropped, skipped and errored. It lists no findings.
 - A desktop review sends only counts: findings confirmed, rejected and skipped, and issues logged by hand. It lists no findings or pages, and the app never reads git information from its working folder, so the repo name comes only from the repo field in its settings.
@@ -352,7 +352,7 @@ The server works out each finding's history (open, fixed, reopened) from the sto
 
 **Scope example.** A nightly CI job runs `clear-a11y scan .` on the whole `acme/checkout-web` repo (`full`). On Monday it reports `static/image-alt` in the cart component. On Tuesday's run that finding is gone, so it counts as fixed on Tuesday. If Tuesday's only run had been a URL scan of the account page (`partial`), the finding would stay open, because that run never looked at the cart component.
 
-To change the default, set `analytics.scope` to `full` or `partial`. It applies to every run that reads that config file, retests and watch sessions included, so put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false`.
+To change the default, set `analytics.scope` to `full` or `partial`. It applies only to `clear-a11y scan` and the GitHub Action, whose coverage you control. Retests, watch sessions, fix runs, the Playwright reporter, the desktop app and scheduled scans ignore it and use their own scope. Put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false`.
 
 ### Page hashes: fixes from partial runs
 
