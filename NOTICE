@@ -113,6 +113,11 @@ TypeScript (peer dependency of typescript-eslint; also a build tool)
   in ThirdPartyNoticeText.txt in the typescript package.
   Source: https://github.com/microsoft/TypeScript
 
+ws (used by @clear-a11y/bridge for the extension's WebSocket server)
+  Copyright (c) 2011 Einar Otto Stangvik and contributors.
+  Licensed under the MIT License.
+  Source: https://github.com/websockets/ws
+
 Applications (private: Docker image, desktop installers, GitHub Action)
 .......................................................................
 
@@ -152,7 +157,7 @@ Electron (desktop app)
   Licensed under the MIT License.
   Source: https://github.com/electron/electron
 
-Preact (desktop app renderer)
+Preact (desktop app renderer and Chrome extension side panel)
   Copyright (c) 2015-present Jason Miller.
   Licensed under the MIT License.
   Source: https://github.com/preactjs/preact

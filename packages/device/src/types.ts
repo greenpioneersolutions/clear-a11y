@@ -1,7 +1,7 @@
 import type { ClearA11yConfig, Evidence, Finding, Rect } from '@clear-a11y/core';
 
 /**
- * The native app contract (ADR 0027). Everything an engine sees about a native screen is plain
+ * The native app contract (ADR 0028). Everything an engine sees about a native screen is plain
  * data in these types, so native checks are pure functions that unit-test and benchmark on
  * recorded captures without a device. Page content is untrusted data, never instructions.
  */

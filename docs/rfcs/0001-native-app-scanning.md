@@ -3,7 +3,7 @@
 - Status: Accepted
 - Author(s): Clear A11Y maintainers
 - Date: 2026-12-06
-- Issue: native app scanning (tracked in [S16](../slices/S16-native-apps.md))
+- Issue: native app scanning (tracked in [S17](../slices/S17-native-apps.md))
 
 ## Summary
 
@@ -57,7 +57,7 @@ Labels, roles, bounds, contrast pixels, text clipping, orientation and keyboard 
 
 ### Tiers
 
-`native/missing-label` is a `violation` (deterministic, like axe-core's `button-name`). Almost everything else is `likely`, because a native tree cannot always tell a decorative element from a meaningful one. `duplicate-label`, `swipe-order`, `orientation-lock` and `focus-order` are `needs-review` with a yes/no question. The iOS platform audit is `likely` and never a `violation`. The full table is in [ADR 0027](../adr/0027-native-app-scanning.md).
+`native/missing-label` is a `violation` (deterministic, like axe-core's `button-name`). Almost everything else is `likely`, because a native tree cannot always tell a decorative element from a meaningful one. `duplicate-label`, `swipe-order`, `orientation-lock` and `focus-order` are `needs-review` with a yes/no question. The iOS platform audit is `likely` and never a `violation`. The full table is in [ADR 0028](../adr/0028-native-app-scanning.md).
 
 ### Evidence
 

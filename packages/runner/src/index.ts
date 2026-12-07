@@ -30,6 +30,7 @@ export {
   viewportName,
   viewportOf,
   contextSession,
+  interactiveScannerOptions,
   type LivePageScanOptions,
   type LivePageScanResult,
 } from './live.js';

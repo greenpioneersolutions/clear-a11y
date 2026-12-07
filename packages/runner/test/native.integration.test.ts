@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { scanApp } from '../src/index.js';
 
 /*
- * Live native app scan (ADR 0027): scans the fixture app (fixtures/native/app) on a real Android
+ * Live native app scan (ADR 0028): scans the fixture app (fixtures/native/app) on a real Android
  * emulator or iOS simulator through Appium, and checks every seeded barrier in
  * fixtures/expected-native/ is found. It needs a device, Appium and a build of the fixture app, so
  * it skips unless these are set (.github/workflows/native.yml sets them):

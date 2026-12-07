@@ -183,6 +183,10 @@ It scans what the pull request changed and writes SARIF for code scanning plus a
 - **Server**: a NestJS API with a SQLite (or Redis/BullMQ) job queue and a Docker image. See [docs/self-hosting.md](docs/self-hosting.md).
 - **Desktop**: an Electron app to manage targets, run scans, view reports and answer review questions. See [docs/desktop.md](docs/desktop.md).
 
+### Chrome extension
+
+Audit the tab you are looking at, signed in and in any state. **Solo** mode runs axe-core in the page with nothing else to install. **Local** mode pairs with `npx clear-a11y connect` and runs every engine on your machine. See [docs/extension.md](docs/extension.md).
+
 ## AI providers
 
 AI is optional and **off by default** (`ai.provider: none`): no page content leaves your machine unless you configure a provider. Keys are read only from environment variables you name; they are never stored in config.

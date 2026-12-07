@@ -74,14 +74,20 @@ Review content the way a human auditor does, and make retests nearly free.
 Meet teams in the tools and documents they already have.
 
 - [x] **Playwright fixture** (`@clear-a11y/playwright`): an `a11y` fixture, automatic scans after each navigation or at the end of each test, `toHaveNoA11yViolations()`, tests that fail on new violations (tier and baseline configurable), and a reporter that merges every test's findings into JSON, SARIF and HTML. Read-only engines scan the test's page in place, with its login and state; interactive engines are opt-in and run on a new tab in the same context. [ADR 0021](adr/0021-playwright-fixture.md), [guide](playwright.md).
-- [x] **PDF checks with veraPDF** (`engines.pdf`, opt-in): PDFs linked from scanned pages and PDFs in repos, validated against PDF/UA-1 and mapped to WCAG where the mapping is sound, with a PDF benchmark layer. [ADR 0024](adr/0023-pdf-checks-verapdf.md), [guide](pdf.md). Next: veraPDF's WCAG profile once it is stable and bundled, PDF/UA-2, page numbers for tag-tree findings, and AI review of PDF alt text and reading order.
+- [x] **PDF checks with veraPDF** (`engines.pdf`, opt-in): PDFs linked from scanned pages and PDFs in repos, validated against PDF/UA-1 and mapped to WCAG where the mapping is sound, with a PDF benchmark layer. [ADR 0023](adr/0023-pdf-checks-verapdf.md), [guide](pdf.md). Next: veraPDF's WCAG profile once it is stable and bundled, PDF/UA-2, page numbers for tag-tree findings, and AI review of PDF alt text and reading order.
+- [x] **Chrome extension and local bridge** (`apps/extension`, `@clear-a11y/bridge`): audit the tab you are looking at, signed in and in any state. Solo mode runs axe-core in the page; Local mode pairs with `clear-a11y connect` and runs every engine, with interactive engines in an isolated copy of your session. Saved scans work with `review`, `retest`, `issues` and `fix`. [ADR 0027](adr/0027-chrome-extension.md), [guide](extension.md).
+- [ ] Extension Team mode: connect to the self-hosted server with per-user identity.
+- [ ] Extension bridge challenge-response: the bridge proves it holds the session token before the extension sends it, so a program squatting on the port cannot collect it ([ADR 0027](adr/0027-chrome-extension.md) threat model).
+- [ ] Guided review inside the extension.
+- [ ] Flow recording in the extension into Playwright tests and scheduled scans.
+- [ ] Chrome Web Store listing (revisit the required `debugger` permission first).
 - [ ] Cypress adapter: the same fixture, matcher and merged report for Cypress suites.
 
 ### Native apps (2026-12)
 
 Scan iOS and Android apps the way we scan the web: capture each screen through Appium, then check the captures.
 
-- [x] **Decision records and guide**: [RFC 0001](rfcs/0001-native-app-scanning.md), [ADR 0027](adr/0027-native-app-scanning.md), [slice S16](slices/S16-native-apps.md) and the [native apps guide](native.md).
+- [x] **Decision records and guide**: [RFC 0001](rfcs/0001-native-app-scanning.md), [ADR 0028](adr/0028-native-app-scanning.md), [slice S17](slices/S17-native-apps.md) and the [native apps guide](native.md).
 - [x] **Contract and foundation** (`@clear-a11y/device`, `@clear-a11y/engine-native`, `@clear-a11y/native-testing`): one normalized accessibility tree for Android and iOS, a plain-data screen capture, the `native` config section and the `native` benchmark layer.
 - [ ] **Native checks**: labels, roles, reading order, target size, contrast, text scaling, orientation, keyboard walk (Android) and the iOS platform audit; an AI judge for label quality; React Native `testID` source mapping.
 - [ ] **Entry points**: `clear-a11y scan app://<appId>`, MCP `scan_app`, server and desktop app targets, and test-runner adapters (WebdriverIO and a runner-neutral API).

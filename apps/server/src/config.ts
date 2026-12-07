@@ -57,7 +57,7 @@ export interface ServerConfig {
   /** Scans and keyboard walks /mcp runs at once. */
   mcpMaxConcurrent: number;
   /**
-   * Accept native app scans (`kind: "app"`, ADR 0027). Off by default: an app scan drives the
+   * Accept native app scans (`kind: "app"`, ADR 0028). Off by default: an app scan drives the
    * emulator, simulator or device behind `appiumUrl` on this machine.
    */
   allowAppScans: boolean;

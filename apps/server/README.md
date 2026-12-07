@@ -90,7 +90,7 @@ A scan that throws ends `failed` with an `error` message and is not retried. A s
 
 ### Native app scans
 
-The server can also scan an Android or iOS app through an Appium server on its own machine ([Native apps](../../docs/native.md), ADR 0027). This is **off by default**, because an app scan drives a real emulator, simulator or device. To turn it on:
+The server can also scan an Android or iOS app through an Appium server on its own machine ([Native apps](../../docs/native.md), ADR 0028). This is **off by default**, because an app scan drives a real emulator, simulator or device. To turn it on:
 
 1. On the machine that runs the server's worker, install and start Appium 3 with the `uiautomator2` (Android) or `xcuitest` (iOS) driver, start an emulator, simulator or device, and install your app on it.
 2. Set `CLEAR_A11Y_ALLOW_APP_SCANS=on` (also `true` or `1`), and `CLEAR_A11Y_APPIUM_URL` if Appium is not at `http://127.0.0.1:4723`.

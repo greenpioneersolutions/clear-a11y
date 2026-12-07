@@ -225,7 +225,7 @@ function unknownPlatformMessage(app: string | undefined): string {
 }
 
 /**
- * Scans a native app (ADR 0027): opens an Appium session, visits each screen in
+ * Scans a native app (ADR 0028): opens an Appium session, visits each screen in
  * `config.native.screens` (or the launch screen), captures it and runs the native engines.
  * A screen that fails or times out (`native.timeoutMs`) is recorded as an error and the scan
  * moves on. The session is always closed, also when the scan fails or is aborted (`signal`,

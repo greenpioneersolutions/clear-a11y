@@ -110,6 +110,12 @@
     },
     {
       "path": "./packages/native-testing"
+    },
+    {
+      "path": "./packages/bridge"
+    },
+    {
+      "path": "./apps/extension"
     }
   ],
   "compilerOptions": {}

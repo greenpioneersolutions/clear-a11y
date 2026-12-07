@@ -13,7 +13,7 @@ import {
 } from '../types.js';
 
 /**
- * Recorded captures (ADR 0027): `<dir>/capture.json` plus the JSON trees and PNG files it names.
+ * Recorded captures (ADR 0028): `<dir>/capture.json` plus the JSON trees and PNG files it names.
  * Only plain file names are accepted, so a recording can never make us read outside its folder.
  */
 

@@ -5,10 +5,11 @@ import {
   type Page,
   type PageContext,
 } from '@clear-a11y/browser';
-import { findingId, type Finding } from '@clear-a11y/core';
+import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
+import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 
 export { ENGINE_NAME };
 
@@ -34,41 +35,21 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
   );
   if (!plain.length) return findings;
   await ensureHelpers(page);
-  const shared = await page.evaluate((selectors) => {
-    const out: Record<string, string> = {};
-    for (const s of selectors) {
-      try {
-        const els = document.querySelectorAll(s);
-        const el = els.item(0);
-        if (els.length === 1 && el && window.__clearA11y) out[s] = window.__clearA11y.selector(el);
-      } catch {
-        // Not a valid selector for querySelectorAll: keep axe's.
-      }
-    }
-    return out;
-  }, plain);
-  return findings.map((f) => {
-    const selector = shared[f.target.selector];
-    if (!selector || selector === f.target.selector) return f;
-    const moved: Finding = {
-      ...f,
-      target: { ...f.target, selector },
-      evidence: { ...f.evidence, data: { ...f.evidence.data, axeSelector: f.target.selector } },
-    };
-    return { ...moved, id: findingId(moved) };
-  });
+  const shared = await page.evaluate(collectSharedSelectors, plain);
+  return applySharedSelectors(findings, shared);
 }
 
 /**
- * Adds axe-core to the page. A script tag is the usual way; when the page's Content-Security-Policy
- * blocks inline scripts (a Playwright test's context has no `bypassCSP`), evaluate the source
- * through DevTools instead, which CSP does not govern.
+ * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
+ * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
+ * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
+ * fallback.
  */
 async function injectAxe(page: PageContext['page']): Promise<void> {
   try {
-    await page.addScriptTag({ content: axe.source });
-  } catch {
     await page.evaluate(`${axe.source}\n;void 0`);
+  } catch {
+    await page.addScriptTag({ content: axe.source });
   }
   if (!(await page.evaluate(() => typeof window.axe !== 'undefined')))
     throw new Error('axe-core could not be added to the page');

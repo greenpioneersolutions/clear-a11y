@@ -197,4 +197,4 @@ Native checks read the accessibility tree and the pixels. A scan with no finding
 
 A person with a real device and a real screen reader is still part of an accessibility review.
 
-How this was decided, and what we left out: [ADR 0027](adr/0027-native-app-scanning.md) and [RFC 0001](rfcs/0001-native-app-scanning.md).
+How this was decided, and what we left out: [ADR 0028](adr/0028-native-app-scanning.md) and [RFC 0001](rfcs/0001-native-app-scanning.md).

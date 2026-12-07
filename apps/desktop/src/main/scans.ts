@@ -40,7 +40,7 @@ export type DesktopJob = Job<DesktopJobPayload, ScanJobResult>;
 export interface ScanFns {
   scan(options: ScanOptions): Promise<ScanResult>;
   scanRepo(options: RepoScanOptions): Promise<{ result: ScanResult }>;
-  /** Native app scans (ADR 0027): drives the app through a local Appium server. */
+  /** Native app scans (ADR 0028): drives the app through a local Appium server. */
   scanApp(options: AppScanOptions): Promise<ScanResult>;
 }
 

@@ -35,7 +35,15 @@ export async function captureElement(
       pad,
       size,
     );
-    const data = await ctx.page.screenshot({ clip, fullPage: true, animations: 'disabled' });
+    // caret 'initial': hiding the caret makes Playwright set and then clear an inline caret-color on
+    // every input, which leaves `style=""` behind. Live scans (the extension, the Playwright fixture)
+    // must not change the page they read.
+    const data = await ctx.page.screenshot({
+      clip,
+      fullPage: true,
+      animations: 'disabled',
+      caret: 'initial',
+    });
     return await ctx.artifacts.save(name, data);
   } catch (err) {
     ctx.log.debug('screenshot failed', { selector, error: String(err) });

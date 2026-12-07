@@ -1,6 +1,6 @@
 /**
  * A tiny W3C WebDriver client: just what Clear A11Y needs to drive Appium over plain HTTP, with
- * no webdriverio dependency (ADR 0027). Every request carries a timeout. Errors read
+ * no webdriverio dependency (ADR 0028). Every request carries a timeout. Errors read
  * "Appium: <error>: <message>".
  */
 

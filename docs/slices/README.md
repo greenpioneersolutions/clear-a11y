@@ -23,7 +23,8 @@ Each slice is a standalone prompt for a coding agent: it restates the constraint
 | [S13](S13-mcp.md)                   | 5    | parallel                    | `@clear-a11y/mcp`: MCP tools over stdio plus SKILL.md (scan → judge → fix → re-scan)                                                              |
 | [S14](S14-desktop.md)               | 6    | parallel                    | Electron desktop app: targets, scans, reports, focus overlays, review queue as calibration data, providers                                        |
 | [S15](S15-docs-site.md)             | 6    | parallel                    | Accessible docs site (Astro Starlight recommended) with generated rules/CLI reference and benchmark table; GitHub Pages                           |
-| [S16](S16-native-apps.md)           | 8    | parallel pieces, then merge | Native iOS and Android app scanning: Appium captures, `engine-native`, AI label judge, React Native source mapping, fixture app, native benchmark |
+| [S16](S16-chrome-extension.md)      | 7    | serial                      | Chrome extension: Solo (axe in the page) and Local (every engine on your tab through `clear-a11y connect`), pairing and a CDP relay               |
+| [S17](S17-native-apps.md)           | 8    | parallel pieces, then merge | Native iOS and Android app scanning: Appium captures, `engine-native`, AI label judge, React Native source mapping, fixture app, native benchmark |
 
 Wave 0 (planning) and wave 7 (hardening, release readiness) have no slice files; see `docs/PROGRESS.md`.
 
