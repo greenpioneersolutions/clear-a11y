@@ -103,10 +103,10 @@ export function createWebDriverClient(
       if (!id) throw new Error('Appium: session not created: the response had no session id');
       sessionId = id;
       // W3C nests capabilities under value.capabilities; legacy servers return them as value.
-      let capabilities: Record<string, unknown> = {};
-      if (isRecord(value['capabilities'])) capabilities = asRecord(value['capabilities']);
-      else if (w3cId === undefined) capabilities = value;
-      return { id, capabilities };
+      let matched: Record<string, unknown> = {};
+      if (isRecord(value['capabilities'])) matched = asRecord(value['capabilities']);
+      else if (w3cId === undefined) matched = value;
+      return { id, capabilities: matched };
     },
     get: (path) => request('GET', path),
     post: (path, body) => request('POST', path, body ?? {}),
