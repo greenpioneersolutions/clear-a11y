@@ -11,12 +11,12 @@ import {
   type WdioBrowserLike,
 } from './wdio.js';
 
-vi.mock(import('@clear-a11y/runner'), async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('@clear-a11y/runner', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   scanCaptures: vi.fn(),
 }));
-vi.mock(import('@clear-a11y/device'), async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('@clear-a11y/device', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   parseAndroidSource: vi.fn(),
   parseIosSource: vi.fn(),
 }));

@@ -22,12 +22,12 @@ import {
   type ScreenInput,
 } from './scanner.js';
 
-vi.mock(import('@clear-a11y/runner'), async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('@clear-a11y/runner', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   scanCaptures: vi.fn(),
 }));
-vi.mock(import('@clear-a11y/device'), async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('@clear-a11y/device', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   parseAndroidSource: vi.fn(),
   parseIosSource: vi.fn(),
 }));
