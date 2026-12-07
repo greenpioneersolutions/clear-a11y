@@ -6,7 +6,8 @@ export {
 } from './event.js';
 export { splitByTarget } from './split.js';
 export { enginesNarrowedByConfig, optInFromConfig } from './config-coverage.js';
-export { coveredPageKeys, hashPage, pageKey } from './page-hash.js';
+// Renamed at the package root: the benchmark exports its own `pageKey` (audit page URLs).
+export { coveredPageKeys, hashPage, pageKey as analyticsPageKey } from './page-hash.js';
 export { detectGitInfo, repoNameFromRemote, runGit, type GitInfo, type GitRunner } from './git.js';
 export {
   ANALYTICS_TIMEOUT_MS,
