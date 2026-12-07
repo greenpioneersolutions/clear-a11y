@@ -37,10 +37,11 @@ export interface LiveReviewServiceOptions {
   executablePath(): string | undefined;
   onProgress(progress: LiveReviewProgress): void;
   /**
-   * Called once when a review run ends, with the final session. Not awaited: sending analytics
-   * must never delay closing the review window. Must not throw.
+   * Called once when a review run ends, with the final session and the session as it was when
+   * the run started. Not awaited: sending analytics must never delay closing the review window.
+   * Must not throw.
    */
-  onRunEnd?(session: ReviewSession): void;
+  onRunEnd?(session: ReviewSession, before: ReviewSession): void;
   env?: Record<string, string | undefined>;
   /** Tests only: run without a window. */
   headless?: boolean;
@@ -143,7 +144,7 @@ export class LiveReviewService {
         version: o.appVersion,
       });
       try {
-        o.onRunEnd?.(out.session);
+        o.onRunEnd?.(out.session, session);
       } catch {
         // A reporting hook must never break the review.
       }

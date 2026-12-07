@@ -132,11 +132,12 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
       return status.installed ? status.executablePath : undefined;
     },
     onProgress: (p) => o.emit('review:progress', p),
-    onRunEnd: (session) => {
+    onRunEnd: (session, before) => {
       void settings
         .get()
         .then((current) =>
           sendReviewEvent(session, current, {
+            before,
             env,
             ...(o.fetch ? { fetch: o.fetch } : {}),
             warn: (line) => o.onError?.(new Error(line.trim())),

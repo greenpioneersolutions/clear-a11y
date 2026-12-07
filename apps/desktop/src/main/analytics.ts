@@ -10,19 +10,31 @@ export interface ReviewOutcomeCounts {
   manual: number;
 }
 
-/** Counts only: how many verdicts of each kind, plus findings the reviewer logged by hand. */
-export function reviewOutcomeCounts(session: ReviewSession): ReviewOutcomeCounts {
+/**
+ * Counts only: how many verdicts of each kind, plus findings the reviewer logged by hand. With
+ * `before` (the session when this run started), only verdicts made or changed in this run and
+ * findings added in it count, so a resumed session never reports earlier verdicts twice.
+ */
+export function reviewOutcomeCounts(
+  session: ReviewSession,
+  before?: ReviewSession,
+): ReviewOutcomeCounts {
   const counts: ReviewOutcomeCounts = {
     confirmed: 0,
     rejected: 0,
     skipped: 0,
-    manual: session.manual.length,
+    manual: Math.max(0, session.manual.length - (before?.manual.length ?? 0)),
   };
-  for (const v of Object.values(session.verdicts)) counts[v.verdict] += 1;
+  for (const [id, v] of Object.entries(session.verdicts)) {
+    if (before?.verdicts[id]?.verdict === v.verdict) continue;
+    counts[v.verdict] += 1;
+  }
   return counts;
 }
 
 export interface SendReviewEventDeps {
+  /** The session when this run started; only this run's verdicts are counted. */
+  before?: ReviewSession;
   env?: NodeJS.ProcessEnv;
   fetch?: ReportRunOptions['fetch'];
   warn?: (line: string) => void;
@@ -49,7 +61,7 @@ export async function sendReviewEvent(
     source: 'desktop',
     scope: 'partial',
     target: 'url',
-    review: reviewOutcomeCounts(session),
+    review: reviewOutcomeCounts(session, deps.before),
     analytics: AnalyticsConfigSchema.parse(settings.analytics),
     // The app's working folder is arbitrary (and may sit inside some unrelated repo), so never
     // read git info from it. The repo name comes only from `analytics.repo`.

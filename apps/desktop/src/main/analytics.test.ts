@@ -30,6 +30,21 @@ describe('reviewOutcomeCounts', () => {
     });
   });
 
+  it('counts only the verdicts and manual findings added since the run started', () => {
+    const before = {
+      ...session,
+      verdicts: { a: verdict('confirmed'), c: verdict('confirmed'), d: verdict('skipped') },
+      manual: [{}],
+    } as unknown as ReviewSession;
+    // b is new, c changed from confirmed to rejected, a and d are unchanged.
+    expect(reviewOutcomeCounts(session, before)).toEqual({
+      confirmed: 1,
+      rejected: 1,
+      skipped: 0,
+      manual: 2,
+    });
+  });
+
   it('is all zeros for an empty session', () => {
     const empty = { ...session, verdicts: {}, manual: [] } as unknown as ReviewSession;
     expect(reviewOutcomeCounts(empty)).toEqual({

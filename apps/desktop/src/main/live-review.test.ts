@@ -155,9 +155,10 @@ describe('live review from the desktop app', () => {
     await vi.waitFor(() => expect(reported).toBe(2));
     expect(sent).toHaveLength(1);
     expect(sent[0]?.url).toBe('https://a11y.example.com/runs');
+    // The second run resumes the session: only its own verdict (the one item left) is reported.
     expect(sent[0]?.body).toMatchObject({
       source: 'desktop',
-      review: { confirmed: 2, rejected: 1, skipped: 0, manual: 0 },
+      review: { confirmed: 1, rejected: 0, skipped: 0, manual: 0 },
       findings: [],
     });
   });
