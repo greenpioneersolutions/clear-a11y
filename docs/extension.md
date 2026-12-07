@@ -79,10 +79,10 @@ Use this if you would rather not install Node and Playwright browsers on your co
 ```sh
 docker build -f apps/cli/Dockerfile -t clear-a11y/cli .
 mkdir -p .clear-a11y
-docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" -v "$PWD/.clear-a11y:/data" clear-a11y/cli
+docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/.clear-a11y:/data" clear-a11y/cli
 ```
 
-The program in the image runs as a non-root user. `--user "$(id -u):$(id -g)"` runs it as you instead, so it can write saved scans into the `.clear-a11y` folder you mounted, and the files belong to you. Create the folder first: if it is missing, Docker creates it owned by root and saving fails. If you don't need the reports on your own disk, use a named volume instead, which needs neither step:
+The program in the image runs as a non-root user. `--user "$(id -u):$(id -g)"` runs it as you instead, so it can write saved scans into the `.clear-a11y` folder you mounted, and the files belong to you. `-e HOME=/tmp` gives the browser a writable home folder, because your user has none inside the image. Create the folder first: if it is missing, Docker creates it owned by root and saving fails. If you don't need the reports on your own disk, use a named volume instead, which needs neither step:
 
 ```sh
 docker run --rm -it -p 127.0.0.1:7341:7341 -v clear-a11y-data:/data clear-a11y/cli

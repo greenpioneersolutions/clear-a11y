@@ -8,12 +8,12 @@
 # Run it:
 #
 #   mkdir -p .clear-a11y
-#   docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" \
+#   docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" -e HOME=/tmp \
 #     -v "$PWD/.clear-a11y:/data" clear-a11y/cli
 #
 # The app runs as the non-root pwuser. A bind mount is owned by your host user (or by root when Docker
 # creates a missing folder), so pwuser may not be able to write to it. `--user "$(id -u):$(id -g)"`
-# runs as you, and `mkdir -p` makes sure the folder is yours. Or use a named volume, which Docker
+# runs as you (HOME=/tmp gives Chromium a writable home), and `mkdir -p` makes sure the folder is yours. Or use a named volume, which Docker
 # seeds from the image's /data (owned by pwuser):
 #
 #   docker run --rm -it -p 127.0.0.1:7341:7341 -v clear-a11y-data:/data clear-a11y/cli
