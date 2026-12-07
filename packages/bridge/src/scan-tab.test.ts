@@ -1,13 +1,12 @@
 import { access } from 'node:fs/promises';
 import { ScanResultSchema } from '@clear-a11y/core';
-import type { Logger } from '@clear-a11y/browser';
+import { silentLogger } from '@clear-a11y/browser';
 import type { LivePageScanResult, scanLivePage } from '@clear-a11y/runner';
 import type { Browser } from 'playwright';
 import { describe, expect, it, vi } from 'vitest';
 import { liveToScanResult, runTabScan, type TabScanDeps } from './scan-tab.js';
 
-// The tests never log; a bare stub stands in for the Logger.
-const log = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
+const log = silentLogger;
 
 const live: LivePageScanResult = {
   url: 'https://example.com/',

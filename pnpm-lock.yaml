@@ -408,9 +408,6 @@ importers:
       preact:
         specifier: 'catalog:'
         version: 10.29.8
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@clear-a11y/runner':
         specifier: workspace:*

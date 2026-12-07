@@ -47,8 +47,7 @@
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/engine-static": "workspace:*",
     "@clear-a11y/knowledge": "workspace:*",
-    "preact": "catalog:",
-    "zod": "catalog:"
+    "preact": "catalog:"
   },
   "devDependencies": {
     "@clear-a11y/runner": "workspace:*",

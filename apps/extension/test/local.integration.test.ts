@@ -27,7 +27,6 @@ const STATIC_RULE = 'static/label';
 
 interface DomSnapshot {
   url: string;
-  body: string;
   /** The whole document: engines that run in place must not add, remove or change any node. */
   html: string;
   overlays: number;
