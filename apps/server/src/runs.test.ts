@@ -553,7 +553,7 @@ describe('run analytics export API', () => {
     // other/exp: one run from a different source, with a repo name that needs no quoting.
     await post(
       eventV2({
-        runId: 'run-exp-1',
+        runId: '00000000-0000-4000-8000-000000000001',
         repo: { name: 'acme/exp', commit: 'abc1234' },
         source: 'cli',
         timestamp: '2026-10-01T10:00:00.000Z',
@@ -563,7 +563,7 @@ describe('run analytics export API', () => {
     );
     await post(
       eventV2({
-        runId: 'run-exp-2',
+        runId: '00000000-0000-4000-8000-000000000002',
         repo: { name: 'acme/exp', commit: 'def5678' },
         source: 'cli',
         timestamp: '2026-10-02T10:00:00.000Z',
@@ -574,7 +574,7 @@ describe('run analytics export API', () => {
     );
     await post(
       eventV2({
-        runId: 'run-exp-3',
+        runId: '00000000-0000-4000-8000-000000000003',
         repo: { name: 'other/exp', commit: 'abc1234' },
         source: 'action',
         timestamp: '2026-10-03T10:00:00.000Z',
@@ -593,12 +593,12 @@ describe('run analytics export API', () => {
   it('exports runs as JSON by default, oldest first', async () => {
     const { body } = await http().get('/runs/export').set(auth).expect(200);
     expect(body.map((r: { run_id: string }) => r.run_id)).toEqual([
-      'run-exp-1',
-      'run-exp-2',
-      'run-exp-3',
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000003',
     ]);
     expect(body[0]).toEqual({
-      run_id: 'run-exp-1',
+      run_id: '00000000-0000-4000-8000-000000000001',
       timestamp: '2026-10-01T10:00:00.000Z',
       repo: 'acme/exp',
       commit: 'abc1234',
@@ -623,7 +623,7 @@ describe('run analytics export API', () => {
       'run_id,timestamp,repo,commit,source,scope,target_type,pages,total,violation,likely,needs_review,truncated',
     );
     expect(lines[1]).toBe(
-      'run-exp-1,2026-10-01T10:00:00.000Z,acme/exp,abc1234,cli,full,url,2,1,1,0,0,0',
+      '00000000-0000-4000-8000-000000000001,2026-10-01T10:00:00.000Z,acme/exp,abc1234,cli,full,url,2,1,1,0,0,0',
     );
     expect(lines).toHaveLength(5); // header, 3 rows, trailing empty after the final CRLF
   });
@@ -633,10 +633,19 @@ describe('run analytics export API', () => {
       (
         (await http().get(`/runs/export?${qs}`).set(auth).expect(200)).body as { run_id: string }[]
       ).map((r) => r.run_id);
-    expect(await ids('repo=acme/exp')).toEqual(['run-exp-1', 'run-exp-2']);
-    expect(await ids('source=action')).toEqual(['run-exp-3']);
-    expect(await ids('since=2026-10-02')).toEqual(['run-exp-2', 'run-exp-3']);
-    expect(await ids('until=2026-10-02')).toEqual(['run-exp-1', 'run-exp-2']);
+    expect(await ids('repo=acme/exp')).toEqual([
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+    ]);
+    expect(await ids('source=action')).toEqual(['00000000-0000-4000-8000-000000000003']);
+    expect(await ids('since=2026-10-02')).toEqual([
+      '00000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000003',
+    ]);
+    expect(await ids('until=2026-10-02')).toEqual([
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+    ]);
   });
 
   it('exports the finding lifecycle as JSON', async () => {

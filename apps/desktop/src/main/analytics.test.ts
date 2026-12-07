@@ -132,9 +132,9 @@ describe('sendReviewEvent', () => {
       { env: {}, fetch },
     );
     expect(bodies).toHaveLength(2);
+    // No analytics.repo: no repo object at all (not even a commit read from git).
     expect(bodies[0]).not.toHaveProperty('repo');
-    expect(bodies[0]).not.toHaveProperty('commit');
-    expect(bodies[1]).toMatchObject({ repo: 'acme/web' });
-    expect(bodies[1]).not.toHaveProperty('commit');
+    expect(bodies[1]?.['repo']).toEqual({ name: 'acme/web' });
+    expect(bodies[1]?.['repo']).not.toHaveProperty('commit');
   });
 });

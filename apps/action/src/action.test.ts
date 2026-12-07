@@ -337,7 +337,7 @@ describe('sendRunAnalytics', () => {
     expect(calls[0]?.url).toBe('https://a.test/runs');
     expect(calls[0]?.body).toMatchObject({
       source: 'action',
-      repo: 'acme/web',
+      repo: { name: 'acme/web' },
       coverage: { scope: 'partial' },
     });
   });
@@ -352,7 +352,10 @@ describe('sendRunAnalytics', () => {
       cwd: noGit.GITHUB_WORKSPACE,
       fetch,
     });
-    expect(calls[0]?.body).toMatchObject({ repo: 'o/other', coverage: { scope: 'full' } });
+    expect(calls[0]?.body).toMatchObject({
+      repo: { name: 'o/other' },
+      coverage: { scope: 'full' },
+    });
   });
 
   it('sends nothing without analytics.endpoint', async () => {
