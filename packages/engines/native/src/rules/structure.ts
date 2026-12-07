@@ -247,22 +247,40 @@ export function checkDuplicateLabel(ctx: ScreenContext): Finding[] {
   return out;
 }
 
+/**
+ * Android class of a view that may still have a role the page source cannot show. React Native
+ * reports roles without an Android widget class (link, header, summary...) as a plain
+ * `android.view.View` and announces them through a role description UiAutomator2 does not list;
+ * a pressable without any role is reported as `android.view.ViewGroup`.
+ */
+const ROLE_HIDDEN_CLASS = 'android.view.View';
+
 /** native/missing-role: accessible, tappable elements that expose no role. */
 export function checkMissingRole(ctx: ScreenContext): Finding[] {
   const snapshot = ctx.capture.default;
   const out: Finding[] = [];
+  const message =
+    'This element can be tapped but has no role, so screen readers do not announce it as a button, link or other control, and users may not know they can activate it.';
   for (const n of walk(snapshot.root)) {
     if (!isCandidate(n) || !n.accessible || !n.actionable || n.role !== 'none') continue;
-    out.push(
-      nativeFinding(ctx, {
-        rule: missingRoleRule,
-        snapshot,
-        node: n,
-        confidence: 0.8,
-        message:
-          'This element can be tapped but has no role, so screen readers do not announce it as a button, link or other control, and users may not know they can activate it.',
-      }),
-    );
+    if (snapshot.platform === 'android' && n.type === ROLE_HIDDEN_CLASS) {
+      const name = quote(n.label || n.text);
+      out.push(
+        nativeFinding(ctx, {
+          rule: missingRoleRule,
+          snapshot,
+          node: n,
+          tier: 'needs-review',
+          confidence: 0.4,
+          message,
+          question: name
+            ? `Does TalkBack announce a role (such as "button" or "link") for "${name}"?`
+            : 'Does TalkBack announce a role (such as "button" or "link") for this control?',
+        }),
+      );
+      continue;
+    }
+    out.push(nativeFinding(ctx, { rule: missingRoleRule, snapshot, node: n, confidence: 0.8, message }));
   }
   return out;
 }

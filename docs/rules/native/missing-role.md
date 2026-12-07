@@ -26,6 +26,8 @@ On the screen as it opens, every visible, enabled element that a screen reader s
 
 `likely`: a tappable element with no role fails [4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html), but sometimes the tap target is a container whose purpose is clear from its content (a list row that opens a detail screen), and some platforms announce such rows reasonably anyway. A person should confirm.
 
+On Android, an element whose class is a plain `android.view.View` is reported as `needs-review` with a question instead. React Native reports roles that have no Android widget class, such as `accessibilityRole="link"` or `"header"`, that way. TalkBack still announces them, but the page source does not show the role, so only a person listening with TalkBack can tell.
+
 ## How to fix
 
 Set the role that matches what the control does.

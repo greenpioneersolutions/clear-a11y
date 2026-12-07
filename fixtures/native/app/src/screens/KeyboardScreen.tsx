@@ -27,13 +27,12 @@ const noop = (): void => undefined;
  *   Tab, and its node stops saying it can be clicked: the opposite of the barrier. This View:
  *   - is not keyboard-focusable: `accessible` is false on Android, which turns keyboard focus
  *     off, and no `focusable` prop is passed, so nothing turns it back on;
- *   - should still be reported as clickable, but this is UNVERIFIED. The View has no click
- *     listener. In the React Native 0.83 sources, the accessibility delegate
- *     (ReactAccessibilityDelegate.setRole) marks the node of a view with the button role as
- *     clickable, and that node is what UiAutomator2 reads. Nobody has checked this for the React
- *     Native version this app pins, or on a device; see "Known gaps" in fixtures/native/README.md.
- *     fixtures/native/scripts/run-android.sh checks it before every scan: it prints this node from
- *     the page source and warns when it is not clickable="true" focusable="false".
+ *   - is reported as clickable: the View has no click listener, but React Native's accessibility
+ *     delegate (ReactAccessibilityDelegate.setRole) marks the node of a view with the button
+ *     role as clickable, and that node is what UiAutomator2 reads. Checked on an Android 15
+ *     emulator with the React Native version this app pins: the node shows clickable="true"
+ *     focusable="false", and Tab stops only on "Discard" and "Send now".
+ *     fixtures/native/scripts/run-android.sh repeats the check before every scan.
  *     The "activate" action adds a click action to the node but does not, on its own, make the
  *     node clickable, and the responder handlers run in JavaScript only and change nothing in the
  *     page source;

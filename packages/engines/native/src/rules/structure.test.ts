@@ -460,6 +460,52 @@ describe('native/missing-role', () => {
     });
   });
 
+  it('asks for review instead on an Android plain View, which may carry a role the page source hides', () => {
+    // React Native reports accessibilityRole="link" as a clickable android.view.View.
+    const ctx = screenOf(
+      root([
+        control('0/0', {
+          id: 'home_link',
+          role: 'none',
+          type: 'android.view.View',
+          label: 'Pressable without a role',
+        }),
+        control('0/1', { id: 'unnamed', role: 'none', type: 'android.view.View', label: '' }),
+      ]),
+    );
+    const [named, unnamed, ...rest] = checkMissingRole(ctx);
+    expect(rest).toEqual([]);
+    expect(named).toMatchObject({
+      ruleId: 'native/missing-role',
+      tier: 'needs-review',
+      confidence: 0.4,
+      target: { selector: 'id=home_link' },
+      question: 'Does TalkBack announce a role (such as "button" or "link") for "Pressable without a role"?',
+    });
+    expect(unnamed).toMatchObject({
+      tier: 'needs-review',
+      question: 'Does TalkBack announce a role (such as "button" or "link") for this control?',
+    });
+  });
+
+  it('keeps the likely tier for other Android classes and on iOS', () => {
+    const ctx = screenOf(
+      root([
+        control('0/0', { id: 'custom', role: 'none', type: 'com.example.TapView' }),
+        control('0/1', { id: 'group', role: 'none', type: 'android.view.ViewGroup' }),
+      ]),
+    );
+    expect(checkMissingRole(ctx).map((f) => [f.target.selector, f.tier])).toEqual([
+      ['id=custom', 'likely'],
+      ['id=group', 'likely'],
+    ]);
+    const ios = screenOf(
+      root([control('0/0', { id: 'other', role: 'none', type: 'android.view.View' })]),
+      'ios',
+    );
+    expect(checkMissingRole(ios).map((f) => f.tier)).toEqual(['likely']);
+  });
+
   it('passes controls with a role and ignores non-actionable, disabled and invisible ones', () => {
     const ctx = screenOf(
       root([

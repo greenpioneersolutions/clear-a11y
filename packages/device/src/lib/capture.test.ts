@@ -445,6 +445,65 @@ describe('captureScreen', () => {
       expect(text(second?.unfocusedCrop)).toBe('f1-portrait-t0@92x112');
     });
 
+    it('records a node focused before the first Tab press as stop 0, without an unfocused crop', async () => {
+      // Out of touch mode Android focuses "a" as the screen opens; Tab then moves to b, c, a.
+      const focusedAt = ['a', 'b', 'c', 'a'];
+      const tree = (state: Readonly<FakeState>): NativeNode =>
+        node(
+          '0',
+          { role: 'none', focusable: false, actionable: false },
+          ['a', 'b', 'c'].map((id, i) =>
+            node(`0/${i}`, {
+              id,
+              focused: id === focusedAt[Math.min(state.tabs, focusedAt.length - 1)],
+              bounds: { x: 10, y: 20 + i * 100, width: 30, height: 40 },
+            }),
+          ),
+        );
+      const { session, calls } = fakeSession({ tree });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 10 },
+      );
+
+      expect(calls.filter((c) => c === 'pressTab')).toHaveLength(3);
+      expect(capture.keyboard?.cycled).toBe(true);
+      expect(capture.keyboard?.stops.map((s) => [s.index, s.node?.id])).toEqual([
+        [0, 'a'],
+        [1, 'b'],
+        [2, 'c'],
+      ]);
+      const [start, next] = capture.keyboard?.stops ?? [];
+      expect(text(start?.focusedCrop)).toBe('f1-portrait-t0@92x112');
+      expect(start?.unfocusedCrop).toBeUndefined();
+      expect(next?.unfocusedCrop).toBeDefined();
+    });
+
+    it('counts focus that never leaves a pre-focused node as a trap, not a cycle', async () => {
+      const tree = (): NativeNode =>
+        node('0', { role: 'none', focusable: false, actionable: false }, [
+          node('0/0', { id: 'a', focused: true }),
+          node('0/1', { id: 'b' }),
+        ]);
+      const { session } = fakeSession({ tree });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 3 },
+      );
+
+      expect(capture.keyboard?.cycled).toBe(false);
+      expect(capture.keyboard?.stops.map((s) => [s.index, s.node?.id])).toEqual([
+        [0, 'a'],
+        [1, 'a'],
+        [2, 'a'],
+        [3, 'a'],
+      ]);
+    });
+
     it('stops at maxTabStops when focus never returns', async () => {
       const { session, calls } = fakeSession({ tree: focusSequence(['a', 'b', 'c', 'd']) });
 

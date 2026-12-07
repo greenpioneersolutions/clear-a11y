@@ -86,13 +86,13 @@ export interface NativeSnapshot {
 
 /** One stop of an external-keyboard walk (Android, Tab key). */
 export interface KeyboardStop {
-  /** Tab presses before this stop (1-based). */
+  /** Tab presses before this stop: 0 when the node already had keyboard focus as the walk began. */
   index: number;
   /** The focused node after the press, or undefined when nothing had keyboard focus. */
   node?: NativeNode;
   /** PNG crop of the focused node's bounds (plus 8pt margin) while focused. */
   focusedCrop?: Uint8Array;
-  /** PNG crop of the same region from the default snapshot (not focused). */
+  /** PNG crop of the same region from the default snapshot (not focused). Absent for stop 0. */
   unfocusedCrop?: Uint8Array;
 }
 

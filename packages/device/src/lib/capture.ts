@@ -136,6 +136,7 @@ export async function captureScreen(
 
 /**
  * Presses Tab up to `maxTabStops` times, recording the focused node and crops after each press.
+ * A node that already has keyboard focus before the first press is recorded first, as stop 0.
  * Ends early with `cycled: true` when focus, having moved off the first focused node, returns to
  * it; that repeat press is not recorded as a stop. Focus that never leaves the first node (a trap)
  * is not a cycle.
@@ -149,6 +150,19 @@ async function walkKeyboard(
   let first: NativeNode | undefined;
   let leftFirst = false;
   let unfocusedImage: RgbaImage | undefined;
+
+  // Out of touch mode (after an earlier walk in the same session), Android focuses the first
+  // control as the screen opens, so the first Tab press already moves past it. Record that
+  // control as stop 0. It gets no unfocused crop: the default screenshot may show its focus style.
+  const start = deepestFocused(parseAndroidSource(await session.source(), { scale: unfocused.scale }));
+  if (start) {
+    first = start;
+    const stop: KeyboardStop = { index: 0, node: start };
+    const region = toPixels(withMargin(start.bounds, FOCUS_CROP_MARGIN), unfocused.scale);
+    const focused = cropImage(decodePng(await session.screenshot()), region);
+    if (hasArea(focused)) stop.focusedCrop = encodePng(focused);
+    stops.push(stop);
+  }
 
   for (let index = 1; index <= maxTabStops; index++) {
     await session.pressTab();
