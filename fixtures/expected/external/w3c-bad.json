@@ -1,0 +1,1305 @@
+{
+  "source": {
+    "id": "w3c-bad",
+    "name": "W3C WAI Before and After Demonstration (BAD)",
+    "url": "https://www.w3.org/WAI/demos/bad/",
+    "issueList": "https://www.w3.org/WAI/demos/bad/before/reports/home.html",
+    "license": "W3C Document License and W3C Software License",
+    "licenseFile": "LICENSE.md",
+    "version": "Pages dated 2012 (retrieved from w3.org)",
+    "retrieved": "2026-12-05",
+    "siteDir": "site",
+    "method": "W3C published a WCAG 2.0 evaluation report for each page. Every A/AA criterion it marks \"Fail\" is one expected issue on that page (the report names no elements, so any finding with that criterion matches). The \"after\" pages pass every criterion and measure noise. Findings on criteria the 2.0 report did not evaluate are counted separately."
+  },
+  "pages": [
+    {
+      "page": "WAI/demos/bad/before/home.html",
+      "title": "Welcome to CityLights! [Inaccessible Home Page]",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "w3c-bad/before-home/1.1.1",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.1.1 Non-text Content: Failure F3 - Failure of Success Criterion 1.1.1 due to using CSS to include images that convey important information; Failure F20 - Failure of Success Criterion 1.1.1 and 4.1.2 due to not updating text alternatives when changes to non-text content occur; Failure F30 - Failure of Success Criterion 1.1.1 and 1.2.1 due to using text alternatives that are not alternatives (e.g. filenames or placeholder text); Failure F38 - Failure of Success Criterion 1.1.1 due to omitting the alt-attribute for non-text content used for decorative purposes only in HTML; Failure F39 - Failure of Success Criterion 1.1.1 due to providing a text alternative that is not null. (e.g. alt=\"spacer\" or alt=\"image\") for images that should be ignored by assistive technology; Failure F65 - Failure of Success Criterion 1.1.1 due to omitting the alt attribute on img elements, area elements, and input elements of type \"image\"; Failure F71 - Failure of Success Criterion 1.1.1 due to using text look-alikes to represent text without providing a text alternative",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/1.3.1",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/1.3.2",
+          "wcag": [
+            "1.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.2 Meaningful Sequence: Failure F1 - Failure of Success Criterion 1.3.2 due to changing the meaning of content by positioning information with CSS; Failure F49 - Failure of Success Criterion 1.3.2 due to using an HTML layout table that does not make sense when linearized",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/1.4.1",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.4.1 Use of Color: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/1.4.3",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/1.4.5",
+          "wcag": [
+            "1.4.5"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "1.4.5 Images of Text: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/2.1.1",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/2.4.1",
+          "wcag": [
+            "2.4.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.1 Bypass Blocks: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/2.4.2",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "2.4.2 Page Titled: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/2.4.4",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.4 Link Purpose (In Context): Failure F63 - Failure of Success Criterion 2.4.4 due to providing link context only in content that is not related to the link; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/2.4.6",
+          "wcag": [
+            "2.4.6"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.6 Headings and Labels: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/2.4.7",
+          "wcag": [
+            "2.4.7"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.7 Focus Visible: Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received; Failure F78 - Failure of Success Criterion 2.4.7 due to styling element outlines and borders in a way that removes or renders non-visible the visual focus indicator",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/3.1.1",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "3.1.1 Language of Page: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/3.2.1",
+          "wcag": [
+            "3.2.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "3.2.1 On Focus: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/3.2.2",
+          "wcag": [
+            "3.2.2"
+          ],
+          "selector": "*",
+          "layer": "states",
+          "description": "3.2.2 On Input: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/3.2.4",
+          "wcag": [
+            "3.2.4"
+          ],
+          "selector": "*",
+          "layer": "persona",
+          "description": "3.2.4 Consistent Identification: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/3.3.2",
+          "wcag": [
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "3.3.2 Labels or Instructions: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        },
+        {
+          "id": "w3c-bad/before-home/4.1.2",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+        }
+      ],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "page": "WAI/demos/bad/before/news.html",
+      "title": "Welcome to CityLights! [Inaccessible News Page]",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "w3c-bad/before-news/1.1.1",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.1.1 Non-text Content: Failure F20 - Failure of Success Criterion 1.1.1 and 4.1.2 due to not updating text alternatives when changes to non-text content occur; Failure F30 - Failure of Success Criterion 1.1.1 and 1.2.1 due to using text alternatives that are not alternatives (e.g. filenames or placeholder text); Failure F38 - Failure of Success Criterion 1.1.1 due to omitting the alt-attribute for non-text content used for decorative purposes only in HTML; Failure F39 - Failure of Success Criterion 1.1.1 due to providing a text alternative that is not null. (e.g. alt=\"spacer\" or alt=\"image\") for images that should be ignored by assistive technology; Failure F65 - Failure of Success Criterion 1.1.1 due to omitting the alt attribute on img elements, area elements, and input elements of type \"image\"; Failure F71 - Failure of Success Criterion 1.1.1 due to using text look-alikes to represent text without providing a text alternative",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/1.3.1",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F43 - Failure of Success Criterion 1.3.1 due to using structural markup in a way that does not represent relationships in the content; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/1.3.2",
+          "wcag": [
+            "1.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.2 Meaningful Sequence: Reading order of the content does not make sense when linearized; Failure F1 - Failure of Success Criterion 1.3.2 due to changing the meaning of content by positioning information with CSS; Failure F49 - Failure of Success Criterion 1.3.2 due to using an HTML layout table that does not make sense when linearized",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/1.4.1",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.4.1 Use of Color: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/1.4.3",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/1.4.5",
+          "wcag": [
+            "1.4.5"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "1.4.5 Images of Text: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/2.1.1",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/2.4.1",
+          "wcag": [
+            "2.4.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.1 Bypass Blocks: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/2.4.2",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "2.4.2 Page Titled: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/2.4.4",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.4 Link Purpose (In Context): fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/2.4.6",
+          "wcag": [
+            "2.4.6"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.6 Headings and Labels: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/2.4.7",
+          "wcag": [
+            "2.4.7"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.7 Focus Visible: Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received; Failure F78 - Failure of Success Criterion 2.4.7 due to styling element outlines and borders in a way that removes or renders non-visible the visual focus indicator",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/3.1.1",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "3.1.1 Language of Page: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/3.2.1",
+          "wcag": [
+            "3.2.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "3.2.1 On Focus: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/3.2.2",
+          "wcag": [
+            "3.2.2"
+          ],
+          "selector": "*",
+          "layer": "states",
+          "description": "3.2.2 On Input: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/3.2.4",
+          "wcag": [
+            "3.2.4"
+          ],
+          "selector": "*",
+          "layer": "persona",
+          "description": "3.2.4 Consistent Identification: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/3.3.2",
+          "wcag": [
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "3.3.2 Labels or Instructions: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        },
+        {
+          "id": "w3c-bad/before-news/4.1.2",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+        }
+      ],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "page": "WAI/demos/bad/before/tickets.html",
+      "title": "Welcome to CityLights! [Inaccessible Tickets Page]",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "w3c-bad/before-tickets/1.1.1",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.1.1 Non-text Content: Failure F20 - Failure of Success Criterion 1.1.1 and 4.1.2 due to not updating text alternatives when changes to non-text content occur; Failure F30 - Failure of Success Criterion 1.1.1 and 1.2.1 due to using text alternatives that are not alternatives (e.g. filenames or placeholder text); Failure F38 - Failure of Success Criterion 1.1.1 due to omitting the alt-attribute for non-text content used for decorative purposes only in HTML; Failure F39 - Failure of Success Criterion 1.1.1 due to providing a text alternative that is not null. (e.g. alt=\"spacer\" or alt=\"image\") for images that should be ignored by assistive technology; Failure F65 - Failure of Success Criterion 1.1.1 due to omitting the alt attribute on img elements, area elements, and input elements of type \"image\"; Failure F71 - Failure of Success Criterion 1.1.1 due to using text look-alikes to represent text without providing a text alternative",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/1.3.1",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/1.3.2",
+          "wcag": [
+            "1.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.2 Meaningful Sequence: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/1.4.1",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.4.1 Use of Color: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/1.4.3",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "1.4.3 Contrast (Minimum): Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/1.4.5",
+          "wcag": [
+            "1.4.5"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "1.4.5 Images of Text: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/2.1.1",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/2.4.1",
+          "wcag": [
+            "2.4.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.1 Bypass Blocks: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/2.4.2",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "2.4.2 Page Titled: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/2.4.4",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.4 Link Purpose (In Context): Failure F63 - Failure of Success Criterion 2.4.4 due to providing link context only in content that is not related to the link; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/2.4.6",
+          "wcag": [
+            "2.4.6"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.6 Headings and Labels: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/2.4.7",
+          "wcag": [
+            "2.4.7"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.7 Focus Visible: Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received; Failure F78 - Failure of Success Criterion 2.4.7 due to styling element outlines and borders in a way that removes or renders non-visible the visual focus indicator",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/3.1.1",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "3.1.1 Language of Page: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/3.2.1",
+          "wcag": [
+            "3.2.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "3.2.1 On Focus: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/3.2.2",
+          "wcag": [
+            "3.2.2"
+          ],
+          "selector": "*",
+          "layer": "states",
+          "description": "3.2.2 On Input: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/3.2.4",
+          "wcag": [
+            "3.2.4"
+          ],
+          "selector": "*",
+          "layer": "persona",
+          "description": "3.2.4 Consistent Identification: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/3.3.2",
+          "wcag": [
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "3.3.2 Labels or Instructions: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        },
+        {
+          "id": "w3c-bad/before-tickets/4.1.2",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+        }
+      ],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "page": "WAI/demos/bad/before/survey.html",
+      "title": "Welcome to CityLights! [Inaccessible Survey Page]",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "w3c-bad/before-survey/1.1.1",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.1.1 Non-text Content: Failure F30 - Failure of Success Criterion 1.1.1 and 1.2.1 due to using text alternatives that are not alternatives (e.g. filenames or placeholder text); Failure F38 - Failure of Success Criterion 1.1.1 due to omitting the alt-attribute for non-text content used for decorative purposes only in HTML; Failure F39 - Failure of Success Criterion 1.1.1 due to providing a text alternative that is not null. (e.g. alt=\"spacer\" or alt=\"image\") for images that should be ignored by assistive technology; Failure F65 - Failure of Success Criterion 1.1.1 due to omitting the alt attribute on img elements, area elements, and input elements of type \"image\"; Failure F71 - Failure of Success Criterion 1.1.1 due to using text look-alikes to represent text without providing a text alternative",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/1.3.1",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/1.3.2",
+          "wcag": [
+            "1.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "1.3.2 Meaningful Sequence: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/1.4.1",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without color vision; Failure F81 - Failure of Success Criterion 1.4.1 due to identifying required or error fields using color differences only",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/1.4.3",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/1.4.5",
+          "wcag": [
+            "1.4.5"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "1.4.5 Images of Text: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.1.1",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.4.1",
+          "wcag": [
+            "2.4.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.1 Bypass Blocks: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.4.2",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "2.4.2 Page Titled: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.4.3",
+          "wcag": [
+            "2.4.3"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.3 Focus Order: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.4.4",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.4 Link Purpose (In Context): Failure F63 - Failure of Success Criterion 2.4.4 due to providing link context only in content that is not related to the link; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.4.6",
+          "wcag": [
+            "2.4.6"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "2.4.6 Headings and Labels: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/2.4.7",
+          "wcag": [
+            "2.4.7"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "2.4.7 Focus Visible: Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received; Failure F78 - Failure of Success Criterion 2.4.7 due to styling element outlines and borders in a way that removes or renders non-visible the visual focus indicator",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/3.1.1",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "3.1.1 Language of Page: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/3.2.1",
+          "wcag": [
+            "3.2.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "3.2.1 On Focus: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/3.2.2",
+          "wcag": [
+            "3.2.2"
+          ],
+          "selector": "*",
+          "layer": "states",
+          "description": "3.2.2 On Input: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/3.2.4",
+          "wcag": [
+            "3.2.4"
+          ],
+          "selector": "*",
+          "layer": "persona",
+          "description": "3.2.4 Consistent Identification: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/3.3.2",
+          "wcag": [
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "3.3.2 Labels or Instructions: fail",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        },
+        {
+          "id": "w3c-bad/before-survey/4.1.2",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+        }
+      ],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "page": "WAI/demos/bad/after/home.html",
+      "title": "Welcome to CityLights! [Accessible Home Page]",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/after/reports/home.html"
+    },
+    {
+      "page": "WAI/demos/bad/after/news.html",
+      "title": "Citylights News [Accessible News Page]",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/after/reports/news.html"
+    },
+    {
+      "page": "WAI/demos/bad/after/tickets.html",
+      "title": "Citylights Tickets [Accessible Tickets Page]",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/after/reports/tickets.html"
+    },
+    {
+      "page": "WAI/demos/bad/after/survey.html",
+      "title": "Citylights Survey [Accessible Survey Page]",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.1.1",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.2.2",
+        "2.3.1",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7",
+        "3.1.1",
+        "3.1.2",
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4",
+        "4.1.2"
+      ],
+      "source": "https://www.w3.org/WAI/demos/bad/after/reports/survey.html"
+    }
+  ],
+  "excluded": [
+    {
+      "item": "WAI/demos/bad/before/home.html: 1.4.6 Contrast (Enhanced)",
+      "reason": "Level AAA (1.4.6); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 1.4.8 Visual Presentation",
+      "reason": "Level AAA (1.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 1.4.9 Images of Text (No Exception)",
+      "reason": "Level AAA (1.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 2.1.3 Keyboard (No Exception)",
+      "reason": "Level AAA (2.1.3); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 2.4.8 Location",
+      "reason": "Level AAA (2.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 2.4.9 Link Purpose (Link Only)",
+      "reason": "Level AAA (2.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 2.4.10 Section Headings",
+      "reason": "Level AAA (2.4.10); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 3.2.5 Change on Request",
+      "reason": "Level AAA (3.2.5); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/home.html: 4.1.1 Parsing",
+      "reason": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 1.4.6 Contrast (Enhanced)",
+      "reason": "Level AAA (1.4.6); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 1.4.8 Visual Presentation",
+      "reason": "Level AAA (1.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 1.4.9 Images of Text (No Exception)",
+      "reason": "Level AAA (1.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 2.1.3 Keyboard (No Exception)",
+      "reason": "Level AAA (2.1.3); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 2.4.8 Location",
+      "reason": "Level AAA (2.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 2.4.9 Link Purpose (Link Only)",
+      "reason": "Level AAA (2.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 2.4.10 Section Headings",
+      "reason": "Level AAA (2.4.10); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 3.2.5 Change on Request",
+      "reason": "Level AAA (3.2.5); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/news.html: 4.1.1 Parsing",
+      "reason": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 1.4.6 Contrast (Enhanced)",
+      "reason": "Level AAA (1.4.6); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 1.4.8 Visual Presentation",
+      "reason": "Level AAA (1.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 1.4.9 Images of Text (No Exception)",
+      "reason": "Level AAA (1.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 2.1.3 Keyboard (No Exception)",
+      "reason": "Level AAA (2.1.3); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 2.4.8 Location",
+      "reason": "Level AAA (2.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 2.4.9 Link Purpose (Link Only)",
+      "reason": "Level AAA (2.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 2.4.10 Section Headings",
+      "reason": "Level AAA (2.4.10); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 3.1.4 Abbreviations",
+      "reason": "Level AAA (3.1.4); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 3.2.5 Change on Request",
+      "reason": "Level AAA (3.2.5); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/tickets.html: 4.1.1 Parsing",
+      "reason": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 1.4.6 Contrast (Enhanced)",
+      "reason": "Level AAA (1.4.6); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 1.4.8 Visual Presentation",
+      "reason": "Level AAA (1.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 1.4.9 Images of Text (No Exception)",
+      "reason": "Level AAA (1.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 2.1.3 Keyboard (No Exception)",
+      "reason": "Level AAA (2.1.3); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 2.4.8 Location",
+      "reason": "Level AAA (2.4.8); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 2.4.9 Link Purpose (Link Only)",
+      "reason": "Level AAA (2.4.9); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 2.4.10 Section Headings",
+      "reason": "Level AAA (2.4.10); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 3.2.5 Change on Request",
+      "reason": "Level AAA (3.2.5); Clear A11Y targets A and AA.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    },
+    {
+      "item": "WAI/demos/bad/before/survey.html: 4.1.1 Parsing",
+      "reason": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.",
+      "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+    }
+  ]
+}

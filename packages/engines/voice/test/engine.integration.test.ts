@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fixturesExpectedDir, openFixture } from '@clear-a11y/test-utils';
+import { readFileSync } from 'node:fs';
+import { openFixture, seededExpectedFiles } from '@clear-a11y/test-utils';
 import { createVoiceEngine } from '../src/index.js';
 
 async function scanFixture(page: string) {
@@ -64,20 +63,13 @@ describe('engine-voice (integration)', () => {
 
   it('reports nothing (any tier) on every correct-pattern page of the fixture site', async () => {
     const ok: string[] = [];
-    const walk = (dir: string) => {
-      for (const e of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, e.name);
-        if (e.isDirectory()) walk(full);
-        else if (e.name.endsWith('.json')) {
-          const json = JSON.parse(readFileSync(full, 'utf-8')) as {
-            page: string;
-            correctPattern: boolean;
-          };
-          if (json.correctPattern) ok.push(json.page);
-        }
-      }
-    };
-    walk(fixturesExpectedDir());
+    for (const file of seededExpectedFiles()) {
+      const json = JSON.parse(readFileSync(file, 'utf-8')) as {
+        page: string;
+        correctPattern: boolean;
+      };
+      if (json.correctPattern) ok.push(json.page);
+    }
     expect(ok.length).toBeGreaterThan(20);
     const noisy: string[] = [];
     for (const page of ok.sort()) {

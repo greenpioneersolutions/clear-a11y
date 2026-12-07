@@ -75,6 +75,7 @@ export default [
       'fixtures/site/**',
       'fixtures/repos/**',
       'fixtures/native/app/**',
+      'fixtures/external/**',
       'bench-results/**',
     ],
   },

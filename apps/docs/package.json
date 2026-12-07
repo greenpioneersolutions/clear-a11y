@@ -50,6 +50,7 @@
           "{workspaceRoot}/apps/mcp/SKILL.md",
           "{workspaceRoot}/CONTRIBUTING.md",
           "{workspaceRoot}/bench-results/*.json",
+          "{workspaceRoot}/bench-results/external/*.json",
           "^production",
           {
             "dependentTasksOutputFiles": "**/cli-reference.json"

@@ -34,6 +34,8 @@ apps/docs/.astro/
 .clear-a11y/
 clear-a11y-report/
 reports/
+# W3C's evaluation reports are vendored test material (fixtures/external/w3c-bad/SOURCE.md)
+!fixtures/external/w3c-bad/site/WAI/demos/bad/*/reports/
 bench-results/*.local.*
 
 # Secrets and auth state

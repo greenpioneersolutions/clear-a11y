@@ -10,6 +10,8 @@ fixtures/site
 fixtures/repos
 fixtures/native/app
 fixtures/native/recorded
+fixtures/external
+fixtures/expected/external
 CHANGELOG.md
 AGENTS.md
 CLAUDE.md
