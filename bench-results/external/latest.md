@@ -1,6 +1,6 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-05T18:15:01.294Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-07T00:32:16.239Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
@@ -9,7 +9,7 @@ Generated 2026-12-05T18:15:01.294Z. Test material we did not write: 3 source(s),
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 37.0% (27/73) | 100.0% (171/171) | 4 of 4 pages (56 findings) | 79 | 37 |
 | **All external sources** | 695 (340) | 62.8% (268/427) | 96.3% (444/461) | 59 of 340 pages (121 findings) | 657 | 127 |
 
-Findings: 736 counted (violation 461, likely 106, needs-review 169).
+Findings: 745 counted (violation 461, likely 115, needs-review 169).
 
 ## Recall by expected layer
 

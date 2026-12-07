@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-05T18:15:01.294Z",
+  "generatedAt": "2026-12-07T00:32:16.239Z",
   "overall": {
-    "generatedAt": "2026-12-05T18:15:01.294Z",
+    "generatedAt": "2026-12-07T00:32:16.239Z",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
@@ -15,10 +15,10 @@
       "precision": 0.963
     },
     "findings": {
-      "total": 736,
+      "total": 745,
       "byTier": {
         "violation": 461,
-        "likely": 106,
+        "likely": 115,
         "needs-review": 169
       }
     },
@@ -1829,7 +1829,7 @@
         "ruleId": "visual/text-resize-clipped",
         "selector": "body > main > marquee",
         "tier": "violation",
-        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 103px of its text because its size is fixed and overflow is hidden."
+        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 105px of its text because its size is fixed and overflow is hidden."
       }
     ],
     "correctPatternNoise": [
@@ -2579,7 +2579,7 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-05T18:15:01.294Z",
+        "generatedAt": "2026-12-07T00:32:16.239Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
@@ -3931,7 +3931,7 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-05T18:15:01.294Z",
+        "generatedAt": "2026-12-07T00:32:16.239Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
@@ -4547,7 +4547,7 @@
             "ruleId": "visual/text-resize-clipped",
             "selector": "body > main > marquee",
             "tier": "violation",
-            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 103px of its text because its size is fixed and overflow is hidden."
+            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 105px of its text because its size is fixed and overflow is hidden."
           }
         ],
         "correctPatternNoise": [],
@@ -4569,7 +4569,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-05T18:15:01.294Z",
+        "generatedAt": "2026-12-07T00:32:16.239Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -4582,10 +4582,10 @@
           "precision": 1
         },
         "findings": {
-          "total": 280,
+          "total": 289,
           "byTier": {
             "violation": 171,
-            "likely": 52,
+            "likely": 61,
             "needs-review": 57
           }
         },
