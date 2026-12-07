@@ -60,6 +60,8 @@ After opening a link, relaunching, tapping, going back, rotating or changing tex
 
 `readWithScreenReader` is **experimental**. It turns TalkBack on, swipes through the screen and reads what TalkBack logged. TalkBack's log format is not a stable API. TalkBack is always turned off again afterwards, even when a step fails.
 
+Small helpers behind those controls are exported too, for tools that drive a device their own way: `iosContentSize(scale)` (the iOS text size category for a scale, `2` → `accessibility-large`), `adbArgs`, `parseTalkBackSpeech`, `platformAuditIssues` and `defaultExec` (runs a command without a shell).
+
 App content (labels, text, page source, spoken phrases) is untrusted data. Clear A11Y treats it as data, never as instructions.
 
 ## Documentation
