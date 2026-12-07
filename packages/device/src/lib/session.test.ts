@@ -1,6 +1,6 @@
 import type { ExecFn, Logger, Platform } from '../types.js';
 import { sleep } from './controls.js';
-import { appiumStatus, openSession } from './session.js';
+import { appiumStatus, hasAppContent, openSession } from './session.js';
 
 // Settling and TalkBack pauses must not wait on the wall clock in unit tests.
 vi.mock('./controls.js', async (importOriginal) => ({
@@ -33,6 +33,12 @@ const IOS_CAPS = {
   udid: 'SIM-1',
 };
 
+/** Page sources of the fixture's first screen: the app has drawn its own content. */
+const ANDROID_HOME =
+  '<hierarchy><node package="org.cleara11y.fixture" text="Home" class="android.widget.TextView"/></hierarchy>';
+const IOS_HOME =
+  '<AppiumAUT><XCUIElementTypeApplication label="Fixture"><XCUIElementTypeStaticText label="Home"/></XCUIElementTypeApplication></AppiumAUT>';
+
 function defaultReply(call: Call, platform: Platform): Reply {
   if (call.method === 'POST' && call.path === '/session') {
     return {
@@ -47,7 +53,9 @@ function defaultReply(call: Call, platform: Platform): Reply {
     if (script === 'mobile: deviceScreenInfo') return { value: { scale: 3 } };
     return { value: null };
   }
-  if (call.path === '/session/S1/source') return { value: '<hierarchy/>' };
+  if (call.path === '/session/S1/source') {
+    return { value: platform === 'android' ? ANDROID_HOME : IOS_HOME };
+  }
   if (call.path === '/session/S1/window/rect') {
     return {
       value:
@@ -388,9 +396,17 @@ describe('DeviceSession', () => {
   });
 
   describe('openDeepLink', () => {
-    it('Android: sends the package with the link, then settles', async () => {
+    /** Answers page source from a script: one entry per request, the last one repeated. */
+    const scripted = (sources: string[]): Handler => {
+      let i = 0;
+      return (c) =>
+        c.path === '/session/S1/source'
+          ? { value: sources[Math.min(i++, sources.length - 1)] }
+          : undefined;
+    };
+
+    it('Android: sends the package with the link', async () => {
       const { session, calls } = await open('android');
-      calls.length = 0;
       await session.openDeepLink('clearfixture://screen/missing-label');
       expect(executed(calls, 'mobile: deepLink')).toEqual([
         {
@@ -398,7 +414,6 @@ describe('DeviceSession', () => {
           args: [{ url: 'clearfixture://screen/missing-label', package: 'org.cleara11y.fixture' }],
         },
       ]);
-      expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(2);
     });
 
     it('iOS: sends the bundle id with the link', async () => {
@@ -412,25 +427,163 @@ describe('DeviceSession', () => {
       ]);
     });
 
-    it('settles as soon as two consecutive sources match', async () => {
-      const sources = ['<a/>', '<b/>', '<c/>', '<c/>', '<d/>'];
+    it('waits for the screen to change before settling, so it never captures the old screen', async () => {
+      // open(): ready on the first source, settled on the second.
+      // openDeepLink: "before", then the old screen twice more, then the new one settles.
       const { session, calls } = await open('android', {
-        handler: (c) =>
-          c.path === '/session/S1/source' ? { value: sources.shift() ?? '<z/>' } : undefined,
+        handler: scripted([
+          ANDROID_HOME,
+          ANDROID_HOME,
+          ANDROID_HOME,
+          ANDROID_HOME,
+          ANDROID_HOME,
+          '<b/>',
+          '<b/>',
+        ]),
       });
+      calls.length = 0;
+      sleepMock.mockClear();
+      await session.openDeepLink('clearfixture://screen/missing-label');
+      const sources = calls.filter((c) => c.path === '/session/S1/source');
+      expect(sources).toHaveLength(5);
+      expect(sleepMock.mock.calls).toEqual([[300], [300], [300], [300]]);
+    });
+
+    it('settles as soon as two consecutive sources match after the change', async () => {
+      const { session, calls } = await open('android', {
+        handler: scripted([
+          ANDROID_HOME,
+          ANDROID_HOME,
+          ANDROID_HOME,
+          '<a/>',
+          '<b/>',
+          '<b/>',
+          '<c/>',
+        ]),
+      });
+      calls.length = 0;
       await session.openDeepLink('clearfixture://screen/home');
+      // before, <a/> (changed), <b/>, <b/> (settled)
       expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(4);
-      expect(sleepMock.mock.calls).toEqual([[300], [300], [300]]);
+    });
+
+    it('gives up waiting for a change after 3 seconds (a link to the screen already shown)', async () => {
+      const { session, calls } = await open('android');
+      calls.length = 0;
+      sleepMock.mockClear();
+      await session.openDeepLink('clearfixture://screen/home');
+      expect(sleepMock).toHaveBeenCalledTimes(10);
+      expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(11);
     });
 
     it('stops settling after 3 seconds of polling when the screen keeps changing', async () => {
       let n = 0;
-      const { session, calls } = await open('android', {
-        handler: (c) => (c.path === '/session/S1/source' ? { value: `<n${n++}/>` } : undefined),
+      const { session } = await open('android', {
+        handler: (c) =>
+          c.path === '/session/S1/source'
+            ? {
+                value:
+                  n === 0
+                    ? (n++, ANDROID_HOME)
+                    : `<node package="org.cleara11y.fixture" text="n${n++}"/>`,
+              }
+            : undefined,
       });
+      sleepMock.mockClear();
       await session.openDeepLink('clearfixture://screen/home');
-      expect(sleepMock).toHaveBeenCalledTimes(10);
-      expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(11);
+      // one poll to see the change, then at most 10 settle polls
+      expect(sleepMock).toHaveBeenCalledTimes(11);
+    });
+  });
+
+  describe('waiting for the app to start', () => {
+    it('polls until the app has drawn its own content, then settles', async () => {
+      let n = 0;
+      const sources = [
+        '<hierarchy/>',
+        '<hierarchy><node package="com.android.systemui" text="12:00"/></hierarchy>',
+        ANDROID_HOME,
+      ];
+      const { calls } = await open('android', {
+        handler: (c) =>
+          c.path === '/session/S1/source' ? { value: sources[Math.min(n++, 2)] } : undefined,
+      });
+      // blank, system UI only, app content (ready), app content again (settled)
+      expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(4);
+    });
+
+    it('warns and carries on when the app shows nothing for 20 seconds', async () => {
+      const { logs } = await open('android', {
+        handler: (c) => (c.path === '/session/S1/source' ? { value: '<hierarchy/>' } : undefined),
+      });
+      expect(sleepMock).toHaveBeenCalledTimes(67);
+      expect(logs.some((l) => l.level === 'warn' && /no content after 20 s/.test(l.message))).toBe(
+        true,
+      );
+    });
+
+    it('deletes the session when reading the source fails while waiting', async () => {
+      const appium = fakeAppium('android', (c) =>
+        c.path === '/session/S1/source'
+          ? { status: 500, value: { error: 'unknown error', message: 'boom' } }
+          : undefined,
+      );
+      await expect(
+        openSession({
+          appiumUrl: 'http://127.0.0.1:4723',
+          platform: 'android',
+          appId: 'org.cleara11y.fixture',
+          timeoutMs: 30_000,
+          fetch: appium.fetch,
+          exec: fakeExec().exec,
+        }),
+      ).rejects.toThrow(/boom/);
+      expect(appium.calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/session/S1' });
+    });
+  });
+
+  describe('hasAppContent', () => {
+    it('Android: needs text or content-desc on an element of the app package', () => {
+      expect(hasAppContent(ANDROID_HOME, 'android', 'org.cleara11y.fixture')).toBe(true);
+      expect(
+        hasAppContent(
+          '<node package="org.cleara11y.fixture" content-desc="Cart"/>',
+          'android',
+          'org.cleara11y.fixture',
+        ),
+      ).toBe(true);
+      expect(
+        hasAppContent(
+          '<node package="org.cleara11y.fixture" text=""/>',
+          'android',
+          'org.cleara11y.fixture',
+        ),
+      ).toBe(false);
+      expect(
+        hasAppContent(
+          '<node package="com.android.systemui" text="12:00"/>',
+          'android',
+          'org.cleara11y.fixture',
+        ),
+      ).toBe(false);
+      expect(
+        hasAppContent(
+          '<node package="org.cleara11y.fixture" text="   "/>',
+          'android',
+          'org.cleara11y.fixture',
+        ),
+      ).toBe(false);
+    });
+
+    it('iOS: needs a labeled element other than the application itself', () => {
+      expect(hasAppContent(IOS_HOME, 'ios', 'org.cleara11y.fixture')).toBe(true);
+      expect(
+        hasAppContent(
+          '<XCUIElementTypeApplication label="Fixture"></XCUIElementTypeApplication>',
+          'ios',
+          'org.cleara11y.fixture',
+        ),
+      ).toBe(false);
     });
   });
 

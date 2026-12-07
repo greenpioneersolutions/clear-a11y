@@ -4,6 +4,7 @@ import type {
   ExecFn,
   Logger,
   Orientation,
+  Platform,
   PlatformAuditIssue,
   SessionOptions,
 } from '../types.js';
@@ -26,6 +27,27 @@ const STATUS_TIMEOUT_MS = 10_000;
 /** Settling: poll page source every 300 ms until two in a row match, for at most 3 s. */
 const SETTLE_POLL_MS = 300;
 const SETTLE_MAX_MS = 3_000;
+/** Upper limit on waiting for a freshly launched app to draw its first screen (JS bundles load slowly). */
+const APP_READY_MAX_MS = 20_000;
+
+/**
+ * True when the page source shows the app's own content: an element with text or an accessible
+ * label that belongs to the app (Android: `package` is the app id). A launching app shows a blank
+ * window or splash first, and deep links sent before its UI is up can be lost.
+ */
+export function hasAppContent(xml: string, platform: Platform, appId: string): boolean {
+  const named = /(?:\btext|content-desc|\blabel)="[^"]*[^"\s][^"]*"/;
+  for (const match of xml.matchAll(/<[A-Za-z][^>]*>/g)) {
+    const tag = match[0];
+    if (!named.test(tag)) continue;
+    if (platform === 'ios') {
+      if (!/XCUIElementTypeApplication/.test(tag)) return true;
+      continue;
+    }
+    if (tag.includes(`package="${appId}"`)) return true;
+  }
+  return false;
+}
 /** Android: a density of 160 dpi is one pixel per dp. */
 const ANDROID_BASE_DENSITY = 160;
 const KEYCODE_TAB = 61;
@@ -190,14 +212,39 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
   }
 
   /** Waits until two consecutive page sources match, polling every 300 ms for at most 3 s. */
-  async function settle(): Promise<void> {
-    let previous = await source();
+  async function settle(start?: string): Promise<void> {
+    let previous = start ?? (await source());
     for (let waited = 0; waited < SETTLE_MAX_MS; waited += SETTLE_POLL_MS) {
       await sleep(SETTLE_POLL_MS);
       const next = await source();
       if (next === previous) return;
       previous = next;
     }
+  }
+
+  /**
+   * After an action that navigates (a deep link): waits until the page source differs from
+   * `before` (at most 3 s, so a link to the screen already shown costs only that), then settles.
+   * Settling alone can return before the app has started to navigate.
+   */
+  async function settleAfterChange(before: string): Promise<void> {
+    for (let waited = 0; waited < SETTLE_MAX_MS; waited += SETTLE_POLL_MS) {
+      await sleep(SETTLE_POLL_MS);
+      const next = await source();
+      if (next !== before) return settle(next);
+    }
+  }
+
+  /** After launching the app: waits for its own content (at most 20 s), then settles. */
+  async function waitForApp(): Promise<void> {
+    for (let waited = 0; waited < APP_READY_MAX_MS; waited += SETTLE_POLL_MS) {
+      const xml = await source();
+      if (hasAppContent(xml, platform, appId)) return settle(xml);
+      await sleep(SETTLE_POLL_MS);
+    }
+    options.log?.warn(
+      `${appId} showed no content after ${APP_READY_MAX_MS / 1000} s; scanning anyway`,
+    );
   }
 
   async function applyFontScale(value: number): Promise<void> {
@@ -215,6 +262,13 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
 
   let auditUnsupported = false;
   let closed = false;
+
+  try {
+    await waitForApp();
+  } catch (error) {
+    await client.delete(base).catch(noop);
+    throw error;
+  }
 
   return {
     platform,
@@ -235,16 +289,17 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
       return new Uint8Array(Buffer.from(value, 'base64'));
     },
     async openDeepLink(url: string) {
+      const before = await source();
       await client.execute(
         'mobile: deepLink',
         android ? { url, package: appId } : { url, bundleId: appId },
       );
-      await settle();
+      await settleAfterChange(before);
     },
     async relaunch() {
       await client.execute('mobile: terminateApp', appArg);
       await client.execute('mobile: activateApp', appArg);
-      await settle();
+      await waitForApp();
     },
     async setFontScale(value: number) {
       if (!Number.isFinite(value) || value <= 0) {
