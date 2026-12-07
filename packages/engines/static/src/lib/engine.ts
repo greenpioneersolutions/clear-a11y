@@ -40,15 +40,16 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
 }
 
 /**
- * Adds axe-core to the page. A script tag is the usual way; when the page's Content-Security-Policy
- * blocks inline scripts (a Playwright test's context has no `bypassCSP`), evaluate the source
- * through DevTools instead, which CSP does not govern.
+ * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
+ * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
+ * behind, ADR 0026) and a page's Content-Security-Policy does not govern it. A script tag is the
+ * fallback.
  */
 async function injectAxe(page: PageContext['page']): Promise<void> {
   try {
-    await page.addScriptTag({ content: axe.source });
-  } catch {
     await page.evaluate(`${axe.source}\n;void 0`);
+  } catch {
+    await page.addScriptTag({ content: axe.source });
   }
   if (!(await page.evaluate(() => typeof window.axe !== 'undefined')))
     throw new Error('axe-core could not be added to the page');
