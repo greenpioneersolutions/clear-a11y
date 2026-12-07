@@ -6,7 +6,7 @@ import {
   type Page,
   type StaticServer,
 } from '@clear-a11y/browser';
-import { scan, scanRepo } from '@clear-a11y/runner';
+import { scan, scanApp, scanRepo } from '@clear-a11y/runner';
 import { fixturesReposDir, startFixtureServer } from '@clear-a11y/test-utils';
 import type { BrowserContext } from 'playwright';
 import { dispatchIpc } from '../src/main/ipc.js';
@@ -36,7 +36,7 @@ describe('desktop renderer (integration)', () => {
     fixtures = await startFixtureServer();
     ui = await serveRenderer();
     h = await createHarness({
-      fns: { scan, scanRepo },
+      fns: { scan, scanRepo, scanApp },
       emit: (channel, data) => forward(channel, data),
       executablePath: () => fakeChrome(),
       // Stubbed installer: never downloads; "installs" by creating the expected file.
@@ -130,6 +130,28 @@ describe('desktop renderer (integration)', () => {
       .toBe(1);
 
     await page.getByRole('button', { name: 'Remove react-sample' }).click();
+    await expect
+      .poll(() => page.getByRole('heading', { name: 'Your targets (2)' }).count())
+      .toBe(1);
+
+    // A native app goes in the same field as app://<appId>, and its tag says "App".
+    await page.getByLabel('Web address').fill('app://com.example.shop/settings');
+    await page.getByRole('button', { name: 'Add website' }).click();
+    await expect
+      .poll(() => page.locator('#target-url-error').textContent())
+      .toMatch(/Enter an app as app:\/\//);
+    await page.getByLabel('Web address').fill('app://com.example.shop');
+    await page.getByRole('button', { name: 'Add website' }).click();
+    await expect
+      .poll(() => page.getByRole('heading', { name: 'Your targets (3)' }).count())
+      .toBe(1);
+    expect(
+      await page
+        .locator('.item', { hasText: 'app://com.example.shop' })
+        .locator('.tag')
+        .textContent(),
+    ).toBe('App');
+    await page.getByRole('button', { name: 'Remove com.example.shop' }).click();
     await expect
       .poll(() => page.getByRole('heading', { name: 'Your targets (2)' }).count())
       .toBe(1);

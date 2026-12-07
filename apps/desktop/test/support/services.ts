@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ScanResult } from '@clear-a11y/core';
-import type { RepoScanOptions, ScanOptions } from '@clear-a11y/runner';
+import type { AppScanOptions, RepoScanOptions, ScanOptions } from '@clear-a11y/runner';
 import type { BrowserInstaller } from '../../src/main/browsers.js';
 import { createIpcHandlers, type DialogDeps, type IpcHandlers } from '../../src/main/ipc.js';
 import type { ScanFns } from '../../src/main/scans.js';
@@ -26,8 +26,8 @@ export interface Harness {
 /** Stub runner functions: return the sample result (optionally after a delay or a wait). */
 export function stubFns(
   opts: { delayMs?: number; result?: (url: string) => ScanResult; fail?: string } = {},
-): ScanFns & { calls: (ScanOptions | RepoScanOptions)[] } {
-  const calls: (ScanOptions | RepoScanOptions)[] = [];
+): ScanFns & { calls: (ScanOptions | RepoScanOptions | AppScanOptions)[] } {
+  const calls: (ScanOptions | RepoScanOptions | AppScanOptions)[] = [];
   const wait = async (signal?: AbortSignal) => {
     if (!opts.delayMs) return;
     await new Promise<void>((resolve, reject) => {
@@ -53,6 +53,13 @@ export function stubFns(
       await wait();
       if (opts.fail) throw new Error(opts.fail);
       return { result: (opts.result ?? sampleResult)(`repo:${o.path}`) };
+    },
+    async scanApp(o) {
+      calls.push(o);
+      o.onScreen?.('launch', 0);
+      await wait(o.signal);
+      if (opts.fail) throw new Error(opts.fail);
+      return (opts.result ?? sampleResult)(`app://${o.config.native.appId}`);
     },
   };
 }

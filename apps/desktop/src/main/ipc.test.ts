@@ -27,6 +27,8 @@ describe('IPC schemas', () => {
 
   it.each([
     ['targets:add', { kind: 'ftp', value: 'x' }],
+    ['targets:add', { kind: 'app', value: '' }],
+    ['targets:add', { kind: 'APP', value: 'app://com.example.shop' }],
     ['targets:add', { kind: 'url', value: '' }],
     ['targets:add', { kind: 'url', value: 'https://a.test', extra: 1 }],
     ['targets:remove', { id: '../../etc/passwd' }],
@@ -46,6 +48,16 @@ describe('IPC schemas', () => {
     ['app:info', { anything: true }],
   ])('%s rejects %j', (channel, payload) => {
     expect(IPC_SCHEMAS[channel as keyof typeof IPC_SCHEMAS].safeParse(payload).success).toBe(false);
+  });
+
+  it('accepts the three target kinds', () => {
+    for (const input of [
+      { kind: 'url', value: 'https://example.com/' },
+      { kind: 'repo', value: '/home/me/project' },
+      { kind: 'app', value: 'app://com.example.shop', label: 'Shop' },
+    ]) {
+      expect(IPC_SCHEMAS['targets:add'].safeParse(input).success).toBe(true);
+    }
   });
 });
 
@@ -100,6 +112,38 @@ describe('dispatchIpc', () => {
     expect(await call<Target[]>(h, 'targets:list')).toHaveLength(2);
     await call(h, 'targets:remove', { id: site.id });
     expect((await call<Target[]>(h, 'targets:list')).map((t) => t.id)).toEqual([repo.id]);
+  });
+
+  it('adds app targets (app://<appId> only) and scans them with scanApp', async () => {
+    const fns = stubFns();
+    await h.close();
+    h = await createHarness({ fns });
+    const app = await call<Target>(h, 'targets:add', {
+      kind: 'app',
+      value: 'app://org.cleara11y.fixture',
+    });
+    expect(app).toMatchObject({
+      kind: 'app',
+      value: 'app://org.cleara11y.fixture',
+      label: 'org.cleara11y.fixture',
+    });
+    expect(
+      await dispatchIpc(h.handlers, 'targets:add', {
+        kind: 'app',
+        value: 'app://org.cleara11y.fixture/screen/home',
+      }),
+    ).toEqual({
+      ok: false,
+      error:
+        'Enter an app as app:// and its Android package name or iOS bundle id, for example app://com.example.shop.',
+    });
+    const [started] = await call<ScanRecord[]>(h, 'scans:start', { targetIds: [app.id] });
+    expect(started).toMatchObject({ kind: 'app', target: 'app://org.cleara11y.fixture' });
+    await until(async () => {
+      const s = await call<ScanRecord>(h, 'scans:get', { id: started?.id });
+      return s.status === 'succeeded';
+    });
+    expect(fns.calls[0]?.config).toMatchObject({ native: { appId: 'org.cleara11y.fixture' } });
   });
 
   it('runs a scan through the queue and serves findings, focus paths, report and review', async () => {

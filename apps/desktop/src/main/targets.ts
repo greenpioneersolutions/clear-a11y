@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { basename, isAbsolute, resolve } from 'node:path';
+import { APP_ID_PATTERN } from '@clear-a11y/queue';
 import { z } from 'zod';
 import type { Target, TargetInput } from '../shared/api-types.js';
+import { TARGET_KINDS } from '../shared/ipc-schemas.js';
 import { readJsonFile, writeJsonFile } from './json-file.js';
 
 const TargetSchema = z.object({
   id: z.string(),
-  kind: z.enum(['url', 'repo']),
+  kind: z.enum(TARGET_KINDS),
   value: z.string(),
   label: z.string(),
   addedAt: z.string(),
@@ -48,8 +50,41 @@ export async function normalizeRepoPath(value: string): Promise<string> {
   return path;
 }
 
+const APP_SCHEME = 'app://';
+const APP_TARGET_HELP =
+  'Enter an app as app:// and its Android package name or iOS bundle id, for example app://com.example.shop.';
+
+/**
+ * Checks an app target: `app://<appId>` only (no screens or other parts), where the app id is an
+ * Android package name or iOS bundle id. Returns `app://<appId>`.
+ */
+export function normalizeAppTarget(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.slice(0, APP_SCHEME.length).toLowerCase() !== APP_SCHEME) {
+    throw new TargetError(APP_TARGET_HELP);
+  }
+  let appId = trimmed.slice(APP_SCHEME.length);
+  if (appId.endsWith('/')) appId = appId.slice(0, -1);
+  if (appId.length > 255 || !APP_ID_PATTERN.test(appId)) {
+    throw new TargetError(APP_TARGET_HELP);
+  }
+  return `${APP_SCHEME}${appId}`;
+}
+
+/** The app id of a normalized app target (`app://com.example.shop` -> `com.example.shop`). */
+export function appIdOfTarget(value: string): string {
+  return normalizeAppTarget(value).slice(APP_SCHEME.length);
+}
+
+async function normalizeTarget(input: TargetInput): Promise<string> {
+  if (input.kind === 'url') return normalizeUrl(input.value);
+  if (input.kind === 'app') return normalizeAppTarget(input.value);
+  return normalizeRepoPath(input.value);
+}
+
 function defaultLabel(kind: Target['kind'], value: string): string {
   if (kind === 'repo') return basename(value) || value;
+  if (kind === 'app') return value.slice(APP_SCHEME.length);
   const url = new URL(value);
   return `${url.host}${url.pathname === '/' ? '' : url.pathname}`;
 }
@@ -74,8 +109,7 @@ export class TargetStore {
   }
 
   async add(input: TargetInput): Promise<Target> {
-    const value =
-      input.kind === 'url' ? normalizeUrl(input.value) : await normalizeRepoPath(input.value);
+    const value = await normalizeTarget(input);
     const targets = await this.list();
     const existing = targets.find((t) => t.kind === input.kind && t.value === value);
     if (existing) return existing;

@@ -1,5 +1,10 @@
 import { isAbsolute } from 'node:path';
-import type { ClearA11yConfigInput, ScanResult } from '@clear-a11y/core';
+import {
+  resolveConfig,
+  type ClearA11yConfig,
+  type ClearA11yConfigInput,
+  type ScanResult,
+} from '@clear-a11y/core';
 import {
   processJobs,
   type Job,
@@ -9,15 +14,17 @@ import {
   type Processor,
   type ScanJobResult,
 } from '@clear-a11y/queue';
-import type { RepoScanOptions, ScanOptions } from '@clear-a11y/runner';
+import type { AppScanOptions, RepoScanOptions, ScanOptions } from '@clear-a11y/runner';
 import { z } from 'zod';
 import type { ScanRecord, Target } from '../shared/api-types.js';
+import { TARGET_KINDS } from '../shared/ipc-schemas.js';
 import type { ResultStore } from './result-store.js';
+import { appIdOfTarget, TargetError } from './targets.js';
 
 /** What a desktop scan job stores in the queue: one target, plus a snapshot of the config. */
 export const DesktopJobPayloadSchema = z.strictObject({
   targetId: z.string(),
-  kind: z.enum(['url', 'repo']),
+  kind: z.enum(TARGET_KINDS),
   target: z.string().min(1),
   label: z.string(),
   config: z.record(z.string(), z.unknown()).optional(),
@@ -33,6 +40,24 @@ export type DesktopJob = Job<DesktopJobPayload, ScanJobResult>;
 export interface ScanFns {
   scan(options: ScanOptions): Promise<ScanResult>;
   scanRepo(options: RepoScanOptions): Promise<{ result: ScanResult }>;
+  /** Native app scans (ADR 0026): drives the app through a local Appium server. */
+  scanApp(options: AppScanOptions): Promise<ScanResult>;
+}
+
+/**
+ * The resolved config of an app scan: the job's config with `native.appId` set from the target.
+ * Everything else in `native` keeps its default (Appium on http://127.0.0.1:4723, the screen
+ * shown after launch, an app that is already installed).
+ */
+export function appScanConfig(
+  target: string,
+  config: ClearA11yConfigInput | undefined,
+): ClearA11yConfig {
+  const input = config ?? {};
+  return resolveConfig({
+    ...input,
+    native: { ...(input.native ?? {}), appId: appIdOfTarget(target) },
+  });
 }
 
 export class ScanError extends Error {}
@@ -171,6 +196,26 @@ export class ScanService {
         signal: ctx.signal,
         onProgress: (x) =>
           report({ done: x.done, total: x.total, ...(x.url ? { message: x.url } : {}) }),
+      });
+    } else if (p.kind === 'app') {
+      let config: ClearA11yConfig;
+      try {
+        config = appScanConfig(p.target, p.config);
+      } catch (err) {
+        if (err instanceof TargetError) throw new ScanError(err.message);
+        throw err;
+      }
+      report({ done: 0, total: 1, message: `Opening ${p.target}` });
+      let screens = 0;
+      result = await this.options.fns.scanApp({
+        config,
+        outDir,
+        log,
+        signal: ctx.signal,
+        onScreen: (screen) => {
+          screens += 1;
+          report({ done: screens, total: Math.max(1, screens), message: screen });
+        },
       });
     } else {
       if (!isAbsolute(p.target)) throw new ScanError('A repo target must be an absolute folder.');
