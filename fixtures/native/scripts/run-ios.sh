@@ -6,7 +6,7 @@
 #
 #   fixtures/native/scripts/run-ios.sh
 #
-# It picks an iPhone simulator on the newest installed iOS runtime (or $SIM_UDID), boots
+# It creates an iPhone simulator on the newest installed iOS runtime (or uses $SIM_UDID), boots
 # it, builds the app for it (or uses the .app in $FIXTURE_APP), installs it and runs the test.
 # The JSON report and the Appium log are written to native-results/ at the repo root.
 set -euo pipefail
@@ -21,24 +21,35 @@ results="$root/native-results"
 
 # --- Simulator -----------------------------------------------------------------------------------
 
+# Appium finds the simulator by name (CLEAR_A11Y_NATIVE_DEVICE). Runners often have the same
+# iPhone model on several iOS runtimes, so the script creates its own simulator with a name no
+# other simulator has, on the newest runtime, unless $SIM_UDID names one to use.
 udid="${SIM_UDID:-}"
 if [ -z "$udid" ]; then
-  udid="$(xcrun simctl list devices available --json | jq -r '
+  pick="$(xcrun simctl list devices available --json | jq -r '
     [.devices | to_entries[]
-      | select(.key | test("SimRuntime\\.iOS-"))
-      | { v: (.key | sub(".*iOS-"; "") | split("-") | map(tonumber)), d: .value[] }
+      | select(.key | test("SimRuntime\\.iOS-[0-9]+(-[0-9]+)*$"))
+      | { runtime: .key, v: (.key | sub(".*iOS-"; "") | split("-") | map(tonumber)), d: .value[] }
       | select(.d.name | startswith("iPhone"))]
-    | sort_by(.v) | last | .d.udid // empty')"
-fi
-if [ -z "$udid" ]; then
-  echo "No available iPhone simulator. Install an iOS runtime in Xcode, or set SIM_UDID." >&2
-  exit 1
-fi
-sim_name="$(xcrun simctl list devices --json | jq -r --arg udid "$udid" '
-  [.devices[][] | select(.udid == $udid) | .name] | first // empty')"
-if [ -z "$sim_name" ]; then
-  echo "No simulator with UDID $udid." >&2
-  exit 1
+    | sort_by(.v) | last | if . == null then empty else "\(.runtime) \(.d.deviceTypeIdentifier)" end')"
+  if [ -z "$pick" ]; then
+    echo "No available iPhone simulator. Install an iOS runtime in Xcode, or set SIM_UDID." >&2
+    exit 1
+  fi
+  runtime="${pick%% *}"
+  device_type="${pick#* }"
+  sim_name="ClearA11Y Fixture iPhone"
+  # Remove simulators left by an earlier run, so the name stays unique.
+  xcrun simctl list devices --json | jq -r --arg name "$sim_name" '.devices[][] | select(.name == $name) | .udid' |
+    while read -r old; do xcrun simctl delete "$old" || true; done
+  udid="$(xcrun simctl create "$sim_name" "$device_type" "$runtime")"
+else
+  sim_name="$(xcrun simctl list devices --json | jq -r --arg udid "$udid" '
+    [.devices[][] | select(.udid == $udid) | .name] | first // empty')"
+  if [ -z "$sim_name" ]; then
+    echo "No simulator with UDID $udid." >&2
+    exit 1
+  fi
 fi
 echo "Using $sim_name ($udid)"
 
@@ -56,9 +67,9 @@ if [ -z "$app" ]; then
   fi
   # Expo names the workspace and scheme after app.json's name without spaces or special
   # characters ("Clear A11Y Fixture" -> ClearA11YFixture), so read them from the project.
-  workspace="$(find "$ios_dir" -maxdepth 1 -name '*.xcworkspace' | head -n 1)"
+  workspace="$(find "$ios_dir" -maxdepth 1 -name '*.xcworkspace' -print -quit)"
   scheme_file="$(find "$ios_dir" -maxdepth 4 -path '*.xcodeproj/xcshareddata/xcschemes/*.xcscheme' \
-    ! -path '*/Pods/*' | head -n 1)"
+    ! -path '*/Pods/*' -print -quit)"
   if [ -z "$workspace" ] || [ -z "$scheme_file" ]; then
     echo "No .xcworkspace or shared scheme in $ios_dir. Did pod install run?" >&2
     exit 1
@@ -77,7 +88,7 @@ if [ -z "$app" ]; then
     -quiet \
     build
   app="$(find "$ios_dir/build/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' \
-    | head -n 1)"
+    -print -quit)"
 fi
 if [ -z "$app" ] || [ ! -d "$app" ]; then
   echo "No fixture .app found${app:+ at $app}." >&2

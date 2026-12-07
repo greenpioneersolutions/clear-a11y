@@ -201,7 +201,7 @@ fixtures/native/scripts/run-android.sh [path to app-release.apk]
 fixtures/native/scripts/run-ios.sh
 ```
 
-Both write the report and the Appium log to `native-results/` and fail when the test was skipped. `run-android.sh` also saves the keyboard screen's page source there and checks `unreachable_button` first (see [Check the keyboard barrier on an emulator](#check-the-keyboard-barrier-on-an-emulator)). `run-ios.sh` reads `SIM_UDID` to use a given simulator and `FIXTURE_APP` to skip the build and use a `.app` you already have.
+Both write the report and the Appium log to `native-results/` and fail when the test was skipped. `run-android.sh` also saves the keyboard screen's page source there and checks `unreachable_button` first (see [Check the keyboard barrier on an emulator](#check-the-keyboard-barrier-on-an-emulator)). `run-ios.sh` creates its own simulator, named "ClearA11Y Fixture iPhone", on the newest iOS runtime, so Appium cannot pick another simulator with the same name; it reads `SIM_UDID` to use a given simulator instead and `FIXTURE_APP` to skip the build and use a `.app` you already have.
 
 ## Known gaps
 
