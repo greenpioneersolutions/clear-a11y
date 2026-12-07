@@ -15,19 +15,36 @@ const noop = (): void => undefined;
  *   Pressable. TalkBack still finds it and announces "Save draft, button", and a finger can tap
  *   it, but Tab never moves keyboard focus to it, so keyboard and switch users cannot reach it.
  *
- *   Why not `<Pressable focusable={false}>`? On Android, React Native's `focusable` prop decides
- *   whether the view is *clickable*, and `accessible` (true by default on a Pressable) decides
- *   whether it is *keyboard-focusable*. So `focusable={false}` on a Pressable leaves it reachable
- *   with Tab and only stops the page source from saying it can be clicked: the opposite of the
- *   barrier. This View instead:
- *   - is not keyboard-focusable: `accessible` is false on Android (true would make the view
- *     focusable) and the View has no click listener;
- *   - is still a button for assistive technology: `accessibilityRole="button"` makes React Native
- *     report it as clickable (`clickable="true"` in UiAutomator2), and `accessibilityLabel` names
- *     it, so Clear A11Y sees an accessible, actionable control that Tab never reaches;
- *   - still works: by touch through the responder handlers, and for TalkBack's double tap and
- *     VoiceOver's activate through the "activate" accessibility action.
+ *   The check only reports a control whose node in the Android page source says
+ *   `clickable="true"` (what Clear A11Y calls "actionable") and that Tab never focuses. So the
+ *   barrier works only if `unreachable_button` has `clickable="true"` and `focusable="false"` in
+ *   the page source.
+ *
+ *   Why not `<Pressable focusable={false}>`? In React Native's Android code (ReactViewManager, as
+ *   read in the 0.83 sources), the `focusable` prop only adds or removes the click listener:
+ *   `false` makes the view not clickable and leaves it keyboard-focusable. Keyboard focus is set
+ *   by `accessible` (true by default on a Pressable). So that Pressable can still be reached with
+ *   Tab, and its node stops saying it can be clicked: the opposite of the barrier. This View:
+ *   - is not keyboard-focusable: `accessible` is false on Android, which turns keyboard focus
+ *     off, and no `focusable` prop is passed, so nothing turns it back on;
+ *   - should still be reported as clickable, but this is UNVERIFIED. The View has no click
+ *     listener. In the React Native 0.83 sources, the accessibility delegate
+ *     (ReactAccessibilityDelegate.setRole) marks the node of a view with the button role as
+ *     clickable, and that node is what UiAutomator2 reads. Nobody has checked this for the React
+ *     Native version this app pins, or on a device; see "Known gaps" in fixtures/native/README.md.
+ *     The "activate" action adds a click action to the node but does not, on its own, make the
+ *     node clickable, and the responder handlers run in JavaScript only and change nothing in the
+ *     page source;
+ *   - is named by `accessibilityLabel`, and still works: by touch through the responder handlers,
+ *     and for TalkBack's double tap and VoiceOver's activate through the "activate" action.
  *   On iOS `accessible` is set so VoiceOver users get one "Save draft" button.
+ *
+ *   Another clickable but not focusable pattern is `<Pressable accessible={false}>`: its default
+ *   `focusable` installs a real click listener, and `accessible={false}` turns keyboard focus off.
+ *   But the `focusable` prop also turns keyboard focus on, so whether the Pressable ends up
+ *   focusable depends on the order in which React Native applies the two props. This View does
+ *   not depend on that order, so it is the first choice; the Pressable is the fallback if the
+ *   page source ever shows `clickable="false"` here.
  *
  * - native/focus-visible (WCAG 2.4.7): `no_focus_style` is a Pressable that has keyboard focus
  *   but nothing on screen shows it: the web's `outline: none` with no replacement. Android 8 and
