@@ -1,0 +1,9 @@
+name: Clear A11Y CodeQL config
+
+# fixtures/external/ holds third-party accessibility test pages (GDS, W3C BAD, W3C ACT Rules),
+# copied unmodified under their licenses (ADR 0024). They are inaccessible on purpose, never
+# ship, and are only served on 127.0.0.1 by the offline benchmark. We may not edit them, so they
+# are left out of analysis, as ESLint and Prettier already leave them out. Everything else,
+# including the code that serves and scores them, is analyzed.
+paths-ignore:
+  - fixtures/external

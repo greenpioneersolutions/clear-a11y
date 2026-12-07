@@ -25,12 +25,14 @@ import {
 } from '@clear-a11y/reporter';
 import {
   allRules,
+  auditScoreToMarkdown,
   benchmarkToMarkdown,
   engineKeys,
   parseReviewExport,
   parseRouteMap,
   reportRun,
   retest,
+  runAuditBenchmark,
   runFixtureBenchmark,
   scan,
   scanRepo,
@@ -166,6 +168,9 @@ export function createProgram(io: Io = processIo): Command {
     )
     .version(VERSION)
     .configureOutput({ writeOut: io.out, writeErr: io.err })
+    // Options belong to the command they follow, so `bench import-audit --out` is the
+    // subcommand's --out, not bench's. Global options (--version) go before the command.
+    .enablePositionalOptions()
     .exitOverride();
 
   program
@@ -753,31 +758,40 @@ export function createProgram(io: Io = processIo): Command {
       },
     );
 
-  program
+  const bench = program
     .command('bench')
+    // Options after `import-audit` belong to it, not to bench (both have --out and --engines).
+    .enablePositionalOptions()
     .description(
-      'Score Clear A11Y against a fixture site with expected findings (precision of violation, recall by WCAG SC and layer).',
+      'Score Clear A11Y against a fixture site with expected findings (precision of violation, recall by WCAG SC and layer). Requires --site and --expected. Subcommand: import-audit.',
     )
-    .requiredOption('--site <dir>', 'directory with the fixture pages')
-    .requiredOption('--expected <dir>', 'directory with expected-findings JSON files')
+    .option('--site <dir>', 'directory with the fixture pages (required)')
+    .option('--expected <dir>', 'directory with expected-findings JSON files (required)')
     .option('-o, --out <dir>', 'where to write latest.json and latest.md', 'bench-results')
     .option('--label <name>', 'also write <label>.json and <label>.md')
     .option('--filter <prefix>', 'only pages whose path starts with this prefix')
     .addOption(new Option('--engines <list>', 'only run these engines').argParser(wrap(parseList)))
     .action(
       async (flags: {
-        site: string;
-        expected: string;
+        site?: string;
+        expected?: string;
         out: string;
         label?: string;
         filter?: string;
         engines?: string[];
       }) => {
+        // Checked here, not with requiredOption: commander checks a parent's required options
+        // for its subcommands too, and `bench import-audit` doesn't take them.
+        for (const name of ['site', 'expected'] as const)
+          if (!flags[name])
+            bench.error(`error: required option '--${name} <dir>' not specified`, {
+              code: 'commander.missingMandatoryOptionValue',
+            });
         if (flags.label && !/^[a-z0-9][a-z0-9._-]*$/i.test(flags.label))
           throw new InvalidArgumentError('--label must be a simple name');
         const result = await runFixtureBenchmark({
-          siteDir: resolve(flags.site),
-          expectedDir: resolve(flags.expected),
+          siteDir: resolve(flags.site as string),
+          expectedDir: resolve(flags.expected as string),
           label: flags.label,
           filter: flags.filter,
           only: flags.engines,
@@ -792,6 +806,54 @@ export function createProgram(io: Io = processIo): Command {
           await writeFile(join(flags.out, `${flags.label}.md`), md);
         }
         io.out(md);
+      },
+    );
+
+  bench
+    .command('import-audit')
+    .description(
+      'Score Clear A11Y against your own sanitized human audit, privately: nothing leaves this machine. The audit is a .csv or .json file with page (URL or saved .html file), sc, description, and optional selector and severity. Issues with a selector are matched on page + criterion + selector; the rest are written to a mapping file for a person to confirm, then scored when you pass it back with --mapping. See docs/audit-import.md.',
+    )
+    .argument('<audit>', 'the audit file (.csv or .json)')
+    .option(
+      '-o, --out <dir>',
+      'where to write score.json, score.md and mapping.json',
+      'audit-results',
+    )
+    .option('--mapping <file>', 'a mapping file you confirmed: its decisions are used and kept')
+    .option(
+      '--report <file>',
+      'use the findings in an existing report.json of the audited pages instead of scanning them',
+    )
+    .addOption(new Option('--engines <list>', 'only run these engines').argParser(wrap(parseList)))
+    .action(
+      async (
+        auditPath: string,
+        flags: { out: string; mapping?: string; report?: string; engines?: string[] },
+      ) => {
+        const findings = flags.report
+          ? parseScanResult(await readFile(resolve(flags.report), 'utf-8')).findings
+          : undefined;
+        const result = await runAuditBenchmark({
+          auditFile: resolve(auditPath),
+          ...(flags.mapping ? { mappingFile: resolve(flags.mapping) } : {}),
+          ...(findings ? { findings } : {}),
+          only: flags.engines,
+          onPage: (page, n) => io.err(`  ${page}: ${n} finding(s)\n`),
+        });
+        await mkdir(flags.out, { recursive: true });
+        const mappingPath = join(flags.out, 'mapping.json');
+        await writeFile(
+          join(flags.out, 'score.json'),
+          JSON.stringify(result.score, null, 2) + '\n',
+        );
+        await writeFile(join(flags.out, 'score.md'), auditScoreToMarkdown(result.score));
+        await writeFile(mappingPath, JSON.stringify(result.mapping, null, 2) + '\n');
+        io.out(auditScoreToMarkdown(result.score));
+        if (result.score.pending)
+          io.out(
+            `\n${result.score.pending} issue(s) need a person to confirm the matching finding: edit ${mappingPath}, then run again with --mapping ${mappingPath}\n`,
+          );
       },
     );
 

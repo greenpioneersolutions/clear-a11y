@@ -3,8 +3,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import {
   benchmarkToMarkdown,
+  externalBenchmarkToMarkdown,
   pdfBenchmarkToMarkdown,
   repoBenchmarkToMarkdown,
+  runExternalBenchmark,
   runFixtureBenchmark,
   runPdfBenchmark,
   runRepoBenchmark,
@@ -12,18 +14,66 @@ import {
 import {
   findWorkspaceRoot,
   fixturesExpectedDir,
+  fixturesExternalDir,
+  fixturesExternalExpectedDir,
   fixturesPdfExpectedDir,
   fixturesPersonasFile,
   fixturesReposDir,
   fixturesSiteDir,
   recordingsDir,
 } from '@clear-a11y/test-utils';
-import { parseArgs } from './args.js';
+import { parseArgs, type BenchArgs } from './args.js';
+
+const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
+
+async function writeResults(dir: string, label: string | undefined, json: string, md: string) {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'latest.json'), json);
+  await writeFile(join(dir, 'latest.md'), md);
+  if (label) {
+    await writeFile(join(dir, `${label}.json`), json);
+    await writeFile(join(dir, `${label}.md`), md);
+  }
+}
+
+/** Test material we did not write: scored on its own, written to <out>/external/. */
+async function external(args: BenchArgs, outDir: string) {
+  const result = await runExternalBenchmark({
+    externalDir: fixturesExternalDir(),
+    expectedDir: fixturesExternalExpectedDir(),
+    sources: args.sources,
+    label: args.label,
+    filter: args.filter,
+    concurrency: args.concurrency,
+    only: args.engines,
+    onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
+  });
+  const dir = join(outDir, 'external');
+  await writeResults(
+    dir,
+    args.label,
+    JSON.stringify(result, null, 2) + '\n',
+    externalBenchmarkToMarkdown(result),
+  );
+  console.log('');
+  for (const s of [
+    ...result.sources.map((x) => ({ name: x.source.id, r: x.result })),
+    { name: 'all external', r: result.overall },
+  ]) {
+    console.log(
+      `${s.name}: recall ${pct(s.r.recall)} (${s.r.matchedIssues}/${s.r.expectedIssues}) · ` +
+        `violation precision ${pct(s.r.violation.precision)} (${s.r.violation.truePositive}/${s.r.violation.total}) · ` +
+        `noise on passing pages ${s.r.correctPatternPagesWithNoise ?? 0}/${s.r.correctPatternPages}`,
+    );
+  }
+  console.log(`Report: ${join(dir, 'latest.md')}`);
+}
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = findWorkspaceRoot();
   const outDir = isAbsolute(args.out) ? args.out : join(root, args.out);
+  if (args.suite === 'external') return external(args, outDir);
   // Persona tasks for the fixture pages (deterministic planner, no AI needed).
   const personasFile = fixturesPersonasFile();
   const personas = existsSync(personasFile)
@@ -78,13 +128,7 @@ async function main() {
     benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
     (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
     (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '');
-  await mkdir(outDir, { recursive: true });
-  await writeFile(join(outDir, 'latest.json'), json);
-  await writeFile(join(outDir, 'latest.md'), md);
-  if (args.label) {
-    await writeFile(join(outDir, `${args.label}.json`), json);
-    await writeFile(join(outDir, `${args.label}.md`), md);
-  }
+  await writeResults(outDir, args.label, json, md);
   const p = result.violation.precision;
   console.log(
     `\nRecall ${(result.recall * 100).toFixed(1)}% (${result.matchedIssues}/${result.expectedIssues}) · ` +

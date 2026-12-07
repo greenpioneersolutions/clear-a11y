@@ -40,10 +40,18 @@ export function scoreBenchmark(
   let vTotal = 0;
   let vTp = 0;
   let total = 0;
+  let outsideScope = 0;
+  const noisyPages = new Set<string>();
 
   for (const page of expected) {
-    const findings = findingsByPage.get(page.page) ?? [];
+    const all = findingsByPage.get(page.page) ?? [];
+    // A page with a `scope` (external sources) only makes claims about those criteria: findings
+    // on other criteria are counted apart, never as false positives or noise.
+    const scope = page.scope;
+    const findings = scope ? all.filter((f) => f.wcag.some((sc) => scope.includes(sc))) : all;
+    outsideScope += all.length - findings.length;
     total += findings.length;
+    if (page.correctPattern && findings.length) noisyPages.add(page.page);
 
     for (const f of findings) {
       byTier[f.tier]++;
@@ -121,5 +129,7 @@ export function scoreBenchmark(
     missed,
     falsePositives,
     correctPatternNoise: noise,
+    correctPatternPagesWithNoise: noisyPages.size,
+    ...(expected.some((p) => p.scope) ? { outsideScope } : {}),
   };
 }

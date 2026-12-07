@@ -10,7 +10,11 @@ repos/                         Sample repositories for repo scanning
 scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
+external/<source>/             Test pages written by others, vendored with their licenses (ADR 0024)
+expected/external/<source>.json  Expected findings built from each outside source's own issue list
 ```
+
+The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `expected/external/`) are scored separately and never mixed. See [external/README.md](external/README.md).
 
 ## Expected findings format
 
@@ -106,12 +110,17 @@ To add a story: add the entry to `index.json`, a renderer to the `STORIES` table
 
 `ok.html` and `reports.html` link the PDFs, the way a site does. Both pages are correct patterns for the site benchmark; the PDF issues are scored separately, from `expected-pdf/`, by PDF page (or `document`) and success criterion, and only where veraPDF is installed (see [docs/pdf.md](../docs/pdf.md)).
 
+## External suite (`external/`)
+
+Pages from the GDS accessibility tool audit, the W3C Before and After Demonstration and the W3C ACT Rules test cases, copied with their license files. `node fixtures/scripts/external-expected.mjs` builds `expected/external/<source>.json` from each source's published list (never from Clear A11Y output); the fixtures test rebuilds it and fails on drift. External expected pages may have a `scope` (the criteria the source evaluated there; findings on other criteria are counted apart) and `source` links to where each expectation came from. Don't edit vendored files or tune engines to these pages: record misses in [docs/benchmark-external.md](../docs/benchmark-external.md).
+
 ## Commands
 
 ```sh
 pnpm nx run fixtures:serve               # http://127.0.0.1:4173/
 pnpm nx test fixtures                    # validates every expected file against the schema
 node fixtures/scripts/build-pdfs.mjs     # rebuild the fixture PDFs after changing the script
+node fixtures/scripts/external-expected.mjs   # rebuild expected/external/ from the vendored source lists
 pnpm nx g @clear-a11y/workspace-plugin:fixture <area>/<page>   # add a page + expected file
 ```
 

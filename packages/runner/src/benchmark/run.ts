@@ -5,18 +5,24 @@ import type { BenchmarkResult } from './types.js';
 
 export type PageScanner = (url: string) => Promise<Finding[]>;
 
-export interface RunBenchmarkOptions {
+export interface CollectFindingsOptions {
   expected: readonly ExpectedPage[];
   /** Base URL where the fixture site is served, e.g. http://127.0.0.1:4173/ */
   baseUrl: string;
   scan: PageScanner;
-  label?: string;
   /** Pages scanned in parallel. */
   concurrency?: number;
   onPage?: (page: string, findings: readonly Finding[]) => void;
 }
 
-export async function runBenchmark(options: RunBenchmarkOptions): Promise<BenchmarkResult> {
+export interface RunBenchmarkOptions extends CollectFindingsOptions {
+  label?: string;
+}
+
+/** Scans every expected page and returns the findings keyed by page path (relative to `baseUrl`). */
+export async function collectFindings(
+  options: CollectFindingsOptions,
+): Promise<Map<string, Finding[]>> {
   const base = options.baseUrl.endsWith('/') ? options.baseUrl : `${options.baseUrl}/`;
   const byPage = new Map<string, Finding[]>();
   const queue = [...options.expected];
@@ -33,5 +39,10 @@ export async function runBenchmark(options: RunBenchmarkOptions): Promise<Benchm
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 2) }, worker));
+  return byPage;
+}
+
+export async function runBenchmark(options: RunBenchmarkOptions): Promise<BenchmarkResult> {
+  const byPage = await collectFindings(options);
   return scoreBenchmark(options.expected, byPage, { label: options.label });
 }

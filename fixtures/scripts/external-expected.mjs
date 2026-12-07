@@ -1,0 +1,424 @@
+// Builds fixtures/expected/external/<source>.json from each vendored source's OWN published issue
+// list (never from Clear A11Y output). Run: node fixtures/scripts/external-expected.mjs
+// The fixtures test rebuilds in memory and fails when the checked-in files drift.
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const EXTERNAL_DIR = join(FIXTURES, 'external');
+export const EXTERNAL_EXPECTED_DIR = join(FIXTURES, 'expected', 'external');
+
+/**
+ * The layer we expect to catch an issue, by its primary success criterion. Frozen table: the most
+ * common layer for that criterion in the seeded fixtures, except 1.1.1 (static, because the seeded
+ * pages over-represent AI alt-text quality cases). It labels issues for "recall by layer" only;
+ * which layer actually found an issue is reported separately ("found by").
+ */
+export const LAYER_BY_SC = {
+  '1.1.1': 'static',
+  '1.2.1': 'at',
+  '1.2.2': 'at',
+  '1.2.3': 'at',
+  '1.2.4': 'at',
+  '1.2.5': 'at',
+  '1.3.1': 'at',
+  '1.3.2': 'at',
+  '1.3.3': 'ai',
+  '1.3.4': 'visual',
+  '1.3.5': 'at',
+  '1.4.1': 'static',
+  '1.4.2': 'at',
+  '1.4.3': 'visual',
+  '1.4.4': 'visual',
+  '1.4.5': 'ai',
+  '1.4.10': 'visual',
+  '1.4.11': 'visual',
+  '1.4.12': 'visual',
+  '1.4.13': 'visual',
+  '2.1.1': 'keyboard',
+  '2.1.2': 'keyboard',
+  '2.1.4': 'at',
+  '2.2.1': 'static',
+  '2.2.2': 'visual',
+  '2.3.1': 'visual',
+  '2.4.1': 'keyboard',
+  '2.4.2': 'static',
+  '2.4.3': 'keyboard',
+  '2.4.4': 'ai',
+  '2.4.5': 'persona',
+  '2.4.6': 'ai',
+  '2.4.7': 'keyboard',
+  '2.4.11': 'keyboard',
+  '2.5.1': 'at',
+  '2.5.2': 'at',
+  '2.5.3': 'voice',
+  '2.5.4': 'at',
+  '2.5.7': 'at',
+  '2.5.8': 'visual',
+  '3.1.1': 'static',
+  '3.1.2': 'ai',
+  '3.2.1': 'keyboard',
+  '3.2.2': 'states',
+  '3.2.3': 'persona',
+  '3.2.4': 'persona',
+  '3.2.6': 'persona',
+  '3.3.1': 'states',
+  '3.3.2': 'at',
+  '3.3.3': 'ai',
+  '3.3.4': 'persona',
+  '3.3.7': 'persona',
+  '3.3.8': 'at',
+  '4.1.2': 'at',
+  '4.1.3': 'at',
+};
+
+/** WCAG 2.2 Level AAA criteria: outside Clear A11Y's A/AA scope. */
+export const AAA = new Set([
+  '1.2.6',
+  '1.2.7',
+  '1.2.8',
+  '1.2.9',
+  '1.3.6',
+  '1.4.6',
+  '1.4.7',
+  '1.4.8',
+  '1.4.9',
+  '2.1.3',
+  '2.2.3',
+  '2.2.4',
+  '2.2.5',
+  '2.2.6',
+  '2.3.2',
+  '2.3.3',
+  '2.4.8',
+  '2.4.9',
+  '2.4.10',
+  '2.4.12',
+  '2.4.13',
+  '2.5.5',
+  '2.5.6',
+  '3.1.3',
+  '3.1.4',
+  '3.1.5',
+  '3.1.6',
+  '3.2.5',
+  '3.3.5',
+  '3.3.6',
+  '3.3.9',
+]);
+/** Obsolete and removed in WCAG 2.2. */
+const OBSOLETE = new Set(['4.1.1']);
+
+const layerOf = (sc) => {
+  const layer = LAYER_BY_SC[sc];
+  if (!layer) throw new Error(`no expected layer for SC ${sc}: add it to LAYER_BY_SC`);
+  return layer;
+};
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf-8'));
+const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const decode = (s) =>
+  s
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&'); // last, so "&amp;lt;" stays "&lt;"
+const text = (html) =>
+  decode(html.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+const titleOf = (file) => {
+  const m = /<title>([\s\S]*?)<\/title>/i.exec(readFileSync(file, 'utf-8'));
+  return m && text(m[1]) ? text(m[1]) : '(no title)';
+};
+const slug = (s) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+// ---------------------------------------------------------------------------------------------
+// alphagov/accessibility-tool-audit: one barrier per test page; tests.json is the published list.
+// ---------------------------------------------------------------------------------------------
+export function buildAlphagov(dir = join(EXTERNAL_DIR, 'alphagov')) {
+  const site = join(dir, 'site');
+  const tests = readJson(join(dir, 'tests.json'));
+  const map = readJson(join(dir, 'wcag-map.json'));
+  const files = readdirSync(join(site, 'tests'));
+  const byNorm = new Map(files.map((f) => [norm(f.replace(/\.html$/, '')), f]));
+  const LIST = 'https://alphagov.github.io/accessibility-tool-audit/test-cases.html';
+  const pages = new Map();
+  const excluded = [];
+  for (const [category, items] of Object.entries(tests)) {
+    for (const name of Object.keys(items)) {
+      const entry = map[category]?.[name];
+      if (!entry) throw new Error(`alphagov: no wcag-map.json entry for "${category}" / "${name}"`);
+      const file = byNorm.get(norm(`${category} ${name}`));
+      if (!file) throw new Error(`alphagov: no test page for "${category}" / "${name}"`);
+      const anchor = file.replace(/\.html$/, '');
+      const source = `${LIST}#${anchor}`;
+      const item = `${category}: ${name}`;
+      if (entry.outOfScope) {
+        excluded.push({ item, reason: entry.outOfScope, source });
+        continue;
+      }
+      const wcag = entry.wcag;
+      for (const sc of wcag)
+        if (AAA.has(sc) || OBSOLETE.has(sc)) throw new Error(`alphagov: ${item} maps to ${sc}`);
+      const page = entry.page ?? `tests/${file}`;
+      if (!existsSync(join(site, page))) throw new Error(`alphagov: missing page ${page}`);
+      const p = pages.get(page) ?? {
+        page,
+        title: titleOf(join(site, page)),
+        correctPattern: false,
+        issues: [],
+        source,
+      };
+      p.issues.push({
+        id: `alphagov/${anchor}`,
+        wcag,
+        selector: '*',
+        layer: layerOf(wcag[0]),
+        description: `${item}${entry.note ? ` (${entry.note})` : ''}`,
+        source,
+      });
+      pages.set(page, p);
+    }
+  }
+  return {
+    source: {
+      id: 'alphagov',
+      name: 'GDS accessibility tool audit test pages',
+      url: 'https://github.com/alphagov/accessibility-tool-audit',
+      issueList: LIST,
+      license: 'MIT',
+      licenseFile: 'LICENSE',
+      version: 'e9e46115caf55f07a9302a5ee187687870510a09',
+      retrieved: '2026-12-05',
+      siteDir: 'site',
+      method:
+        'Each GDS test page holds one barrier. tests.json names it; we mapped each name to the WCAG 2.2 A/AA criteria an auditor would log (wcag-map.json) and list the rest as excluded with a reason. Every finding on a scored page counts.',
+    },
+    pages: [...pages.values()].sort((a, b) => a.page.localeCompare(b.page)),
+    excluded,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// W3C WAI Before and After Demonstration: the published WCAG 2.0 evaluation report of each page.
+// ---------------------------------------------------------------------------------------------
+export function parseBadReport(html) {
+  const rows = [
+    ...html.matchAll(/<tr class="(criterion|evaluation) (pass|fail)[^"]*">([\s\S]*?)<\/tr>/g),
+  ];
+  const out = [];
+  let current;
+  for (const [, kind, status, body] of rows) {
+    if (kind === 'criterion') {
+      const sc = /<td>(\d\.\d+\.\d+)<\/td>/.exec(body)?.[1];
+      if (!sc) continue;
+      current = {
+        sc,
+        level: /\(Level (A+)\)/.exec(body)?.[1] ?? '?',
+        name: text(/<th>([\s\S]*?)<\/th>/.exec(body)?.[1] ?? ''),
+        status,
+        failures: [],
+      };
+      out.push(current);
+    } else if (current && status === 'fail') {
+      for (const [, li] of body.matchAll(/<li>([\s\S]*?)<\/li>/g)) current.failures.push(text(li));
+    }
+  }
+  return out;
+}
+
+export function buildBad(dir = join(EXTERNAL_DIR, 'w3c-bad')) {
+  const site = join(dir, 'site');
+  const base = 'WAI/demos/bad';
+  const pages = [];
+  const excluded = [];
+  for (const version of ['before', 'after']) {
+    for (const name of ['home', 'news', 'tickets', 'survey']) {
+      const page = `${base}/${version}/${name}.html`;
+      const reportUrl = `https://www.w3.org/${base}/${version}/reports/${name}.html`;
+      const report = parseBadReport(
+        readFileSync(join(site, base, version, 'reports', `${name}.html`), 'utf-8'),
+      );
+      if (report.length < 60) throw new Error(`w3c-bad: ${page} report has ${report.length} rows`);
+      const scope = report.filter((r) => r.level !== 'AAA' && !OBSOLETE.has(r.sc)).map((r) => r.sc);
+      const issues = [];
+      for (const r of report.filter((x) => x.status === 'fail')) {
+        if (r.level === 'AAA' || OBSOLETE.has(r.sc)) {
+          excluded.push({
+            item: `${page}: ${r.sc} ${r.name}`,
+            reason: OBSOLETE.has(r.sc)
+              ? 'WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.'
+              : `Level AAA (${r.sc}); Clear A11Y targets A and AA.`,
+            source: reportUrl,
+          });
+          continue;
+        }
+        issues.push({
+          id: `w3c-bad/${version}-${name}/${r.sc}`,
+          wcag: [r.sc],
+          selector: '*',
+          layer: layerOf(r.sc),
+          description: `${r.sc} ${r.name}: ${r.failures.join('; ') || 'fail'}`,
+          source: reportUrl,
+        });
+      }
+      pages.push({
+        page,
+        title: titleOf(join(site, page)),
+        correctPattern: issues.length === 0,
+        issues,
+        scope,
+        source: reportUrl,
+      });
+    }
+  }
+  return {
+    source: {
+      id: 'w3c-bad',
+      name: 'W3C WAI Before and After Demonstration (BAD)',
+      url: 'https://www.w3.org/WAI/demos/bad/',
+      issueList: 'https://www.w3.org/WAI/demos/bad/before/reports/home.html',
+      license: 'W3C Document License and W3C Software License',
+      licenseFile: 'LICENSE.md',
+      version: 'Pages dated 2012 (retrieved from w3.org)',
+      retrieved: '2026-12-05',
+      siteDir: 'site',
+      method:
+        'W3C published a WCAG 2.0 evaluation report for each page. Every A/AA criterion it marks "Fail" is one expected issue on that page (the report names no elements, so any finding with that criterion matches). The "after" pages pass every criterion and measure noise. Findings on criteria the 2.0 report did not evaluate are counted separately.',
+    },
+    pages,
+    excluded,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// W3C ACT Rules: testcases.json lists every example with its expected outcome and requirements.
+// ---------------------------------------------------------------------------------------------
+export function actScope(testcase) {
+  const reqs = testcase.ruleAccessibilityRequirements ?? {};
+  return Object.entries(reqs)
+    .filter(([key, v]) => /^wcag2\d?:/.test(key) && v && v.forConformance)
+    .map(([key]) => key.split(':')[1])
+    .filter((sc) => !AAA.has(sc) && !OBSOLETE.has(sc));
+}
+
+export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
+  const site = join(dir, 'site');
+  const prefix = 'WAI/content-assets/wcag-act-rules/';
+  const { testcases } = readJson(join(dir, 'testcases.json'));
+  const pages = [];
+  const excludedRules = new Map();
+  let inapplicable = 0;
+  const inapplicableRules = new Set();
+  for (const t of testcases) {
+    const scope = actScope(t);
+    if (!scope.length) {
+      const reqs = Object.keys(t.ruleAccessibilityRequirements ?? {});
+      const aaaOnly = reqs.some((k) => /^wcag2\d?:/.test(k) && AAA.has(k.split(':')[1]));
+      const e = excludedRules.get(t.ruleId) ?? {
+        item: `ACT rule ${t.ruleId} "${t.ruleName}"`,
+        reason: aaaOnly
+          ? 'Maps only to Level AAA criteria for conformance; Clear A11Y targets A and AA.'
+          : 'Maps to no WCAG A/AA criterion for conformance (an atomic part of a composite rule, an ARIA or technique requirement); a failed example does not by itself fail WCAG.',
+        source: t.rulePage,
+        n: 0,
+      };
+      e.n++;
+      excludedRules.set(t.ruleId, e);
+      continue;
+    }
+    if (t.expected === 'inapplicable') {
+      inapplicable++;
+      inapplicableRules.add(t.ruleId);
+      continue;
+    }
+    const page = prefix + t.relativePath;
+    if (!existsSync(join(site, page))) throw new Error(`act-rules: missing ${page}`);
+    const source = `${t.rulePage}#${slug(t.testcaseTitle)}`;
+    const ruleName = `${t.ruleName}${t.approved === false ? ' (proposed rule)' : ''}`;
+    pages.push({
+      page,
+      title: `${t.ruleName}: ${t.testcaseTitle}`,
+      correctPattern: t.expected === 'passed',
+      issues:
+        t.expected === 'failed'
+          ? [
+              {
+                id: `act-rules/${t.ruleId}/${slug(t.testcaseTitle)}`,
+                wcag: scope,
+                selector: '*',
+                layer: layerOf(scope[0]),
+                description: `${ruleName}: ${t.testcaseTitle}`,
+                source,
+              },
+            ]
+          : [],
+      scope,
+      source,
+    });
+  }
+  const excluded = [...excludedRules.values()].map(({ n, ...e }) => ({
+    ...e,
+    item: `${e.item} (${n} examples)`,
+  }));
+  excluded.push({
+    item: `Inapplicable examples of the scored rules (${inapplicable} examples across ${inapplicableRules.size} rules)`,
+    reason:
+      'An inapplicable example only says the rule does not apply; it makes no pass or fail claim to score against.',
+    source: 'https://www.w3.org/WAI/standards-guidelines/act/rules/',
+  });
+  return {
+    source: {
+      id: 'act-rules',
+      name: 'W3C ACT Rules test cases',
+      url: 'https://www.w3.org/WAI/standards-guidelines/act/rules/',
+      issueList: 'https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json',
+      license: 'W3C Software and Document License',
+      licenseFile: 'LICENSE.md',
+      version: 'w3c/wcag-act-rules@1255390731136befaf5935642af5e53d778739df',
+      retrieved: '2026-12-05',
+      siteDir: 'site',
+      method:
+        "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else.",
+    },
+    pages: pages.sort((a, b) => a.page.localeCompare(b.page)),
+    excluded,
+  };
+}
+
+export const EXTERNAL_BUILDERS = {
+  alphagov: buildAlphagov,
+  'w3c-bad': buildBad,
+  'act-rules': buildAct,
+};
+
+/** Every external suite, keyed by source id, as the JSON text it should have on disk. */
+export function buildExternalExpected() {
+  return Object.fromEntries(
+    Object.entries(EXTERNAL_BUILDERS).map(([id, build]) => [
+      id,
+      JSON.stringify(build(), null, 2) + '\n',
+    ]),
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  mkdirSync(EXTERNAL_EXPECTED_DIR, { recursive: true });
+  for (const [id, json] of Object.entries(buildExternalExpected())) {
+    const file = join(EXTERNAL_EXPECTED_DIR, `${id}.json`);
+    writeFileSync(file, json);
+    const suite = JSON.parse(json);
+    const issues = suite.pages.reduce((n, p) => n + p.issues.length, 0);
+    const ok = suite.pages.filter((p) => p.correctPattern).length;
+    console.log(
+      `${relative(FIXTURES, file)}: ${suite.pages.length} pages (${ok} passing), ${issues} issues, ${suite.excluded.length} excluded items`,
+    );
+  }
+}

@@ -1,0 +1,1796 @@
+{
+  "source": {
+    "id": "alphagov",
+    "name": "GDS accessibility tool audit test pages",
+    "url": "https://github.com/alphagov/accessibility-tool-audit",
+    "issueList": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html",
+    "license": "MIT",
+    "licenseFile": "LICENSE",
+    "version": "e9e46115caf55f07a9302a5ee187687870510a09",
+    "retrieved": "2026-12-05",
+    "siteDir": "site",
+    "method": "Each GDS test page holds one barrier. tests.json names it; we mapped each name to the WCAG 2.2 A/AA criteria an auditor would log (wcag-map.json) and list the rest as excluded with a reason. Every finding on a scored page counts."
+  },
+  "pages": [
+    {
+      "page": "example-pages/empty.html",
+      "title": "(no title)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-html-element-has-an-empty-lang-attribute",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Language of content: html element has an empty lang attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-has-an-empty-lang-attribute"
+        },
+        {
+          "id": "alphagov/page-title-empty-page-title",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Page Title: Empty page title",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#page-title-empty-page-title"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-has-an-empty-lang-attribute"
+    },
+    {
+      "page": "example-pages/inappropriate.html",
+      "title": "Insert title here",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-html-element-has-lang-attribute-set-to-wrong-language",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Language of content: html element has lang attribute set to wrong language",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-has-lang-attribute-set-to-wrong-language"
+        },
+        {
+          "id": "alphagov/page-title-inappropriate-page-title",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Page Title: Inappropriate page title",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#page-title-inappropriate-page-title"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-has-lang-attribute-set-to-wrong-language"
+    },
+    {
+      "page": "example-pages/invalid.html",
+      "title": "Accessibility tools audit results - Invalid values and code - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-html-element-has-an-invalid-value-in-the-lang-attribute",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Language of content: html element has an invalid value in the lang attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-has-an-invalid-value-in-the-lang-attribute"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-has-an-invalid-value-in-the-lang-attribute"
+    },
+    {
+      "page": "example-pages/keyboardtrap.html",
+      "title": "Accessibility tools audit results - Example keyboard trap - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-keyboard-trap",
+          "wcag": [
+            "2.1.2"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Keyboard trap",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-keyboard-trap"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-keyboard-trap"
+    },
+    {
+      "page": "example-pages/missing.html",
+      "title": "(no title)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-html-element-is-missing-a-lang-attribute",
+          "wcag": [
+            "3.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Language of content: html element is missing a lang attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-is-missing-a-lang-attribute"
+        },
+        {
+          "id": "alphagov/page-title-missing-page-title",
+          "wcag": [
+            "2.4.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Page Title: Missing page title",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#page-title-missing-page-title"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-html-element-is-missing-a-lang-attribute"
+    },
+    {
+      "page": "tests/buttons-empty-alt-attribute-on-image-button.html",
+      "title": "Accessibility tools audit test - Empty alt attribute on image button - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/buttons-empty-alt-attribute-on-image-button",
+          "wcag": [
+            "1.1.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Buttons: Empty alt attribute on image button",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-alt-attribute-on-image-button"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-alt-attribute-on-image-button"
+    },
+    {
+      "page": "tests/buttons-empty-button.html",
+      "title": "Accessibility tools audit test - Empty button - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/buttons-empty-button",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Buttons: Empty button",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-button"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-button"
+    },
+    {
+      "page": "tests/buttons-image-button-has-no-alt-attribute.html",
+      "title": "Accessibility tools audit test - Image button has no alt attribute - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/buttons-image-button-has-no-alt-attribute",
+          "wcag": [
+            "1.1.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Buttons: Image button has no alt attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-image-button-has-no-alt-attribute"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-image-button-has-no-alt-attribute"
+    },
+    {
+      "page": "tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+      "title": "Accessibility tools audit test - Uninformative alt attribute value on image button - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/buttons-uninformative-alt-attribute-value-on-image-button",
+          "wcag": [
+            "1.1.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Buttons: Uninformative alt attribute value on image button",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-uninformative-alt-attribute-value-on-image-button"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-uninformative-alt-attribute-value-on-image-button"
+    },
+    {
+      "page": "tests/colour-and-contrast-colour-alone-is-used-to-convey-content.html",
+      "title": "Accessibility tools audit test - Colour alone is used to convey content - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/colour-and-contrast-colour-alone-is-used-to-convey-content",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Colour and Contrast: Colour alone is used to convey content",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-colour-alone-is-used-to-convey-content"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-colour-alone-is-used-to-convey-content"
+    },
+    {
+      "page": "tests/colour-and-contrast-focus-not-visible.html",
+      "title": "Accessibility tools audit test - Focus not visible - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/colour-and-contrast-focus-not-visible",
+          "wcag": [
+            "2.4.7"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Colour and Contrast: Focus not visible",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-focus-not-visible"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-focus-not-visible"
+    },
+    {
+      "page": "tests/colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-31-so-does-not-meet-aa.html",
+      "title": "Accessibility tools audit test - Large text does not have a contrast ratio of at least 3:1 so does not meet AA - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-31-so-does-not-meet-aa",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Colour and Contrast: Large text does not have a contrast ratio of at least 3:1 so does not meet AA",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-31-so-does-not-meet-aa"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-31-so-does-not-meet-aa"
+    },
+    {
+      "page": "tests/colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aa.html",
+      "title": "Accessibility tools audit test - Small text does not have a contrast ratio of at least 4.5:1 so does not meet AA - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aa",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Colour and Contrast: Small text does not have a contrast ratio of at least 4.5:1 so does not meet AA",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aa"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aa"
+    },
+    {
+      "page": "tests/content-content-identified-by-location.html",
+      "title": "Accessibility tools audit test - Content identified by location - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/content-content-identified-by-location",
+          "wcag": [
+            "1.3.3"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Content: Content identified by location",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-content-identified-by-location"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-content-identified-by-location"
+    },
+    {
+      "page": "tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
+      "title": "Accessibility tools audit test - Content is not in correct reading order in source code - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/content-content-is-not-in-correct-reading-order-in-source-code",
+          "wcag": [
+            "1.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Content: Content is not in correct reading order in source code",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-content-is-not-in-correct-reading-order-in-source-code"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-content-is-not-in-correct-reading-order-in-source-code"
+    },
+    {
+      "page": "tests/css-content-is-not-readable-and-functional-when-text-is-increased.html",
+      "title": "Accessibility tools audit test - Content is not readable and functional when text is increased - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/css-content-is-not-readable-and-functional-when-text-is-increased",
+          "wcag": [
+            "1.4.4"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "CSS: Content is not readable and functional when text is increased",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-content-is-not-readable-and-functional-when-text-is-increased"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-content-is-not-readable-and-functional-when-text-is-increased"
+    },
+    {
+      "page": "tests/css-displaynone-used-to-visually-hide-content-when-it-should-be-available-to-screenreader.html",
+      "title": "Accessibility tools audit test - display:none used to visually hide content when it should be available to screenreader - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/css-displaynone-used-to-visually-hide-content-when-it-should-be-available-to-screenreader",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "CSS: display:none used to visually hide content when it should be available to screenreader",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-displaynone-used-to-visually-hide-content-when-it-should-be-available-to-screenreader"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-displaynone-used-to-visually-hide-content-when-it-should-be-available-to-screenreader"
+    },
+    {
+      "page": "tests/css-non-decorative-content-inserted-using-css.html",
+      "title": "Accessibility tools audit test - Non-decorative content inserted using CSS - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/css-non-decorative-content-inserted-using-css",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "CSS: Non-decorative content inserted using CSS",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-non-decorative-content-inserted-using-css"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-non-decorative-content-inserted-using-css"
+    },
+    {
+      "page": "tests/css-page-zoom-boxes-that-dont-expand-with-the-text.html",
+      "title": "Accessibility tools audit test - Page zoom - boxes that don't expand with the text - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/css-page-zoom-boxes-that-dont-expand-with-the-text",
+          "wcag": [
+            "1.4.4"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "CSS: Page zoom - boxes that don't expand with the text",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-page-zoom-boxes-that-dont-expand-with-the-text"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-page-zoom-boxes-that-dont-expand-with-the-text"
+    },
+    {
+      "page": "tests/css-visibilityhidden-used-to-visually-hide-content-when-it-should-be-available-to-screenreader.html",
+      "title": "Accessibility tools audit test - visibility:hidden used to visually hide content when it should be available to screenreader - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/css-visibilityhidden-used-to-visually-hide-content-when-it-should-be-available-to-screenreader",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "CSS: visibility:hidden used to visually hide content when it should be available to screenreader",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-visibilityhidden-used-to-visually-hide-content-when-it-should-be-available-to-screenreader"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#css-visibilityhidden-used-to-visually-hide-content-when-it-should-be-available-to-screenreader"
+    },
+    {
+      "page": "tests/forms-empty-label-found.html",
+      "title": "Accessibility tools audit test - Empty label found - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-empty-label-found",
+          "wcag": [
+            "4.1.2",
+            "1.3.1",
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Empty label found",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-empty-label-found"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-empty-label-found"
+    },
+    {
+      "page": "tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
+      "title": "Accessibility tools audit test - Error messages - no suggestion for corrections given, e.g. required format - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format",
+          "wcag": [
+            "3.3.3"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format"
+    },
+    {
+      "page": "tests/forms-errors-are-not-identified.html",
+      "title": "Accessibility tools audit test - Errors are not identified - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-errors-are-not-identified",
+          "wcag": [
+            "3.3.1"
+          ],
+          "selector": "*",
+          "layer": "states",
+          "description": "Forms: Errors are not identified",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-errors-are-not-identified"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-errors-are-not-identified"
+    },
+    {
+      "page": "tests/forms-errors-identified-by-colour-only.html",
+      "title": "Accessibility tools audit test - Errors identified by colour only - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-errors-identified-by-colour-only",
+          "wcag": [
+            "1.4.1",
+            "3.3.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Forms: Errors identified by colour only",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-errors-identified-by-colour-only"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-errors-identified-by-colour-only"
+    },
+    {
+      "page": "tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+      "title": "Accessibility tools audit test - Errors identified with a poor colour contrast - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-errors-identified-with-a-poor-colour-contrast",
+          "wcag": [
+            "1.4.3"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Forms: Errors identified with a poor colour contrast",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-errors-identified-with-a-poor-colour-contrast"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-errors-identified-with-a-poor-colour-contrast"
+    },
+    {
+      "page": "tests/forms-field-hint-not-associated-with-input.html",
+      "title": "Accessibility tools audit test - Field hint not associated with input - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-field-hint-not-associated-with-input",
+          "wcag": [
+            "1.3.1",
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Field hint not associated with input",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-field-hint-not-associated-with-input"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-field-hint-not-associated-with-input"
+    },
+    {
+      "page": "tests/forms-form-control-that-changes-context-without-warning.html",
+      "title": "Accessibility tools audit test - Form control that changes context without warning - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-form-control-that-changes-context-without-warning",
+          "wcag": [
+            "3.2.2"
+          ],
+          "selector": "*",
+          "layer": "states",
+          "description": "Forms: Form control that changes context without warning",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-control-that-changes-context-without-warning"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-control-that-changes-context-without-warning"
+    },
+    {
+      "page": "tests/forms-form-element-has-no-label.html",
+      "title": "Accessibility tools audit test - Form element has no label - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-form-element-has-no-label",
+          "wcag": [
+            "4.1.2",
+            "1.3.1",
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Form element has no label",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-element-has-no-label"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-element-has-no-label"
+    },
+    {
+      "page": "tests/forms-group-of-check-boxes-not-enclosed-in-a-fieldset.html",
+      "title": "Accessibility tools audit test - Group of check boxes not enclosed in a fieldset - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-group-of-check-boxes-not-enclosed-in-a-fieldset",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Group of check boxes not enclosed in a fieldset",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-group-of-check-boxes-not-enclosed-in-a-fieldset"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-group-of-check-boxes-not-enclosed-in-a-fieldset"
+    },
+    {
+      "page": "tests/forms-group-of-radio-buttons-not-enclosed-in-a-fieldset.html",
+      "title": "Accessibility tools audit test - Group of radio buttons not enclosed in a fieldset - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-group-of-radio-buttons-not-enclosed-in-a-fieldset",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Group of radio buttons not enclosed in a fieldset",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-group-of-radio-buttons-not-enclosed-in-a-fieldset"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-group-of-radio-buttons-not-enclosed-in-a-fieldset"
+    },
+    {
+      "page": "tests/forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control.html",
+      "title": "Accessibility tools audit test - Label element with for= attribute but not matching id= attribute of form control - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control",
+          "wcag": [
+            "4.1.2",
+            "1.3.1",
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Label element with for= attribute but not matching id= attribute of form control",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control"
+    },
+    {
+      "page": "tests/forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls.html",
+      "title": "Accessibility tools audit test - Labels missing when they would look clumsy for some form controls - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls",
+          "wcag": [
+            "4.1.2",
+            "1.3.1",
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Labels missing when they would look clumsy for some form controls",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls"
+    },
+    {
+      "page": "tests/forms-missing-labels-in-checkboxes.html",
+      "title": "Accessibility tools audit test - Missing labels in checkboxes - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-missing-labels-in-checkboxes",
+          "wcag": [
+            "4.1.2",
+            "1.3.1",
+            "3.3.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Missing labels in checkboxes",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-missing-labels-in-checkboxes"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-missing-labels-in-checkboxes"
+    },
+    {
+      "page": "tests/forms-non-unique-field-label-found.html",
+      "title": "Accessibility tools audit test - Non-unique field label found - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-non-unique-field-label-found",
+          "wcag": [
+            "2.4.6"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Forms: Non-unique field label found",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-non-unique-field-label-found"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-non-unique-field-label-found"
+    },
+    {
+      "page": "tests/forms-placeholder-no-label.html",
+      "title": "Accessibility tools audit test - Placeholder no label - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/forms-placeholder-no-label",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Forms: Placeholder no label",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-placeholder-no-label"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-placeholder-no-label"
+    },
+    {
+      "page": "tests/frames-iframe-is-missing-a-title-attribute.html",
+      "title": "Accessibility tools audit test - iframe is missing a title attribute - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/frames-iframe-is-missing-a-title-attribute",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Frames: iframe is missing a title attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-is-missing-a-title-attribute"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-is-missing-a-title-attribute"
+    },
+    {
+      "page": "tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+      "title": "Accessibility tools audit test - iframe title attribute does not describe the content or purpose of the iframe - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe"
+    },
+    {
+      "page": "tests/headings-empty-heading.html",
+      "title": "Accessibility tools audit test - Empty heading - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/headings-empty-heading",
+          "wcag": [
+            "1.3.1",
+            "2.4.6"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Headings: Empty heading",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#headings-empty-heading"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#headings-empty-heading"
+    },
+    {
+      "page": "tests/headings-text-formatting-used-instead-of-an-actual-heading.html",
+      "title": "Accessibility tools audit test - Text formatting used instead of an actual heading - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/headings-text-formatting-used-instead-of-an-actual-heading",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Headings: Text formatting used instead of an actual heading",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#headings-text-formatting-used-instead-of-an-actual-heading"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#headings-text-formatting-used-instead-of-an-actual-heading"
+    },
+    {
+      "page": "tests/images-a-distraction-is-present-an-animated-gif.html",
+      "title": "Accessibility tools audit test - A distraction is present, an animated gif - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-a-distraction-is-present-an-animated-gif",
+          "wcag": [
+            "2.2.2"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Images: A distraction is present, an animated gif",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-a-distraction-is-present-an-animated-gif"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-a-distraction-is-present-an-animated-gif"
+    },
+    {
+      "page": "tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
+      "title": "Accessibility tools audit test - Background image that conveys information does not have a text alternative - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-background-image-that-conveys-information-does-not-have-a-text-alternative",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Background image that conveys information does not have a text alternative",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-background-image-that-conveys-information-does-not-have-a-text-alternative"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-background-image-that-conveys-information-does-not-have-a-text-alternative"
+    },
+    {
+      "page": "tests/images-image-alt-attribute-contains-image-file-name.html",
+      "title": "Accessibility tools audit test - Image alt attribute contains image file name - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-image-alt-attribute-contains-image-file-name",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Image alt attribute contains image file name",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-alt-attribute-contains-image-file-name"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-alt-attribute-contains-image-file-name"
+    },
+    {
+      "page": "tests/images-image-has-empty-alt-and-non-empty-title.html",
+      "title": "Accessibility tools audit test - Image has empty alt and non-empty title - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-image-has-empty-alt-and-non-empty-title",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Image has empty alt and non-empty title",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-has-empty-alt-and-non-empty-title"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-has-empty-alt-and-non-empty-title"
+    },
+    {
+      "page": "tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
+      "title": "Accessibility tools audit test - Image that conveys information has an empty alt attribute - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Image that conveys information has an empty alt attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-that-conveys-information-has-an-empty-alt-attribute"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-that-conveys-information-has-an-empty-alt-attribute"
+    },
+    {
+      "page": "tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
+      "title": "Accessibility tools audit test - Image that conveys information has inappropriate alt text - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-image-that-conveys-information-has-inappropriate-alt-text",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Image that conveys information has inappropriate alt text",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-that-conveys-information-has-inappropriate-alt-text"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-that-conveys-information-has-inappropriate-alt-text"
+    },
+    {
+      "page": "tests/images-image-with-no-alt-attribute.html",
+      "title": "Accessibility tools audit test - Image with no alt attribute - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-image-with-no-alt-attribute",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Image with no alt attribute",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-with-no-alt-attribute"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-with-no-alt-attribute"
+    },
+    {
+      "page": "tests/images-image-with-partial-text-alternative.html",
+      "title": "Accessibility tools audit test - Image with partial text alternative - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/images-image-with-partial-text-alternative",
+          "wcag": [
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Images: Image with partial text alternative",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-with-partial-text-alternative"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-with-partial-text-alternative"
+    },
+    {
+      "page": "tests/keyboard-access-alert-shows-for-a-short-time.html",
+      "title": "Accessibility tools audit test - Alert shows for a short time - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-alert-shows-for-a-short-time",
+          "wcag": [
+            "2.2.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Keyboard Access: Alert shows for a short time",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-alert-shows-for-a-short-time"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-alert-shows-for-a-short-time"
+    },
+    {
+      "page": "tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
+      "title": "Accessibility tools audit test - Concertina items don't get keyboard focus - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-concertina-items-dont-get-keyboard-focus",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Concertina items don't get keyboard focus",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-concertina-items-dont-get-keyboard-focus"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-concertina-items-dont-get-keyboard-focus"
+    },
+    {
+      "page": "tests/keyboard-access-dropdown-navigation-only-the-top-level-items-receive-focus.html",
+      "title": "Accessibility tools audit test - Dropdown navigation - only the top level items receive focus - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-dropdown-navigation-only-the-top-level-items-receive-focus",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Dropdown navigation - only the top level items receive focus",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-dropdown-navigation-only-the-top-level-items-receive-focus"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-dropdown-navigation-only-the-top-level-items-receive-focus"
+    },
+    {
+      "page": "tests/keyboard-access-fake-button-is-not-keyboard-accessible.html",
+      "title": "Accessibility tools audit test - Fake button is not keyboard accessible - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-fake-button-is-not-keyboard-accessible",
+          "wcag": [
+            "2.1.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Fake button is not keyboard accessible",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-fake-button-is-not-keyboard-accessible"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-fake-button-is-not-keyboard-accessible"
+    },
+    {
+      "page": "tests/keyboard-access-focus-order-in-wrong-order.html",
+      "title": "Accessibility tools audit test - Focus order in wrong order - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-focus-order-in-wrong-order",
+          "wcag": [
+            "2.4.3"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Focus order in wrong order",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-focus-order-in-wrong-order"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-focus-order-in-wrong-order"
+    },
+    {
+      "page": "tests/keyboard-access-keyboard-focus-is-not-indicated-visually.html",
+      "title": "Accessibility tools audit test - Keyboard focus is not indicated visually - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-keyboard-focus-is-not-indicated-visually",
+          "wcag": [
+            "2.4.7"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Keyboard focus is not indicated visually",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-keyboard-focus-is-not-indicated-visually"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-keyboard-focus-is-not-indicated-visually"
+    },
+    {
+      "page": "tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+      "title": "Accessibility tools audit test - Lightbox - close button doesn't receive focus - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-lightbox-close-button-doesnt-receive-focus",
+          "wcag": [
+            "2.1.1"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Lightbox - close button doesn't receive focus",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-close-button-doesnt-receive-focus"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-close-button-doesnt-receive-focus"
+    },
+    {
+      "page": "tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
+      "title": "Accessibility tools audit test - Lightbox - focus is not moved immediately to lightbox - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox",
+          "wcag": [
+            "2.4.3"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Lightbox - focus is not moved immediately to lightbox",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox"
+    },
+    {
+      "page": "tests/keyboard-access-lightbox-focus-is-not-retained-within-the-lightbox.html",
+      "title": "Accessibility tools audit test - Lightbox - focus is not retained within the lightbox - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-lightbox-focus-is-not-retained-within-the-lightbox",
+          "wcag": [
+            "2.4.3"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Lightbox - focus is not retained within the lightbox",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-focus-is-not-retained-within-the-lightbox"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-focus-is-not-retained-within-the-lightbox"
+    },
+    {
+      "page": "tests/keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar.html",
+      "title": "Accessibility tools audit test - Link with a role=button does not work with space bar - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar",
+          "wcag": [
+            "2.1.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Link with a role=button does not work with space bar",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar"
+    },
+    {
+      "page": "tests/keyboard-access-tooltips-dont-receive-keyboard-focus.html",
+      "title": "Accessibility tools audit test - Tooltips don't receive keyboard focus - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/keyboard-access-tooltips-dont-receive-keyboard-focus",
+          "wcag": [
+            "2.1.1",
+            "1.4.13"
+          ],
+          "selector": "*",
+          "layer": "keyboard",
+          "description": "Keyboard Access: Tooltips don't receive keyboard focus",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-tooltips-dont-receive-keyboard-focus"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-tooltips-dont-receive-keyboard-focus"
+    },
+    {
+      "page": "tests/language-of-content-lang-attribute-not-used-to-identify-change-of-language.html",
+      "title": "Accessibility tools audit test - lang attribute not used to identify change of language - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-lang-attribute-not-used-to-identify-change-of-language",
+          "wcag": [
+            "3.1.2"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Language of content: lang attribute not used to identify change of language",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-lang-attribute-not-used-to-identify-change-of-language"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-lang-attribute-not-used-to-identify-change-of-language"
+    },
+    {
+      "page": "tests/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-invalid-value.html",
+      "title": "Accessibility tools audit test - lang attribute used to identify change of language, but with invalid value - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-invalid-value",
+          "wcag": [
+            "3.1.2"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Language of content: lang attribute used to identify change of language, but with invalid value",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-invalid-value"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-invalid-value"
+    },
+    {
+      "page": "tests/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-wrong-language.html",
+      "title": "Accessibility tools audit test - lang attribute used to identify change of language, but with wrong language - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-wrong-language",
+          "wcag": [
+            "3.1.2"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Language of content: lang attribute used to identify change of language, but with wrong language",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-wrong-language"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-wrong-language"
+    },
+    {
+      "page": "tests/links-blank-link-text.html",
+      "title": "Accessibility tools audit test - Blank link text - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/links-blank-link-text",
+          "wcag": [
+            "2.4.4",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Links: Blank link text",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-blank-link-text"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-blank-link-text"
+    },
+    {
+      "page": "tests/links-identifying-links-by-colour-alone.html",
+      "title": "Accessibility tools audit test - Identifying links by colour alone - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/links-identifying-links-by-colour-alone",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Links: Identifying links by colour alone",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-identifying-links-by-colour-alone"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-identifying-links-by-colour-alone"
+    },
+    {
+      "page": "tests/links-image-link-with-no-alternative-text.html",
+      "title": "Accessibility tools audit test - Image link with no alternative text - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/links-image-link-with-no-alternative-text",
+          "wcag": [
+            "2.4.4",
+            "4.1.2",
+            "1.1.1"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Links: Image link with no alternative text",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-image-link-with-no-alternative-text"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-image-link-with-no-alternative-text"
+    },
+    {
+      "page": "tests/links-link-contains-only-a-full-stop.html",
+      "title": "Accessibility tools audit test - Link contains only a full stop - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/links-link-contains-only-a-full-stop",
+          "wcag": [
+            "2.4.4"
+          ],
+          "selector": "*",
+          "layer": "ai",
+          "description": "Links: Link contains only a full stop",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-contains-only-a-full-stop"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-contains-only-a-full-stop"
+    },
+    {
+      "page": "tests/links-link-not-clearly-identifiable-and-distinguishable-from-surrounding-text.html",
+      "title": "Accessibility tools audit test - Link not clearly identifiable and distinguishable from surrounding text - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/links-link-not-clearly-identifiable-and-distinguishable-from-surrounding-text",
+          "wcag": [
+            "1.4.1"
+          ],
+          "selector": "*",
+          "layer": "static",
+          "description": "Links: Link not clearly identifiable and distinguishable from surrounding text",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-not-clearly-identifiable-and-distinguishable-from-surrounding-text"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-not-clearly-identifiable-and-distinguishable-from-surrounding-text"
+    },
+    {
+      "page": "tests/lists-dt-or-dd-elements-that-are-not-contained-within-a-dl-element.html",
+      "title": "Accessibility tools audit test - DT or DD elements that are not contained within a DL element - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/lists-dt-or-dd-elements-that-are-not-contained-within-a-dl-element",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Lists: DT or DD elements that are not contained within a DL element",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-dt-or-dd-elements-that-are-not-contained-within-a-dl-element"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-dt-or-dd-elements-that-are-not-contained-within-a-dl-element"
+    },
+    {
+      "page": "tests/lists-improperly-nested-lists.html",
+      "title": "Accessibility tools audit test - Improperly nested lists - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/lists-improperly-nested-lists",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Lists: Improperly nested lists",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-improperly-nested-lists"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-improperly-nested-lists"
+    },
+    {
+      "page": "tests/lists-li-element-with-no-parent.html",
+      "title": "Accessibility tools audit test - LI element with no parent - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/lists-li-element-with-no-parent",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Lists: LI element with no parent",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-li-element-with-no-parent"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-li-element-with-no-parent"
+    },
+    {
+      "page": "tests/lists-list-not-marked-up-as-a-list.html",
+      "title": "Accessibility tools audit test - List not marked up as a list - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/lists-list-not-marked-up-as-a-list",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Lists: List not marked up as a list",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-list-not-marked-up-as-a-list"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#lists-list-not-marked-up-as-a-list"
+    },
+    {
+      "page": "tests/multimedia-embedded-audio-file-is-missing-text-alternative.html",
+      "title": "Accessibility tools audit test - Embedded audio file is missing text alternative - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/multimedia-embedded-audio-file-is-missing-text-alternative",
+          "wcag": [
+            "1.2.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Multimedia: Embedded audio file is missing text alternative (The audio is hosted on a third-party site; offline only the markup is available.)",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#multimedia-embedded-audio-file-is-missing-text-alternative"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#multimedia-embedded-audio-file-is-missing-text-alternative"
+    },
+    {
+      "page": "tests/multimedia-embedded-video-file-is-missing-text-alternative.html",
+      "title": "Accessibility tools audit test - Embedded video file is missing text alternative - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/multimedia-embedded-video-file-is-missing-text-alternative",
+          "wcag": [
+            "1.2.3",
+            "1.2.2",
+            "1.2.5",
+            "1.2.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Multimedia: Embedded video file is missing text alternative (The video is hosted on a third-party site; offline only the markup is available.)",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#multimedia-embedded-video-file-is-missing-text-alternative"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#multimedia-embedded-video-file-is-missing-text-alternative"
+    },
+    {
+      "page": "tests/navigation-inadequately-sized-clickable-targets-found.html",
+      "title": "Accessibility tools audit test - Inadequately-sized clickable targets found - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/navigation-inadequately-sized-clickable-targets-found",
+          "wcag": [
+            "2.5.8"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Navigation: Inadequately-sized clickable targets found",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#navigation-inadequately-sized-clickable-targets-found"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#navigation-inadequately-sized-clickable-targets-found"
+    },
+    {
+      "page": "tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
+      "title": "Accessibility tools audit test - Wide page forces users to scroll horizontally - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/page-layout-wide-page-forces-users-to-scroll-horizontally",
+          "wcag": [
+            "1.4.10"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Page Layout: Wide page forces users to scroll horizontally",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#page-layout-wide-page-forces-users-to-scroll-horizontally"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#page-layout-wide-page-forces-users-to-scroll-horizontally"
+    },
+    {
+      "page": "tests/tables-table-has-an-empty-table-header.html",
+      "title": "Accessibility tools audit test - Table has an empty table header - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/tables-table-has-an-empty-table-header",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Tables: Table has an empty table header",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-an-empty-table-header"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-an-empty-table-header"
+    },
+    {
+      "page": "tests/tables-table-has-no-table-headings.html",
+      "title": "Accessibility tools audit test - Table has no table headings - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/tables-table-has-no-table-headings",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Tables: Table has no table headings",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-no-table-headings"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-no-table-headings"
+    },
+    {
+      "page": "tests/tables-table-nested-within-table-header.html",
+      "title": "Accessibility tools audit test - Table nested within table header - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/tables-table-nested-within-table-header",
+          "wcag": [
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Tables: Table nested within table header",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-nested-within-table-header"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-nested-within-table-header"
+    },
+    {
+      "page": "tests/typography-blink-element-found.html",
+      "title": "Accessibility tools audit test - Blink element found - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/typography-blink-element-found",
+          "wcag": [
+            "2.2.2"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Typography: Blink element found (Current browsers do not render <blink> as blinking; scored as the source lists it.)",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-blink-element-found"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-blink-element-found"
+    },
+    {
+      "page": "tests/typography-marquee-element-found.html",
+      "title": "Accessibility tools audit test - Marquee element found - GDS accessibility team",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "alphagov/typography-marquee-element-found",
+          "wcag": [
+            "2.2.2"
+          ],
+          "selector": "*",
+          "layer": "visual",
+          "description": "Typography: Marquee element found",
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-marquee-element-found"
+        }
+      ],
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-marquee-element-found"
+    }
+  ],
+  "excluded": [
+    {
+      "item": "Content: Plain language is not used",
+      "reason": "WCAG 3.1.5 Reading Level is AAA.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-plain-language-is-not-used"
+    },
+    {
+      "item": "Content: Content is not organised into well-defined groups or chunks, using headings, lists, and other visual mechanisms",
+      "reason": "WCAG 2.4.10 Section Headings is AAA; plain paragraphs without headings are not an A/AA failure.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-content-is-not-organised-into-well-defined-groups-or-chunks-using-headings,-lists,-and-other-visual-mechanisms"
+    },
+    {
+      "item": "Content: First instance of abbreviation not expanded",
+      "reason": "WCAG 3.1.4 Abbreviations is AAA.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#content-first-instance-of-abbreviation-not-expanded"
+    },
+    {
+      "item": "Colour and Contrast: Small text does not have a contrast ratio of at least 7:1 so does not meet AAA",
+      "reason": "WCAG 1.4.6 Contrast (Enhanced) is AAA.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-71-so-does-not-meet-aaa"
+    },
+    {
+      "item": "Colour and Contrast: Large text does not have a contrast ratio of at least 4.5:1 so does not meet AAA",
+      "reason": "WCAG 1.4.6 Contrast (Enhanced) is AAA. (The page reuses the AA test's style, so it also fails 1.4.3; that barrier is already scored on the AA test page.)",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aaa"
+    },
+    {
+      "item": "Typography: Inadequate line height used",
+      "reason": "Author line height is WCAG 1.4.8 (AAA); 1.4.12 is about user overrides.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-inadequate-line-height-used"
+    },
+    {
+      "item": "Typography: All caps text found",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-all-caps-text-found"
+    },
+    {
+      "item": "Typography: Italics used on long sections of text",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-italics-used-on-long-sections-of-text"
+    },
+    {
+      "item": "Typography: Long lines of text",
+      "reason": "WCAG 1.4.8 Visual Presentation is AAA.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-long-lines-of-text"
+    },
+    {
+      "item": "Typography: Very small text found",
+      "reason": "Advisory: no A/AA criterion sets a minimum author font size.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-very-small-text-found"
+    },
+    {
+      "item": "Typography: Justified text found",
+      "reason": "WCAG 1.4.8 Visual Presentation is AAA.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#typography-justified-text-found"
+    },
+    {
+      "item": "Language of content: Text language changed without required change in direction",
+      "reason": "Internationalization advisory: the browser's bidirectional algorithm still renders the text correctly.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-text-language-changed-without-required-change-in-direction"
+    },
+    {
+      "item": "Language of content: Text language is in the wrong direction",
+      "reason": "Internationalization advisory: no WCAG success criterion covers a wrong dir attribute on its own.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#language-of-content-text-language-is-in-the-wrong-direction"
+    },
+    {
+      "item": "Headings: Missing H1",
+      "reason": "Advisory: WCAG does not require an h1.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#headings-missing-h1"
+    },
+    {
+      "item": "Headings: Headings not structured in a hierarchical manner",
+      "reason": "Advisory: skipped heading levels are not a WCAG A/AA failure on their own.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#headings-headings-not-structured-in-a-hierarchical-manner"
+    },
+    {
+      "item": "Tables: Table with column headers and double row headers",
+      "reason": "Advisory: browsers associate these th cells without scope; H63 is a sufficient technique, not a requirement.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-with-column-headers-and-double-row-headers"
+    },
+    {
+      "item": "Tables: Table has no scope attributes",
+      "reason": "Advisory: a simple two-axis table needs no scope attributes for 1.3.1.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-no-scope-attributes"
+    },
+    {
+      "item": "Tables: Table nested within table",
+      "reason": "Advisory: nesting a table is not a WCAG failure on its own.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-nested-within-table"
+    },
+    {
+      "item": "Tables: Table with inconsistent numbers of columns in rows",
+      "reason": "Advisory: the cells use correct headers/id associations, so 1.3.1 is met.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-with-inconsistent-numbers-of-columns-in-rows"
+    },
+    {
+      "item": "Tables: Table that only has TH elements in it",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-that-only-has-th-elements-in-it"
+    },
+    {
+      "item": "Tables: Table is missing a caption",
+      "reason": "Advisory: a caption is a sufficient technique, not a requirement.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-is-missing-a-caption"
+    },
+    {
+      "item": "Tables: Table used for layout",
+      "reason": "Advisory: a layout table without data-table markup that linearizes in order is not a WCAG failure.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-used-for-layout"
+    },
+    {
+      "item": "Tables: Table with some empty cells",
+      "reason": "Advisory: empty data cells are not a WCAG failure.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-with-some-empty-cells"
+    },
+    {
+      "item": "Images: Image has alt and title that are different",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-has-alt-and-title-that-are-different"
+    },
+    {
+      "item": "Images: Image with presentation role has non-empty alt",
+      "reason": "Advisory: the image is decorative and hidden as intended; conflicting markup only.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#images-image-with-presentation-role-has-non-empty-alt"
+    },
+    {
+      "item": "Multimedia: Flashing content doesn't have warning",
+      "reason": "WCAG does not require a warning; the flashing video is a third-party embed that cannot be evaluated offline (2.3.1).",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#multimedia-flashing-content-doesnt-have-warning"
+    },
+    {
+      "item": "Links: Link to javascript, invalid hypertext reference",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-to-javascript-invalid-hypertext-reference"
+    },
+    {
+      "item": "Links: Uninformative link text",
+      "reason": "WCAG 2.4.4 is met by the preceding heading and paragraph as context; link-only purpose is 2.4.9 (AAA).",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-uninformative-link-text"
+    },
+    {
+      "item": "Links: Link launches new window with no warning",
+      "reason": "WCAG 3.2.5 Change on Request is AAA; G201 is advisory.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-launches-new-window-with-no-warning"
+    },
+    {
+      "item": "Links: Links not separated by printable characters",
+      "reason": "Advisory: a WCAG 1.0 checkpoint with no WCAG 2 equivalent.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-links-not-separated-by-printable-characters"
+    },
+    {
+      "item": "Links: Link text with identical title",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-text-with-identical-title"
+    },
+    {
+      "item": "Links: Links to a sound file, no transcript",
+      "reason": "The linked audio is not part of the test material (the link target does not exist), so 1.2.1 cannot be evaluated.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-links-to-a-sound-file-no-transcript"
+    },
+    {
+      "item": "Links: Link to PDF does not include information on file format and file size",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-to-pdf-does-not-include-information-on-file-format-and-file-size"
+    },
+    {
+      "item": "Links: Link to #, invalid hypertext reference",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-to-,-invalid-hypertext-reference"
+    },
+    {
+      "item": "Links: Links with the same text go to different pages",
+      "reason": "WCAG 2.4.4 is met in context; identical link text across pages is 2.4.9 (AAA).",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-links-with-the-same-text-go-to-different-pages"
+    },
+    {
+      "item": "Links: Link text does not make sense out of context",
+      "reason": "WCAG 2.4.4 is met in context; link-only purpose is 2.4.9 (AAA).",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-text-does-not-make-sense-out-of-context"
+    },
+    {
+      "item": "Links: Adjacent links going to the same destination",
+      "reason": "Advisory: H2 is a technique, not a requirement.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-adjacent-links-going-to-the-same-destination"
+    },
+    {
+      "item": "Links: Image link alt text repeats text in the link",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-image-link-alt-text-repeats-text-in-the-link"
+    },
+    {
+      "item": "Links: Link to a multimedia file, no transcript",
+      "reason": "The linked media is not part of the test material (the link target does not exist), so 1.2.x cannot be evaluated.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-to-a-multimedia-file-no-transcript"
+    },
+    {
+      "item": "Links: Non-specific link text",
+      "reason": "WCAG 2.4.4 is met by the sentence around the link; link-only purpose is 2.4.9 (AAA).",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-non-specific-link-text"
+    },
+    {
+      "item": "Links: Link to an image, no text alternative",
+      "reason": "The link has a name in context; the linked file is a separate resource, not content of this page.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#links-link-to-an-image-no-text-alternative"
+    },
+    {
+      "item": "Forms: Left aligned form labels with too much white space",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-left-aligned-form-labels-with-too-much-white-space"
+    },
+    {
+      "item": "Forms: Fieldset without a legend",
+      "reason": "The fieldset contains no form controls, so there is no group to name.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-fieldset-without-a-legend"
+    },
+    {
+      "item": "Forms: Empty legend",
+      "reason": "The fieldset contains no form controls, so there is no group to name.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-empty-legend"
+    },
+    {
+      "item": "Forms: Two unique labels, but identical for= attributes",
+      "reason": "Advisory: both labels name the same input and every input has a label.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-two-unique-labels-but-identical-for=-attributes"
+    },
+    {
+      "item": "Keyboard Access: Tabindex greater than 0",
+      "reason": "Advisory: a positive tabindex on the only link does not make the focus order illogical.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-tabindex-greater-than-0"
+    },
+    {
+      "item": "Keyboard Access: Keyboard focus assigned to a non focusable element using tabindex=0",
+      "reason": "Advisory: an extra tab stop is not a WCAG A/AA failure on its own.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-keyboard-focus-assigned-to-a-non-focusable-element-using-tabindex0"
+    },
+    {
+      "item": "Keyboard Access: Lightbox - ESC key doesn't close the lightbox",
+      "reason": "Advisory: Escape to close is an ARIA Authoring Practices convention; the lightbox can still be closed by keyboard.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-lightbox-esc-key-doesnt-close-the-lightbox"
+    },
+    {
+      "item": "Keyboard Access: Accesskey attribute used",
+      "reason": "Advisory: accesskey uses a modifier key, so 2.1.4 does not apply.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-accesskey-attribute-used"
+    },
+    {
+      "item": "HTML: Duplicate id",
+      "reason": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-duplicate-id"
+    },
+    {
+      "item": "HTML: Article element used to mark-up an element that's not an article/blog post etc.",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-article-element-used-to-mark-up-an-element-thats-not-an-article-blog-post-etc."
+    },
+    {
+      "item": "HTML: Empty paragraph",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-empty-paragraph"
+    },
+    {
+      "item": "HTML: Deprecated center element",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-deprecated-center-element"
+    },
+    {
+      "item": "HTML: Invalid ARIA role names",
+      "reason": "Advisory: the ACT rule for valid role values (674b10) maps to no WCAG conformance requirement; the list keeps its implicit role.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-invalid-aria-role-names"
+    },
+    {
+      "item": "HTML: Object not embedded accessibly - wmode parameter not set to window",
+      "reason": "Advisory: a Flash-era parameter with no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-object-not-embedded-accessibly-wmode-parameter-not-set-to-window"
+    },
+    {
+      "item": "HTML: Spacer image found",
+      "reason": "Advisory: the spacer has an empty alt, which is correct.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-spacer-image-found"
+    },
+    {
+      "item": "HTML: Inline style adds colour",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-inline-style-adds-colour"
+    },
+    {
+      "item": "HTML: Start and close tags don't match",
+      "reason": "WCAG 4.1.1 Parsing is obsolete in WCAG 2.2.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-start-and-close-tags-dont-match"
+    },
+    {
+      "item": "HTML: PRE element without CODE element inside it",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-pre-element-without-code-element-inside-it"
+    },
+    {
+      "item": "HTML: Deprecated font element",
+      "reason": "Advisory: no WCAG success criterion.",
+      "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#html-deprecated-font-element"
+    }
+  ]
+}

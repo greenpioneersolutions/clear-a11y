@@ -74,6 +74,7 @@ export default [
       '**/vitest.config.*.timestamp*',
       'fixtures/site/**',
       'fixtures/repos/**',
+      'fixtures/external/**',
       'bench-results/**',
     ],
   },
