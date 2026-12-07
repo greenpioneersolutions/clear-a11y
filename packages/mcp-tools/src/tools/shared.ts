@@ -16,12 +16,12 @@ import {
   type CompactSummary,
 } from '../format.js';
 import { TOP_FINDINGS } from '../schemas.js';
-import { newScanId, type StoredScan } from '../store.js';
+import { newScanId, type ScanKind, type StoredScan } from '../store.js';
 
 export interface ScanOutput {
   [key: string]: unknown;
   scanId: string;
-  kind: 'url' | 'repo';
+  kind: ScanKind;
   targets: string[];
   pagesScanned: number;
   summary: CompactSummary;
@@ -57,7 +57,7 @@ export async function storeScan(
   return stored;
 }
 
-/** The structured result shared by scan_url and scan_repo. */
+/** The structured result shared by scan_url, scan_repo and scan_app. */
 export function scanOutput(scan: StoredScan, top = TOP_FINDINGS): ScanOutput {
   const { result } = scan;
   const sorted = sortFindings(result.findings);
@@ -131,7 +131,7 @@ export function scanResultOf(ctx: ServerContext, scanId: string): StoredScan {
       .slice(0, 5)
       .map((s) => s.id);
     throw new Error(
-      `Unknown scanId "${truncate(scanId, 64)}". It may have been evicted (the server keeps the ${ctx.store.maxScans} most recent scans) or come from an earlier server session. ${recent.length ? `Recent: ${recent.join(', ')}.` : 'Run scan_url or scan_repo first.'}`,
+      `Unknown scanId "${truncate(scanId, 64)}". It may have been evicted (the server keeps the ${ctx.store.maxScans} most recent scans) or come from an earlier server session. ${recent.length ? `Recent: ${recent.join(', ')}.` : 'Run scan_url, scan_repo or scan_app first.'}`,
     );
   }
   return scan;

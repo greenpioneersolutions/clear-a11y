@@ -76,6 +76,7 @@ describe('clear-a11y MCP server over stdio', () => {
         'list_rules',
         'lookup_wcag',
         'scan_repo',
+        'scan_app',
         'retest',
         'scan_url',
       ].sort(),
