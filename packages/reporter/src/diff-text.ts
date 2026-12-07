@@ -22,7 +22,8 @@ function where(f: Finding, origin: string | undefined): string {
   let place = f.page.url;
   try {
     const u = new URL(f.page.url);
-    if (origin && u.origin === origin) place = `${u.pathname}${u.search}`;
+    // Non-special schemes such as app: have the opaque origin "null"; keep those URLs whole.
+    if (origin && origin !== 'null' && u.origin === origin) place = `${u.pathname}${u.search}`;
   } catch {
     // Repo findings use "repo:<file>" page URLs; show them as they are.
   }
