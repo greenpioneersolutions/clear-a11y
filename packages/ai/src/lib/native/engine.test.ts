@@ -340,6 +340,25 @@ describe('createNativeAiEngine: when it runs', () => {
     expect(findings).toHaveLength(2);
   });
 
+  it('runs when ai.judges lists only the native label judge', async () => {
+    const provider = scriptedProvider(() => answer('fail', 0.9));
+    const findings = await createNativeAiEngine(
+      mockConfig({ judges: ['native-label-quality'] }),
+      provider,
+    ).run(ctxFor(productScreen()));
+    expect(provider.requests).toHaveLength(2);
+    expect(findings.map((f) => f.engine)).toEqual([
+      'ai-native-label-quality',
+      'ai-native-label-quality',
+    ]);
+  });
+
+  it('runs every native judge when ai.judges is empty', async () => {
+    const provider = scriptedProvider(() => answer('fail', 0.9));
+    await createNativeAiEngine(mockConfig({ judges: [] }), provider).run(ctxFor(productScreen()));
+    expect(provider.requests).toHaveLength(2);
+  });
+
   it('sends nothing for a screen without labeled controls or images', async () => {
     const provider = scriptedProvider(() => answer('fail', 0.9));
     const screen = captureOf([text('0/0', 'Welcome'), button('0/1', '')]);

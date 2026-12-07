@@ -4,7 +4,9 @@ Clear A11Y's AI judges are optional. Out of the box the provider is `none`: no j
 
 When you want the judgment calls too (is this alt text meaningful, is this link clear in context, does this error message say how to fix the input), bring your own model: an API key from your own account, cloud credentials, or a local model.
 
-The same provider powers the optional AI planner of [persona agents](personas.md) (tasks with `"planner": "ai"`). Persona tasks with the default deterministic planner need no provider.
+The same provider powers the native app label judge ([`ai/native-label-quality`](rules/ai/native-label-quality.md)) in app scans (`clear-a11y scan app://…`): it asks whether each control's accessibility label says what the control does. It is off with provider `none`, like every judge.
+
+The same provider also powers the optional AI planner of [persona agents](personas.md) (tasks with `"planner": "ai"`). Persona tasks with the default deterministic planner need no provider.
 
 ## The rules
 
@@ -111,8 +113,8 @@ Or `clear-a11y scan <url> --recommend` (also on `retest`). Off by default.
 | `maxCandidatesPerJudge` | 8       | Questions per judge per page and state.                          |
 | `maxCallsPerPage`       | 40      | Requests per page and state.                                     |
 | `maxCallsPerScan`       | 200     | Requests per scan.                                               |
-| `judges`                | all     | Run only some judges.                                            |
-| `images`                | true    | Send image crops to the alt-text judges.                         |
+| `judges`                | all     | Run only some judges (web and native share the list).            |
+| `images`                | true    | Send image crops to the alt-text and native label judges.        |
 | `recommend`             | false   | Ask for suggested text on failing elements (more output tokens). |
 | `timeoutMs`             | 60000   | Per request.                                                     |
 

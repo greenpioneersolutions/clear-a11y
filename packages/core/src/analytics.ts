@@ -24,7 +24,11 @@ const SC = /^\d\.\d{1,2}\.\d{1,2}$/;
 /** A repo name like `checkout-web` or `acme/checkout-web`: no scheme, host or credentials. */
 const REPO_NAME = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+){0,3}$/;
 
-export const RunEventTargetTypeSchema = z.enum(['url', 'repo']);
+export const RunEventTargetTypeSchema = z
+  .enum(['url', 'repo', 'app'])
+  .describe(
+    'What was scanned: url (live web pages), repo (a source repo and its Storybook) or app (a native app driven through Appium).',
+  );
 export type RunEventTargetType = z.infer<typeof RunEventTargetTypeSchema>;
 
 const count = z.number().int().nonnegative();
@@ -58,7 +62,7 @@ export const RunEventSchema = z.strictObject({
     .optional(),
   target: z.strictObject({
     type: RunEventTargetTypeSchema,
-    /** Distinct pages (or stories) scanned. */
+    /** Distinct pages (or stories, or app screens) scanned. */
     pages: count,
   }),
   counts: z.strictObject({

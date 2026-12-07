@@ -8,3 +8,4 @@ export * from './lib/session.js';
 export * from './lib/capture.js';
 export * from './lib/pixels.js';
 export * from './lib/recordings.js';
+export * from './lib/controls.js';

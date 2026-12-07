@@ -74,7 +74,28 @@
       "publish:public"
     ],
     "targets": {
-      "test-integration": {}
+      "test-integration": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/fixtures/**/*",
+          {
+            "env": "CLEAR_A11Y_NATIVE"
+          },
+          {
+            "env": "CLEAR_A11Y_NATIVE_APP"
+          },
+          {
+            "env": "CLEAR_A11Y_APPIUM_URL"
+          },
+          {
+            "env": "CLEAR_A11Y_NATIVE_DEVICE"
+          },
+          {
+            "env": "CLEAR_A11Y_NATIVE_RECORD"
+          }
+        ]
+      }
     }
   },
   "license": "Apache-2.0"

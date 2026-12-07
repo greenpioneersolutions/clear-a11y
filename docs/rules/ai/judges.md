@@ -31,6 +31,8 @@ Every finding carries the judge, prompt version, provider, model, verdict and re
 | `ai/focus-order`                 | 2.4.3                      | The sequential focus order (tabindex, then DOM order) when it moves backward in reading order or switches between columns. Sends stop names, roles and positions; the finding carries the focus path.                                                                                                                                                                                   | default state                 |
 | `ai/aria-communication`          | 2.4.6, 4.1.2, 3.3.1, 4.1.3 | Set judge: labels that are generic or differ from the visible text, descriptions that point elsewhere ("See above"), and status, alert and live region messages that are generic, very short or name a step without a position. Asks: does it communicate, is it right for this control or state, does it help the user follow the process. Status messages are `needs-review` at most. | default state, `form-invalid` |
 
+**Native apps.** App scans (`clear-a11y scan app://…`) have one judge of their own, [`ai/native-label-quality`](native-label-quality.md) (WCAG 2.4.6, 1.1.1). It works the same way, but its candidates come from the app screen's accessibility tree instead of a web page: up to 20 labeled controls and images a screen reader stops on, each asked "does this label say what the control does, or what the image shows?". It never runs on web pages, and the web judges never run on app screens. `ai.judges` is one list for both: leave it empty to run every judge, or list `native-label-quality` next to the web judges you want.
+
 ## Who they help
 
 Screen reader users (alt text, link purpose, headings, error messages, focus order, ARIA labels and messages), speech-input users (label in name, ARIA labels), people with color vision deficiencies (color-only) and people with cognitive disabilities (error messages, headings).
@@ -53,7 +55,7 @@ The default benchmark runs with provider `none`, so its numbers never include AI
 
 ## Rules
 
-One page per judge: [`ai/alt-text`](alt-text.md), [`ai/alt-text-set`](alt-text-set.md), [`ai/label-in-name`](label-in-name.md), [`ai/link-purpose`](link-purpose.md), [`ai/descriptive-headings-labels`](descriptive-headings-labels.md), [`ai/error-clarity`](error-clarity.md), [`ai/color-only`](color-only.md), [`ai/focus-order`](focus-order.md), [`ai/aria-communication`](aria-communication.md).
+One page per judge: [`ai/alt-text`](alt-text.md), [`ai/alt-text-set`](alt-text-set.md), [`ai/label-in-name`](label-in-name.md), [`ai/link-purpose`](link-purpose.md), [`ai/descriptive-headings-labels`](descriptive-headings-labels.md), [`ai/error-clarity`](error-clarity.md), [`ai/color-only`](color-only.md), [`ai/focus-order`](focus-order.md), [`ai/aria-communication`](aria-communication.md). Native apps: [`ai/native-label-quality`](native-label-quality.md).
 
 ## Examples
 

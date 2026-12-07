@@ -48,6 +48,35 @@ When the target is an existing local directory, Clear A11Y scans it in two layer
 
 Details: [docs/repo-scanning.md](../../docs/repo-scanning.md).
 
+## Scan a native app
+
+```sh
+npx appium   # start Appium first: it is not bundled
+clear-a11y scan app://com.example.shop --app app.apk --screen myapp://home
+clear-a11y scan app://com.example.shop --screen myapp://home --screen myapp://cart --keyboard
+```
+
+An `app://<appId>` target scans an iOS or Android app instead of a web page. `<appId>` is the Android package name or iOS bundle id. Clear A11Y drives the app through an [Appium](https://appium.io/) server you run, on an emulator, simulator or device you provide, and checks each screen for missing or misleading labels, missing roles, small touch targets, low contrast, text that doesn't scale and screens locked to portrait. Findings are reported on `app://<appId>/<screen>`, in the same report formats as web scans.
+
+| Flag                        | What it does                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--app <path>`              | App build to install first: `.apk` (Android), `.app` or `.ipa` (iOS). Leave it out when the app is already installed.          |
+| `--platform <android\|ios>` | `android` or `ios` (default: from the `--app` file extension).                                                                 |
+| `--screen <link>`           | A deep link that opens one screen to scan. Repeat it for more screens. Without it, the screen shown after launch is scanned.   |
+| `--appium-url <url>`        | The Appium server (default `http://127.0.0.1:4723`).                                                                           |
+| `--device <name>`           | Emulator, simulator or device name (default: the one Appium picks).                                                            |
+| `--keyboard`                | Android only: press Tab through each screen to check every control is reachable, focus is visible and nothing traps the focus. |
+| `--explore`                 | Tap each control once and also scan the new screens it opens, within limits. Never types text.                                 |
+| `--screen-reader`           | Android only, experimental: swipe through each screen with TalkBack and use what it says to confirm findings.                  |
+| `--source-root <dir>`       | React Native source folder, so findings on elements with a `testID` point at the file and line that sets it.                   |
+| `--record <dir>`            | Also save every screen capture to this folder, to scan again later without a device.                                           |
+
+- Scan one app at a time; don't mix an `app://` target with URLs or a directory (exit code 2).
+- `--previous` does not work with app scans yet: scan again and compare the two reports with `clear-a11y diff`.
+- Other options (text sizes, orientation, exploring limits) go in the `native` section of the `--config` file.
+
+Details: [docs/native.md](../../docs/native.md).
+
 ## Report formats
 
 `--format` takes a comma-separated list (default `json`). Files are written to `--out` (default `.clear-a11y`):

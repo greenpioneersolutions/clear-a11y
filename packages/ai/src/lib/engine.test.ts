@@ -1,9 +1,11 @@
 import { silentLogger, type PageContext } from '@clear-a11y/browser';
 import { resolveConfig, type ClearA11yConfigInput } from '@clear-a11y/core';
+import { isNativeJudgeId, JUDGE_IDS, NATIVE_JUDGE_IDS } from './config.js';
 import { splitDataBlocks } from './delimit.js';
 import { createAiEngine, prepareRequest } from './engine.js';
 import { AiProviderError } from './errors.js';
 import { altTextJudge } from './judges/alt-text.js';
+import { JUDGES } from './judges/index.js';
 import type { Candidate, Judge } from './judges/types.js';
 import { createProvider, noneProvider } from './providers/index.js';
 import type { AiProvider, CompletionRequest } from './providers/types.js';
@@ -180,6 +182,44 @@ describe('createAiEngine', () => {
     expect(warn.mock.calls.map(([message]) => message)).toEqual([
       'ai link-purpose: candidate selection failed',
     ]);
+    expect(provider.requests).toHaveLength(0);
+  });
+});
+
+describe('NATIVE_JUDGE_IDS', () => {
+  it('lists the native label judge, a known judge id that is not a web judge', () => {
+    expect([...NATIVE_JUDGE_IDS]).toEqual(['native-label-quality']);
+    for (const id of NATIVE_JUDGE_IDS) {
+      expect(JUDGE_IDS).toContain(id);
+      expect(JUDGES.map((j) => j.id)).not.toContain(id);
+    }
+  });
+
+  it('splits every judge id into exactly one of web judges and native judges', () => {
+    const web = new Set(JUDGES.map((j) => j.id));
+    for (const id of JUDGE_IDS) expect(web.has(id)).toBe(!isNativeJudgeId(id));
+  });
+});
+
+describe('createAiEngine: native judge ids in engine options', () => {
+  it('skips a native judge id passed as an engine option instead of throwing', async () => {
+    const provider = recordingProvider(failAnswer);
+    const engine = createAiEngine(resolveConfig({ ai: { provider: 'mock' } }), provider, {
+      judges: ['native-label-quality', fakeJudge([cand('#a', 'IMG_1.jpg')])],
+    });
+    const findings = await engine.run(ctxFor());
+    // Only the custom web judge ran: one request, one finding.
+    expect(provider.requests).toHaveLength(1);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.ruleId).toBe('ai/alt-text');
+  });
+
+  it('runs nothing when the engine options name only native judges', async () => {
+    const provider = recordingProvider(failAnswer);
+    const engine = createAiEngine(resolveConfig({ ai: { provider: 'mock' } }), provider, {
+      judges: ['native-label-quality'],
+    });
+    expect(await engine.run(ctxFor())).toEqual([]);
     expect(provider.requests).toHaveLength(0);
   });
 });

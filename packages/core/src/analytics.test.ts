@@ -1,4 +1,4 @@
-import { RunEventSchema, type RunEvent } from './analytics.js';
+import { RunEventSchema, RunEventTargetTypeSchema, type RunEvent } from './analytics.js';
 import { resolveConfig } from './config.js';
 
 const event = (): RunEvent => ({
@@ -44,6 +44,21 @@ describe('analytics config', () => {
 describe('RunEventSchema', () => {
   it('accepts a well-formed event', () => {
     expect(RunEventSchema.parse(event())).toEqual(event());
+  });
+
+  it('accepts every scan kind as the target type: url, repo and app', () => {
+    for (const type of ['url', 'repo', 'app'] as const) {
+      const withType = { ...event(), target: { type, pages: 1 } };
+      expect(RunEventSchema.parse(withType).target.type).toBe(type);
+    }
+    expect(RunEventTargetTypeSchema.options).toEqual(['url', 'repo', 'app']);
+  });
+
+  it('rejects an unknown target type', () => {
+    expect(
+      RunEventSchema.safeParse({ ...event(), target: { type: 'desktop', pages: 1 } }).success,
+    ).toBe(false);
+    expect(RunEventTargetTypeSchema.safeParse('APP').success).toBe(false);
   });
 
   it('rejects extra fields anywhere, so a server never stores more than the schema allows', () => {

@@ -11,6 +11,8 @@ export {
   AiOptionsSchema,
   parseAiOptions,
   JUDGE_IDS,
+  NATIVE_JUDGE_IDS,
+  isNativeJudgeId,
   DEFAULT_API_KEY_ENV,
   type AiOptions,
   type AiOptionsInput,
@@ -76,4 +78,20 @@ export {
   type FixProblem,
   type PreparedFixRequest,
 } from './lib/fix/draft.js';
-export { createNativeAiEngine, nativeAiRules } from './lib/native/engine.js';
+export {
+  createNativeAiEngine,
+  nativeAiRules,
+  nativeLabelJudge,
+  nativeLabelWcag,
+  describeNativeNode,
+  NATIVE_AI_ENGINE_NAME,
+} from './lib/native/engine.js';
+export {
+  selectNativeLabelCandidates,
+  snapshotCropper,
+  MAX_NATIVE_LABEL_CANDIDATES,
+  type NativeLabelCandidate,
+  type NativeLabelInput,
+  type NativeLabelSelectOptions,
+  type NodeCropper,
+} from './lib/native/candidates.js';

@@ -13,7 +13,7 @@ import {
   parseViewport,
   recommendNote,
 } from './options.js';
-import { createProgram, run, runtimeNote, shouldFail } from './program.js';
+import { createProgram, run, runEventTarget, runtimeNote, shouldFail } from './program.js';
 
 /** What the CLI passes to `scanApp` (`recordDir` is optional in AppScanOptions). */
 type AppScanCall = AppScanOptions & { recordDir?: string };
@@ -771,6 +771,50 @@ describe('app scans', () => {
       'clear-a11y: native.appId is required: the Android package name or iOS bundle id\n',
     );
     await expect(readFile(join(out, 'report.json'))).rejects.toThrow();
+  });
+
+  it('maps each scan target kind to its run analytics target type', () => {
+    expect(runEventTarget('site')).toBe('url');
+    expect(runEventTarget('repo')).toBe('repo');
+    expect(runEventTarget('app')).toBe('app');
+  });
+
+  it('sends the opt-in run analytics event for an app scan with target type app', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-app-analytics-'));
+    const config = join(dir, 'c.json');
+    await writeFile(
+      config,
+      JSON.stringify({
+        analytics: { endpoint: 'https://runs.example.test/runs', repo: 'acme/shop' },
+      }),
+    );
+    scanAppMock.mockResolvedValue(appResult('likely'));
+    const bodies: unknown[] = [];
+    const fetchMock = vi.fn(async (_input: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const h = io();
+      const argv = ['scan', `app://${appId}`, '-c', config, '--out', join(dir, 'out'), '--json'];
+      expect(await run(argv, { ...h.io, env: {} })).toBe(0);
+      expect(h.err.join('')).not.toContain('analytics event not sent');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://runs.example.test/runs');
+    expect(bodies[0]).toMatchObject({
+      target: { type: 'app', pages: 1 },
+      repo: { name: 'acme/shop' },
+      counts: { total: 1, byTier: { violation: 0, likely: 1, 'needs-review': 0 } },
+      findings: [{ ruleId: 'native/missing-label', tier: 'likely' }],
+    });
+    // Nothing from the app (screen URLs, selectors, messages) is in the event.
+    const sent = JSON.stringify(bodies[0]);
+    expect(sent).not.toContain(appId);
+    expect(sent).not.toContain('cart_button');
   });
 
   it('documents every app scan option in the scan command', () => {
