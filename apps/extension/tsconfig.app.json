@@ -27,6 +27,9 @@
     },
     {
       "path": "../../packages/test-utils/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/runner/tsconfig.lib.json"
     }
   ]
 }

@@ -51,6 +51,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@clear-a11y/runner": "workspace:*",
     "@clear-a11y/test-utils": "workspace:*",
     "@types/chrome": "catalog:",
     "esbuild": "catalog:",
