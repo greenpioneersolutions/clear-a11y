@@ -48,4 +48,5 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0023](0023-pdf-checks-verapdf.md)              | PDF checks with veraPDF                                      | Accepted |
 | [0024](0024-external-benchmark.md)              | External benchmark method                                    | Accepted |
 | [0025](0025-fix-pull-requests.md)               | Fix pull requests, drafted by your model, verified by retest | Accepted |
-| [0026](0026-native-app-scanning.md)             | Native app scanning with Appium, captures and pure checks    | Accepted |
+| [0026](0026-run-analytics-v2.md)                | Run analytics v2: source, coverage and outcomes              | Accepted |
+| [0027](0027-native-app-scanning.md)             | Native app scanning with Appium, captures and pure checks    | Accepted |

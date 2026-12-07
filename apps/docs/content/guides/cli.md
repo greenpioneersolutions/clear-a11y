@@ -3,7 +3,7 @@ title: CLI guide
 description: Everyday use of the clear-a11y command line - scanning sites, viewports, crawling, config files, engines and CI.
 ---
 
-The `clear-a11y` command has five commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, and `bench` scores Clear A11Y against a fixture site. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
+The main `clear-a11y` commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, `bench` scores Clear A11Y against a fixture site, and `analytics` builds a dashboard from your server's run analytics. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
 
 Until the first release, run it from a clone as `node apps/cli/dist/main.js` (or `pnpm nx run cli:scan -- <url>`) after `pnpm nx run cli:build`. The examples below write `clear-a11y` for short.
 
@@ -217,7 +217,7 @@ Add `--recommend` (or `ai.recommend: true`) to have the judges also suggest bett
 
 ## Run analytics (opt-in)
 
-The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per scan (`scan` or `retest`) to it, so the accessibility team can see that scans ran before handoff:
+The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per run of `scan`, `retest`, `watch` (one per session) or `fix` to it, so the accessibility team can see that scans ran before handoff and which findings got fixed:
 
 ```json
 {
@@ -228,6 +228,28 @@ The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guide
 }
 ```
 
-- **What's sent:** counts by tier and WCAG criterion, each finding's id, rule id and tier, the repo name and commit, and the number of pages. Never page text, DOM, selectors, screenshots, URLs or user names.
+- **What's sent:** which command produced the run, whether it covered the whole repo or site, which opt-in check families were on (AI judges, PDF checks, persona tasks), counts by tier and WCAG criterion, each finding's id, rule id and tier, the repo name and commit, and the number of pages. A retest also sends its status counts and the ids of the findings it proved fixed; `fix` sends only its counts. Never page text, DOM, selectors, screenshots, URLs or user names.
+- **Whole repo or part of it:** a `scan` of a whole repo counts as `full`, so findings missing from it count as fixed. URL scans count as `partial`, and so does every narrowed run: a `scan` with `--engines`, `--max-stories` or `--previous` (sent as a `retest`), one that hit the story limit (50 by default), a `--crawl` that stopped at `--max-pages`, a repo scan that only linted (no Storybook stories and no `--boot`), ran out of runtime time (`repo.runtimeTimeoutMs`) or whose `--boot` crawl reached `crawl.maxPages`, any run with an engine switched off in the config, and every retest and watch session. `analytics.scope` overrides this only for `clear-a11y scan` and the GitHub Action, and a `full` there is ignored for a narrowed run; other commands ignore it.
+- **Engines:** a run with `--engines` sends no page hashes, because a page checked by only some engines is not covered for the others.
+- **Separate streams:** findings from URL scans and from repo scans of the same repo are tracked apart, so a full repo scan never marks a URL scan's finding fixed. Findings of opt-in checks (`ai/...`, `pdf/...`, `persona/...`) count as fixed by a later run only if that run had the same checks on: an AI provider with every judge, `engines.pdf`, or persona tasks that can all run.
+- **Selector churn:** a finding's id includes its element's selector, so a change that renames a selector without fixing the problem shows the old finding as fixed and a new one as new.
+- **Page hashes (opt-in):** with `analytics.pageHashes: true` and `analytics.pageHashSaltEnv` naming a variable that holds your organization's secret salt, each run also sends a salted hash of every page it scanned, never the URL, so partial runs can show fixes on the pages they covered. Anyone holding the salt can check a guessed URL against the hashes, so keep it secret. See [Self-hosting](/guides/self-hosting/#run-analytics).
 - **Off by default:** `analytics.endpoint` is empty, so nothing is sent. `DO_NOT_TRACK=1` turns sending off even when an endpoint is set.
 - **Failures:** a failed send prints one line to stderr and never changes the exit code.
+
+## Analytics dashboard
+
+`clear-a11y analytics` builds a dashboard from your server's run analytics:
+
+```sh
+export CLEAR_A11Y_ANALYTICS_TOKEN=...   # the server's CLEAR_A11Y_TOKEN
+clear-a11y analytics --server https://a11y.internal.example.com --repo acme/checkout-web --since 2026-11-01
+```
+
+It reads `GET /runs/summary` and `GET /runs/lifecycle` and writes `analytics.json` and `analytics.html` to `.clear-a11y/analytics` (change it with `--out`). The HTML page is self-contained, has no scripts and is built to be accessible: open findings by tier, new and fixed findings, the median time to fix, a weekly trend, runs by repo and source, the top recurring rules, and retest, review and fix outcomes.
+
+- `--server` is the server's base URL, without `/runs`.
+- `--repo`, `--since` and `--until` narrow the data. Dates are `YYYY-MM-DD` (an `--until` date includes the whole day) or ISO date-times.
+- The token is read from the variable named by `--token-env` (default `CLEAR_A11Y_ANALYTICS_TOKEN`) and is never printed or written to the files.
+- `--json` prints `analytics.json` to stdout instead of the one-line summary.
+- If the server can't be reached or answers with an error, the command says so and exits with code 1.

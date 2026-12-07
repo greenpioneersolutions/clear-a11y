@@ -1,6 +1,6 @@
 name: Native apps (Appium)
 
-# Live native app scans (ADR 0026): builds the fixture app (fixtures/native/app), installs it on an
+# Live native app scans (ADR 0027): builds the fixture app (fixtures/native/app), installs it on an
 # Android emulator and an iOS simulator, and runs packages/runner/test/native.integration.test.ts,
 # which scans every fixture screen through Appium and checks each seeded barrier in
 # fixtures/expected-native/ is found. These jobs are separate from ci.yml because they need an

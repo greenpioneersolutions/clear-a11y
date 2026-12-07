@@ -142,6 +142,16 @@ clear-a11y explain static/image-alt --json       # structured output
 
 For a rule: what it checks, why it matters (its WCAG criteria with W3C Understanding links), who it affects, how to fix it with code, correct-pattern example pages and how to verify the fix (the re-scan command and a manual check). For a criterion: its level, Understanding link, the rules that test it and whether automated coverage exists. Answers come from the rule docs built into Clear A11Y: offline, no AI. They never say a page conforms to WCAG. Exits `1` when nothing matches, with suggestions.
 
+## Run analytics
+
+Off by default. With `analytics.endpoint` in your config pointing at your own [Clear A11Y server](../server/README.md#run-analytics), `scan`, `retest`, `watch` (once per session) and `fix` each send one summary event: counts, finding ids, rule ids and tiers, never page text, URLs or user names. `DO_NOT_TRACK=1` turns it off, and a failed send never changes the exit code.
+
+```sh
+CLEAR_A11Y_ANALYTICS_TOKEN=... clear-a11y analytics --server https://a11y.internal.example.com --since 2026-11-01
+```
+
+Reads `GET /runs/summary` and `GET /runs/lifecycle` from that server and writes `analytics.json` and a self-contained, accessible `analytics.html` dashboard to `.clear-a11y/analytics` (`--out` to change): open findings by tier, new and fixed findings, median time to fix, a weekly trend, runs by repo and source, top recurring rules, and retest, review and fix outcomes. `--repo`, `--since` and `--until` narrow it; `--token-env` names the token variable (default `CLEAR_A11Y_ANALYTICS_TOKEN`).
+
 Exit codes: `0` success, `1` findings at or above `--fail-on`, `2` usage or runtime error.
 
 ## Documentation

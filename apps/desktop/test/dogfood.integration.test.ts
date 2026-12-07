@@ -69,6 +69,7 @@ describe('desktop UI dogfood (integration)', () => {
     const settings: Settings = {
       ai: { provider: 'anthropic', apiKeyEnv: 'TEAM_ANTHROPIC_KEY' },
       scan: { crawl: false, maxPages: 10 },
+      analytics: { endpoint: '' },
       browsers: {},
     };
     const per = async <T>(channel: string) =>

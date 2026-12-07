@@ -12,6 +12,7 @@ import {
 import { LiveReviewService, type RunLiveReview } from './live-review.js';
 import { ResultStore } from './result-store.js';
 import { ScanService, type DesktopJobPayload, type DesktopQueue, type ScanFns } from './scans.js';
+import { sendReviewEvent } from './analytics.js';
 import { SettingsStore, toScanConfig } from './settings.js';
 import { TargetStore } from './targets.js';
 
@@ -52,6 +53,8 @@ export interface DesktopServicesOptions {
   electronVersion?: string;
   heartbeatMs?: number;
   onError?(err: unknown): void;
+  /** Tests only: called after each end-of-review analytics attempt has settled (sent or not). */
+  onReviewReported?(): void;
 }
 
 export interface DesktopServices {
@@ -129,6 +132,20 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
       return status.installed ? status.executablePath : undefined;
     },
     onProgress: (p) => o.emit('review:progress', p),
+    onRunEnd: (session, before) => {
+      void settings
+        .get()
+        .then((current) =>
+          sendReviewEvent(session, current, {
+            before,
+            env,
+            ...(o.fetch ? { fetch: o.fetch } : {}),
+            warn: (line) => o.onError?.(new Error(line.trim())),
+          }),
+        )
+        .catch((err) => o.onError?.(err))
+        .finally(() => o.onReviewReported?.());
+    },
     env,
     ...(o.liveReviewHeadless ? { headless: true } : {}),
   });

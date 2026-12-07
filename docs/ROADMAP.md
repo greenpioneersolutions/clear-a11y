@@ -44,7 +44,8 @@ Testing the way people who use voice control, screen readers and keyboards actua
 ### Since v0.1
 
 - Shipped: accessibility knowledge tied to findings. Coding agents (MCP) and the CLI (`clear-a11y explain`) can explain any rule or WCAG 2.2 criterion, give code-level fix guidance for a specific finding with a correct-pattern example, and give the re-scan that verifies the fix. Answers come from our own rule docs, link to the W3C and APG text, and never claim conformance ([ADR 0008](adr/0008-finding-linked-knowledge.md)).
-- Shipped: opt-in run analytics to your own server (`analytics.endpoint`, `POST /runs`, `GET /runs/summary`; [ADR 0004](adr/0004-run-analytics.md)), so accessibility teams can see scans ran before handoff and which rules recur. Next: retention controls for analytics data.
+- Shipped: opt-in run analytics to your own server (`analytics.endpoint`, `POST /runs`, `GET /runs/summary`; [ADR 0004](adr/0004-run-analytics.md)), so accessibility teams can see scans ran before handoff and which rules recur.
+- Shipped: run analytics v2 ([ADR 0026](adr/0026-run-analytics-v2.md)). Every entry point reports (CLI scan, retest, watch and fix, the GitHub Action, the Playwright reporter, scheduled scans and desktop reviews) with its source and coverage scope, plus opt-in salted page hashes. The server works out each finding's lifecycle (fixed, reopened, time to fix) and a weekly trend (`GET /runs/lifecycle`), exports runs and findings as CSV or JSON, deletes runs on demand and prunes them with `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS`. `clear-a11y analytics` writes an accessible HTML dashboard.
 - Next: curated fix guidance (with code) for the most common axe-core rules, which today link to Deque University. An HTTP transport for the MCP server is the "Remote MCP endpoint" item above.
 
 ### v0.2: Real-world calibration
@@ -80,7 +81,7 @@ Meet teams in the tools and documents they already have.
 
 Scan iOS and Android apps the way we scan the web: capture each screen through Appium, then check the captures.
 
-- [x] **Decision records and guide**: [RFC 0001](rfcs/0001-native-app-scanning.md), [ADR 0026](adr/0026-native-app-scanning.md), [slice S16](slices/S16-native-apps.md) and the [native apps guide](native.md).
+- [x] **Decision records and guide**: [RFC 0001](rfcs/0001-native-app-scanning.md), [ADR 0027](adr/0027-native-app-scanning.md), [slice S16](slices/S16-native-apps.md) and the [native apps guide](native.md).
 - [x] **Contract and foundation** (`@clear-a11y/device`, `@clear-a11y/engine-native`, `@clear-a11y/native-testing`): one normalized accessibility tree for Android and iOS, a plain-data screen capture, the `native` config section and the `native` benchmark layer.
 - [ ] **Native checks**: labels, roles, reading order, target size, contrast, text scaling, orientation, keyboard walk (Android) and the iOS platform audit; an AI judge for label quality; React Native `testID` source mapping.
 - [ ] **Entry points**: `clear-a11y scan app://<appId>`, MCP `scan_app`, server and desktop app targets, and test-runner adapters (WebdriverIO and a runner-neutral API).

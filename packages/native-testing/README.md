@@ -105,4 +105,4 @@ Detox has no cross-platform API for the accessibility hierarchy, so there is no 
 
 Each scan checks the screen as your test left it: labels, roles, reading order, target size and, with a screenshot, contrast. The checks that need Clear A11Y to drive the app are not run here, because your test drives it: larger text sizes, rotating to landscape, the keyboard walk and the iOS accessibility audit. Run `clear-a11y scan app://<appId>` for those.
 
-Full guide: [Native apps](https://greenpioneersolutions.github.io/clear-a11y/guides/native/) ([source](../../docs/native.md)). Design: [ADR 0026](../../docs/adr/0026-native-app-scanning.md).
+Full guide: [Native apps](https://greenpioneersolutions.github.io/clear-a11y/guides/native/) ([source](../../docs/native.md)). Design: [ADR 0027](../../docs/adr/0027-native-app-scanning.md).

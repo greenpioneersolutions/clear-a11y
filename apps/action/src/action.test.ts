@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createFinding, summarize, type Finding, type ScanResult } from '@clear-a11y/core';
+import {
+  createFinding,
+  SCAN_RESULT_SCHEMA_VERSION,
+  summarize,
+  type Finding,
+  type ScanResult,
+} from '@clear-a11y/core';
 import { rangeFromEvent } from './event.js';
 import {
   parseBaseUrl,
@@ -10,7 +16,13 @@ import {
   readInputs,
   type GetInput,
 } from './inputs.js';
-import { browserInstallHint, foldersFor, repoRelativeDir } from './main.js';
+import {
+  actionNarrowing,
+  browserInstallHint,
+  foldersFor,
+  repoRelativeDir,
+  sendRunAnalytics,
+} from './main.js';
 import {
   COMMENT_MARKER,
   failingCount,
@@ -276,5 +288,343 @@ describe('main helpers', () => {
 
   it('tells users how to install Chromium', () => {
     expect(browserInstallHint()).toMatch(/npx playwright(@[\d.]+)? install --with-deps chromium/);
+  });
+});
+
+describe('actionNarrowing', () => {
+  const all = {
+    changedOnly: false,
+    pages: { matched: 3, scanned: 3 },
+    stories: { matched: 2, scanned: 2 },
+  };
+
+  it('is not narrowed when everything configured was scanned', () => {
+    expect(actionNarrowing(all)).toBeUndefined();
+    expect(actionNarrowing({ ...all, crawl: { pages: 4, maxPages: 25 } })).toBeUndefined();
+  });
+
+  it('is page-narrowed for changed-only runs and when max-pages cut anything short', () => {
+    expect(actionNarrowing({ ...all, changedOnly: true })).toBe('pages');
+    expect(actionNarrowing({ ...all, pages: { matched: 30, scanned: 25 } })).toBe('pages');
+    expect(actionNarrowing({ ...all, stories: { matched: 5, scanned: 1 } })).toBe('pages');
+    expect(actionNarrowing({ ...all, crawl: { pages: 25, maxPages: 25 } })).toBe('pages');
+  });
+
+  it('is not narrowed by a repo scan whose runtime layer scanned every story', () => {
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2 } })).toBeUndefined();
+    expect(
+      actionNarrowing({
+        ...all,
+        repoRuntime: {
+          pages: 2,
+          storiesCapped: false,
+          budgetExhausted: false,
+          bootCrawlCapped: false,
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('is page-narrowed for a lint-only repo scan (no storybook-static, or no story matched)', () => {
+    // changed-only: false without storybook-static only lints the repo.
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 0 } })).toBe('pages');
+  });
+
+  it('is page-narrowed when the repo runtime layer stopped early', () => {
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, budgetExhausted: true } })).toBe(
+      'pages',
+    );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, storiesCapped: true } })).toBe(
+      'pages',
+    );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, runtimeFailed: true } })).toBe(
+      'pages',
+    );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, bootCrawlCapped: true } })).toBe(
+      'pages',
+    );
+  });
+});
+
+describe('sendRunAnalytics', () => {
+  const finding = createFinding({
+    ruleId: 'static/image-alt',
+    wcag: ['1.1.1'],
+    tier: 'violation',
+    confidence: 1,
+    engine: 'engine-static',
+    page: { url: 'http://127.0.0.1/a.html' },
+    target: { selector: '#hero' },
+    message: 'Image has no text alternative.',
+  });
+  const result: ScanResult = {
+    schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
+    tool: { name: 'clear-a11y', version: '0.1.0' },
+    startedAt: '2026-12-04T10:00:00.000Z',
+    finishedAt: '2026-12-04T10:00:01.000Z',
+    targets: ['http://127.0.0.1/a.html'],
+    pages: [{ url: 'http://127.0.0.1/a.html', viewport: 'desktop', states: ['default'] }],
+    findings: [finding],
+    errors: [],
+    summary: summarize([finding]),
+  };
+  const sha = 'c'.repeat(40);
+  const noGit = {
+    GITHUB_REPOSITORY: 'acme/web',
+    GITHUB_SHA: sha,
+    GITHUB_WORKSPACE: '/nonexistent-clear-a11y-workspace',
+  };
+
+  function spyFetch(status = 201) {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return new Response(null, { status });
+    };
+    return { calls, fetch };
+  }
+
+  it('sends one action event with the repo from GITHUB_REPOSITORY', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs' } },
+      target: 'url',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe('https://a.test/runs');
+    expect(calls[0]?.body).toMatchObject({
+      source: 'action',
+      repo: { name: 'acme/web' },
+      coverage: { scope: 'partial' },
+    });
+  });
+
+  it('sends separate url and repo events for a mixed run, with disjoint findings', async () => {
+    const lint = createFinding({
+      ruleId: 'repo/jsx-a11y/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-repo',
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+      target: { selector: 'img' },
+      message: 'img needs alt text.',
+    });
+    const mixed: ScanResult = {
+      ...result,
+      pages: [...result.pages, { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] }],
+      findings: [finding, lint],
+      summary: summarize([finding, lint]),
+    };
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result: mixed,
+      config: { analytics: { endpoint: 'https://a.test/runs' } },
+      target: 'both',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(2);
+    const byTarget = Object.fromEntries(
+      calls.map((c) => [(c.body['target'] as { type: string }).type, c.body]),
+    );
+    expect(Object.keys(byTarget).sort()).toEqual(['repo', 'url']);
+    const ids = (body: Record<string, unknown> | undefined) =>
+      JSON.stringify(body?.['findings'] ?? body);
+    expect(byTarget['url']).toMatchObject({ counts: { total: 1 } });
+    expect(byTarget['repo']).toMatchObject({ counts: { total: 1 } });
+    expect(ids(byTarget['url'])).toContain(finding.id);
+    expect(ids(byTarget['url'])).not.toContain(lint.id);
+    expect(ids(byTarget['repo'])).toContain(lint.id);
+    expect(ids(byTarget['repo'])).not.toContain(finding.id);
+  });
+
+  it('narrows each side of a mixed run on its own', async () => {
+    const lint = createFinding({
+      ruleId: 'repo/jsx-a11y/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-repo',
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+      target: { selector: 'img' },
+      message: 'img needs alt text.',
+    });
+    const mixed: ScanResult = {
+      ...result,
+      pages: [...result.pages, { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] }],
+      findings: [finding, lint],
+      summary: summarize([finding, lint]),
+    };
+    const { calls, fetch } = spyFetch();
+    // A lint-only repo side narrows the combined run, but every URL was scanned.
+    await sendRunAnalytics({
+      result: mixed,
+      config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full' } },
+      target: 'both',
+      narrowed: 'pages',
+      narrowedRepo: 'pages',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    const scopeOf = (type: string) =>
+      (
+        calls.find((c) => (c.body['target'] as { type: string }).type === type)?.body[
+          'coverage'
+        ] as { scope: string } | undefined
+      )?.scope;
+    expect(calls).toHaveLength(2);
+    expect(scopeOf('url')).toBe('full');
+    expect(scopeOf('repo')).toBe('partial');
+  });
+
+  it('sends one event for a url-only or repo-only run, even with target both', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs' } },
+      target: 'both',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('lets analytics.scope and analytics.repo win', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full', repo: 'o/other' } },
+      target: 'repo',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls[0]?.body).toMatchObject({
+      repo: { name: 'o/other' },
+      coverage: { scope: 'full' },
+    });
+  });
+
+  it('keeps a narrowed run partial even with analytics.scope full', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full' } },
+      target: 'repo',
+      narrowed: 'pages',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls[0]?.body).toMatchObject({ coverage: { scope: 'partial' } });
+  });
+
+  it('reports the opt-in families the config had on', async () => {
+    const { calls, fetch } = spyFetch();
+    const send = (config: Parameters<typeof sendRunAnalytics>[0]['config']) =>
+      sendRunAnalytics({
+        result,
+        config,
+        target: 'url',
+        env: noGit,
+        cwd: noGit.GITHUB_WORKSPACE,
+        fetch,
+      });
+    const endpoint = { analytics: { endpoint: 'https://a.test/runs' } };
+    await send(endpoint);
+    await send({ ...endpoint, ai: { provider: 'ollama' } });
+    await send({ ...endpoint, ai: { provider: 'ollama' }, engines: { pdf: true } });
+    expect(calls.map((c) => (c.body['coverage'] as { optIn?: string[] }).optIn)).toEqual([
+      [],
+      ['ai'],
+      ['ai', 'pdf'],
+    ]);
+  });
+
+  it('narrows every event to engines when the config switches off a default engine', async () => {
+    const lint = createFinding({
+      ruleId: 'repo/jsx-a11y/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-repo',
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+      target: { selector: 'img' },
+      message: 'img needs alt text.',
+    });
+    const mixed: ScanResult = {
+      ...result,
+      pages: [...result.pages, { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] }],
+      findings: [finding, lint],
+      summary: summarize([finding, lint]),
+    };
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result: mixed,
+      config: {
+        analytics: {
+          endpoint: 'https://a.test/runs',
+          scope: 'full',
+          pageHashes: true,
+          pageHashSaltEnv: 'SALT',
+        },
+        engines: { visual: false },
+      },
+      target: 'both',
+      narrowedUrl: 'pages',
+      env: { ...noGit, SALT: 'org-salt' },
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      // Engine-narrowed: partial whatever analytics.scope says, and no page hashes.
+      expect(call.body['coverage']).toEqual({ scope: 'partial', optIn: [] });
+    }
+  });
+
+  it('sends nothing without analytics.endpoint', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: {},
+      target: 'url',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('turns a send failure into a warning and does not throw', async () => {
+    const out: string[] = [];
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    try {
+      const { fetch } = spyFetch(500);
+      await expect(
+        sendRunAnalytics({
+          result,
+          config: { analytics: { endpoint: 'https://a.test/runs' } },
+          target: 'url',
+          env: noGit,
+          cwd: noGit.GITHUB_WORKSPACE,
+          fetch,
+        }),
+      ).resolves.toBeUndefined();
+    } finally {
+      write.mockRestore();
+    }
+    expect(out.join('')).toMatch(/::warning::.*analytics event not sent/);
   });
 });

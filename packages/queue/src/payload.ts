@@ -79,7 +79,7 @@ export const ScanJobPayloadSchema = z.strictObject({
 export const UrlScanJobPayloadSchema = ScanJobPayloadSchema;
 
 /**
- * A native app scan job (ADR 0026): the app to open and the screens (deep links) to visit. The
+ * A native app scan job (ADR 0027): the app to open and the screens (deep links) to visit. The
  * worker puts these into `config.native`. Without `screens`, the screen shown after launch is
  * scanned.
  */

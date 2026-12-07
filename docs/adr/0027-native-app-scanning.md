@@ -1,4 +1,4 @@
-# ADR 0026: Native app scanning
+# ADR 0027: Native app scanning
 
 - Status: Accepted
 - Date: 2026-12-06

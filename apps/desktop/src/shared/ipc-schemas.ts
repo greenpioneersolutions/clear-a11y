@@ -44,8 +44,20 @@ export const AiSettingsSchema = z.strictObject({
   baseUrl: HttpUrl.optional(),
 });
 
+/** Run analytics: an endpoint you run, an optional repo name, and the NAME of the token variable. */
+export const AnalyticsSettingsSchema = z.strictObject({
+  endpoint: z.union([z.literal(''), HttpUrl]).default(''),
+  repo: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/, 'must be a plain name')
+    .optional(),
+  tokenEnv: EnvNameSchema.optional(),
+});
+
 export const SettingsSchema = z.strictObject({
   ai: AiSettingsSchema.prefault({}),
+  analytics: AnalyticsSettingsSchema.prefault({}),
   scan: z
     .strictObject({
       crawl: z.boolean().default(false),
@@ -61,6 +73,7 @@ export const SettingsSchema = z.strictObject({
 
 export const SettingsPatchSchema = z.strictObject({
   ai: AiSettingsSchema.optional(),
+  analytics: AnalyticsSettingsSchema.optional(),
   scan: z
     .strictObject({
       crawl: z.boolean().optional(),

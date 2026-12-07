@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TierSchema } from './finding.js';
+import { RETEST_STATUSES, type RetestStatus } from './retest.js';
 
 /**
  * Run analytics (ADR 0004): one small event per CLI scan, sent only to an endpoint the user
@@ -9,13 +10,69 @@ import { TierSchema } from './finding.js';
  * The schema is strict (unknown keys are rejected) so a server storing events can't be made to
  * keep anything beyond these fields.
  */
-export const RUN_EVENT_SCHEMA_VERSION = 1 as const;
+export const RUN_EVENT_SCHEMA_VERSION = 2 as const;
+/** Version 1 events (ADR 0004) are still accepted by servers and upgraded with `normalizeRunEvent`. */
+export const RUN_EVENT_V1_SCHEMA_VERSION = 1 as const;
 
 /**
  * Cap on findings listed in one event (about 90 KB of JSON, under the server's default 100 KB body
  * limit). Larger runs send the first ones and set `truncated`; `counts` stay exact.
  */
 export const RUN_EVENT_MAX_FINDINGS = 1000;
+/** Cap on page hashes in `coverage.pages` (32 hex characters each). */
+export const RUN_EVENT_MAX_PAGES = 1000;
+/** Cap on ids in `retest.fixed`. */
+export const RUN_EVENT_MAX_FIXED_IDS = 1000;
+/** Builders keep a serialized event under this size (the server's default body limit is 100 000). */
+export const RUN_EVENT_MAX_BYTES = 95_000;
+
+export const RUN_EVENT_SOURCES = [
+  'cli',
+  'action',
+  'playwright',
+  'retest',
+  'fix',
+  'watch',
+  'schedule',
+  'desktop',
+] as const;
+export const RunEventSourceSchema = z.enum(RUN_EVENT_SOURCES);
+export type RunEventSource = z.infer<typeof RunEventSourceSchema>;
+/** Sources whose findings move the finding lifecycle. `fix` and `desktop` describe an earlier scan. */
+export const LIFECYCLE_SOURCES: readonly RunEventSource[] = [
+  'cli',
+  'action',
+  'playwright',
+  'retest',
+  'watch',
+  'schedule',
+];
+
+export const COVERAGE_SCOPES = ['full', 'partial'] as const;
+export const CoverageScopeSchema = z.enum(COVERAGE_SCOPES);
+export type CoverageScope = z.infer<typeof CoverageScopeSchema>;
+
+/**
+ * Rule families that only run when the user turns them on: AI judges (`ai/`, an AI provider),
+ * PDF checks (`pdf/`, `engines.pdf`) and persona agents (`persona/`, `personas.tasks`). A run
+ * without a family can't find its findings, so their absence proves nothing.
+ */
+export const OPT_IN_FAMILIES = ['ai', 'pdf', 'persona'] as const;
+export const OptInFamilySchema = z.enum(OPT_IN_FAMILIES);
+export type OptInFamily = z.infer<typeof OptInFamilySchema>;
+
+/** The opt-in family of a rule id (`ai/alt-text` -> `ai`), or undefined for rules that always run. */
+export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
+  const slash = ruleId.indexOf('/');
+  if (slash < 1) return undefined;
+  const prefix = ruleId.slice(0, slash);
+  return (OPT_IN_FAMILIES as readonly string[]).includes(prefix)
+    ? (prefix as OptInFamily)
+    : undefined;
+}
+
+/** A salted page hash: 32 hex characters (HMAC-SHA256, truncated). Never a URL. */
+export const PAGE_HASH_PATTERN = /^[0-9a-f]{32}$/;
 
 /** Rule ids look like `keyboard/focus-order-backward`. */
 const RULE_ID = /^[a-z0-9][a-z0-9._/-]{0,119}$/i;
@@ -32,49 +89,140 @@ export const RunEventTargetTypeSchema = z
 export type RunEventTargetType = z.infer<typeof RunEventTargetTypeSchema>;
 
 const count = z.number().int().nonnegative();
+const FINDING_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const RunEventFindingSchema = z.strictObject({
-  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  id: z.string().regex(FINDING_ID),
   ruleId: z.string().regex(RULE_ID),
   tier: TierSchema,
 });
 export type RunEventFinding = z.infer<typeof RunEventFindingSchema>;
 
-export const RunEventSchema = z.strictObject({
-  schemaVersion: z.literal(RUN_EVENT_SCHEMA_VERSION),
+const ToolSchema = z.strictObject({
+  name: z.literal('clear-a11y'),
+  version: z.string().regex(/^[0-9A-Za-z.+-]{1,40}$/),
+});
+const RepoSchema = z.strictObject({
+  name: z.string().regex(REPO_NAME).max(200).optional(),
+  /** Full or abbreviated git commit hash. */
+  commit: z
+    .string()
+    .regex(/^[0-9a-f]{7,64}$/)
+    .optional(),
+});
+const TargetSchema = z.strictObject({
+  type: RunEventTargetTypeSchema,
+  /** Distinct pages (or stories, or app screens) scanned. */
+  pages: count,
+});
+const CountsSchema = z.strictObject({
+  total: count,
+  byTier: z.strictObject({ violation: count, likely: count, 'needs-review': count }),
+  bySc: z.record(z.string().regex(SC), count),
+});
+
+export const RunEventV1Schema = z.strictObject({
+  schemaVersion: z.literal(RUN_EVENT_V1_SCHEMA_VERSION),
   /** Random UUID per run. Lets a server ignore a retried event. */
   runId: z.uuid(),
   /** When the scan finished (ISO 8601). */
   timestamp: z.iso.datetime({ offset: true }),
-  tool: z.strictObject({
-    name: z.literal('clear-a11y'),
-    version: z.string().regex(/^[0-9A-Za-z.+-]{1,40}$/),
-  }),
-  repo: z
-    .strictObject({
-      name: z.string().regex(REPO_NAME).max(200).optional(),
-      /** Full or abbreviated git commit hash. */
-      commit: z
-        .string()
-        .regex(/^[0-9a-f]{7,64}$/)
-        .optional(),
-    })
-    .optional(),
-  target: z.strictObject({
-    type: RunEventTargetTypeSchema,
-    /** Distinct pages (or stories, or app screens) scanned. */
-    pages: count,
-  }),
-  counts: z.strictObject({
-    total: count,
-    byTier: z.strictObject({ violation: count, likely: count, 'needs-review': count }),
-    bySc: z.record(z.string().regex(SC), count),
-  }),
+  tool: ToolSchema,
+  repo: RepoSchema.optional(),
+  target: TargetSchema,
+  counts: CountsSchema,
   findings: z.array(RunEventFindingSchema).max(RUN_EVENT_MAX_FINDINGS),
   /** True when the run had more findings than `RUN_EVENT_MAX_FINDINGS`; `counts` stay exact. */
   truncated: z.boolean().optional(),
 });
-export type RunEvent = z.infer<typeof RunEventSchema>;
+
+const RunEventFindingV2Schema = RunEventFindingSchema.extend({
+  /** Index into `coverage.pages`: the page (url+state+viewport) the finding was on. */
+  page: z.number().int().nonnegative().optional(),
+});
+
+const retestCounts = z.strictObject(
+  Object.fromEntries(RETEST_STATUSES.map((s) => [s, count])) as Record<RetestStatus, typeof count>,
+);
+
+// Kept unrefined: `z.discriminatedUnion` needs plain object members.
+const RunEventV2BaseSchema = z.strictObject({
+  schemaVersion: z.literal(RUN_EVENT_SCHEMA_VERSION),
+  runId: z.uuid(),
+  timestamp: z.iso.datetime({ offset: true }),
+  tool: ToolSchema,
+  repo: RepoSchema.optional(),
+  /** Which entry point produced the run. */
+  source: RunEventSourceSchema,
+  target: TargetSchema,
+  coverage: z.strictObject({
+    scope: CoverageScopeSchema,
+    /** Opt-in salted page hashes (HMAC-SHA256, 32 hex) of every page+state+viewport scanned cleanly. */
+    pages: z.array(z.string().regex(PAGE_HASH_PATTERN)).max(RUN_EVENT_MAX_PAGES).optional(),
+    /**
+     * Opt-in rule families the run had on (`OPT_IN_FAMILIES`), so their findings missing from the
+     * run can count as fixed. Each family at most once.
+     */
+    optIn: z
+      .array(OptInFamilySchema)
+      .max(OPT_IN_FAMILIES.length)
+      .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
+      .optional(),
+  }),
+  counts: CountsSchema,
+  findings: z.array(RunEventFindingV2Schema).max(RUN_EVENT_MAX_FINDINGS),
+  truncated: z.boolean().optional(),
+  retest: z
+    .strictObject({
+      counts: retestCounts,
+      /** Ids of earlier findings this retest proved fixed (resolved or resolved-differently). */
+      fixed: z.array(z.string().regex(FINDING_ID)).max(RUN_EVENT_MAX_FIXED_IDS),
+    })
+    .optional(),
+  review: z
+    .strictObject({ confirmed: count, rejected: count, skipped: count, manual: count })
+    .optional(),
+  fix: z
+    .strictObject({ drafted: count, kept: count, dropped: count, skipped: count, error: count })
+    .optional(),
+});
+
+/** Every finding's page index must point into `coverage.pages`. */
+function checkPageIndexes(
+  e: RunEventV1 | z.infer<typeof RunEventV2BaseSchema>,
+  ctx: z.RefinementCtx,
+): void {
+  if (e.schemaVersion !== 2) return;
+  const n = e.coverage.pages?.length ?? 0;
+  e.findings.forEach((f, i) => {
+    if (f.page !== undefined && f.page >= n) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['findings', i, 'page'],
+        message: 'page index is outside coverage.pages',
+      });
+    }
+  });
+}
+
+export const RunEventV2Schema = RunEventV2BaseSchema.superRefine(checkPageIndexes);
+
+/** What a server accepts: a v1 or v2 event. */
+export const RunEventSchema = z
+  .discriminatedUnion('schemaVersion', [RunEventV1Schema, RunEventV2BaseSchema])
+  .superRefine(checkPageIndexes);
+
+export type RunEventV1 = z.infer<typeof RunEventV1Schema>;
+/** What builders produce (v2). */
+export type RunEvent = z.infer<typeof RunEventV2Schema>;
+export type AnyRunEvent = RunEventV1 | RunEvent;
+
+/** Upgrades a v1 event: a v1 event came from the CLI and covered an unknown part of the target. */
+export function normalizeRunEvent(e: AnyRunEvent): RunEvent {
+  if (e.schemaVersion === 2) return e;
+  const { schemaVersion: _version, ...rest } = e;
+  return { ...rest, schemaVersion: 2, source: 'cli', coverage: { scope: 'partial' } };
+}
 
 export function isValidRepoName(name: string): boolean {
   return name.length <= 200 && REPO_NAME.test(name);
@@ -90,7 +238,7 @@ export const AnalyticsConfigSchema = z
         message: 'must be empty or an http(s) URL',
       })
       .describe(
-        'URL of your own server to send one summary event to after every CLI scan, for example `https://a11y.internal.example.com/runs` (a Clear A11Y server). Empty, the default, means nothing is sent and no network call is made. Setting `DO_NOT_TRACK=1` also turns it off. Events hold counts and finding ids only: never page text, DOM, selectors, screenshots, URLs or user names.',
+        'URL of your own server to send one summary event to after every run: CLI scans, retests, watch sessions, `fix` runs, GitHub Action runs, Playwright reporter runs and desktop reviews, for example `https://a11y.internal.example.com/runs` (a Clear A11Y server). Empty, the default, means nothing is sent and no network call is made. Setting `DO_NOT_TRACK=1` also turns it off. Events hold counts and finding ids only: never page text, DOM, selectors, screenshots, URLs or user names.',
       ),
     repo: z
       .string()
@@ -108,6 +256,31 @@ export const AnalyticsConfigSchema = z
       .describe(
         "Name of the environment variable holding the bearer token for the endpoint (the server's `CLEAR_A11Y_TOKEN`). Tokens are never stored in the config file.",
       ),
+    scope: CoverageScopeSchema.optional().describe(
+      'Overrides how much of the site or repo a run counts as covering. `full`: findings missing from this run count as fixed. `partial`: only findings on pages this run scanned (with `pageHashes`) or a retest proved fixed count as fixed. Applies to CLI scans and GitHub Action runs only. Default: `full` for whole-repo CLI scans and scheduled scans, `partial` for everything else. A run that checked less than its target is always `partial`, whatever this says: `--engines`, an engine switched off in `engines`, `--max-stories` or the story cap, `--previous`, a `--crawl` that reached `--max-pages`, a repo scan with no runtime layer (lint only: no Storybook stories and no `--boot`), a repo scan whose runtime time budget ran out or whose runtime layer failed partway through, or a `--boot` crawl that reached `crawl.maxPages`.',
+    ),
+    pageHashes: z
+      .boolean()
+      .optional()
+      .describe(
+        'Send a salted hash of each page scanned (never the URL), so partial runs such as PR scans can also show fixes on the pages they covered. Needs `pageHashSaltEnv`. Off by default.',
+      ),
+    pageHashSaltEnv: z
+      .string()
+      .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be an environment variable name')
+      .optional()
+      .describe(
+        'Name of the environment variable holding the secret salt for `pageHashes`. Use the same salt across your organization; the server never needs it.',
+      ),
+  })
+  .superRefine((a, ctx) => {
+    if (a.pageHashes && !a.pageHashSaltEnv) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['pageHashSaltEnv'],
+        message: 'pageHashes needs pageHashSaltEnv (the name of the variable holding your salt)',
+      });
+    }
   })
   .prefault({})
   .describe(

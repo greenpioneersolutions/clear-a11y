@@ -17,27 +17,31 @@ Or with Docker (see [Docker](#docker)).
 
 All responses are JSON unless noted. When `CLEAR_A11Y_TOKEN` is set, every endpoint except `/health` needs `Authorization: Bearer <token>`. Errors look like `{ "statusCode": 400, "error": "Bad Request", "message": "...", "issues": [{ "path": "targets.0", "message": "..." }] }`; issues never repeat the values you sent.
 
-| Method and path                                  | Does                                                                 |
-| ------------------------------------------------ | -------------------------------------------------------------------- |
-| `POST /scans`                                    | Queue a scan. `202` with the scan and a `Location` header.           |
-| `GET /scans?status=&limit=`                      | List scans, newest first (`limit` 1 to 200, default 50).             |
-| `GET /scans/:id`                                 | Status, progress, timestamps, error, summary when finished.          |
-| `DELETE /scans/:id`                              | Cancel a queued or running scan.                                     |
-| `GET /scans/:id/results`                         | The canonical JSON report (`ScanResult`). `409` until it succeeded.  |
-| `GET /scans/:id/findings?tier=&wcag=`            | Findings only, optionally filtered by tier and success criterion.    |
-| `GET /scans/:id/report?format=html\|sarif\|json` | A report file. HTML is served with a strict Content-Security-Policy. |
-| `POST /schedules`                                | Create a recurring scan (cron, UTC). `201` with a `Location` header. |
-| `GET /schedules`                                 | List schedules, newest first.                                        |
-| `GET /schedules/:id`                             | One schedule, with its next run time.                                |
-| `PATCH /schedules/:id`                           | Change fields; `null` removes `name`, `config` or `webhookUrl`.      |
-| `DELETE /schedules/:id`                          | Delete the schedule and its run history (`204`). Scans stay.         |
-| `GET /schedules/:id/runs?limit=`                 | Run history, newest first, each with its diff summary.               |
-| `POST /schedules/:id/runs`                       | Run it now, outside the cron schedule. `202`.                        |
-| `GET /schedules/:id/latest-diff`                 | The newest run compared with the run before it.                      |
-| `POST /runs`                                     | Store a run analytics event sent by the CLI. `201` (`200` if known). |
-| `GET /runs/summary`                              | Runs per repo, top 10 recurring rules, findings by tier.             |
-| `POST /mcp`                                      | Remote MCP endpoint (Streamable HTTP), when `CLEAR_A11Y_MCP=on`.     |
-| `GET /health`                                    | `{ "status": "ok", "version", "queue" }`. No token needed.           |
+| Method and path                                         | Does                                                                          |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `POST /scans`                                           | Queue a scan. `202` with the scan and a `Location` header.                    |
+| `GET /scans?status=&limit=`                             | List scans, newest first (`limit` 1 to 200, default 50).                      |
+| `GET /scans/:id`                                        | Status, progress, timestamps, error, summary when finished.                   |
+| `DELETE /scans/:id`                                     | Cancel a queued or running scan.                                              |
+| `GET /scans/:id/results`                                | The canonical JSON report (`ScanResult`). `409` until it succeeded.           |
+| `GET /scans/:id/findings?tier=&wcag=`                   | Findings only, optionally filtered by tier and success criterion.             |
+| `GET /scans/:id/report?format=html\|sarif\|json`        | A report file. HTML is served with a strict Content-Security-Policy.          |
+| `POST /schedules`                                       | Create a recurring scan (cron, UTC). `201` with a `Location` header.          |
+| `GET /schedules`                                        | List schedules, newest first.                                                 |
+| `GET /schedules/:id`                                    | One schedule, with its next run time.                                         |
+| `PATCH /schedules/:id`                                  | Change fields; `null` removes `name`, `config` or `webhookUrl`.               |
+| `DELETE /schedules/:id`                                 | Delete the schedule and its run history (`204`). Scans stay.                  |
+| `GET /schedules/:id/runs?limit=`                        | Run history, newest first, each with its diff summary.                        |
+| `POST /schedules/:id/runs`                              | Run it now, outside the cron schedule. `202`.                                 |
+| `GET /schedules/:id/latest-diff`                        | The newest run compared with the run before it.                               |
+| `POST /runs`                                            | Store a run analytics event. `201` (`200` if known).                          |
+| `GET /runs/summary?repo=&since=&until=&source=`         | Runs per repo and source, top 10 recurring rules, findings by tier, outcomes. |
+| `GET /runs/lifecycle?repo=&since=&until=&findings=`     | Open, new, fixed and reopened findings, median time to fix, weekly trend.     |
+| `GET /runs/export?format=csv\|json&kind=runs\|findings` | Runs or finding histories as JSON or CSV.                                     |
+| `DELETE /runs/:runId`                                   | Delete one run and its findings.                                              |
+| `DELETE /runs?repo=&before=`                            | Delete runs by repo and/or age (one filter required).                         |
+| `POST /mcp`                                             | Remote MCP endpoint (Streamable HTTP), when `CLEAR_A11Y_MCP=on`.              |
+| `GET /health`                                           | `{ "status": "ok", "version", "queue" }`. No token needed.                    |
 
 ### Submit a scan
 
@@ -86,7 +90,7 @@ A scan that throws ends `failed` with an `error` message and is not retried. A s
 
 ### Native app scans
 
-The server can also scan an Android or iOS app through an Appium server on its own machine ([Native apps](../../docs/native.md), ADR 0026). This is **off by default**, because an app scan drives a real emulator, simulator or device. To turn it on:
+The server can also scan an Android or iOS app through an Appium server on its own machine ([Native apps](../../docs/native.md), ADR 0027). This is **off by default**, because an app scan drives a real emulator, simulator or device. To turn it on:
 
 1. On the machine that runs the server's worker, install and start Appium 3 with the `uiautomator2` (Android) or `xcuitest` (iOS) driver, start an emulator, simulator or device, and install your app on it.
 2. Set `CLEAR_A11Y_ALLOW_APP_SCANS=on` (also `true` or `1`), and `CLEAR_A11Y_APPIUM_URL` if Appium is not at `http://127.0.0.1:4723`.
@@ -277,35 +281,54 @@ Schedules and their run history are stored in the SQLite file (`CLEAR_A11Y_DB`),
 
 ## Run analytics
 
-Opt-in and off by default (ADR 0004). When a team sets `analytics.endpoint` in its Clear A11Y config to this server's `/runs`, `clear-a11y scan` posts one small event after each run. The server stores events in SQLite (`CLEAR_A11Y_ANALYTICS_DB`, default `$DATA_DIR/analytics.db`) and summarizes them. Nothing else ever posts here.
+Opt-in and off by default (ADR 0004, ADR 0026). When a team sets `analytics.endpoint` in its Clear A11Y config to this server's `/runs`, the CLI (`scan`, `retest`, `watch`, `fix`), the GitHub Action, the Playwright reporter and the desktop app each post one small event per run. Scheduled scans on this server are stored the same way, without a network call, under the repo name `schedules/<schedule id>`. The server stores events in SQLite (`CLEAR_A11Y_ANALYTICS_DB`, default `$DATA_DIR/analytics.db`) and summarizes them. Nothing else ever posts here. What each source sends, and when a finding counts as fixed, is in [ENTERPRISE.md](../../ENTERPRISE.md#analytics-proving-scans-ran-before-handoff).
+
+`since`, `until` and `before` take a date (`2026-11-01`) or an ISO date-time. A date alone means the start of that UTC day, or the end of it for `until`. Write the `+` of a time zone offset as `%2B` in a query string; a bare `+` is read as a space.
 
 ### `POST /runs`
 
-The body is a run event, validated against core's strict `RunEventSchema`. Unknown fields are refused with `400`, so the server never stores more than the counts and ids below. The response is `201 { "runId", "stored": true }` for a new run, or `200 { "runId", "stored": false }` when that `runId` was already stored (for example, a retried send).
+The body is a run event, validated against core's strict `RunEventSchema` (version 1 or 2; a version 1 event is stored as a `partial` run from the CLI). Unknown fields are refused with `400`, so the server never stores more than the counts, ids and hashes below. The response is `201 { "runId", "stored": true }` for a new run, or `200 { "runId", "stored": false }` when that `runId` was already stored (for example, a retried send).
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "runId": "57c0c433-896f-4d7e-8fcc-d18af97e0f11",
   "timestamp": "2026-12-05T02:51:06.308Z",
   "tool": { "name": "clear-a11y", "version": "0.1.0" },
   "repo": { "name": "acme/checkout-web", "commit": "7ff46ad8c12201e2777c6aafb7602f9928163b2d" },
+  "source": "action",
   "target": { "type": "url", "pages": 2 },
+  "coverage": {
+    "scope": "partial",
+    "pages": ["3f9a1c0be47d52a8c6e01f9d7b2a4c55", "a81d6e2f0c9b4735e1d8f6a2c0b9e347"],
+    "optIn": ["ai"]
+  },
   "counts": {
     "total": 1,
     "byTier": { "violation": 1, "likely": 0, "needs-review": 0 },
     "bySc": { "1.1.1": 1 }
   },
-  "findings": [{ "id": "0fa0aff03cecd7", "ruleId": "static/image-alt", "tier": "violation" }]
+  "findings": [
+    { "id": "0fa0aff03cecd7", "ruleId": "static/image-alt", "tier": "violation", "page": 0 }
+  ]
 }
 ```
 
-`repo` is optional. `findings` holds at most 1000 entries; when a run has more, `truncated` is `true` and `counts` stay exact.
+- `source`: `cli`, `action`, `playwright`, `retest`, `fix`, `watch`, `schedule` or `desktop`.
+- `coverage.scope`: `full` when the run checked the whole repo or site, otherwise `partial`.
+- `coverage.pages` (opt-in, `analytics.pageHashes`): salted HMAC-SHA256 hashes of each page, state and viewport scanned cleanly, 32 hex characters each, at most 1000. A finding's `page` is an index into this list. The server never sees the salt or a URL.
+- `coverage.optIn` (optional): the opt-in check families the run had on, each at most once: `ai` (an AI provider, every judge), `pdf` (`engines.pdf`), `persona` (persona tasks that can all run). Findings of those families (`ai/…`, `pdf/…`, `persona/…`) count as fixed by absence only in a run that lists the family. Stored in the `opt_in` column as a JSON array.
+- `retest` (retest runs): `counts` per retest status and `fixed`, the ids of earlier findings the retest proved fixed.
+- `review` (desktop guided reviews): `confirmed`, `rejected`, `skipped` and `manual` counts.
+- `fix` (`clear-a11y fix`): `drafted`, `kept`, `dropped`, `skipped` and `error` counts.
+- `repo` is optional. `findings` holds at most 1000 entries; when a run has more, or the event would not fit in 95 000 bytes, `truncated` is `true` and `counts` stay exact.
 
 ### `GET /runs/summary`
 
+Filters (all optional): `repo`, `since`, `until`, `source`.
+
 ```sh
-curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/runs/summary
+curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:3000/runs/summary?since=2026-12-01"
 ```
 
 ```json
@@ -319,13 +342,127 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/runs/summary
     { "ruleId": "static/image-alt", "runs": 3, "repos": 2, "findings": 3 },
     { "ruleId": "repo/jsx-a11y/alt-text", "runs": 1, "repos": 1, "findings": 3 }
   ],
-  "findingsByTier": { "violation": 6, "likely": 9, "needs-review": 1, "total": 16 }
+  "findingsByTier": { "violation": 6, "likely": 9, "needs-review": 1, "total": 16 },
+  "bySource": [
+    { "source": "cli", "runs": 2 },
+    { "source": "action", "runs": 1 },
+    { "source": "retest", "runs": 1 }
+  ],
+  "outcomes": {
+    "retest": {
+      "resolved": 3,
+      "resolved-differently": 1,
+      "still-open": 2,
+      "changed": 0,
+      "element-removed": 0,
+      "not-verifiable": 1
+    },
+    "review": null,
+    "fix": null
+  }
 }
 ```
 
 - `runsByRepo`: most runs first. Runs that reported no repo name are grouped under `"repo": null`.
 - `topRecurringRules`: the 10 rule ids found in the most runs, then by finding count. `repos` counts the distinct repos the rule appeared in.
 - `findingsByTier`: sums the exact counts of every run.
+- `bySource`: runs per source, most runs first.
+- `outcomes`: the `retest`, `review` and `fix` counts summed over the matching runs; `null` when no run reported that block.
+
+### `GET /runs/lifecycle`
+
+Each finding's history, worked out from the stored runs per repo and target type (URL runs and repo runs are separate streams): when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule` in the same repo, of the same target type, shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. For a finding of an opt-in check family (rule id starting `ai/`, `pdf/` or `persona/`), the first two count only when the run's `coverage.optIn` lists that family (`ai`, `pdf` or `persona`). `fix` and `desktop` runs never change a finding's status. Each listed finding carries its `target` (`url` or `repo`).
+
+Filters (all optional): `repo`, `since`, `until`. `source` does not apply: the history spans every source. `findings=open`, `fixed` or `all` also lists the findings (at most 5000, then `"findingsTruncated": true`); the default, `none`, leaves the list empty.
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:3000/runs/lifecycle?repo=acme/checkout-web&since=2026-11-01&until=2026-11-30&findings=all"
+```
+
+```json
+{
+  "window": { "since": "2026-11-01T00:00:00.000Z", "until": "2026-11-30T23:59:59.999Z" },
+  "summary": {
+    "open": { "violation": 0, "likely": 1, "needs-review": 0, "total": 1 },
+    "newInWindow": 2,
+    "fixedInWindow": 1,
+    "reopenedInWindow": 0,
+    "timeToFix": {
+      "count": 1,
+      "medianMs": 259200000,
+      "byTier": {
+        "violation": { "count": 1, "medianMs": 259200000 },
+        "likely": { "count": 0, "medianMs": null },
+        "needs-review": { "count": 0, "medianMs": null }
+      }
+    }
+  },
+  "trend": [
+    {
+      "weekStart": "2026-11-02T00:00:00.000Z",
+      "runs": 2,
+      "open": { "violation": 0, "likely": 1, "needs-review": 0, "total": 1 },
+      "new": 2,
+      "fixed": 1,
+      "reopened": 0
+    }
+  ],
+  "findings": [
+    {
+      "repo": "acme/checkout-web",
+      "target": "url",
+      "id": "9b1c2d3e4f5a6b",
+      "ruleId": "keyboard/focus-not-visible",
+      "tier": "likely",
+      "firstSeen": "2026-11-02T09:00:00.000Z",
+      "lastSeen": "2026-11-05T09:00:00.000Z",
+      "status": "open",
+      "reopened": 0
+    },
+    {
+      "repo": "acme/checkout-web",
+      "target": "url",
+      "id": "0fa0aff03cecd7",
+      "ruleId": "static/image-alt",
+      "tier": "violation",
+      "firstSeen": "2026-11-02T09:00:00.000Z",
+      "lastSeen": "2026-11-02T09:00:00.000Z",
+      "status": "fixed",
+      "reopened": 0,
+      "fixedAt": "2026-11-05T09:00:00.000Z",
+      "timeToFixMs": 259200000
+    }
+  ]
+}
+```
+
+- `summary.open`: findings open at the end of the window, by tier.
+- `newInWindow`, `fixedInWindow`, `reopenedInWindow`: how many findings were first seen, fixed or came back inside the window.
+- `timeToFix`: the median time, in milliseconds, from a finding's latest opening (first seen, or its last reopen) to the run that showed it fixed, for findings fixed in the window, overall and by tier.
+- The two "fixed" numbers differ on purpose: `fixedInWindow` counts fix transitions (a finding fixed, reopened and fixed again in the window counts twice), while `timeToFix.count` counts the findings that are fixed now and were fixed in the window.
+- `trend`: one point per UTC week (starting Monday), at most 104: runs that week, open findings at the end of it, and how many were new, fixed and reopened. The first point covers its whole week, so it can include changes from just before `since`.
+
+### `GET /runs/export`
+
+For spreadsheets and BI tools. `kind=runs` (default) returns one row per run, filtered by `repo`, `since`, `until` and `source` like the summary, with the columns `run_id`, `timestamp`, `repo`, `commit`, `source`, `scope`, `target_type`, `pages`, `total`, `violation`, `likely`, `needs_review`, `truncated`. `kind=findings` returns each finding's history, filtered like the lifecycle, with the columns `repo`, `target`, `id`, `rule_id`, `tier`, `status`, `first_seen`, `last_seen`, `fixed_at`, `time_to_fix_ms`, `reopened`.
+
+`format=json` (default) returns an array of rows. `format=csv` returns RFC 4180 CSV with a header row, as a download named `clear-a11y-runs.csv` or `clear-a11y-findings.csv`. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return (also after leading whitespace) gets a leading `'`, so spreadsheets don't run it as a formula. The export is not capped; `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` bounds it.
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" -o runs.csv \
+  "http://127.0.0.1:3000/runs/export?kind=runs&format=csv&repo=acme/checkout-web"
+```
+
+### `DELETE /runs/:runId` and `DELETE /runs`
+
+`DELETE /runs/:runId` deletes one run and its findings: `200 { "deleted": 1 }`, or `404` when there is no such run. `DELETE /runs?repo=&before=` deletes every run of that repo, every run older than `before`, or, with both, runs of that repo older than `before`. At least one is required. It returns `{ "deleted": <count> }`.
+
+### Retention and upgrades
+
+- `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` (default `0`, keep everything): the server deletes runs older than this many days at start-up and then every 24 hours. Age comes from the event's `timestamp`, so runs loaded with an old timestamp are deleted at the next start-up or daily check.
+- Finding histories are computed from the stored runs on every request, so deleting runs also removes them from the lifecycle.
+- A new server migrates an existing `analytics.db` on its first start (new columns, timestamps rewritten to UTC). Back the file up before upgrading. Upgrade the server before the clients: older servers refuse version 2 events.
 
 ## Remote MCP endpoint
 
@@ -347,34 +484,35 @@ The tools are the same code as the local `@clear-a11y/mcp` server ([`@clear-a11y
 
 ## Environment variables
 
-| Variable                          | Default                   | Meaning                                                                                                                                                |
-| --------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `HOST`                            | `127.0.0.1`               | Address to bind. Anything but loopback requires `CLEAR_A11Y_TOKEN`.                                                                                    |
-| `PORT`                            | `3000`                    | Port.                                                                                                                                                  |
-| `CLEAR_A11Y_TOKEN`                | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                  |
-| `DATA_DIR`                        | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                             |
-| `CLEAR_A11Y_DB`                   | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                     |
-| `CLEAR_A11Y_ANALYTICS_DB`         | `$DATA_DIR/analytics.db`  | SQLite file for run analytics (`POST /runs`).                                                                                                          |
-| `REDIS_URL`                       | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                               |
-| `CLEAR_A11Y_WORKERS`              | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                             |
-| `ALLOWED_TARGETS`                 | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                      |
-| `CLEAR_A11Y_MAX_TARGETS`          | `20`                      | Targets per scan (`targets` plus `config.targets`).                                                                                                    |
-| `CLEAR_A11Y_MAX_PAGES`            | `50`                      | Upper bound for `config.crawl.maxPages`.                                                                                                               |
-| `CLEAR_A11Y_MAX_TIMEOUT_MS`       | `120000`                  | Upper bound for `config.timeoutMs`.                                                                                                                    |
-| `RATE_LIMIT_PER_MINUTE`           | `30`                      | `POST /scans` per client IP per minute; `0` turns it off.                                                                                              |
-| `CLEAR_A11Y_MAX_BODY_BYTES`       | `100000`                  | Largest accepted request body.                                                                                                                         |
-| `CLEAR_A11Y_AI_KEY_ENVS`          | (none)                    | Environment variable names a request may reference as `ai.apiKeyEnv` (anthropic, openai). Empty = requests can only use `ai.provider: none` or `mock`. |
-| `TRUST_PROXY`                     | `false`                   | Set `true` behind a reverse proxy so rate limits see the client IP.                                                                                    |
-| `CLEAR_A11Y_SCHEDULER`            | `on`                      | Run due schedules from this process (`on`/`off`). Turn it off on all but one container if they don't share the SQLite file.                            |
-| `CLEAR_A11Y_MAX_SCHEDULES`        | `50`                      | Most schedules this server keeps.                                                                                                                      |
-| `CLEAR_A11Y_MIN_SCHEDULE_MINUTES` | `15`                      | Shortest allowed gap between two runs of a schedule.                                                                                                   |
-| `ALLOWED_WEBHOOKS`                | (none)                    | Comma-separated origins webhooks may call. Without it, any host that resolves only to public addresses.                                                |
-| `CLEAR_A11Y_WEBHOOK_SECRET`       | (none)                    | At least 16 characters. Signs webhook bodies (`X-Clear-A11y-Signature`).                                                                               |
-| `CLEAR_A11Y_MCP`                  | `off`                     | `on` serves the MCP tools at `/mcp`. Needs `CLEAR_A11Y_TOKEN`, and `ALLOWED_TARGETS` when `HOST` is not loopback.                                      |
-| `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`  | (none)                    | Comma-separated browser origins allowed to call `/mcp`. Requests with any other `Origin` header get `403`.                                             |
-| `CLEAR_A11Y_MCP_MAX_CONCURRENT`   | `1`                       | Scans and keyboard walks `/mcp` runs at once (1 to 16).                                                                                                |
-| `CLEAR_A11Y_ALLOW_APP_SCANS`      | `off`                     | `on` (also `true` or `1`) accepts native app scans (`kind: "app"`). See [Native app scans](#native-app-scans).                                         |
-| `CLEAR_A11Y_APPIUM_URL`           | `http://127.0.0.1:4723`   | The Appium server app scans drive (an `http://` or `https://` URL). Requests cannot change it.                                                         |
+| Variable                              | Default                   | Meaning                                                                                                                                                |
+| ------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HOST`                                | `127.0.0.1`               | Address to bind. Anything but loopback requires `CLEAR_A11Y_TOKEN`.                                                                                    |
+| `PORT`                                | `3000`                    | Port.                                                                                                                                                  |
+| `CLEAR_A11Y_TOKEN`                    | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                  |
+| `DATA_DIR`                            | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                             |
+| `CLEAR_A11Y_DB`                       | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                     |
+| `CLEAR_A11Y_ANALYTICS_DB`             | `$DATA_DIR/analytics.db`  | SQLite file for run analytics (`/runs`). Migrated in place on upgrade; back it up first.                                                               |
+| `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` | `0`                       | Delete run analytics older than this many days, at start-up and every 24 hours (0 to 36500). `0` keeps everything.                                     |
+| `REDIS_URL`                           | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                               |
+| `CLEAR_A11Y_WORKERS`                  | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                             |
+| `ALLOWED_TARGETS`                     | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                      |
+| `CLEAR_A11Y_MAX_TARGETS`              | `20`                      | Targets per scan (`targets` plus `config.targets`).                                                                                                    |
+| `CLEAR_A11Y_MAX_PAGES`                | `50`                      | Upper bound for `config.crawl.maxPages`.                                                                                                               |
+| `CLEAR_A11Y_MAX_TIMEOUT_MS`           | `120000`                  | Upper bound for `config.timeoutMs`.                                                                                                                    |
+| `RATE_LIMIT_PER_MINUTE`               | `30`                      | `POST /scans` per client IP per minute; `0` turns it off.                                                                                              |
+| `CLEAR_A11Y_MAX_BODY_BYTES`           | `100000`                  | Largest accepted request body. Run analytics events stay under 95 000 bytes, so keep it at 100000 or more.                                             |
+| `CLEAR_A11Y_AI_KEY_ENVS`              | (none)                    | Environment variable names a request may reference as `ai.apiKeyEnv` (anthropic, openai). Empty = requests can only use `ai.provider: none` or `mock`. |
+| `TRUST_PROXY`                         | `false`                   | Set `true` behind a reverse proxy so rate limits see the client IP.                                                                                    |
+| `CLEAR_A11Y_SCHEDULER`                | `on`                      | Run due schedules from this process (`on`/`off`). Turn it off on all but one container if they don't share the SQLite file.                            |
+| `CLEAR_A11Y_MAX_SCHEDULES`            | `50`                      | Most schedules this server keeps.                                                                                                                      |
+| `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`     | `15`                      | Shortest allowed gap between two runs of a schedule.                                                                                                   |
+| `ALLOWED_WEBHOOKS`                    | (none)                    | Comma-separated origins webhooks may call. Without it, any host that resolves only to public addresses.                                                |
+| `CLEAR_A11Y_WEBHOOK_SECRET`           | (none)                    | At least 16 characters. Signs webhook bodies (`X-Clear-A11y-Signature`).                                                                               |
+| `CLEAR_A11Y_MCP`                      | `off`                     | `on` serves the MCP tools at `/mcp`. Needs `CLEAR_A11Y_TOKEN`, and `ALLOWED_TARGETS` when `HOST` is not loopback.                                      |
+| `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`      | (none)                    | Comma-separated browser origins allowed to call `/mcp`. Requests with any other `Origin` header get `403`.                                             |
+| `CLEAR_A11Y_MCP_MAX_CONCURRENT`       | `1`                       | Scans and keyboard walks `/mcp` runs at once (1 to 16).                                                                                                |
+| `CLEAR_A11Y_ALLOW_APP_SCANS`          | `off`                     | `on` (also `true` or `1`) accepts native app scans (`kind: "app"`). See [Native app scans](#native-app-scans).                                         |
+| `CLEAR_A11Y_APPIUM_URL`               | `http://127.0.0.1:4723`   | The Appium server app scans drive (an `http://` or `https://` URL). Requests cannot change it.                                                         |
 
 ## Security model
 

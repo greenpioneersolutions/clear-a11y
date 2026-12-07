@@ -82,6 +82,7 @@ describe('reportRun: no network unless configured', () => {
     const warn = vi.fn();
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'url',
       analytics: resolveConfig({}).analytics,
       gitDir: '.',
@@ -102,6 +103,7 @@ describe('reportRun: no network unless configured', () => {
     const spy = spyFetch();
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'url',
       analytics: analytics('http://127.0.0.1:9/runs'),
       gitDir: '.',
@@ -122,6 +124,7 @@ describe('reportRun: sending', () => {
       args.includes('rev-parse') ? 'abcdef1234567' : 'git@github.com:acme/checkout-web.git';
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'url',
       analytics: analytics('https://a11y.internal.test/runs', { tokenEnv: 'A11Y_TOKEN' }),
       gitDir: '.',
@@ -150,6 +153,7 @@ describe('reportRun: sending', () => {
     const spy = spyFetch();
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'repo',
       analytics: analytics('https://a.test/runs', { repo: 'payments' }),
       gitDir: '.',
@@ -164,6 +168,7 @@ describe('reportRun: sending', () => {
     const warn = vi.fn();
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'url',
       analytics: analytics('https://a.test/runs'),
       gitDir: '.',
@@ -184,6 +189,7 @@ describe('reportRun: sending', () => {
     const warn = vi.fn();
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'url',
       analytics: analytics('https://a.test/runs', { tokenEnv: 'MISSING_TOKEN' }),
       gitDir: '.',
@@ -201,6 +207,7 @@ describe('reportRun: sending', () => {
     const warn = vi.fn();
     const outcome = await reportRun({
       result,
+      source: 'cli',
       target: 'url',
       analytics: analytics('https://a.test/runs'),
       gitDir: '.',
@@ -241,7 +248,7 @@ describe('sendRunEvent against a real local server', () => {
     await new Promise((r) => server.close(r));
   });
 
-  const event = buildRunEvent(result, { target: 'url' });
+  const event = buildRunEvent(result, { target: 'url', source: 'cli', scope: 'partial' });
 
   it('delivers the JSON event', async () => {
     hang = false;
@@ -264,5 +271,230 @@ describe('sendRunEvent against a real local server', () => {
     const out = await sendRunEvent(event, { endpoint: `${base}/runs`, timeoutMs: 200 });
     expect(out).toEqual({ ok: false, reason: 'timed out after 200 ms' });
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('reportRun: v2 fields', () => {
+  const base = {
+    result,
+    target: 'repo' as const,
+    gitDir: '.',
+    git: noGit,
+  };
+
+  it('passes source and defaults scope to partial', async () => {
+    const outcome = await reportRun({
+      ...base,
+      source: 'action',
+      analytics: analytics('https://a.test/runs'),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(outcome.status === 'sent' && outcome.event.source).toBe('action');
+    expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('partial');
+  });
+
+  it("uses the caller's scope, but analytics.scope wins", async () => {
+    const callerFull = await reportRun({
+      ...base,
+      source: 'cli',
+      scope: 'full',
+      analytics: analytics('https://a.test/runs'),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(callerFull.status === 'sent' && callerFull.event.coverage.scope).toBe('full');
+    const configWins = await reportRun({
+      ...base,
+      source: 'cli',
+      scope: 'full',
+      analytics: analytics('https://a.test/runs', { scope: 'partial' }),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(configWins.status === 'sent' && configWins.event.coverage.scope).toBe('partial');
+  });
+
+  it.each(['retest', 'watch', 'playwright'] as const)(
+    'ignores analytics.scope for source %s',
+    async (source) => {
+      const outcome = await reportRun({
+        ...base,
+        source,
+        scope: 'partial',
+        analytics: analytics('https://a.test/runs', { scope: 'full' }),
+        env: {},
+        fetch: spyFetch().fetch,
+      });
+      expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('partial');
+    },
+  );
+
+  it('honours analytics.scope for the action source', async () => {
+    const outcome = await reportRun({
+      ...base,
+      source: 'action',
+      scope: 'partial',
+      analytics: analytics('https://a.test/runs', { scope: 'full' }),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('full');
+  });
+
+  it('sends page hashes when pageHashes is on and the salt variable is set', async () => {
+    const spy = spyFetch();
+    const outcome = await reportRun({
+      ...base,
+      source: 'cli',
+      analytics: resolveConfig({
+        analytics: {
+          endpoint: 'https://a.test/runs',
+          pageHashes: true,
+          pageHashSaltEnv: 'A11Y_SALT',
+        },
+      }).analytics,
+      env: { A11Y_SALT: 'org-salt' },
+      fetch: spy.fetch,
+    });
+    expect(outcome.status).toBe('sent');
+    const body = JSON.parse(String(spy.calls[0]?.init.body));
+    expect(body.coverage.pages).toHaveLength(1);
+    expect(body.findings[0].page).toBe(0);
+    expect(String(spy.calls[0]?.init.body)).not.toContain('127.0.0.1');
+  });
+
+  it('warns once and sends without hashes when the salt variable is empty', async () => {
+    const spy = spyFetch();
+    const warn = vi.fn();
+    const outcome = await reportRun({
+      ...base,
+      source: 'cli',
+      analytics: resolveConfig({
+        analytics: {
+          endpoint: 'https://a.test/runs',
+          pageHashes: true,
+          pageHashSaltEnv: 'A11Y_SALT',
+        },
+      }).analytics,
+      env: {},
+      warn,
+      fetch: spy.fetch,
+    });
+    expect(outcome.status).toBe('sent');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain('A11Y_SALT');
+    const body = JSON.parse(String(spy.calls[0]?.init.body));
+    expect(body.coverage.pages).toBeUndefined();
+    expect(body.findings[0].page).toBeUndefined();
+  });
+
+  it.each(['pages', 'engines'] as const)(
+    'ignores a config scope of full for a run narrowed to %s',
+    async (narrowed) => {
+      for (const source of ['cli', 'action'] as const) {
+        const outcome = await reportRun({
+          ...base,
+          source,
+          scope: 'full',
+          narrowed,
+          analytics: analytics('https://a.test/runs', { scope: 'full' }),
+          env: {},
+          fetch: spyFetch().fetch,
+        });
+        expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('partial');
+      }
+    },
+  );
+
+  it('sends no page hashes for an engine-narrowed run, but keeps them for a page-narrowed one', async () => {
+    const hashed = resolveConfig({
+      analytics: {
+        endpoint: 'https://a.test/runs',
+        pageHashes: true,
+        pageHashSaltEnv: 'A11Y_SALT',
+      },
+    }).analytics;
+    const send = async (narrowed: 'pages' | 'engines') => {
+      const spy = spyFetch();
+      await reportRun({
+        ...base,
+        source: 'cli',
+        narrowed,
+        analytics: hashed,
+        env: { A11Y_SALT: 'org-salt' },
+        fetch: spy.fetch,
+      });
+      return JSON.parse(String(spy.calls[0]?.init.body));
+    };
+    const engines = await send('engines');
+    expect(engines.coverage).toEqual({ scope: 'partial' });
+    expect(engines.findings[0].page).toBeUndefined();
+    const pages = await send('pages');
+    expect(pages.coverage.scope).toBe('partial');
+    expect(pages.coverage.pages).toHaveLength(1);
+    expect(pages.findings[0].page).toBe(0);
+  });
+
+  it('sends coverage.optIn only when the caller gives the opt-in families', async () => {
+    const withOptIn = async (optIn?: ('ai' | 'pdf' | 'persona')[]) => {
+      const outcome = await reportRun({
+        ...base,
+        source: 'cli',
+        ...(optIn === undefined ? {} : { optIn }),
+        analytics: analytics('https://a.test/runs'),
+        env: {},
+        fetch: spyFetch().fetch,
+      });
+      return outcome.status === 'sent' ? outcome.event.coverage : undefined;
+    };
+    expect((await withOptIn(['pdf', 'ai']))?.optIn).toEqual(['ai', 'pdf']);
+    expect((await withOptIn([]))?.optIn).toEqual([]);
+    expect(await withOptIn()).not.toHaveProperty('optIn');
+  });
+
+  it('uses options.repo after analytics.repo and before the git remote', async () => {
+    const git: GitRunner = async (args) =>
+      args.includes('rev-parse') ? undefined : 'https://h.test/x/other.git';
+    const viaOption = await reportRun({
+      ...base,
+      git,
+      source: 'action',
+      repo: 'acme/from-action',
+      analytics: analytics('https://a.test/runs'),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(viaOption.status === 'sent' && viaOption.event.repo).toEqual({
+      name: 'acme/from-action',
+    });
+    const viaConfig = await reportRun({
+      ...base,
+      git,
+      source: 'action',
+      repo: 'acme/from-action',
+      analytics: analytics('https://a.test/runs', { repo: 'payments' }),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(viaConfig.status === 'sent' && viaConfig.event.repo).toEqual({ name: 'payments' });
+  });
+
+  it('ignores an options.repo that is not a plain name and falls back to the git remote', async () => {
+    const git: GitRunner = async (args) =>
+      args.includes('rev-parse') ? undefined : 'https://h.test/x/other.git';
+    const outcome = await reportRun({
+      ...base,
+      git,
+      source: 'action',
+      repo: 'https://user:token@github.com/acme/web',
+      analytics: analytics('https://a.test/runs'),
+      env: {},
+      fetch: spyFetch().fetch,
+    });
+    expect(outcome.status).toBe('sent');
+    const repo = outcome.status === 'sent' ? outcome.event.repo : undefined;
+    expect(repo?.name).not.toMatch(/token|user/);
+    expect(repo?.name).toBe('x/other');
   });
 });

@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const appSrc = join(root, 'native', 'app', 'src');
 const expectedNativeDir = join(root, 'expected-native');
 
-/** WCAG criteria of each native rule (RuleMeta in packages/engines/native, ADR 0026). */
+/** WCAG criteria of each native rule (RuleMeta in packages/engines/native, ADR 0027). */
 const NATIVE_RULE_CRITERIA: Readonly<Record<string, readonly string[]>> = {
   'native/missing-label': ['1.1.1', '4.1.2'],
   'native/label-in-name': ['2.5.3'],

@@ -30,6 +30,8 @@ The first time you scan a website, the app needs Playwright's Chromium. Settings
 
 6. **Settings.** The AI provider is **None** by default: nothing leaves your computer. To use AI judges, choose Anthropic, OpenAI, Azure OpenAI or a local Ollama model and enter the **name** of the environment variable that holds your API key. The app never stores keys and never shows them; it only tells you whether the variable is set. Consumer chat subscription logins are not supported (see [providers.md](providers.md)).
 
+   **Run analytics** is off by default. If your organization runs a [Clear A11Y server](self-hosting.md#run-analytics), enter its `/runs` URL and, if needed, a repo name and the **name** of the environment variable that holds the server token (set the variable before you start the app). When a live review ends, the app then sends one summary: how many findings you confirmed, rejected and skipped, and how many issues you logged yourself. It sends no findings, page text or URLs, and it never reads git information from its working folder, so the repo name is only what you type here. `DO_NOT_TRACK=1` turns it off.
+
 Ctrl+1 to Ctrl+6 (Cmd on macOS) open the six pages from anywhere.
 
 ## Your data

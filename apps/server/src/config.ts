@@ -21,6 +21,8 @@ export interface ServerConfig {
   redisUrl?: string;
   /** SQLite file for run analytics (`POST /runs`, `GET /runs/summary`). */
   analyticsDbPath: string;
+  /** Run analytics older than this many days are pruned (start-up, then daily). 0 keeps all. */
+  analyticsRetentionDays: number;
   /** Scans run at once by this process. 0 = API only (workers run elsewhere, BullMQ). */
   workers: number;
   /** Origins (with optional `*.` host wildcard) scans may target. Empty = any public address. */
@@ -55,7 +57,7 @@ export interface ServerConfig {
   /** Scans and keyboard walks /mcp runs at once. */
   mcpMaxConcurrent: number;
   /**
-   * Accept native app scans (`kind: "app"`, ADR 0026). Off by default: an app scan drives the
+   * Accept native app scans (`kind: "app"`, ADR 0027). Off by default: an app scan drives the
    * emulator, simulator or device behind `appiumUrl` on this machine.
    */
   allowAppScans: boolean;
@@ -96,6 +98,7 @@ const EnvSchema = z.object({
   CLEAR_A11Y_MAX_TIMEOUT_MS: int(1000, 600_000).default(120_000),
   RATE_LIMIT_PER_MINUTE: int(0, 100_000).default(30),
   CLEAR_A11Y_MAX_BODY_BYTES: int(1024, 10_000_000).default(100_000),
+  CLEAR_A11Y_ANALYTICS_RETENTION_DAYS: int(0, 36_500).default(0),
   CLEAR_A11Y_AI_KEY_ENVS: z.string().default(''),
   TRUST_PROXY: z.enum(['true', 'false', '1', '0', '']).default(''),
   CLEAR_A11Y_SCHEDULER: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('true'),
@@ -214,6 +217,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     maxTimeoutMs: e.CLEAR_A11Y_MAX_TIMEOUT_MS,
     rateLimitPerMinute: e.RATE_LIMIT_PER_MINUTE,
     maxBodyBytes: e.CLEAR_A11Y_MAX_BODY_BYTES,
+    analyticsRetentionDays: e.CLEAR_A11Y_ANALYTICS_RETENTION_DAYS,
     aiKeyEnvs,
     trustProxy: e.TRUST_PROXY === 'true' || e.TRUST_PROXY === '1',
     scheduler: ['true', '1', 'on'].includes(e.CLEAR_A11Y_SCHEDULER),

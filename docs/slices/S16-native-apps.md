@@ -2,7 +2,7 @@
 
 ## Goal
 
-Scan native iOS and Android apps with Clear A11Y: deterministic native checks on captured screens, an AI judge for label quality, React Native source mapping, entry points in the CLI, MCP server, server, desktop app and test runners, a fixture app, and a native benchmark layer. Findings use the existing `Finding` and `ScanResult` shapes. Decisions: [RFC 0001](../rfcs/0001-native-app-scanning.md) and [ADR 0026](../adr/0026-native-app-scanning.md).
+Scan native iOS and Android apps with Clear A11Y: deterministic native checks on captured screens, an AI judge for label quality, React Native source mapping, entry points in the CLI, MCP server, server, desktop app and test runners, a fixture app, and a native benchmark layer. Findings use the existing `Finding` and `ScanResult` shapes. Decisions: [RFC 0001](../rfcs/0001-native-app-scanning.md) and [ADR 0027](../adr/0027-native-app-scanning.md).
 
 ## Wave
 
@@ -37,7 +37,7 @@ S01 (runner and Finding), S06 (reporter), S07 (AI providers and judges), S09 (re
 - **Entry points:** `clear-a11y scan app://<appId>`, MCP `scan_app`, `@clear-a11y/native-testing` (runner-neutral plus WebdriverIO), server and desktop accept app targets (server gated by `allowAppScans`), reporter handles `app://` page URLs.
 - **Fixture app and benchmark:** an Expo app under `fixtures/native/app`, expected findings in `fixtures/expected-native/`, recorded captures, and a native benchmark layer.
 - **CI:** live Android and iOS jobs and a live integration test that skips without a device.
-- **Docs:** RFC 0001, ADR 0026, this slice, the [native apps guide](../native.md), rule pages under `docs/rules/native/`.
+- **Docs:** RFC 0001, ADR 0027, this slice, the [native apps guide](../native.md), rule pages under `docs/rules/native/`.
 
 ## Out of scope
 
@@ -80,8 +80,8 @@ Expected findings live in `fixtures/expected-native/<screen>.json`; the keyboard
 
 ## Acceptance criteria
 
-- [ ] RFC 0001 and ADR 0026 are merged and indexed.
-- [ ] Every rule in ADR 0026 has a unit test, a seeded fixture screen, a correct-pattern screen, an expected-findings entry and a rule page.
+- [ ] RFC 0001 and ADR 0027 are merged and indexed.
+- [ ] Every rule in ADR 0027 has a unit test, a seeded fixture screen, a correct-pattern screen, an expected-findings entry and a rule page.
 - [ ] `pnpm nx run bench:run -- --filter=native` scores the recorded layer; precision of `violation` is at or above 0.95; the delta is recorded.
 - [ ] The live job passes on an Android emulator and an iOS simulator.
 - [ ] `clear-a11y scan app://...`, MCP `scan_app` and `@clear-a11y/native-testing` produce findings with evidence and tiers.

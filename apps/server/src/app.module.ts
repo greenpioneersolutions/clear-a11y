@@ -1,8 +1,10 @@
 import {
   Inject,
+  Logger,
   Module,
   type DynamicModule,
   type OnModuleDestroy,
+  type OnModuleInit,
   type Provider,
   type Type,
 } from '@nestjs/common';
@@ -45,6 +47,8 @@ import {
 } from './tokens.js';
 import { WorkerService } from './worker/worker.service.js';
 
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
 /** Swappable pieces, for tests. */
 export interface AppOverrides {
   queue?: ScanQueue;
@@ -64,10 +68,34 @@ export function openQueue(config: ServerConfig): Promise<ScanQueue> {
 }
 
 @Module({})
-export class AppModule implements OnModuleDestroy {
-  constructor(@Inject(RUN_STORE) private readonly runs: RunStore) {}
+export class AppModule implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('RunRetention');
+  private pruneTimer: NodeJS.Timeout | undefined;
+
+  constructor(
+    @Inject(RUN_STORE) private readonly runs: RunStore,
+    @Inject(SERVER_CONFIG) private readonly config: ServerConfig,
+  ) {}
+
+  /** With a retention setting: prune once now, then every 24 hours. */
+  onModuleInit(): void {
+    const days = this.config.analyticsRetentionDays;
+    if (days <= 0) return;
+    const prune = (): void => {
+      try {
+        const n = this.runs.prune(new Date(Date.now() - days * 86_400_000));
+        this.logger.log(`Pruned ${n} run(s) older than ${days} day(s).`);
+      } catch (err) {
+        this.logger.error(`Pruning old runs failed: ${err instanceof Error ? err.message : err}`);
+      }
+    };
+    prune();
+    this.pruneTimer = setInterval(prune, PRUNE_INTERVAL_MS);
+    this.pruneTimer.unref();
+  }
 
   onModuleDestroy(): void {
+    if (this.pruneTimer) clearInterval(this.pruneTimer);
     this.runs.close();
   }
 

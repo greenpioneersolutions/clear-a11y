@@ -109,7 +109,12 @@ export async function testProvider(
       message: 'No provider is set. AI judges are off and nothing is sent anywhere.',
     };
   }
-  const section = toScanConfig({ ai, scan: { crawl: false, maxPages: 1 }, browsers: {} }).ai;
+  const section = toScanConfig({
+    ai,
+    scan: { crawl: false, maxPages: 1 },
+    analytics: { endpoint: '' },
+    browsers: {},
+  }).ai;
   const names = relevantEnvNames(ai);
   let provider;
   try {

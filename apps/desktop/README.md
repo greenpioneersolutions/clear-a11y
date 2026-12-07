@@ -12,7 +12,7 @@ Private package (`@clear-a11y/desktop`, Nx project `desktop`). Installers, signi
 - **Focus path.** The keyboard walk drawn over the element boxes: numbered stops, arrows in Tab order, backward jumps red, dashed and labelled "backward", followed by the same path as a numbered list (the text alternative). Layout comes from the reporter's `layoutFocusPath`.
 - **Review questions.** One `needs-review` question at a time: Yes, No or Skip, with an optional note. Shortcuts Alt+Shift+Y, Alt+Shift+N, Alt+Shift+S (never a single key, WCAG 2.1.4). Answers are saved locally as calibration data and never change a finding's tier.
 - **Review live.** Opens the scan's pages in a headed Playwright Chromium window with the guided review overlay from `@clear-a11y/review` (the same as `clear-a11y review`): every finding, Agree / Disagree / Skip, issues the scan missed, focus paths, state replay, form posts and navigation blocked. One review at a time; the session lives in `review/<scan id>/` and resumes when you press **Review live** again. Each verdict is also a calibration row (with `verdict`), and the audit report is written next to the session. See [docs/review.md](../../docs/review.md).
-- **Settings.** AI provider (default **None**), model, the **name** of the environment variable that holds the API key, base URL for Azure/Ollama, which key variables are set (yes/no only), **Test connection**. Scan options (crawl same-site links, page cap). Browser setup. Export review answers as JSON.
+- **Settings.** AI provider (default **None**), model, the **name** of the environment variable that holds the API key, base URL for Azure/Ollama, which key variables are set (yes/no only), **Test connection**. Scan options (crawl same-site links, page cap). Run analytics (off by default: endpoint, repo name and the **name** of the token variable; when a live review ends, one event with verdict counts only, source `desktop`). Browser setup. Export review answers as JSON.
 - **Keyboard and screen readers.** Landmarks, one `h1` per view, focus moves to the view heading on navigation and the change is announced in a polite live region, visible focus, AA contrast in light and dark, reduced motion respected, reflow at 320 CSS px, 40px+ targets, and an app menu with Ctrl/Cmd+1...6 for the six views.
 
 ### Native app targets
@@ -66,14 +66,14 @@ Checklist from [Electron's security guide](https://www.electronjs.org/docs/lates
 
 Everything lives in Electron's `userData` folder (macOS `~/Library/Application Support/Clear A11Y`, Windows `%APPDATA%\Clear A11Y`, Linux `~/.config/Clear A11Y`). Set `CLEAR_A11Y_DESKTOP_DATA_DIR` to use another folder.
 
-| File                | Contents                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| `clear-a11y.db`     | SQLite (Node's built-in `node:sqlite`): the scan queue (`desktop-scans`) and `calibration_answers` |
-| `scans/<id>/`       | Each scan's canonical `report.json` and its `artifacts/` (screenshot crops)                        |
-| `review/<scan id>/` | Live review session (`session.json`), `audit.html`, `audit.json` and `calibration.json`            |
-| `targets.json`      | Your targets                                                                                       |
-| `settings.json`     | Provider choice, model, key variable **name**, base URL, scan options, browsers folder             |
-| `calibration.json`  | Only when `node:sqlite` is unavailable (fallback store, same rows)                                 |
+| File                | Contents                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clear-a11y.db`     | SQLite (Node's built-in `node:sqlite`): the scan queue (`desktop-scans`) and `calibration_answers`                                                    |
+| `scans/<id>/`       | Each scan's canonical `report.json` and its `artifacts/` (screenshot crops)                                                                           |
+| `review/<scan id>/` | Live review session (`session.json`), `audit.html`, `audit.json` and `calibration.json`                                                               |
+| `targets.json`      | Your targets                                                                                                                                          |
+| `settings.json`     | Provider choice, model, key variable **name**, base URL, scan options, browsers folder, run analytics endpoint, repo name and token variable **name** |
+| `calibration.json`  | Only when `node:sqlite` is unavailable (fallback store, same rows)                                                                                    |
 
 **API keys are never stored by the app.** Settings hold the name of an environment variable (for example `ANTHROPIC_API_KEY`); the AI package reads the key from the environment at scan time. Set the variable before you start the app. The UI only shows whether a variable is set, never its value, and messages are scrubbed of key values. There is no consumer chat-subscription login of any kind; see [docs/providers.md](../../docs/providers.md). With the default provider `None`, no page content leaves your computer.
 
