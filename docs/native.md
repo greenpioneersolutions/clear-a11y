@@ -1,6 +1,6 @@
 # Native apps
 
-Clear A11Y can scan native iOS and Android apps. It drives an emulator, simulator or device through [Appium](https://appium.io), captures each screen you name (what a screen reader sees, a screenshot, the screen at a larger text size and in landscape), and checks those captures. Findings land in the same JSON, SARIF and HTML reports as your web pages. Each one has a WCAG criterion, a tier and evidence: the element as the platform's accessibility tree describes it, plus a screenshot crop for the checks that compare pixels.
+Clear A11Y can scan native iOS and Android apps. It drives an emulator, simulator or device through [Appium](https://appium.io), captures each screen you name (what a screen reader sees, a screenshot, the screen at a larger text size and in landscape), and checks those captures. Findings land in the same JSON, SARIF and HTML reports as your web pages. Each one has a WCAG criterion, a tier and evidence, such as the element as the platform's accessibility tree describes it, the measured values (sizes, contrast ratios, colors), or a screenshot crop.
 
 [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/) applies WCAG to software that is not on the web, so the criteria are the ones you already know: names and roles, target size, contrast, text resize, orientation and keyboard use.
 
