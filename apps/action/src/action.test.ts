@@ -368,6 +368,60 @@ describe('sendRunAnalytics', () => {
     });
   });
 
+  it('sends separate url and repo events for a mixed run, with disjoint findings', async () => {
+    const lint = createFinding({
+      ruleId: 'repo/jsx-a11y/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-repo',
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+      target: { selector: 'img' },
+      message: 'img needs alt text.',
+    });
+    const mixed: ScanResult = {
+      ...result,
+      pages: [...result.pages, { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] }],
+      findings: [finding, lint],
+      summary: summarize([finding, lint]),
+    };
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result: mixed,
+      config: { analytics: { endpoint: 'https://a.test/runs' } },
+      target: 'both',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(2);
+    const byTarget = Object.fromEntries(
+      calls.map((c) => [(c.body['target'] as { type: string }).type, c.body]),
+    );
+    expect(Object.keys(byTarget).sort()).toEqual(['repo', 'url']);
+    const ids = (body: Record<string, unknown> | undefined) =>
+      JSON.stringify(body?.['findings'] ?? body);
+    expect(byTarget['url']).toMatchObject({ counts: { total: 1 } });
+    expect(byTarget['repo']).toMatchObject({ counts: { total: 1 } });
+    expect(ids(byTarget['url'])).toContain(finding.id);
+    expect(ids(byTarget['url'])).not.toContain(lint.id);
+    expect(ids(byTarget['repo'])).toContain(lint.id);
+    expect(ids(byTarget['repo'])).not.toContain(finding.id);
+  });
+
+  it('sends one event for a url-only or repo-only run, even with target both', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs' } },
+      target: 'both',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   it('lets analytics.scope and analytics.repo win', async () => {
     const { calls, fetch } = spyFetch();
     await sendRunAnalytics({

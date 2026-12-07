@@ -26,7 +26,9 @@ import {
   reportRun,
   scan,
   scanRepo,
+  splitByTarget,
   VERSION,
+  type RunEventInput,
   type RunNarrowing,
 } from '@clear-a11y/runner';
 import { readEventRange, type CommitRange } from './event.js';
@@ -78,8 +80,15 @@ export function actionNarrowing(run: {
 export async function sendRunAnalytics(options: {
   result: ScanResult;
   config: ClearA11yConfigInput;
-  target: 'repo' | 'url';
+  /**
+   * `both`: the run scanned URLs and repo sources, so the result is split and sent as two events,
+   * one per target type, keeping each finding-lifecycle stream separate.
+   */
+  target: 'repo' | 'url' | 'both';
   narrowed?: RunNarrowing;
+  /** Per-kind narrowing for `both`; each falls back to `narrowed`. */
+  narrowedUrl?: RunNarrowing;
+  narrowedRepo?: RunNarrowing;
   env: NodeJS.ProcessEnv;
   cwd: string;
   fetch?: typeof fetch;
@@ -87,20 +96,32 @@ export async function sendRunAnalytics(options: {
   try {
     const config = resolveConfig(options.config);
     const repo = options.env['GITHUB_REPOSITORY']?.trim();
-    await reportRun({
-      result: options.result,
-      source: 'action',
-      scope: 'partial',
-      ...(options.narrowed ? { narrowed: options.narrowed } : {}),
-      ai: config.ai.provider !== 'none',
-      target: options.target,
-      analytics: config.analytics,
-      ...(repo && isValidRepoName(repo) ? { repo } : {}),
-      gitDir: options.cwd,
-      env: options.env,
-      warn: (line) => core.warning(line.trim()),
-      ...(options.fetch ? { fetch: options.fetch } : {}),
-    });
+    const send = (
+      result: RunEventInput,
+      target: 'repo' | 'url',
+      narrowed: RunNarrowing | undefined,
+    ) =>
+      reportRun({
+        result,
+        source: 'action',
+        scope: 'partial',
+        ...(narrowed ? { narrowed } : {}),
+        ai: config.ai.provider !== 'none',
+        target,
+        analytics: config.analytics,
+        ...(repo && isValidRepoName(repo) ? { repo } : {}),
+        gitDir: options.cwd,
+        env: options.env,
+        warn: (line) => core.warning(line.trim()),
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      });
+    if (options.target !== 'both') {
+      await send(options.result, options.target, options.narrowed);
+      return;
+    }
+    const parts = splitByTarget(options.result);
+    if (parts.url) await send(parts.url, 'url', options.narrowedUrl ?? options.narrowed);
+    if (parts.repo) await send(parts.repo, 'repo', options.narrowedRepo ?? options.narrowed);
   } catch (err) {
     core.warning(`clear-a11y: analytics event not sent (${(err as Error).message}).`);
   }
@@ -109,6 +130,11 @@ export async function sendRunAnalytics(options: {
 const narrowing = (run: Parameters<typeof actionNarrowing>[0]) => {
   const narrowed = actionNarrowing(run);
   return narrowed ? { narrowed } : {};
+};
+
+const optional = <K extends string>(key: K, run: Parameters<typeof actionNarrowing>[0]) => {
+  const narrowed = actionNarrowing(run);
+  return narrowed ? { [key]: narrowed } : {};
 };
 
 const actionsLogger: Logger = {
@@ -371,17 +397,33 @@ export async function run(options: RunOptions = {}): Promise<RunResult> {
   if (summaryFile) await appendFile(summaryFile, `${summary}\n`);
   else core.info(summary);
 
+  const repoSide = lint || stories.length > 0;
+  const pagesRun = { matched: pageUrls.length, scanned: urls.length };
+  const storiesRun = { matched: storyIds.length, scanned: stories.length };
+  const crawl =
+    crawledPages !== undefined ? { crawl: { pages: crawledPages, maxPages: inputs.maxPages } } : {};
+  const none = { matched: 0, scanned: 0 };
   await sendRunAnalytics({
     result,
     config: inputs.config,
-    target: lint || stories.length ? 'repo' : 'url',
+    // A run that scanned URLs and repo sources reports each kind as its own event.
+    target: repoSide && urls.length ? 'both' : repoSide ? 'repo' : 'url',
     ...narrowing({
       changedOnly: files !== undefined,
-      pages: { matched: pageUrls.length, scanned: urls.length },
-      stories: { matched: storyIds.length, scanned: stories.length },
-      ...(crawledPages !== undefined
-        ? { crawl: { pages: crawledPages, maxPages: inputs.maxPages } }
-        : {}),
+      pages: pagesRun,
+      stories: storiesRun,
+      ...crawl,
+    }),
+    ...optional('narrowedUrl', {
+      changedOnly: files !== undefined,
+      pages: pagesRun,
+      stories: none,
+      ...crawl,
+    }),
+    ...optional('narrowedRepo', {
+      changedOnly: files !== undefined,
+      pages: none,
+      stories: storiesRun,
     }),
     env,
     cwd,
