@@ -78,10 +78,21 @@ Use this if you would rather not install Node and Playwright browsers on your co
 
 ```sh
 docker build -f apps/cli/Dockerfile -t clear-a11y/cli .
-docker run --rm -it -p 127.0.0.1:7341:7341 -v "$PWD/.clear-a11y:/data" clear-a11y/cli
+mkdir -p .clear-a11y
+docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" -v "$PWD/.clear-a11y:/data" clear-a11y/cli
 ```
 
+The program in the image runs as a non-root user. `--user "$(id -u):$(id -g)"` runs it as you instead, so it can write saved scans into the `.clear-a11y` folder you mounted, and the files belong to you. Create the folder first: if it is missing, Docker creates it owned by root and saving fails. If you don't need the reports on your own disk, use a named volume instead, which needs neither step:
+
+```sh
+docker run --rm -it -p 127.0.0.1:7341:7341 -v clear-a11y-data:/data clear-a11y/cli
+```
+
+If saving fails anyway, the scan still finishes and shows its results in the panel; the bridge prints a warning that the report was not saved.
+
 The terminal prints `Clear A11Y engine listening on ws://127.0.0.1:7341`, followed by a note that it is listening on all interfaces inside the container. That is expected: only the `-p 127.0.0.1:7341:7341` mapping decides who can reach it. Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
+
+Under Docker, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, use `npx clear-a11y connect` instead.
 
 ### Pairing
 
@@ -144,7 +155,7 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 
 **"Chrome does not let extensions check this page".** It is a Chrome page or the Web Store. Open a normal web page.
 
-**Interactive checks did not run.** You declined them for this site, or the bridge could not start a browser. Install one with `pnpm exec playwright install chromium`, then allow interactive checks for the site again.
+**Interactive checks did not run.** You declined them for this site, the tab moved to a different site after you chose **Scan this page** (interactive checks only run on the site you allowed), the page is a `localhost` dev server and the bridge runs in Docker, or the bridge could not start a browser. Install one with `pnpm exec playwright install chromium`, then allow interactive checks for the site again.
 
 **The debugging banner stays after a scan.** Close the side panel or the tab; Chrome detaches the debugger. If it keeps happening, file an issue with the bridge's terminal output.
 
