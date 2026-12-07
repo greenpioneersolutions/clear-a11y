@@ -23,7 +23,10 @@ import { runTabScan, type TabScanRequest } from './scan-tab.js';
 export const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 export const HELLO_TIMEOUT_MS = 10_000;
 export const PING_INTERVAL_MS = 20_000;
-export const COMMAND_TIMEOUT_MS = 30_000;
+/** One CDP command; axe's Runtime.evaluate on a very large page can legitimately take over 30 s. */
+export const COMMAND_TIMEOUT_MS = 120_000;
+/** One whole scan, from scan message to result. */
+export const SCAN_TIMEOUT_MS = 10 * 60_000;
 export const MAX_BAD_MESSAGES = 20;
 
 /** Close codes the bridge uses on the /extension socket. */
@@ -38,6 +41,7 @@ export const CLOSE_CODES = {
 
 const RELAY_PREFIX = '/cdp/';
 const NO_ANSWER = 'Your browser did not answer';
+const SCAN_TOO_LONG = 'The scan took too long and was stopped.';
 const DISCONNECTED = 'Your browser disconnected from the local engine';
 
 const PAIR_FAILED_MESSAGES = {
@@ -61,6 +65,10 @@ export interface BridgeOptions {
   pairing?: Pairing;
   /** Tests inject a fake scan. */
   runScan?: typeof runTabScan;
+  /** Cap on one scan. Defaults to SCAN_TIMEOUT_MS; tests shorten it. */
+  scanTimeoutMs?: number;
+  /** Cap on one CDP command. Defaults to COMMAND_TIMEOUT_MS; tests shorten it. */
+  commandTimeoutMs?: number;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -174,6 +182,8 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   const log = options.log ?? silentLogger;
   const pairing = options.pairing ?? new Pairing();
   const runScan = options.runScan ?? runTabScan;
+  const scanTimeoutMs = options.scanTimeoutMs ?? SCAN_TIMEOUT_MS;
+  const commandTimeoutMs = options.commandTimeoutMs ?? COMMAND_TIMEOUT_MS;
   const allowedIds = [PINNED_EXTENSION_ID, ...(options.extensionIds ?? [])];
   const aiProvider = resolveConfig(options.config ?? {}).ai.provider;
 
@@ -206,7 +216,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       const timer = setTimeout(() => {
         conn.pending.delete(reqId);
         reject(new Error(NO_ANSWER));
-      }, COMMAND_TIMEOUT_MS);
+      }, commandTimeoutMs);
       conn.pending.set(reqId, { resolve, reject, timer });
       send(conn, build(reqId));
     });
@@ -218,7 +228,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     conn.bad += 1;
     if (conn.bad >= MAX_BAD_MESSAGES) {
       log.warn('The extension sent too many invalid messages; disconnecting it');
-      closeConnection(conn, CLOSE_CODES.badMessages, 'Too many invalid messages');
+      closeConnection(
+        conn,
+        CLOSE_CODES.badMessages,
+        'Too many messages the local engine did not understand. Connect again.',
+      );
     }
   }
 
@@ -232,7 +246,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         expected: PROTOCOL_VERSION,
         message: `This extension uses bridge protocol ${message.protocol}, but the local engine uses protocol ${PROTOCOL_VERSION}. Update the extension and clear-a11y to the same release.`,
       });
-      closeConnection(conn, CLOSE_CODES.protocolMismatch, 'Protocol mismatch');
+      closeConnection(
+        conn,
+        CLOSE_CODES.protocolMismatch,
+        'The extension and the CLI use different versions. Update the extension or the CLI so both match.',
+      );
       return;
     }
     clearTimeout(conn.helloTimer);
@@ -260,14 +278,21 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       send(conn, { type: 'paired', token: result.token });
       return;
     }
-    if (result.reason === 'locked') {
-      log.warn('Too many wrong pairing codes; a new code was issued');
-    }
     send(conn, {
       type: 'pair-failed',
       reason: result.reason,
       message: PAIR_FAILED_MESSAGES[result.reason],
     });
+    if (result.reason === 'locked') {
+      log.warn('Too many wrong pairing codes; a new code was issued');
+      closeConnection(
+        conn,
+        CLOSE_CODES.badMessages,
+        'Too many wrong pairing codes. Connect again and use the new code in your terminal.',
+      );
+    } else if (result.reason === 'wrong-code') {
+      onBadMessage(conn);
+    }
   }
 
   function onCdpResponse(
@@ -308,7 +333,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         return;
       case 'scan':
         if (!conn.ready) {
-          closeConnection(conn, CLOSE_CODES.notReady, 'Pair before scanning');
+          closeConnection(
+            conn,
+            CLOSE_CODES.notReady,
+            'Pair the extension with the code in your terminal first.',
+          );
           return;
         }
         enqueueScan(conn, message);
@@ -359,6 +388,8 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   }
 
   function onExtensionConnection(ws: WebSocket): void {
+    // A socket that is closing may not have emitted 'close' yet; a quick reconnect must not be refused.
+    if (active && active.ws.readyState !== WebSocket.OPEN) onExtensionClosed(active);
     if (active) {
       ws.on('error', () => undefined);
       ws.close(CLOSE_CODES.anotherBrowser, 'Another browser is connected');
@@ -371,7 +402,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       closed: false,
       bad: 0,
       helloTimer: setTimeout(() => {
-        closeConnection(conn, CLOSE_CODES.helloTimeout, 'No hello received');
+        closeConnection(
+          conn,
+          CLOSE_CODES.helloTimeout,
+          'The extension did not say hello in time. Connect again.',
+        );
       }, HELLO_TIMEOUT_MS),
       // The traffic also keeps the extension's MV3 service worker alive.
       pingTimer: setInterval(() => send(conn, { type: 'ping' }), PING_INTERVAL_MS),
@@ -387,8 +422,10 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   // --- scans and the per-scan CDP relay ----------------------------------------------------------
 
   function enqueueScan(conn: ExtensionConnection, message: ScanMessage): void {
-    // One scan at a time. runOneScan never rejects, so the chain never breaks.
-    scanQueue = scanQueue.then(() => runOneScan(conn, message));
+    // One scan at a time. The catch keeps the chain alive whatever happens inside a scan.
+    scanQueue = scanQueue
+      .then(() => runOneScan(conn, message))
+      .catch((error: unknown) => log.error('Scan queue error', { message: errorMessage(error) }));
   }
 
   async function runOneScan(conn: ExtensionConnection, message: ScanMessage): Promise<void> {
@@ -430,15 +467,22 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       interactive: message.interactive,
       ...(message.title !== undefined ? { title: message.title } : {}),
     };
+    let scanTimer: NodeJS.Timeout | undefined;
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      scanTimer = setTimeout(() => reject(new Error(SCAN_TOO_LONG)), scanTimeoutMs);
+    });
     try {
-      const output = await runScan(scanRequest, {
-        endpoint: `ws://${formatHost(relayHost)}:${boundPort}${path}`,
-        tabCommand: (method, params) => port.command(method, params, undefined),
-        ...(options.config !== undefined ? { config: options.config } : {}),
-        ...(options.outDir !== undefined ? { outDir: options.outDir } : {}),
-        log,
-        progress: (text) => send(conn, { type: 'scan-progress', id, message: text }),
-      });
+      const output = await Promise.race([
+        runScan(scanRequest, {
+          endpoint: `ws://${formatHost(relayHost)}:${boundPort}${path}`,
+          tabCommand: (method, params) => port.command(method, params, undefined),
+          ...(options.config !== undefined ? { config: options.config } : {}),
+          ...(options.outDir !== undefined ? { outDir: options.outDir } : {}),
+          log,
+          progress: (text) => send(conn, { type: 'scan-progress', id, message: text }),
+        }),
+        tooLong,
+      ]);
       send(conn, {
         type: 'scan-result',
         id,
@@ -450,6 +494,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       log.warn('Scan failed', { id, message: errorMessage(error) });
       send(conn, { type: 'scan-error', id, message: errorMessage(error) });
     } finally {
+      clearTimeout(scanTimer);
       if (!conn.closed) {
         // Fire and forget: the next scan must not wait on a browser that stopped answering.
         request(conn, (reqId) => ({ type: 'cdp-detach', reqId, tabId })).catch(() => undefined);
@@ -490,7 +535,8 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
 
     if (path === EXTENSION_PATH) {
       if (!isAllowedExtensionOrigin(req.headers.origin, allowedIds)) {
-        log.warn('Refused a connection from an origin that is not the Clear A11Y extension');
+        // Debug level and no origin: a web page can trigger this at will, so it must not flood the log.
+        log.debug('Refused a connection from an origin that is not the Clear A11Y extension');
         refuseUpgrade(socket, 403);
         return;
       }
@@ -546,6 +592,8 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     pairing,
     close() {
       closing ??= (async () => {
+        // Let the extension explain why it lost the engine, then drop the socket without waiting.
+        if (active) closeConnection(active, CLOSE_CODES.shuttingDown, 'The local engine stopped.');
         for (const ws of extensionWss.clients) ws.terminate();
         for (const ws of relayWss.clients) ws.terminate();
         if (active) onExtensionClosed(active);

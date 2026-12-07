@@ -267,9 +267,32 @@ describe('startBridge: hello and pairing', () => {
     }
     expect(reasons).toEqual(['wrong-code', 'wrong-code', 'wrong-code', 'wrong-code', 'locked']);
     expect(warn).toHaveBeenCalledWith('Too many wrong pairing codes; a new code was issued');
-    // The fixed code was replaced, so it no longer works.
-    client.send({ type: 'pair', code: CODE });
-    expect(await client.inbox.next()).toMatchObject({ type: 'pair-failed', reason: 'wrong-code' });
+    // The lockout also ends the connection (defense in depth against guessing).
+    expect((await client.closed).code).toBe(CLOSE_CODES.badMessages);
+    // The fixed code was replaced, so it no longer works; the reconnect is accepted at once.
+    const again = await connect(bridge);
+    again.send(hello());
+    await again.inbox.next();
+    again.send({ type: 'pair', code: CODE });
+    expect(await again.inbox.next()).toMatchObject({ type: 'pair-failed', reason: 'wrong-code' });
+  });
+
+  it('counts each wrong code toward the bad-message limit', async () => {
+    const stubbed = {
+      tryPair: () => ({ ok: false, reason: 'wrong-code' }),
+      isValidToken: () => false,
+    } as unknown as Pairing;
+    const bridge = await start({ pairing: stubbed });
+    const client = await connect(bridge);
+    client.send(hello());
+    await client.inbox.next();
+    for (let i = 0; i < 19; i += 1) client.send({ type: 'pair', code: 'ZZZZZZZZ' });
+    for (let i = 0; i < 19; i += 1) await client.inbox.next();
+    client.send({ type: 'pair', code: 'ZZZZZZZZ' });
+    expect(await client.closed).toEqual({
+      code: CLOSE_CODES.badMessages,
+      reason: 'Too many messages the local engine did not understand. Connect again.',
+    });
   });
 
   it('answers the wrong protocol with protocol-mismatch and closes', async () => {
@@ -280,7 +303,11 @@ describe('startBridge: hello and pairing', () => {
       type: 'protocol-mismatch',
       expected: PROTOCOL_VERSION,
     });
-    expect((await client.closed).code).toBe(CLOSE_CODES.protocolMismatch);
+    const closed = await client.closed;
+    expect(closed.code).toBe(CLOSE_CODES.protocolMismatch);
+    expect(closed.reason).toBe(
+      'The extension and the CLI use different versions. Update the extension or the CLI so both match.',
+    );
   });
 
   it('closes a second extension connection with 4001', async () => {
@@ -290,21 +317,36 @@ describe('startBridge: hello and pairing', () => {
     expect(await second.closed).toEqual({ code: 4001, reason: 'Another browser is connected' });
   });
 
-  it('accepts a new connection after the first one closes', async () => {
+  it('accepts a new connection on the first try once the first one sent its close frame', async () => {
     const bridge = await start();
     const first = await connect(bridge);
     first.ws.close();
+    // The client's close event fires after the server received the close frame, so the server's
+    // socket is no longer OPEN even if its own close event is still pending.
     await first.closed;
-    // The server sees the close shortly after the client; retry until it does.
-    for (;;) {
-      const next = await connect(bridge);
-      next.send(hello());
-      const outcome = await Promise.race([
-        next.inbox.next().then(() => 'answered' as const),
-        next.closed.then(() => 'closed' as const),
-      ]);
-      if (outcome === 'answered') break;
-    }
+    const next = await connect(bridge);
+    next.send(hello());
+    expect(await next.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('tells the extension why when the bridge stops', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    await bridge.close();
+    expect(await client.closed).toEqual({
+      code: CLOSE_CODES.shuttingDown,
+      reason: 'The local engine stopped.',
+    });
+  });
+
+  it('does not log the origin of a refused /extension connection above debug level', async () => {
+    const warn = vi.fn();
+    const debug = vi.fn();
+    const log: Logger = { debug, info: vi.fn(), warn, error: vi.fn() };
+    const bridge = await start({ log });
+    await refusedStatus(`ws://127.0.0.1:${bridge.port}/extension`, 'https://evil.example');
+    expect(warn).not.toHaveBeenCalled();
+    expect(JSON.stringify(debug.mock.calls)).not.toContain('evil.example');
   });
 
   it('closes with 4003 when scan comes before ready', async () => {
@@ -313,7 +355,10 @@ describe('startBridge: hello and pairing', () => {
     client.send(hello());
     await client.inbox.next();
     client.send(scanMessage());
-    expect((await client.closed).code).toBe(4003);
+    expect(await client.closed).toEqual({
+      code: 4003,
+      reason: 'Pair the extension with the code in your terminal first.',
+    });
   });
 
   it('drops invalid messages and closes after 20 of them', async () => {
@@ -324,7 +369,10 @@ describe('startBridge: hello and pairing', () => {
     // Still open after 19 bad messages.
     expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
     client.ws.send('not json');
-    expect((await client.closed).code).toBe(CLOSE_CODES.badMessages);
+    expect(await client.closed).toEqual({
+      code: CLOSE_CODES.badMessages,
+      reason: 'Too many messages the local engine did not understand. Connect again.',
+    });
   });
 
   it('treats pair before hello as an invalid message', async () => {
@@ -344,7 +392,10 @@ describe('startBridge: timers', () => {
     // The server registers the connection (and its hello timer) before the client sees 'open'.
     const client = await connect(bridge);
     vi.advanceTimersByTime(HELLO_TIMEOUT_MS);
-    expect((await client.closed).code).toBe(CLOSE_CODES.helloTimeout);
+    expect(await client.closed).toEqual({
+      code: CLOSE_CODES.helloTimeout,
+      reason: 'The extension did not say hello in time. Connect again.',
+    });
   });
 
   it('sends ping every 20 seconds', async () => {
@@ -446,6 +497,53 @@ describe('startBridge: scans', () => {
     }
     expect(ids).toEqual(['a', 'b']);
     expect(order).toEqual(['start a', 'end a', 'start b', 'end b']);
+  });
+
+  it('keeps the queue going when a scan fails, and stops a scan that never finishes', async () => {
+    const endpoint = deferred<string>();
+    const playwrightClosed = deferred<void>();
+    const runScan = vi.fn<FakeScan>(async (request, deps) => {
+      if (request.id === 'slow') {
+        const playwright = track(new WebSocket(deps.endpoint));
+        playwright.once('close', () => playwrightClosed.resolve());
+        await once(playwright, 'open');
+        endpoint.resolve(deps.endpoint);
+        return new Promise<never>(() => undefined);
+      }
+      return { result: scanResult, html: '' };
+    });
+    const bridge = await start({ runScan, scanTimeoutMs: 30 });
+    const client = await readyClient(bridge);
+    client.send(scanMessage('slow'));
+    client.send(scanMessage('after'));
+    expect(await client.inbox.next()).toEqual({
+      type: 'scan-error',
+      id: 'slow',
+      message: 'The scan took too long and was stopped.',
+    });
+    expect(await client.inbox.next()).toMatchObject({ type: 'cdp-detach', tabId: 7 });
+    await playwrightClosed.promise;
+    expect(await refusedStatus(await endpoint.promise)).toBe(404);
+    // The next queued scan still runs.
+    expect(await client.inbox.next()).toMatchObject({ type: 'scan-result', id: 'after' });
+  });
+
+  it('fails a CDP command the browser does not answer within the command timeout', async () => {
+    const outcome = deferred<string>();
+    const runScan = vi.fn<FakeScan>(async (_request, deps) => {
+      outcome.resolve(
+        await deps.tabCommand('Runtime.evaluate').then(
+          () => 'resolved',
+          (error: unknown) => (error instanceof Error ? error.message : String(error)),
+        ),
+      );
+      return { result: scanResult, html: '' };
+    });
+    const bridge = await start({ runScan, commandTimeoutMs: 30 });
+    const client = await readyClient(bridge);
+    client.send(scanMessage());
+    expect(await client.inbox.next()).toMatchObject({ type: 'cdp-command' });
+    expect(await outcome.promise).toBe('Your browser did not answer');
   });
 
   it('refuses a relay connection that has an Origin header', async () => {
