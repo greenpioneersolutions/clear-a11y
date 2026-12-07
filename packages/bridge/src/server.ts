@@ -39,6 +39,8 @@ export const CLOSE_CODES = {
   shuttingDown: 1001,
 } as const;
 
+/** How long close() waits for the extension's close handshake before terminating. */
+const SHUTDOWN_CLOSE_WAIT_MS = 1000;
 const RELAY_PREFIX = '/cdp/';
 const NO_ANSWER = 'Your browser did not answer';
 const SCAN_TOO_LONG = 'The scan took too long and was stopped.';
@@ -592,10 +594,21 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     pairing,
     close() {
       closing ??= (async () => {
-        // Let the extension explain why it lost the engine, then drop the socket without waiting.
-        if (active) closeConnection(active, CLOSE_CODES.shuttingDown, 'The local engine stopped.');
-        for (const ws of extensionWss.clients) ws.terminate();
+        // Let the extension explain why it lost the engine: wait (briefly) for the close handshake.
+        if (active) {
+          const ws = active.ws;
+          const done = new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, SHUTDOWN_CLOSE_WAIT_MS);
+            ws.once('close', () => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+          closeConnection(active, CLOSE_CODES.shuttingDown, 'The local engine stopped.');
+          if (ws.readyState !== WebSocket.CLOSED) await done;
+        }
         for (const ws of relayWss.clients) ws.terminate();
+        for (const ws of extensionWss.clients) ws.terminate();
         if (active) onExtensionClosed(active);
         relays.clear();
         extensionWss.close();
