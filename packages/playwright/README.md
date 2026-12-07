@@ -54,6 +54,17 @@ export default defineConfig<A11yTestOptions>({
 | `screenshots` | `false`       | Capture screenshot crops as evidence.                                                     |
 | `config`      | `{}`          | A Clear A11Y config (engine options, AI provider, `timeoutMs`).                           |
 
+## Reporter options
+
+| Option      | Default                     | What it does                                                                                    |
+| ----------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `outputDir` | `clear-a11y-report`         | Report folder, relative to the Playwright config.                                               |
+| `formats`   | `['json', 'sarif', 'html']` | Which files to write.                                                                           |
+| `summary`   | `true`                      | Print the one-line summary at the end.                                                          |
+| `analytics` | none                        | Opt-in run analytics, same shape as the `analytics` section of a Clear A11Y config (see below). |
+
+With `analytics: { endpoint: 'https://a11y.internal.example.com/runs', tokenEnv: 'CLEAR_A11Y_ANALYTICS_TOKEN' }`, the reporter sends one summary event (source `playwright`, scope `partial`) to your own Clear A11Y server after the reports are written: counts and finding ids, never URLs or page text. Nothing is sent without an `endpoint`, `DO_NOT_TRACK=1` always turns it off, and a failed send never fails the run. See [run analytics](https://greenpioneersolutions.github.io/clear-a11y/guides/self-hosting/#run-analytics).
+
 ## Which engines run where
 
 Only engines that read the page run on your test's page: `static` (axe-core), `voice` and, if you configured an AI provider, `ai`. The engines that press keys, click or resize (`keyboard`, `states`, `visual`, `at`, `widgets`, `personas`) are off by default. With `interactive: true` they run on a new tab in the same browser context, so they are signed in like your test but never touch its page.

@@ -101,10 +101,10 @@ The request and response formats, the webhook body and how to check its signatur
 
 ## Run analytics
 
-Your accessibility team can use this server to see that developers ran Clear A11Y before handing work over, and which problems recur. Analytics are **off by default**, and events only ever go to a server you run. The design is in [ADR 0004](adr/0004-run-analytics.md).
+Your accessibility team can use this server to see that developers ran Clear A11Y before handing work over, which problems recur, and which findings get fixed. Analytics are **off by default**, and events only ever go to a server you run. What each source sends, when a finding counts as fixed, and the page hash trade-off are explained in [ENTERPRISE.md](../ENTERPRISE.md#analytics-proving-scans-ran-before-handoff). The design is in [ADR 0004](adr/0004-run-analytics.md) and [ADR 0026](adr/0026-run-analytics-v2.md).
 
-1. **Run the server** as in sections 1 to 3 above. It always serves `POST /runs` and `GET /runs/summary` behind the same bearer token. Events are stored in `$DATA_DIR/analytics.db` (SQLite), or in the file named by `CLEAR_A11Y_ANALYTICS_DB`.
-2. **Point the CLI at it** in your shared config:
+1. **Run the server** as in sections 1 to 3 above. It always serves the `/runs` endpoints below behind the same bearer token. Events are stored in `$DATA_DIR/analytics.db` (SQLite), or in the file named by `CLEAR_A11Y_ANALYTICS_DB`.
+2. **Point the clients at it** in your shared config:
 
    ```json
    {
@@ -115,21 +115,57 @@ Your accessibility team can use this server to see that developers ran Clear A11
    }
    ```
 
-   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. After each `clear-a11y scan` or `clear-a11y retest`, the CLI posts one event with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the scan. `DO_NOT_TRACK=1` turns sending off.
+   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. The CLI (`scan`, `retest`, `watch`, `fix`) and the GitHub Action read this config; the Playwright reporter takes the same settings as its `analytics` option, and the desktop app has them in **Settings → Run analytics**. Each run posts one event with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the run. `DO_NOT_TRACK=1` turns sending off.
 
-3. **Read the summary:**
+3. **Scheduled scans on this server are recorded too.** After each successful scheduled run, the server stores an event in its own database, under the repo name `schedules/<schedule id>`, with source `schedule`. Nothing goes over the network for this, and no client config is needed.
 
-   ```sh
-   curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" https://a11y.internal.example.com/runs/summary
-   ```
+4. **Build the dashboard** with `clear-a11y analytics --server https://a11y.internal.example.com`. It writes `analytics.html` and `analytics.json` to `.clear-a11y/analytics`. See the [CLI guide](../apps/docs/content/guides/cli.md#analytics-dashboard).
 
-   It returns runs per repo, the 10 rules found in the most runs, and total findings by tier. Request and response examples are in the [server README](../apps/server/README.md#run-analytics).
+### Endpoints
+
+Request and response examples are in the [server README](../apps/server/README.md#run-analytics).
+
+| Method and path       | Does                                                                                                                                                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /runs`          | Stores one event. Version 1 events from older clients are still accepted.                                                                                                                                                                             |
+| `GET /runs/summary`   | Runs per repo and per source, the 10 rules found in the most runs, findings by tier, and summed retest, review and fix outcomes. Filters: `repo`, `since`, `until`, `source`.                                                                         |
+| `GET /runs/lifecycle` | Open findings by tier, findings new, fixed and reopened in the window, the median time to fix (overall and by tier), and a weekly trend. Filters: `repo`, `since`, `until`. `findings=open`, `fixed` or `all` also lists the findings (at most 5000). |
+| `GET /runs/export`    | `kind=runs` (one row per run, filtered like the summary) or `kind=findings` (each finding's history, filtered like the lifecycle), as `format=json` (default) or `csv`.                                                                               |
+| `DELETE /runs/:runId` | Deletes one run and its findings. `404` if there is no such run.                                                                                                                                                                                      |
+| `DELETE /runs`        | Deletes runs by `repo`, `before` or both (at least one is required). Returns `{ "deleted": <count> }`.                                                                                                                                                |
+
+```sh
+curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" \
+  "https://a11y.internal.example.com/runs/summary?repo=acme/checkout-web&source=action&since=2026-11-01"
+curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" -o findings.csv \
+  "https://a11y.internal.example.com/runs/export?kind=findings&format=csv"
+```
+
+Dates:
+
+- `since`, `until` and `before` take a date (`2026-11-01`) or an ISO date-time. A date alone means the start of that day (UTC) for `since` and `before`, and the end of that day for `until`.
+- In a query string, write the `+` of a time zone offset as `%2B` (`2026-11-01T09:00:00%2B02:00`). A bare `+` reads as a space and the request is refused. `clear-a11y analytics` encodes it for you.
+- `source` does not apply to `/runs/lifecycle` or to `kind=findings` exports: a finding's history is worked out across every source.
+
+The export is not capped; its size is bounded by your retention setting. In CSV, a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so spreadsheets don't run it as a formula.
+
+### Retention and deletion
+
+Runs are kept forever unless you set `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS`. With a value above 0, the server deletes runs older than that many days when it starts and then every 24 hours. Age is measured from the time in the event (when the scan finished), not when the server received it, so if you load older runs into the server, those already past the limit are deleted at the next start-up or daily check.
+
+Finding histories are worked out from the stored runs whenever you ask for them, so deleting a run also removes it from every finding's history. Keep runs for longer than the period you report on.
+
+### Upgrading
+
+- **Upgrade the server before the clients.** Current clients send version 2 events, which older servers refuse.
+- **The database migrates itself.** The first start of a new server adds the new columns to an existing `analytics.db` and rewrites stored timestamps to UTC. Back up `analytics.db` before you upgrade. Runs stored before the upgrade count as `partial` CLI runs, so they never mark a finding fixed on their own.
+- **Body size.** Clients keep each event under 95 000 bytes, below the default `CLEAR_A11Y_MAX_BODY_BYTES` of 100 000. If you lower that limit, large events are refused.
 
 Things to plan for:
 
-- **One token.** The server has a single token. Anyone who can post runs can also submit scans and read reports. To give developers a token that only feeds analytics, run a separate instance just for analytics, with its own token and `CLEAR_A11Y_WORKERS=0` so it never runs scans.
+- **One token.** The server has a single token. Anyone who can post runs can also submit scans, read reports, and read, export or delete analytics. To give developers a token that only feeds analytics, run a separate instance just for analytics, with its own token and `CLEAR_A11Y_WORKERS=0` so it never runs scans. Scheduled scans are then recorded on the instance that runs them, not on the analytics instance.
 - **Several API containers.** Each container writes its own `analytics.db` unless the containers share `DATA_DIR`. SQLite on a network file system isn't recommended, so point `analytics.endpoint` at a single instance.
-- **Retention.** There's no deletion endpoint yet. The data is one SQLite file (tables `runs` and `run_findings`); back it up, query it, or prune it with `sqlite3` as your policy requires.
+- **Backups.** The data is one SQLite file (tables `runs` and `run_findings`); back it up and query it as your policy requires.
 
 ## Remote MCP for your team's agents
 

@@ -105,6 +105,7 @@ export default defineConfig({
             'architecture/adr/0019-human-verdict-layer',
             'architecture/adr/0022-ticket-export',
             'architecture/adr/0025-fix-pull-requests',
+            'architecture/adr/0026-run-analytics-v2',
             'architecture/github-action',
           ],
         },

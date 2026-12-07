@@ -6,7 +6,7 @@ Accessibility testing for pull requests. The action works out what a pull reques
 - **Stories**: Storybook stories of the changed components, from a built Storybook.
 - **Source**: accessibility lint of the changed source files (the [repo static layer](../../docs/repo-scanning.md)).
 
-It writes **SARIF** for GitHub code scanning, a self-contained **HTML report**, a **job summary** on the run page, and outputs you can gate on. It needs no Clear A11Y account, no API key and no token beyond what your workflow already has. The default AI provider is `none`; nothing leaves the runner.
+It writes **SARIF** for GitHub code scanning, a self-contained **HTML report**, a **job summary** on the run page, and outputs you can gate on. It needs no Clear A11Y account, no API key and no token beyond what your workflow already has. The default AI provider is `none`; nothing leaves the runner unless your config turns on an AI provider or [run analytics](#run-analytics).
 
 ## Quick start
 
@@ -137,6 +137,20 @@ The job fails (exit code 1) when findings reach `fail-on`. Only `violation` find
 - **Job summary** (`$GITHUB_STEP_SUMMARY`): counts by tier, the top 50 findings with links to the W3C Understanding page of each WCAG criterion, where they are (page URL or `file:line`), the needs-review questions in a collapsed list, scan errors, and what was scanned (changed files, routes, fallbacks). Text that comes from your pages is escaped, so page content can't inject HTML, links, images or @-mentions into the summary.
 - **SARIF** (`report.sarif`): upload it with `github/codeql-action/upload-sarif`. Code scanning shows results that point at a file and line in the repo, i.e. source lint findings and runtime findings that could be mapped to source. Findings that only have a page URL stay in the SARIF file but GitHub does not display them; the summary and the HTML report cover them.
 - **HTML report** (`report.html`): one accessible, self-contained file with screenshots, focus paths and the needs-review queue. Upload `out-dir` with `actions/upload-artifact`.
+
+## Run analytics
+
+Off by default. If the file named by the `config` input has an `analytics` section with an `endpoint`, the action sends one summary event (source `action`) to your own Clear A11Y server after each run: counts, finding ids, rule ids and tiers, never URLs, page text or source paths. The repo name is `GITHUB_REPOSITORY` unless `analytics.repo` is set. Put the server token in a secret and expose it to the step under the name in `analytics.tokenEnv`:
+
+```yaml
+- uses: greenpioneersolutions/clear-a11y@action-v0
+  env:
+    CLEAR_A11Y_ANALYTICS_TOKEN: ${{ secrets.CLEAR_A11Y_ANALYTICS_TOKEN }}
+  with:
+    config: clear-a11y.json
+```
+
+A pull request run counts as `partial`: findings missing from it are not counted as fixed, because it scanned only what changed. To let pull request runs show fixes on the pages they scanned, turn on `analytics.pageHashes` with `analytics.pageHashSaltEnv` and pass the salt from a secret the same way. For a workflow that scans everything (`changed-only: false`, for example on `main`), give it a config file with `"scope": "full"`. A failed send is a warning, never a failed job, and `DO_NOT_TRACK=1` turns sending off. See [run analytics](../../docs/self-hosting.md#run-analytics).
 
 ## Browsers
 

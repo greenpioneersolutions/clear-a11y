@@ -3,7 +3,7 @@ title: CLI guide
 description: Everyday use of the clear-a11y command line - scanning sites, viewports, crawling, config files, engines and CI.
 ---
 
-The `clear-a11y` command has five commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, and `bench` scores Clear A11Y against a fixture site. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
+The main `clear-a11y` commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, `bench` scores Clear A11Y against a fixture site, and `analytics` builds a dashboard from your server's run analytics. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
 
 Until the first release, run it from a clone as `node apps/cli/dist/main.js` (or `pnpm nx run cli:scan -- <url>`) after `pnpm nx run cli:build`. The examples below write `clear-a11y` for short.
 
@@ -188,7 +188,7 @@ Add `--recommend` (or `ai.recommend: true`) to have the judges also suggest bett
 
 ## Run analytics (opt-in)
 
-The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per scan (`scan` or `retest`) to it, so the accessibility team can see that scans ran before handoff:
+The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per run of `scan`, `retest`, `watch` (one per session) or `fix` to it, so the accessibility team can see that scans ran before handoff and which findings got fixed:
 
 ```json
 {
@@ -199,6 +199,25 @@ The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guide
 }
 ```
 
-- **What's sent:** counts by tier and WCAG criterion, each finding's id, rule id and tier, the repo name and commit, and the number of pages. Never page text, DOM, selectors, screenshots, URLs or user names.
+- **What's sent:** which command produced the run, whether it covered the whole repo or site, counts by tier and WCAG criterion, each finding's id, rule id and tier, the repo name and commit, and the number of pages. A retest also sends its status counts and the ids of the findings it proved fixed; `fix` sends only its counts. Never page text, DOM, selectors, screenshots, URLs or user names.
+- **Whole repo or part of it:** a `scan` of a whole repo counts as `full`, so findings missing from it count as fixed. URL scans, repo scans with `--engines`, `--max-stories` or `--previous`, retests and watch sessions count as `partial`. `analytics.scope` overrides this for every run that reads the config file.
+- **Page hashes (opt-in):** with `analytics.pageHashes: true` and `analytics.pageHashSaltEnv` naming a variable that holds your organization's secret salt, each run also sends a salted hash of every page it scanned, never the URL, so partial runs can show fixes on the pages they covered. Anyone holding the salt can check a guessed URL against the hashes, so keep it secret. See [Self-hosting](/guides/self-hosting/#run-analytics).
 - **Off by default:** `analytics.endpoint` is empty, so nothing is sent. `DO_NOT_TRACK=1` turns sending off even when an endpoint is set.
 - **Failures:** a failed send prints one line to stderr and never changes the exit code.
+
+## Analytics dashboard
+
+`clear-a11y analytics` builds a dashboard from your server's run analytics:
+
+```sh
+export CLEAR_A11Y_ANALYTICS_TOKEN=...   # the server's CLEAR_A11Y_TOKEN
+clear-a11y analytics --server https://a11y.internal.example.com --repo acme/checkout-web --since 2026-11-01
+```
+
+It reads `GET /runs/summary` and `GET /runs/lifecycle` and writes `analytics.json` and `analytics.html` to `.clear-a11y/analytics` (change it with `--out`). The HTML page is self-contained, has no scripts and is built to be accessible: open findings by tier, new and fixed findings, the median time to fix, a weekly trend, runs by repo and source, the top recurring rules, and retest, review and fix outcomes.
+
+- `--server` is the server's base URL, without `/runs`.
+- `--repo`, `--since` and `--until` narrow the data. Dates are `YYYY-MM-DD` (an `--until` date includes the whole day) or ISO date-times.
+- The token is read from the variable named by `--token-env` (default `CLEAR_A11Y_ANALYTICS_TOKEN`) and is never printed or written to the files.
+- `--json` prints `analytics.json` to stdout instead of the one-line summary.
+- If the server can't be reached or answers with an error, the command says so and exits with code 1.

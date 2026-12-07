@@ -186,7 +186,7 @@ For repo findings, `clear-a11y fix` can draft the fixes with your own model and 
 
 ### Scheduled scans
 
-Run a nightly job, or the self-hosted server, against staging and production with a crawl. Store each `report.json` and chart `summary.byTier` and `summary.bySc` over time. A spike usually means a shared component, a content change or a third-party script, none of which a PR gate would catch.
+Run a nightly job, or the self-hosted server, against staging and production with a crawl. Store each `report.json` and chart `summary.byTier` and `summary.bySc` over time. A spike usually means a shared component, a content change or a third-party script, none of which a PR gate would catch. Schedules on the self-hosted server also appear in [run analytics](#analytics-proving-scans-ran-before-handoff) as the repo `schedules/<id>`.
 
 ## Developers: the local workflow
 
@@ -240,7 +240,7 @@ When you enable AI:
 
   Run it on a network segment without access to internal services if untrusted users can submit URLs. See [docs/self-hosting.md](docs/self-hosting.md).
 
-- **Run analytics are off by default.** When enabled, they send counts and finding ids, never page content, only to the endpoint you configure. `DO_NOT_TRACK=1` turns them off. See [Analytics](#analytics-proving-scans-ran-before-handoff).
+- **Run analytics are off by default.** When enabled, they send counts and finding ids, never page content, only to the endpoint you configure. Salted page hashes are sent only if you also turn on `analytics.pageHashes`. `DO_NOT_TRACK=1` turns them off. See [Analytics](#analytics-proving-scans-ran-before-handoff).
 - **Login state files** are secrets. Use a dedicated test account.
 - **Supply chain:**
   - Apache-2.0 license; third-party notices in [NOTICE](NOTICE) (axe-core is MPL-2.0);
@@ -268,20 +268,21 @@ For organizations that want central scanning instead of, or alongside, per-repo 
 
 ## Measuring success
 
-Track a few numbers per application and across the portfolio:
+Track a few numbers per application and across the portfolio. The ones marked "analytics" come from opt-in [run analytics](#analytics-proving-scans-ran-before-handoff) on your own server, through `clear-a11y analytics` or the `/runs/*` endpoints.
 
 - **New `violation`s merged:** the goal is zero once the gate is on.
-- **Open findings by tier and WCAG criterion,** trending down.
-- **Time from detection to fix** for `violation` and `likely` findings.
-- **Retest outcomes per audit round:** the share of audit items `resolved` or `resolved-differently`, and how many came back `still-open` after a fix was claimed.
-- **`needs-review` questions answered,** and how often the answer was "yes, it's a problem".
+- **Open findings by tier, trending down** (analytics): `summary.open` in `GET /runs/lifecycle`, and the weekly `trend` (open, new, fixed and reopened findings per week). For open findings by WCAG criterion, use `summary.bySc` in each scheduled scan's `report.json`.
+- **Fixed before the audit** (analytics): `summary.fixedInWindow` in `GET /runs/lifecycle`, with `since` set to the start of the work and `until` set to the audit date. `reopenedInWindow` shows how many fixes did not hold.
+- **Time from detection to fix** (analytics): `summary.timeToFix` in `GET /runs/lifecycle`, the median overall and per tier. It is measured from the finding's latest opening (when it was first seen, or when it last came back) to the run that showed it fixed, so time a finding spent fixed never counts.
+- **Retest outcomes per audit round:** the share of audit items `resolved` or `resolved-differently`, and how many came back `still-open` after a fix was claimed. Each retest report has them; with analytics, `outcomes.retest` in `GET /runs/summary` sums them over a period.
+- **`needs-review` questions answered,** and how often the answer was "yes, it's a problem". Guided reviews in the desktop app send their confirmed, rejected, skipped and manually logged counts, which `GET /runs/summary` sums in `outcomes.review`.
 - **Recall against each manual audit:** the share of the auditor's issues Clear A11Y had already found. This is the number that shows the program is working.
-- **Scans before handoff and recurring rules:** use opt-in [run analytics](#analytics-proving-scans-ran-before-handoff) on your own server.
+- **Scans before handoff and recurring rules** (analytics): `runsByRepo`, `bySource` and `topRecurringRules` in `GET /runs/summary`.
 - **False positives reported:** these should fall as reports turn into upstream fixes.
 
 ## Analytics: proving scans ran before handoff
 
-Accessibility teams often can't tell whether developers checked their work before handing it over, or which problems keep coming back. Run analytics answer both questions using a server you run yourself.
+Accessibility teams often can't tell whether developers checked their work before handing it over, which problems keep coming back, or whether findings actually get fixed. Run analytics answer these questions using a server you run yourself.
 
 **Off by default, and only to your server.** Clear A11Y sends nothing anywhere unless someone sets `analytics.endpoint`. There is no built-in, vendor or project endpoint, now or later. Events go only to the URL you configure, normally your own [self-hosted server](docs/self-hosting.md#run-analytics). Setting `DO_NOT_TRACK=1` in any environment turns sending off, even when an endpoint is configured.
 
@@ -298,31 +299,120 @@ Accessibility teams often can't tell whether developers checked their work befor
 
 Developers and CI jobs set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN`. The token is never written to the config file. Each repo's name is read from its git `origin` remote (`acme/checkout-web`, with host and credentials stripped), or set it with `analytics.repo`.
 
-**What each scan sends.** After every `clear-a11y scan`, the CLI sends one JSON event containing:
+**Upgrade the server first.** Current clients send version 2 events, which older servers refuse. A current server still accepts version 1 events from older clients.
+
+### Where events come from
+
+Every event names its source. Each source sends one event per run:
+
+| Source       | Sent by                                                                                    | When                                          | Counts as |
+| ------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------- | --------- |
+| `cli`        | `clear-a11y scan`                                                                          | After each scan                               | See below |
+| `retest`     | `clear-a11y retest`                                                                        | After each retest                             | `partial` |
+| `watch`      | `clear-a11y watch`                                                                         | When the session ends, if it scanned anything | `partial` |
+| `fix`        | `clear-a11y fix`                                                                           | After each fix run                            | `partial` |
+| `action`     | The [GitHub Action](apps/action/README.md), with `analytics` in the file named by `config` | After each run                                | `partial` |
+| `playwright` | The [Playwright reporter](docs/playwright.md), with its `analytics` option                 | When the test run ends                        | `partial` |
+| `schedule`   | [Scheduled scans](docs/self-hosting.md#scheduled-scans) on the self-hosted server          | After each successful scheduled run           | `full`    |
+| `desktop`    | The [desktop app](docs/desktop.md), in **Settings → Run analytics**                        | When a guided review (**Review live**) ends   | `partial` |
+
+- A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`, and so does a repo scan limited with `--engines`, `--max-stories` or `--previous`.
+- A retest also sends its status counts and the ids of earlier findings it proved fixed (`resolved` or `resolved-differently`).
+- A fix run sends only counts: patches drafted, kept, dropped, skipped and errored. It lists no findings.
+- A desktop review sends only counts: findings confirmed, rejected and skipped, and issues logged by hand. It lists no findings or pages, and the app never reads git information from its working folder, so the repo name comes only from the repo field in its settings.
+- Scheduled scans are stored straight into the server's own database (nothing goes over the network) under the repo name `schedules/<schedule id>`. They need no client config.
+- A page that failed to load, or any engine error, makes a `full` run `partial`.
+
+**What each event holds:**
 
 - a random run id, a timestamp and the tool version;
+- the source, and whether the run counts as `full` or `partial`;
 - the repo name and git commit, when available;
 - whether a URL or a repo was scanned, and how many pages;
 - counts by tier and by WCAG success criterion;
-- each finding's id, rule id and tier.
+- each finding's id, rule id and tier;
+- for retests, fix runs and desktop reviews, the outcome counts above;
+- only if you turn on page hashes: a salted hash of each page scanned, and which hash each finding was on.
 
-**What it never sends:** page text, DOM, selectors, accessible names, finding messages, screenshots, source paths, URLs (with or without query strings), page titles or user names. Both the CLI and the server enforce this with a strict schema, so the server refuses any event with extra fields. A test proves that content planted in every page-derived field never reaches the event.
+**What it never sends:** page text, DOM, selectors, accessible names, finding messages, screenshots, source paths, URLs (with or without query strings), page titles or user names. Both the clients and the server enforce this with a strict schema, so the server refuses any event with extra fields. A test proves that content planted in every page-derived field never reaches the event.
 
-**A failed send never fails a scan.** The CLI waits at most 3 seconds, prints one line to stderr and carries on, and the exit code is unchanged.
+**Events stay small.** Each event is kept under 95 000 bytes, below the server's default 100 000-byte body limit. If a run has too much to fit, page hashes are dropped first, then the findings list is shortened and the event is marked `truncated`. The findings list also stops at 1000. The counts stay exact either way.
 
-**Read the results** from `GET /runs/summary`. It returns runs per repo, the 10 rules found in the most runs, and total findings by tier:
+**A failed send never fails a scan.** The sender waits at most 3 seconds, prints one warning line and carries on, and the exit code is unchanged.
+
+### When a finding counts as fixed
+
+The server works out each finding's history (open, fixed, reopened) from the stored runs, per repo. A finding that disappears is not automatically fixed: a pull request scan of one page says nothing about the other pages. So a finding counts as fixed only when a later run in the same repo, from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule`, shows it is gone:
+
+- the run covered everything (`full`) and its findings list was not truncated; or
+- the run scanned the finding's page again (needs page hashes, below); or
+- a retest proved that finding fixed.
+
+`fix` and `desktop` events are counted in the summary but never change a finding's status, because they describe an earlier scan. A fixed finding that shows up again counts as reopened. Scheduled scans have their own repo name, so they never fix findings that developers' runs reported, and the other way round.
+
+**Scope example.** A nightly CI job runs `clear-a11y scan .` on the whole `acme/checkout-web` repo (`full`). On Monday it reports `static/image-alt` in the cart component. On Tuesday's run that finding is gone, so it counts as fixed on Tuesday. If Tuesday's only run had been a URL scan of the account page (`partial`), the finding would stay open, because that run never looked at the cart component.
+
+To change the default, set `analytics.scope` to `full` or `partial`. It applies to every run that reads that config file, retests and watch sessions included, so put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false`.
+
+### Page hashes: fixes from partial runs
+
+Most pull request runs are `partial`, so on their own they never mark anything fixed. Page hashes fix that without sending URLs:
+
+```json
+{
+  "analytics": {
+    "endpoint": "https://a11y.internal.example.com/runs",
+    "tokenEnv": "CLEAR_A11Y_ANALYTICS_TOKEN",
+    "pageHashes": true,
+    "pageHashSaltEnv": "CLEAR_A11Y_PAGE_SALT"
+  }
+}
+```
+
+Each run then sends a hash of every page, state and viewport it scanned cleanly, and says which of those hashes each finding was on. The hash is an HMAC-SHA256 of the viewport, the state and the URL without its query string or fragment (a Storybook story keeps its `id`), keyed with your salt and cut to 32 hex characters. If the salt variable is empty, the run prints a warning and sends no hashes.
+
+**Page hash example.** A pull request scan of `https://shop.example.com/checkout` at the `desktop` viewport reports `static/image-alt` on that page. A later pull request scans `/checkout` again, at the same viewport and state, and the finding is gone. Its page hash is in the later run, so the finding counts as fixed. Findings on `/account`, which the later run did not scan, stay open.
+
+**The privacy trade-off.** The server never sees a URL, and without the salt nobody can turn a hash back into a URL. But anyone who holds the salt can hash a URL they guess and check whether it is in your data. So:
+
+- keep the salt secret: store it in your CI secret store and in developers' environments, never in a config file or repository;
+- use the same salt across your organization, or the hashes from different machines won't match;
+- turn page hashes on deliberately. They are off by default. If you change the salt, old hashes stop matching, and findings from before the change can then only be fixed by a `full` run or a retest.
+
+### Read the results
+
+The server answers these, all behind the same bearer token:
+
+- `GET /runs/summary`: runs per repo and per source, the 10 rules found in the most runs, findings by tier, and retest, review and fix outcomes. Filter with `repo`, `since`, `until` and `source`.
+- `GET /runs/lifecycle`: open findings by tier, findings new, fixed and reopened in the window, the median time to fix, and a weekly trend. Add `findings=open`, `fixed` or `all` to list the findings too.
+- `GET /runs/export?format=csv|json&kind=runs|findings`: every run, or every finding's history, for a spreadsheet or BI tool.
+- `DELETE /runs/:runId` and `DELETE /runs?repo=&before=`: delete stored runs.
+
+Parameters and examples are in [docs/self-hosting.md](docs/self-hosting.md#run-analytics).
 
 ```sh
-curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" https://a11y.internal.example.com/runs/summary
+curl -s -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" \
+  "https://a11y.internal.example.com/runs/lifecycle?repo=acme/checkout-web&since=2026-11-01"
 ```
+
+**The dashboard.** `clear-a11y analytics` reads the summary and the lifecycle from your server and writes two files:
+
+```sh
+CLEAR_A11Y_ANALYTICS_TOKEN=... clear-a11y analytics --server https://a11y.internal.example.com \
+  --repo acme/checkout-web --since 2026-11-01 --until 2026-11-30
+```
+
+`analytics.html` is one accessible page with no scripts: open findings by tier, new and fixed findings, the median time to fix, the weekly trend, runs by repo and source, the top recurring rules, and retest, review and fix outcomes. `analytics.json` holds the same data. Both go to `.clear-a11y/analytics` unless you pass `--out`. The token is read from the variable named by `--token-env` (default `CLEAR_A11Y_ANALYTICS_TOKEN`) and never printed. The server has no dashboard page of its own, so no token ever reaches browser JavaScript, and you can scan the file with Clear A11Y like any other page.
 
 Use it to:
 
-- **Confirm a scan before handoff:** check that the repo shows recent runs.
+- **Confirm a scan before handoff:** check that the repo shows recent runs from the sources you expect.
 - **Track recurring problems:** the top recurring rules make good targets for training, shared components and lint rules.
-- **Report to leadership:** findings by tier, over time, show what was caught before the audit.
+- **Report to leadership:** open findings over time, how many were fixed before the audit, and how long fixes take.
 
-Dashboards, per-user tracking and run-to-run diffs are not included. The data lives in one SQLite file you own (`<DATA_DIR>/analytics.db`), so you can query it directly or load it into your own BI tool. The design and its privacy rules are recorded in [ADR 0004](docs/adr/0004-run-analytics.md).
+**Retention.** The server keeps runs forever by default. Set `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` to delete runs older than that many days, at start-up and then every 24 hours, or delete runs on demand with the `DELETE` endpoints. Finding histories are worked out from the stored runs, so once a run is deleted its findings' earlier history goes with it: keep runs for longer than the period you report on.
+
+Per-user tracking is not included, by design: events carry no user names. The data lives in one SQLite file you own (`<DATA_DIR>/analytics.db`), so you can export it, query it directly or load it into your own BI tool. The design and its privacy rules are recorded in [ADR 0004](docs/adr/0004-run-analytics.md) and [ADR 0026](docs/adr/0026-run-analytics-v2.md).
 
 ## Give back
 
@@ -341,4 +431,4 @@ Every false positive and missed issue you report with a minimal HTML reproductio
 - [ ] Existing debt is triaged into the backlog by key user journeys.
 - [ ] An AI provider decision has been made (or AI is deliberately left off).
 - [ ] Recall is scored at every manual audit.
-- [ ] Optional: run analytics point at your own server, and the accessibility team reviews `/runs/summary`.
+- [ ] Optional: run analytics point at your own server (upgraded before the clients), a retention period is set, and the accessibility team builds the dashboard with `clear-a11y analytics` on a regular schedule.
