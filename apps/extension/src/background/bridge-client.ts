@@ -78,8 +78,10 @@ export class BridgeClient {
   private aiProvider: string | undefined;
   private message: string | undefined;
   private helloHadToken = false;
-  /** A `paired` message arrived on the current socket. Reset with the socket. */
+  /** A `paired` message answered our own `pair` on the current socket. Reset with the socket. */
   private pairedOnSocket = false;
+  /** We sent a `pair` on the current socket and have no answer yet. Reset with the socket. */
+  private pairPending = false;
   private scanId: string | undefined;
   /** The tab the running scan is for; every scan event carries it so only that tab's panel reacts. */
   private scanTabId: number | undefined;
@@ -158,6 +160,7 @@ export class BridgeClient {
       });
       return;
     }
+    this.pairPending = true;
     this.send({ type: 'pair', code: trimmed });
   }
 
@@ -262,10 +265,15 @@ export class BridgeClient {
         this.setConnection('pair-required');
         break;
       case 'paired':
+        // Only an answer to our own pair request counts. An unasked `paired` would let a program on the
+        // port plant a token of its choosing and then say ready, so it is ignored.
+        if (!this.pairPending) break;
+        this.pairPending = false;
         this.pairedOnSocket = true;
         void this.paired(message.token);
         break;
       case 'pair-failed':
+        this.pairPending = false;
         this.deps.onEvent({ type: 'pair-result', ok: false, message: message.message });
         break;
       case 'protocol-mismatch':
@@ -370,6 +378,7 @@ export class BridgeClient {
     this.open = false;
     this.helloHadToken = false;
     this.pairedOnSocket = false;
+    this.pairPending = false;
     if (socket) {
       try {
         socket.close();

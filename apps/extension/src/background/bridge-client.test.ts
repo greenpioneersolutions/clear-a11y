@@ -382,6 +382,28 @@ describe('BridgeClient', () => {
     expect(t.client.state).toBe('ready');
   });
 
+  it('ignores a paired message nobody asked for, so it cannot unlock ready', async () => {
+    const t = await opened();
+    t.socket().receive({ type: 'pair-required' });
+    t.socket().receive({ type: 'paired', token: 'planted' });
+    await flush();
+    expect((await loadSettings(t.storage)).token).toBeUndefined();
+    expect(t.events).not.toContainEqual({ type: 'pair-result', ok: true });
+    t.socket().receive(READY);
+    expect(t.client.state).toBe('error');
+  });
+
+  it('ignores a second paired message after the first answered our pair request', async () => {
+    const t = await opened();
+    t.socket().receive({ type: 'pair-required' });
+    t.client.pair('ABCD2345');
+    t.socket().receive({ type: 'paired', token: 'new-token' });
+    await flush();
+    t.socket().receive({ type: 'paired', token: 'planted' });
+    await flush();
+    expect((await loadSettings(t.storage)).token).toBe('new-token');
+  });
+
   it('refuses ready after pair-required unless pairing succeeded', async () => {
     const t = await opened({ token: 'stale' });
     t.socket().receive({ type: 'pair-required' });
