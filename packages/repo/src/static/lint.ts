@@ -16,6 +16,7 @@ import {
   angularConfig,
   jsxConfig,
   loadAngularPlugin,
+  reactNativeConfig,
   vueConfig,
   type AngularPlugin,
 } from './eslint-config.js';
@@ -24,7 +25,10 @@ import {
 export interface LintMessage {
   /** Repo-relative POSIX path. */
   file: string;
-  /** Normalized lint rule id: "jsx-a11y/alt-text", "vuejs-accessibility/alt-text", "angular-template/alt-text". */
+  /**
+   * Normalized lint rule id: "jsx-a11y/alt-text", "vuejs-accessibility/alt-text",
+   * "angular-template/alt-text", "react-native/pressable-role".
+   */
   lintRuleId: string;
   line: number;
   /** 1-based column. */
@@ -205,6 +209,11 @@ export async function lintRepo(
   if (detection.linters.includes('jsx')) {
     configs.push(...jsxConfig());
     kinds.push('jsx');
+  }
+  if (detection.linters.includes('react-native')) {
+    // React Native components are JSX: same files and parser, our own rules on top of jsx-a11y.
+    configs.push(...reactNativeConfig());
+    if (!kinds.includes('jsx')) kinds.push('jsx');
   }
   if (detection.linters.includes('vue')) {
     configs.push(...vueConfig());
