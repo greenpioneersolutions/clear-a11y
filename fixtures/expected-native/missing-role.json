@@ -8,8 +8,8 @@
       "rule": "native/missing-role",
       "wcag": ["4.1.2"],
       "target": "continue_pressable",
-      "platforms": ["android", "ios"],
-      "description": "The \"Continue\" control is pressable but has no accessibility role, so a screen reader does not say it is a button."
+      "platforms": ["android"],
+      "description": "The \"Continue\" control is pressable but has no accessibility role, so a screen reader does not say it is a button. Expected on Android only: on iOS nothing in the page source shows that an element without a role can be tapped (see Known gaps in fixtures/native/README.md)."
     }
   ]
 }

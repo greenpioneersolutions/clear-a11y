@@ -9,7 +9,7 @@
       "wcag": ["1.3.2"],
       "target": "step_2",
       "platforms": ["android", "ios"],
-      "description": "\"Step 2\" is drawn above \"Step 1\" but a screen reader reaches it after \"Step 1\", jumping back up the screen."
+      "description": "\"Step 2\" is drawn above \"Step 1\" but a screen reader reaches it after \"Step 1\", jumping back up the screen. The rule reports the stop that jumps up: step_2."
     }
   ]
 }

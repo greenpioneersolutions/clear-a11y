@@ -9,23 +9,7 @@
       "wcag": ["2.4.6"],
       "target": "more_1",
       "platforms": ["android", "ios"],
-      "description": "\"More\" button 1 of 3 opens a different invoice from the other two but has the same label, \"More\"."
-    },
-    {
-      "id": "native/duplicate-label#more_2",
-      "rule": "native/duplicate-label",
-      "wcag": ["2.4.6"],
-      "target": "more_2",
-      "platforms": ["android", "ios"],
-      "description": "\"More\" button 2 of 3 opens a different invoice from the other two but has the same label, \"More\"."
-    },
-    {
-      "id": "native/duplicate-label#more_3",
-      "rule": "native/duplicate-label",
-      "wcag": ["2.4.6"],
-      "target": "more_3",
-      "platforms": ["android", "ios"],
-      "description": "\"More\" button 3 of 3 opens a different invoice from the other two but has the same label, \"More\"."
+      "description": "Three \"More\" buttons (more_1, more_2, more_3) open three different invoices but share the label \"More\". The rule asks one review question for the group, on the first button."
     }
   ]
 }

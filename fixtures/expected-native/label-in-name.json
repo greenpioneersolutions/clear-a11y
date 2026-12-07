@@ -8,8 +8,8 @@
       "rule": "native/label-in-name",
       "wcag": ["2.5.3"],
       "target": "send_button",
-      "platforms": ["android", "ios"],
-      "description": "The button shows \"Send\" but its accessibility label is \"Submit form\", which does not contain the visible text."
+      "platforms": ["android"],
+      "description": "The button shows \"Send\" but its accessibility label is \"Submit form\", which does not contain the visible text. Expected on Android only: the iOS page source does not show the text inside an accessible control (see Known gaps in fixtures/native/README.md)."
     }
   ]
 }
