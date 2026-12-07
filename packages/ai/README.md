@@ -62,6 +62,7 @@ Nothing is sent unless you set `ai.provider`. When you do, for each page and sta
 - The **alt-text** judge also sends a PNG crop of the image itself (not the page) unless you set `ai.images: false`.
 - The **alt-text-set** judge sends one request per page (when it has two or more content images) with every image together, in reading order: for each image its alt text, file name (not the URL), size, enclosing link or button text and link path, caption, nearby text, the text before and after it, the nearest heading, which other images share its alt, and (unless `ai.images: false`) PNG crops of up to 8 of the images; plus the page title and main heading.
 - The **aria-communication** judge sends one request per page and state with the suspicious labels, descriptions and messages picked in code (at most `ai.maxCandidatesPerJudge`): for each its kind, text, source (`aria-label`, `aria-labelledby`, `aria-describedby`, announced or on screen), role, the text the control shows or the control it describes, the politeness and the triggering control's name and role (for announced messages), the enclosing paragraph or form group, and the nearest heading; plus the page title, main heading, state name and up to 5 progress hints ("Step 2 of 4"). No screenshots. Announced messages come from engine-at's announcement recorder through the runner (ADR 0018).
+- The **native-label-quality** judge (native app scans only) sends, per app screen, up to 20 labeled controls and images a screen reader stops on: for each its label, role, the text it draws, its developer id (Android resource-id, iOS accessibility identifier or React Native `testID`) and the labels of up to three elements read before and after it, plus a crop of the element unless `ai.images: false`.
 - Never sent: full-page screenshots, full DOM, cookies, form values, auth state, URLs with query strings, your API key to anyone but its provider.
 
 `mock` and a local `ollama` keep everything on your machine.
@@ -81,6 +82,8 @@ Nothing is sent unless you set `ai.provider`. When you do, for each page and sta
 | `ai-aria-communication`          | 2.4.6, 4.1.2, 3.3.1, 4.1.3 | Do ARIA labels, descriptions and messages communicate the right thing, and help users follow the process (one request per page)? | default, `form-invalid` |
 
 Details and how candidates are picked: [`docs/rules/ai/judges.md`](../../docs/rules/ai/judges.md).
+
+**Native apps.** One more judge runs on native app screens (`clear-a11y scan app://…`), never on web pages: `ai-native-label-quality` (WCAG 2.4.6, 1.1.1) asks whether a control's or image's accessibility label says what it does or shows ("Button", `ic_cart_24` or three identical "More" buttons do not). `createNativeAiEngine(config, provider)` builds it; the runner adds it to app scans. Its id is in `ai.judges` like the others: the web engine skips native-only ids (`NATIVE_JUDGE_IDS`) and the native engine runs only when `ai.judges` is empty or lists `native-label-quality`. See [`docs/rules/ai/native-label-quality.md`](../../docs/rules/ai/native-label-quality.md).
 
 A `fail` verdict with confidence at or above `ai.likelyThreshold` (0.7) becomes `likely`; a lower-confidence `fail`, an `uncertain` answer (unless `ai.reportUncertain: false`) or an invalid answer becomes `needs-review` with a yes/no question. `pass` produces nothing. The runner's tier policy caps any `ai-*` finding at `likely` unless a deterministic engine reports the same violation.
 
@@ -160,7 +163,7 @@ All under `ai` in the config (validated by `AiOptionsSchema`):
 | `model`                 | per provider            | Model id; for `azure` the deployment name.                                                                                                                   |
 | `apiKeyEnv`             | per provider            | Name of the environment variable holding the key.                                                                                                            |
 | `baseUrl`               | per provider            | API endpoint (proxies, Azure resource, remote Ollama).                                                                                                       |
-| `judges`                | all                     | Limit to some judges, e.g. `["alt-text", "link-purpose"]`.                                                                                                   |
+| `judges`                | all                     | Limit to some judges, e.g. `["alt-text", "link-purpose"]`. Web and native judges share the list (`native-label-quality` only runs on app screens).           |
 | `maxCandidatesPerJudge` | `8`                     | Candidates per judge per page and state.                                                                                                                     |
 | `maxCallsPerPage`       | `40`                    | Requests per page and state.                                                                                                                                 |
 | `maxCallsPerScan`       | `200`                   | Requests per scan.                                                                                                                                           |
@@ -170,7 +173,7 @@ All under `ai` in the config (validated by `AiOptionsSchema`):
 | `concurrency`           | `4`                     | Requests in flight per page.                                                                                                                                 |
 | `likelyThreshold`       | `0.7`                   | `fail` confidence needed for `likely`.                                                                                                                       |
 | `reportUncertain`       | `true`                  | Report `uncertain` answers as needs-review questions.                                                                                                        |
-| `images`                | `true`                  | Send image crops to the alt-text and alt-text-set judges.                                                                                                    |
+| `images`                | `true`                  | Send image crops to the alt-text, alt-text-set and native-label-quality judges.                                                                              |
 | `recommend`             | `false`                 | Ask for a recommended alt text, label or message on failing elements, marked as AI-generated (ADR 0020). Off: verdict and reason only. Never changes a tier. |
 | `budgetMs`              | 80% of scan `timeoutMs` | Time budget per page and state.                                                                                                                              |
 | `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).                                                                                                          |
@@ -189,6 +192,8 @@ const config = resolveConfig({ ai: { provider: 'ollama', model: 'llama3.2-vision
 const engine = createAiEngine(config, createProvider(config.ai));
 const findings = await engine.run(pageContext); // PageContext from @clear-a11y/browser
 ```
+
+For native app screens, `createNativeAiEngine(config, createProvider(config.ai))` returns an engine whose `run` takes a `ScreenContext` from `@clear-a11y/device`. `selectNativeLabelCandidates(capture)` is the deterministic candidate picker on its own, handy for checking what would be sent without calling a model.
 
 ## Development
 
