@@ -1,0 +1,651 @@
+import { once } from 'node:events';
+import type { Logger } from '@clear-a11y/browser';
+import type { LivePageScanResult } from '@clear-a11y/runner';
+import { engineKeys } from '@clear-a11y/runner';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { PINNED_EXTENSION_ID, PROTOCOL_VERSION } from './constants.js';
+import { Pairing } from './pairing.js';
+import type { ServerMessage } from './protocol.js';
+import { TAB_SESSION } from './relay-core.js';
+import {
+  liveToScanResult,
+  type runTabScan,
+  type TabScanDeps,
+  type TabScanRequest,
+} from './scan-tab.js';
+import {
+  CLOSE_CODES,
+  HELLO_TIMEOUT_MS,
+  isLoopbackAddress,
+  parseCdpRequest,
+  PING_INTERVAL_MS,
+  startBridge,
+  type Bridge,
+  type BridgeOptions,
+} from './server.js';
+
+const EXTENSION_ORIGIN = `chrome-extension://${PINNED_EXTENSION_ID}`;
+const CODE = 'ABCDEFGH';
+
+const live: LivePageScanResult = {
+  url: 'https://example.com/',
+  state: 'default',
+  viewport: { name: 'desktop', width: 1280, height: 800 },
+  findings: [],
+  pages: [{ url: 'https://example.com/', viewport: 'desktop', states: ['default'], title: 'Ex' }],
+  errors: [],
+  passes: [],
+  resolved: [],
+};
+const scanResult = liveToScanResult(live, '2026-01-01T00:00:00.000Z');
+
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+/** Buffers every JSON message a socket receives so a test can await them in order. */
+class Inbox<T> {
+  private readonly items: T[] = [];
+  private readonly waiters: Array<(item: T) => void> = [];
+
+  constructor(ws: WebSocket) {
+    ws.on('message', (data) => {
+      const item = JSON.parse(String(data)) as T;
+      const waiter = this.waiters.shift();
+      if (waiter) waiter(item);
+      else this.items.push(item);
+    });
+  }
+
+  next(): Promise<T> {
+    const item = this.items.shift();
+    if (item !== undefined) return Promise.resolve(item);
+    return new Promise<T>((resolve) => this.waiters.push(resolve));
+  }
+}
+
+interface Client {
+  ws: WebSocket;
+  inbox: Inbox<ServerMessage>;
+  send(message: object): void;
+  closed: Promise<{ code: number; reason: string }>;
+}
+
+const bridges: Bridge[] = [];
+const sockets: WebSocket[] = [];
+
+afterEach(async () => {
+  for (const ws of sockets.splice(0)) ws.terminate();
+  for (const bridge of bridges.splice(0)) await bridge.close();
+  vi.useRealTimers();
+});
+
+async function start(options: BridgeOptions = {}): Promise<Bridge> {
+  const bridge = await startBridge({
+    port: 0,
+    pairing: new Pairing({ code: CODE }),
+    env: {},
+    ...options,
+  });
+  bridges.push(bridge);
+  return bridge;
+}
+
+function track(ws: WebSocket): WebSocket {
+  sockets.push(ws);
+  // Refused upgrades emit 'error'; tests that care listen with once().
+  ws.on('error', () => undefined);
+  return ws;
+}
+
+async function connect(bridge: Bridge, origin: string = EXTENSION_ORIGIN): Promise<Client> {
+  const ws = track(new WebSocket(`ws://127.0.0.1:${bridge.port}/extension`, { origin }));
+  const inbox = new Inbox<ServerMessage>(ws);
+  const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+    ws.once('close', (code: number, reason: Buffer) =>
+      resolve({ code, reason: reason.toString() }),
+    );
+  });
+  await once(ws, 'open');
+  return { ws, inbox, send: (message) => ws.send(JSON.stringify(message)), closed };
+}
+
+function hello(token?: string): object {
+  return {
+    type: 'hello',
+    protocol: PROTOCOL_VERSION,
+    extensionVersion: '0.1.0',
+    ...(token ? { token } : {}),
+  };
+}
+
+/** Pairs with the fixed code and says hello with the token; returns a ready client. */
+async function readyClient(bridge: Bridge): Promise<Client & { ready: ServerMessage }> {
+  const client = await connect(bridge);
+  client.send(hello());
+  expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  client.send({ type: 'pair', code: CODE });
+  const paired = await client.inbox.next();
+  if (paired.type !== 'paired') throw new Error(`expected paired, got ${paired.type}`);
+  client.send(hello(paired.token));
+  const ready = await client.inbox.next();
+  expect(ready).toMatchObject({ type: 'ready' });
+  return { ...client, ready };
+}
+
+/** Resolves with the HTTP status of a refused WebSocket upgrade. */
+async function refusedStatus(url: string, origin?: string): Promise<number> {
+  const ws = track(new WebSocket(url, origin ? { origin } : {}));
+  const [error] = (await once(ws, 'error').catch((e: unknown) => [e])) as [Error];
+  const match = /Unexpected server response: (\d+)/.exec(error.message);
+  if (!match) throw new Error(`upgrade was not refused: ${error.message}`);
+  return Number(match[1]);
+}
+
+function scanMessage(id = 's1'): object {
+  return { type: 'scan', id, tabId: 7, url: 'https://example.com/', interactive: false };
+}
+
+describe('startBridge: HTTP and origins', () => {
+  it('refuses a non-loopback host unless CLEAR_A11Y_CONTAINER=1', async () => {
+    await expect(startBridge({ host: '0.0.0.0', port: 0, env: {} })).rejects.toThrow(
+      /non-loopback/,
+    );
+  });
+
+  it('answers a plain HTTP request with an empty 404', async () => {
+    const bridge = await start();
+    for (const path of ['/', '/extension', '/cdp/anything']) {
+      const response = await fetch(`http://127.0.0.1:${bridge.port}${path}`);
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe('');
+      expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    }
+  });
+
+  it('reports its url and port', async () => {
+    const bridge = await start();
+    expect(bridge.port).toBeGreaterThan(0);
+    expect(bridge.url).toBe(`ws://127.0.0.1:${bridge.port}`);
+  });
+
+  it('refuses /extension from a web page origin or another extension', async () => {
+    const bridge = await start();
+    const url = `ws://127.0.0.1:${bridge.port}/extension`;
+    expect(await refusedStatus(url, 'https://evil.example')).toBe(403);
+    expect(await refusedStatus(url, 'chrome-extension://someotherextensionid')).toBe(403);
+    expect(await refusedStatus(url)).toBe(403);
+  });
+
+  it('accepts an extra extension ID passed in options', async () => {
+    const bridge = await start({ extensionIds: ['storebuildidabcdefghijklmnopqrst'] });
+    const client = await connect(bridge, 'chrome-extension://storebuildidabcdefghijklmnopqrst');
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('gives an unknown path or an unknown /cdp/<x> path a 404', async () => {
+    const bridge = await start();
+    expect(await refusedStatus(`ws://127.0.0.1:${bridge.port}/nope`)).toBe(404);
+    expect(await refusedStatus(`ws://127.0.0.1:${bridge.port}/cdp/not-a-real-secret`)).toBe(404);
+  });
+});
+
+describe('startBridge: hello and pairing', () => {
+  it('answers hello without a token with pair-required', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('answers hello with an unknown token with pair-required', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello('not-a-token'));
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('answers a wrong code with pair-failed in plain language', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    await client.inbox.next();
+    client.send({ type: 'pair', code: 'ZZZZ-ZZZZ' });
+    expect(await client.inbox.next()).toEqual({
+      type: 'pair-failed',
+      reason: 'wrong-code',
+      message: 'That code is not right. Check the code in your terminal.',
+    });
+  });
+
+  it('pairs with the right code, then hello with the token gets ready', async () => {
+    const bridge = await start({ config: { ai: { provider: 'ollama' } } });
+    const client = await connect(bridge);
+    client.send(hello());
+    await client.inbox.next();
+    client.send({ type: 'pair', code: 'abcd-efgh' });
+    const paired = await client.inbox.next();
+    if (paired.type !== 'paired') throw new Error(`expected paired, got ${paired.type}`);
+    expect(paired.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    client.send(hello(paired.token));
+    expect(await client.inbox.next()).toEqual({
+      type: 'ready',
+      protocol: PROTOCOL_VERSION,
+      bridgeVersion: expect.any(String),
+      engines: engineKeys(),
+      aiProvider: 'ollama',
+    });
+  });
+
+  it('reports aiProvider none by default, and a later hello without a token is not ready', async () => {
+    const bridge = await start();
+    const client = await readyClient(bridge);
+    expect(client.ready).toMatchObject({ type: 'ready', aiProvider: 'none' });
+    client.send(hello());
+    // A later hello without a token drops the connection back to pair-required.
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('logs the lockout after too many wrong codes', async () => {
+    const warn = vi.fn();
+    const log: Logger = { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() };
+    const bridge = await start({ log });
+    const client = await connect(bridge);
+    client.send(hello());
+    await client.inbox.next();
+    const reasons: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      client.send({ type: 'pair', code: 'ZZZZZZZZ' });
+      const reply = await client.inbox.next();
+      if (reply.type === 'pair-failed') reasons.push(reply.reason);
+    }
+    expect(reasons).toEqual(['wrong-code', 'wrong-code', 'wrong-code', 'wrong-code', 'locked']);
+    expect(warn).toHaveBeenCalledWith('Too many wrong pairing codes; a new code was issued');
+    // The fixed code was replaced, so it no longer works.
+    client.send({ type: 'pair', code: CODE });
+    expect(await client.inbox.next()).toMatchObject({ type: 'pair-failed', reason: 'wrong-code' });
+  });
+
+  it('answers the wrong protocol with protocol-mismatch and closes', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send({ type: 'hello', protocol: PROTOCOL_VERSION + 1, extensionVersion: '9.9.9' });
+    expect(await client.inbox.next()).toMatchObject({
+      type: 'protocol-mismatch',
+      expected: PROTOCOL_VERSION,
+    });
+    expect((await client.closed).code).toBe(CLOSE_CODES.protocolMismatch);
+  });
+
+  it('closes a second extension connection with 4001', async () => {
+    const bridge = await start();
+    await connect(bridge);
+    const second = await connect(bridge);
+    expect(await second.closed).toEqual({ code: 4001, reason: 'Another browser is connected' });
+  });
+
+  it('accepts a new connection after the first one closes', async () => {
+    const bridge = await start();
+    const first = await connect(bridge);
+    first.ws.close();
+    await first.closed;
+    // The server sees the close shortly after the client; retry until it does.
+    for (;;) {
+      const next = await connect(bridge);
+      next.send(hello());
+      const outcome = await Promise.race([
+        next.inbox.next().then(() => 'answered' as const),
+        next.closed.then(() => 'closed' as const),
+      ]);
+      if (outcome === 'answered') break;
+    }
+  });
+
+  it('closes with 4003 when scan comes before ready', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    await client.inbox.next();
+    client.send(scanMessage());
+    expect((await client.closed).code).toBe(4003);
+  });
+
+  it('drops invalid messages and closes after 20 of them', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    for (let i = 0; i < 19; i += 1) client.send({ type: 'nope' });
+    client.send(hello());
+    // Still open after 19 bad messages.
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    client.ws.send('not json');
+    expect((await client.closed).code).toBe(CLOSE_CODES.badMessages);
+  });
+
+  it('treats pair before hello as an invalid message', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send({ type: 'pair', code: CODE });
+    client.send(hello());
+    // The pair was dropped: the first answer is to the hello.
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+});
+
+describe('startBridge: timers', () => {
+  it('closes a connection that sends no hello within 10 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    // The server registers the connection (and its hello timer) before the client sees 'open'.
+    const client = await connect(bridge);
+    vi.advanceTimersByTime(HELLO_TIMEOUT_MS);
+    expect((await client.closed).code).toBe(CLOSE_CODES.helloTimeout);
+  });
+
+  it('sends ping every 20 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    vi.advanceTimersByTime(PING_INTERVAL_MS);
+    expect(await client.inbox.next()).toEqual({ type: 'ping' });
+    vi.advanceTimersByTime(PING_INTERVAL_MS);
+    expect(await client.inbox.next()).toEqual({ type: 'ping' });
+  });
+});
+
+type FakeScan = (request: TabScanRequest, deps: TabScanDeps) => ReturnType<typeof runTabScan>;
+
+describe('startBridge: scans', () => {
+  it('runs the scan with a loopback relay endpoint and relays scan-result', async () => {
+    const seen: TabScanDeps[] = [];
+    const runScan = vi.fn<FakeScan>(async (_request, deps) => {
+      seen.push(deps);
+      deps.progress('Running checks');
+      return { result: scanResult, html: '<!doctype html><title>r</title>', savedTo: '/tmp/r' };
+    });
+    const bridge = await start({
+      runScan,
+      outDir: '/tmp/out',
+      config: { ai: { provider: 'mock' } },
+    });
+    const client = await readyClient(bridge);
+    client.send({ ...scanMessage('s1'), title: 'Example' });
+
+    expect(await client.inbox.next()).toEqual({
+      type: 'scan-progress',
+      id: 's1',
+      message: 'Running checks',
+    });
+    expect(await client.inbox.next()).toEqual({
+      type: 'scan-result',
+      id: 's1',
+      result: JSON.parse(JSON.stringify(scanResult)),
+      html: '<!doctype html><title>r</title>',
+      savedTo: '/tmp/r',
+    });
+    expect(await client.inbox.next()).toMatchObject({ type: 'cdp-detach', tabId: 7 });
+
+    expect(runScan).toHaveBeenCalledTimes(1);
+    expect(runScan.mock.calls[0]?.[0]).toEqual({
+      id: 's1',
+      url: 'https://example.com/',
+      title: 'Example',
+      interactive: false,
+    });
+    const deps = seen[0];
+    if (!deps) throw new Error('runScan was not called');
+    expect(deps.endpoint.startsWith(`ws://127.0.0.1:${bridge.port}/cdp/`)).toBe(true);
+    expect(deps.endpoint).toMatch(/\/cdp\/[A-Za-z0-9_-]{43}$/);
+    expect(deps.outDir).toBe('/tmp/out');
+    expect(deps.config).toEqual({ ai: { provider: 'mock' } });
+
+    // The relay path is gone once the scan is done.
+    expect(await refusedStatus(deps.endpoint)).toBe(404);
+  });
+
+  it('gives scan-error when runScan throws', async () => {
+    const runScan = vi.fn<FakeScan>(async () => {
+      throw new Error('The tab is not available. Reload it and scan again.');
+    });
+    const bridge = await start({ runScan });
+    const client = await readyClient(bridge);
+    client.send(scanMessage('s2'));
+    expect(await client.inbox.next()).toEqual({
+      type: 'scan-error',
+      id: 's2',
+      message: 'The tab is not available. Reload it and scan again.',
+    });
+  });
+
+  it('runs scans one at a time', async () => {
+    const order: string[] = [];
+    const release = deferred<void>();
+    const runScan = vi.fn<FakeScan>(async (request) => {
+      order.push(`start ${request.id}`);
+      if (request.id === 'a') await release.promise;
+      order.push(`end ${request.id}`);
+      return { result: scanResult, html: '' };
+    });
+    const bridge = await start({ runScan });
+    const client = await readyClient(bridge);
+    client.send(scanMessage('a'));
+    client.send(scanMessage('b'));
+    await vi.waitFor(() => expect(order).toEqual(['start a']), { interval: 5 });
+    release.resolve();
+    const ids: string[] = [];
+    while (ids.length < 2) {
+      const message = await client.inbox.next();
+      if (message.type === 'scan-result') ids.push(message.id);
+    }
+    expect(ids).toEqual(['a', 'b']);
+    expect(order).toEqual(['start a', 'end a', 'start b', 'end b']);
+  });
+
+  it('refuses a relay connection that has an Origin header', async () => {
+    const statuses = deferred<number[]>();
+    const runScan = vi.fn<FakeScan>(async (_request, deps) => {
+      const results = [
+        await refusedStatus(deps.endpoint, 'https://evil.example'),
+        await refusedStatus(deps.endpoint, EXTENSION_ORIGIN),
+      ];
+      // Without an Origin header the same path is accepted.
+      const playwright = track(new WebSocket(deps.endpoint));
+      await once(playwright, 'open');
+      // Only one Playwright connection per scan.
+      results.push(await refusedStatus(deps.endpoint));
+      statuses.resolve(results);
+      return { result: scanResult, html: '' };
+    });
+    const bridge = await start({ runScan });
+    const client = await readyClient(bridge);
+    client.send(scanMessage());
+    expect(await statuses.promise).toEqual([403, 403, 409]);
+    expect(await client.inbox.next()).toMatchObject({ type: 'scan-result' });
+  });
+
+  it('relays CDP between Playwright and the extension', async () => {
+    const playwrightSaw = deferred<unknown[]>();
+    const tabCommandResult = deferred<unknown>();
+    const runScan = vi.fn<FakeScan>(async (_request, deps) => {
+      const playwright = track(new WebSocket(deps.endpoint));
+      const inbox = new Inbox<Record<string, unknown>>(playwright);
+      await once(playwright, 'open');
+      playwright.send(JSON.stringify({ id: 1, method: 'Browser.getVersion' }));
+      const version = await inbox.next();
+      playwright.send(
+        JSON.stringify({
+          id: 2,
+          method: 'Target.setAutoAttach',
+          params: { autoAttach: true, waitForDebuggerOnStart: true, flatten: true },
+        }),
+      );
+      const attached = await inbox.next();
+      const autoAttachReply = await inbox.next();
+      playwright.send(
+        JSON.stringify({
+          id: 3,
+          method: 'Runtime.evaluate',
+          params: { expression: '1 + 1' },
+          sessionId: TAB_SESSION,
+        }),
+      );
+      const event = await inbox.next();
+      const evaluateReply = await inbox.next();
+      playwrightSaw.resolve([version, attached, autoAttachReply, event, evaluateReply]);
+      tabCommandResult.resolve(await deps.tabCommand('Network.getCookies', { urls: ['x'] }));
+      return { result: scanResult, html: '' };
+    });
+    const bridge = await start({ runScan });
+    const client = await readyClient(bridge);
+    client.send(scanMessage());
+
+    const attach = await client.inbox.next();
+    if (attach.type !== 'cdp-attach') throw new Error(`expected cdp-attach, got ${attach.type}`);
+    expect(attach.tabId).toBe(7);
+    client.send({
+      type: 'cdp-response',
+      reqId: attach.reqId,
+      result: {
+        targetInfo: {
+          targetId: 'T1',
+          type: 'page',
+          title: 'Example',
+          url: 'https://example.com/',
+          attached: true,
+          browserContextId: 'C1',
+        },
+      },
+    });
+
+    const evaluate = await client.inbox.next();
+    if (evaluate.type !== 'cdp-command')
+      throw new Error(`expected cdp-command, got ${evaluate.type}`);
+    expect(evaluate).toMatchObject({
+      tabId: 7,
+      method: 'Runtime.evaluate',
+      params: { expression: '1 + 1' },
+    });
+    expect(evaluate.sessionId).toBeUndefined();
+    // An event for another tab is ignored; one for the scanned tab reaches Playwright.
+    client.send({ type: 'cdp-event', tabId: 99, method: 'Other.event', params: {} });
+    client.send({ type: 'cdp-event', tabId: 7, method: 'Page.loadEventFired', params: { t: 1 } });
+    client.send({ type: 'cdp-response', reqId: evaluate.reqId, result: { result: { value: 2 } } });
+
+    const cookies = await client.inbox.next();
+    if (cookies.type !== 'cdp-command')
+      throw new Error(`expected cdp-command, got ${cookies.type}`);
+    expect(cookies).toMatchObject({ tabId: 7, method: 'Network.getCookies' });
+    client.send({ type: 'cdp-response', reqId: cookies.reqId, result: { cookies: [] } });
+
+    expect(await playwrightSaw.promise).toEqual([
+      { id: 1, result: expect.objectContaining({ product: 'Chrome/ClearA11yRelay' }) },
+      {
+        method: 'Target.attachedToTarget',
+        params: expect.objectContaining({
+          sessionId: TAB_SESSION,
+          targetInfo: expect.objectContaining({ targetId: 'T1', browserContextId: 'C1' }),
+        }),
+      },
+      { id: 2, result: {} },
+      { method: 'Page.loadEventFired', sessionId: TAB_SESSION, params: { t: 1 } },
+      { id: 3, sessionId: TAB_SESSION, result: { result: { value: 2 } } },
+    ]);
+    expect(await tabCommandResult.promise).toEqual({ cookies: [] });
+    expect(await client.inbox.next()).toMatchObject({ type: 'scan-result' });
+    expect(await client.inbox.next()).toMatchObject({ type: 'cdp-detach', tabId: 7 });
+  });
+
+  it('passes a CDP error from the extension back to Playwright', async () => {
+    const reply = deferred<unknown>();
+    const runScan = vi.fn<FakeScan>(async (_request, deps) => {
+      await expect(deps.tabCommand('Network.getCookies')).rejects.toThrow('No tab with given id');
+      reply.resolve('rejected');
+      return { result: scanResult, html: '' };
+    });
+    const bridge = await start({ runScan });
+    const client = await readyClient(bridge);
+    client.send(scanMessage());
+    const command = await client.inbox.next();
+    if (command.type !== 'cdp-command')
+      throw new Error(`expected cdp-command, got ${command.type}`);
+    client.send({ type: 'cdp-response', reqId: command.reqId, error: 'No tab with given id' });
+    expect(await reply.promise).toBe('rejected');
+  });
+
+  it('detaches the relay and fails pending commands when the extension disconnects mid-scan', async () => {
+    const disconnect = deferred<void>();
+    const outcome = deferred<{ messages: unknown[]; tabCommand: string }>();
+    const runScan = vi.fn<FakeScan>(async (_request, deps) => {
+      const playwright = track(new WebSocket(deps.endpoint));
+      const inbox = new Inbox<Record<string, unknown>>(playwright);
+      const closed = once(playwright, 'close');
+      await once(playwright, 'open');
+      playwright.send(JSON.stringify({ id: 1, method: 'Target.setAutoAttach', params: {} }));
+      const messages = [await inbox.next(), await inbox.next()];
+      const pending = deps.tabCommand('Network.getCookies').then(
+        () => 'resolved',
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+      disconnect.resolve();
+      messages.push(await inbox.next());
+      await closed;
+      outcome.resolve({ messages, tabCommand: await pending });
+      throw new Error('Target closed');
+    });
+    const bridge = await start({ runScan });
+    const client = await readyClient(bridge);
+    client.send(scanMessage());
+    const attach = await client.inbox.next();
+    if (attach.type !== 'cdp-attach') throw new Error(`expected cdp-attach, got ${attach.type}`);
+    client.send({
+      type: 'cdp-response',
+      reqId: attach.reqId,
+      result: { targetInfo: { targetId: 'T1', type: 'page', url: 'https://example.com/' } },
+    });
+    await disconnect.promise;
+    client.ws.close();
+
+    const { messages, tabCommand } = await outcome.promise;
+    expect(messages[0]).toMatchObject({ method: 'Target.attachedToTarget' });
+    expect(messages[1]).toEqual({ id: 1, result: {} });
+    expect(messages[2]).toEqual({
+      method: 'Target.detachedFromTarget',
+      params: { sessionId: TAB_SESSION, targetId: 'T1' },
+    });
+    expect(tabCommand).toBe('Your browser disconnected from the local engine');
+  });
+});
+
+describe('server helpers', () => {
+  it('isLoopbackAddress accepts IPv4, IPv6 and IPv4-mapped loopback only', () => {
+    expect(isLoopbackAddress('127.0.0.1')).toBe(true);
+    expect(isLoopbackAddress('::1')).toBe(true);
+    expect(isLoopbackAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(isLoopbackAddress('::ffff:10.0.0.5')).toBe(false);
+    expect(isLoopbackAddress('192.168.1.2')).toBe(false);
+    expect(isLoopbackAddress(undefined)).toBe(false);
+  });
+
+  it('parseCdpRequest reads { id, method, params, sessionId } and rejects anything else', () => {
+    expect(parseCdpRequest('{"id":1,"method":"Page.enable"}')).toEqual({
+      id: 1,
+      method: 'Page.enable',
+    });
+    expect(
+      parseCdpRequest('{"id":2,"method":"Runtime.evaluate","params":{"a":1},"sessionId":"S"}'),
+    ).toEqual({ id: 2, method: 'Runtime.evaluate', params: { a: 1 }, sessionId: 'S' });
+    expect(parseCdpRequest('nope')).toBeUndefined();
+    expect(parseCdpRequest('{"id":"1","method":"x"}')).toBeUndefined();
+    expect(parseCdpRequest('{"id":1.5,"method":"x"}')).toBeUndefined();
+    expect(parseCdpRequest('{"id":1}')).toBeUndefined();
+    expect(parseCdpRequest('{"id":1,"method":"x","params":[1]}')).toBeUndefined();
+    expect(parseCdpRequest('{"id":1,"method":"x","sessionId":3}')).toBeUndefined();
+  });
+});
