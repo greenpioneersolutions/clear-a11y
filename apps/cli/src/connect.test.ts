@@ -1,6 +1,6 @@
 import type { Bridge, BridgeOptions } from '@clear-a11y/bridge';
 import { Command } from 'commander';
-import { addConnectCommand } from './connect.js';
+import { addConnectCommand, isWildcardHost } from './connect.js';
 import { run } from './program.js';
 
 function setup(start?: (o?: BridgeOptions) => Promise<Bridge>) {
@@ -93,6 +93,33 @@ describe('clear-a11y connect', () => {
     expect(text).toContain('Press Ctrl+C to stop.');
     s.listeners[0]?.('WXYZ-2345');
     expect(s.out.join('')).toContain('Pairing code: WXYZ-2345');
+  });
+
+  it('prints a 127.0.0.1 address and a port-mapping note for a wildcard host', async () => {
+    for (const host of ['0.0.0.0', '::']) {
+      const s = setup();
+      await s.program.parseAsync(['connect', '--host', host], { from: 'user' });
+      const lines = s.out.join('').split('\n');
+      const at = lines.indexOf('Clear A11Y engine listening on ws://127.0.0.1:7341');
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(lines[at + 1]).toBe(
+        '(listening on all interfaces inside the container; map the port to 127.0.0.1 on the host)',
+      );
+    }
+  });
+
+  it('prints the bridge url without the note for a loopback host', async () => {
+    const s = setup();
+    await s.program.parseAsync(['connect'], { from: 'user' });
+    expect(s.out.join('')).not.toContain('all interfaces');
+  });
+
+  it('recognizes wildcard hosts', () => {
+    expect(isWildcardHost('0.0.0.0')).toBe(true);
+    expect(isWildcardHost('::')).toBe(true);
+    expect(isWildcardHost('[::]')).toBe(true);
+    expect(isWildcardHost('127.0.0.1')).toBe(false);
+    expect(isWildcardHost('localhost')).toBe(false);
   });
 
   it('closes the bridge and exits 0 on a signal', async () => {

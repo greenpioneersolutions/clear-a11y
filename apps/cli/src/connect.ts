@@ -40,6 +40,11 @@ const portArg = (v: string): number => {
   return n;
 };
 
+/** 0.0.0.0 or :: (the Docker image): the extension still reaches the bridge through 127.0.0.1. */
+export function isWildcardHost(host: string): boolean {
+  return host === '0.0.0.0' || host === '::' || host === '[::]';
+}
+
 /** Adds `clear-a11y connect` to the program. */
 export function addConnectCommand(
   program: Command,
@@ -91,7 +96,14 @@ export function addConnectCommand(
 
       const printCode = (code: string): void =>
         io.out(`Pairing code: ${code} (valid 10 minutes, single use)\n`);
-      io.out(`Clear A11Y engine listening on ${bridge.url}\n`);
+      if (isWildcardHost(flags.host)) {
+        io.out(`Clear A11Y engine listening on ws://127.0.0.1:${bridge.port}\n`);
+        io.out(
+          '(listening on all interfaces inside the container; map the port to 127.0.0.1 on the host)\n',
+        );
+      } else {
+        io.out(`Clear A11Y engine listening on ${bridge.url}\n`);
+      }
       printCode(bridge.pairing.displayCode);
       bridge.pairing.onNewCode(printCode);
       io.out('In the extension, choose Connect and enter the code.\n');
