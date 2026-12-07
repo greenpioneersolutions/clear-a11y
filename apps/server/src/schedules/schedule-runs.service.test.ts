@@ -94,7 +94,7 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
       repo: { name: string };
       coverage: { scope: string };
     };
-    expect(event).toMatchObject({ source: 'schedule', target: 'url' });
+    expect(event).toMatchObject({ source: 'schedule', target: { type: 'url' } });
     expect(event.coverage.scope).toBe('full');
     expect(event.repo.name).toBe('schedules/sched-1');
   });
