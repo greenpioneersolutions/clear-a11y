@@ -5,11 +5,14 @@ import { explainRuleEntry } from './explain.js';
 import { findRule } from './rules.js';
 import { NOT_CONFORMANCE, scLabel, scRefs, type ScRef } from './sc.js';
 import type { CodeExample, FixtureLink, KnowledgeIndex, Link } from './types.js';
-import { verifyPlan, type VerifyPlan } from './verify.js';
+import { appTargetOfUrl, verifyPlan, type VerifyPlan, type VerifyTarget } from './verify.js';
 
 export interface FixContext {
-  /** Kind of scan the finding came from. */
-  scanKind: 'url' | 'repo';
+  /**
+   * Kind of scan the finding came from: web pages, a source repo or a native app. Findings on
+   * `app://` page URLs are treated as app findings whatever the kind.
+   */
+  scanKind: 'url' | 'repo' | 'app';
   /** Repo root for repo scans: source paths are resolved against it. */
   repoRoot?: string;
 }
@@ -58,6 +61,44 @@ const TIER_STEP: Record<Tier, string> = {
     'This needs review: answer the yes/no question from the evidence first, and change code only if the answer shows a barrier. Explain your reasoning, and ask the user when unsure.',
 };
 
+/**
+ * The platform of a native finding, from its viewport label ("Pixel 8 (Android 15) · text 200%",
+ * "iPhone 16 (iOS 18.2)"). Undefined when the label does not say.
+ */
+export function platformOfViewport(viewport: string): 'android' | 'ios' | undefined {
+  const os = /\((Android|iOS)\b/.exec(viewport)?.[1];
+  return os === 'Android' ? 'android' : os === 'iOS' ? 'ios' : undefined;
+}
+
+/** The re-scan target of a finding: its app screen, its repo or its page. */
+function targetOf(finding: Finding, context: FixContext): VerifyTarget {
+  const page = finding.page;
+  const app = appTargetOfUrl(page.url);
+  if (app || context.scanKind === 'app') {
+    const platform = platformOfViewport(page.viewport);
+    return {
+      kind: 'app',
+      appId: app?.appId ?? '<app id>',
+      ...(app?.screen ? { screen: app.screen } : {}),
+      ...(platform ? { platform } : {}),
+      ...(page.state !== 'default' ? { state: page.state } : {}),
+    };
+  }
+  if (context.scanKind === 'repo') return { kind: 'repo', path: context.repoRoot ?? '<repo path>' };
+  return { kind: 'url', url: page.url, viewport: page.viewport, state: page.state };
+}
+
+/** Where to find the element of an app finding (selector and app text stay in `location`). */
+function appWhere(finding: Finding): string {
+  const app = appTargetOfUrl(finding.page.url);
+  const screen = app?.screen ? `the ${app.screen} screen` : 'the scanned screen';
+  const explored =
+    finding.page.state !== 'default'
+      ? ', reached by tapping the control in location.page.state'
+      : '';
+  return `Find the element in location.selector on ${screen} of ${app?.appId ?? 'the app'}${explored} (device, text size and orientation in location.page.viewport), then the code that renders it. An id=... selector is the element's testID in React Native, resource-id on Android or accessibilityIdentifier on iOS.`;
+}
+
 /** Joins a finding with its rule's fix guidance, location and a verification plan. */
 export function fixGuidance(
   finding: Finding,
@@ -70,21 +111,15 @@ export function fixGuidance(
   const src = finding.source;
   const absPath =
     src && context.repoRoot && !isAbsolute(src.file) ? join(context.repoRoot, src.file) : undefined;
-  const target =
-    context.scanKind === 'repo'
-      ? { kind: 'repo' as const, path: context.repoRoot ?? '<repo path>' }
-      : {
-          kind: 'url' as const,
-          url: finding.page.url,
-          viewport: finding.page.viewport,
-          state: finding.page.state,
-        };
+  const target = targetOf(finding, context);
   const verify = verifyPlan(rule, finding.ruleId, target);
 
   // Steps never embed the selector or other page text: it stays in `location` (untrusted data).
   const where = src
     ? `Open ${absPath ?? src.file}:${src.line}${src.column !== undefined ? `:${src.column}` : ''}${src.component ? ` (component ${src.component})` : ''} and find the element in location.selector.`
-    : `Find the element in location.selector on ${finding.page.url}${finding.page.state !== 'default' ? ` in the "${finding.page.state}" state` : ''}${finding.page.viewport !== 'desktop' ? ` at the ${finding.page.viewport} viewport` : ''}, then the source that renders it.`;
+    : target.kind === 'app'
+      ? appWhere(finding)
+      : `Find the element in location.selector on ${finding.page.url}${finding.page.state !== 'default' ? ` in the "${finding.page.state}" state` : ''}${finding.page.viewport !== 'desktop' ? ` at the ${finding.page.viewport} viewport` : ''}, then the source that renders it.`;
   const fixText = finding.fix ?? rule?.fix;
   const steps = [
     where,
