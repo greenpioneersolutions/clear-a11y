@@ -41,6 +41,13 @@
           "cwd": "{projectRoot}"
         }
       },
+      "docker-build": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "docker build -f apps/cli/Dockerfile -t clear-a11y/cli:local ."
+        }
+      },
       "scan": {
         "executor": "nx:run-commands",
         "dependsOn": [
@@ -54,6 +61,7 @@
     }
   },
   "dependencies": {
+    "@clear-a11y/bridge": "workspace:*",
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",

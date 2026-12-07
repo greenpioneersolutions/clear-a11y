@@ -70,6 +70,7 @@ import {
   type ScanFlags,
 } from './options.js';
 import { renderWatchEvent } from './watch-output.js';
+import { addConnectCommand } from './connect.js';
 import { addReviewCommand } from './review.js';
 
 export interface Io {
@@ -391,6 +392,7 @@ export function createProgram(io: Io = processIo): Command {
     });
 
   addReviewCommand(program, io);
+  addConnectCommand(program, io);
 
   program
     .command('watch')
