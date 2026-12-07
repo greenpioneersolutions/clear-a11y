@@ -201,12 +201,16 @@ describe('renderAnalyticsHtml', () => {
     const out = renderAnalyticsHtml(data);
     expect(out).toContain('<th scope="row">constructor</th><td class="num">1</td>');
     expect(out).not.toContain('function Object()');
-    const order = (labels: string[]) => labels.map((l) => out.indexOf(`<th scope="row">${l}</th>`));
+    // Search each outcome table from its own heading: `constructor` is also a source row above.
+    const order = (kind: string, labels: string[]) => {
+      const start = out.indexOf(`id="${kind}-h"`);
+      return labels.map((l) => out.indexOf(`<th scope="row">${l}</th>`, start));
+    };
     const sorted = (xs: number[]) =>
       xs.every((x, i) => x >= 0 && (i === 0 || x > (xs[i - 1] as number)));
-    expect(sorted(order(['Resolved', 'Still open', 'aaa', 'zzz']))).toBe(true);
-    expect(sorted(order(['Confirmed', 'Added by hand', 'constructor']))).toBe(true);
-    expect(sorted(order(['Drafted', 'Error']))).toBe(true);
+    expect(sorted(order('retest', ['Resolved', 'Still open', 'aaa', 'zzz']))).toBe(true);
+    expect(sorted(order('review', ['Confirmed', 'Added by hand', 'constructor']))).toBe(true);
+    expect(sorted(order('fix', ['Drafted', 'Error']))).toBe(true);
   });
 
   it('escapes planted strings in repo names, rule ids, sources, outcomes and the server', () => {
