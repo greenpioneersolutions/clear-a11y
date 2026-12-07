@@ -203,9 +203,7 @@ describe('analytics dashboard dogfood (integration)', () => {
         const { width, overflowing } = await opened.page.evaluate(() => ({
           width: document.documentElement.scrollWidth,
           // Name what sticks out, so a failure on another platform's fonts says what to fix.
-          // Content inside a scrolling table region is allowed to be wider than the page.
           overflowing: Array.from(document.querySelectorAll('body *'))
-            .filter((el) => !el.closest('.table-scroll'))
             .map((el) => ({ el, right: el.getBoundingClientRect().right }))
             .filter(({ right }) => right > 320.5)
             .map(

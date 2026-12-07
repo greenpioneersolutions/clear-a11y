@@ -79,7 +79,6 @@ function table(
   headers: readonly { label: string; num?: boolean }[],
   rows: readonly (readonly string[])[],
   empty: string,
-  scroll = false,
 ): string {
   const head = headers
     .map((h) => `<th scope="col"${h.num ? ' class="num"' : ''}>${h.label}</th>`)
@@ -98,11 +97,8 @@ function table(
         )
         .join('')
     : `<tr><td colspan="${headers.length}">${empty}</td></tr>`;
-  const html = `<table><caption id="${id}">${caption}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
-  // Wide tables scroll inside a labelled, keyboard-reachable region instead of the whole page.
-  return scroll
-    ? `<div class="table-scroll" role="region" aria-labelledby="${id}" tabindex="0">${html}</div>`
-    : html;
+  // No table is wider than five columns, so every table fits a 320 px screen without scrolling.
+  return `<table><caption id="${id}">${caption}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function headlineSection(data: AnalyticsDashboardData): string {
@@ -169,7 +165,6 @@ function headlineSection(data: AnalyticsDashboardData): string {
       ],
       tierRows,
       'None',
-      true,
     ) +
     `<p class="note">"Open at end of window" and "Fixes timed" follow each finding across runs of the same repo. "Reported by runs" adds up every run's findings, so a finding seen in five runs counts five times.</p>` +
     `</section>`
@@ -177,12 +172,16 @@ function headlineSection(data: AnalyticsDashboardData): string {
 }
 
 function trendSection(data: AnalyticsDashboardData): string {
-  const rows = data.lifecycle.trend.map((p) => [
+  const trend = data.lifecycle.trend;
+  const activity = trend.map((p) => [
     escapeHtml(day(p.weekStart)),
     num(p.runs),
     num(p.new),
     num(p.fixed),
     num(p.reopened),
+  ]);
+  const open = trend.map((p) => [
+    escapeHtml(day(p.weekStart)),
     num(p.open.violation),
     num(p.open.likely),
     num(p.open['needs-review']),
@@ -194,21 +193,29 @@ function trendSection(data: AnalyticsDashboardData): string {
     `<p>One row per week, starting on Monday (UTC). Open counts are at the end of each week.</p>` +
     table(
       'trend-caption',
-      'Runs, new, fixed and open findings per week',
+      'Runs, new, fixed and reopened findings per week',
       [
         { label: 'Week starting' },
         { label: 'Runs', num: true },
         { label: 'New', num: true },
         { label: 'Fixed', num: true },
         { label: 'Reopened', num: true },
-        { label: 'Open violations', num: true },
-        { label: 'Open likely', num: true },
-        { label: 'Open needs review', num: true },
-        { label: 'Open total', num: true },
       ],
-      rows,
+      activity,
       'No runs in this window.',
-      true,
+    ) +
+    table(
+      'trend-open-caption',
+      'Open findings at the end of each week, by tier',
+      [
+        { label: 'Week starting' },
+        { label: 'Violation', num: true },
+        { label: 'Likely', num: true },
+        { label: 'Needs review', num: true },
+        { label: 'Total', num: true },
+      ],
+      open,
+      'No runs in this window.',
     ) +
     `</section>`
   );
@@ -372,9 +379,11 @@ const ANALYTICS_STYLES = `
 .stat { display: block; font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
 .stat-note { display: block; color: var(--muted); }
 .empty { border: 1px solid var(--border); border-left: 6px solid var(--review-bg); border-radius: 6px; padding: 0.75rem; }
-.table-scroll { overflow-x: auto; margin: 0.5rem 0 1.5rem; }
-.table-scroll table { margin: 0; }
-.table-scroll thead th { overflow-wrap: normal; }
+@media (max-width: 34rem) {
+  main th, main td { padding: 0.35rem 0.25rem; }
+  main thead th { overflow-wrap: anywhere; }
+  main td.num, main th.num { white-space: normal; }
+}
 `;
 
 /**

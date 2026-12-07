@@ -153,21 +153,24 @@ describe('renderAnalyticsHtml', () => {
     expect(tables.length).toBeGreaterThanOrEqual(6);
     expect(html.match(/<caption id="[a-z-]+">/g)).toHaveLength(tables.length);
     expect(html).toContain(
-      '<caption id="trend-caption">Runs, new, fixed and open findings per week</caption>',
+      '<caption id="trend-caption">Runs, new, fixed and reopened findings per week</caption>',
     );
     expect(html).toContain('<th scope="col">Week starting</th>');
-    expect(html).toContain('<th scope="col" class="num">Open total</th>');
     expect(html).toContain(
-      '<tr><th scope="row">2026-11-02</th><td class="num">9</td><td class="num">5</td><td class="num">5</td><td class="num">1</td>',
+      '<caption id="trend-open-caption">Open findings at the end of each week, by tier</caption>',
+    );
+    expect(html).toContain('<th scope="col" class="num">Total</th>');
+    expect(html).toContain(
+      '<tr><th scope="row">2026-11-02</th><td class="num">9</td><td class="num">5</td><td class="num">5</td><td class="num">1</td></tr>',
     );
     // Every body row starts with a row header.
     for (const row of html.match(/<tbody>.*?<\/tbody>/gs) ?? [])
       for (const tr of row.match(/<tr>.*?<\/tr>/g) ?? [])
         expect(tr).toMatch(/^<tr><(th scope="row"|td colspan)/);
-    // The wide tables scroll in a labelled, focusable region.
-    expect(html).toContain(
-      '<div class="table-scroll" role="region" aria-labelledby="trend-caption" tabindex="0">',
-    );
+    // No table needs a scrolling region: none is wider than five columns.
+    expect(html).not.toContain('table-scroll');
+    for (const head of html.match(/<thead>.*?<\/thead>/g) ?? [])
+      expect((head.match(/<th /g) ?? []).length).toBeLessThanOrEqual(5);
   });
 
   it('lists repos, sources, recurring rules and outcomes', () => {
@@ -236,7 +239,7 @@ describe('renderAnalyticsHtml', () => {
     expect(out).toContain(
       '<title>Accessibility analytics: all repos, all time – Clear A11Y</title>',
     );
-    expect(out).toContain('<td colspan="9">No runs in this window.</td>');
+    expect(out.match(/<td colspan="5">No runs in this window.<\/td>/g)).toHaveLength(2);
     expect(out).toContain('<td colspan="3">No runs in this window.</td>');
     expect(out).toContain('<td colspan="4">No findings in this window.</td>');
     expect(out).toContain('No run in this window reported retest outcomes.');
