@@ -12,7 +12,14 @@ import {
 } from '@clear-a11y/core';
 import { createContext, type ServerContext } from '../context.js';
 import type { StoredScan } from '../store.js';
-import { MAX_RETEST_PAGES, planRetest, retestOutputOf, retestText } from './retest.js';
+import {
+  APP_RETEST_REFUSAL,
+  isAppReport,
+  MAX_RETEST_PAGES,
+  planRetest,
+  retestOutputOf,
+  retestText,
+} from './retest.js';
 import { scanOutput } from './shared.js';
 
 const finding = (url: string, selector = '#a'): Finding =>
@@ -110,6 +117,90 @@ describe('planRetest', () => {
       kind: 'repo',
       repoPath: dir,
     });
+  });
+});
+
+describe('retest and app scans', () => {
+  let dir: string;
+  let ctx: ServerContext;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clear-a11y-mcp-retest-app-'));
+    ctx = createContext({
+      cwd: dir,
+      outDir: join(dir, 'out'),
+      allowedOrigins: 'http://localhost:*',
+    });
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const APP_URL = 'app://org.cleara11y.fixture/missing-label';
+  const appFinding = (): Finding =>
+    createFinding({
+      ruleId: 'native/missing-label',
+      wcag: ['4.1.2'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-native',
+      page: { url: APP_URL, viewport: 'Pixel 8 (Android 15)' },
+      target: { selector: 'id=cart_button' },
+      message: 'The button has no accessibility label.',
+    });
+  const stored = (kind: StoredScan['kind'], scan: ScanResult): StoredScan => ({
+    id: 's-1-abcdef',
+    kind,
+    createdAt: '',
+    result: scan,
+    dir: join(dir, 'out', 's-1-abcdef'),
+    notices: [],
+  });
+
+  it('refuses a stored app scan with a clear message instead of a URL error', async () => {
+    ctx.store.add(stored('app', result([appFinding()], ['org.cleara11y.fixture'])));
+    const err = await planRetest(ctx, { scanId: 's-1-abcdef' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe(APP_RETEST_REFUSAL);
+    expect((err as Error).message).toMatch(/run scan_app again and compare with clear-a11y diff/);
+    expect((err as Error).message).not.toMatch(/ALLOWED_ORIGINS|not an http/);
+  });
+
+  it('refuses an app scan with no findings by its kind alone', async () => {
+    ctx.store.add(stored('app', { ...result([]), targets: ['org.cleara11y.fixture'] }));
+    await expect(planRetest(ctx, { scanId: 's-1-abcdef' })).rejects.toThrow(APP_RETEST_REFUSAL);
+  });
+
+  it('refuses a report.json from an app scan', async () => {
+    writeFileSync(
+      join(dir, 'app.json'),
+      JSON.stringify(result([appFinding()], ['org.cleara11y.fixture'])),
+    );
+    await expect(planRetest(ctx, { report: 'app.json' })).rejects.toThrow(APP_RETEST_REFUSAL);
+    // The review export is not even read: the refusal comes first.
+    await expect(
+      planRetest(ctx, { report: 'app.json', review: 'missing-review.json' }),
+    ).rejects.toThrow(APP_RETEST_REFUSAL);
+  });
+
+  it('refuses app:// pages whatever the stored kind says', async () => {
+    ctx.store.add(stored('url', result([appFinding()])));
+    await expect(planRetest(ctx, { scanId: 's-1-abcdef' })).rejects.toThrow(APP_RETEST_REFUSAL);
+  });
+
+  it('tells app reports from web and repo reports', () => {
+    expect(isAppReport(result([appFinding()]))).toBe(true);
+    // A page with no findings still marks an app scan.
+    expect(
+      isAppReport({
+        pages: [
+          { url: 'APP://com.example.shop/launch', viewport: 'iPhone 16 (iOS 18.2)', states: [] },
+        ],
+        findings: [],
+      }),
+    ).toBe(true);
+    expect(isAppReport(result([finding('http://localhost:3000/')]))).toBe(false);
+    expect(isAppReport(result([finding('repo:src/App.tsx')]))).toBe(false);
+    // "app://" inside another URL is not an app page.
+    expect(isAppReport(result([finding('http://localhost:3000/?next=app://x')]))).toBe(false);
+    expect(isAppReport(result([]))).toBe(false);
   });
 });
 

@@ -1,9 +1,21 @@
 import { NOT_CONFORMANCE } from './sc.js';
 import type { RuleEntry } from './types.js';
 
-/** What to re-scan: a page (with its viewport and state) or a local repo. */
+/**
+ * What to re-scan: a page (with its viewport and state), a local repo, or a native app screen
+ * (`screen` is the name in the finding's `app://<appId>/<screen>` URL; `state` is a state reached
+ * by exploring, such as "tap:id=open_menu").
+ */
 export type VerifyTarget =
-  { kind: 'url'; url: string; viewport?: string; state?: string } | { kind: 'repo'; path: string };
+  | { kind: 'url'; url: string; viewport?: string; state?: string }
+  | { kind: 'repo'; path: string }
+  | {
+      kind: 'app';
+      appId: string;
+      screen?: string;
+      platform?: 'android' | 'ios';
+      state?: string;
+    };
 
 export interface ToolCall {
   tool: string;
@@ -26,6 +38,42 @@ export interface VerifyPlan {
 /** Engine keys the MCP server's scan_url accepts (it never runs AI judges or personas). */
 const MCP_ENGINES = new Set(['static', 'keyboard', 'states', 'visual', 'at', 'widgets']);
 
+/** AI judges that run on native app screens (an app scan with an AI provider configured). */
+const NATIVE_AI_RULES = new Set(['ai/native-label-quality']);
+
+/** Native rules found by the external-keyboard walk: the re-scan needs `keyboard: true`. */
+const NATIVE_KEYBOARD_RULES = new Set([
+  'native/keyboard-unreachable',
+  'native/keyboard-trap',
+  'native/focus-order',
+  'native/focus-visible',
+]);
+
+/** The screen name an app scan gives the launch screen (no deep link opens it). */
+const LAUNCH_SCREEN = 'launch';
+
+/** True for rules that check native app screens: the native layer and the native AI judges. */
+export const isNativeRule = (layer: string, ruleId: string): boolean =>
+  layer === 'native' || ruleId.startsWith('native/') || NATIVE_AI_RULES.has(ruleId);
+
+/**
+ * The app and screen of a native finding's page URL (`app://<appId>/<screen>`), or undefined
+ * when the URL is not an app URL or names no app.
+ */
+export function appTargetOfUrl(url: string): { appId: string; screen?: string } | undefined {
+  const match = /^app:\/\/([^/?#]+)(?:\/([^?#]*))?/i.exec(url);
+  const appId = match?.[1];
+  if (!appId) return undefined;
+  const raw = match?.[2] ?? '';
+  let screen: string;
+  try {
+    screen = decodeURIComponent(raw);
+  } catch {
+    screen = raw;
+  }
+  return screen ? { appId, screen } : { appId };
+}
+
 /** A manual check per layer, for what a re-scan can't confirm on its own. */
 const MANUAL_CHECK: Record<string, string> = {
   static:
@@ -43,15 +91,83 @@ const MANUAL_CHECK: Record<string, string> = {
   persona:
     'Do the task the way the persona does (keyboard only, or with a screen reader) from start to finish.',
   repo: 'Lint sees source only. Also scan the running page with scan_url for keyboard, states, reflow and contrast.',
+  native:
+    'Check the screen on a device or emulator yourself: move through it with TalkBack (Android) or VoiceOver (iOS), set the largest text size, turn the device to landscape, and use it with an external keyboard (Tab, arrow keys, Enter).',
 };
 
 /** Single-quotes a value for POSIX shells. */
 export const shellQuote = (value: string) =>
   /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 
+type AppTarget = Extract<VerifyTarget, { kind: 'app' }>;
+
+/**
+ * The app re-scan for a native rule: scan_app with the same app, platform and screen (a deep link
+ * placeholder, since the finding only records the screen's name), plus `keyboard: true` for
+ * keyboard-walk rules and `explore: true` for screens reached by exploring. Native AI judges need
+ * a model provider, so only the CLI can re-run them.
+ */
+function appRescan(
+  ruleId: string,
+  target: AppTarget | undefined,
+): { rescan: ToolCall | null; cli: string; steps: string[] } {
+  const appId = target?.appId ?? '<app id>';
+  const screen = target?.screen;
+  // The launch screen needs no deep link: a scan without screens opens it.
+  const screens =
+    screen === LAUNCH_SCREEN
+      ? []
+      : [screen ? `<deep link that opens ${screen}>` : '<deep link that opens the screen>'];
+  const platform = target?.platform;
+  const keyboard = NATIVE_KEYBOARD_RULES.has(ruleId);
+  const explore = Boolean(target?.state && target.state !== 'default');
+  const ai = NATIVE_AI_RULES.has(ruleId);
+  const args: Record<string, unknown> = {
+    appId,
+    ...(platform ? { platform } : {}),
+    ...(screens.length ? { screens } : {}),
+    ...(keyboard ? { keyboard: true } : {}),
+    ...(explore ? { explore: true } : {}),
+  };
+  const cli = [
+    `clear-a11y scan ${shellQuote(`app://${appId}`)}`,
+    ...(platform ? [`--platform ${platform}`] : []),
+    ...screens.map((link) => `--screen ${shellQuote(link)}`),
+    ...(keyboard ? ['--keyboard'] : []),
+    ...(explore ? ['--explore'] : []),
+    ...(ai ? ['--config clear-a11y.json'] : []),
+  ].join(' ');
+  const steps = [
+    'Rebuild the app with the fix and install it on the device (or pass the new build as app, CLI --app), so the re-scan sees the changed code.',
+  ];
+  const rescan: ToolCall | null = ai ? null : { tool: 'scan_app', args };
+  if (rescan)
+    steps.push(
+      `Re-scan the app: scan_app ${JSON.stringify(args)} (CLI: ${cli}).${screens.length ? ' Replace the deep link placeholder with the link you scanned before.' : ''}`,
+    );
+  else
+    steps.push(
+      `The MCP server can't re-run AI judges (it never calls a model), and scan_app runs only the deterministic native checks. Re-run from a terminal with a provider configured in clear-a11y.json: ${cli}.${screens.length ? ' Replace the deep link placeholder with the link you scanned before.' : ''}`,
+    );
+  if (!platform)
+    steps.push(
+      'Pass the same platform ("android" or "ios", CLI --platform) or app build as the first scan, and use the same device and Appium server.',
+    );
+  if (keyboard)
+    steps.push(
+      'This rule comes from the external-keyboard walk, which runs on Android only: keep keyboard: true (CLI --keyboard).',
+    );
+  if (explore)
+    steps.push(
+      'The barrier is on a screen reached by exploring (location.page.state names the control that was tapped). Keep explore: true (CLI --explore) so the re-scan reaches it again.',
+    );
+  return { rescan, cli, steps };
+}
+
 /**
  * How to verify a fix for `ruleId`: the re-scan (MCP and CLI), filtering to the rule, and a manual
- * check. Without a target the commands use placeholders.
+ * check. Without a target the commands use placeholders. Native rules and app targets re-scan the
+ * app with scan_app.
  */
 export function verifyPlan(
   rule: RuleEntry | undefined,
@@ -61,11 +177,17 @@ export function verifyPlan(
   const layer = rule?.layer ?? ruleId.split('/')[0] ?? '';
   const engineKey = rule ? rule.engineKey : layer === 'repo' ? null : layer;
   const repo = layer === 'repo' || target?.kind === 'repo';
+  const app = !repo && (target?.kind === 'app' || isNativeRule(layer, ruleId));
   const steps: string[] = [];
   let rescan: ToolCall | null = null;
   let cli: string;
 
-  if (repo) {
+  if (app) {
+    const plan = appRescan(ruleId, target?.kind === 'app' ? target : undefined);
+    rescan = plan.rescan;
+    cli = plan.cli;
+    steps.push(...plan.steps);
+  } else if (repo) {
     const path = target?.kind === 'repo' ? target.path : '<repo path>';
     rescan = { tool: 'scan_repo', args: { path } };
     cli = `clear-a11y scan ${shellQuote(path)}`;
@@ -106,7 +228,11 @@ export function verifyPlan(
     steps.push(
       `Check that no ${ruleId} finding remains for the same element: get_findings { scanId, ruleId: "${ruleId}" }.`,
     );
-  const manual = MANUAL_CHECK[layer];
-  if (manual) steps.push(manual);
+  // App findings also get the device check (native AI judges get the AI note first).
+  const manualKeys = app ? [...new Set([layer, 'native'])] : [layer];
+  for (const key of manualKeys) {
+    const manual = MANUAL_CHECK[key];
+    if (manual) steps.push(manual);
+  }
   return { rescan, thenFilter, cli, steps, note: NOT_CONFORMANCE };
 }

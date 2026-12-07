@@ -36,7 +36,7 @@
   "devDependencies": {
     "@clear-a11y/test-utils": "workspace:*"
   },
-  "description": "The Clear A11Y MCP tools (scan_url, scan_repo, keyboard_walk, get_findings, get_report) and SKILL.md, shared by the stdio server (@clear-a11y/mcp) and the self-hosted server's remote /mcp endpoint.",
+  "description": "The Clear A11Y MCP tools (scan_url, scan_repo, scan_app, keyboard_walk, get_findings, get_report, retest and the knowledge tools) and SKILL.md, shared by the stdio server (@clear-a11y/mcp) and the self-hosted server's remote /mcp endpoint.",
   "keywords": [
     "accessibility",
     "a11y",
