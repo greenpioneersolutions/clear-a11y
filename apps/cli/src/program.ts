@@ -5,6 +5,7 @@ import {
   resolveConfig,
   tierAtLeast,
   type Finding,
+  type RunEventTargetType,
   type ScanResult,
   FIX_MAX_PER_RUN,
   TICKET_GROUPINGS,
@@ -70,6 +71,7 @@ import {
   parseTier,
   type RetestFlags,
   type ScanFlags,
+  type ScanTarget,
 } from './options.js';
 import { renderWatchEvent } from './watch-output.js';
 import { addReviewCommand } from './review.js';
@@ -116,6 +118,13 @@ export function runtimeNote(runtime: RepoRuntimeSummary): string {
       ? `${runtime.stories ?? 0} Storybook ${runtime.stories === 1 ? 'story' : 'stories'} from ${runtime.origin}`
       : `${runtime.pages} page(s) of the dev server at ${runtime.origin} (stopped after the scan)`;
   return `Repo scan: source lint plus ${what}, scanned with every enabled engine.`;
+}
+
+/** The run analytics target type (ADR 0004) for a scan target: a site is 'url'. */
+export function runEventTarget(kind: ScanTarget['kind']): RunEventTargetType {
+  if (kind === 'repo') return 'repo';
+  if (kind === 'app') return 'app';
+  return 'url';
 }
 
 export function shouldFail(findings: readonly Finding[], failOn: Tier): boolean {
@@ -339,10 +348,9 @@ export function createProgram(io: Io = processIo): Command {
       });
       finish(io, result, written, flags, config.failOn, notes);
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
-      // App scans are reported as 'url' until the run event's target type (in core) gains 'app'.
       await reportRun({
         result,
-        target: target.kind === 'repo' ? 'repo' : 'url',
+        target: runEventTarget(target.kind),
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
         env: io.env ?? process.env,
