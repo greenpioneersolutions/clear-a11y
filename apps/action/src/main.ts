@@ -72,7 +72,7 @@ export function actionNarrowing(run: {
   /** The repo scan's runtime summary, when the run scanned the repo. */
   repoRuntime?: Pick<
     RepoRuntimeSummary,
-    'pages' | 'storiesCapped' | 'budgetExhausted' | 'bootCrawlCapped'
+    'pages' | 'storiesCapped' | 'budgetExhausted' | 'bootCrawlCapped' | 'runtimeFailed'
   >;
 }): RunNarrowing | undefined {
   const capped =
@@ -85,7 +85,8 @@ export function actionNarrowing(run: {
     (rt.pages === 0 ||
       rt.storiesCapped === true ||
       rt.budgetExhausted === true ||
-      rt.bootCrawlCapped === true);
+      rt.bootCrawlCapped === true ||
+      rt.runtimeFailed === true);
   return run.changedOnly || capped || repoShort ? 'pages' : undefined;
 }
 
@@ -104,7 +105,10 @@ export async function sendRunAnalytics(options: {
    */
   target: 'repo' | 'url' | 'both';
   narrowed?: RunNarrowing;
-  /** Per-kind narrowing for `both`; each falls back to `narrowed`. */
+  /**
+   * Per-kind narrowing for `both`, used instead of `narrowed`: an unset value means that side was
+   * not narrowed, so a lint-only repo side never makes the URL event partial.
+   */
   narrowedUrl?: RunNarrowing;
   narrowedRepo?: RunNarrowing;
   env: NodeJS.ProcessEnv;
@@ -142,8 +146,8 @@ export async function sendRunAnalytics(options: {
       return;
     }
     const parts = splitByTarget(options.result);
-    if (parts.url) await send(parts.url, 'url', options.narrowedUrl ?? options.narrowed);
-    if (parts.repo) await send(parts.repo, 'repo', options.narrowedRepo ?? options.narrowed);
+    if (parts.url) await send(parts.url, 'url', options.narrowedUrl);
+    if (parts.repo) await send(parts.repo, 'repo', options.narrowedRepo);
   } catch (err) {
     core.warning(`clear-a11y: analytics event not sent (${(err as Error).message}).`);
   }

@@ -337,6 +337,9 @@ describe('actionNarrowing', () => {
     expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, storiesCapped: true } })).toBe(
       'pages',
     );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, runtimeFailed: true } })).toBe(
+      'pages',
+    );
     expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, bootCrawlCapped: true } })).toBe(
       'pages',
     );
@@ -439,6 +442,46 @@ describe('sendRunAnalytics', () => {
     expect(ids(byTarget['url'])).not.toContain(lint.id);
     expect(ids(byTarget['repo'])).toContain(lint.id);
     expect(ids(byTarget['repo'])).not.toContain(finding.id);
+  });
+
+  it('narrows each side of a mixed run on its own', async () => {
+    const lint = createFinding({
+      ruleId: 'repo/jsx-a11y/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-repo',
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+      target: { selector: 'img' },
+      message: 'img needs alt text.',
+    });
+    const mixed: ScanResult = {
+      ...result,
+      pages: [...result.pages, { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] }],
+      findings: [finding, lint],
+      summary: summarize([finding, lint]),
+    };
+    const { calls, fetch } = spyFetch();
+    // A lint-only repo side narrows the combined run, but every URL was scanned.
+    await sendRunAnalytics({
+      result: mixed,
+      config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full' } },
+      target: 'both',
+      narrowed: 'pages',
+      narrowedRepo: 'pages',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    const scopeOf = (type: string) =>
+      (
+        calls.find((c) => (c.body['target'] as { type: string }).type === type)?.body[
+          'coverage'
+        ] as { scope: string } | undefined
+      )?.scope;
+    expect(calls).toHaveLength(2);
+    expect(scopeOf('url')).toBe('full');
+    expect(scopeOf('repo')).toBe('partial');
   });
 
   it('sends one event for a url-only or repo-only run, even with target both', async () => {

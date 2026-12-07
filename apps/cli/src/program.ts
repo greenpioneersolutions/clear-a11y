@@ -263,6 +263,7 @@ export function createProgram(io: Io = processIo): Command {
         lintOnly: false,
         budgetExhausted: false,
         bootCrawlCapped: false,
+        runtimeFailed: false,
       };
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
@@ -295,6 +296,7 @@ export function createProgram(io: Io = processIo): Command {
           lintOnly: runtime.pages === 0,
           budgetExhausted: runtime.budgetExhausted === true,
           bootCrawlCapped: runtime.bootCrawlCapped === true,
+          runtimeFailed: runtime.runtimeFailed === true,
         };
         notes.push(runtimeNote(scanned.runtime), ...scanned.runtime.notes);
       } else {

@@ -18,6 +18,8 @@ export interface ScopeNarrowingFlags {
   budgetExhausted?: boolean;
   /** The `--boot` dev-server crawl reached `crawl.maxPages`. */
   bootCrawlCapped?: boolean;
+  /** The repo scan's runtime layer threw partway through. */
+  runtimeFailed?: boolean;
   /** The config switches off an engine (or check) that runs by default (`enginesNarrowedByConfig`). */
   enginesOff?: boolean;
   /** `--previous`: a retest only re-checks what the earlier report held. */
@@ -45,6 +47,7 @@ export function cliNarrowing(flags: ScopeNarrowingFlags): RunNarrowing | undefin
     flags.lintOnly,
     flags.budgetExhausted,
     flags.bootCrawlCapped,
+    flags.runtimeFailed,
     flags.previous,
   ].some(isSet);
   return pages ? 'pages' : undefined;

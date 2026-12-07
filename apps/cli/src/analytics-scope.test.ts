@@ -51,6 +51,7 @@ describe('cliScanScope', () => {
     ['lint only (no stories and no --boot pages)', { lintOnly: true }],
     ['a runtime time budget that ran out', { budgetExhausted: true }],
     ['a --boot crawl that reached crawl.maxPages', { bootCrawlCapped: true }],
+    ['a runtime layer that failed partway through', { runtimeFailed: true }],
   ])('is partial and page-narrowed for a repo scan with %s', (_name, flags) => {
     expect(cliScanScope({ kind: 'repo' }, flags)).toEqual({ scope: 'partial', narrowed: 'pages' });
   });

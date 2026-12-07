@@ -95,6 +95,8 @@ export interface RepoRuntimeSummary {
   budgetExhausted?: boolean;
   /** True when the `--boot` dev-server crawl reached `crawl.maxPages`, so linked pages may be unchecked. */
   bootCrawlCapped?: boolean;
+  /** True when the runtime layer threw partway through, so some stories or pages may be unscanned. */
+  runtimeFailed?: boolean;
   /** Runtime pages scanned (stories or crawled pages). */
   pages: number;
   /** Runtime findings after dedupe. */
@@ -430,6 +432,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.warn('runtime layer failed', { message });
+    summary.runtimeFailed = true;
     out.notices.push(message);
   }
   for (const n of out.notices) log.warn(n);
