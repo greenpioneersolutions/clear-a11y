@@ -1,9 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import type { ScanResult } from '@clear-a11y/core';
 
+/** What a scan covered: web pages (scan_url), a source repo (scan_repo) or a native app (scan_app). */
+export type ScanKind = 'url' | 'repo' | 'app';
+
 export interface StoredScan {
   id: string;
-  kind: 'url' | 'repo';
+  kind: ScanKind;
   createdAt: string;
   result: ScanResult;
   /** Directory holding this scan's artifacts and reports. */

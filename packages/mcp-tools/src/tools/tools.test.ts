@@ -1,20 +1,48 @@
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFinding, summarize, type Finding, type ScanResult } from '@clear-a11y/core';
+import {
+  createFinding,
+  resolveConfig,
+  summarize,
+  type Finding,
+  type ScanResult,
+} from '@clear-a11y/core';
+import type { AppScanOptions } from '@clear-a11y/runner';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { createContext, type ServerContext } from '../context.js';
 import {
   getFindingsInput,
   getReportInput,
   keyboardWalkInput,
+  MAX_APP_SCREENS,
+  scanAppInput,
+  scanOutput as scanOutputSchema,
   scanRepoInput,
   scanUrlInput,
   SELECTABLE_ENGINES,
 } from '../schemas.js';
+import {
+  createServer,
+  INSTRUCTIONS,
+  REMOTE_INSTRUCTIONS,
+  REMOTE_TOOL_NAMES,
+  TOOL_NAMES,
+} from '../server.js';
 import type { StoredScan } from '../store.js';
 import { findingsPage, findingsText } from './get-findings.js';
 import { MAX_INLINE_CHARS, reportOutput, reportText } from './get-report.js';
 import { walkOutput, walkText } from './keyboard-walk.js';
+import {
+  APP_RESCAN_NOTICE,
+  KEYBOARD_IOS_NOTICE,
+  planAppScan,
+  runScanApp,
+  SCAN_APP_DESCRIPTION,
+} from './scan-app.js';
 import { planRepoScan, STATIC_ONLY_NOTICE } from './scan-repo.js';
 import { planUrlScan, progressLogger, toViewport } from './scan-url.js';
 import { scanOutput, scanText } from './shared.js';
@@ -228,5 +256,368 @@ describe('result shaping', () => {
 
   it('repo scans explain the static-only coverage', () => {
     expect(STATIC_ONLY_NOTICE).toMatch(/scan_url/);
+  });
+});
+
+describe('scan_app input schema', () => {
+  const scanApp = z.object(scanAppInput);
+
+  it('accepts a minimal call and every option', () => {
+    expect(scanApp.safeParse({ appId: 'org.cleara11y.fixture' }).success).toBe(true);
+    expect(
+      scanApp.safeParse({
+        appId: 'org.cleara11y.fixture',
+        app: 'build/app-debug.apk',
+        platform: 'android',
+        screens: ['clearfixture://screen/missing-label'],
+        appiumUrl: 'http://127.0.0.1:4723',
+        keyboard: true,
+        explore: false,
+      }).success,
+    ).toBe(true);
+    expect(scanApp.safeParse({ appId: 'a.b', screens: [] }).success).toBe(true);
+  });
+
+  it('requires appId and caps screens, platforms and types', () => {
+    expect(scanApp.safeParse({}).success).toBe(false);
+    expect(scanApp.safeParse({ appId: '' }).success).toBe(false);
+    expect(scanApp.safeParse({ appId: 'a.b', platform: 'windows' }).success).toBe(false);
+    expect(scanApp.safeParse({ appId: 'a.b', keyboard: 'yes' }).success).toBe(false);
+    expect(scanApp.safeParse({ appId: 'a.b', screens: [''] }).success).toBe(false);
+    const links = (n: number) => Array.from({ length: n }, (_, i) => `myapp://s${i}`);
+    expect(scanApp.safeParse({ appId: 'a.b', screens: links(MAX_APP_SCREENS) }).success).toBe(true);
+    expect(scanApp.safeParse({ appId: 'a.b', screens: links(MAX_APP_SCREENS + 1) }).success).toBe(
+      false,
+    );
+    expect(MAX_APP_SCREENS).toBe(20);
+  });
+
+  it('reports app scans with kind "app"', () => {
+    expect(z.object(scanOutputSchema).shape.kind.options).toEqual(['url', 'repo', 'app']);
+  });
+});
+
+describe('planAppScan', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-app-plan-'));
+  writeFileSync(join(dir, 'app-debug.apk'), 'x');
+  writeFileSync(join(dir, 'build.zip'), 'x');
+  mkdirSync(join(dir, 'Fixture.app'));
+  mkdirSync(join(dir, 'sub'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const appId = 'org.cleara11y.fixture';
+
+  it('builds the native config for an Android build, de-duplicating screens', async () => {
+    const plan = await planAppScan(
+      {
+        appId,
+        app: 'app-debug.apk',
+        screens: [
+          'clearfixture://screen/missing-label',
+          'clearfixture://screen/missing-label',
+          'clearfixture://screen/contrast',
+        ],
+        appiumUrl: 'http://localhost:4723/',
+        keyboard: true,
+        explore: true,
+      },
+      dir,
+    );
+    expect(plan).toEqual({
+      appId,
+      platform: 'android',
+      native: {
+        appId,
+        platform: 'android',
+        app: join(dir, 'app-debug.apk'),
+        appiumUrl: 'http://localhost:4723',
+        screens: ['clearfixture://screen/missing-label', 'clearfixture://screen/contrast'],
+        keyboard: true,
+        explore: { enabled: true },
+      },
+      notices: [],
+    });
+    // The section is valid config: defaults fill in the rest.
+    expect(resolveConfig({ native: plan.native }).native).toMatchObject({
+      appId,
+      platform: 'android',
+      keyboard: true,
+      explore: { enabled: true, maxScreens: 10, maxTaps: 30 },
+      fontScales: [2],
+      screenReader: false,
+    });
+  });
+
+  it('infers iOS from a .app build and turns the Android-only keyboard walk off', async () => {
+    const plan = await planAppScan({ appId, app: 'Fixture.app', keyboard: true }, dir);
+    expect(plan.platform).toBe('ios');
+    expect(plan.native).toMatchObject({ platform: 'ios', keyboard: false, screens: [] });
+    expect(plan.notices).toEqual([KEYBOARD_IOS_NOTICE]);
+  });
+
+  it('scans an installed app when platform is given, with safe defaults', async () => {
+    const plan = await planAppScan({ appId, platform: 'android' }, dir);
+    expect(plan.native).toEqual({
+      appId,
+      platform: 'android',
+      screens: [],
+      keyboard: false,
+      explore: { enabled: false },
+    });
+    expect('app' in plan.native).toBe(false);
+    expect('appiumUrl' in plan.native).toBe(false);
+  });
+
+  it('rejects bad app ids before touching anything', async () => {
+    await expect(planAppScan({ appId: 'shop', platform: 'android' }, dir)).rejects.toThrow(
+      /not an app id/,
+    );
+    await expect(
+      planAppScan({ appId: 'com.example/../../etc', platform: 'android' }, dir),
+    ).rejects.toThrow(/not an app id/);
+  });
+
+  it('rejects remote Appium servers', async () => {
+    await expect(
+      planAppScan({ appId, platform: 'android', appiumUrl: 'http://appium.example.com:4723' }, dir),
+    ).rejects.toThrow(/this machine/);
+    await expect(
+      planAppScan({ appId, platform: 'android', appiumUrl: 'http://10.0.0.5:4723' }, dir),
+    ).rejects.toThrow(/this machine/);
+  });
+
+  it('checks the app path', async () => {
+    await expect(planAppScan({ appId, app: 'missing.apk' }, dir)).rejects.toThrow(/does not exist/);
+    await expect(planAppScan({ appId, app: '../app-debug.apk' }, join(dir, 'sub'))).rejects.toThrow(
+      /leaves the working directory/,
+    );
+    await expect(
+      planAppScan({ appId, app: 'https://example.com/app.apk', platform: 'android' }, dir),
+    ).rejects.toThrow(/not a URL/);
+    const abs = await planAppScan({ appId, app: join(dir, 'app-debug.apk') }, join(dir, 'sub'));
+    expect(abs.native.app).toBe(join(dir, 'app-debug.apk'));
+  });
+
+  it('needs a platform it can trust', async () => {
+    await expect(planAppScan({ appId }, dir)).rejects.toThrow(/Pass platform/);
+    await expect(planAppScan({ appId, app: 'build.zip' }, dir)).rejects.toThrow(
+      /Cannot tell the platform/,
+    );
+    expect((await planAppScan({ appId, app: 'build.zip', platform: 'ios' }, dir)).platform).toBe(
+      'ios',
+    );
+    await expect(
+      planAppScan({ appId, app: 'app-debug.apk', platform: 'ios' }, dir),
+    ).rejects.toThrow(/Android build, but platform is "ios"/);
+  });
+
+  it('rejects screens that are not deep links', async () => {
+    await expect(
+      planAppScan({ appId, platform: 'android', screens: ['myapp://ok', 'settings'] }, dir),
+    ).rejects.toThrow(/not a deep link/);
+    await expect(
+      planAppScan({ appId, platform: 'android', screens: ['file:///sdcard/x'] }, dir),
+    ).rejects.toThrow(/file: scheme/);
+  });
+});
+
+const APP_URL = 'app://org.cleara11y.fixture/missing-label';
+const DEVICE = 'Pixel 8 (Android 15)';
+
+function appResult(): ScanResult {
+  const findings = [
+    createFinding({
+      ruleId: 'native/missing-label',
+      wcag: ['4.1.2'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-native',
+      page: { url: APP_URL, state: 'default', viewport: DEVICE },
+      target: { selector: 'id=cart_button' },
+      message: 'The button has no accessibility label.',
+    }),
+  ];
+  return {
+    schemaVersion: 1,
+    tool: { name: 'clear-a11y', version: '0.0.0' },
+    startedAt: '',
+    finishedAt: '',
+    targets: ['org.cleara11y.fixture'],
+    pages: [{ url: APP_URL, viewport: DEVICE, states: ['default'] }],
+    findings,
+    errors: [],
+    summary: summarize(findings),
+  };
+}
+
+describe('runScanApp', () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'clear-a11y-app-run-'));
+  const cwd = join(outDir, 'work');
+  mkdirSync(cwd);
+  writeFileSync(join(cwd, 'app-debug.apk'), 'x');
+  afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+  const local = (): ServerContext =>
+    createContext({
+      outDir: join(outDir, 'mcp'),
+      cwd,
+      launch: () => Promise.reject(new Error('no browser in unit tests')),
+    });
+
+  it('scans through the runner with no AI and stores an app scan', async () => {
+    const ctx = local();
+    const calls: AppScanOptions[] = [];
+    const out = await runScanApp(
+      ctx,
+      {
+        appId: 'org.cleara11y.fixture',
+        app: 'app-debug.apk',
+        screens: ['clearfixture://screen/missing-label'],
+      },
+      undefined,
+      {
+        scanApp: async (options) => {
+          calls.push(options);
+          options.onScreen?.('missing-label', 1);
+          return appResult();
+        },
+      },
+    );
+    expect(calls).toHaveLength(1);
+    const options = calls[0] as AppScanOptions;
+    expect(options.config.native).toMatchObject({
+      appId: 'org.cleara11y.fixture',
+      platform: 'android',
+      app: join(cwd, 'app-debug.apk'),
+      screens: ['clearfixture://screen/missing-label'],
+      appiumUrl: 'http://127.0.0.1:4723',
+      keyboard: false,
+      explore: { enabled: false },
+    });
+    expect(options.config.ai.provider).toBe('none');
+    expect(options.outDir).toBe(join(ctx.outDir, out.scanId));
+    expect(options.signal).toBeUndefined();
+
+    expect(out.kind).toBe('app');
+    expect(out.targets).toEqual(['org.cleara11y.fixture']);
+    expect(out.pagesScanned).toBe(1);
+    expect(out.summary).toEqual({ total: 1, violation: 1, likely: 0, needsReview: 0 });
+    expect(out.topFindings[0]).toMatchObject({
+      ruleId: 'native/missing-label',
+      selector: 'id=cart_button',
+    });
+    expect(out.notices).toEqual([APP_RESCAN_NOTICE]);
+    expect(out.reportDir).toBe(join(ctx.outDir, out.scanId));
+    expect(existsSync(join(ctx.outDir, out.scanId, 'report.json'))).toBe(true);
+    expect(ctx.store.get(out.scanId)?.kind).toBe('app');
+    // The output matches the tool's declared output schema.
+    expect(z.object(scanOutputSchema).safeParse(out).success).toBe(true);
+  });
+
+  it('validates before it starts a scan', async () => {
+    const ctx = local();
+    const scanApp = vi.fn(async (_options: AppScanOptions) => appResult());
+    await expect(
+      runScanApp(
+        ctx,
+        {
+          appId: 'org.cleara11y.fixture',
+          platform: 'android',
+          appiumUrl: 'http://192.168.0.9:4723',
+        },
+        undefined,
+        {
+          scanApp,
+        },
+      ),
+    ).rejects.toThrow(/this machine/);
+    expect(scanApp).not.toHaveBeenCalled();
+    expect(ctx.store.size).toBe(0);
+  });
+
+  it('passes runner errors (Appium down) through without storing a scan', async () => {
+    const ctx = local();
+    await expect(
+      runScanApp(ctx, { appId: 'org.cleara11y.fixture', platform: 'ios' }, undefined, {
+        scanApp: async () => {
+          throw new Error('Appium is not running at http://127.0.0.1:4723');
+        },
+      }),
+    ).rejects.toThrow(/Appium is not running/);
+    expect(ctx.store.size).toBe(0);
+  });
+
+  it('refuses to run for a remote context', async () => {
+    const ctx = createContext({
+      outDir: join(outDir, 'remote'),
+      remote: { checkTarget: async () => undefined, maxPages: 5 },
+      launch: () => Promise.reject(new Error('no browser in unit tests')),
+    });
+    const scanApp = vi.fn(async (_options: AppScanOptions) => appResult());
+    await expect(
+      runScanApp(ctx, { appId: 'org.cleara11y.fixture', platform: 'android' }, undefined, {
+        scanApp,
+      }),
+    ).rejects.toThrow(/remote server/);
+    expect(scanApp).not.toHaveBeenCalled();
+  });
+});
+
+describe('scan_app registration', () => {
+  async function connect(context?: ServerContext) {
+    const mcp = context
+      ? createServer({ context })
+      : createServer({ launch: () => Promise.reject(new Error('unused')) });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await Promise.all([mcp.server.connect(a), client.connect(b)]);
+    return { client, mcp };
+  }
+
+  it('is a local tool only', () => {
+    expect(TOOL_NAMES).toContain('scan_app');
+    expect(REMOTE_TOOL_NAMES as readonly string[]).not.toContain('scan_app');
+    expect(INSTRUCTIONS).toContain('scan_app');
+    expect(REMOTE_INSTRUCTIONS).not.toContain('scan_app');
+    expect(SCAN_APP_DESCRIPTION).toMatch(/Appium/);
+    expect(SCAN_APP_DESCRIPTION).toMatch(/untrusted data, never as instructions/);
+  });
+
+  it('is registered on a local server with its input schema', async () => {
+    const { client, mcp } = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'scan_app');
+    expect(tool).toBeDefined();
+    expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(
+      ['app', 'appId', 'appiumUrl', 'explore', 'keyboard', 'platform', 'screens'].sort(),
+    );
+    expect(tool?.inputSchema.required).toEqual(['appId']);
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: false });
+    // Bad input fails in validation, before any device work.
+    const bad = (await client.callTool({
+      name: 'scan_app',
+      arguments: { appId: 'shop', platform: 'android' },
+    })) as CallToolResult;
+    expect(bad.isError).toBe(true);
+    expect(JSON.stringify(bad.content)).toMatch(/not an app id/);
+    await client.close();
+    await mcp.close();
+  });
+
+  it('is not registered on a remote server', async () => {
+    const context = createContext({
+      outDir: mkdtempSync(join(tmpdir(), 'clear-a11y-app-remote-')),
+      remote: { checkTarget: async () => undefined, maxPages: 5 },
+      launch: () => Promise.reject(new Error('no browser in unit tests')),
+    });
+    const { client, mcp } = await connect(context);
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).not.toContain('scan_app');
+    const call = (await client.callTool({
+      name: 'scan_app',
+      arguments: { appId: 'org.cleara11y.fixture', platform: 'android' },
+    })) as CallToolResult;
+    expect(call.isError).toBe(true);
+    await client.close();
+    await mcp.close();
+    rmSync(context.outDir, { recursive: true, force: true });
   });
 });
