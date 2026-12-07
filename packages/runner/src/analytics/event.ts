@@ -24,12 +24,26 @@ export type RunEventInput = Pick<
   'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings'
 > & { retest?: ScanResult['retest'] };
 
+/**
+ * How a run was narrowed below its target. `pages`: only some files, routes, stories or pages
+ * (every engine ran on them). `engines`: only some engines ran, so even a scanned page is not
+ * fully checked.
+ */
+export type RunNarrowing = 'pages' | 'engines';
+
 export interface RunEventContext {
   target: RunEventTargetType;
   /** Which entry point produced the run. */
   source: RunEventSource;
   /** How much of the target the run covered. Any engine or page load error downgrades `full` to `partial`. */
   scope: CoverageScope;
+  /**
+   * Set when the run checked less than its target. Any narrowing forces `partial`; `engines` also
+   * sends no page hashes (a page scanned by some engines is not covered for the others).
+   */
+  narrowed?: RunNarrowing;
+  /** Whether an AI provider was on. Sent as `coverage.ai`; omitted when unknown. */
+  ai?: boolean;
   /** Salt for page hashes; when absent, no hashes are sent. */
   pageHashSalt?: string;
   review?: { confirmed: number; rejected: number; skipped: number; manual: number };
@@ -79,7 +93,10 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     context.timestamp ??
     (Number.isNaN(finishedAt.getTime()) ? new Date() : finishedAt).toISOString();
   const scope: CoverageScope =
-    context.scope === 'full' && result.errors.length === 0 && result.pages.every((p) => !p.error)
+    context.scope === 'full' &&
+    !context.narrowed &&
+    result.errors.length === 0 &&
+    result.pages.every((p) => !p.error)
       ? 'full'
       : 'partial';
   // One id per build: the size fallback re-assembles the event and must keep it.
@@ -89,7 +106,7 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     let hashes: string[] | undefined;
     const indexByKey = new Map<string, number>();
     const salt = context.pageHashSalt;
-    if (withHashes && salt) {
+    if (withHashes && salt && context.narrowed !== 'engines') {
       const keys = coveredPageKeys(result);
       if (keys.length > 0 && keys.length <= RUN_EVENT_MAX_PAGES) {
         const byHash = new Map(keys.map((k) => [hashPage(salt, k), k] as const));
@@ -133,7 +150,11 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
       ...(Object.keys(repo).length ? { repo } : {}),
       source: context.source,
       target: { type: context.target, pages: pageCount(result) },
-      coverage: { scope, ...(hashes ? { pages: hashes } : {}) },
+      coverage: {
+        scope,
+        ...(hashes ? { pages: hashes } : {}),
+        ...(context.ai !== undefined ? { ai: context.ai } : {}),
+      },
       counts: { total: result.findings.length, byTier, bySc },
       findings: findings.slice(0, maxFindings),
       ...(findings.length > maxFindings ? { truncated: true } : {}),

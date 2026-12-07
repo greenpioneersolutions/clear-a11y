@@ -389,6 +389,70 @@ describe('reportRun: v2 fields', () => {
     expect(body.findings[0].page).toBeUndefined();
   });
 
+  it.each(['pages', 'engines'] as const)(
+    'ignores a config scope of full for a run narrowed to %s',
+    async (narrowed) => {
+      for (const source of ['cli', 'action'] as const) {
+        const outcome = await reportRun({
+          ...base,
+          source,
+          scope: 'full',
+          narrowed,
+          analytics: analytics('https://a.test/runs', { scope: 'full' }),
+          env: {},
+          fetch: spyFetch().fetch,
+        });
+        expect(outcome.status === 'sent' && outcome.event.coverage.scope).toBe('partial');
+      }
+    },
+  );
+
+  it('sends no page hashes for an engine-narrowed run, but keeps them for a page-narrowed one', async () => {
+    const hashed = resolveConfig({
+      analytics: {
+        endpoint: 'https://a.test/runs',
+        pageHashes: true,
+        pageHashSaltEnv: 'A11Y_SALT',
+      },
+    }).analytics;
+    const send = async (narrowed: 'pages' | 'engines') => {
+      const spy = spyFetch();
+      await reportRun({
+        ...base,
+        source: 'cli',
+        narrowed,
+        analytics: hashed,
+        env: { A11Y_SALT: 'org-salt' },
+        fetch: spy.fetch,
+      });
+      return JSON.parse(String(spy.calls[0]?.init.body));
+    };
+    const engines = await send('engines');
+    expect(engines.coverage).toEqual({ scope: 'partial' });
+    expect(engines.findings[0].page).toBeUndefined();
+    const pages = await send('pages');
+    expect(pages.coverage.scope).toBe('partial');
+    expect(pages.coverage.pages).toHaveLength(1);
+    expect(pages.findings[0].page).toBe(0);
+  });
+
+  it('sends coverage.ai only when the caller says whether AI was on', async () => {
+    const withAi = async (ai?: boolean) => {
+      const outcome = await reportRun({
+        ...base,
+        source: 'cli',
+        ...(ai === undefined ? {} : { ai }),
+        analytics: analytics('https://a.test/runs'),
+        env: {},
+        fetch: spyFetch().fetch,
+      });
+      return outcome.status === 'sent' ? outcome.event.coverage : undefined;
+    };
+    expect((await withAi(true))?.ai).toBe(true);
+    expect((await withAi(false))?.ai).toBe(false);
+    expect(await withAi()).not.toHaveProperty('ai');
+  });
+
   it('uses options.repo after analytics.repo and before the git remote', async () => {
     const git: GitRunner = async (args) =>
       args.includes('rev-parse') ? undefined : 'https://h.test/x/other.git';

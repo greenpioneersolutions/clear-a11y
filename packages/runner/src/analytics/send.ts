@@ -6,7 +6,12 @@ import type {
   RunEventSource,
   RunEventTargetType,
 } from '@clear-a11y/core';
-import { buildRunEvent, type RunEventContext, type RunEventInput } from './event.js';
+import {
+  buildRunEvent,
+  type RunEventContext,
+  type RunEventInput,
+  type RunNarrowing,
+} from './event.js';
 import { detectGitInfo, runGit, type GitRunner } from './git.js';
 
 /** How long one send may take before it is abandoned. */
@@ -83,10 +88,19 @@ export interface ReportRunOptions {
   /** Which entry point produced the run. */
   source: RunEventSource;
   /**
-   * Default `partial`. For `cli` and `action` runs, `analytics.scope` in the config wins over it;
-   * other sources ignore that setting because their coverage is not what the config describes.
+   * Default `partial`. For `cli` and `action` runs that are not `narrowed`, `analytics.scope` in
+   * the config wins over it; other sources ignore that setting because their coverage is not what
+   * the config describes.
    */
   scope?: CoverageScope;
+  /**
+   * How the run was narrowed (`--engines`, changed files, a story or page cap...). Forces
+   * `partial`, so a config `scope: full` can't claim coverage the run didn't have; `engines` also
+   * sends no page hashes.
+   */
+  narrowed?: RunNarrowing;
+  /** Whether an AI provider was on (`config.ai.provider !== 'none'`); sent as `coverage.ai`. */
+  ai?: boolean;
   /** Repo name to use when `analytics.repo` is unset (before the git remote). */
   repo?: string;
   review?: RunEventContext['review'];
@@ -143,9 +157,11 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
       target: options.target,
       source: options.source,
       scope:
-        (SCOPE_OVERRIDE_SOURCES.has(options.source) ? scope : undefined) ??
+        (SCOPE_OVERRIDE_SOURCES.has(options.source) && !options.narrowed ? scope : undefined) ??
         options.scope ??
         'partial',
+      ...(options.narrowed ? { narrowed: options.narrowed } : {}),
+      ...(options.ai !== undefined ? { ai: options.ai } : {}),
       ...(pageHashSalt ? { pageHashSalt } : {}),
       ...(options.review ? { review: options.review } : {}),
       ...(options.fix ? { fix: options.fix } : {}),

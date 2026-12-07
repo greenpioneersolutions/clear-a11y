@@ -296,11 +296,21 @@ describe('buildRunEvent', () => {
       const size = (e: unknown) => JSON.stringify(e).length;
 
       it('drops the hashes first, with every finding kept', () => {
-        const input = (n: number) => result(manyOnCart(n));
-        const salted = (n: number) => buildRunEvent(input(n), { ...context, pageHashSalt: salt });
-        // First finding count where the hashes no longer fit.
-        let n = 1;
-        while (n < RUN_EVENT_MAX_FINDINGS && salted(n).coverage.pages) n++;
+        // Built once: creating findings is the slow part, so each probe only slices.
+        const all = manyOnCart(RUN_EVENT_MAX_FINDINGS);
+        const salted = (n: number) =>
+          buildRunEvent(result(all.slice(0, n)), { ...context, pageHashSalt: salt });
+        // Bisect for the first finding count where the hashes no longer fit (size grows with n).
+        let lo = 1; // hashes kept
+        let hi = RUN_EVENT_MAX_FINDINGS; // hashes dropped
+        expect(salted(lo).coverage.pages).toBeDefined();
+        expect(salted(hi).coverage.pages).toBeUndefined();
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (salted(mid).coverage.pages) lo = mid;
+          else hi = mid;
+        }
+        const n = hi;
         expect(n).toBeGreaterThan(1);
         expect(n).toBeLessThan(RUN_EVENT_MAX_FINDINGS);
         const dropped = salted(n);
@@ -339,6 +349,51 @@ describe('buildRunEvent', () => {
         expect(event.runId).toMatch(/^[0-9a-f-]{36}$/);
       });
     });
+  });
+
+  describe('narrowed runs', () => {
+    const clean = () => ({ ...result(findings), errors: [] });
+
+    it.each(['pages', 'engines'] as const)(
+      'forces partial for a run narrowed to %s',
+      (narrowed) => {
+        expect(buildRunEvent(clean(), { ...context, scope: 'full' }).coverage.scope).toBe('full');
+        const event = buildRunEvent(clean(), { ...context, scope: 'full', narrowed });
+        expect(event.coverage.scope).toBe('partial');
+      },
+    );
+
+    it('sends no page hashes and no page indexes for an engine-narrowed run', () => {
+      const input = {
+        ...result([
+          leakyFinding(1, { page: { url: SECRETS.url, state: 'default', viewport: 'mobile' } }),
+        ]),
+        errors: [],
+      };
+      const engines = buildRunEvent(input, {
+        ...context,
+        pageHashSalt: 'org-salt-1',
+        narrowed: 'engines',
+      });
+      expect(engines.coverage.pages).toBeUndefined();
+      expect(engines.findings.every((f) => f.page === undefined)).toBe(true);
+      const pages = buildRunEvent(input, {
+        ...context,
+        pageHashSalt: 'org-salt-1',
+        narrowed: 'pages',
+      });
+      expect(pages.coverage.pages?.length).toBeGreaterThan(0);
+      expect(pages.findings[0]?.page).toBeDefined();
+    });
+  });
+
+  it('sets coverage.ai from the context, and leaves it out when unknown', () => {
+    expect(buildRunEvent(result(findings), { ...context, ai: true }).coverage.ai).toBe(true);
+    expect(buildRunEvent(result(findings), { ...context, ai: false }).coverage.ai).toBe(false);
+    expect(buildRunEvent(result(findings), context).coverage).not.toHaveProperty('ai');
+    expect(
+      RunEventV2Schema.safeParse(buildRunEvent(result(findings), { ...context, ai: true })).success,
+    ).toBe(true);
   });
 
   describe('retest block', () => {
