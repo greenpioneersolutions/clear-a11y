@@ -9,7 +9,7 @@
       "wcag": ["1.4.4"],
       "target": "fixed_height_text",
       "platforms": ["android", "ios"],
-      "description": "The text sits in a 20 point tall container limited to one line, so at 200% text size it is cut off."
+      "description": "The text sits in a 20 point tall box limited to one line, so at 200% text size it is cut off: it either does not get taller or runs past its box."
     },
     {
       "id": "native/text-scaling#no_scaling_text",
