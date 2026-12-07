@@ -20,4 +20,18 @@ describe('@clear-a11y/mcp', () => {
       'retest',
     ]);
   });
+
+  it('re-exports the input safety checks, including the app scan ones', () => {
+    for (const check of [
+      mcp.checkUrl,
+      mcp.checkRepoPath,
+      mcp.checkAppId,
+      mcp.checkAppPath,
+      mcp.checkAppiumUrl,
+      mcp.checkDeepLink,
+    ])
+      expect(typeof check).toBe('function');
+    expect(mcp.checkAppId('com.example.shop')).toBe('com.example.shop');
+    expect(() => mcp.checkAppId('not an id')).toThrow(mcp.InputError);
+  });
 });

@@ -17,7 +17,16 @@ export {
   type ServerOptions,
 } from './context.js';
 export { ScanStore, newScanId, type StoredScan } from './store.js';
-export { checkUrl, checkRepoPath, parseAllowedOrigins, InputError } from './safety.js';
+export {
+  checkUrl,
+  checkRepoPath,
+  checkAppId,
+  checkAppPath,
+  checkAppiumUrl,
+  checkDeepLink,
+  parseAllowedOrigins,
+  InputError,
+} from './safety.js';
 export {
   compactFinding,
   filterFindings,
