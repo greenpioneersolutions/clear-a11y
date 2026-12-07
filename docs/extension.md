@@ -34,10 +34,12 @@ The extension asks for `sidePanel`, `storage`, `scripting`, `activeTab`, `debugg
 ## Solo mode
 
 1. Open the page you want to check.
-2. Open the side panel and start a scan.
-3. Read the findings. Select a finding to highlight the element on the page. Keyboard findings show a numbered focus path over the page.
-4. Open a finding's explanation for what it means, the WCAG success criterion and how to fix it.
-5. Export the findings as JSON.
+2. Open the side panel. The **Engine** section says "Solo: checks run in this extension".
+3. In the **This page** section, choose **Scan this page**. The first time you scan a site, Chrome asks you to allow Clear A11Y access to that site. Allow it, then the scan runs. If you decline, the panel says so; choose **Scan this page** again.
+4. Read the findings in the **Results** section. Select a finding to open its **Details**: what it means, the WCAG success criterion and how to fix it.
+5. In **Details**, choose **Show on page** to highlight the element on the page. Keyboard findings also have **Show focus path**, which draws a numbered focus path over the page. **Clear overlay** removes it.
+6. Choose **Copy for my coding agent** to copy the finding as a prompt you can paste into your coding agent.
+7. Choose **Download report (JSON)** to export the findings.
 
 Solo uses the same axe-core layer as the CLI, with the same rule ids, tiers and selectors. It only runs the static checks. There is no HTML report in Solo; export is JSON only. For the full set of checks, use Local mode.
 
@@ -51,7 +53,13 @@ Local mode needs the bridge running on your computer.
 npx clear-a11y connect
 ```
 
-The bridge prints a pairing code such as `K7QM-3XRT`. In the side panel connect to the local engine and type the code.
+The bridge prints a pairing code such as `K7QM-3XRT`. Then, in the side panel:
+
+1. In the **Engine** section, leave **Port** at `7341` (or type the port you passed to `--port`) and choose **Connect**.
+2. When the panel says "Local engine needs pairing", type the code into **Pairing code from your terminal** and choose **Pair**. The dash is optional.
+3. The panel says "Local engine connected". Choose **Disconnect** to go back to Solo.
+4. In **This page**, choose **Scan this page**. The first scan of a site asks for access to that site, as in Solo.
+5. In **Results**, choose **Download report (JSON)** or **Download report (HTML)**. Local scans are also saved to disk (see Saved reports below).
 
 Flags:
 
@@ -73,7 +81,7 @@ docker build -f apps/cli/Dockerfile -t clear-a11y/cli .
 docker run --rm -it -p 127.0.0.1:7341:7341 -v "$PWD/.clear-a11y:/data" clear-a11y/cli
 ```
 
-Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
+The terminal prints `Clear A11Y engine listening on ws://127.0.0.1:7341`, followed by a note that it is listening on all interfaces inside the container. That is expected: only the `-p 127.0.0.1:7341:7341` mapping decides who can reach it. Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
 
 ### Pairing
 
@@ -88,9 +96,9 @@ When you start a scan, the bridge connects to your tab through the extension and
 
 ### Interactive checks
 
-The first time you scan a site, the panel asks whether to run interactive checks there. If you say yes, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. Your own tab is never clicked or resized.
+Interactive checks are off until you turn them on for a site. When connected to the local engine, the **This page** section shows an **Interactive checks on this site** checkbox. Check it (Chrome may ask for access to the site first). If you do, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. Your own tab is never clicked or resized.
 
-Use interactive checks when you want the full audit. Skip them when the site has actions you do not want repeated (for example a form that sends an email), because the state explorer submits forms in the hidden browser, signed in as you. The answer is remembered per site.
+Use interactive checks when you want the full audit. Skip them when the site has actions you do not want repeated (for example a form that sends an email), because the state explorer submits forms in the hidden browser, signed in as you. The choice is remembered per site.
 
 The hidden browser loads the page's URL fresh. It does not see data that only exists in your open tab's memory, such as a half filled form that was never saved.
 
@@ -132,7 +140,9 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 
 **The bridge refuses to start with a non-loopback host.** That is deliberate. Only the Docker image may listen on other addresses, and you should then publish the port with `127.0.0.1:` as shown above.
 
-**"Cannot scan this page".** It is a Chrome page, the Web Store, or a site you have not granted. Open a normal web page, or accept the permission prompt.
+**"Clear A11Y needs access to this site".** Chrome has not given the extension access to the site yet. Choose **Scan this page** again and allow access when Chrome asks.
+
+**"Chrome does not let extensions check this page".** It is a Chrome page or the Web Store. Open a normal web page.
 
 **Interactive checks did not run.** You declined them for this site, or the bridge could not start a browser. Install one with `pnpm exec playwright install chromium`, then allow interactive checks for the site again.
 

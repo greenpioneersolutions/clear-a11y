@@ -43,4 +43,4 @@ Minimal Local setup, after loading the unpacked extension:
 npx clear-a11y connect
 ```
 
-Type the pairing code it prints into the side panel. The security model is in [ADR 0026](../../docs/adr/0026-chrome-extension.md).
+In the side panel's **Engine** section, choose **Connect**, then type the code it prints into **Pairing code from your terminal** and choose **Pair**. Then choose **Scan this page**; the first scan of a site asks for access to that site. The security model is in [ADR 0026](../../docs/adr/0026-chrome-extension.md).
