@@ -7,7 +7,21 @@
 #
 # Run it:
 #
-#   docker run --rm -it -p 127.0.0.1:7341:7341 -v "$PWD/.clear-a11y:/data" clear-a11y/cli
+#   mkdir -p .clear-a11y
+#   docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" \
+#     -v "$PWD/.clear-a11y:/data" clear-a11y/cli
+#
+# The app runs as the non-root pwuser. A bind mount is owned by your host user (or by root when Docker
+# creates a missing folder), so pwuser may not be able to write to it. `--user "$(id -u):$(id -g)"`
+# runs as you, and `mkdir -p` makes sure the folder is yours. Or use a named volume, which Docker
+# seeds from the image's /data (owned by pwuser):
+#
+#   docker run --rm -it -p 127.0.0.1:7341:7341 -v clear-a11y-data:/data clear-a11y/cli
+#
+# If saving still fails, the scan result is sent to the extension anyway and a warning is logged.
+#
+# Interactive engines run in a browser inside the container, where `localhost` is the container: they
+# cannot reach a dev server on the host's localhost. Read-only checks still work on those pages.
 #
 # The `127.0.0.1:` in -p matters. Inside the container the bridge listens on 0.0.0.0 (the only way
 # Docker can forward to it), so the host side of the mapping is what keeps it private. Without the
