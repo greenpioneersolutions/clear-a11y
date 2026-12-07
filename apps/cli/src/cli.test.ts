@@ -12,7 +12,7 @@ import {
   parseViewport,
   recommendNote,
 } from './options.js';
-import { createProgram, run, runtimeNote, shouldFail } from './program.js';
+import { analyticsEndpoint, createProgram, run, runtimeNote, shouldFail } from './program.js';
 
 const io = () => {
   const out: string[] = [];
@@ -570,6 +570,17 @@ describe('fix', () => {
     expect(event.findings).toEqual([]);
     expect(event).not.toHaveProperty('retest');
   }, 120_000);
+});
+
+describe('analyticsEndpoint', () => {
+  it('trims trailing slashes, keeps the server path as a prefix and adds the query', () => {
+    expect(analyticsEndpoint('https://a.test/base///', '/runs/summary', { repo: 'acme/web' })).toBe(
+      'https://a.test/base/runs/summary?repo=acme%2Fweb',
+    );
+    expect(analyticsEndpoint('https://a.test', '/runs/lifecycle', {})).toBe(
+      'https://a.test/runs/lifecycle',
+    );
+  });
 });
 
 describe('analytics', () => {

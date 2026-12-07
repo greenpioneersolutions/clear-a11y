@@ -1155,7 +1155,10 @@ export function analyticsEndpoint(
   path: string,
   query: { repo?: string; since?: string; until?: string },
 ): string {
-  const url = new URL(`${server.replace(/\/+$/, '')}${path}`);
+  // A loop, not /\/+$/, so a server value with many slashes can't make the trim slow.
+  let end = server.length;
+  while (end > 0 && server[end - 1] === '/') end -= 1;
+  const url = new URL(`${server.slice(0, end)}${path}`);
   for (const key of ['repo', 'since', 'until'] as const) {
     const value = query[key];
     if (value) url.searchParams.set(key, value);
