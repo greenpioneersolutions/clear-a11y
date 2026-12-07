@@ -16,7 +16,13 @@ import {
   readInputs,
   type GetInput,
 } from './inputs.js';
-import { browserInstallHint, foldersFor, repoRelativeDir, sendRunAnalytics } from './main.js';
+import {
+  actionNarrowing,
+  browserInstallHint,
+  foldersFor,
+  repoRelativeDir,
+  sendRunAnalytics,
+} from './main.js';
 import {
   COMMENT_MARKER,
   failingCount,
@@ -285,6 +291,26 @@ describe('main helpers', () => {
   });
 });
 
+describe('actionNarrowing', () => {
+  const all = {
+    changedOnly: false,
+    pages: { matched: 3, scanned: 3 },
+    stories: { matched: 2, scanned: 2 },
+  };
+
+  it('is not narrowed when everything configured was scanned', () => {
+    expect(actionNarrowing(all)).toBeUndefined();
+    expect(actionNarrowing({ ...all, crawl: { pages: 4, maxPages: 25 } })).toBeUndefined();
+  });
+
+  it('is page-narrowed for changed-only runs and when max-pages cut anything short', () => {
+    expect(actionNarrowing({ ...all, changedOnly: true })).toBe('pages');
+    expect(actionNarrowing({ ...all, pages: { matched: 30, scanned: 25 } })).toBe('pages');
+    expect(actionNarrowing({ ...all, stories: { matched: 5, scanned: 1 } })).toBe('pages');
+    expect(actionNarrowing({ ...all, crawl: { pages: 25, maxPages: 25 } })).toBe('pages');
+  });
+});
+
 describe('sendRunAnalytics', () => {
   const finding = createFinding({
     ruleId: 'static/image-alt',
@@ -356,6 +382,36 @@ describe('sendRunAnalytics', () => {
       repo: { name: 'o/other' },
       coverage: { scope: 'full' },
     });
+  });
+
+  it('keeps a narrowed run partial even with analytics.scope full', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full' } },
+      target: 'repo',
+      narrowed: 'pages',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls[0]?.body).toMatchObject({ coverage: { scope: 'partial' } });
+  });
+
+  it('reports whether an AI provider was on', async () => {
+    const { calls, fetch } = spyFetch();
+    const send = (config: Parameters<typeof sendRunAnalytics>[0]['config']) =>
+      sendRunAnalytics({
+        result,
+        config,
+        target: 'url',
+        env: noGit,
+        cwd: noGit.GITHUB_WORKSPACE,
+        fetch,
+      });
+    await send({ analytics: { endpoint: 'https://a.test/runs' } });
+    await send({ analytics: { endpoint: 'https://a.test/runs' }, ai: { provider: 'ollama' } });
+    expect(calls.map((c) => (c.body['coverage'] as { ai?: boolean }).ai)).toEqual([false, true]);
   });
 
   it('sends nothing without analytics.endpoint', async () => {
