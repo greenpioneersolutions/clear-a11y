@@ -427,7 +427,11 @@ describe('startBridge: scans', () => {
       config: { ai: { provider: 'mock' } },
     });
     const client = await readyClient(bridge);
-    client.send({ ...scanMessage('s1'), title: 'Example' });
+    client.send({
+      ...scanMessage('s1'),
+      title: 'Example',
+      interactiveOrigin: 'https://example.com',
+    });
 
     expect(await client.inbox.next()).toEqual({
       type: 'scan-progress',
@@ -449,6 +453,7 @@ describe('startBridge: scans', () => {
       url: 'https://example.com/',
       title: 'Example',
       interactive: false,
+      interactiveOrigin: 'https://example.com',
     });
     const deps = seen[0];
     if (!deps) throw new Error('runScan was not called');

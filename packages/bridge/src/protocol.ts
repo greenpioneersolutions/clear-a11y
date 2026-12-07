@@ -22,6 +22,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     url: z.string().max(4096),
     title: z.string().max(1024).optional(),
     interactive: z.boolean(),
+    /** The origin the user opted in to interactive checks for. The bridge compares it with the tab's origin at scan time. */
+    interactiveOrigin: z.string().max(2048).optional(),
   }),
   z.object({
     type: z.literal('cdp-response'),

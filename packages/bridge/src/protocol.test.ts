@@ -30,6 +30,7 @@ const clientMessages: ClientMessage[] = [
     url: 'https://example.com/',
     title: 'Example',
     interactive: true,
+    interactiveOrigin: 'https://example.com',
   },
   { type: 'cdp-response', reqId: 1, result: { ok: true } },
   { type: 'cdp-response', reqId: 2, error: 'No tab' },

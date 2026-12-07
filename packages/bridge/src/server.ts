@@ -467,6 +467,9 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       id,
       url: message.url,
       interactive: message.interactive,
+      ...(message.interactiveOrigin !== undefined
+        ? { interactiveOrigin: message.interactiveOrigin }
+        : {}),
       ...(message.title !== undefined ? { title: message.title } : {}),
     };
     let scanTimer: NodeJS.Timeout | undefined;
