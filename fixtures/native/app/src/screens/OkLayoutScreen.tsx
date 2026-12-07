@@ -12,6 +12,10 @@ import { SCREEN_TITLES } from '../routes';
  * - "Terms apply" is #595959 on #FFFFFF (7.0:1);
  * - the paragraph has no fixed height and no line limit, so it wraps at 200% text size;
  * - the steps are in normal flow, so the visual order and the reading order match.
+ *
+ * The screen is short enough to fit on a phone screen at 200% text size: Android reports text
+ * cut off at the bottom edge of the screen with a smaller height, which would look like text
+ * that does not grow.
  */
 export function OkLayoutScreen() {
   return (
@@ -32,8 +36,7 @@ export function OkLayoutScreen() {
         Terms apply
       </Text>
       <Text testID="ok_wrapping_text" style={textStyles.body}>
-        Free returns within 30 days of delivery. Pack the item in its original box and drop it at
-        any post office.
+        Free returns within 30 days of delivery.
       </Text>
       <Text testID="ok_step_1" style={textStyles.body}>
         Step 1: Add your delivery address

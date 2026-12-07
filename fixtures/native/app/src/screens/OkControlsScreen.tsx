@@ -3,13 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { FocusPressable, TextButton, buttonStyles } from '../components/FocusPressable';
 import { CartIcon } from '../components/Icons';
 import { ScreenLayout, textStyles } from '../components/ScreenLayout';
-import { colors } from '../components/theme';
 import { SCREEN_TITLES } from '../routes';
 
 const INVOICES = [
-  { id: 'ok_edit_1042', number: '1042', amount: '$120.00' },
-  { id: 'ok_edit_1043', number: '1043', amount: '$86.50' },
-  { id: 'ok_edit_1044', number: '1044', amount: '$310.25' },
+  { id: 'ok_edit_1042', number: '1042' },
+  { id: 'ok_edit_1043', number: '1043' },
+  { id: 'ok_edit_1044', number: '1044' },
 ] as const;
 
 /**
@@ -18,6 +17,10 @@ const INVOICES = [
  * - the "Send" button's label is exactly its visible text;
  * - each invoice button has a distinct visible text and label;
  * - every pressable control has the button role.
+ *
+ * The screen is short enough to fit on a phone screen at 200% text size: Android reports text
+ * cut off at the bottom edge of the screen with a smaller height, which would look like text
+ * that does not grow.
  */
 export function OkControlsScreen() {
   return (
@@ -42,15 +45,13 @@ export function OkControlsScreen() {
         onPress={() => undefined}
       />
       {INVOICES.map((invoice) => (
-        <View key={invoice.id} style={[styles.row, styles.divided]}>
-          <Text style={[textStyles.body, styles.grow]}>{invoice.amount}</Text>
-          <TextButton
-            testID={invoice.id}
-            accessibilityRole="button"
-            text={`Edit invoice ${invoice.number}`}
-            onPress={() => undefined}
-          />
-        </View>
+        <TextButton
+          key={invoice.id}
+          testID={invoice.id}
+          accessibilityRole="button"
+          text={`Edit invoice ${invoice.number}`}
+          onPress={() => undefined}
+        />
       ))}
       <TextButton
         testID="ok_continue_button"
@@ -67,11 +68,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-  },
-  divided: {
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
   },
   grow: {
     flexShrink: 1,
