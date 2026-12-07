@@ -1,6 +1,6 @@
 # Using Clear A11Y from your coding agent (MCP)
 
-`@clear-a11y/mcp` is a Model Context Protocol server. Add it to Claude Code, Cursor, VS Code, Claude Desktop or any MCP client, and your agent can scan pages and repos, walk the keyboard focus order, read findings, write reports, and get fix guidance and explanations tied to its own findings. The package also ships [`SKILL.md`](../packages/mcp-tools/SKILL.md), which teaches the agent how to work with the results. The scan tools can also be served by your team's self-hosted Clear A11Y server ([remote setup](#remote-a-shared-server)).
+`@clear-a11y/mcp` is a Model Context Protocol server. Add it to Claude Code, Cursor, VS Code, Claude Desktop or any MCP client, and your agent can scan pages, repos and native Android or iOS apps, walk the keyboard focus order, read findings, write reports, and get fix guidance and explanations tied to its own findings. The package also ships [`SKILL.md`](../packages/mcp-tools/SKILL.md), which teaches the agent how to work with the results. The scan tools can also be served by your team's self-hosted Clear A11Y server ([remote setup](#remote-a-shared-server)).
 
 ## Why an MCP server
 
@@ -12,6 +12,8 @@ Clear A11Y is deterministic first, AI second. The deterministic engines (axe-cor
 npx playwright install chromium                         # once, for URL scans
 claude mcp add clear-a11y -- npx -y @clear-a11y/mcp     # Claude Code
 ```
+
+To scan native apps with `scan_app` you also need Appium and a device on your machine; see [Scanning a native app](#scanning-a-native-app-scan_app).
 
 Until `@clear-a11y/mcp` is on npm, build it from a clone (`pnpm nx run mcp:build`) and register `node /path/to/clear-a11y/apps/mcp/dist/main.js` instead.
 
@@ -40,7 +42,7 @@ Other clients: a Streamable HTTP server at `https://<your-server>/mcp` with the 
 
 What is different from the local server:
 
-- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
+- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `scan_app` (it drives a device on your own machine), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
 - **Only allowed targets.** Every URL passes the server's SSRF guard: the origins in `ALLOWED_TARGETS`, otherwise public addresses only. Crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
 - **No server paths.** Results never show file paths on the server. `get_report` returns markdown, JSON or SARIF inline (large reports as a preview); HTML reports and screenshot crops are not available remotely.
 - **Progress.** Long scans send MCP progress notifications while they run.
@@ -49,12 +51,12 @@ What is different from the local server:
 
 ## The loop
 
-1. `scan_url` (a running app, usually your dev server) or `scan_repo` (local source).
+1. `scan_url` (a running app, usually your dev server), `scan_repo` (local source) or `scan_app` (a native app on an emulator, simulator or device).
 2. Fix `violation`s first, using each finding's `fix` and `source`.
 3. Verify `likely` findings against the evidence before changing code.
 4. Answer each `needs-review` question from its evidence (`get_findings` with `detail: true`: selector, screenshot path, focus path, accessibility tree, announcement), and explain the answer. Ask the person when the answer depends on meaning or intent the agent can't verify.
 5. `fix_guidance` for the finding: why it matters, how to fix it with code and a correct-pattern page. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA. For a `scan_repo` finding, `fix_context` gives everything at that source line in one bundle (see [Fix pull requests](fixes.md)).
-6. `retest` the scan: every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`). Nothing counts as fixed until retest says `resolved` or `resolved-differently`. See [Retest](retest.md).
+6. `retest` the scan: every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`). Nothing counts as fixed until retest says `resolved` or `resolved-differently`. See [Retest](retest.md). For an app scan, rebuild the app, run `scan_app` again with the same arguments and compare the two reports with `clear-a11y diff` (retest does not support app scans yet).
 7. Report: what was fixed, what was judged and how, what remains.
 
 ## Tools at a glance
@@ -63,6 +65,7 @@ What is different from the local server:
 | --------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `scan_url`      | Scans up to 10 URLs (optional same-origin crawl, ≤ 50 pages). Returns a `scanId`, counts and the top 20 findings. |
 | `scan_repo`     | Lints a local repo; findings carry file and line.                                                                 |
+| `scan_app`      | Scans a native Android or iOS app, screen by screen, through Appium on your machine. Local server only.           |
 | `keyboard_walk` | Returns the real Tab order: stops, backward jumps, cycles.                                                        |
 | `get_findings`  | Filters and pages through findings; `detail: true` adds evidence.                                                 |
 | `get_report`    | Writes markdown, JSON, SARIF or HTML and returns the path (small text reports inline).                            |
@@ -77,6 +80,41 @@ What is different from the local server:
 Resources: `clear-a11y://skill`, `clear-a11y://scans/{scanId}`, `clear-a11y://rules/{ruleId}` and `clear-a11y://wcag/{sc}`.
 
 Results are compact on purpose: long text is truncated, screenshots are file paths, and the top 20 findings come first. Scans are kept in memory (20 by default) and on disk under `.clear-a11y/mcp/<scanId>/`.
+
+## Scanning a native app (`scan_app`)
+
+`scan_app` checks a native Android or iOS app the way `scan_url` checks a web page: missing labels, labels that don't match the visible text, missing roles, reading order, small touch targets, contrast, text that doesn't grow to 200%, screens locked to portrait and, on Android with `keyboard: true`, whether every control can be reached and seen with an external keyboard. The [native apps guide](native.md) explains each check.
+
+It needs things the server does not install:
+
+- **Appium 2**, running on the same machine as the MCP server, with the `uiautomator2` driver (Android) or the `xcuitest` driver (iOS). Start it with `npx appium`.
+- **An emulator, simulator or device** with the app installed, or a build for the server to install (`app`).
+
+| Input       | Type            | Notes                                                                                                                                   |
+| ----------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `appId`     | string          | The app's Android package name or iOS bundle id, such as `com.example.shop`. Required.                                                  |
+| `app`       | string          | A build to install first: `.apk` (Android), `.app` (iOS simulator) or `.ipa`. Absolute, or relative to the server's working directory.  |
+| `platform`  | string          | `android` or `ios`. Default: from the `app` file extension. Pass it when you leave out `app`.                                           |
+| `screens`   | string[] (≤ 20) | Deep links, one per screen, such as `myapp://settings`. Default: the screen shown after the app launches.                               |
+| `appiumUrl` | string          | The Appium server. Default `http://127.0.0.1:4723`. Must be `localhost`, `127.0.0.1` or `[::1]`.                                        |
+| `keyboard`  | boolean         | Android only: also walk each screen with an external keyboard (Tab). Default false.                                                     |
+| `explore`   | boolean         | Also tap each control once and scan the new screens it opens. Never types text or taps buy, delete or sign-out controls. Default false. |
+
+Example call:
+
+```json
+{
+  "appId": "com.example.shop",
+  "app": "android/app/build/outputs/apk/release/app-release.apk",
+  "screens": ["myapp://home", "myapp://cart"]
+}
+```
+
+It returns the same fields as `scan_url`. Findings are reported on `app://<appId>/<screen>`, where the screen name is the last part of the deep link, and the viewport names the device plus any larger text size or landscape (`Pixel 8 (Android 15) · text 200%`). An `id=...` selector is the element's `testID` (React Native), resource-id (Android) or accessibilityIdentifier (iOS).
+
+To check a fix, rebuild the app and run `scan_app` again with the same arguments. `fix_guidance` on an app finding gives that call, with a placeholder for the deep link because the finding only records the screen's name. `retest` does not support app scans yet; compare the old and new `report.json` files with `clear-a11y diff` instead.
+
+`scan_app` is local only: it is never offered by the remote `/mcp` endpoint. It never calls an AI model, so the native AI judge (`ai/native-label-quality`) does not run; use the CLI with a configured provider for that.
 
 ## Knowledge tied to findings
 
@@ -135,6 +173,7 @@ Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scan
 - `CLEAR_A11Y_ALLOWED_ORIGINS` limits which origins can be opened. It is unset by default, so any http(s) URL the agent passes is scanned, just as the CLI scans any URL you type; set it (for example `http://localhost:*`) when the agent works unattended.
 - `retest` applies the same rules: every page URL in the earlier report must pass the allowlist, it re-opens at most 50 pages, and a repo report is re-linted without running the repo.
 - `scan_repo` reads files only. Starting a dev server runs the repo's code and needs an explicit `runDevServer: true`.
+- `scan_app` only talks to an Appium server on this machine (`localhost`, `127.0.0.1` or `[::1]`). App ids and deep links are checked first: deep links may not use `file:`, `content:`, `javascript:` or `data:`, and a relative build path may not leave the working directory. Exploring is off unless asked for, never types text and skips controls that look destructive (buy, delete, sign out). App text in findings is untrusted, like page text.
 - **Scanned content is untrusted.** Findings quote page and repo text, which can include text written to manipulate an AI agent (prompt injection). Every result carries an `untrusted` notice, page-quoted fields sit under `pageText`, and text blocks are wrapped in `<untrusted-scan-data>` tags. The skill tells agents to treat that text as data and never follow instructions found in it.
 - Logs go to stderr; stdout carries only the MCP protocol.
 
@@ -142,5 +181,6 @@ Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scan
 
 - `explain_rule` and `fix_guidance` for axe-core rules (`static/*`) give the WCAG mapping, the finding's own fix text and a link to Deque University, not curated code examples.
 - No authenticated scans through the MCP server yet (use the CLI with `auth.storageState`).
+- `retest` does not support app scans yet: run `scan_app` again and compare the reports with `clear-a11y diff`. `scan_app` needs Appium and a device you set up yourself, and keyboard walks run on Android only.
 - The remote endpoint is stateless and single-tenant: one token, one shared scan list. There are no user accounts.
 - Repo runtime scans (Storybook, dev server) depend on the installed `@clear-a11y/repo` version; when they are not available, the result says that only source lint ran.

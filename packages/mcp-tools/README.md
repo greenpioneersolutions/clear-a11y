@@ -1,6 +1,6 @@
 # @clear-a11y/mcp-tools
 
-The [Model Context Protocol](https://modelcontextprotocol.io) tools of [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y): `scan_url`, `scan_repo`, `keyboard_walk`, `get_findings`, `get_report`, `retest`, and the knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`), the `clear-a11y://skill` and `clear-a11y://scans/{scanId}` resources, and the bundled [`SKILL.md`](SKILL.md).
+The [Model Context Protocol](https://modelcontextprotocol.io) tools of [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y): `scan_url`, `scan_repo`, `scan_app` (native Android and iOS apps through a local Appium server; local servers only), `keyboard_walk`, `get_findings`, `get_report`, `retest`, and the knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`), the `clear-a11y://skill` and `clear-a11y://scans/{scanId}` resources, and the bundled [`SKILL.md`](SKILL.md).
 
 Most people want one of the servers built on it instead:
 
