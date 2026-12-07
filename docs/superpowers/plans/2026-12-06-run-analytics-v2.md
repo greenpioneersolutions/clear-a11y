@@ -64,11 +64,13 @@ T1–T3 strictly sequential (T1/T2 are the only tasks touching `packages/core`).
 ### Task T1: Event schema v2 and config (core) + ADR 0026
 
 **Files:**
+
 - Modify: `packages/core/src/analytics.ts`
 - Modify: `packages/core/src/analytics.test.ts`
 - Create: `docs/adr/0026-run-analytics-v2.md`; Modify: `docs/adr/README.md` (index row)
 
 **Interfaces — Produces:**
+
 ```ts
 export const RUN_EVENT_SCHEMA_VERSION = 2 as const;
 export const RUN_EVENT_MAX_FINDINGS = 1000;            // unchanged
@@ -96,12 +98,18 @@ export function normalizeRunEvent(e: AnyRunEvent): RunEvent;
 
 ```ts
 import {
-  normalizeRunEvent, RunEventSchema, RunEventV2Schema, RUN_EVENT_MAX_PAGES,
-  type RunEvent, type RunEventV1,
+  normalizeRunEvent,
+  RunEventSchema,
+  RunEventV2Schema,
+  RUN_EVENT_MAX_PAGES,
+  type RunEvent,
+  type RunEventV1,
 } from './analytics.js';
 
 const v2Event = (): RunEvent => ({
-  ...v1Event(), schemaVersion: 2, source: 'action',
+  ...v1Event(),
+  schemaVersion: 2,
+  source: 'action',
   coverage: { scope: 'partial', pages: ['0123456789abcdef0123456789abcdef'] },
   findings: [{ id: '1a2b3c4d5e6f70', ruleId: 'static/image-alt', tier: 'violation', page: 0 }],
 });
@@ -112,31 +120,62 @@ describe('run event v2', () => {
     expect(RunEventSchema.safeParse(v2Event()).success).toBe(true);
   });
   it('accepts retest, review and fix blocks', () => {
-    const e = { ...v2Event(),
-      retest: { counts: { resolved: 1, 'resolved-differently': 0, 'still-open': 2, changed: 0, 'element-removed': 0, 'not-verifiable': 0 }, fixed: ['1a2b3c4d5e6f70'] },
+    const e = {
+      ...v2Event(),
+      retest: {
+        counts: {
+          resolved: 1,
+          'resolved-differently': 0,
+          'still-open': 2,
+          changed: 0,
+          'element-removed': 0,
+          'not-verifiable': 0,
+        },
+        fixed: ['1a2b3c4d5e6f70'],
+      },
       review: { confirmed: 3, rejected: 1, skipped: 0, manual: 2 },
-      fix: { drafted: 2, kept: 1, dropped: 1, skipped: 0, error: 0 } };
+      fix: { drafted: 2, kept: 1, dropped: 1, skipped: 0, error: 0 },
+    };
     expect(RunEventV2Schema.safeParse(e).success).toBe(true);
   });
   it('refuses unknown fields, unknown sources and non-hex page hashes', () => {
     expect(RunEventSchema.safeParse({ ...v2Event(), url: 'https://x' }).success).toBe(false);
-    expect(RunEventSchema.safeParse({ ...v2Event(), source: 'browser-extension' }).success).toBe(false);
-    expect(RunEventSchema.safeParse({ ...v2Event(), coverage: { scope: 'partial', pages: ['/checkout'] } }).success).toBe(false);
+    expect(RunEventSchema.safeParse({ ...v2Event(), source: 'browser-extension' }).success).toBe(
+      false,
+    );
+    expect(
+      RunEventSchema.safeParse({
+        ...v2Event(),
+        coverage: { scope: 'partial', pages: ['/checkout'] },
+      }).success,
+    ).toBe(false);
   });
   it('refuses a finding page index outside coverage.pages, or with no pages at all', () => {
-    const bad = v2Event(); bad.findings[0]!.page = 1;
+    const bad = v2Event();
+    bad.findings[0]!.page = 1;
     expect(RunEventSchema.safeParse(bad).success).toBe(false);
-    expect(RunEventSchema.safeParse({ ...v2Event(), coverage: { scope: 'full' } }).success).toBe(false);
+    expect(RunEventSchema.safeParse({ ...v2Event(), coverage: { scope: 'full' } }).success).toBe(
+      false,
+    );
   });
   it('caps coverage pages', () => {
-    const pages = Array.from({ length: RUN_EVENT_MAX_PAGES + 1 }, (_, i) => i.toString(16).padStart(32, '0'));
-    expect(RunEventSchema.safeParse({ ...v2Event(), coverage: { scope: 'partial', pages }, findings: [] }).success).toBe(false);
+    const pages = Array.from({ length: RUN_EVENT_MAX_PAGES + 1 }, (_, i) =>
+      i.toString(16).padStart(32, '0'),
+    );
+    expect(
+      RunEventSchema.safeParse({
+        ...v2Event(),
+        coverage: { scope: 'partial', pages },
+        findings: [],
+      }).success,
+    ).toBe(false);
   });
   it('upgrades a v1 event to a partial cli event and leaves v2 alone', () => {
     const up = normalizeRunEvent(v1Event());
     expect(up).toMatchObject({ schemaVersion: 2, source: 'cli', coverage: { scope: 'partial' } });
     expect(RunEventV2Schema.safeParse(up).success).toBe(true);
-    const e = v2Event(); expect(normalizeRunEvent(e)).toBe(e);
+    const e = v2Event();
+    expect(normalizeRunEvent(e)).toBe(e);
   });
 });
 
@@ -145,12 +184,20 @@ describe('analytics config v2', () => {
     expect(resolveConfig().analytics).toEqual({ endpoint: '' });
   });
   it('accepts scope, pageHashes and a salt variable name', () => {
-    const c = resolveConfig({ analytics: { scope: 'full', pageHashes: true, pageHashSaltEnv: 'A11Y_SALT' } });
-    expect(c.analytics).toMatchObject({ scope: 'full', pageHashes: true, pageHashSaltEnv: 'A11Y_SALT' });
+    const c = resolveConfig({
+      analytics: { scope: 'full', pageHashes: true, pageHashSaltEnv: 'A11Y_SALT' },
+    });
+    expect(c.analytics).toMatchObject({
+      scope: 'full',
+      pageHashes: true,
+      pageHashSaltEnv: 'A11Y_SALT',
+    });
   });
   it('refuses pageHashes without a salt variable, and a salt value instead of a name', () => {
     expect(() => resolveConfig({ analytics: { pageHashes: true } })).toThrow(/pageHashSaltEnv/);
-    expect(() => resolveConfig({ analytics: { pageHashes: true, pageHashSaltEnv: 'not a name!' } })).toThrow();
+    expect(() =>
+      resolveConfig({ analytics: { pageHashes: true, pageHashSaltEnv: 'not a name!' } }),
+    ).toThrow();
   });
 });
 ```
@@ -158,12 +205,28 @@ describe('analytics config v2', () => {
 - [ ] **Step 2: Implement** in `analytics.ts`. Keep the existing patterns; rename the existing strict object `RunEventV1Schema` with `schemaVersion: z.literal(1)`. Add:
 
 ```ts
-export const RUN_EVENT_SOURCES = ['cli','action','playwright','retest','fix','watch','schedule','desktop'] as const;
+export const RUN_EVENT_SOURCES = [
+  'cli',
+  'action',
+  'playwright',
+  'retest',
+  'fix',
+  'watch',
+  'schedule',
+  'desktop',
+] as const;
 export const RunEventSourceSchema = z.enum(RUN_EVENT_SOURCES);
 export type RunEventSource = z.infer<typeof RunEventSourceSchema>;
 /** Sources whose findings move the finding lifecycle. `fix` and `desktop` describe an earlier scan. */
-export const LIFECYCLE_SOURCES: readonly RunEventSource[] = ['cli','action','playwright','retest','watch','schedule'];
-export const COVERAGE_SCOPES = ['full','partial'] as const;
+export const LIFECYCLE_SOURCES: readonly RunEventSource[] = [
+  'cli',
+  'action',
+  'playwright',
+  'retest',
+  'watch',
+  'schedule',
+];
+export const COVERAGE_SCOPES = ['full', 'partial'] as const;
 export const CoverageScopeSchema = z.enum(COVERAGE_SCOPES);
 export type CoverageScope = z.infer<typeof CoverageScopeSchema>;
 export const PAGE_HASH_PATTERN = /^[0-9a-f]{32}$/;
@@ -174,37 +237,55 @@ const RunEventFindingV2Schema = RunEventFindingSchema.extend({
   page: z.number().int().nonnegative().optional(),
 });
 
-export const RunEventV2Schema = z.strictObject({
-  schemaVersion: z.literal(2),
-  runId: z.uuid(),
-  timestamp: z.iso.datetime({ offset: true }),
-  tool: ToolSchema,                       // extract the existing tool object into a const
-  repo: RepoSchema.optional(),            // extract the existing repo object into a const
-  source: RunEventSourceSchema,
-  target: TargetSchema,                   // extract
-  coverage: z.strictObject({
-    scope: CoverageScopeSchema,
-    /** Opt-in salted page hashes (HMAC-SHA256, 32 hex) of every page+state+viewport scanned cleanly. */
-    pages: z.array(z.string().regex(PAGE_HASH_PATTERN)).max(RUN_EVENT_MAX_PAGES).optional(),
-  }),
-  counts: CountsSchema,                   // extract
-  findings: z.array(RunEventFindingV2Schema).max(RUN_EVENT_MAX_FINDINGS),
-  truncated: z.boolean().optional(),
-  retest: z.strictObject({
-    counts: z.strictObject(Object.fromEntries(RETEST_STATUSES.map((s) => [s, count])) as Record<RetestStatus, typeof count>),
-    /** Ids of earlier findings this retest proved fixed (resolved or resolved-differently). */
-    fixed: z.array(z.string().regex(FINDING_ID)).max(RUN_EVENT_MAX_FIXED_IDS),
-  }).optional(),
-  review: z.strictObject({ confirmed: count, rejected: count, skipped: count, manual: count }).optional(),
-  fix: z.strictObject({ drafted: count, kept: count, dropped: count, skipped: count, error: count }).optional(),
-}).superRefine((e, ctx) => {
-  const n = e.coverage.pages?.length ?? 0;
-  e.findings.forEach((f, i) => {
-    if (f.page !== undefined && f.page >= n)
-      ctx.addIssue({ code: 'custom', path: ['findings', i, 'page'], message: 'page index is outside coverage.pages' });
+export const RunEventV2Schema = z
+  .strictObject({
+    schemaVersion: z.literal(2),
+    runId: z.uuid(),
+    timestamp: z.iso.datetime({ offset: true }),
+    tool: ToolSchema, // extract the existing tool object into a const
+    repo: RepoSchema.optional(), // extract the existing repo object into a const
+    source: RunEventSourceSchema,
+    target: TargetSchema, // extract
+    coverage: z.strictObject({
+      scope: CoverageScopeSchema,
+      /** Opt-in salted page hashes (HMAC-SHA256, 32 hex) of every page+state+viewport scanned cleanly. */
+      pages: z.array(z.string().regex(PAGE_HASH_PATTERN)).max(RUN_EVENT_MAX_PAGES).optional(),
+    }),
+    counts: CountsSchema, // extract
+    findings: z.array(RunEventFindingV2Schema).max(RUN_EVENT_MAX_FINDINGS),
+    truncated: z.boolean().optional(),
+    retest: z
+      .strictObject({
+        counts: z.strictObject(
+          Object.fromEntries(RETEST_STATUSES.map((s) => [s, count])) as Record<
+            RetestStatus,
+            typeof count
+          >,
+        ),
+        /** Ids of earlier findings this retest proved fixed (resolved or resolved-differently). */
+        fixed: z.array(z.string().regex(FINDING_ID)).max(RUN_EVENT_MAX_FIXED_IDS),
+      })
+      .optional(),
+    review: z
+      .strictObject({ confirmed: count, rejected: count, skipped: count, manual: count })
+      .optional(),
+    fix: z
+      .strictObject({ drafted: count, kept: count, dropped: count, skipped: count, error: count })
+      .optional(),
+  })
+  .superRefine((e, ctx) => {
+    const n = e.coverage.pages?.length ?? 0;
+    e.findings.forEach((f, i) => {
+      if (f.page !== undefined && f.page >= n)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['findings', i, 'page'],
+          message: 'page index is outside coverage.pages',
+        });
+    });
   });
-});
 ```
+
 Import `RETEST_STATUSES`, `type RetestStatus` from `./retest.js` (check for an import cycle: `retest.ts` must not import `analytics.ts`). Note `discriminatedUnion` needs plain object members: build the union from the **unrefined** strict objects and apply the page-index refinement to the union (`RunEventSchema = z.discriminatedUnion('schemaVersion', [V1, V2Base]).superRefine(...)`), and export `RunEventV2Schema = V2Base.superRefine(sameCheck)`. `normalizeRunEvent`:
 
 ```ts
@@ -214,12 +295,15 @@ export function normalizeRunEvent(e: AnyRunEvent): RunEvent {
   return { ...rest, schemaVersion: 2, source: 'cli', coverage: { scope: 'partial' } };
 }
 ```
+
 Config: add to `AnalyticsConfigSchema` object (all optional, no defaults, so the default config is still `{ endpoint: '' }`):
+
 ```ts
 scope: CoverageScopeSchema.optional().describe('Overrides how much of the site or repo a run counts as covering. `full`: findings missing from this run count as fixed. `partial`: only findings on pages this run scanned (with `pageHashes`) or a retest proved fixed count as fixed. Default: `full` for whole-repo CLI scans and scheduled scans, `partial` for everything else.'),
 pageHashes: z.boolean().optional().describe('Send a salted hash of each page scanned (never the URL), so partial runs such as PR scans can also show fixes on the pages they covered. Needs `pageHashSaltEnv`. Off by default.'),
 pageHashSaltEnv: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be an environment variable name').optional().describe('Name of the environment variable holding the secret salt for `pageHashes`. Use the same salt across your organization; the server never needs it.'),
 ```
+
 then `.superRefine((a, ctx) => { if (a.pageHashes && !a.pageHashSaltEnv) ctx.addIssue({ code: 'custom', path: ['pageHashSaltEnv'], message: 'pageHashes needs pageHashSaltEnv (the name of the variable holding your salt)' }); })` before `.prefault({})`.
 
 - [ ] **Step 3: ADR 0026** `docs/adr/0026-run-analytics-v2.md` following `docs/adr/template.md`: Context (ENTERPRISE.md metrics not computable from v1), Decision (the schema above, decisions 1–8 from this plan, privacy of page hashes: HMAC with an org salt, no URL leaves, a server operator without the salt cannot reverse them, someone holding the salt can confirm a guessed URL — which is why it is opt-in), Consequences (new public API list: names above, endpoints from A2–A4, `clear-a11y analytics`, server env vars), Alternatives (materialized lifecycle table; treating every absence as fixed; unsalted hashes; server-hosted dashboard page with token in browser). Add the index row to `docs/adr/README.md`.
@@ -231,51 +315,97 @@ then `.superRefine((a, ctx) => { if (a.pageHashes && !a.pageHashSaltEnv) ctx.add
 ### Task T2: Finding lifecycle and weekly trend (core, pure)
 
 **Files:**
+
 - Create: `packages/core/src/analytics-lifecycle.ts`, `packages/core/src/analytics-lifecycle.test.ts`
 - Modify: `packages/core/src/index.ts` (add `export * from './analytics-lifecycle.js';`)
 
 **Interfaces — Consumes:** `LIFECYCLE_SOURCES`, `RunEventSource`, `CoverageScope` (T1), `TIERS`, `Tier` (`./finding.js`).
 **Produces:**
+
 ```ts
 export interface LifecycleRun {
-  runId: string; repo: string | null; timestamp: string; source: RunEventSource;
-  scope: CoverageScope; truncated: boolean;
-  pages?: readonly string[];                                   // covered page hashes
+  runId: string;
+  repo: string | null;
+  timestamp: string;
+  source: RunEventSource;
+  scope: CoverageScope;
+  truncated: boolean;
+  pages?: readonly string[]; // covered page hashes
   findings: readonly { id: string; ruleId: string; tier: Tier; page?: string }[]; // page = hash
   retestFixed?: readonly string[];
 }
-export interface LifecycleWindow { since?: string; until?: string }
+export interface LifecycleWindow {
+  since?: string;
+  until?: string;
+}
 export interface FindingLifecycle {
-  repo: string | null; id: string; ruleId: string; tier: Tier;
-  firstSeen: string; lastSeen: string; status: 'open' | 'fixed';
-  fixedAt?: string; reopened: number; timeToFixMs?: number;
+  repo: string | null;
+  id: string;
+  ruleId: string;
+  tier: Tier;
+  firstSeen: string;
+  lastSeen: string;
+  status: 'open' | 'fixed';
+  fixedAt?: string;
+  reopened: number;
+  timeToFixMs?: number;
 }
 export type TierTotals = Record<Tier, number> & { total: number };
-export interface LifecycleTrendPoint { weekStart: string; runs: number; open: TierTotals; new: number; fixed: number; reopened: number }
+export interface LifecycleTrendPoint {
+  weekStart: string;
+  runs: number;
+  open: TierTotals;
+  new: number;
+  fixed: number;
+  reopened: number;
+}
 export interface LifecycleReport {
   window: LifecycleWindow;
   summary: {
-    open: TierTotals;                       // at the end of the window
-    newInWindow: number; fixedInWindow: number; reopenedInWindow: number;
-    timeToFix: { count: number; medianMs: number | null; byTier: Record<Tier, { count: number; medianMs: number | null }> };
+    open: TierTotals; // at the end of the window
+    newInWindow: number;
+    fixedInWindow: number;
+    reopenedInWindow: number;
+    timeToFix: {
+      count: number;
+      medianMs: number | null;
+      byTier: Record<Tier, { count: number; medianMs: number | null }>;
+    };
   };
-  trend: LifecycleTrendPoint[];             // UTC weeks starting Monday, at most 104, oldest first
-  findings: FindingLifecycle[];             // sorted: open first, then repo, tier rank, ruleId, id
+  trend: LifecycleTrendPoint[]; // UTC weeks starting Monday, at most 104, oldest first
+  findings: FindingLifecycle[]; // sorted: open first, then repo, tier rank, ruleId, id
 }
 export const LIFECYCLE_MAX_TREND_WEEKS = 104;
 export function weekStartUtc(ms: number): number;
 export function median(values: readonly number[]): number | null;
-export function computeLifecycle(runs: readonly LifecycleRun[], window?: LifecycleWindow): LifecycleReport;
+export function computeLifecycle(
+  runs: readonly LifecycleRun[],
+  window?: LifecycleWindow,
+): LifecycleReport;
 ```
 
 - [ ] **Step 1: Write the failing tests** (`analytics-lifecycle.test.ts`). Helper:
+
 ```ts
 const run = (over: Partial<LifecycleRun> & Pick<LifecycleRun, 'timestamp'>): LifecycleRun => ({
-  runId: over.timestamp, repo: 'acme/web', source: 'cli', scope: 'full', truncated: false, findings: [], ...over,
+  runId: over.timestamp,
+  repo: 'acme/web',
+  source: 'cli',
+  scope: 'full',
+  truncated: false,
+  findings: [],
+  ...over,
 });
-const f = (id: string, tier: Tier = 'violation', page?: string) => ({ id, ruleId: `r/${id}`, tier, ...(page ? { page } : {}) });
+const f = (id: string, tier: Tier = 'violation', page?: string) => ({
+  id,
+  ruleId: `r/${id}`,
+  tier,
+  ...(page ? { page } : {}),
+});
 ```
+
 Cases (one `it` each, with concrete assertions):
+
 1. A finding seen in run 1 and missing from a later **full** run is `fixed` at that run's timestamp, `timeToFixMs` = difference.
 2. Missing from a later **partial** run without pages → stays `open`.
 3. Missing from a partial run whose `pages` include the finding's page hash → `fixed`; page hash not included → `open`.
@@ -316,14 +446,24 @@ export function median(values: readonly number[]): number | null {
 const zero = (): TierTotals => ({ violation: 0, likely: 0, 'needs-review': 0, total: 0 });
 const TIER_RANK: Record<Tier, number> = { violation: 0, likely: 1, 'needs-review': 2 };
 
-type Transition = { at: number; kind: 'new' | 'fixed' | 'reopened' | 'retier'; from?: Tier; to?: Tier };
+type Transition = {
+  at: number;
+  kind: 'new' | 'fixed' | 'reopened' | 'retier';
+  from?: Tier;
+  to?: Tier;
+};
 
-export function computeLifecycle(runs: readonly LifecycleRun[], window: LifecycleWindow = {}): LifecycleReport {
+export function computeLifecycle(
+  runs: readonly LifecycleRun[],
+  window: LifecycleWindow = {},
+): LifecycleReport {
   const since = window.since ? Date.parse(window.since) : -Infinity;
   const until = window.until ? Date.parse(window.until) : Infinity;
   const usable = runs
     .filter((r) => LIFECYCLE_SOURCES.includes(r.source) && Date.parse(r.timestamp) <= until)
-    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.runId.localeCompare(b.runId));
+    .sort(
+      (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.runId.localeCompare(b.runId),
+    );
   const streams = new Map<string, Map<string, FindingLifecycle & { page?: string }>>();
   const transitions: Transition[] = [];
   const runTimes: number[] = [];
@@ -338,15 +478,31 @@ export function computeLifecycle(runs: readonly LifecycleRun[], window: Lifecycl
       seen.add(x.id);
       const cur = state.get(x.id);
       if (!cur) {
-        state.set(x.id, { repo: r.repo, id: x.id, ruleId: x.ruleId, tier: x.tier, firstSeen: r.timestamp, lastSeen: r.timestamp, status: 'open', reopened: 0, ...(x.page ? { page: x.page } : {}) });
+        state.set(x.id, {
+          repo: r.repo,
+          id: x.id,
+          ruleId: x.ruleId,
+          tier: x.tier,
+          firstSeen: r.timestamp,
+          lastSeen: r.timestamp,
+          status: 'open',
+          reopened: 0,
+          ...(x.page ? { page: x.page } : {}),
+        });
         transitions.push({ at, kind: 'new', to: x.tier });
         continue;
       }
       if (cur.status === 'fixed') {
-        cur.status = 'open'; cur.reopened++; delete cur.fixedAt; delete cur.timeToFixMs;
+        cur.status = 'open';
+        cur.reopened++;
+        delete cur.fixedAt;
+        delete cur.timeToFixMs;
         transitions.push({ at, kind: 'reopened', to: x.tier });
-      } else if (cur.tier !== x.tier) transitions.push({ at, kind: 'retier', from: cur.tier, to: x.tier });
-      cur.tier = x.tier; cur.ruleId = x.ruleId; cur.lastSeen = r.timestamp;
+      } else if (cur.tier !== x.tier)
+        transitions.push({ at, kind: 'retier', from: cur.tier, to: x.tier });
+      cur.tier = x.tier;
+      cur.ruleId = x.ruleId;
+      cur.lastSeen = r.timestamp;
       if (x.page) cur.page = x.page;
     }
     const pages = r.pages ? new Set(r.pages) : undefined;
@@ -354,9 +510,12 @@ export function computeLifecycle(runs: readonly LifecycleRun[], window: Lifecycl
     const fullCover = r.scope === 'full' && !r.truncated;
     for (const cur of state.values()) {
       if (cur.status !== 'open' || seen.has(cur.id)) continue;
-      const covered = retestFixed.has(cur.id) || (!r.truncated && (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
+      const covered =
+        retestFixed.has(cur.id) ||
+        (!r.truncated && (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
       if (!covered) continue;
-      cur.status = 'fixed'; cur.fixedAt = r.timestamp;
+      cur.status = 'fixed';
+      cur.fixedAt = r.timestamp;
       cur.timeToFixMs = at - Date.parse(cur.firstSeen);
       transitions.push({ at, kind: 'fixed', from: cur.tier });
     }
@@ -368,6 +527,7 @@ export function computeLifecycle(runs: readonly LifecycleRun[], window: Lifecycl
   // the returned findings (hashes stay server-side). Sort findings as documented.
 }
 ```
+
 Finish the summary/trend part exactly as described in the comment (apply `+1` to `open[to]` for `new`/`reopened`, `-1` to `open[from]` for `fixed`, `-1 from/+1 to` for `retier`, and keep `total` in step). Return `window` echoing the inputs that were given.
 
 - [ ] **Step 3: Commit** `feat(core): compute finding lifecycle and weekly trend from run events`.
@@ -377,22 +537,32 @@ Finish the summary/trend part exactly as described in the comment (apply `+1` to
 ### Task T3: Event builder v2, page hashes and sender options (runner)
 
 **Files:**
+
 - Modify: `packages/runner/src/analytics/event.ts`, `event.test.ts`
 - Create: `packages/runner/src/analytics/page-hash.ts`, `page-hash.test.ts`
 - Modify: `packages/runner/src/analytics/send.ts`, `send.test.ts`, `index.ts`
 
 **Interfaces — Consumes:** T1 schema/config. **Produces:**
+
 ```ts
 // page-hash.ts
 export function pageKey(url: string, state: string, viewport: string): string; // `${viewport} ${state} ${origin}${pathname}`; query and fragment dropped; unparseable URL → the raw string without ?/#
-export function hashPage(salt: string, key: string): string;                   // HMAC-SHA256(salt, key) hex, first 32 chars
+export function hashPage(salt: string, key: string): string; // HMAC-SHA256(salt, key) hex, first 32 chars
 export function coveredPageKeys(result: Pick<ScanResult, 'pages' | 'errors'>): string[]; // every url×state×viewport of pages without `error`, minus any key with a ScanError, deduped, sorted
 
 // event.ts
-export type RunEventInput = Pick<ScanResult, 'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings'> & { retest?: ScanResult['retest'] };
+export type RunEventInput = Pick<
+  ScanResult,
+  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings'
+> & { retest?: ScanResult['retest'] };
 export interface RunEventContext {
-  target: RunEventTargetType; source: RunEventSource; scope: CoverageScope;
-  repo?: string; commit?: string; runId?: string; timestamp?: string;
+  target: RunEventTargetType;
+  source: RunEventSource;
+  scope: CoverageScope;
+  repo?: string;
+  commit?: string;
+  runId?: string;
+  timestamp?: string;
   /** Salt for page hashes; when absent, no hashes are sent. */
   pageHashSalt?: string;
   review?: { confirmed: number; rejected: number; skipped: number; manual: number };
@@ -408,8 +578,8 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
 ```
 
 - [ ] **Step 1: Write the failing tests.**
-`page-hash.test.ts`: `pageKey` drops query and fragment and keeps origin+path; same input → same hash, different salt → different hash, 32 lowercase hex; `coveredPageKeys` excludes pages with `error`, excludes the url/state/viewport of any ScanError, expands every state, dedupes and sorts.
-`event.test.ts` (extend the existing planted-strings privacy test so it also asserts that no planted string appears when `pageHashSalt` is set — URLs must never leak, only hashes):
+      `page-hash.test.ts`: `pageKey` drops query and fragment and keeps origin+path; same input → same hash, different salt → different hash, 32 lowercase hex; `coveredPageKeys` excludes pages with `error`, excludes the url/state/viewport of any ScanError, expands every state, dedupes and sorts.
+      `event.test.ts` (extend the existing planted-strings privacy test so it also asserts that no planted string appears when `pageHashSalt` is set — URLs must never leak, only hashes):
 - v2 fields: `schemaVersion: 2`, `source` and `scope` copied.
 - `scope: 'full'` with any `errors` → `'partial'`.
 - With salt: `coverage.pages` = sorted hashes of `coveredPageKeys`, each finding's `page` = index of its page hash; a finding on an errored page has no `page`.
@@ -418,7 +588,7 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
 - When `JSON.stringify(event).length > RUN_EVENT_MAX_BYTES` with hashes, the builder drops hashes (build a result with 1000 findings with long rule ids to exceed the budget).
 - `retest` present on the result → `retest.counts` from `result.retest.counts` (missing statuses filled with 0) and `retest.fixed` = ids of items whose status is in `FIXED_STATUSES` (hashed with `stableHash` if not `SAFE_ID`), capped at `RUN_EVENT_MAX_FIXED_IDS`.
 - `review` / `fix` copied when given.
-`send.test.ts`: `reportRun` passes `source`, defaults `scope` to `partial`, honours `analytics.scope` over the caller's scope, sends page hashes when `pageHashes` + salt env set, warns once and sends without hashes when the salt env is empty, and still never throws.
+  `send.test.ts`: `reportRun` passes `source`, defaults `scope` to `partial`, honours `analytics.scope` over the caller's scope, sends page hashes when `pageHashes` + salt env set, warns once and sends without hashes when the salt env is empty, and still never throws.
 
 - [ ] **Step 2: Implement.** `hashPage` uses `createHmac('sha256', salt).update(key).digest('hex').slice(0, 32)` from `node:crypto`. In `buildRunEvent`: compute `scope = context.scope === 'full' && result.errors.length === 0 ? 'full' : 'partial'`; build hashes only when `context.pageHashSalt` is non-empty; map `pageKey(f.page.url, f.page.state, f.page.viewport)` → index; assemble, then if `JSON.stringify(candidate).length > RUN_EVENT_MAX_BYTES` rebuild without hashes; parse with `RunEventV2Schema`. Read the existing builder above for the copy-only rules and keep them.
 
@@ -433,13 +603,16 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
 **Files:** Modify `apps/server/src/storage/run-store.ts`, `apps/server/src/runs/runs.controller.ts`, `apps/server/src/runs.test.ts`; Create `apps/server/src/storage/run-store.test.ts` if absent (else extend).
 
 **Produces:**
+
 ```ts
 // RunStore
 add(event: AnyRunEvent, receivedAt?: Date): boolean;           // normalizes first
 lifecycleRuns(filter: { repo?: string; until?: string }): LifecycleRun[];
 ```
+
 - [ ] **Step 1: Tests:** opening a v1 database (create one with the old SCHEMA and `user_version = 1`, insert a row) migrates to v2 and keeps the row (`source='cli'`, `scope='partial'`); storing a v2 event round-trips source, scope, page hashes, finding page index → hash, retest/review/fix blocks; `lifecycleRuns` returns runs oldest first with `findings[].page` as hash strings and `retestFixed` ids; filter by repo and until; v1 events posted to `POST /runs` still return 201; a v2 event with an unknown field returns 400.
 - [ ] **Step 2: Implement** `SCHEMA_VERSION = 2`. Migration (run inside a transaction when `user_version === 1`):
+
 ```sql
 ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'cli';
 ALTER TABLE runs ADD COLUMN scope TEXT NOT NULL DEFAULT 'partial';
@@ -451,7 +624,9 @@ ALTER TABLE run_findings ADD COLUMN page_hash TEXT;
 CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
 CREATE INDEX IF NOT EXISTS runs_repo_timestamp ON runs (repo, timestamp);
 ```
+
 New databases get the full v2 `CREATE TABLE`. Store `page_hash` per finding by resolving its index. Controller: validate with `RunEventSchema` (union), pass to `store.add` (which calls `normalizeRunEvent`). `lifecycleRuns`: one query for runs (`WHERE (? IS NULL OR repo = ?) AND (? IS NULL OR timestamp <= ?) ORDER BY timestamp, run_id`), one for their findings, joined in JS.
+
 - [ ] **Step 3: Commit** `feat(server): store v2 run events and migrate the analytics database`.
 
 ### Task A2: Lifecycle, filters and trends endpoints (server)
@@ -459,20 +634,26 @@ New databases get the full v2 `CREATE TABLE`. Store `page_hash` per finding by r
 **Files:** Modify `run-store.ts`, `runs.controller.ts`, `runs.test.ts`; Create `apps/server/src/runs/query.ts` + `query.test.ts`.
 
 **Produces:**
+
 ```ts
 // query.ts
-export const RunsQuerySchema = z.object({
-  repo: z.string().refine(isValidRepoName).optional(),
-  since: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
-  until: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
-  source: RunEventSourceSchema.optional(),
-}).refine((q) => !q.since || !q.until || Date.parse(q.since) <= Date.parse(q.until), { message: 'since must be before until' });
+export const RunsQuerySchema = z
+  .object({
+    repo: z.string().refine(isValidRepoName).optional(),
+    since: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
+    until: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
+    source: RunEventSourceSchema.optional(),
+  })
+  .refine((q) => !q.since || !q.until || Date.parse(q.since) <= Date.parse(q.until), {
+    message: 'since must be before until',
+  });
 export type RunsQuery = z.infer<typeof RunsQuerySchema>;
-export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestException with issues
+export function parseRunsQuery(raw: unknown): RunsQuery; // throws BadRequestException with issues
 // RunStore.summary(q?: RunsQuery): RunsSummary   — every query gets the same WHERE (repo, since, until, source); adds `bySource: { source, runs }[]` and `outcomes: { retest: counts|null, review: counts|null, fix: counts|null }` summed over the window
 // GET /runs/summary?repo&since&until&source  → RunsSummary
 // GET /runs/lifecycle?repo&since&until&findings=open|fixed|all|none (default none) → LifecycleReport (findings filtered as asked, at most 5000)
 ```
+
 - [ ] **Step 1: Tests:** query parsing (bad repo, bad dates, since > until → 400; date-only accepted); summary filters each dimension; `bySource` and `outcomes` sums; `/runs/lifecycle` returns fixed/new counts and a trend for a seeded set of events (full run after partial run, a retest with fixed ids, a reopen); `findings=none` omits the list; auth still required (401 without token when `CLEAR_A11Y_TOKEN` is set — copy the existing auth test pattern).
 - [ ] **Step 2: Implement.** Lifecycle: `computeLifecycle(store.lifecycleRuns({ repo, until }), { since, until })`. Source filter does not apply to lifecycle (it is a cross-source view) — document that in the endpoint comment.
 - [ ] **Step 3: Commit** `feat(server): filter run summaries and report the finding lifecycle and weekly trend`.
@@ -482,6 +663,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 **Files:** Modify `apps/server/src/config.ts`, `config.test.ts`, `run-store.ts`, `runs.controller.ts`, `runs.test.ts`, `apps/server/src/app.module.ts` (prune timer lifecycle).
 
 **Produces:** `ServerConfig.analyticsRetentionDays: number` (`CLEAR_A11Y_ANALYTICS_RETENTION_DAYS`, `int(0, 36500).default(0)`); `RunStore.prune(before: Date): number`; `RunStore.delete(filter: { runId?: string; repo?: string; before?: string }): number`; `DELETE /runs/:runId` → `{ deleted }` (404 when 0); `DELETE /runs?repo=&before=` → `{ deleted }`, 400 when neither is given.
+
 - [ ] **Step 1: Tests:** config parses/defaults/rejects negatives; prune deletes runs older than the cutoff (by `timestamp`) and their findings (FK cascade); 0 days never prunes; delete by id, by repo, by before, by both; 400 with no filter; 404 for unknown id; auth required.
 - [ ] **Step 2: Implement.** In the module's existing init/shutdown hooks (where `RunStore` is closed): when `analyticsRetentionDays > 0`, prune once on start and `setInterval(..., 24h).unref()`; clear the interval before closing the store; log the count pruned.
 - [ ] **Step 3: Commit** `feat(server): retention and deletion for run analytics`.
@@ -491,6 +673,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 **Files:** Create `apps/server/src/runs/export.ts`, `export.test.ts`; Modify `runs.controller.ts`, `runs.test.ts`.
 
 **Produces:** `toCsv(rows: Record<string, string | number | null>[], columns: string[]): string` (RFC 4180 quoting, `\r\n`, formula-injection guard: a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`); `GET /runs/export?format=csv|json&kind=runs|findings&repo&since&until&source`. `kind=runs` columns: `run_id,timestamp,repo,commit,source,scope,target_type,pages,total,violation,likely,needs_review,truncated`. `kind=findings` = lifecycle findings (`repo,id,rule_id,tier,status,first_seen,last_seen,fixed_at,time_to_fix_ms,reopened`). CSV sets `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename="clear-a11y-runs.csv"`.
+
 - [ ] **Step 1: Tests:** quoting of commas, quotes, newlines; the injection guard for each leading character (and that `-1` numbers are **not** prefixed — numbers are written as numbers); json and csv for both kinds; filters applied; bad `format`/`kind` → 400.
 - [ ] **Step 2: Implement; Step 3: Commit** `feat(server): export runs and finding lifecycle as CSV or JSON`.
 
@@ -509,6 +692,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 **Files:** Modify `apps/cli/src/program.ts`; tests in `apps/cli/test/cli.integration.test.ts` only if it already covers analytics there, else add `apps/cli/src/analytics-scope.ts` + `.test.ts` for the pure scope decision.
 
 **Produces:** `cliScanScope(target: { kind: 'url' | 'repo' }, flags: { changed?: unknown; since?: unknown; routes?: unknown }): CoverageScope` — `full` only for a repo target with no narrowing flags (read the `scan` command's options to list the exact narrowing flags; any flag that limits files, stories or routes makes it partial).
+
 - [ ] **Step 1: Tests** for `cliScanScope` (every narrowing flag → partial; url → partial; repo plain → full).
 - [ ] **Step 2: Implement:** `scan` → `source: 'cli', scope: cliScanScope(...)`; `retest` → `source: 'retest', scope: 'partial'` (the builder adds the `retest` block from `result.retest`); `watch` → keep the latest `event.state` from `scanned` events and, after `await handle.done`, call `reportRun({ result: latest, source: 'watch', scope: 'partial', ... })` once if any scan happened; `fix` → after `runFix`, `reportRun({ result: report, source: 'fix', scope: 'partial', fix: { drafted: run.counts.drafted, kept: run.counts.kept, dropped: run.counts.dropped, skipped: run.counts.skipped, error: run.counts.error }, ... })` with `report.findings` replaced by `[]` so a fix event never adds findings. Read `analytics` config from the resolved config each command already builds (for `fix`, `resolveConfig(configInput)`).
 - [ ] **Step 3: Commit** `feat(cli): send run analytics from retest, watch and fix with their source`.
@@ -516,6 +700,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 ### Task B2: GitHub Action
 
 **Files:** Modify `apps/action/src/main.ts`, `apps/action/src/action.test.ts`; `apps/action/action.yml` only if a new input is needed (it is not: analytics come from the config file input).
+
 - [ ] **Step 1: Tests:** with a config containing `analytics.endpoint` and a fake fetch injected the way the existing tests inject dependencies, the action sends one event with `source: 'action'`, `scope: 'partial'` (or `analytics.scope`), repo from `GITHUB_REPOSITORY` and commit from `GITHUB_SHA` when valid; no config endpoint → no fetch; a send failure is a `core.warning` and the action result is unchanged.
 - [ ] **Step 2: Implement:** after reports are written and before outputs are set, call `reportRun({ result, source: 'action', scope: 'partial', target, analytics: resolved.analytics, gitDir: process.env.GITHUB_WORKSPACE ?? process.cwd(), warn: (l) => core.warning(l.trim()) })`. If `GITHUB_REPOSITORY` is a valid repo name and `analytics.repo` is unset, pass it as the repo override (add an optional `repo?: string` to `ReportRunOptions` in runner **only if T3 did not** — T3 owns runner; if missing, set `analytics: { ...resolved.analytics, repo }` instead, no runner change).
 - [ ] **Step 3: Commit** `feat(action): send run analytics from pull request scans`.
@@ -523,6 +708,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 ### Task B3: Playwright reporter
 
 **Files:** Modify `packages/playwright/src/reporter.ts`, `reporter.test.ts`, `packages/playwright/src/options.ts` (+ test) if the reporter needs the config path option.
+
 - [ ] **Step 1: Tests:** `onEnd` with a merged result and a config with an endpoint calls the injected sender once with `source: 'playwright'`, `scope: 'partial'`; no endpoint → no call; failures only warn.
 - [ ] **Step 2: Implement:** after the merged report is written in `onEnd`, `await reportRun({ result: merged, source: 'playwright', scope: 'partial', target: 'url', analytics: config.analytics, gitDir: process.cwd(), warn: (l) => process.stderr.write(l) })`. Load config the same way the reporter/fixture already resolves its options; add a constructor option `fetch` for tests if the class has no injection point yet.
 - [ ] **Step 3: Commit** `feat(playwright): send run analytics after a test run`.
@@ -530,6 +716,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 ### Task B4: Desktop review verdicts
 
 **Files:** Modify `apps/desktop/src/main/settings.ts` (+ test), `apps/desktop/src/main/live-review.ts` (+ test); Create `apps/desktop/src/main/analytics.ts` + `analytics.test.ts`. If the Settings view in the renderer lists config sections, add the three analytics fields there (`apps/desktop/src/renderer/views/*`), with labels.
+
 - **Produces:** `reviewOutcomeCounts(session: ReviewSession): { confirmed; rejected; skipped; manual }`; `sendReviewEvent(session, settings, deps)` → `reportRun({ result: { tool: session.source.tool, finishedAt: session.updatedAt, pages: [], errors: [], findings: [] }, source: 'desktop', scope: 'partial', target: 'url', review: reviewOutcomeCounts(session), analytics: settings.analytics, gitDir: process.cwd() })`.
 - [ ] **Step 1: Tests:** counts from verdicts + manual; settings accept and persist the analytics section (reuse `AnalyticsConfigSchema`); the live-review end hook calls `sendReviewEvent` once per run end; no endpoint → nothing sent.
 - [ ] **Step 2: Implement** the hook where a review run (`runs[]` entry) is closed.
@@ -540,6 +727,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 ### Task C1: Analytics dashboard (reporter + `clear-a11y analytics`)
 
 **Files:** Create `packages/reporter/src/analytics-html.ts` + `.test.ts`, export from `packages/reporter/src/index.ts`; Modify `apps/cli/src/program.ts` (new `analytics` command); Create `apps/cli/test/analytics-dogfood.integration.test.ts` (copy `report-dogfood`'s pattern) and add a step to `.github/workflows/dogfood.yml`.
+
 - **Produces:** `renderAnalyticsHtml(data: { generatedAt: string; server: string; query: RunsQuery-like; summary: unknown-shaped RunsSummary; lifecycle: LifecycleReport }): string`. Use the report's existing CSS conventions; content: headline numbers (open by tier, fixed in window, new in window, median time to fix), weekly trend **as a table** (`<caption>`, `<th scope>`), runs by repo, by source, top recurring rules, retest/review/fix outcomes. All text escaped with the reporter's existing escape helper. `lang`, `<title>`, one `<h1>`, landmarks.
 - CLI: `clear-a11y analytics --server <url> [--repo] [--since] [--until] [--token-env NAME (default CLEAR_A11Y_ANALYTICS_TOKEN)] [-o dir (default .clear-a11y/analytics)] [--json]`. Fetches `/runs/summary` and `/runs/lifecycle` with the bearer token (`redirect: 'error'`, 10 s timeout), writes `analytics.json` and `analytics.html`. Non-2xx → message + exit 1.
 - [ ] **Step 1: Tests:** HTML escapes planted strings in repo names/rule ids; table semantics present; empty data renders "No runs in this window"; CLI command with a fake fetch writes both files and sends `Authorization`; 401 → exit 1 with a clear message. Dogfood test renders sample data and scans it, expecting zero `violation`s.
@@ -548,6 +736,7 @@ export function parseRunsQuery(raw: unknown): RunsQuery;   // throws BadRequestE
 ### Task C2: Docs
 
 **Files:** `ENTERPRISE.md` (Analytics section + Measuring success: which numbers now come from where), `docs/self-hosting.md` (Run analytics: new endpoints, retention env var, migration note), `apps/docs/content/guides/cli.md` and any generated CLI/config reference (run the docs generators the `docs:build` target uses so drift checks pass), `docs/ROADMAP.md` (mark shipped), `docs/PROGRESS.md` (entry), `apps/server/README.md` (endpoints), `packages/playwright/README.md`, `apps/action` README/docs if they list behaviours.
+
 - [ ] **Step 1:** Write plainly for a web developer new to accessibility; explain scope vs page hashes with one example each; state the privacy trade-off of page hashes.
 - [ ] **Step 2: Commit** `docs: document run analytics v2 (lifecycle, trends, sources, retention, export, dashboard)`.
 
