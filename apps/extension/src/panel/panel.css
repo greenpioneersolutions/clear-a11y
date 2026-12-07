@@ -229,6 +229,13 @@ h2:focus {
   margin-bottom: 6px;
 }
 
+/* Links stacked in a list are not inline in a sentence, so they need a 24px target (WCAG 2.5.8). */
+.plain a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
 button.finding {
   display: block;
   width: 100%;
