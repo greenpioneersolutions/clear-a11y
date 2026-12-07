@@ -133,6 +133,9 @@ export default class ClearA11yReporter implements Reporter {
       result,
       source: 'playwright',
       scope: 'partial',
+      // The fixture runs only the in-place engines by default, so a scanned page is not covered
+      // for the rest: never claim page coverage.
+      narrowed: 'engines',
       target: 'url',
       analytics: this.analytics,
       gitDir: process.cwd(),

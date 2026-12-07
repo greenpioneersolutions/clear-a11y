@@ -96,6 +96,23 @@ describe('ClearA11yReporter analytics', () => {
     expect(String(init.body)).not.toContain('http://a/x');
   });
 
+  it('sends no page hashes: fixture scans run only some engines', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    await run({
+      analytics: {
+        endpoint: 'http://localhost:9/runs',
+        repo: 'acme/web',
+        pageHashes: true,
+        pageHashSaltEnv: 'A11Y_SALT',
+      },
+      env: { A11Y_SALT: 'org-salt' },
+      fetch,
+    });
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    const event = JSON.parse(String(init.body));
+    expect(event.coverage).toEqual({ scope: 'partial' });
+  });
+
   it('sends nothing without an endpoint', async () => {
     const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
     await run({ analytics: {}, fetch });
