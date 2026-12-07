@@ -140,7 +140,7 @@ The job fails (exit code 1) when findings reach `fail-on`. Only `violation` find
 
 ## Run analytics
 
-Off by default. If the file named by the `config` input has an `analytics` section with an `endpoint`, the action sends one summary event (source `action`) to your own Clear A11Y server after each run: counts, finding ids, rule ids and tiers, never URLs, page text or source paths. The repo name is `GITHUB_REPOSITORY` unless `analytics.repo` is set. Put the server token in a secret and expose it to the step under the name in `analytics.tokenEnv`:
+Off by default. If the file named by the `config` input has an `analytics` section with an `endpoint`, the action sends a summary event (source `action`) to your own Clear A11Y server after each run (two when a run scanned both pages and repo sources: one for the URL results and one for the repo results): counts, finding ids, rule ids and tiers, never URLs, page text or source paths. The repo name is `GITHUB_REPOSITORY` unless `analytics.repo` is set. Put the server token in a secret and expose it to the step under the name in `analytics.tokenEnv`:
 
 ```yaml
 - uses: greenpioneersolutions/clear-a11y@action-v0
@@ -150,7 +150,7 @@ Off by default. If the file named by the `config` input has an `analytics` secti
     config: clear-a11y.json
 ```
 
-A pull request run counts as `partial`: findings missing from it are not counted as fixed, because it scanned only what changed. To let pull request runs show fixes on the pages they scanned, turn on `analytics.pageHashes` with `analytics.pageHashSaltEnv` and pass the salt from a secret the same way. For a workflow that scans everything (`changed-only: false`, for example on `main`), give it a config file with `"scope": "full"`. That setting is ignored for a run that `changed-only` limited to the changes or `max-pages` cut short: those always count as `partial`. A failed send is a warning, never a failed job, and `DO_NOT_TRACK=1` turns sending off. See [run analytics](../../docs/self-hosting.md#run-analytics).
+A pull request run counts as `partial`: findings missing from it are not counted as fixed, because it scanned only what changed. To let pull request runs show fixes on the pages they scanned, turn on `analytics.pageHashes` with `analytics.pageHashSaltEnv` and pass the salt from a secret the same way. A config file with `"scope": "full"` lets a run count as covering everything, but only when nothing narrowed it. It is ignored, and the run counts as `partial`, when `changed-only` limited it to the changes, `max-pages` cut pages, stories or the crawl short, the config switches off an engine that runs by default, or the repo scan was lint only. A `changed-only: false` run without `storybook-static` (or with no story to scan) only lints the repo, so it stays `partial`: set `storybook-static` to a built Storybook so stories are scanned too. Findings of checks that only run when configured (AI judges, PDF checks, persona tasks) count as fixed only in a run that had them on. A failed send is a warning, never a failed job, and `DO_NOT_TRACK=1` turns sending off. See [run analytics](../../docs/self-hosting.md#run-analytics).
 
 ## Browsers
 

@@ -309,6 +309,38 @@ describe('actionNarrowing', () => {
     expect(actionNarrowing({ ...all, stories: { matched: 5, scanned: 1 } })).toBe('pages');
     expect(actionNarrowing({ ...all, crawl: { pages: 25, maxPages: 25 } })).toBe('pages');
   });
+
+  it('is not narrowed by a repo scan whose runtime layer scanned every story', () => {
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2 } })).toBeUndefined();
+    expect(
+      actionNarrowing({
+        ...all,
+        repoRuntime: {
+          pages: 2,
+          storiesCapped: false,
+          budgetExhausted: false,
+          bootCrawlCapped: false,
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('is page-narrowed for a lint-only repo scan (no storybook-static, or no story matched)', () => {
+    // changed-only: false without storybook-static only lints the repo.
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 0 } })).toBe('pages');
+  });
+
+  it('is page-narrowed when the repo runtime layer stopped early', () => {
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, budgetExhausted: true } })).toBe(
+      'pages',
+    );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, storiesCapped: true } })).toBe(
+      'pages',
+    );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, bootCrawlCapped: true } })).toBe(
+      'pages',
+    );
+  });
 });
 
 describe('sendRunAnalytics', () => {
@@ -452,7 +484,7 @@ describe('sendRunAnalytics', () => {
     expect(calls[0]?.body).toMatchObject({ coverage: { scope: 'partial' } });
   });
 
-  it('reports whether an AI provider was on', async () => {
+  it('reports the opt-in families the config had on', async () => {
     const { calls, fetch } = spyFetch();
     const send = (config: Parameters<typeof sendRunAnalytics>[0]['config']) =>
       sendRunAnalytics({
@@ -463,9 +495,57 @@ describe('sendRunAnalytics', () => {
         cwd: noGit.GITHUB_WORKSPACE,
         fetch,
       });
-    await send({ analytics: { endpoint: 'https://a.test/runs' } });
-    await send({ analytics: { endpoint: 'https://a.test/runs' }, ai: { provider: 'ollama' } });
-    expect(calls.map((c) => (c.body['coverage'] as { ai?: boolean }).ai)).toEqual([false, true]);
+    const endpoint = { analytics: { endpoint: 'https://a.test/runs' } };
+    await send(endpoint);
+    await send({ ...endpoint, ai: { provider: 'ollama' } });
+    await send({ ...endpoint, ai: { provider: 'ollama' }, engines: { pdf: true } });
+    expect(calls.map((c) => (c.body['coverage'] as { optIn?: string[] }).optIn)).toEqual([
+      [],
+      ['ai'],
+      ['ai', 'pdf'],
+    ]);
+  });
+
+  it('narrows every event to engines when the config switches off a default engine', async () => {
+    const lint = createFinding({
+      ruleId: 'repo/jsx-a11y/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-repo',
+      page: { url: 'repo:src/App.tsx', state: 'source', viewport: 'none' },
+      target: { selector: 'img' },
+      message: 'img needs alt text.',
+    });
+    const mixed: ScanResult = {
+      ...result,
+      pages: [...result.pages, { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] }],
+      findings: [finding, lint],
+      summary: summarize([finding, lint]),
+    };
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result: mixed,
+      config: {
+        analytics: {
+          endpoint: 'https://a.test/runs',
+          scope: 'full',
+          pageHashes: true,
+          pageHashSaltEnv: 'SALT',
+        },
+        engines: { visual: false },
+      },
+      target: 'both',
+      narrowedUrl: 'pages',
+      env: { ...noGit, SALT: 'org-salt' },
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      // Engine-narrowed: partial whatever analytics.scope says, and no page hashes.
+      expect(call.body['coverage']).toEqual({ scope: 'partial', optIn: [] });
+    }
   });
 
   it('sends nothing without analytics.endpoint', async () => {
