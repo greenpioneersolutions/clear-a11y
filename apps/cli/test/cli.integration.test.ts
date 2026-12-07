@@ -188,8 +188,8 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
       target: { type: 'url', pages: 1 },
       counts: { byTier: { violation: expect.any(Number) } },
     });
-    // `--engines static` narrows the run: partial, no page hashes; no AI provider was on.
-    expect(event.coverage).toEqual({ scope: 'partial', ai: false });
+    // `--engines static` narrows the run: partial, no page hashes; no opt-in family was on.
+    expect(event.coverage).toEqual({ scope: 'partial', optIn: [] });
     expect(event.findings).toContainEqual(
       expect.objectContaining({ ruleId: 'static/image-alt', tier: 'violation' }),
     );

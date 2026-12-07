@@ -47,6 +47,37 @@ describe('cliScanScope', () => {
     });
   });
 
+  it.each([
+    ['lint only (no stories and no --boot pages)', { lintOnly: true }],
+    ['a runtime time budget that ran out', { budgetExhausted: true }],
+    ['a --boot crawl that reached crawl.maxPages', { bootCrawlCapped: true }],
+  ])('is partial and page-narrowed for a repo scan with %s', (_name, flags) => {
+    expect(cliScanScope({ kind: 'repo' }, flags)).toEqual({ scope: 'partial', narrowed: 'pages' });
+  });
+
+  it('is full when the repo scan had a runtime layer that finished', () => {
+    expect(
+      cliScanScope(
+        { kind: 'repo' },
+        { lintOnly: false, budgetExhausted: false, bootCrawlCapped: false, storiesCapped: false },
+      ),
+    ).toEqual({ scope: 'full' });
+  });
+
+  it('is engine-narrowed when the config switches off a default engine', () => {
+    for (const kind of ['repo', 'url'] as const) {
+      expect(cliScanScope({ kind }, { enginesOff: true })).toEqual({
+        scope: 'partial',
+        narrowed: 'engines',
+      });
+    }
+    expect(cliScanScope({ kind: 'repo' }, { enginesOff: true, lintOnly: true })).toEqual({
+      scope: 'partial',
+      narrowed: 'engines',
+    });
+    expect(cliScanScope({ kind: 'repo' }, { enginesOff: false })).toEqual({ scope: 'full' });
+  });
+
   it('is full when the story limit was not hit', () => {
     expect(cliScanScope({ kind: 'repo' }, { storiesCapped: false })).toEqual({ scope: 'full' });
   });
@@ -67,5 +98,6 @@ describe('cliNarrowing', () => {
     expect(cliNarrowing({ engines: ['static'], previous: 'r.json' })).toBe('engines');
     expect(cliNarrowing({ previous: 'r.json' })).toBe('pages');
     expect(cliNarrowing({})).toBeUndefined();
+    expect(cliNarrowing({ enginesOff: true, previous: 'r.json' })).toBe('engines');
   });
 });

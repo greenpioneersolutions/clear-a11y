@@ -29,6 +29,8 @@ import {
   allRules,
   benchmarkToMarkdown,
   engineKeys,
+  enginesNarrowedByConfig,
+  optInFromConfig,
   parseReviewExport,
   parseRouteMap,
   reportRun,
@@ -255,7 +257,13 @@ export function createProgram(io: Io = processIo): Command {
       const recommend = recommendNote(flags, config.ai.provider);
       if (recommend) notes.push(recommend);
       let result: ScanResult;
-      let storiesCapped = false;
+      // What a repo scan's runtime layer left unchecked (run analytics narrowing).
+      let repoGaps = {
+        storiesCapped: false,
+        lintOnly: false,
+        budgetExhausted: false,
+        bootCrawlCapped: false,
+      };
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
       const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
@@ -280,7 +288,14 @@ export function createProgram(io: Io = processIo): Command {
           log,
         });
         result = scanned.result;
-        storiesCapped = scanned.runtime.storiesCapped === true;
+        const runtime = scanned.runtime;
+        repoGaps = {
+          storiesCapped: runtime.storiesCapped === true,
+          // No stories and no --boot pages: only the static lint ran.
+          lintOnly: runtime.pages === 0,
+          budgetExhausted: runtime.budgetExhausted === true,
+          bootCrawlCapped: runtime.bootCrawlCapped === true,
+        };
         notes.push(runtimeNote(scanned.runtime), ...scanned.runtime.notes);
       } else {
         result = await scan({
@@ -304,7 +319,7 @@ export function createProgram(io: Io = processIo): Command {
         new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
       const coverage = cliScanScope(
         { kind: target.kind === 'repo' ? 'repo' : 'url' },
-        { ...flags, storiesCapped, pagesCapped },
+        { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config) },
       );
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
       await reportRun({
@@ -313,7 +328,7 @@ export function createProgram(io: Io = processIo): Command {
         source: prior ? 'retest' : 'cli',
         scope: coverage.scope,
         ...(coverage.narrowed ? { narrowed: coverage.narrowed } : {}),
-        ai: config.ai.provider !== 'none',
+        optIn: optInFromConfig(config),
         target: target.kind === 'repo' ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
@@ -386,13 +401,17 @@ export function createProgram(io: Io = processIo): Command {
       // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
       // A retest re-checks only the earlier report's findings: narrowed to pages, or to engines.
-      const narrowed = cliNarrowing({ engines: flags.engines, previous: reportPath });
+      const narrowed = cliNarrowing({
+        engines: flags.engines,
+        previous: reportPath,
+        enginesOff: enginesNarrowedByConfig(config),
+      });
       await reportRun({
         result,
         source: 'retest',
         scope: 'partial',
         ...(narrowed ? { narrowed } : {}),
-        ai: config.ai.provider !== 'none',
+        optIn: optInFromConfig(config),
         target: repoTarget ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
@@ -554,8 +573,9 @@ export function createProgram(io: Io = processIo): Command {
               result: latest,
               source: 'watch',
               scope: 'partial',
-              narrowed: flags.engines?.length ? 'engines' : 'pages',
-              ai: resolved.ai.provider !== 'none',
+              narrowed:
+                flags.engines?.length || enginesNarrowedByConfig(resolved) ? 'engines' : 'pages',
+              optIn: optInFromConfig(resolved),
               target: 'url',
               analytics: resolved.analytics,
               gitDir: root,

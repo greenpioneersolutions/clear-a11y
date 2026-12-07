@@ -1,7 +1,7 @@
 import type { CoverageScope } from '@clear-a11y/core';
 import type { RunNarrowing } from '@clear-a11y/runner';
 
-/** Flags that limit which files, stories, routes, pages or engines a scan looks at. */
+/** Flags and scan outcomes that limit which files, stories, routes, pages or engines a scan looked at. */
 export interface ScopeNarrowingFlags {
   changed?: unknown;
   since?: unknown;
@@ -12,6 +12,14 @@ export interface ScopeNarrowingFlags {
   storiesCapped?: boolean;
   /** A crawl stopped at its page limit (`--max-pages`), so linked pages were left unchecked. */
   pagesCapped?: boolean;
+  /** A repo scan with no runtime layer (lint only: no Storybook stories scanned and no `--boot` pages). */
+  lintOnly?: boolean;
+  /** The repo scan's runtime time budget (`repo.runtimeTimeoutMs`) ran out before every story or page. */
+  budgetExhausted?: boolean;
+  /** The `--boot` dev-server crawl reached `crawl.maxPages`. */
+  bootCrawlCapped?: boolean;
+  /** The config switches off an engine (or check) that runs by default (`enginesNarrowedByConfig`). */
+  enginesOff?: boolean;
   /** `--previous`: a retest only re-checks what the earlier report held. */
   previous?: unknown;
   /** `--engines <list>`: running only some engines leaves the other engines' findings unchecked. */
@@ -26,7 +34,7 @@ const isSet = (value: unknown): boolean =>
 
 /** How the flags narrow a run: `engines` wins over `pages`; undefined when nothing narrows it. */
 export function cliNarrowing(flags: ScopeNarrowingFlags): RunNarrowing | undefined {
-  if (isSet(flags.engines)) return 'engines';
+  if (isSet(flags.engines) || flags.enginesOff === true) return 'engines';
   const pages = [
     flags.changed,
     flags.since,
@@ -34,6 +42,9 @@ export function cliNarrowing(flags: ScopeNarrowingFlags): RunNarrowing | undefin
     flags.maxStories,
     flags.storiesCapped,
     flags.pagesCapped,
+    flags.lintOnly,
+    flags.budgetExhausted,
+    flags.bootCrawlCapped,
     flags.previous,
   ].some(isSet);
   return pages ? 'pages' : undefined;
