@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FocusStop } from '@clear-a11y/core';
-import { badgePosition, layoutStops, type Box } from './layout.js';
+import { badgePosition, clampBadgeX, clampBadgeY, isRendered, layoutStops, type Box } from './layout.js';
 
 const box = (x: number, y: number, width = 10, height = 10): Box => ({ x, y, width, height });
 const boxes: Record<string, Box> = { a: box(0, 0), b: box(100, 0), c: box(100, 100) };
@@ -74,5 +74,28 @@ describe('badgePosition', () => {
   });
   it('keeps positive corners', () => {
     expect(badgePosition(box(12, 34))).toEqual({ x: 12, y: 34 });
+  });
+});
+
+describe('clampBadgeX / clampBadgeY', () => {
+  it('keeps a badge inside the document width', () => {
+    expect(clampBadgeX(50, 100, 400)).toBe(50);
+    expect(clampBadgeX(390, 100, 400)).toBe(300);
+    expect(clampBadgeX(-5, 100, 400)).toBe(0);
+    expect(clampBadgeX(10, 500, 400)).toBe(0);
+  });
+  it('keeps a badge inside the document height', () => {
+    expect(clampBadgeY(790, 20, 800)).toBe(780);
+    expect(clampBadgeY(-3, 20, 800)).toBe(0);
+  });
+});
+
+describe('isRendered', () => {
+  it('is false without client rects or with no size', () => {
+    expect(isRendered(0, 10, 10)).toBe(false);
+    expect(isRendered(1, 0, 0)).toBe(false);
+  });
+  it('is true for a sized element', () => {
+    expect(isRendered(1, 10, 0)).toBe(true);
   });
 });

@@ -25,9 +25,11 @@ function validPort(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 65535;
 }
 
-/** Normalizes a URL or origin to `new URL(x).origin`. Throws on input that is not a URL. */
+/** Normalizes a URL or origin to `new URL(x).origin`. Throws on input that is not a URL or has an opaque origin. */
 export function normalizeOrigin(origin: string): string {
-  return new URL(origin).origin;
+  const normalized = new URL(origin).origin;
+  if (normalized === 'null') throw new TypeError(`Not a web origin: ${origin}`);
+  return normalized;
 }
 
 export async function loadSettings(storage: StorageLike = defaultStorage()): Promise<Settings> {

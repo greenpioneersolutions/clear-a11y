@@ -56,3 +56,23 @@ export function layoutStops(
 export function badgePosition(box: Box): { x: number; y: number } {
   return { x: Math.max(0, box.x), y: Math.max(0, box.y) };
 }
+
+/**
+ * X of a badge of `badgeWidth` kept inside a `docWidth`-wide document: moved left (right-aligned to the
+ * edge) when it would cross the right edge, never off the left.
+ */
+export function clampBadgeX(x: number, badgeWidth: number, docWidth: number): number {
+  const max = Math.max(0, docWidth - badgeWidth);
+  return Math.min(Math.max(0, x), max);
+}
+
+/** Y of a badge of `badgeHeight` kept inside a `docHeight`-tall document. */
+export function clampBadgeY(y: number, badgeHeight: number, docHeight: number): number {
+  const max = Math.max(0, docHeight - badgeHeight);
+  return Math.min(Math.max(0, y), max);
+}
+
+/** True when an element has a layout box: not display:none, not detached, not zero-sized. */
+export function isRendered(rectCount: number, width: number, height: number): boolean {
+  return rectCount > 0 && (width > 0 || height > 0);
+}

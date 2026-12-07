@@ -69,6 +69,14 @@ describe('settings', () => {
     expect(await isInteractiveAllowed('http://example.com', s)).toBe(false);
     expect(await isInteractiveAllowed('not a url', s)).toBe(false);
   });
+
+  it('refuses opaque origins such as file: and data:', async () => {
+    const s = memoryStorage();
+    await expect(setInteractiveOrigin('file:///tmp/a.html', true, s)).rejects.toThrow();
+    await expect(setInteractiveOrigin('data:text/html,hi', true, s)).rejects.toThrow();
+    expect((await loadSettings(s)).interactiveOrigins).toEqual([]);
+    expect(await isInteractiveAllowed('file:///tmp/a.html', s)).toBe(false);
+  });
 });
 
 describe('extension ID', () => {
