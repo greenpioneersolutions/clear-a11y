@@ -32,3 +32,15 @@ The matching private key was discarded and is not needed to load the extension u
 ## Icons
 
 `public/icons/*.png` come from `node scripts/icons.mjs` (run once, PNGs committed).
+
+## Install and use
+
+Users: see the [Chrome extension guide](../../docs/extension.md) for Solo and Local modes, pairing, privacy and troubleshooting.
+
+Minimal Local setup, after loading the unpacked extension:
+
+```
+npx clear-a11y connect
+```
+
+Type the pairing code it prints into the side panel. The security model is in [ADR 0026](../../docs/adr/0026-chrome-extension.md).

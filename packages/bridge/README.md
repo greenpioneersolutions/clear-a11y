@@ -16,7 +16,9 @@ The message protocol is shared by the extension and the bridge. It is browser-sa
 import { PROTOCOL_VERSION } from '@clear-a11y/bridge';
 import { parseServerMessage } from '@clear-a11y/bridge/protocol';
 
-socket.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0' }));
+socket.send(
+  JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0' }),
+);
 socket.onmessage = (event) => {
   const message = parseServerMessage(String(event.data)); // undefined when invalid
   if (message?.type === 'pair-required') promptForCode();
@@ -24,3 +26,5 @@ socket.onmessage = (event) => {
 ```
 
 See the [documentation](https://greenpioneersolutions.github.io/clear-a11y/).
+
+The bridge is started with `npx clear-a11y connect` (or the Docker image). Setup, pairing, privacy and troubleshooting are in the [Chrome extension guide](../../docs/extension.md); the security model is in [ADR 0026](../../docs/adr/0026-chrome-extension.md).

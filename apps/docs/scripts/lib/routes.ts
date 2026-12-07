@@ -56,6 +56,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Scan every page and state your Playwright tests reach, with their login: a fixture, a matcher and a merged report.',
   },
   {
+    source: 'docs/extension.md',
+    slug: 'guides/extension',
+    title: 'Chrome extension',
+    description:
+      'Audit the tab you are looking at, signed in and in any state: Solo mode in the page, Local mode with every engine through a local bridge.',
+  },
+  {
     source: 'docs/pdf.md',
     slug: 'guides/pdf',
     title: 'PDF checks',

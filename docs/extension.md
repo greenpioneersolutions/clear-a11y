@@ -1,0 +1,143 @@
+# The Chrome extension
+
+The Clear A11Y Chrome extension audits the tab you are looking at: signed in, in whatever state you put it in. It opens as a side panel next to the page. Use it when you want to check a page that a crawler could not reach, such as a checkout half filled in or an admin screen behind a login.
+
+It has two modes:
+
+- **Solo** runs axe-core inside the page. Nothing else to install.
+- **Local** pairs with a program on your own computer, the bridge, and runs every Clear A11Y engine (keyboard, states, visual, accessibility tree and more) on the tab.
+
+The design and the security model are in [ADR 0026](adr/0026-chrome-extension.md). Developer notes are in [`apps/extension/README.md`](../apps/extension/README.md) and [`packages/bridge/README.md`](../packages/bridge/README.md).
+
+## Install
+
+The extension is not in the Chrome Web Store yet. Build it and load it unpacked:
+
+```sh
+pnpm install
+pnpm nx run extension:build
+```
+
+Then in Chrome (125 or newer):
+
+1. Open `chrome://extensions`.
+2. Turn on **Developer mode**.
+3. Choose **Load unpacked** and select `apps/extension/dist`.
+4. Open the extension's side panel from the toolbar.
+
+The unpacked extension always has the ID `cbfmbgnafidlcfmidaicggbincmphfcb`, and the bridge trusts that ID by default.
+
+### Permissions
+
+The extension asks for `sidePanel`, `storage`, `scripting`, `activeTab`, `debugger` and `tabs`. It can read `localhost` and `127.0.0.1` from the start. For any other site, Chrome asks you once, the first time you scan it. The `debugger` permission is what lets Local mode read your tab; the extension attaches it only to the tab you started a scan on, and only while that scan runs.
+
+## Solo mode
+
+1. Open the page you want to check.
+2. Open the side panel and start a scan.
+3. Read the findings. Select a finding to highlight the element on the page. Keyboard findings show a numbered focus path over the page.
+4. Open a finding's explanation for what it means, the WCAG success criterion and how to fix it.
+5. Export the findings as JSON.
+
+Solo uses the same axe-core layer as the CLI, with the same rule ids, tiers and selectors. It only runs the static checks. There is no HTML report in Solo; export is JSON only. For the full set of checks, use Local mode.
+
+## Local mode
+
+Local mode needs the bridge running on your computer.
+
+### With npx
+
+```sh
+npx clear-a11y connect
+```
+
+The bridge prints a pairing code such as `K7QM-3XRT`. In the side panel connect to the local engine and type the code.
+
+Flags:
+
+| Flag                    | Default                 | What it does                                                               |
+| ----------------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `--port`                | `7341`                  | Port to listen on.                                                         |
+| `--host`                | `127.0.0.1`             | Address to listen on. Only loopback addresses are accepted outside Docker. |
+| `--extension-id <list>` | the pinned ID           | Extra extension IDs to trust, for example a Chrome Web Store build.        |
+| `-c, --config <file>`   |                         | A Clear A11Y config file (engines, AI provider).                           |
+| `-o, --out <dir>`       | `.clear-a11y/extension` | Where saved scans go.                                                      |
+| `--no-save`             |                         | Don't save scans to disk.                                                  |
+
+### With Docker
+
+Use this if you would rather not install Node and Playwright browsers on your computer.
+
+```sh
+docker build -f apps/cli/Dockerfile -t clear-a11y/cli .
+docker run --rm -it -p 127.0.0.1:7341:7341 -v "$PWD/.clear-a11y:/data" clear-a11y/cli
+```
+
+Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
+
+### Pairing
+
+The pairing code has 8 characters, shown as `XXXX-XXXX`. It works once and expires after 10 minutes. After 5 wrong tries the bridge prints a new code. Once you pair, the extension keeps a session token for as long as the bridge process runs. Restarting the bridge means pairing again.
+
+### What Local mode checks
+
+When you start a scan, the bridge connects to your tab through the extension and runs the engines in two groups:
+
+- **On your real tab, read-only:** the static (axe-core), voice-control and, if you configured an AI provider, AI checks. They read the page as it is, with your login and your data, and change nothing.
+- **In a separate, hidden browser, only if you allow it:** the interactive engines: keyboard, states, visual, accessibility tree and widgets. They press keys, open menus, resize the window and submit forms. They would disturb the page you are working in, so they run in their own browser instead.
+
+### Interactive checks
+
+The first time you scan a site, the panel asks whether to run interactive checks there. If you say yes, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. Your own tab is never clicked or resized.
+
+Use interactive checks when you want the full audit. Skip them when the site has actions you do not want repeated (for example a form that sends an email), because the state explorer submits forms in the hidden browser, signed in as you. The answer is remembered per site.
+
+The hidden browser loads the page's URL fresh. It does not see data that only exists in your open tab's memory, such as a half filled form that was never saved.
+
+## Privacy
+
+- Nothing leaves your computer by default. The extension talks only to the bridge on `127.0.0.1`, and the bridge runs the engines locally.
+- Page content goes to an AI model only if you configured a provider in the bridge config, and then only to that provider. See [AI providers](providers.md). The default is none.
+- The bridge listens on loopback only, requires a pairing code, and accepts connections only from the extension. The full list of protections is in [ADR 0026](adr/0026-chrome-extension.md).
+- Saved scans are written to your disk and contain page text and selectors. Don't commit `.clear-a11y/` to a public repo if you scanned a signed-in page.
+
+## Saved reports
+
+Each Local scan is saved to `.clear-a11y/extension/<yyyymmdd-hhmmss>-<id>/` as `report.json` and `report.html`. They are normal Clear A11Y reports, so everything that reads a report reads these:
+
+```sh
+clear-a11y review .clear-a11y/extension/20261206-101500-ab12cd/report.json
+clear-a11y retest .clear-a11y/extension/20261206-101500-ab12cd/report.json
+clear-a11y issues .clear-a11y/extension/20261206-101500-ab12cd/report.json
+clear-a11y fix    .clear-a11y/extension/20261206-101500-ab12cd/report.json
+```
+
+See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md) and [fix pull requests](fixes.md). Pass `--no-save` to `connect` to skip saving.
+
+## Limits
+
+- **The debugging banner.** While a Local scan runs, Chrome shows "Clear A11Y started debugging this browser". That is Chrome telling you the debugger is attached. It goes away when the scan ends. Closing it stops the scan.
+- **Chrome pages.** `chrome://` pages, the Chrome Web Store and other extensions' pages can't be scanned. Chrome does not allow it.
+- **Cross-origin iframes.** Content in an iframe from another site is only partly reachable. Findings inside it may be missing.
+- **Solo finds less.** It runs axe-core only, so it does not check focus order, reflow, target size, state changes or widget keyboard behavior.
+- **One tab at a time.** The bridge scans the tab you started on and refuses to touch any other.
+
+## Troubleshooting
+
+**The panel says it cannot find the local engine.** Check that `clear-a11y connect` is running and the port matches (default `7341`). If you used Docker, check that `-p 127.0.0.1:7341:7341` is in the command.
+
+**The bridge refuses my extension.** It only trusts the pinned unpacked ID by default. Check the ID on `chrome://extensions`; if it differs (a store build or a rebuilt copy with its own key), run `clear-a11y connect --extension-id <id>`.
+
+**The pairing code is rejected.** Codes work once and expire after 10 minutes, and five wrong tries replace the code. Use the newest code in the terminal. Codes use uppercase letters and digits, and leave out the look-alikes `0`, `O`, `1`, `I` and `L`.
+
+**The bridge refuses to start with a non-loopback host.** That is deliberate. Only the Docker image may listen on other addresses, and you should then publish the port with `127.0.0.1:` as shown above.
+
+**"Cannot scan this page".** It is a Chrome page, the Web Store, or a site you have not granted. Open a normal web page, or accept the permission prompt.
+
+**Interactive checks did not run.** You declined them for this site, or the bridge could not start a browser. Install one with `pnpm exec playwright install chromium`, then allow interactive checks for the site again.
+
+**The debugging banner stays after a scan.** Close the side panel or the tab; Chrome detaches the debugger. If it keeps happening, file an issue with the bridge's terminal output.
+
+## What's next
+
+Planned, not built: Team mode (connect to the [self-hosted server](self-hosting.md) with per-user identity), guided review inside the extension, flow recording into Playwright tests and scheduled scans, and a Chrome Web Store listing. See the [roadmap](ROADMAP.md).

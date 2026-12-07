@@ -48,6 +48,7 @@ export default defineConfig({
             'guides/repo-scanning',
             'guides/github-action',
             'guides/playwright',
+            'guides/extension',
             'guides/pdf',
             'guides/mcp',
             'guides/mcp-skill',
