@@ -13,6 +13,8 @@ export const JUDGE_IDS = [
   'color-only',
   'focus-order',
   'aria-communication',
+  // Native app screens only (createNativeAiEngine); not one of the web page judges in JUDGES.
+  'native-label-quality',
 ] as const;
 export type JudgeId = (typeof JUDGE_IDS)[number];
 

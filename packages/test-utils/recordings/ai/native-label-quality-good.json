@@ -1,0 +1,14 @@
+{
+  "name": "ai/native-label-quality-good",
+  "source": "synthetic",
+  "request": {
+    "judge": "native-label-quality",
+    "promptVersion": 1,
+    "match": { "label": "Add Blue T-shirt to cart" }
+  },
+  "response": {
+    "verdict": "pass",
+    "confidence": 0.9,
+    "reason": "\"Add Blue T-shirt to cart\" names the action and the item, so a screen reader user knows what the button does."
+  }
+}
