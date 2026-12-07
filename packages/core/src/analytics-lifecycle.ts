@@ -1,6 +1,8 @@
 import {
   LIFECYCLE_SOURCES,
+  optInFamilyOf,
   type CoverageScope,
+  type OptInFamily,
   type RunEventSource,
   type RunEventTargetType,
 } from './analytics.js';
@@ -19,8 +21,11 @@ export interface LifecycleRun {
   source: RunEventSource;
   scope: CoverageScope;
   truncated: boolean;
-  /** True when the run had an AI provider on, so AI-judge (`ai/`) findings could be found again. */
-  ai?: boolean;
+  /**
+   * Opt-in rule families the run had on (`ai`, `pdf`, `persona`), so findings of those families
+   * could be found again. Missing means none.
+   */
+  optIn?: readonly OptInFamily[];
   /** Covered page hashes. */
   pages?: readonly string[];
   /** `page` is a page hash. */
@@ -129,8 +134,11 @@ function parseBound(name: 'since' | 'until', value: string | undefined): number 
   return ms;
 }
 
-/** AI-judge findings: only a run with an AI provider on can show they are gone. */
-const isAiRule = (ruleId: string): boolean => ruleId.startsWith('ai/');
+/** A finding of an opt-in family (AI judges, PDF, personas): only a run with that family on can show it is gone. */
+const familyOn = (run: LifecycleRun, ruleId: string): boolean => {
+  const family = optInFamilyOf(ruleId);
+  return family === undefined || run.optIn?.includes(family) === true;
+};
 
 /**
  * Replays runs per stream (repo and target type) to derive each finding's lifecycle, summary and weekly trend.
@@ -138,7 +146,8 @@ const isAiRule = (ruleId: string): boolean => ruleId.startsWith('ai/');
  * most recent opening (first seen, or the latest reopen). The first trend point covers its whole
  * UTC week, so it can include transitions just before `since`. A finding missing from a run counts
  * as fixed only when the run covered it: `full` scope and not truncated, its page hash in the run's
- * pages, or listed in `retestFixed`. An `ai/` finding needs a run with `ai: true` for the first two.
+ * pages, or listed in `retestFixed`. A finding of an opt-in family (`ai/`, `pdf/`, `persona/`)
+ * needs a run whose `optIn` lists that family for the first two.
  */
 export function computeLifecycle(
   runs: readonly LifecycleRun[],
@@ -211,7 +220,7 @@ export function computeLifecycle(
       const covered =
         retestFixed.has(cur.id) ||
         (!r.truncated &&
-          (r.ai === true || !isAiRule(cur.ruleId)) &&
+          familyOn(r, cur.ruleId) &&
           (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
       if (!covered) continue;
       cur.status = 'fixed';

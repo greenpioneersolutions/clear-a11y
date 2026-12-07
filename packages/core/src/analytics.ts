@@ -52,6 +52,25 @@ export const COVERAGE_SCOPES = ['full', 'partial'] as const;
 export const CoverageScopeSchema = z.enum(COVERAGE_SCOPES);
 export type CoverageScope = z.infer<typeof CoverageScopeSchema>;
 
+/**
+ * Rule families that only run when the user turns them on: AI judges (`ai/`, an AI provider),
+ * PDF checks (`pdf/`, `engines.pdf`) and persona agents (`persona/`, `personas.tasks`). A run
+ * without a family can't find its findings, so their absence proves nothing.
+ */
+export const OPT_IN_FAMILIES = ['ai', 'pdf', 'persona'] as const;
+export const OptInFamilySchema = z.enum(OPT_IN_FAMILIES);
+export type OptInFamily = z.infer<typeof OptInFamilySchema>;
+
+/** The opt-in family of a rule id (`ai/alt-text` -> `ai`), or undefined for rules that always run. */
+export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
+  const slash = ruleId.indexOf('/');
+  if (slash < 1) return undefined;
+  const prefix = ruleId.slice(0, slash);
+  return (OPT_IN_FAMILIES as readonly string[]).includes(prefix)
+    ? (prefix as OptInFamily)
+    : undefined;
+}
+
 /** A salted page hash: 32 hex characters (HMAC-SHA256, truncated). Never a URL. */
 export const PAGE_HASH_PATTERN = /^[0-9a-f]{32}$/;
 
@@ -136,8 +155,15 @@ const RunEventV2BaseSchema = z.strictObject({
     scope: CoverageScopeSchema,
     /** Opt-in salted page hashes (HMAC-SHA256, 32 hex) of every page+state+viewport scanned cleanly. */
     pages: z.array(z.string().regex(PAGE_HASH_PATTERN)).max(RUN_EVENT_MAX_PAGES).optional(),
-    /** True when an AI provider was on, so AI-judge findings missing from the run count as fixed. */
-    ai: z.boolean().optional(),
+    /**
+     * Opt-in rule families the run had on (`OPT_IN_FAMILIES`), so their findings missing from the
+     * run can count as fixed. Each family at most once.
+     */
+    optIn: z
+      .array(OptInFamilySchema)
+      .max(OPT_IN_FAMILIES.length)
+      .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
+      .optional(),
   }),
   counts: CountsSchema,
   findings: z.array(RunEventFindingV2Schema).max(RUN_EVENT_MAX_FINDINGS),
@@ -227,7 +253,7 @@ export const AnalyticsConfigSchema = z
         "Name of the environment variable holding the bearer token for the endpoint (the server's `CLEAR_A11Y_TOKEN`). Tokens are never stored in the config file.",
       ),
     scope: CoverageScopeSchema.optional().describe(
-      'Overrides how much of the site or repo a run counts as covering. `full`: findings missing from this run count as fixed. `partial`: only findings on pages this run scanned (with `pageHashes`) or a retest proved fixed count as fixed. Applies to CLI scans and GitHub Action runs only. Default: `full` for whole-repo CLI scans and scheduled scans, `partial` for everything else. A run narrowed to some engines, files, routes, stories or pages (`--engines`, `--changed`, `--since`, `--routes`, `--max-stories`, `--previous`, a story or page cap) is always `partial`, whatever this says.',
+      'Overrides how much of the site or repo a run counts as covering. `full`: findings missing from this run count as fixed. `partial`: only findings on pages this run scanned (with `pageHashes`) or a retest proved fixed count as fixed. Applies to CLI scans and GitHub Action runs only. Default: `full` for whole-repo CLI scans and scheduled scans, `partial` for everything else. A run that checked less than its target is always `partial`, whatever this says: `--engines`, an engine switched off in `engines`, `--max-stories` or the story cap, `--previous`, a `--crawl` that reached `--max-pages`, a repo scan with no runtime layer (lint only: no Storybook stories and no `--boot`), a repo scan whose runtime time budget ran out, or a `--boot` crawl that reached `crawl.maxPages`.',
     ),
     pageHashes: z
       .boolean()

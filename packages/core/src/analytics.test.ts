@@ -1,5 +1,7 @@
 import {
   normalizeRunEvent,
+  OPT_IN_FAMILIES,
+  optInFamilyOf,
   RunEventSchema,
   RunEventV2Schema,
   RUN_EVENT_MAX_PAGES,
@@ -143,11 +145,36 @@ describe('run event v2', () => {
     );
   });
 
-  it('accepts a boolean coverage.ai and refuses anything else', () => {
-    const withAi = (ai: unknown) => ({ ...v2Event(), coverage: { ...v2Event().coverage, ai } });
-    expect(RunEventSchema.safeParse(withAi(true)).success).toBe(true);
-    expect(RunEventSchema.safeParse(withAi(false)).success).toBe(true);
-    expect(RunEventSchema.safeParse(withAi('anthropic')).success).toBe(false);
+  it('accepts coverage.optIn with known families, each at most once', () => {
+    const withOptIn = (optIn: unknown) => ({
+      ...v2Event(),
+      coverage: { ...v2Event().coverage, optIn },
+    });
+    expect(RunEventSchema.safeParse(withOptIn([])).success).toBe(true);
+    expect(RunEventSchema.safeParse(withOptIn(['ai'])).success).toBe(true);
+    expect(RunEventSchema.safeParse(withOptIn(['ai', 'pdf', 'persona'])).success).toBe(true);
+    expect(RunEventSchema.safeParse(withOptIn(['ai', 'ai'])).success).toBe(false);
+    expect(RunEventSchema.safeParse(withOptIn(['voice'])).success).toBe(false);
+    expect(RunEventSchema.safeParse(withOptIn(true)).success).toBe(false);
+    expect(
+      RunEventSchema.safeParse(withOptIn([...OPT_IN_FAMILIES, ...OPT_IN_FAMILIES])).success,
+    ).toBe(false);
+    // An unreleased draft's boolean `coverage.ai` is not part of the schema.
+    expect(
+      RunEventSchema.safeParse({ ...v2Event(), coverage: { ...v2Event().coverage, ai: true } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('maps rule ids to their opt-in family', () => {
+    expect(optInFamilyOf('ai/alt-text')).toBe('ai');
+    expect(optInFamilyOf('pdf/untagged')).toBe('pdf');
+    expect(optInFamilyOf('persona/task-blocked')).toBe('persona');
+    expect(optInFamilyOf('static/image-alt')).toBeUndefined();
+    expect(optInFamilyOf('keyboard/focus-order-backward')).toBeUndefined();
+    expect(optInFamilyOf('ai')).toBeUndefined();
+    expect(optInFamilyOf('/ai')).toBeUndefined();
+    expect(optInFamilyOf('aim/x')).toBeUndefined();
   });
 
   it('caps coverage pages', () => {

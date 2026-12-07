@@ -146,41 +146,66 @@ describe('computeLifecycle', () => {
     ]);
   });
 
-  describe('AI-judge findings', () => {
+  describe('opt-in family findings', () => {
     const ai = (id: string, page?: string) => ({ ...f(id, 'likely', page), ruleId: `ai/${id}` });
+    const pdf = (id: string) => ({ ...f(id), ruleId: `pdf/${id}` });
+    const persona = (id: string) => ({ ...f(id, 'likely'), ruleId: `persona/${id}` });
 
-    it('stay open when a full run had no AI provider on', () => {
-      for (const flag of [undefined, false]) {
+    it('AI findings stay open when a full run had no AI provider on', () => {
+      for (const optIn of [undefined, [], ['pdf', 'persona'] as const]) {
         const r = computeLifecycle([
-          run({ timestamp: T1, ai: true, findings: [ai('a'), f('b')] }),
-          run({ timestamp: T2, ...(flag === undefined ? {} : { ai: flag }) }),
+          run({ timestamp: T1, optIn: ['ai'], findings: [ai('a'), f('b')] }),
+          run({ timestamp: T2, ...(optIn === undefined ? {} : { optIn }) }),
         ]);
         const byId = Object.fromEntries(r.findings.map((x) => [x.id, x.status]));
         expect(byId).toEqual({ a: 'open', b: 'fixed' });
       }
     });
 
-    it('are fixed by a full run, or a run covering their page, with AI on', () => {
+    it('AI findings are fixed by a full run, or a run covering their page, with AI on', () => {
       const full = computeLifecycle([
-        run({ timestamp: T1, ai: true, findings: [ai('a')] }),
-        run({ timestamp: T2, ai: true }),
+        run({ timestamp: T1, optIn: ['ai'], findings: [ai('a')] }),
+        run({ timestamp: T2, optIn: ['ai'] }),
       ]);
       expect(full.findings[0]?.status).toBe('fixed');
-      const paged = (on: boolean) =>
+      const paged = (optIn: LifecycleRun['optIn']) =>
         computeLifecycle([
-          run({ timestamp: T1, ai: true, findings: [ai('a', 'p1')] }),
-          run({ timestamp: T2, scope: 'partial', pages: ['p1'], ai: on }),
+          run({ timestamp: T1, optIn: ['ai'], findings: [ai('a', 'p1')] }),
+          run({ timestamp: T2, scope: 'partial', pages: ['p1'], ...(optIn ? { optIn } : {}) }),
         ]).findings[0]?.status;
-      expect(paged(true)).toBe('fixed');
-      expect(paged(false)).toBe('open');
+      expect(paged(['ai'])).toBe('fixed');
+      expect(paged([])).toBe('open');
+      expect(paged(undefined)).toBe('open');
     });
 
-    it('are still fixed by a retest that lists them, AI on or not', () => {
+    it('PDF findings need a run with PDF checks on', () => {
+      const after = (optIn: LifecycleRun['optIn']) =>
+        computeLifecycle([
+          run({ timestamp: T1, optIn: ['pdf'], findings: [pdf('untagged')] }),
+          run({ timestamp: T2, ...(optIn ? { optIn } : {}) }),
+        ]).findings[0]?.status;
+      expect(after(undefined)).toBe('open');
+      expect(after(['ai'])).toBe('open');
+      expect(after(['pdf'])).toBe('fixed');
+    });
+
+    it('persona findings need a run with persona tasks on', () => {
+      const after = (optIn: LifecycleRun['optIn']) =>
+        computeLifecycle([
+          run({ timestamp: T1, optIn: ['persona'], findings: [persona('task-blocked')] }),
+          run({ timestamp: T2, ...(optIn ? { optIn } : {}) }),
+        ]).findings[0]?.status;
+      expect(after(undefined)).toBe('open');
+      expect(after(['ai', 'pdf'])).toBe('open');
+      expect(after(['persona'])).toBe('fixed');
+    });
+
+    it('are still fixed by a retest that lists them, families on or not', () => {
       const r = computeLifecycle([
-        run({ timestamp: T1, ai: true, findings: [ai('a')] }),
-        run({ timestamp: T2, source: 'retest', scope: 'partial', retestFixed: ['a'] }),
+        run({ timestamp: T1, optIn: ['ai', 'pdf'], findings: [ai('a'), pdf('b')] }),
+        run({ timestamp: T2, source: 'retest', scope: 'partial', retestFixed: ['a', 'b'] }),
       ]);
-      expect(r.findings[0]?.status).toBe('fixed');
+      expect(r.findings.map((x) => x.status)).toEqual(['fixed', 'fixed']);
     });
   });
 
