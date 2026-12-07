@@ -120,6 +120,10 @@ async function opened(stored: Record<string, unknown> = {}) {
   t.client.connect(7341);
   t.socket().onopen?.();
   await flush();
+  // connect() starts with a teardown that revokes debugger access; forget those calls so each test
+  // sees only what the code under test does.
+  t.relay.allowed = [];
+  t.relay.detachAllCalls = 0;
   return t;
 }
 
@@ -223,8 +227,8 @@ describe('BridgeClient', () => {
     socket().onclose?.();
     expect(client.state).toBe('off');
     expect(events.at(-1)).toMatchObject({ type: 'connection', connection: 'off', mode: 'solo' });
-    expect(relay.allowed.at(-1)).toBeUndefined();
-    expect(relay.detachAllCalls).toBeGreaterThan(0);
+    expect(relay.allowed).toEqual([undefined]);
+    expect(relay.detachAllCalls).toBe(1);
   });
 
   it('a close before the socket opened says the engine could not be reached', () => {
@@ -276,7 +280,11 @@ describe('BridgeClient', () => {
       type: 'scan-error',
       message: 'The local engine disconnected during the scan.',
     });
-    expect(t.relay.allowed.at(-1)).toBeUndefined();
+    // Allowed for the scan, then revoked (and never re-allowed) by the close.
+    expect(t.relay.allowed[0]).toBe(42);
+    expect(t.relay.allowed.length).toBeGreaterThan(1);
+    expect(t.relay.allowed.slice(1).every((id) => id === undefined)).toBe(true);
+    expect(t.relay.detachAllCalls).toBe(1);
   });
 
   it('refuses a scan before ready and a second scan while one runs', async () => {
@@ -310,8 +318,8 @@ describe('BridgeClient', () => {
     t.client.disconnect();
     expect(t.socket().closed).toBe(true);
     expect(t.client.state).toBe('off');
-    expect(t.relay.allowed.at(-1)).toBeUndefined();
-    expect(t.relay.detachAllCalls).toBeGreaterThan(0);
+    expect(t.relay.allowed).toEqual([undefined]);
+    expect(t.relay.detachAllCalls).toBe(1);
     // The old socket's late close event changes nothing.
     t.socket().onclose?.();
     expect(connections(t.events)).toHaveLength(1);

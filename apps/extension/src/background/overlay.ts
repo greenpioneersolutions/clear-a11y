@@ -5,7 +5,7 @@ import { isRecord } from './util.js';
 // Overlay plumbing: overlay.js (src/overlay/overlay.ts) installs `globalThis.__clearA11yOverlay` in the
 // page's ISOLATED world. These helpers inject it once per document, then call it with chrome.scripting.
 
-type OverlayResult = { ok: true } | { ok: false; message: string };
+type OverlayResult = { ok: true; missing?: number } | { ok: false; message: string };
 
 interface OverlayApi {
   highlight(selector: string, label: string): OverlayResult | Promise<OverlayResult>;
@@ -36,9 +36,22 @@ function clearInPage(): unknown {
   return overlay ? overlay.clear() : { ok: true };
 }
 
-/** Throws the overlay's own message when it answered `{ ok: false }`, or a fallback for no answer. */
-function check(result: unknown): void {
-  if (isRecord(result) && result['ok'] === true) return;
+/** Says how many focus stops could not be drawn because they are not on the page now. */
+export function missingStopsMessage(missing: number): string {
+  return missing === 1
+    ? '1 focus stop is not on the page now.'
+    : `${String(missing)} focus stops are not on the page now.`;
+}
+
+/**
+ * Throws the overlay's own message when it answered `{ ok: false }`, or a fallback for no answer.
+ * On success returns the number of focus stops it could not draw (0 when it did not say).
+ */
+function check(result: unknown): number {
+  if (isRecord(result) && result['ok'] === true) {
+    const missing = result['missing'];
+    return typeof missing === 'number' && Number.isInteger(missing) && missing > 0 ? missing : 0;
+  }
   const message =
     isRecord(result) && typeof result['message'] === 'string' && result['message']
       ? result['message']
@@ -73,7 +86,12 @@ export async function showHighlight(
   check(first?.result);
 }
 
-export async function showFocusPath(tabId: number, stops: FocusStop[], scripting: ScriptingLike): Promise<void> {
+/** Draws the focus path. Resolves with the number of stops that are not on the page now. */
+export async function showFocusPath(
+  tabId: number,
+  stops: FocusStop[],
+  scripting: ScriptingLike,
+): Promise<{ missing: number }> {
   await ensureOverlay(tabId, scripting);
   const [first] = await scripting.executeScript({
     target: { tabId },
@@ -81,7 +99,7 @@ export async function showFocusPath(tabId: number, stops: FocusStop[], scripting
     func: focusPathInPage,
     args: [stops],
   });
-  check(first?.result);
+  return { missing: check(first?.result) };
 }
 
 /** Removes the overlay. Nothing to do (and nothing injected) when it was never drawn. */

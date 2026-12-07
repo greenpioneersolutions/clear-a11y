@@ -1,6 +1,7 @@
 import { SCAN_RESULT_SCHEMA_VERSION, summarize, type Finding, type ScanResult } from '@clear-a11y/core';
 import { describe, expect, it } from 'vitest';
-import { agentPrompt, downloadName, findingTitle, summaryText, tierCounts, tierLabel } from './format.js';
+import { agentPrompt, downloadName, findingTitle, statusText, summaryText, tierCounts, tierLabel } from './format.js';
+import { initialState } from './store.js';
 
 const base: Finding = {
   id: 'f1',
@@ -34,8 +35,56 @@ describe('counts', () => {
   it('counts by tier and words the summary', () => {
     const list = [base, { ...base, id: 'f2', tier: 'likely' as const }, { ...base, id: 'f3', tier: 'needs-review' as const }];
     expect(tierCounts(list)).toEqual({ violation: 1, likely: 1, 'needs-review': 1 });
-    expect(summaryText(list)).toBe('Found 3 issues: 1 violations, 1 likely, 1 need review');
-    expect(summaryText([base])).toMatch(/^Found 1 issue:/);
+    expect(summaryText(list)).toBe('Found 3 issues: 1 violation, 1 likely, 1 needs review');
+  });
+
+  it('uses the singular for one and the plural otherwise', () => {
+    expect(summaryText([base])).toBe('Found 1 issue: 1 violation, 0 likely, 0 need review');
+    expect(summaryText([])).toBe('Found 0 issues: 0 violations, 0 likely, 0 need review');
+    const two = [
+      base,
+      { ...base, id: 'f2' },
+      { ...base, id: 'f3', tier: 'needs-review' as const },
+      { ...base, id: 'f4', tier: 'needs-review' as const },
+    ];
+    expect(summaryText(two)).toBe('Found 4 issues: 2 violations, 0 likely, 2 need review');
+  });
+});
+
+describe('statusText', () => {
+  const result: ScanResult = {
+    schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
+    tool: { name: 'clear-a11y', version: '0' },
+    startedAt: '2026-12-06T10:05:00.000Z',
+    finishedAt: '2026-12-06T10:05:00.000Z',
+    targets: [],
+    pages: [],
+    findings: [base],
+    errors: [],
+    summary: summarize([base]),
+  };
+
+  it('is empty when idle and nothing was noticed', () => {
+    expect(statusText(initialState)).toBe('');
+  });
+
+  it('says what the scan is doing, its error, or its summary', () => {
+    expect(statusText({ ...initialState, scan: { status: 'running' } })).toBe('Scanning.');
+    expect(statusText({ ...initialState, scan: { status: 'running', progress: 'Checking' } })).toBe('Checking');
+    expect(statusText({ ...initialState, scan: { status: 'error', error: 'Boom.' } })).toBe('Boom.');
+    expect(statusText({ ...initialState, scan: { status: 'done', result } })).toBe(
+      'Found 1 issue: 1 violation, 0 likely, 0 need review.',
+    );
+    expect(statusText({ ...initialState, scan: { status: 'done', result, progress: 'Stale.' } })).toBe(
+      'Found 1 issue: 1 violation, 0 likely, 0 need review. Stale.',
+    );
+  });
+
+  it('adds a notice after the scan text, or shows it alone', () => {
+    expect(statusText({ ...initialState, notice: 'Allow access.' })).toBe('Allow access.');
+    expect(statusText({ ...initialState, scan: { status: 'error', error: 'Boom.' }, notice: 'Allow access.' })).toBe(
+      'Boom. Allow access.',
+    );
   });
 });
 

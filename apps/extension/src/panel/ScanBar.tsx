@@ -1,29 +1,23 @@
 import type { PanelRequest } from '../shared/messages.js';
-import { summaryText } from './format.js';
+import { isScannableUrl, originPattern } from '../shared/urls.js';
+import { statusText } from './format.js';
 import type { PanelAction, PanelState } from './store.js';
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+export const HOST_ACCESS_NOTICE =
+  'Clear A11Y needs access to this site to check it. Choose Scan again and allow access.';
+export const INTERACTIVE_OFF_NOTICE = 'Interactive checks stay off for this site.';
 
-export function scannable(url: string | undefined): boolean {
-  if (!url) return false;
+/**
+ * Asks for host access to the page's origin. Must be the first await in a click handler: Chrome only
+ * shows the prompt during the user's gesture. It resolves true without a prompt when access is already
+ * granted (including the manifest's localhost grants).
+ */
+async function requestHostAccess(url: string): Promise<boolean> {
   try {
-    const { protocol } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:';
+    return await chrome.permissions.request({ origins: [originPattern(url)] });
   } catch {
     return false;
   }
-}
-
-/** What the live region says. */
-export function statusText(state: PanelState): string {
-  const { status, progress, error, result } = state.scan;
-  if (status === 'running') return progress ?? 'Scanning.';
-  if (status === 'error') return error ?? 'The scan failed.';
-  if (status === 'done' && result) {
-    const text = summaryText(result.findings);
-    return progress ? `${text}. ${progress}` : `${text}.`;
-  }
-  return '';
 }
 
 interface Props {
@@ -35,7 +29,7 @@ interface Props {
 export function ScanBar({ state, dispatch, send }: Props) {
   const { tab } = state;
   const running = state.scan.status === 'running';
-  const canScan = Boolean(tab) && scannable(tab?.url);
+  const canScan = isScannableUrl(tab?.url);
   const disabled = running || !canScan;
   const reason = running
     ? 'A scan is running.'
@@ -45,20 +39,30 @@ export function ScanBar({ state, dispatch, send }: Props) {
         ? 'Chrome does not let extensions scan this kind of page. Open a web page (http or https).'
         : '';
 
-  const onScan = () => {
-    if (!tab) return;
+  const onScan = async () => {
+    if (!tab || !isScannableUrl(tab.url)) return;
+    // Solo scans and the overlay script the page, so they need host access. Ask now, inside the click.
+    if (!(await requestHostAccess(tab.url))) {
+      dispatch({ type: 'notice', message: HOST_ACCESS_NOTICE });
+      return;
+    }
     dispatch({ type: 'scan-started' });
     send({ type: 'scan', tabId: tab.id, interactive: state.mode === 'local' && state.interactiveAllowed });
   };
 
-  const onInteractive = async (checked: boolean) => {
-    if (!tab || !scannable(tab.url)) return;
-    const url = new URL(tab.url);
-    if (checked && !LOCAL_HOSTS.has(url.hostname)) {
-      const granted = await chrome.permissions.request({ origins: [`${url.origin}/*`] });
-      if (!granted) return;
+  const onInteractive = async (input: HTMLInputElement) => {
+    const checked = input.checked;
+    if (!tab || !isScannableUrl(tab.url)) {
+      input.checked = state.interactiveAllowed;
+      return;
     }
-    send({ type: 'set-interactive', origin: url.origin, allowed: checked });
+    if (checked && !(await requestHostAccess(tab.url))) {
+      // Preact does not put a controlled checkbox back on its own: undo the click by hand.
+      input.checked = state.interactiveAllowed;
+      dispatch({ type: 'notice', message: INTERACTIVE_OFF_NOTICE });
+      return;
+    }
+    send({ type: 'set-interactive', origin: new URL(tab.url).origin, allowed: checked });
   };
 
   return (
@@ -78,7 +82,7 @@ export function ScanBar({ state, dispatch, send }: Props) {
           class="primary"
           disabled={disabled}
           aria-describedby={reason ? 'scan-reason' : undefined}
-          onClick={onScan}
+          onClick={() => void onScan()}
         >
           Scan this page
         </button>
@@ -95,7 +99,7 @@ export function ScanBar({ state, dispatch, send }: Props) {
             type="checkbox"
             checked={state.interactiveAllowed}
             aria-describedby="interactive-help"
-            onChange={(e) => void onInteractive(e.currentTarget.checked)}
+            onChange={(e) => void onInteractive(e.currentTarget)}
           />
           <label for="interactive">Interactive checks on this site</label>
           <p id="interactive-help" class="muted">

@@ -3,18 +3,20 @@ import { explainRule, ruleDocUrl, scLabel, scRefs } from '@clear-a11y/knowledge/
 import { useEffect, useState } from 'preact/hooks';
 import type { PanelRequest } from '../shared/messages.js';
 import { agentPrompt, findingTitle, tierLabel } from './format.js';
-import type { PanelState } from './store.js';
+import { OVERLAY_STALE_MESSAGE, overlayTarget, type PanelAction, type PanelState } from './store.js';
 
 interface Props {
   finding: Finding;
   state: PanelState;
+  dispatch: (a: PanelAction) => void;
   send: (r: PanelRequest) => void;
 }
 
-export function FindingDetail({ finding: f, state, send }: Props) {
+export function FindingDetail({ finding: f, state, dispatch, send }: Props) {
   const explanation = explainRule(f.ruleId);
   const refs = scRefs(f.wcag);
-  const tabId = state.tab?.id;
+  // Draw on the tab the scan ran on, and only while it still shows the scanned page.
+  const { tabId, stale } = overlayTarget(state);
   const [copied, setCopied] = useState('');
   useEffect(() => {
     setCopied('');
@@ -22,7 +24,14 @@ export function FindingDetail({ finding: f, state, send }: Props) {
 
   const focusPath = f.evidence.focusPath;
 
+  const overlay = (request: PanelRequest) => {
+    setCopied('');
+    dispatch({ type: 'clear-overlay-message' });
+    send(request);
+  };
+
   const copy = async () => {
+    dispatch({ type: 'clear-overlay-message' });
     try {
       await navigator.clipboard.writeText(agentPrompt(f, explanation));
       setCopied('Copied. Paste it into your coding agent.');
@@ -138,10 +147,12 @@ export function FindingDetail({ finding: f, state, send }: Props) {
       <div class="row">
         <button
           type="button"
-          disabled={tabId === undefined}
+          disabled={tabId === undefined || stale}
+          aria-describedby={stale ? 'overlay-stale' : undefined}
           onClick={() =>
             tabId !== undefined &&
-            send({ type: 'highlight', tabId, selector: f.target.selector, label: findingTitle(f) })
+            !stale &&
+            overlay({ type: 'highlight', tabId, selector: f.target.selector, label: findingTitle(f) })
           }
         >
           Show on page
@@ -149,8 +160,9 @@ export function FindingDetail({ finding: f, state, send }: Props) {
         {focusPath && focusPath.length > 0 ? (
           <button
             type="button"
-            disabled={tabId === undefined}
-            onClick={() => tabId !== undefined && send({ type: 'focus-path', tabId, stops: focusPath })}
+            disabled={tabId === undefined || stale}
+            aria-describedby={stale ? 'overlay-stale' : undefined}
+            onClick={() => tabId !== undefined && !stale && overlay({ type: 'focus-path', tabId, stops: focusPath })}
           >
             Show focus path
           </button>
@@ -158,7 +170,7 @@ export function FindingDetail({ finding: f, state, send }: Props) {
         <button
           type="button"
           disabled={tabId === undefined}
-          onClick={() => tabId !== undefined && send({ type: 'clear-overlay', tabId })}
+          onClick={() => tabId !== undefined && overlay({ type: 'clear-overlay', tabId })}
         >
           Clear overlay
         </button>
@@ -166,6 +178,11 @@ export function FindingDetail({ finding: f, state, send }: Props) {
           Copy for my coding agent
         </button>
       </div>
+      {stale ? (
+        <p id="overlay-stale" class="muted">
+          {OVERLAY_STALE_MESSAGE}
+        </p>
+      ) : null}
       <p role="status" class={state.overlayMessage ? 'error' : 'muted'}>
         {state.overlayMessage ?? copied}
       </p>

@@ -86,7 +86,7 @@ export function App({ state, dispatch, send }: AppProps) {
           Details
         </h2>
         {finding ? (
-          <FindingDetail finding={finding} state={state} send={send} />
+          <FindingDetail finding={finding} state={state} dispatch={dispatch} send={send} />
         ) : (
           <p class="muted">Select a finding to see the details and how to fix it.</p>
         )}

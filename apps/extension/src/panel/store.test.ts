@@ -1,6 +1,18 @@
 import { SCAN_RESULT_SCHEMA_VERSION, summarize, type Finding, type ScanResult, type Tier } from '@clear-a11y/core';
 import { describe, expect, it } from 'vitest';
-import { STALE_MESSAGE, initialState, reducer, selectedFinding, visibleFindings, type PanelState } from './store.js';
+import {
+  RESTART_MESSAGE,
+  RESTART_RETRY_MESSAGE,
+  STALE_MESSAGE,
+  initialState,
+  overlayTarget,
+  portLostAction,
+  reducer,
+  selectedFinding,
+  sendFailedAction,
+  visibleFindings,
+  type PanelState,
+} from './store.js';
 
 export function finding(id: string, tier: Tier, wcag: string[], ruleId = 'static/image-alt'): Finding {
   return {
@@ -120,6 +132,36 @@ describe('reducer', () => {
     expect(reducer(initialState, { type: 'overlay-error', message: 'Could not find it' }).overlayMessage).toBe('Could not find it');
   });
 
+  it('records the scanned tab and keeps it through the result and an error', () => {
+    const started = reducer(withTab, { type: 'scan-started' });
+    expect(started.scan.tabId).toBe(tab.id);
+    const done = reducer(started, { type: 'scan-result', result: resultOf([]) });
+    expect(done.scan).toMatchObject({ tabId: tab.id, scannedUrl: tab.url });
+    const failed = reducer(started, { type: 'scan-error', message: 'Failed' });
+    expect(failed.scan).toMatchObject({ tabId: tab.id, scannedUrl: tab.url });
+  });
+
+  it('stores a notice without touching the scan, and clears it on a new scan or a new page', () => {
+    const done = reducer(reducer(withTab, { type: 'scan-started' }), { type: 'scan-result', result: resultOf([]) });
+    const noticed = reducer(done, { type: 'notice', message: 'Allow access.' });
+    expect(noticed.notice).toBe('Allow access.');
+    expect(noticed.scan).toBe(done.scan);
+    expect(reducer(noticed, { type: 'scan-started' }).notice).toBeUndefined();
+    // A tab update for the same page (a title change) keeps it; another page drops it.
+    expect(reducer(noticed, { type: 'tab', tab: { ...tab, title: 'New' }, interactiveAllowed: false }).notice).toBe(
+      'Allow access.',
+    );
+    expect(
+      reducer(noticed, { type: 'tab', tab: { ...tab, url: 'https://example.com/b' }, interactiveAllowed: false }).notice,
+    ).toBeUndefined();
+  });
+
+  it('clears an overlay error when another finding is selected or a new overlay action starts', () => {
+    const failed = reducer(withTab, { type: 'overlay-error', message: 'Could not find it' });
+    expect(reducer(failed, { type: 'select', id: 'b' }).overlayMessage).toBeUndefined();
+    expect(reducer(failed, { type: 'clear-overlay-message' }).overlayMessage).toBeUndefined();
+  });
+
   it('selects and filters', () => {
     const result = resultOf([finding('a', 'violation', ['1.1.1'])]);
     let s = reducer(withTab, { type: 'scan-result', result });
@@ -128,6 +170,58 @@ describe('reducer', () => {
     s = reducer(s, { type: 'select', id: undefined });
     expect(s.selectedId).toBeUndefined();
     expect(reducer(s, { type: 'filter', tier: 'likely' }).tierFilter).toBe('likely');
+  });
+});
+
+describe('overlayTarget', () => {
+  const scanned = reducer(reducer(withTab, { type: 'scan-started' }), { type: 'scan-result', result: resultOf([]) });
+
+  it('has no target before a scan', () => {
+    expect(overlayTarget(withTab)).toEqual({ tabId: undefined, stale: false });
+  });
+
+  it('targets the scanned tab while it shows the scanned page', () => {
+    expect(overlayTarget(scanned)).toEqual({ tabId: tab.id, stale: false });
+  });
+
+  it('is stale when the panel follows another tab, the URL changed, or there is no tab', () => {
+    const otherTab = reducer(scanned, { type: 'tab', tab: { ...tab, id: 2 }, interactiveAllowed: false });
+    expect(overlayTarget(otherTab)).toEqual({ tabId: tab.id, stale: true });
+    const moved = reducer(scanned, { type: 'tab', tab: { ...tab, url: 'https://example.com/b' }, interactiveAllowed: false });
+    expect(overlayTarget(moved)).toEqual({ tabId: tab.id, stale: true });
+    const none = reducer(scanned, { type: 'tab', tab: undefined, interactiveAllowed: false });
+    expect(overlayTarget(none).stale).toBe(true);
+  });
+});
+
+describe('portLostAction', () => {
+  it('ends a running scan with the restart message', () => {
+    const running = reducer(withTab, { type: 'scan-started' });
+    const action = portLostAction(running);
+    expect(action).toEqual({ type: 'scan-error', message: RESTART_MESSAGE });
+    expect(reducer(running, action!).scan.status).toBe('error');
+  });
+
+  it('does nothing when no scan is running', () => {
+    expect(portLostAction(withTab)).toBeUndefined();
+    const done = reducer(reducer(withTab, { type: 'scan-started' }), { type: 'scan-result', result: resultOf([]) });
+    expect(portLostAction(done)).toBeUndefined();
+  });
+});
+
+describe('sendFailedAction', () => {
+  it('ends the scan for a scan request', () => {
+    expect(sendFailedAction({ type: 'scan', tabId: 1, interactive: false })).toEqual({
+      type: 'scan-error',
+      message: RESTART_MESSAGE,
+    });
+  });
+
+  it('only notices for other requests, so existing results stay', () => {
+    expect(sendFailedAction({ type: 'clear-overlay', tabId: 1 })).toEqual({
+      type: 'notice',
+      message: RESTART_RETRY_MESSAGE,
+    });
   });
 });
 

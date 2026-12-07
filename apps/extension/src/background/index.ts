@@ -8,9 +8,11 @@ import {
 } from '../shared/settings.js';
 import { BridgeClient, type SocketLike } from './bridge-client.js';
 import { DebuggerRelay, type DebuggerApi } from './debugger-relay.js';
-import { clearOverlay, showFocusPath, showHighlight } from './overlay.js';
+import { isScannableUrl, originPattern } from '../shared/urls.js';
+import { failureEvent } from './failure.js';
+import { clearOverlay, missingStopsMessage, showFocusPath, showHighlight } from './overlay.js';
 import type { ScriptingLike } from './scripting.js';
-import { isScannableUrl, runSoloScan, UNSCANNABLE_MESSAGE } from './solo.js';
+import { runSoloScan, UNSCANNABLE_MESSAGE } from './solo.js';
 import { errorMessage, isRecord } from './util.js';
 
 // The MV3 service worker. This is the only module that touches the `chrome` global; everything it
@@ -127,16 +129,21 @@ chrome.tabs.onUpdated.addListener((_tabId, change) => {
 chrome.windows.onFocusChanged.addListener(() => sendTabToAll());
 
 /**
- * Host access for the tab's origin. localhost is granted by host_permissions, so `contains` answers true
- * for it without a prompt; other sites are granted when the panel asks (permissions.request needs the
- * user's click, so the service worker cannot ask itself).
+ * Host access for the tab's origin, needed to script the page (Solo scans, the overlay). localhost is
+ * granted by host_permissions; other sites are granted when the panel asks on the Scan click
+ * (permissions.request needs the user's gesture, so the service worker cannot ask itself). Local scans
+ * do not need it: the bridge drives the tab through the debugger.
  */
 async function hasHostAccess(url: string): Promise<boolean> {
   try {
-    return await chrome.permissions.contains({ origins: [`${new URL(url).origin}/*`] });
+    return await chrome.permissions.contains({ origins: [originPattern(url)] });
   } catch {
     return false;
   }
+}
+
+function originOf(url: string): string {
+  return new URL(url).origin;
 }
 
 async function scan(tabId: number, interactive: boolean): Promise<void> {
@@ -149,14 +156,6 @@ async function scan(tabId: number, interactive: boolean): Promise<void> {
     broadcast({ type: 'scan-error', message: UNSCANNABLE_MESSAGE });
     return;
   }
-  if (!(await hasHostAccess(tab.url))) {
-    broadcast({
-      type: 'scan-error',
-      message: `Clear A11Y needs access to ${new URL(tab.url).origin} to check it. Allow access for this site, then scan again.`,
-    });
-    return;
-  }
-
   if (bridge.state === 'ready') {
     // Security model item 6: interactive engines only after the per-origin opt-in stored here, whatever
     // the panel asked for.
@@ -171,6 +170,13 @@ async function scan(tabId: number, interactive: boolean): Promise<void> {
     return;
   }
 
+  if (!(await hasHostAccess(tab.url))) {
+    broadcast({
+      type: 'scan-error',
+      message: `Clear A11Y needs access to ${originOf(tab.url)} to check it. Allow access for this site, then scan again.`,
+    });
+    return;
+  }
   broadcast({ type: 'scan-progress', message: 'Checking this page in the extension.' });
   try {
     const result = await runSoloScan(tab, scripting, { version: extensionVersion });
@@ -180,9 +186,34 @@ async function scan(tabId: number, interactive: boolean): Promise<void> {
   }
 }
 
-async function overlay(panel: PanelConnection, draw: () => Promise<void>): Promise<void> {
+/**
+ * Draws (or clears) the overlay on a tab, which needs host access to script it. Without access, drawing
+ * reports a friendly error and clearing does nothing (nothing can have been drawn).
+ */
+async function overlay(
+  panel: PanelConnection,
+  tabId: number,
+  draw: () => Promise<string | undefined>,
+  { clearing = false } = {},
+): Promise<void> {
+  const tab = await getTab(tabId);
+  if (!tab || !isScannableUrl(tab.url)) {
+    if (!clearing) post(panel, { type: 'overlay-error', message: 'That page is no longer open. Scan again.' });
+    return;
+  }
+  if (!(await hasHostAccess(tab.url))) {
+    if (!clearing) {
+      post(panel, {
+        type: 'overlay-error',
+        message: `Clear A11Y needs access to ${originOf(tab.url)} to show this on the page. Choose Scan this page again and allow access.`,
+      });
+    }
+    return;
+  }
   try {
-    await draw();
+    // A drawing can succeed with something to say (for example focus stops that are gone).
+    const note = await draw();
+    if (note) post(panel, { type: 'overlay-error', message: note });
   } catch (error) {
     post(panel, { type: 'overlay-error', message: errorMessage(error) });
   }
@@ -225,13 +256,27 @@ async function handleRequest(panel: PanelConnection, request: PanelRequest): Pro
       sendTabToAll();
       break;
     case 'highlight':
-      await overlay(panel, () => showHighlight(request.tabId, request.selector, request.label, scripting));
+      await overlay(panel, request.tabId, async () => {
+        await showHighlight(request.tabId, request.selector, request.label, scripting);
+        return undefined;
+      });
       break;
     case 'focus-path':
-      await overlay(panel, () => showFocusPath(request.tabId, request.stops, scripting));
+      await overlay(panel, request.tabId, async () => {
+        const { missing } = await showFocusPath(request.tabId, request.stops, scripting);
+        return missing > 0 ? missingStopsMessage(missing) : undefined;
+      });
       break;
     case 'clear-overlay':
-      await overlay(panel, () => clearOverlay(request.tabId, scripting));
+      await overlay(
+        panel,
+        request.tabId,
+        async () => {
+          await clearOverlay(request.tabId, scripting);
+          return undefined;
+        },
+        { clearing: true },
+      );
       break;
   }
 }
@@ -252,8 +297,11 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message: unknown) => {
     if (!isRecord(message) || typeof message['type'] !== 'string') return;
     // The panel is our own page (checked above); its requests follow PanelRequest.
-    void handleRequest(panel, message as unknown as PanelRequest).catch((error: unknown) => {
-      post(panel, { type: 'scan-error', message: errorMessage(error) });
+    const request = message as unknown as PanelRequest;
+    void handleRequest(panel, request).catch((error: unknown) => {
+      post(panel, failureEvent(request, errorMessage(error), bridge.connectionEvent()));
+      // Put the checkbox back to what is stored.
+      if (request.type === 'set-interactive') void sendTab(panel).catch(() => undefined);
     });
   });
 });

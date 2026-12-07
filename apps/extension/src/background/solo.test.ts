@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabInfo } from '../shared/messages.js';
 import type { SoloPage } from '../solo/api.js';
 import type { ScriptInjectionLike, ScriptingLike } from './scripting.js';
-import { isScannableUrl, runSoloScan, TOOL_NAME, UNSCANNABLE_MESSAGE } from './solo.js';
+import { runSoloScan, TOOL_NAME, UNSCANNABLE_MESSAGE } from './solo.js';
 
 const TAB: TabInfo = { id: 3, url: 'https://shop.test/cart', title: 'Cart (tab title)' };
 
@@ -107,17 +107,5 @@ describe('runSoloScan', () => {
   it('fails clearly when the injected script returned nothing', async () => {
     const scripting: ScriptingLike = { executeScript: async () => [] };
     await expect(runSoloScan(TAB, scripting)).rejects.toThrow(/did not finish/);
-  });
-});
-
-describe('isScannableUrl', () => {
-  it('accepts http(s) pages and refuses browser, store and local file pages', () => {
-    expect(isScannableUrl('https://example.com/')).toBe(true);
-    expect(isScannableUrl('http://localhost:4173/')).toBe(true);
-    expect(isScannableUrl('chrome://settings')).toBe(false);
-    expect(isScannableUrl('chrome-extension://abc/panel.html')).toBe(false);
-    expect(isScannableUrl('https://chrome.google.com/webstore/category')).toBe(false);
-    expect(isScannableUrl('file:///tmp/a.html')).toBe(false);
-    expect(isScannableUrl('not a url')).toBe(false);
   });
 });

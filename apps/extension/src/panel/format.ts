@@ -1,5 +1,6 @@
 import { TIERS, type Finding, type ScanResult, type Tier } from '@clear-a11y/core';
 import { explainRule, type RuleExplanation } from '@clear-a11y/knowledge/browser';
+import type { PanelState } from './store.js';
 
 const TIER_LABELS: Record<Tier, string> = {
   violation: 'Violation',
@@ -21,10 +22,27 @@ export function tierCounts(findings: readonly Finding[]): Record<Tier, number> {
   return counts;
 }
 
+function count(n: number, one: string, many: string): string {
+  return `${String(n)} ${n === 1 ? one : many}`;
+}
+
+/** "Found 3 issues: 1 violation, 1 likely, 1 needs review", singular or plural as the counts need. */
 export function summaryText(findings: readonly Finding[]): string {
   const c = tierCounts(findings);
-  const n = findings.length;
-  return `Found ${n} ${n === 1 ? 'issue' : 'issues'}: ${c.violation} violations, ${c.likely} likely, ${c['needs-review']} need review`;
+  return `Found ${count(findings.length, 'issue', 'issues')}: ${count(c.violation, 'violation', 'violations')}, ${String(c.likely)} likely, ${count(c['needs-review'], 'needs review', 'need review')}`;
+}
+
+/** What the scan live region says: the scan's state, then any notice about this page. */
+export function statusText(state: PanelState): string {
+  const { status, progress, error, result } = state.scan;
+  let text = '';
+  if (status === 'running') text = progress ?? 'Scanning.';
+  else if (status === 'error') text = error ?? 'The scan failed.';
+  else if (status === 'done' && result) {
+    const summary = summaryText(result.findings);
+    text = progress ? `${summary}. ${progress}` : `${summary}.`;
+  }
+  return [text, state.notice].filter(Boolean).join(' ');
 }
 
 export const ALL_TIERS = TIERS;

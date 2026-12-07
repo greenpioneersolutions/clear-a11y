@@ -1,7 +1,12 @@
 import { compareSc, compareTiers, type Finding, type ScanResult, type Tier } from '@clear-a11y/core';
-import type { Connection, Mode, PanelEvent, TabInfo } from '../shared/messages.js';
+import type { Connection, Mode, PanelEvent, PanelRequest, TabInfo } from '../shared/messages.js';
 
 export const STALE_MESSAGE = 'The page changed. Scan again to update the results.';
+/** The panel lost the service worker (Chrome restarted it) and cannot finish or send a scan. */
+export const RESTART_MESSAGE = 'The extension restarted. Scan again.';
+export const RESTART_RETRY_MESSAGE = 'The extension restarted. Try again.';
+export const OVERLAY_STALE_MESSAGE =
+  'The page changed since this scan. Scan again to show findings on the page.';
 
 export interface PanelState {
   tab?: TabInfo;
@@ -13,6 +18,8 @@ export interface PanelState {
   aiProvider?: string;
   connectionMessage?: string;
   pairMessage?: string;
+  /** A status line about this page that is not a scan result (host access, interactive opt-in). */
+  notice?: string;
   scan: {
     status: 'idle' | 'running' | 'done' | 'error';
     progress?: string;
@@ -21,6 +28,8 @@ export interface PanelState {
     savedTo?: string;
     error?: string;
     scannedUrl?: string;
+    /** The tab the scan ran on; the overlay buttons draw on this tab. */
+    tabId?: number;
   };
   tierFilter: Tier | 'all';
   selectedId?: string;
@@ -40,7 +49,17 @@ export type PanelAction =
   | PanelEvent
   | { type: 'select'; id: string | undefined }
   | { type: 'filter'; tier: Tier | 'all' }
-  | { type: 'scan-started' };
+  | { type: 'scan-started' }
+  /** An overlay request or a copy: the details status shows the latest action, not an older error. */
+  | { type: 'clear-overlay-message' };
+
+/** Keeps what identifies the scanned page (URL and tab) across scan status changes. */
+function scannedPage(scan: PanelState['scan']): Pick<PanelState['scan'], 'scannedUrl' | 'tabId'> {
+  const page: Pick<PanelState['scan'], 'scannedUrl' | 'tabId'> = {};
+  if (scan.scannedUrl !== undefined) page.scannedUrl = scan.scannedUrl;
+  if (scan.tabId !== undefined) page.tabId = scan.tabId;
+  return page;
+}
 
 export function reducer(state: PanelState, action: PanelAction): PanelState {
   switch (action.type) {
@@ -48,6 +67,8 @@ export function reducer(state: PanelState, action: PanelAction): PanelState {
       const next: PanelState = { ...state, interactiveAllowed: action.interactiveAllowed };
       if (action.tab) next.tab = action.tab;
       else delete next.tab;
+      // Notices are about one page: drop them when the page changes.
+      if (action.tab?.url !== state.tab?.url) delete next.notice;
       const { scannedUrl } = state.scan;
       if (
         state.scan.status === 'done' &&
@@ -84,30 +105,41 @@ export function reducer(state: PanelState, action: PanelAction): PanelState {
     }
     case 'scan-started': {
       const scan: PanelState['scan'] = { status: 'running', progress: 'Starting the scan.' };
-      if (state.tab) scan.scannedUrl = state.tab.url;
+      if (state.tab) {
+        scan.scannedUrl = state.tab.url;
+        scan.tabId = state.tab.id;
+      }
       const next: PanelState = { ...state, scan };
       delete next.selectedId;
       delete next.overlayMessage;
+      delete next.notice;
       return next;
     }
     case 'scan-progress':
       return { ...state, scan: { ...state.scan, progress: action.message } };
     case 'scan-result': {
-      const scan: PanelState['scan'] = { status: 'done', result: action.result };
+      const scan: PanelState['scan'] = { status: 'done', result: action.result, ...scannedPage(state.scan) };
       if (action.html !== undefined) scan.html = action.html;
       if (action.savedTo !== undefined) scan.savedTo = action.savedTo;
-      if (state.scan.scannedUrl !== undefined) scan.scannedUrl = state.scan.scannedUrl;
       return { ...state, scan };
     }
     case 'scan-error': {
-      const scan: PanelState['scan'] = { status: 'error', error: action.message };
-      if (state.scan.scannedUrl !== undefined) scan.scannedUrl = state.scan.scannedUrl;
+      const scan: PanelState['scan'] = { status: 'error', error: action.message, ...scannedPage(state.scan) };
       return { ...state, scan };
     }
     case 'overlay-error':
       return { ...state, overlayMessage: action.message };
+    case 'notice':
+      return { ...state, notice: action.message };
+    case 'clear-overlay-message': {
+      const next = { ...state };
+      delete next.overlayMessage;
+      return next;
+    }
     case 'select': {
       const next = { ...state };
+      // An overlay error was about the previous finding.
+      delete next.overlayMessage;
       if (action.id === undefined) delete next.selectedId;
       else next.selectedId = action.id;
       return next;
@@ -132,4 +164,28 @@ export function visibleFindings(state: PanelState): Finding[] {
 
 export function selectedFinding(state: PanelState): Finding | undefined {
   return state.scan.result?.findings.find((f) => f.id === state.selectedId);
+}
+
+/**
+ * Where the overlay buttons draw: the tab the scan ran on. `stale` when the panel's tab or its URL is
+ * no longer the scanned page, so drawing would point at the wrong elements.
+ */
+export function overlayTarget(state: PanelState): { tabId: number | undefined; stale: boolean } {
+  const { tabId, scannedUrl } = state.scan;
+  if (tabId === undefined) return { tabId: undefined, stale: false };
+  const stale = !state.tab || state.tab.id !== tabId || state.tab.url !== scannedUrl;
+  return { tabId, stale };
+}
+
+/** What to do when the port to the service worker drops: a running scan can no longer finish. */
+export function portLostAction(state: PanelState): PanelAction | undefined {
+  return state.scan.status === 'running' ? { type: 'scan-error', message: RESTART_MESSAGE } : undefined;
+}
+
+/** What to show when a request could not reach the service worker even after reconnecting. */
+export function sendFailedAction(request: PanelRequest): PanelAction {
+  // Only a scan request has a running scan to end; scan-error for anything else would drop the results.
+  return request.type === 'scan'
+    ? { type: 'scan-error', message: RESTART_MESSAGE }
+    : { type: 'notice', message: RESTART_RETRY_MESSAGE };
 }

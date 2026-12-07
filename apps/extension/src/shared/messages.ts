@@ -36,4 +36,6 @@ export type PanelEvent =
   | { type: 'scan-progress'; message: string }
   | { type: 'scan-result'; result: ScanResult; html?: string; savedTo?: string }
   | { type: 'scan-error'; message: string }
-  | { type: 'overlay-error'; message: string };
+  | { type: 'overlay-error'; message: string }
+  /** Something the user should know about this page that is not a scan result (the scan is untouched). */
+  | { type: 'notice'; message: string };
