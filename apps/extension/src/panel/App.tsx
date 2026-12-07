@@ -23,7 +23,8 @@ function download(name: string, type: string, content: string): void {
   document.body.append(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Revoke later: revoking at once can cancel the download before the browser starts it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function App({ state, dispatch, send }: AppProps) {
@@ -59,21 +60,28 @@ export function App({ state, dispatch, send }: AppProps) {
               <button
                 type="button"
                 onClick={() =>
-                  download(downloadName(result, 'json'), 'application/json', JSON.stringify(result, null, 2))
+                  download(
+                    downloadName(result, 'json'),
+                    'application/json',
+                    JSON.stringify(result, null, 2),
+                  )
                 }
               >
                 Download report (JSON)
               </button>
               {html ? (
-                <button type="button" onClick={() => download(downloadName(result, 'html'), 'text/html', html)}>
+                <button
+                  type="button"
+                  onClick={() => download(downloadName(result, 'html'), 'text/html', html)}
+                >
                   Download report (HTML)
                 </button>
               ) : null}
             </div>
             {savedTo ? (
               <p class="muted">
-                Saved to <code>{savedTo}</code> for <code>clear-a11y review</code>, <code>retest</code>,{' '}
-                <code>issues</code> and <code>fix</code>.
+                Saved to <code>{savedTo}</code> for <code>clear-a11y review</code>,{' '}
+                <code>retest</code>, <code>issues</code> and <code>fix</code>.
               </p>
             ) : null}
           </>

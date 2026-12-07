@@ -124,7 +124,8 @@ function sendTabToAll(): void {
 
 chrome.tabs.onActivated.addListener(() => sendTabToAll());
 chrome.tabs.onUpdated.addListener((_tabId, change) => {
-  if (change.url !== undefined || change.title !== undefined || change.status === 'complete') sendTabToAll();
+  if (change.url !== undefined || change.title !== undefined || change.status === 'complete')
+    sendTabToAll();
 });
 chrome.windows.onFocusChanged.addListener(() => sendTabToAll());
 
@@ -173,7 +174,7 @@ async function scan(tabId: number, interactive: boolean): Promise<void> {
   if (!(await hasHostAccess(tab.url))) {
     broadcast({
       type: 'scan-error',
-      message: `Clear A11Y needs access to ${originOf(tab.url)} to check it. Allow access for this site, then scan again.`,
+      message: `Clear A11Y needs access to ${originOf(tab.url)} to check it. Choose Scan this page again and allow access.`,
     });
     return;
   }
@@ -198,7 +199,12 @@ async function overlay(
 ): Promise<void> {
   const tab = await getTab(tabId);
   if (!tab || !isScannableUrl(tab.url)) {
-    if (!clearing) post(panel, { type: 'overlay-error', message: 'That page is no longer open. Scan again.' });
+    if (!clearing) {
+      const message = tab
+        ? "That page can't be checked by extensions. Go back to the scanned page or scan again."
+        : 'That page is no longer open. Scan again.';
+      post(panel, { type: 'overlay-error', message });
+    }
     return;
   }
   if (!(await hasHostAccess(tab.url))) {
@@ -283,7 +289,10 @@ async function handleRequest(panel: PanelConnection, request: PanelRequest): Pro
 
 /** Only the extension's own side panel may drive the service worker; content scripts carry a page URL. */
 function isPanelSender(sender: chrome.runtime.MessageSender | undefined): boolean {
-  return sender?.id === chrome.runtime.id && (sender.url ?? '').startsWith(chrome.runtime.getURL('panel.html'));
+  return (
+    sender?.id === chrome.runtime.id &&
+    (sender.url ?? '').startsWith(chrome.runtime.getURL('panel.html'))
+  );
 }
 
 chrome.runtime.onConnect.addListener((port) => {

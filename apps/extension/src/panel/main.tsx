@@ -74,6 +74,9 @@ function Root() {
     // No port, or a dead one (the service worker restarted and the retry has not run yet): reconnect
     // now and send on the new port.
     portRef.current = undefined;
+    // The old port was dead: a scan it was running will never report back.
+    const lost = portLostAction(stateRef.current);
+    if (lost) dispatch(lost);
     if (trySend(connectRef.current?.())) return;
     dispatch(sendFailedAction(request));
   }, []);

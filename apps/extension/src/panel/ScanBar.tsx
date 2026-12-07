@@ -1,10 +1,10 @@
 import type { PanelRequest } from '../shared/messages.js';
 import { isScannableUrl, originPattern } from '../shared/urls.js';
 import { statusText } from './format.js';
-import type { PanelAction, PanelState } from './store.js';
+import { RESTART_RETRY_MESSAGE, type PanelAction, type PanelState } from './store.js';
 
 export const HOST_ACCESS_NOTICE =
-  'Clear A11Y needs access to this site to check it. Choose Scan again and allow access.';
+  'Clear A11Y needs access to this site to check it. Choose Scan this page again and allow access.';
 export const INTERACTIVE_OFF_NOTICE = 'Interactive checks stay off for this site.';
 
 /**
@@ -30,6 +30,11 @@ export function ScanBar({ state, dispatch, send }: Props) {
   const { tab } = state;
   const running = state.scan.status === 'running';
   const canScan = isScannableUrl(tab?.url);
+  // Notices that report a failure look like an error too.
+  const failed =
+    state.scan.status === 'error' ||
+    state.notice === HOST_ACCESS_NOTICE ||
+    state.notice === RESTART_RETRY_MESSAGE;
   const disabled = running || !canScan;
   const reason = running
     ? 'A scan is running.'
@@ -47,7 +52,11 @@ export function ScanBar({ state, dispatch, send }: Props) {
       return;
     }
     dispatch({ type: 'scan-started' });
-    send({ type: 'scan', tabId: tab.id, interactive: state.mode === 'local' && state.interactiveAllowed });
+    send({
+      type: 'scan',
+      tabId: tab.id,
+      interactive: state.mode === 'local' && state.interactiveAllowed,
+    });
   };
 
   const onInteractive = async (input: HTMLInputElement) => {
@@ -57,7 +66,7 @@ export function ScanBar({ state, dispatch, send }: Props) {
       return;
     }
     if (checked && !(await requestHostAccess(tab.url))) {
-      // Preact does not put a controlled checkbox back on its own: undo the click by hand.
+      // Undo the click by hand. Preact re-syncs `checked` on the next render, but nothing re-renders here.
       input.checked = state.interactiveAllowed;
       dispatch({ type: 'notice', message: INTERACTIVE_OFF_NOTICE });
       return;
@@ -103,12 +112,12 @@ export function ScanBar({ state, dispatch, send }: Props) {
           />
           <label for="interactive">Interactive checks on this site</label>
           <p id="interactive-help" class="muted">
-            Opens menus and dialogs, presses keys and submits forms in a separate browser signed in as you. Only on
-            sites you trust.
+            Opens menus and dialogs, presses keys and submits forms in a separate browser signed in
+            as you. Only on sites you trust.
           </p>
         </div>
       ) : null}
-      <p role="status" class={state.scan.status === 'error' ? 'error' : undefined}>
+      <p role="status" class={failed ? 'error' : undefined}>
         {statusText(state)}
       </p>
     </div>
