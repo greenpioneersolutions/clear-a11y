@@ -303,7 +303,7 @@ Developers and CI jobs set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A
 
 ### Where events come from
 
-Every event names its source. Each source sends one event per run:
+Every event names its source. Each source sends one event per run, except a GitHub Action run that scanned both pages and repo sources: it sends one URL event and one repo event, so each finding stays in its own stream (below).
 
 | Source       | Sent by                                                                                    | When                                          | Counts as |
 | ------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------- | --------- |
@@ -311,25 +311,26 @@ Every event names its source. Each source sends one event per run:
 | `retest`     | `clear-a11y retest`                                                                        | After each retest                             | `partial` |
 | `watch`      | `clear-a11y watch`                                                                         | When the session ends, if it scanned anything | `partial` |
 | `fix`        | `clear-a11y fix`                                                                           | After each fix run                            | `partial` |
-| `action`     | The [GitHub Action](apps/action/README.md), with `analytics` in the file named by `config` | After each run                                | `partial` |
+| `action`     | The [GitHub Action](apps/action/README.md), with `analytics` in the file named by `config` | After each run (two events for a mixed run)   | `partial` |
 | `playwright` | The [Playwright reporter](docs/playwright.md), with its `analytics` option                 | When the test run ends                        | `partial` |
 | `schedule`   | [Scheduled scans](docs/self-hosting.md#scheduled-scans) on the self-hosted server          | After each successful scheduled run           | `full`    |
 | `desktop`    | The [desktop app](docs/desktop.md), in **Settings → Run analytics**                        | When a guided review (**Review live**) ends   | `partial` |
 
 - A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`.
-- A narrowed run always counts as `partial`, even with `analytics.scope` set to `full`. A `clear-a11y scan` is narrowed by `--engines`, `--max-stories`, `--previous` (that run is sent as a `retest`), the story limit (50 by default) when it left stories unscanned, or a `--crawl` that stopped at `--max-pages`. Retests and watch sessions are always narrowed to what they re-checked, and also to engines with `--engines`. A GitHub Action run is narrowed when `changed-only` limited it to the changes or `max-pages` cut it short; a scheduled scan, when its crawl reached `crawl.maxPages`.
-- A run narrowed to some engines (`--engines`, and every Playwright reporter run, because the fixture runs only some engines) sends no page hashes either: a page checked by some engines is not covered for the others. Runs narrowed only to some pages, stories or files still send page hashes, because every engine ran on those pages.
+- A narrowed run always counts as `partial`, even with `analytics.scope` set to `full`. A `clear-a11y scan` is narrowed by `--engines`, `--max-stories`, `--previous` (that run is sent as a `retest`), the story limit (50 by default) when it left stories unscanned, or a `--crawl` that stopped at `--max-pages`. A repo scan is also narrowed when it was lint only (no Storybook stories scanned and no `--boot`), when its runtime time budget (`repo.runtimeTimeoutMs`) ran out, or when its `--boot` crawl reached `crawl.maxPages`. Retests and watch sessions are always narrowed to what they re-checked, and also to engines with `--engines`. A GitHub Action run is narrowed when `changed-only` limited it to the changes, `max-pages` cut it short, or its repo scan was lint only (no `storybook-static`, or no story to scan) or stopped early; a scheduled scan, when its crawl reached `crawl.maxPages`.
+- Any run whose config switches off an engine that runs by default (for example `"engines": { "keyboard": false }`, or `at.virtualScreenReader: false`) is narrowed to engines.
+- A run narrowed to some engines (`--engines`, engines switched off in the config, and every Playwright reporter run, because the fixture runs only some engines) sends no page hashes either: a page checked by some engines is not covered for the others. Runs narrowed only to some pages, stories or files still send page hashes, because every engine ran on those pages.
 - A retest also sends its status counts and the ids of earlier findings it proved fixed (`resolved` or `resolved-differently`).
 - A fix run sends only counts: patches drafted, kept, dropped, skipped and errored. It lists no findings.
 - A desktop review sends only counts: findings confirmed, rejected and skipped, and issues logged by hand. It lists no findings or pages, and the app never reads git information from its working folder, so the repo name comes only from the repo field in its settings.
 - Scheduled scans are stored straight into the server's own database (nothing goes over the network) under the repo name `schedules/<schedule id>`. They need no client config.
 - A page that failed to load, or any engine error, makes a `full` run `partial`.
-- Each event says whether an AI provider was on (`ai.provider` other than `none`).
+- Each scan, retest, watch, Action and scheduled event lists the opt-in check families the run had on (`coverage.optIn`), described below. Fix and desktop events list no findings, so they don't carry it. Playwright reporter events don't either: they are narrowed to engines and never fix a finding by absence.
 
 **What each event holds:**
 
 - a random run id, a timestamp and the tool version;
-- the source, whether the run counts as `full` or `partial`, and whether an AI provider was on;
+- the source, whether the run counts as `full` or `partial`, and which opt-in check families were on;
 - the repo name and git commit, when available;
 - whether a URL or a repo was scanned, and how many pages;
 - counts by tier and by WCAG success criterion;
@@ -351,15 +352,23 @@ The server works out each finding's history (open, fixed, reopened) from the sto
 - the run scanned the finding's page again (needs page hashes, below); or
 - a retest proved that finding fixed.
 
-Findings from AI judges (rule ids starting `ai/`) need more: the first two ways count only for a run that had an AI provider on, because a run without one could never have found them. A retest that proved one fixed still counts.
+Findings from checks that run only when you turn them on need more. These opt-in families are:
+
+| Family    | Rule ids    | On when                                                                                                                        |
+| --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ai`      | `ai/*`      | `ai.provider` is not `none` and `ai.judges` is empty (every judge runs)                                                        |
+| `pdf`     | `pdf/*`     | `engines.pdf` is `true`                                                                                                        |
+| `persona` | `persona/*` | `personas.tasks` lists tasks, and none of them needs the AI planner without an AI provider (the engine would skip those tasks) |
+
+For a finding of one of these families, the first two ways count only for a run whose `coverage.optIn` lists the family, because a run without it could never have found the finding. A retest that proved one fixed still counts. Events from older clients don't list any family, so their runs never fix these findings by absence.
 
 `fix` and `desktop` events are counted in the summary but never change a finding's status, because they describe an earlier scan. A fixed finding that shows up again counts as reopened. Scheduled scans have their own repo name, so they never fix findings that developers' runs reported, and the other way round.
 
-**Known limitation: selector churn.** A finding's id comes from its rule, the element's selector and the state. If a change gives an element a new selector without fixing it, the old id counts as fixed and the new one as new. Expect fix counts to run a little high across large refactors.
+**Known limitation: id churn.** A finding's id is a hash of its rule, the element's selector, the page URL, the state and the viewport. If a change gives an element a new selector without fixing it, or the page moves to a new URL, or the viewport's name changes, the old id counts as fixed and the new one as new. Expect fix counts to run a little high across large refactors, URL changes and viewport changes.
 
 **Scope example.** A nightly CI job runs `clear-a11y scan .` on the whole `acme/checkout-web` repo (`full`). On Monday it reports `static/image-alt` in the cart component. On Tuesday's run that finding is gone, so it counts as fixed on Tuesday. If Tuesday's only run had been a URL scan of the account page (`partial`), the finding would stay open, because that run never looked at the cart component.
 
-To change the default, set `analytics.scope` to `full` or `partial`. It applies only to `clear-a11y scan` and the GitHub Action, whose coverage you control, and `full` is ignored for a narrowed run. Retests, watch sessions, fix runs, the Playwright reporter, the desktop app and scheduled scans ignore it and use their own scope. Put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false`.
+To change the default, set `analytics.scope` to `full` or `partial`. It applies only to `clear-a11y scan` and the GitHub Action, whose coverage you control, and `full` is ignored for a narrowed run. Retests, watch sessions, fix runs, the Playwright reporter, the desktop app and scheduled scans ignore it and use their own scope. Put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false` and `storybook-static` set, so the repo scan covers stories and not just lint. A run that anything narrowed stays `partial` whatever this says.
 
 ### Page hashes: fixes from partial runs
 

@@ -115,7 +115,7 @@ Your accessibility team can use this server to see that developers ran Clear A11
    }
    ```
 
-   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. The CLI (`scan`, `retest`, `watch`, `fix`) and the GitHub Action read this config; the Playwright reporter takes the same settings as its `analytics` option, and the desktop app has them in **Settings → Run analytics**. Each run posts one event with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the run. `DO_NOT_TRACK=1` turns sending off.
+   Set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN` on developer machines and in CI. The CLI (`scan`, `retest`, `watch`, `fix`) and the GitHub Action read this config; the Playwright reporter takes the same settings as its `analytics` option, and the desktop app has them in **Settings → Run analytics**. Each run posts one event (a GitHub Action run that scanned both pages and repo sources posts one for each) with counts by tier and SC and each finding's id, rule id and tier. It never sends page text, DOM, selectors, screenshots, URLs or user names. A failed send prints one line and never fails the run. `DO_NOT_TRACK=1` turns sending off.
 
 3. **Scheduled scans on this server are recorded too.** After each successful scheduled run, the server stores an event in its own database, under the repo name `schedules/<schedule id>`, with source `schedule`. Nothing goes over the network for this, and no client config is needed.
 

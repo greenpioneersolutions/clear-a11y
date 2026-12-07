@@ -250,7 +250,8 @@ The body is a run event, validated against core's strict `RunEventSchema` (versi
   "target": { "type": "url", "pages": 2 },
   "coverage": {
     "scope": "partial",
-    "pages": ["3f9a1c0be47d52a8c6e01f9d7b2a4c55", "a81d6e2f0c9b4735e1d8f6a2c0b9e347"]
+    "pages": ["3f9a1c0be47d52a8c6e01f9d7b2a4c55", "a81d6e2f0c9b4735e1d8f6a2c0b9e347"],
+    "optIn": ["ai"]
   },
   "counts": {
     "total": 1,
@@ -266,6 +267,7 @@ The body is a run event, validated against core's strict `RunEventSchema` (versi
 - `source`: `cli`, `action`, `playwright`, `retest`, `fix`, `watch`, `schedule` or `desktop`.
 - `coverage.scope`: `full` when the run checked the whole repo or site, otherwise `partial`.
 - `coverage.pages` (opt-in, `analytics.pageHashes`): salted HMAC-SHA256 hashes of each page, state and viewport scanned cleanly, 32 hex characters each, at most 1000. A finding's `page` is an index into this list. The server never sees the salt or a URL.
+- `coverage.optIn` (optional): the opt-in check families the run had on, each at most once: `ai` (an AI provider, every judge), `pdf` (`engines.pdf`), `persona` (persona tasks that can all run). Findings of those families (`ai/…`, `pdf/…`, `persona/…`) count as fixed by absence only in a run that lists the family. Stored in the `opt_in` column as a JSON array.
 - `retest` (retest runs): `counts` per retest status and `fixed`, the ids of earlier findings the retest proved fixed.
 - `review` (desktop guided reviews): `confirmed`, `rejected`, `skipped` and `manual` counts.
 - `fix` (`clear-a11y fix`): `drafted`, `kept`, `dropped`, `skipped` and `error` counts.
@@ -319,7 +321,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:3000/runs/summary?si
 
 ### `GET /runs/lifecycle`
 
-Each finding's history, worked out from the stored runs per repo and target type (URL runs and repo runs are separate streams): when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule` in the same repo, of the same target type, shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. For an AI-judge finding (rule id starting `ai/`), the first two count only when the run had an AI provider on (`coverage.ai: true`). `fix` and `desktop` runs never change a finding's status. Each listed finding carries its `target` (`url` or `repo`).
+Each finding's history, worked out from the stored runs per repo and target type (URL runs and repo runs are separate streams): when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule` in the same repo, of the same target type, shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. For a finding of an opt-in check family (rule id starting `ai/`, `pdf/` or `persona/`), the first two count only when the run's `coverage.optIn` lists that family (`ai`, `pdf` or `persona`). `fix` and `desktop` runs never change a finding's status. Each listed finding carries its `target` (`url` or `repo`).
 
 Filters (all optional): `repo`, `since`, `until`. `source` does not apply: the history spans every source. `findings=open`, `fixed` or `all` also lists the findings (at most 5000, then `"findingsTruncated": true`); the default, `none`, leaves the list empty.
 
