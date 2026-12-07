@@ -49,6 +49,7 @@ export default defineConfig({
             'guides/github-action',
             'guides/playwright',
             'guides/pdf',
+            'guides/native',
             'guides/mcp',
             'guides/mcp-skill',
             'guides/providers',
