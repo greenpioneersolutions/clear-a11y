@@ -29,7 +29,10 @@ function memoryStorage(): StorageLike {
 
 describe('settings', () => {
   it('returns defaults when nothing is stored', async () => {
-    expect(await loadSettings(memoryStorage())).toEqual({ port: DEFAULT_PORT, interactiveOrigins: [] });
+    expect(await loadSettings(memoryStorage())).toEqual({
+      port: DEFAULT_PORT,
+      interactiveOrigins: [],
+    });
   });
 
   it('saves and clears the token', async () => {

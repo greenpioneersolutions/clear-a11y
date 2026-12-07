@@ -8,14 +8,23 @@ import { errorMessage, isRecord } from './util.js';
 export interface DebuggerApi {
   attach(target: { tabId: number }, version: string): Promise<void>;
   detach(target: { tabId: number }): Promise<void>;
-  sendCommand(target: { tabId: number; sessionId?: string }, method: string, params?: object): Promise<unknown>;
+  sendCommand(
+    target: { tabId: number; sessionId?: string },
+    method: string,
+    params?: object,
+  ): Promise<unknown>;
   onEvent: {
-    addListener(cb: (source: { tabId?: number; sessionId?: string }, method: string, params?: object) => void): void;
+    addListener(
+      cb: (source: { tabId?: number; sessionId?: string }, method: string, params?: object) => void,
+    ): void;
   };
   onDetach: { addListener(cb: (source: { tabId?: number }, reason: string) => void): void };
 }
 
-export type RelayRequest = Extract<ServerMessage, { type: 'cdp-attach' | 'cdp-command' | 'cdp-detach' }>;
+export type RelayRequest = Extract<
+  ServerMessage,
+  { type: 'cdp-attach' | 'cdp-command' | 'cdp-detach' }
+>;
 
 export const CDP_VERSION = '1.3';
 export const OTHER_TAB_MESSAGE = 'Clear A11Y only attaches to the tab you scan';

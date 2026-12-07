@@ -41,17 +41,32 @@ describe('failureEvent', () => {
       type: 'overlay-error',
       message: 'Boom',
     });
-    expect(failureEvent({ type: 'focus-path', tabId: 1, stops: [] }, 'Boom', READY).type).toBe('overlay-error');
-    expect(failureEvent({ type: 'highlight', tabId: 1, selector: 'a', label: 'x' }, 'Boom', READY).type).toBe(
+    expect(failureEvent({ type: 'focus-path', tabId: 1, stops: [] }, 'Boom', READY).type).toBe(
       'overlay-error',
     );
+    expect(
+      failureEvent({ type: 'highlight', tabId: 1, selector: 'a', label: 'x' }, 'Boom', READY).type,
+    ).toBe('overlay-error');
   });
 
   it('reports a failed interactive opt-in, init or disconnect as a notice', () => {
     expect(
-      failureEvent({ type: 'set-interactive', origin: 'https://a.test', allowed: true }, 'Boom', READY),
-    ).toEqual({ type: 'notice', message: 'Could not change interactive checks for this site. Boom' });
-    expect(failureEvent({ type: 'init' }, 'Boom', READY)).toEqual({ type: 'notice', message: 'Boom' });
-    expect(failureEvent({ type: 'disconnect' }, 'Boom', READY)).toEqual({ type: 'notice', message: 'Boom' });
+      failureEvent(
+        { type: 'set-interactive', origin: 'https://a.test', allowed: true },
+        'Boom',
+        READY,
+      ),
+    ).toEqual({
+      type: 'notice',
+      message: 'Could not change interactive checks for this site. Boom',
+    });
+    expect(failureEvent({ type: 'init' }, 'Boom', READY)).toEqual({
+      type: 'notice',
+      message: 'Boom',
+    });
+    expect(failureEvent({ type: 'disconnect' }, 'Boom', READY)).toEqual({
+      type: 'notice',
+      message: 'Boom',
+    });
   });
 });

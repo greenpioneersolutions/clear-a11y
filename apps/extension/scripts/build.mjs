@@ -38,10 +38,14 @@ for (const entry of entries) {
     outfile: join(dist, `${entry.out}.js`),
   });
   const nodeImports = Object.entries(result.metafile.inputs).flatMap(([file, info]) =>
-    info.imports.filter((i) => i.path.startsWith('node:') || i.external).map((i) => `${file} -> ${i.path}`),
+    info.imports
+      .filter((i) => i.path.startsWith('node:') || i.external)
+      .map((i) => `${file} -> ${i.path}`),
   );
   if (nodeImports.length > 0) {
-    throw new Error(`${entry.out}.js imports Node built-ins or externals:\n${nodeImports.join('\n')}`);
+    throw new Error(
+      `${entry.out}.js imports Node built-ins or externals:\n${nodeImports.join('\n')}`,
+    );
   }
 }
 

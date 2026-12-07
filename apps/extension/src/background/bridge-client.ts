@@ -119,7 +119,11 @@ export class BridgeClient {
   pair(code: string): void {
     const trimmed = code.trim();
     if (!this.socket || !this.open) {
-      this.deps.onEvent({ type: 'pair-result', ok: false, message: 'Connect to the local engine first.' });
+      this.deps.onEvent({
+        type: 'pair-result',
+        ok: false,
+        message: 'Connect to the local engine first.',
+      });
       return;
     }
     if (!trimmed || trimmed.length > MAX_CODE) {
@@ -140,7 +144,10 @@ export class BridgeClient {
       return;
     }
     if (this.scanId !== undefined) {
-      this.deps.onEvent({ type: 'scan-error', message: 'A scan is already running. Wait for it to finish.' });
+      this.deps.onEvent({
+        type: 'scan-error',
+        message: 'A scan is already running. Wait for it to finish.',
+      });
       return;
     }
     if (tab.url.length > MAX_URL) {
@@ -204,7 +211,8 @@ export class BridgeClient {
         this.send({ type: 'pong' });
         break;
       case 'scan-progress':
-        if (message.id === this.scanId) this.deps.onEvent({ type: 'scan-progress', message: message.message });
+        if (message.id === this.scanId)
+          this.deps.onEvent({ type: 'scan-progress', message: message.message });
         break;
       case 'scan-result':
         if (message.id !== this.scanId) break;

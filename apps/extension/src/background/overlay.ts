@@ -15,7 +15,8 @@ interface OverlayApi {
 
 type OverlayGlobal = typeof globalThis & { __clearA11yOverlay?: OverlayApi };
 
-export const OVERLAY_FALLBACK_MESSAGE = 'Could not draw on this page. Reload the page and try again.';
+export const OVERLAY_FALLBACK_MESSAGE =
+  'Could not draw on this page. Reload the page and try again.';
 
 // The functions below run in the page (serialized by chrome.scripting): no imports, no closures.
 

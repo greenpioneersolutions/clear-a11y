@@ -13,7 +13,8 @@ import { isRecord } from './util.js';
 export const TOOL_NAME = 'clear-a11y-extension';
 export const UNSCANNABLE_MESSAGE = 'Chrome does not let extensions check this page.';
 const NO_RESULT_MESSAGE = 'The check did not finish on this page. Reload the page and try again.';
-const BAD_RESULT_MESSAGE = 'The page returned results Clear A11Y could not read. Reload the page and try again.';
+const BAD_RESULT_MESSAGE =
+  'The page returned results Clear A11Y could not read. Reload the page and try again.';
 
 export interface SoloPageResult {
   findings: unknown;
@@ -68,7 +69,9 @@ export async function runSoloScan(
   const findings = FindingListSchema.safeParse(raw['findings']);
   if (!findings.success) throw new Error(BAD_RESULT_MESSAGE);
   const viewport =
-    typeof raw['viewport'] === 'string' && /^\d+x\d+$/.test(raw['viewport']) ? raw['viewport'] : 'desktop';
+    typeof raw['viewport'] === 'string' && /^\d+x\d+$/.test(raw['viewport'])
+      ? raw['viewport']
+      : 'desktop';
   const pageTitle = typeof raw['title'] === 'string' && raw['title'] ? raw['title'] : tab.title;
 
   return {

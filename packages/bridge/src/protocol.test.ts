@@ -23,7 +23,14 @@ const clientMessages: ClientMessage[] = [
   { type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0', token: 'abc' },
   { type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0' },
   { type: 'pair', code: 'ABCD2345' },
-  { type: 'scan', id: 's1', tabId: 7, url: 'https://example.com/', title: 'Example', interactive: true },
+  {
+    type: 'scan',
+    id: 's1',
+    tabId: 7,
+    url: 'https://example.com/',
+    title: 'Example',
+    interactive: true,
+  },
   { type: 'cdp-response', reqId: 1, result: { ok: true } },
   { type: 'cdp-response', reqId: 2, error: 'No tab' },
   { type: 'cdp-event', tabId: 7, sessionId: 'x', method: 'Page.loadEventFired', params: { t: 1 } },
@@ -32,7 +39,13 @@ const clientMessages: ClientMessage[] = [
 ];
 
 const serverMessages: ServerMessage[] = [
-  { type: 'ready', protocol: PROTOCOL_VERSION, bridgeVersion: '0.1.0', engines: ['static'], aiProvider: 'none' },
+  {
+    type: 'ready',
+    protocol: PROTOCOL_VERSION,
+    bridgeVersion: '0.1.0',
+    engines: ['static'],
+    aiProvider: 'none',
+  },
   { type: 'pair-required' },
   { type: 'paired', token: 'tok' },
   { type: 'pair-failed', reason: 'wrong-code', message: 'Wrong code' },
@@ -49,7 +62,14 @@ const serverMessages: ServerMessage[] = [
   },
   { type: 'scan-error', id: 's1', message: 'Boom' },
   { type: 'cdp-attach', reqId: 1, tabId: 7 },
-  { type: 'cdp-command', reqId: 2, tabId: 7, sessionId: 's', method: 'DOM.getDocument', params: {} },
+  {
+    type: 'cdp-command',
+    reqId: 2,
+    tabId: 7,
+    sessionId: 's',
+    method: 'DOM.getDocument',
+    params: {},
+  },
   { type: 'cdp-detach', reqId: 3, tabId: 7 },
   { type: 'ping' },
 ];
@@ -68,7 +88,9 @@ describe('client messages', () => {
   });
 
   it('returns undefined for an over-long code', () => {
-    expect(parseClientMessage(JSON.stringify({ type: 'pair', code: 'A'.repeat(17) }))).toBeUndefined();
+    expect(
+      parseClientMessage(JSON.stringify({ type: 'pair', code: 'A'.repeat(17) })),
+    ).toBeUndefined();
   });
 
   it('returns undefined for a scan without tabId', () => {
@@ -82,7 +104,13 @@ describe('client messages', () => {
   });
 
   it('caps id and method lengths', () => {
-    const scan = { type: 'scan', id: 'a'.repeat(65), tabId: 1, url: 'https://e.com/', interactive: false };
+    const scan = {
+      type: 'scan',
+      id: 'a'.repeat(65),
+      tabId: 1,
+      url: 'https://e.com/',
+      interactive: false,
+    };
     expect(parseClientMessage(JSON.stringify(scan))).toBeUndefined();
     const event = { type: 'cdp-event', tabId: 1, method: 'm'.repeat(129) };
     expect(parseClientMessage(JSON.stringify(event))).toBeUndefined();

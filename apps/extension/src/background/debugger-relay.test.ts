@@ -11,12 +11,22 @@ import {
 type EventListener = Parameters<DebuggerApi['onEvent']['addListener']>[0];
 type DetachListener = Parameters<DebuggerApi['onDetach']['addListener']>[0];
 
-const TARGET_INFO = { targetId: 'T1', type: 'page', title: 'Shop', url: 'https://shop.test/', attached: true };
+const TARGET_INFO = {
+  targetId: 'T1',
+  type: 'page',
+  title: 'Shop',
+  url: 'https://shop.test/',
+  attached: true,
+};
 
 class FakeDebugger implements DebuggerApi {
   attachCalls: Array<{ tabId: number; version: string }> = [];
   detachCalls: number[] = [];
-  commands: Array<{ target: { tabId: number; sessionId?: string }; method: string; params?: object }> = [];
+  commands: Array<{
+    target: { tabId: number; sessionId?: string };
+    method: string;
+    params?: object;
+  }> = [];
   failWith: string | undefined;
   private readonly eventListeners: EventListener[] = [];
   private readonly detachListeners: DetachListener[] = [];
@@ -104,9 +114,15 @@ describe('DebuggerRelay', () => {
       params: { expression: '1+1' },
     });
     expect(api.commands).toEqual([
-      { target: { tabId: 7, sessionId: 'S1' }, method: 'Runtime.evaluate', params: { expression: '1+1' } },
+      {
+        target: { tabId: 7, sessionId: 'S1' },
+        method: 'Runtime.evaluate',
+        params: { expression: '1+1' },
+      },
     ]);
-    expect(sent).toEqual([{ type: 'cdp-response', reqId: 4, result: { echoed: 'Runtime.evaluate' } }]);
+    expect(sent).toEqual([
+      { type: 'cdp-response', reqId: 4, result: { echoed: 'Runtime.evaluate' } },
+    ]);
   });
 
   it('sends a command without a sessionId to the tab itself', async () => {
@@ -119,7 +135,9 @@ describe('DebuggerRelay', () => {
     const { api, sent, relay } = await attached();
     api.failWith = 'Cannot find context with specified id';
     await relay.handle({ type: 'cdp-command', reqId: 6, tabId: 7, method: 'Runtime.evaluate' });
-    expect(sent).toEqual([{ type: 'cdp-response', reqId: 6, error: 'Cannot find context with specified id' }]);
+    expect(sent).toEqual([
+      { type: 'cdp-response', reqId: 6, error: 'Cannot find context with specified id' },
+    ]);
   });
 
   it('refuses commands for another tab without sending them', async () => {

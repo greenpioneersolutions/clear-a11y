@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { FocusStop } from '@clear-a11y/core';
-import { badgePosition, clampBadgeX, clampBadgeY, isRendered, layoutStops, type Box } from './layout.js';
+import {
+  badgePosition,
+  clampBadgeX,
+  clampBadgeY,
+  isRendered,
+  layoutStops,
+  type Box,
+} from './layout.js';
 
 const box = (x: number, y: number, width = 10, height = 10): Box => ({ x, y, width, height });
 const boxes: Record<string, Box> = { a: box(0, 0), b: box(100, 0), c: box(100, 100) };

@@ -1,6 +1,19 @@
-import { SCAN_RESULT_SCHEMA_VERSION, summarize, type Finding, type ScanResult } from '@clear-a11y/core';
+import {
+  SCAN_RESULT_SCHEMA_VERSION,
+  summarize,
+  type Finding,
+  type ScanResult,
+} from '@clear-a11y/core';
 import { describe, expect, it } from 'vitest';
-import { agentPrompt, downloadName, findingTitle, statusText, summaryText, tierCounts, tierLabel } from './format.js';
+import {
+  agentPrompt,
+  downloadName,
+  findingTitle,
+  statusText,
+  summaryText,
+  tierCounts,
+  tierLabel,
+} from './format.js';
 import { initialState } from './store.js';
 
 const base: Finding = {
@@ -33,7 +46,11 @@ describe('findingTitle', () => {
 
 describe('counts', () => {
   it('counts by tier and words the summary', () => {
-    const list = [base, { ...base, id: 'f2', tier: 'likely' as const }, { ...base, id: 'f3', tier: 'needs-review' as const }];
+    const list = [
+      base,
+      { ...base, id: 'f2', tier: 'likely' as const },
+      { ...base, id: 'f3', tier: 'needs-review' as const },
+    ];
     expect(tierCounts(list)).toEqual({ violation: 1, likely: 1, 'needs-review': 1 });
     expect(summaryText(list)).toBe('Found 3 issues: 1 violation, 1 likely, 1 needs review');
   });
@@ -70,21 +87,29 @@ describe('statusText', () => {
 
   it('says what the scan is doing, its error, or its summary', () => {
     expect(statusText({ ...initialState, scan: { status: 'running' } })).toBe('Scanning.');
-    expect(statusText({ ...initialState, scan: { status: 'running', progress: 'Checking' } })).toBe('Checking');
-    expect(statusText({ ...initialState, scan: { status: 'error', error: 'Boom.' } })).toBe('Boom.');
+    expect(statusText({ ...initialState, scan: { status: 'running', progress: 'Checking' } })).toBe(
+      'Checking',
+    );
+    expect(statusText({ ...initialState, scan: { status: 'error', error: 'Boom.' } })).toBe(
+      'Boom.',
+    );
     expect(statusText({ ...initialState, scan: { status: 'done', result } })).toBe(
       'Found 1 issue: 1 violation, 0 likely, 0 need review.',
     );
-    expect(statusText({ ...initialState, scan: { status: 'done', result, progress: 'Stale.' } })).toBe(
-      'Found 1 issue: 1 violation, 0 likely, 0 need review. Stale.',
-    );
+    expect(
+      statusText({ ...initialState, scan: { status: 'done', result, progress: 'Stale.' } }),
+    ).toBe('Found 1 issue: 1 violation, 0 likely, 0 need review. Stale.');
   });
 
   it('adds a notice after the scan text, or shows it alone', () => {
     expect(statusText({ ...initialState, notice: 'Allow access.' })).toBe('Allow access.');
-    expect(statusText({ ...initialState, scan: { status: 'error', error: 'Boom.' }, notice: 'Allow access.' })).toBe(
-      'Boom. Allow access.',
-    );
+    expect(
+      statusText({
+        ...initialState,
+        scan: { status: 'error', error: 'Boom.' },
+        notice: 'Allow access.',
+      }),
+    ).toBe('Boom. Allow access.');
   });
 });
 
@@ -101,7 +126,9 @@ describe('agentPrompt', () => {
     expect(text).toContain('Add an alt attribute.');
     expect(text).toContain('## How to fix');
     expect(text).toContain('Give the image an alt.');
-    expect(text.trimEnd().endsWith('Re-scan the page with Clear A11Y to confirm the fix.')).toBe(true);
+    expect(text.trimEnd().endsWith('Re-scan the page with Clear A11Y to confirm the fix.')).toBe(
+      true,
+    );
   });
 
   it('uses a fence longer than any backtick run in the page content', () => {

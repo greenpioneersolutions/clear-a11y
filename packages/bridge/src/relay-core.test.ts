@@ -234,9 +234,7 @@ describe('RelayCore sessions', () => {
     expect(calls).toEqual([
       { method: 'Runtime.evaluate', params: { expression: '1+1' }, sessionId: undefined },
     ]);
-    expect(sent).toEqual([
-      { id: 10, sessionId: TAB_SESSION, result: { ok: 'Runtime.evaluate' } },
-    ]);
+    expect(sent).toEqual([{ id: 10, sessionId: TAB_SESSION, result: { ok: 'Runtime.evaluate' } }]);
   });
 
   it('forwards a tab-session Target.setAutoAttach to the tab (frames and workers)', async () => {
@@ -294,7 +292,10 @@ describe('RelayCore sessions', () => {
     const { relay, sent, calls } = setup();
     await relay.handlePlaywright({ id: 15, method: 'Page.close' });
     expect(sent).toEqual([
-      { id: 15, error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' } },
+      {
+        id: 15,
+        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
+      },
     ]);
     expect(calls).toEqual([]);
   });

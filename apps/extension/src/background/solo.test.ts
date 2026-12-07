@@ -60,9 +60,16 @@ describe('runSoloScan', () => {
   it('injects solo.js, scans in the ISOLATED world and builds a valid ScanResult', async () => {
     const scripting = fakeScripting();
     const times = [new Date('2026-12-06T10:00:00.000Z'), new Date('2026-12-06T10:00:02.000Z')];
-    const result = await runSoloScan(TAB, scripting, { version: '0.1.0', now: () => times.shift() ?? new Date() });
+    const result = await runSoloScan(TAB, scripting, {
+      version: '0.1.0',
+      now: () => times.shift() ?? new Date(),
+    });
 
-    expect(scripting.calls[0]).toEqual({ target: { tabId: 3 }, world: 'ISOLATED', files: ['solo.js'] });
+    expect(scripting.calls[0]).toEqual({
+      target: { tabId: 3 },
+      world: 'ISOLATED',
+      files: ['solo.js'],
+    });
     expect(scripting.calls[1]).toMatchObject({
       target: { tabId: 3 },
       world: 'ISOLATED',
@@ -90,14 +97,15 @@ describe('runSoloScan', () => {
     expect(result.pages[0]?.title).toBe('Cart (tab title)');
   });
 
-  it.each(['chrome://extensions', 'https://chromewebstore.google.com/detail/x', 'file:///Users/me/a.html'])(
-    'refuses %s before injecting anything',
-    async (url) => {
-      const scripting = fakeScripting();
-      await expect(runSoloScan({ ...TAB, url }, scripting)).rejects.toThrow(UNSCANNABLE_MESSAGE);
-      expect(scripting.calls).toEqual([]);
-    },
-  );
+  it.each([
+    'chrome://extensions',
+    'https://chromewebstore.google.com/detail/x',
+    'file:///Users/me/a.html',
+  ])('refuses %s before injecting anything', async (url) => {
+    const scripting = fakeScripting();
+    await expect(runSoloScan({ ...TAB, url }, scripting)).rejects.toThrow(UNSCANNABLE_MESSAGE);
+    expect(scripting.calls).toEqual([]);
+  });
 
   it('fails clearly when the page returns findings it cannot read', async () => {
     vi.stubGlobal('__clearA11ySolo', { scan: async () => [{ nope: true }] });

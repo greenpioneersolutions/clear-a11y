@@ -1,5 +1,12 @@
 import type { FocusStop } from '@clear-a11y/core';
-import { badgePosition, clampBadgeX, clampBadgeY, isRendered, layoutStops, type Box } from './layout.js';
+import {
+  badgePosition,
+  clampBadgeX,
+  clampBadgeY,
+  isRendered,
+  layoutStops,
+  type Box,
+} from './layout.js';
 
 type Result = { ok: true; missing?: number } | { ok: false; message: string };
 
@@ -58,7 +65,12 @@ function clear(): Result {
 
 function docBox(el: Element): Box {
   const r = el.getBoundingClientRect();
-  return { x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height };
+  return {
+    x: r.left + window.scrollX,
+    y: r.top + window.scrollY,
+    width: r.width,
+    height: r.height,
+  };
 }
 
 function query(selector: string): Element | null {
@@ -107,7 +119,10 @@ function badge(text: string, pos: { x: number; y: number }, color: string): Pend
   return { el: b, pos, above: pos.y >= 20 };
 }
 
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>): SVGElementTagNameMap[K] {
+function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string>,
+): SVGElementTagNameMap[K] {
   const e = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
@@ -117,7 +132,8 @@ function highlight(selector: string, label: string): Result {
   const el = query(selector);
   if (!el || !rendered(el)) return { ok: false, message: NOT_FOUND };
   const r = el.getBoundingClientRect();
-  const offscreen = r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth;
+  const offscreen =
+    r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth;
   if (offscreen) el.scrollIntoView({ block: 'center', behavior: 'instant' });
   const box = docBox(el);
   const shadow = mount();
@@ -154,13 +170,17 @@ function focusPath(stops: FocusStop[]): Result {
     };
     const dash: Record<string, string> = seg.backward ? { 'stroke-dasharray': '8 6' } : {};
     canvas.appendChild(svg('line', { ...base, ...dash, stroke: '#fff', 'stroke-width': '6' }));
-    canvas.appendChild(svg('line', { ...base, ...dash, stroke: seg.backward ? RED : BLUE, 'stroke-width': '2' }));
+    canvas.appendChild(
+      svg('line', { ...base, ...dash, stroke: seg.backward ? RED : BLUE, 'stroke-width': '2' }),
+    );
   }
   for (const stop of layout.stops) {
     const color = stop.backward ? RED : BLUE;
     const cx = String(stop.box.x + stop.box.width / 2);
     const cy = String(stop.box.y + stop.box.height / 2);
-    canvas.appendChild(svg('circle', { cx, cy, r: '12', fill: color, stroke: '#fff', 'stroke-width': '2' }));
+    canvas.appendChild(
+      svg('circle', { cx, cy, r: '12', fill: color, stroke: '#fff', 'stroke-width': '2' }),
+    );
     const t = svg('text', {
       x: cx,
       y: cy,

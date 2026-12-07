@@ -3,7 +3,12 @@ import { SCAN_RESULT_SCHEMA_VERSION, summarize, type ScanResult } from '@clear-a
 import { describe, expect, it } from 'vitest';
 import type { PanelEvent, TabInfo } from '../shared/messages.js';
 import { loadSettings, type StorageLike } from '../shared/settings.js';
-import { BridgeClient, unreachableMessage, type RelayLike, type SocketLike } from './bridge-client.js';
+import {
+  BridgeClient,
+  unreachableMessage,
+  type RelayLike,
+  type SocketLike,
+} from './bridge-client.js';
 import type { RelayRequest } from './debugger-relay.js';
 
 function memoryStorage(initial: Record<string, unknown> = {}): StorageLike {
@@ -142,7 +147,9 @@ describe('BridgeClient', () => {
   it('opens ws://127.0.0.1:<port>/extension and says hello with the stored token', async () => {
     const { urls, socket, client, events } = await opened({ token: 'tok' });
     expect(urls).toEqual(['ws://127.0.0.1:7341/extension']);
-    expect(socket().sent).toEqual([{ type: 'hello', protocol: 1, extensionVersion: '0.1.0', token: 'tok' }]);
+    expect(socket().sent).toEqual([
+      { type: 'hello', protocol: 1, extensionVersion: '0.1.0', token: 'tok' },
+    ]);
     expect(client.state).toBe('connecting');
     expect(connections(events)[0]).toMatchObject({ connection: 'connecting', port: 7341 });
   });
@@ -193,8 +200,16 @@ describe('BridgeClient', () => {
 
   it('pair-failed becomes a failed pair-result with the bridge message', async () => {
     const { socket, events } = await opened();
-    socket().receive({ type: 'pair-failed', reason: 'wrong-code', message: 'That code is not right.' });
-    expect(events.at(-1)).toEqual({ type: 'pair-result', ok: false, message: 'That code is not right.' });
+    socket().receive({
+      type: 'pair-failed',
+      reason: 'wrong-code',
+      message: 'That code is not right.',
+    });
+    expect(events.at(-1)).toEqual({
+      type: 'pair-result',
+      ok: false,
+      message: 'That code is not right.',
+    });
   });
 
   it('protocol-mismatch becomes an error with the message, kept after the close', async () => {
@@ -255,7 +270,13 @@ describe('BridgeClient', () => {
     t.socket().receive({ type: 'scan-progress', id: 'scan-1', message: 'Opening menus' });
     t.socket().receive({ type: 'scan-progress', id: 'other', message: 'Not ours' });
     const result = scanResult();
-    t.socket().receive({ type: 'scan-result', id: 'scan-1', result, html: '<html></html>', savedTo: '/tmp/r' });
+    t.socket().receive({
+      type: 'scan-result',
+      id: 'scan-1',
+      result,
+      html: '<html></html>',
+      savedTo: '/tmp/r',
+    });
 
     expect(t.events).toEqual([
       { type: 'scan-progress', message: 'Opening menus' },
@@ -290,7 +311,10 @@ describe('BridgeClient', () => {
   it('refuses a scan before ready and a second scan while one runs', async () => {
     const t = await opened();
     t.client.scan(TAB, false);
-    expect(t.events.at(-1)).toEqual({ type: 'scan-error', message: 'Connect to the local engine first.' });
+    expect(t.events.at(-1)).toEqual({
+      type: 'scan-error',
+      message: 'Connect to the local engine first.',
+    });
     expect(t.relay.allowed).toEqual([]);
 
     t.socket().receive(READY);

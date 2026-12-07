@@ -20,23 +20,31 @@ const STOPS: FocusStop[] = [{ index: 0, selector: '#a' }];
 
 describe('showFocusPath', () => {
   it('passes through the number of stops that are not on the page', async () => {
-    await expect(showFocusPath(1, STOPS, scriptingAnswering({ ok: true, missing: 2 }))).resolves.toEqual({
+    await expect(
+      showFocusPath(1, STOPS, scriptingAnswering({ ok: true, missing: 2 })),
+    ).resolves.toEqual({
       missing: 2,
     });
   });
 
   it('reports 0 missing when the overlay does not say', async () => {
-    await expect(showFocusPath(1, STOPS, scriptingAnswering({ ok: true }))).resolves.toEqual({ missing: 0 });
-    await expect(showFocusPath(1, STOPS, scriptingAnswering({ ok: true, missing: 'x' }))).resolves.toEqual({
+    await expect(showFocusPath(1, STOPS, scriptingAnswering({ ok: true }))).resolves.toEqual({
+      missing: 0,
+    });
+    await expect(
+      showFocusPath(1, STOPS, scriptingAnswering({ ok: true, missing: 'x' })),
+    ).resolves.toEqual({
       missing: 0,
     });
   });
 
   it("throws the overlay's message, or a fallback when it gave no answer", async () => {
-    await expect(showFocusPath(1, STOPS, scriptingAnswering({ ok: false, message: 'No stops.' }))).rejects.toThrow(
-      'No stops.',
+    await expect(
+      showFocusPath(1, STOPS, scriptingAnswering({ ok: false, message: 'No stops.' })),
+    ).rejects.toThrow('No stops.');
+    await expect(showFocusPath(1, STOPS, scriptingAnswering(undefined))).rejects.toThrow(
+      OVERLAY_FALLBACK_MESSAGE,
     );
-    await expect(showFocusPath(1, STOPS, scriptingAnswering(undefined))).rejects.toThrow(OVERLAY_FALLBACK_MESSAGE);
   });
 });
 

@@ -3,7 +3,12 @@ import { explainRule, ruleDocUrl, scLabel, scRefs } from '@clear-a11y/knowledge/
 import { useEffect, useState } from 'preact/hooks';
 import type { PanelRequest } from '../shared/messages.js';
 import { agentPrompt, findingTitle, tierLabel } from './format.js';
-import { OVERLAY_STALE_MESSAGE, overlayTarget, type PanelAction, type PanelState } from './store.js';
+import {
+  OVERLAY_STALE_MESSAGE,
+  overlayTarget,
+  type PanelAction,
+  type PanelState,
+} from './store.js';
 
 interface Props {
   finding: Finding;
@@ -152,7 +157,12 @@ export function FindingDetail({ finding: f, state, dispatch, send }: Props) {
           onClick={() =>
             tabId !== undefined &&
             !stale &&
-            overlay({ type: 'highlight', tabId, selector: f.target.selector, label: findingTitle(f) })
+            overlay({
+              type: 'highlight',
+              tabId,
+              selector: f.target.selector,
+              label: findingTitle(f),
+            })
           }
         >
           Show on page
@@ -162,7 +172,11 @@ export function FindingDetail({ finding: f, state, dispatch, send }: Props) {
             type="button"
             disabled={tabId === undefined || stale}
             aria-describedby={stale ? 'overlay-stale' : undefined}
-            onClick={() => tabId !== undefined && !stale && overlay({ type: 'focus-path', tabId, stops: focusPath })}
+            onClick={() =>
+              tabId !== undefined &&
+              !stale &&
+              overlay({ type: 'focus-path', tabId, stops: focusPath })
+            }
           >
             Show focus path
           </button>

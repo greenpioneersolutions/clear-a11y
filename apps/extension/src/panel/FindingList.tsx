@@ -1,7 +1,13 @@
 import { findingTitle, tierLabel } from './format.js';
 import { visibleFindings, type PanelAction, type PanelState } from './store.js';
 
-export function FindingList({ state, dispatch }: { state: PanelState; dispatch: (a: PanelAction) => void }) {
+export function FindingList({
+  state,
+  dispatch,
+}: {
+  state: PanelState;
+  dispatch: (a: PanelAction) => void;
+}) {
   const findings = visibleFindings(state);
   if (findings.length === 0) {
     return <p class="muted">No findings in this view.</p>;

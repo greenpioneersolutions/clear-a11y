@@ -49,12 +49,10 @@ function render(size) {
       // Signed distance to a rounded square, for anti-aliased edges.
       const qx = Math.abs(px - half) - (half - radius);
       const qy = Math.abs(py - half) - (half - radius);
-      const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
+      const sd =
+        Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
       const alpha = Math.max(0, Math.min(1, 0.5 - sd));
-      const d = Math.min(
-        distToSegment(px, py, ...p1, ...p2),
-        distToSegment(px, py, ...p2, ...p3),
-      );
+      const d = Math.min(distToSegment(px, py, ...p1, ...p2), distToSegment(px, py, ...p2, ...p3));
       const check = Math.max(0, Math.min(1, stroke / 2 + 0.5 - d));
       const mix = (bg, fg) => Math.round(bg + (fg - bg) * check);
       const i = 1 + x * 4;

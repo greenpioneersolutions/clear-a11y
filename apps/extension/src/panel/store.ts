@@ -1,4 +1,10 @@
-import { compareSc, compareTiers, type Finding, type ScanResult, type Tier } from '@clear-a11y/core';
+import {
+  compareSc,
+  compareTiers,
+  type Finding,
+  type ScanResult,
+  type Tier,
+} from '@clear-a11y/core';
 import type { Connection, Mode, PanelEvent, PanelRequest, TabInfo } from '../shared/messages.js';
 
 export const STALE_MESSAGE = 'The page changed. Scan again to update the results.';
@@ -100,7 +106,8 @@ export function reducer(state: PanelState, action: PanelAction): PanelState {
       const next = { ...state };
       if (action.ok) delete next.pairMessage;
       else
-        next.pairMessage = action.message ?? 'That code is not right. Check the code in your terminal.';
+        next.pairMessage =
+          action.message ?? 'That code is not right. Check the code in your terminal.';
       return next;
     }
     case 'scan-started': {
@@ -118,13 +125,21 @@ export function reducer(state: PanelState, action: PanelAction): PanelState {
     case 'scan-progress':
       return { ...state, scan: { ...state.scan, progress: action.message } };
     case 'scan-result': {
-      const scan: PanelState['scan'] = { status: 'done', result: action.result, ...scannedPage(state.scan) };
+      const scan: PanelState['scan'] = {
+        status: 'done',
+        result: action.result,
+        ...scannedPage(state.scan),
+      };
       if (action.html !== undefined) scan.html = action.html;
       if (action.savedTo !== undefined) scan.savedTo = action.savedTo;
       return { ...state, scan };
     }
     case 'scan-error': {
-      const scan: PanelState['scan'] = { status: 'error', error: action.message, ...scannedPage(state.scan) };
+      const scan: PanelState['scan'] = {
+        status: 'error',
+        error: action.message,
+        ...scannedPage(state.scan),
+      };
       return { ...state, scan };
     }
     case 'overlay-error':
@@ -179,7 +194,9 @@ export function overlayTarget(state: PanelState): { tabId: number | undefined; s
 
 /** What to do when the port to the service worker drops: a running scan can no longer finish. */
 export function portLostAction(state: PanelState): PanelAction | undefined {
-  return state.scan.status === 'running' ? { type: 'scan-error', message: RESTART_MESSAGE } : undefined;
+  return state.scan.status === 'running'
+    ? { type: 'scan-error', message: RESTART_MESSAGE }
+    : undefined;
 }
 
 /** What to show when a request could not reach the service worker even after reconnecting. */

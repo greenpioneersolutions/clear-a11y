@@ -20,7 +20,13 @@ export function connectionText(state: PanelState): string {
   }
 }
 
-export function ConnectionBar({ state, send }: { state: PanelState; send: (r: PanelRequest) => void }) {
+export function ConnectionBar({
+  state,
+  send,
+}: {
+  state: PanelState;
+  send: (r: PanelRequest) => void;
+}) {
   const [port, setPort] = useState(String(state.port));
   useEffect(() => {
     setPort(String(state.port));

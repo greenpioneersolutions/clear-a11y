@@ -45,7 +45,10 @@ export async function loadSettings(storage: StorageLike = defaultStorage()): Pro
   };
 }
 
-export async function saveToken(token: string, storage: StorageLike = defaultStorage()): Promise<void> {
+export async function saveToken(
+  token: string,
+  storage: StorageLike = defaultStorage(),
+): Promise<void> {
   await storage.set({ [TOKEN]: token });
 }
 
@@ -53,8 +56,12 @@ export async function clearToken(storage: StorageLike = defaultStorage()): Promi
   await storage.remove(TOKEN);
 }
 
-export async function savePort(port: number, storage: StorageLike = defaultStorage()): Promise<void> {
-  if (!validPort(port)) throw new RangeError(`Port must be an integer from 1 to 65535, got ${String(port)}`);
+export async function savePort(
+  port: number,
+  storage: StorageLike = defaultStorage(),
+): Promise<void> {
+  if (!validPort(port))
+    throw new RangeError(`Port must be an integer from 1 to 65535, got ${String(port)}`);
   await storage.set({ [PORT]: port });
 }
 

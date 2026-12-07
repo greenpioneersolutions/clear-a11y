@@ -16,8 +16,7 @@ export interface PairingOptions {
 }
 
 export type PairResult =
-  | { ok: true; token: string }
-  | { ok: false; reason: 'wrong-code' | 'expired' | 'locked' };
+  { ok: true; token: string } | { ok: false; reason: 'wrong-code' | 'expired' | 'locked' };
 
 export class Pairing {
   private readonly now: () => number;

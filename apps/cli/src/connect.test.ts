@@ -42,7 +42,16 @@ function setup(start?: (o?: BridgeOptions) => Promise<Bridge>) {
     },
     exit: (c) => exits.push(c),
   });
-  return { program, out, calls, listeners, exits, closed, code: () => code, fire: () => signal?.() };
+  return {
+    program,
+    out,
+    calls,
+    listeners,
+    exits,
+    closed,
+    code: () => code,
+    fire: () => signal?.(),
+  };
 }
 
 describe('clear-a11y connect', () => {

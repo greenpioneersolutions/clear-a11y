@@ -92,9 +92,7 @@ export async function runTabScan(
       const entries = await page
         .evaluate(() => Object.entries(localStorage))
         .catch((): Array<[string, string]> => []);
-      tmp = await writeTempStorageState(
-        toStorageState(response?.cookies ?? [], pageUrl, entries),
-      );
+      tmp = await writeTempStorageState(toStorageState(response?.cookies ?? [], pageUrl, entries));
     }
 
     deps.progress('Running checks');

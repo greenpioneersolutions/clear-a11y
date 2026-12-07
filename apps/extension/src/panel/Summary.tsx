@@ -2,7 +2,13 @@ import { TIERS, type Tier } from '@clear-a11y/core';
 import { tierCounts, tierLabel } from './format.js';
 import type { PanelAction, PanelState } from './store.js';
 
-export function Summary({ state, dispatch }: { state: PanelState; dispatch: (a: PanelAction) => void }) {
+export function Summary({
+  state,
+  dispatch,
+}: {
+  state: PanelState;
+  dispatch: (a: PanelAction) => void;
+}) {
   const findings = state.scan.result?.findings ?? [];
   const counts = tierCounts(findings);
   const options: { value: Tier | 'all'; label: string; count: number }[] = [
