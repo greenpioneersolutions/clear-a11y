@@ -1,10 +1,14 @@
 import type { ClientMessage } from '@clear-a11y/bridge/protocol';
 import { SCAN_RESULT_SCHEMA_VERSION, summarize, type ScanResult } from '@clear-a11y/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PanelEvent, TabInfo } from '../shared/messages.js';
 import { loadSettings, type StorageLike } from '../shared/settings.js';
 import {
   BridgeClient,
+  SCAN_TIMEOUT_MESSAGE,
+  SCAN_TIMEOUT_MS,
+  VERSION_MISMATCH_MESSAGE,
+  unpairedReadyMessage,
   unreachableMessage,
   type RelayLike,
   type SocketLike,
@@ -256,7 +260,7 @@ describe('BridgeClient', () => {
 
   it('a scan sends a scan message with an id and allows only that tab until scan-result', async () => {
     const t = await ready();
-    t.client.scan(TAB, true);
+    t.client.scan(TAB, 'https://shop.test');
     expect(t.socket().sent.at(-1)).toEqual({
       type: 'scan',
       id: 'scan-1',
@@ -264,6 +268,7 @@ describe('BridgeClient', () => {
       url: TAB.url,
       title: 'Cart',
       interactive: true,
+      interactiveOrigin: 'https://shop.test',
     });
     expect(t.relay.allowed).toEqual([42]);
 
@@ -278,28 +283,43 @@ describe('BridgeClient', () => {
       savedTo: '/tmp/r',
     });
 
+    // Every scan event names the tab it is for, so only that tab's panel applies it.
     expect(t.events).toEqual([
-      { type: 'scan-progress', message: 'Opening menus' },
-      { type: 'scan-result', result, html: '<html></html>', savedTo: '/tmp/r' },
+      { type: 'scan-progress', message: 'Opening menus', tabId: 42 },
+      { type: 'scan-result', result, html: '<html></html>', savedTo: '/tmp/r', tabId: 42 },
     ]);
     expect(t.relay.allowed).toEqual([42, undefined]);
   });
 
+  it('a read-only scan sends no interactive origin', async () => {
+    const t = await ready();
+    t.client.scan(TAB);
+    expect(t.socket().sent.at(-1)).toEqual({
+      type: 'scan',
+      id: 'scan-1',
+      tabId: 42,
+      url: TAB.url,
+      title: 'Cart',
+      interactive: false,
+    });
+  });
+
   it('scan-error clears the allowed tab', async () => {
     const t = await ready();
-    t.client.scan(TAB, false);
+    t.client.scan(TAB);
     t.socket().receive({ type: 'scan-error', id: 'scan-1', message: 'The tab closed.' });
-    expect(t.events.at(-1)).toEqual({ type: 'scan-error', message: 'The tab closed.' });
+    expect(t.events.at(-1)).toEqual({ type: 'scan-error', message: 'The tab closed.', tabId: 42 });
     expect(t.relay.allowed).toEqual([42, undefined]);
   });
 
   it('a close during a scan reports a scan error and clears the allowed tab', async () => {
     const t = await ready();
-    t.client.scan(TAB, false);
+    t.client.scan(TAB);
     t.socket().onclose?.();
     expect(t.events).toContainEqual({
       type: 'scan-error',
       message: 'The local engine disconnected during the scan.',
+      tabId: 42,
     });
     // Allowed for the scan, then revoked (and never re-allowed) by the close.
     expect(t.relay.allowed[0]).toBe(42);
@@ -309,22 +329,131 @@ describe('BridgeClient', () => {
   });
 
   it('refuses a scan before ready and a second scan while one runs', async () => {
-    const t = await opened();
-    t.client.scan(TAB, false);
+    const t = await opened({ token: 'tok' });
+    t.client.scan(TAB);
     expect(t.events.at(-1)).toEqual({
       type: 'scan-error',
       message: 'Connect to the local engine first.',
+      tabId: 42,
     });
     expect(t.relay.allowed).toEqual([]);
 
     t.socket().receive(READY);
-    t.client.scan(TAB, false);
-    t.client.scan({ ...TAB, id: 43 }, false);
+    t.client.scan(TAB);
+    t.client.scan({ ...TAB, id: 43 });
+    // Tagged with the tab that asked, so the panel whose scan is running is not disturbed.
     expect(t.events.at(-1)).toEqual({
       type: 'scan-error',
       message: 'A scan is already running. Wait for it to finish.',
+      tabId: 43,
     });
     expect(t.relay.allowed).toEqual([42]);
+  });
+
+  it('refuses ready when the hello carried no token and nothing was paired on this socket', async () => {
+    const t = await opened();
+    const first = t.socket();
+    first.receive(READY);
+    expect(t.client.state).toBe('error');
+    expect(t.events.at(-1)).toMatchObject({
+      type: 'connection',
+      connection: 'error',
+      mode: 'solo',
+      message: unpairedReadyMessage(7341),
+    });
+    expect(first.closed).toBe(true);
+    // Nothing can be scanned through it, and its late close changes nothing.
+    t.client.scan(TAB);
+    expect(t.relay.allowed.filter((id) => id !== undefined)).toEqual([]);
+    expect(first.sent.filter((m) => m.type === 'scan')).toEqual([]);
+    const before = connections(t.events).length;
+    first.onclose?.();
+    expect(t.client.state).toBe('error');
+    expect(connections(t.events)).toHaveLength(before);
+  });
+
+  it('accepts ready after pairing on the same socket', async () => {
+    const t = await opened();
+    t.socket().receive({ type: 'pair-required' });
+    t.client.pair('ABCD2345');
+    t.socket().receive({ type: 'paired', token: 'new-token' });
+    await flush();
+    t.socket().receive(READY);
+    expect(t.client.state).toBe('ready');
+  });
+
+  it('refuses ready after pair-required unless pairing succeeded', async () => {
+    const t = await opened({ token: 'stale' });
+    t.socket().receive({ type: 'pair-required' });
+    await flush();
+    t.socket().receive(READY);
+    expect(t.client.state).toBe('error');
+  });
+
+  it('ends the scan with a version message when its result does not match the protocol', async () => {
+    const t = await ready();
+    t.client.scan(TAB);
+    // Malformed messages for other scans, or progress, are still ignored.
+    t.socket().receive({ type: 'scan-result', id: 'other', result: { schemaVersion: 99 } });
+    t.socket().receive({ type: 'scan-progress', id: 'scan-1', message: 7 });
+    expect(t.events).toEqual([]);
+
+    t.socket().receive({
+      type: 'scan-result',
+      id: 'scan-1',
+      result: { schemaVersion: 99 },
+      html: '',
+    });
+    expect(t.events).toEqual([
+      { type: 'scan-error', message: VERSION_MISMATCH_MESSAGE, tabId: 42 },
+    ]);
+    expect(t.relay.allowed).toEqual([42, undefined]);
+  });
+
+  it('treats a malformed scan-error for the running scan the same way', async () => {
+    const t = await ready();
+    t.client.scan(TAB);
+    t.socket().receive({ type: 'scan-error', id: 'scan-1', reason: 'new-field-only' });
+    expect(t.events.at(-1)).toEqual({
+      type: 'scan-error',
+      message: VERSION_MISMATCH_MESSAGE,
+      tabId: 42,
+    });
+  });
+
+  describe('scan timeout', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('waits 11 minutes, one longer than the bridge', () => {
+      expect(SCAN_TIMEOUT_MS).toBe(11 * 60 * 1000);
+    });
+
+    it('ends a scan that never reports back and revokes the debugger', async () => {
+      const t = await ready();
+      vi.useFakeTimers();
+      t.client.scan(TAB);
+      vi.advanceTimersByTime(SCAN_TIMEOUT_MS - 1);
+      expect(t.events).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(t.events).toEqual([{ type: 'scan-error', message: SCAN_TIMEOUT_MESSAGE, tabId: 42 }]);
+      expect(t.relay.allowed).toEqual([42, undefined]);
+      // A late result for the abandoned scan is ignored, and a new scan can start.
+      t.socket().receive({ type: 'scan-error', id: 'scan-1', message: 'Too long' });
+      expect(t.events).toHaveLength(1);
+      t.client.scan(TAB);
+      expect(t.socket().sent.filter((m) => m.type === 'scan')).toHaveLength(2);
+    });
+
+    it('is cleared when the result arrives', async () => {
+      const t = await ready();
+      vi.useFakeTimers();
+      t.client.scan(TAB);
+      t.socket().receive({ type: 'scan-result', id: 'scan-1', result: scanResult(), html: '' });
+      vi.advanceTimersByTime(SCAN_TIMEOUT_MS * 2);
+      expect(t.events.map((e) => e.type)).toEqual(['scan-result']);
+    });
   });
 
   it('passes cdp-* messages to the relay', async () => {

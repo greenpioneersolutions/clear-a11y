@@ -22,6 +22,20 @@ import { errorMessage, isRecord } from './util.js';
 const extensionVersion = chrome.runtime.getManifest().version;
 const storage = chrome.storage.local as unknown as StorageLike;
 
+// The session token lives in chrome.storage.local. Keep it away from content scripts: only the
+// extension's own pages and the service worker may read it. A Chrome without the call (or one that
+// refuses it for this storage area) keeps its default; nothing else depends on it.
+try {
+  const local = chrome.storage.local as Partial<Pick<chrome.storage.StorageArea, 'setAccessLevel'>>;
+  if (typeof local.setAccessLevel === 'function') {
+    void Promise.resolve(local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })).catch(
+      () => undefined,
+    );
+  }
+} catch {
+  // Not supported: keep Chrome's default.
+}
+
 const debuggerApi: DebuggerApi = {
   attach: (target, version) => chrome.debugger.attach(target, version),
   detach: (target) => chrome.debugger.detach(target),
@@ -147,27 +161,30 @@ function originOf(url: string): string {
   return new URL(url).origin;
 }
 
+// Scan events are tagged with the tab they are for, so a panel showing another tab ignores them.
 async function scan(tabId: number, interactive: boolean): Promise<void> {
   const tab = await getTab(tabId);
   if (!tab) {
-    broadcast({ type: 'scan-error', message: 'That tab is no longer open.' });
+    broadcast({ type: 'scan-error', message: 'That tab is no longer open.', tabId });
     return;
   }
   if (!isScannableUrl(tab.url)) {
-    broadcast({ type: 'scan-error', message: UNSCANNABLE_MESSAGE });
+    broadcast({ type: 'scan-error', message: UNSCANNABLE_MESSAGE, tabId });
     return;
   }
   if (bridge.state === 'ready') {
     // Security model item 6: interactive engines only after the per-origin opt-in stored here, whatever
-    // the panel asked for.
+    // the panel asked for. The opted-in origin goes with the scan, and the bridge checks it against the
+    // tab's origin again when the scan starts (the tab may navigate in between).
     const allowInteractive = interactive && (await isInteractiveAllowed(tab.url, storage));
     if (interactive && !allowInteractive) {
       broadcast({
         type: 'scan-progress',
         message: 'Interactive checks are off for this site. Running the other checks.',
+        tabId,
       });
     }
-    bridge.scan(tab, allowInteractive);
+    bridge.scan(tab, allowInteractive ? originOf(tab.url) : undefined);
     return;
   }
 
@@ -175,15 +192,16 @@ async function scan(tabId: number, interactive: boolean): Promise<void> {
     broadcast({
       type: 'scan-error',
       message: `Clear A11Y needs access to ${originOf(tab.url)} to check it. Choose Scan this page again and allow access.`,
+      tabId,
     });
     return;
   }
-  broadcast({ type: 'scan-progress', message: 'Checking this page in the extension.' });
+  broadcast({ type: 'scan-progress', message: 'Checking this page in the extension.', tabId });
   try {
     const result = await runSoloScan(tab, scripting, { version: extensionVersion });
-    broadcast({ type: 'scan-result', result });
+    broadcast({ type: 'scan-result', result, tabId });
   } catch (error) {
-    broadcast({ type: 'scan-error', message: errorMessage(error) });
+    broadcast({ type: 'scan-error', message: errorMessage(error), tabId });
   }
 }
 

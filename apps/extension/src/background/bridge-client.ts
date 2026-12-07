@@ -10,6 +10,7 @@ import {
 import type { Connection, PanelEvent, TabInfo } from '../shared/messages.js';
 import { clearToken, loadSettings, saveToken, type StorageLike } from '../shared/settings.js';
 import type { DebuggerRelay } from './debugger-relay.js';
+import { isRecord } from './util.js';
 
 /** The WebSocket surface we use. index.ts wraps the real WebSocket; tests pass a fake. */
 export interface SocketLike {
@@ -33,6 +34,8 @@ export interface BridgeClientDeps {
   onEvent(e: PanelEvent): void;
   /** Scan id generator, for tests. Defaults to crypto.randomUUID. */
   newId?: () => string;
+  /** How long a Local scan may run before the extension gives up on it. Defaults to SCAN_TIMEOUT_MS. */
+  scanTimeoutMs?: number;
 }
 
 export type ConnectionEvent = Extract<PanelEvent, { type: 'connection' }>;
@@ -40,6 +43,22 @@ export type ConnectionEvent = Extract<PanelEvent, { type: 'connection' }>;
 const MAX_URL = 4096;
 const MAX_TITLE = 1024;
 const MAX_CODE = 16;
+
+/** The bridge gives up on a scan after 10 minutes; the extension waits one minute longer. */
+export const SCAN_TIMEOUT_MS = 11 * 60 * 1000;
+
+export const SCAN_TIMEOUT_MESSAGE =
+  'The scan took too long and was stopped. Try again, or turn off interactive checks for this site.';
+export const VERSION_MISMATCH_MESSAGE =
+  "The extension and the clear-a11y CLI don't match. Update both to the same version.";
+
+/**
+ * A program on the port said `ready` without checking a session token: the hello on this socket carried
+ * none, and no pairing happened on it. The real bridge never does that, so this is not our engine.
+ */
+export function unpairedReadyMessage(port: number): string {
+  return `The program on port ${String(port)} is not a paired Clear A11Y engine, so the extension disconnected from it. Stop it, then start \`npx clear-a11y connect\` and pair again.`;
+}
 
 export function unreachableMessage(port: number): string {
   return `Could not reach the local engine on port ${String(port)}. Start it with \`npx clear-a11y connect\`.`;
@@ -59,7 +78,12 @@ export class BridgeClient {
   private aiProvider: string | undefined;
   private message: string | undefined;
   private helloHadToken = false;
+  /** A `paired` message arrived on the current socket. Reset with the socket. */
+  private pairedOnSocket = false;
   private scanId: string | undefined;
+  /** The tab the running scan is for; every scan event carries it so only that tab's panel reacts. */
+  private scanTabId: number | undefined;
+  private scanTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: BridgeClientDeps) {}
 
@@ -137,33 +161,42 @@ export class BridgeClient {
     this.send({ type: 'pair', code: trimmed });
   }
 
-  /** Starts a Local scan. The debugger may attach to `tab` only until the result, an error or a close. */
-  scan(tab: TabInfo, interactive: boolean): void {
+  /**
+   * Starts a Local scan. The debugger may attach to `tab` only until the result, an error, a close or
+   * the timeout. `interactiveOrigin` is the origin the user opted in to interactive checks for (the
+   * caller checks it against the stored opt-in); without it the scan is read-only. The bridge runs
+   * interactive engines only if the tab is still on that origin when the scan starts.
+   */
+  scan(tab: TabInfo, interactiveOrigin?: string): void {
+    const fail = (message: string): void =>
+      this.deps.onEvent({ type: 'scan-error', message, tabId: tab.id });
     if (this.connection !== 'ready' || !this.socket) {
-      this.deps.onEvent({ type: 'scan-error', message: 'Connect to the local engine first.' });
+      fail('Connect to the local engine first.');
       return;
     }
     if (this.scanId !== undefined) {
-      this.deps.onEvent({
-        type: 'scan-error',
-        message: 'A scan is already running. Wait for it to finish.',
-      });
+      fail('A scan is already running. Wait for it to finish.');
       return;
     }
     if (tab.url.length > MAX_URL) {
-      this.deps.onEvent({ type: 'scan-error', message: 'This page address is too long to scan.' });
+      fail('This page address is too long to scan.');
       return;
     }
     const id = (this.deps.newId ?? (() => crypto.randomUUID()))();
     this.scanId = id;
+    this.scanTabId = tab.id;
     this.deps.relay.allowTab(tab.id);
+    this.scanTimer = setTimeout(() => {
+      if (this.scanId === id) this.endScan(SCAN_TIMEOUT_MESSAGE);
+    }, this.deps.scanTimeoutMs ?? SCAN_TIMEOUT_MS);
     this.send({
       type: 'scan',
       id,
       tabId: tab.id,
       url: tab.url,
       ...(tab.title ? { title: tab.title.slice(0, MAX_TITLE) } : {}),
-      interactive,
+      interactive: interactiveOrigin !== undefined,
+      ...(interactiveOrigin !== undefined ? { interactiveOrigin } : {}),
     });
   }
 
@@ -179,13 +212,43 @@ export class BridgeClient {
 
   private receive(raw: string): void {
     const message = parseServerMessage(raw);
-    if (!message) return;
-    this.handleMessage(message);
+    if (message) this.handleMessage(message);
+    else this.unparsed(raw);
+  }
+
+  /**
+   * A message that fails the schema is normally ignored. But a scan-result or scan-error for the running
+   * scan that does not parse means the bridge speaks a different version of the protocol (for example a
+   * newer ScanResult). Ignoring it would leave the panel waiting, so end the scan and say why.
+   */
+  private unparsed(raw: string): void {
+    if (this.scanId === undefined) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(raw) as unknown;
+    } catch {
+      return;
+    }
+    if (!isRecord(data) || data['id'] !== this.scanId) return;
+    if (data['type'] === 'scan-result' || data['type'] === 'scan-error') {
+      this.endScan(VERSION_MISMATCH_MESSAGE);
+    }
+  }
+
+  /** The tab id to tag the running scan's events with. */
+  private scanTag(): { tabId?: number } {
+    return this.scanTabId !== undefined ? { tabId: this.scanTabId } : {};
   }
 
   private handleMessage(message: ServerMessage): void {
     switch (message.type) {
       case 'ready':
+        // Only a bridge that checked our token, or just paired us on this socket, may say ready.
+        // Anything else is some other program holding the port: drive no tab for it.
+        if (!this.helloHadToken && !this.pairedOnSocket) {
+          this.refuse(unpairedReadyMessage(this.port));
+          break;
+        }
         this.bridgeVersion = message.bridgeVersion;
         this.aiProvider = message.aiProvider;
         this.setConnection('ready');
@@ -199,6 +262,7 @@ export class BridgeClient {
         this.setConnection('pair-required');
         break;
       case 'paired':
+        this.pairedOnSocket = true;
         void this.paired(message.token);
         break;
       case 'pair-failed':
@@ -212,23 +276,32 @@ export class BridgeClient {
         break;
       case 'scan-progress':
         if (message.id === this.scanId)
-          this.deps.onEvent({ type: 'scan-progress', message: message.message });
+          this.deps.onEvent({
+            type: 'scan-progress',
+            message: message.message,
+            ...this.scanTag(),
+          });
         break;
-      case 'scan-result':
+      case 'scan-result': {
         if (message.id !== this.scanId) break;
+        const tag = this.scanTag();
         this.finishScan();
         this.deps.onEvent({
           type: 'scan-result',
           result: message.result,
           html: message.html,
           ...(message.savedTo !== undefined ? { savedTo: message.savedTo } : {}),
+          ...tag,
         });
         break;
-      case 'scan-error':
+      }
+      case 'scan-error': {
         if (message.id !== this.scanId) break;
+        const tag = this.scanTag();
         this.finishScan();
-        this.deps.onEvent({ type: 'scan-error', message: message.message });
+        this.deps.onEvent({ type: 'scan-error', message: message.message, ...tag });
         break;
+      }
       case 'cdp-attach':
       case 'cdp-command':
       case 'cdp-detach':
@@ -284,12 +357,19 @@ export class BridgeClient {
     }
   }
 
+  /** A protocol violation: drop the socket and say why. The stored token stays for the real bridge. */
+  private refuse(message: string): void {
+    this.teardown('The scan stopped because the program on the port is not a paired local engine.');
+    this.setConnection('error', message);
+  }
+
   /** Closes any socket and revokes debugger access without emitting a connection event. */
   private teardown(scanMessage: string): void {
     const socket = this.socket;
     this.socket = undefined;
     this.open = false;
     this.helloHadToken = false;
+    this.pairedOnSocket = false;
     if (socket) {
       try {
         socket.close();
@@ -302,15 +382,22 @@ export class BridgeClient {
     void this.deps.relay.detachAll().catch(() => undefined);
   }
 
+  /** Ends the running scan: no timer, and the debugger may no longer attach (allowTab detaches). */
   private finishScan(): void {
     this.scanId = undefined;
+    this.scanTabId = undefined;
+    if (this.scanTimer !== undefined) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = undefined;
+    }
     this.deps.relay.allowTab(undefined);
   }
 
   private endScan(message: string): void {
     if (this.scanId === undefined) return;
+    const tag = this.scanTag();
     this.finishScan();
-    this.deps.onEvent({ type: 'scan-error', message });
+    this.deps.onEvent({ type: 'scan-error', message, ...tag });
   }
 
   private setConnection(connection: Connection, message?: string): void {

@@ -67,7 +67,28 @@ function scannedPage(scan: PanelState['scan']): Pick<PanelState['scan'], 'scanne
   return page;
 }
 
+type ScanEvent = Extract<PanelEvent, { type: 'scan-progress' | 'scan-result' | 'scan-error' }>;
+
+/**
+ * The service worker sends scan events to every open panel (one per window). A panel applies one only
+ * when it is about the scan this panel started: running, on the same tab. That tab is the panel's tab
+ * when the user chose Scan, so switching tabs during a scan does not lose the result. Events without a
+ * tabId come from the panel itself (a lost port, a failed send) and always apply.
+ */
+export function isOwnScanEvent(state: PanelState, event: ScanEvent): boolean {
+  if (event.tabId === undefined) return true;
+  return state.scan.status === 'running' && state.scan.tabId === event.tabId;
+}
+
 export function reducer(state: PanelState, action: PanelAction): PanelState {
+  if (
+    (action.type === 'scan-progress' ||
+      action.type === 'scan-result' ||
+      action.type === 'scan-error') &&
+    !isOwnScanEvent(state, action)
+  ) {
+    return state;
+  }
   switch (action.type) {
     case 'tab': {
       const next: PanelState = { ...state, interactiveAllowed: action.interactiveAllowed };

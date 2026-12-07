@@ -33,9 +33,13 @@ export type PanelEvent =
       message?: string;
     }
   | { type: 'pair-result'; ok: boolean; message?: string }
-  | { type: 'scan-progress'; message: string }
-  | { type: 'scan-result'; result: ScanResult; html?: string; savedTo?: string }
-  | { type: 'scan-error'; message: string }
+  /**
+   * Scan events go to every open panel. `tabId` is the tab the scan was for; a panel applies the event
+   * only to its own scan of that tab. Events the panel makes for itself carry no tabId.
+   */
+  | { type: 'scan-progress'; message: string; tabId?: number }
+  | { type: 'scan-result'; result: ScanResult; html?: string; savedTo?: string; tabId?: number }
+  | { type: 'scan-error'; message: string; tabId?: number }
   | { type: 'overlay-error'; message: string }
   /** Something the user should know about this page that is not a scan result (the scan is untouched). */
   | { type: 'notice'; message: string };

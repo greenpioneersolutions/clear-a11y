@@ -12,7 +12,7 @@ export function failureEvent(
 ): PanelEvent {
   switch (request.type) {
     case 'scan':
-      return { type: 'scan-error', message };
+      return { type: 'scan-error', message, tabId: request.tabId };
     case 'connect':
       return {
         type: 'connection',

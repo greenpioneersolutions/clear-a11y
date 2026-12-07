@@ -11,6 +11,7 @@ import {
   RESTART_RETRY_MESSAGE,
   STALE_MESSAGE,
   initialState,
+  isOwnScanEvent,
   overlayTarget,
   portLostAction,
   reducer,
@@ -204,6 +205,60 @@ describe('reducer', () => {
     expect(done.scan).toMatchObject({ tabId: tab.id, scannedUrl: tab.url });
     const failed = reducer(started, { type: 'scan-error', message: 'Failed' });
     expect(failed.scan).toMatchObject({ tabId: tab.id, scannedUrl: tab.url });
+  });
+
+  it('applies scan events tagged with the tab of its own running scan', () => {
+    let s = reducer(withTab, { type: 'scan-started' });
+    s = reducer(s, { type: 'scan-progress', message: 'Running checks', tabId: tab.id });
+    expect(s.scan.progress).toBe('Running checks');
+    const result = resultOf([finding('a', 'violation', ['1.1.1'])]);
+    s = reducer(s, { type: 'scan-result', result, tabId: tab.id });
+    expect(s.scan).toMatchObject({ status: 'done', result, tabId: tab.id });
+  });
+
+  it("ignores scan events for another panel's tab", () => {
+    const running = reducer(withTab, { type: 'scan-started' });
+    const otherTab = tab.id + 1;
+    expect(reducer(running, { type: 'scan-progress', message: 'Not mine', tabId: otherTab })).toBe(
+      running,
+    );
+    expect(reducer(running, { type: 'scan-result', result: resultOf([]), tabId: otherTab })).toBe(
+      running,
+    );
+    // For example "A scan is already running" sent for another window's Scan click.
+    expect(reducer(running, { type: 'scan-error', message: 'Busy', tabId: otherTab })).toBe(
+      running,
+    );
+  });
+
+  it('ignores tagged scan events when this panel has no scan running', () => {
+    const idle = withTab;
+    expect(reducer(idle, { type: 'scan-result', result: resultOf([]), tabId: tab.id })).toBe(idle);
+    const done = reducer(reducer(withTab, { type: 'scan-started' }), {
+      type: 'scan-result',
+      result: resultOf([]),
+      tabId: tab.id,
+    });
+    // Another window scanned the same tab again: this panel keeps its own result.
+    expect(reducer(done, { type: 'scan-error', message: 'Other', tabId: tab.id })).toBe(done);
+  });
+
+  it('keeps its scan when the user switches tabs while it runs', () => {
+    let s = reducer(withTab, { type: 'scan-started' });
+    s = reducer(s, {
+      type: 'tab',
+      tab: { id: 2, url: 'https://other.test/', title: 'Other' },
+      interactiveAllowed: false,
+    });
+    s = reducer(s, { type: 'scan-result', result: resultOf([]), tabId: tab.id });
+    expect(s.scan.status).toBe('done');
+  });
+
+  it('isOwnScanEvent always accepts untagged events the panel makes itself', () => {
+    expect(isOwnScanEvent(initialState, { type: 'scan-error', message: 'Lost' })).toBe(true);
+    expect(isOwnScanEvent(initialState, { type: 'scan-error', message: 'x', tabId: 1 })).toBe(
+      false,
+    );
   });
 
   it('stores a notice without touching the scan, and clears it on a new scan or a new page', () => {

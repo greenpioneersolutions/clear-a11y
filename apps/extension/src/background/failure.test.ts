@@ -15,6 +15,7 @@ describe('failureEvent', () => {
     expect(failureEvent({ type: 'scan', tabId: 1, interactive: false }, 'Boom', READY)).toEqual({
       type: 'scan-error',
       message: 'Boom',
+      tabId: 1,
     });
   });
 
