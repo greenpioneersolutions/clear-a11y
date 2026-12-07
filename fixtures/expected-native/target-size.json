@@ -9,7 +9,7 @@
       "wcag": ["2.5.8"],
       "target": "close_small",
       "platforms": ["android", "ios"],
-      "description": "The \"Close\" button is 16 by 16 points, smaller than the 24 by 24 minimum."
+      "description": "The \"Close\" button is 16 by 16 points, smaller than the 24 by 24 minimum, and sits 2 points from the \"Track order\" button, so it does not have the spacing that would let a small target pass."
     }
   ]
 }
