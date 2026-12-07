@@ -6,6 +6,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
+import { reactNativePlugin } from './react-native/plugin.js';
 import { enabledRules, type LintPlugin } from './rule-map.js';
 
 /**
@@ -59,6 +60,22 @@ export function jsxConfig(): Linter.Config[] {
       plugins: { 'jsx-a11y': jsxA11y },
       languageOptions: jsxLanguageOptions,
       rules: ruleSettings('jsx-a11y', jsxA11y.flatConfigs.recommended.rules ?? {}),
+    },
+  ];
+}
+
+/**
+ * React Native components (Pressable, Touchable*, Image) with our own in-repo plugin. Added next to
+ * jsxConfig for repos that depend on react-native; the files and parser are the same.
+ */
+export function reactNativeConfig(): Linter.Config[] {
+  return [
+    {
+      name: 'clear-a11y/react-native',
+      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+      plugins: { 'react-native': reactNativePlugin },
+      languageOptions: jsxLanguageOptions,
+      rules: ruleSettings('react-native', {}),
     },
   ];
 }
