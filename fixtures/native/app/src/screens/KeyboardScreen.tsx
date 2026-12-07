@@ -32,6 +32,8 @@ const noop = (): void => undefined;
  *     (ReactAccessibilityDelegate.setRole) marks the node of a view with the button role as
  *     clickable, and that node is what UiAutomator2 reads. Nobody has checked this for the React
  *     Native version this app pins, or on a device; see "Known gaps" in fixtures/native/README.md.
+ *     fixtures/native/scripts/run-android.sh checks it before every scan: it prints this node from
+ *     the page source and warns when it is not clickable="true" focusable="false".
  *     The "activate" action adds a click action to the node but does not, on its own, make the
  *     node clickable, and the responder handlers run in JavaScript only and change nothing in the
  *     page source;
