@@ -280,7 +280,9 @@ export function checkMissingRole(ctx: ScreenContext): Finding[] {
       );
       continue;
     }
-    out.push(nativeFinding(ctx, { rule: missingRoleRule, snapshot, node: n, confidence: 0.8, message }));
+    out.push(
+      nativeFinding(ctx, { rule: missingRoleRule, snapshot, node: n, confidence: 0.8, message }),
+    );
   }
   return out;
 }

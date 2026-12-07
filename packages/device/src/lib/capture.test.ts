@@ -7,7 +7,7 @@ import type {
   PlatformAuditIssue,
 } from '../types.js';
 import { parseAndroidSource } from './android-source.js';
-import { captureScreen, captureSnapshot } from './capture.js';
+import { STUCK_TAB_STOPS, captureScreen, captureSnapshot } from './capture.js';
 import { parseIosSource } from './ios-source.js';
 import { cropImage } from './pixels.js';
 
@@ -501,6 +501,78 @@ describe('captureScreen', () => {
         [1, 'a'],
         [2, 'a'],
         [3, 'a'],
+      ]);
+    });
+
+    it('ends the walk after STUCK_TAB_STOPS presses in a row on the same node', async () => {
+      // "a" is the only control: focus stays on it.
+      const { session, calls } = fakeSession({ tree: focusSequence(['a']) });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 60 },
+      );
+
+      expect(calls.filter((c) => c === 'pressTab')).toHaveLength(STUCK_TAB_STOPS);
+      expect(capture.keyboard?.cycled).toBe(false);
+      expect(capture.keyboard?.stops.map((s) => s.node?.id)).toEqual(
+        Array.from({ length: STUCK_TAB_STOPS }, () => 'a'),
+      );
+    });
+
+    it('counts a pre-focused stop 0 towards the stuck run', async () => {
+      const tree = (): NativeNode =>
+        node('0', { role: 'none', focusable: false, actionable: false }, [
+          node('0/0', { id: 'a', focused: true }),
+        ]);
+      const { session, calls } = fakeSession({ tree });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 60 },
+      );
+
+      expect(calls.filter((c) => c === 'pressTab')).toHaveLength(STUCK_TAB_STOPS - 1);
+      expect(capture.keyboard?.stops.map((s) => s.index)).toEqual([0, 1, 2, 3, 4, 5]);
+    });
+
+    it('ends the walk after STUCK_TAB_STOPS presses in a row with nothing focused', async () => {
+      const { session, calls } = fakeSession({ tree: focusSequence([]) });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 60 },
+      );
+
+      expect(calls.filter((c) => c === 'pressTab')).toHaveLength(STUCK_TAB_STOPS);
+      expect(capture.keyboard?.stops.every((s) => s.node === undefined)).toBe(true);
+    });
+
+    it('restarts the stuck count when focus moves', async () => {
+      // a, a, b, b, b, b, b, b: six presses in a row on "b" end the walk after eight presses.
+      const { session, calls } = fakeSession({
+        tree: focusSequence(['a', 'a', 'b', 'b', 'b', 'b', 'b', 'b', 'c']),
+      });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 60 },
+      );
+
+      expect(calls.filter((c) => c === 'pressTab')).toHaveLength(8);
+      expect(capture.keyboard?.stops.map((s) => s.node?.id)).toEqual([
+        'a',
+        'a',
+        'b',
+        'b',
+        'b',
+        'b',
+        'b',
+        'b',
       ]);
     });
 

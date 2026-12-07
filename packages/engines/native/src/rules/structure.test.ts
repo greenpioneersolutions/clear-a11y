@@ -480,7 +480,8 @@ describe('native/missing-role', () => {
       tier: 'needs-review',
       confidence: 0.4,
       target: { selector: 'id=home_link' },
-      question: 'Does TalkBack announce a role (such as "button" or "link") for "Pressable without a role"?',
+      question:
+        'Does TalkBack announce a role (such as "button" or "link") for "Pressable without a role"?',
     });
     expect(unnamed).toMatchObject({
       tier: 'needs-review',

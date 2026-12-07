@@ -18,6 +18,12 @@ import { appScreenUrl, toPixels } from './tree.js';
 /** Margin (points) around a focused node in keyboard crops, so a focus ring drawn outside shows. */
 const FOCUS_CROP_MARGIN = 8;
 
+/**
+ * The walk ends when focus stays on one node, or nothing has focus, for this many presses in a
+ * row: more presses add nothing (the keyboard-trap check needs 5 in a row).
+ */
+export const STUCK_TAB_STOPS = 6;
+
 const ignore = (): void => undefined;
 
 /**
@@ -137,6 +143,7 @@ export async function captureScreen(
 /**
  * Presses Tab up to `maxTabStops` times, recording the focused node and crops after each press.
  * A node that already has keyboard focus before the first press is recorded first, as stop 0.
+ * Ends after `STUCK_TAB_STOPS` presses in a row that leave focus on the same node, or on none.
  * Ends early with `cycled: true` when focus, having moved off the first focused node, returns to
  * it; that repeat press is not recorded as a stop. Focus that never leaves the first node (a trap)
  * is not a cycle.
@@ -154,7 +161,9 @@ async function walkKeyboard(
   // Out of touch mode (after an earlier walk in the same session), Android focuses the first
   // control as the screen opens, so the first Tab press already moves past it. Record that
   // control as stop 0. It gets no unfocused crop: the default screenshot may show its focus style.
-  const start = deepestFocused(parseAndroidSource(await session.source(), { scale: unfocused.scale }));
+  const start = deepestFocused(
+    parseAndroidSource(await session.source(), { scale: unfocused.scale }),
+  );
   if (start) {
     first = start;
     const stop: KeyboardStop = { index: 0, node: start };
@@ -164,14 +173,24 @@ async function walkKeyboard(
     stops.push(stop);
   }
 
+  // Presses in a row that ended on the same node (or on no node), counting the last stop.
+  let repeats = start ? 1 : 0;
+  let previous: NativeNode | undefined = start;
+
   for (let index = 1; index <= maxTabStops; index++) {
     await session.pressTab();
     const root = parseAndroidSource(await session.source(), { scale: unfocused.scale });
     const node = deepestFocused(root);
 
+    const repeated =
+      stops.length > 0 && (node && previous ? sameNode(node, previous) : !node && !previous);
+    repeats = repeated ? repeats + 1 : 1;
+    previous = node;
+
     if (!node) {
       if (first) leftFirst = true;
       stops.push({ index });
+      if (repeats >= STUCK_TAB_STOPS) break;
       continue;
     }
     if (!first) {
@@ -194,6 +213,7 @@ async function walkKeyboard(
       }
     }
     stops.push(stop);
+    if (repeats >= STUCK_TAB_STOPS) break;
   }
   return { stops, cycled: false };
 }
