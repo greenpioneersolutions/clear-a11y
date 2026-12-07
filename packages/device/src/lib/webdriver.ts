@@ -15,8 +15,14 @@ export interface NewSessionResult {
 export interface WebDriverClient {
   /** The session created by `newSession`, if any. */
   readonly sessionId: string | undefined;
-  /** `POST /session` with `{ capabilities: { alwaysMatch, firstMatch: [{}] } }`. */
-  newSession(capabilities: Record<string, unknown>): Promise<NewSessionResult>;
+  /**
+   * `POST /session` with `{ capabilities: { alwaysMatch, firstMatch: [{}] } }`. `timeoutMs`
+   * overrides the client's timeout for this request (starting a session can take minutes).
+   */
+  newSession(
+    capabilities: Record<string, unknown>,
+    options?: { timeoutMs?: number },
+  ): Promise<NewSessionResult>;
   /** `GET <baseUrl><path>`; resolves to the response's `value`. */
   get(path: string): Promise<unknown>;
   /** `POST <baseUrl><path>` with a JSON body (`{}` when none); resolves to `value`. */
@@ -59,9 +65,14 @@ export function createWebDriverClient(
   const base = trimTrailingSlashes(baseUrl);
   let sessionId: string | undefined;
 
-  async function request(method: string, path: string, body?: unknown): Promise<unknown> {
+  async function request(
+    method: string,
+    path: string,
+    body?: unknown,
+    limitMs = timeoutMs,
+  ): Promise<unknown> {
     const init: RequestInit = { method };
-    if (timeoutMs > 0) init.signal = AbortSignal.timeout(timeoutMs);
+    if (limitMs > 0) init.signal = AbortSignal.timeout(limitMs);
     if (body !== undefined) {
       init.headers = { 'content-type': 'application/json; charset=utf-8' };
       init.body = JSON.stringify(body);
@@ -91,10 +102,13 @@ export function createWebDriverClient(
     get sessionId() {
       return sessionId;
     },
-    async newSession(capabilities) {
-      const body = await request('POST', '/session', {
-        capabilities: { alwaysMatch: capabilities, firstMatch: [{}] },
-      });
+    async newSession(capabilities, options) {
+      const body = await request(
+        'POST',
+        '/session',
+        { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } },
+        options?.timeoutMs ?? timeoutMs,
+      );
       const envelope = asRecord(body);
       const value = asRecord(envelope['value']);
       const rawLegacyId = envelope['sessionId'];

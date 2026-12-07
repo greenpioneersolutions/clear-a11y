@@ -1,6 +1,12 @@
 import type { ExecFn, Logger, Platform } from '../types.js';
 import { sleep } from './controls.js';
-import { appiumStatus, hasAppContent, openSession } from './session.js';
+import {
+  SESSION_START_MIN_MS,
+  appiumStatus,
+  hasAppContent,
+  openSession,
+  sessionStartTimeout,
+} from './session.js';
 
 // Settling and TalkBack pauses must not wait on the wall clock in unit tests.
 vi.mock('./controls.js', async (importOriginal) => ({
@@ -671,14 +677,59 @@ describe('DeviceSession', () => {
   });
 
   describe('orientation', () => {
-    it('rotates with W3C orientation', async () => {
-      const { session, calls } = await open('android');
+    it('Android: turns auto-rotate off and writes user_rotation with adb, then settles', async () => {
+      const { session, calls, execCalls } = await open('android');
+      calls.length = 0;
+      await session.setOrientation('landscape');
+      await session.setOrientation('portrait');
+      expect(execCalls.map((c) => c.args)).toEqual([
+        ['-s', 'emulator-5554', 'shell', 'settings', 'get', 'system', 'accelerometer_rotation'],
+        [
+          '-s',
+          'emulator-5554',
+          'shell',
+          'settings',
+          'put',
+          'system',
+          'accelerometer_rotation',
+          '0',
+        ],
+        ['-s', 'emulator-5554', 'shell', 'settings', 'put', 'system', 'user_rotation', '1'],
+        [
+          '-s',
+          'emulator-5554',
+          'shell',
+          'settings',
+          'put',
+          'system',
+          'accelerometer_rotation',
+          '0',
+        ],
+        ['-s', 'emulator-5554', 'shell', 'settings', 'put', 'system', 'user_rotation', '0'],
+      ]);
+      // No W3C rotation: it skips a request for the orientation the screen already reports.
+      expect(calls.filter((c) => c.path === '/session/S1/orientation')).toEqual([]);
+      expect(calls.some((c) => c.path === '/session/S1/source')).toBe(true);
+    });
+
+    it('Android: a failing adb rotation is logged as refused, not thrown', async () => {
+      const { session, logs } = await open('android', { exec: fakeExec(() => true) });
+      await expect(session.setOrientation('landscape')).resolves.toBeUndefined();
+      expect(logs).toContainEqual({
+        level: 'debug',
+        message: expect.stringContaining('Rotation to landscape was refused'),
+      });
+    });
+
+    it('iOS: rotates with W3C orientation', async () => {
+      const { session, calls, execCalls } = await open('ios');
       await session.setOrientation('landscape');
       expect(calls).toContainEqual({
         method: 'POST',
         path: '/session/S1/orientation',
         body: { orientation: 'LANDSCAPE' },
       });
+      expect(execCalls).toEqual([]);
     });
 
     it('swallows a refused rotation and logs it at debug', async () => {
@@ -924,19 +975,57 @@ describe('DeviceSession', () => {
   });
 
   describe('close', () => {
-    it('Android: restores text size and portrait, then deletes the session', async () => {
+    it('Android: restores text size and portrait (with adb), then deletes the session', async () => {
       const { session, calls, execCalls } = await open('android');
       calls.length = 0;
       await session.close();
       expect(execCalls.map((c) => c.args)).toEqual([
         ['-s', 'emulator-5554', 'shell', 'settings', 'put', 'system', 'font_scale', '1'],
+        ['-s', 'emulator-5554', 'shell', 'settings', 'get', 'system', 'accelerometer_rotation'],
+        [
+          '-s',
+          'emulator-5554',
+          'shell',
+          'settings',
+          'put',
+          'system',
+          'accelerometer_rotation',
+          '0',
+        ],
+        ['-s', 'emulator-5554', 'shell', 'settings', 'put', 'system', 'user_rotation', '0'],
       ]);
-      expect(calls).toContainEqual({
-        method: 'POST',
-        path: '/session/S1/orientation',
-        body: { orientation: 'PORTRAIT' },
-      });
       expect(calls.at(-1)).toEqual({ method: 'DELETE', path: '/session/S1', body: undefined });
+    });
+
+    it('Android: turns auto-rotate back on when it was on before the scan rotated', async () => {
+      const exec: ExecFn = async (_command, args) => ({
+        stdout: args.includes('get') ? '1\n' : '',
+        stderr: '',
+      });
+      const recorded: string[][] = [];
+      const { session } = await open('android', {
+        exec: {
+          calls: [],
+          exec: async (command, args, options) => {
+            recorded.push([...args]);
+            return exec(command, args, options);
+          },
+        },
+      });
+      await session.setOrientation('landscape');
+      await session.close();
+      expect(recorded.at(-1)).toEqual([
+        '-s',
+        'emulator-5554',
+        'shell',
+        'settings',
+        'put',
+        'system',
+        'accelerometer_rotation',
+        '1',
+      ]);
+      // Read once, before the first change.
+      expect(recorded.filter((a) => a.includes('get'))).toHaveLength(1);
     });
 
     it('iOS: restores the default content size', async () => {
@@ -968,5 +1057,13 @@ describe('DeviceSession', () => {
       expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(0);
       expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
     });
+  });
+});
+
+describe('sessionStartTimeout', () => {
+  it('gives starting a session at least SESSION_START_MIN_MS, keeps longer timeouts and 0', () => {
+    expect(sessionStartTimeout(120_000)).toBe(SESSION_START_MIN_MS);
+    expect(sessionStartTimeout(SESSION_START_MIN_MS * 2)).toBe(SESSION_START_MIN_MS * 2);
+    expect(sessionStartTimeout(0)).toBe(0);
   });
 });

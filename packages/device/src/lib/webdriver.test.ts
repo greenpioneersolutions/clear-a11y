@@ -63,6 +63,19 @@ describe('createWebDriverClient', () => {
     expect(f.calls[0].headers['content-type']).toMatch(/application\/json/);
   });
 
+  it('uses the newSession timeout for that request only', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const f = fakeFetch([json({ value: { sessionId: 's1' } }), json({ value: 'PORTRAIT' })]);
+      const client = createWebDriverClient('http://a.test', f.fetch, 5000);
+      await client.newSession({}, { timeoutMs: 600_000 });
+      await client.get('/session/s1/orientation');
+      expect(timeout.mock.calls.map((c) => c[0])).toEqual([600_000, 5000]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it('accepts a legacy top-level sessionId', async () => {
     const f = fakeFetch([json({ sessionId: 'old', value: { platformName: 'iOS' } })]);
     const created = await createWebDriverClient('http://a.test', f.fetch, 5000).newSession({});

@@ -147,6 +147,17 @@ function rectSize(value: unknown): { width: number; height: number } {
  * controls for it. Needs a running Appium 3 server with the matching driver; text size and
  * screen reader controls also need `adb` (Android) or `xcrun simctl` (iOS simulators).
  */
+/**
+ * Starting a session can take far longer than any other request: the first XCUITest session on
+ * a machine builds and installs WebDriverAgent, which takes several minutes on CI runners.
+ */
+export const SESSION_START_MIN_MS = 600_000;
+
+/** The timeout for the new-session request: at least `SESSION_START_MIN_MS`; 0 stays "none". */
+export function sessionStartTimeout(timeoutMs: number): number {
+  return timeoutMs > 0 ? Math.max(timeoutMs, SESSION_START_MIN_MS) : timeoutMs;
+}
+
 export async function openSession(options: SessionOptions): Promise<DeviceSession> {
   const { platform, appId, timeoutMs } = options;
   const log = options.log ?? silentLog;
@@ -158,7 +169,9 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
   );
   const android = platform === 'android';
 
-  const created = await client.newSession(sessionCapabilities(options));
+  const created = await client.newSession(sessionCapabilities(options), {
+    timeoutMs: sessionStartTimeout(timeoutMs),
+  });
   const base = `/session/${created.id}`;
   const caps = created.capabilities;
   const udid = capability(caps, 'udid') ?? capability(caps, 'deviceUDID');
@@ -258,10 +271,41 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
     }
   }
 
-  const applyOrientation = (orientation: Orientation): Promise<unknown> =>
-    client.post(`${base}/orientation`, {
+  /**
+   * Android: writes the rotation settings with adb. UiAutomator2's W3C rotation skips the request
+   * when the screen already shows the asked orientation, so after an app that locks portrait has
+   * refused landscape, asking for portrait left the device set to landscape and the next screen
+   * opened rotated. The settings apply either way; an app that locks its orientation keeps it.
+   */
+  /** Android auto-rotate as it was before the first rotation ("0" or "1"), restored on close. */
+  let autoRotate: string | undefined;
+  async function applyOrientation(orientation: Orientation): Promise<void> {
+    if (android) {
+      if (autoRotate === undefined) {
+        const { stdout } = await adb([
+          'shell',
+          'settings',
+          'get',
+          'system',
+          'accelerometer_rotation',
+        ]);
+        autoRotate = stdout.trim() === '1' ? '1' : '0';
+      }
+      await adb(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0']);
+      await adb([
+        'shell',
+        'settings',
+        'put',
+        'system',
+        'user_rotation',
+        orientation === 'landscape' ? '1' : '0',
+      ]);
+      return;
+    }
+    await client.post(`${base}/orientation`, {
       orientation: orientation === 'landscape' ? 'LANDSCAPE' : 'PORTRAIT',
     });
+  }
 
   let auditUnsupported = false;
   let closed = false;
@@ -422,6 +466,9 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
       }
       try {
         await applyOrientation('portrait');
+        if (android && autoRotate === '1') {
+          await adb(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1']);
+        }
       } catch (error) {
         log.debug(`Could not restore portrait orientation: ${errorMessage(error)}`);
       }
