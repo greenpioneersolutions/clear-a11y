@@ -7,7 +7,7 @@ import { shellQuote } from './verify.js';
 import type { KnowledgeIndex } from './types.js';
 
 /**
- * The fix context bundle (ADR 0023): everything a model or a coding agent needs to draft a fix for
+ * The fix context bundle (ADR 0025): everything a model or a coding agent needs to draft a fix for
  * the findings at one source location, with no AI involved: the findings, the rule guidance, the
  * correct pattern from Clear A11Y's sample repos, a numbered source snippet and how to verify.
  * Used by `clear-a11y fix` (to build the model's input) and by the MCP tool `fix_context`.

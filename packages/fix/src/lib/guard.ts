@@ -1,7 +1,7 @@
 import { addedLines, changeCounts } from './diff.js';
 
 /**
- * The patch guard (ADR 0023): deterministic checks on a drafted patch, applied before any
+ * The patch guard (ADR 0025): deterministic checks on a drafted patch, applied before any
  * retest. Repo content is untrusted, so a model may have been steered by a comment in the code;
  * the guard drops patches that do anything an accessibility fix never needs. Retest then decides
  * whether the barrier is gone.
