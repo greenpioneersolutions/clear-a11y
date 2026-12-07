@@ -36,6 +36,9 @@
       "path": "../../packages/core/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/bridge/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/test-utils/tsconfig.lib.json"
     }
   ],

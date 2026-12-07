@@ -2,7 +2,8 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileArtifactSink, memoryArtifactSink } from './artifacts.js';
-import { padRect } from './screenshot.js';
+import { captureElement, padRect } from './screenshot.js';
+import type { PageContext } from './types.js';
 import { resolveInside } from './server.js';
 import { createPageContext, isSameDocument } from './session.js';
 
@@ -14,6 +15,26 @@ describe('padRect', () => {
     expect(
       padRect({ x: 90, y: 90, width: 20, height: 20 }, 4, { width: 100, height: 100 }),
     ).toEqual({ x: 86, y: 86, width: 14, height: 14 });
+  });
+});
+
+describe('captureElement', () => {
+  it('leaves the caret alone so inputs keep their inline style untouched', async () => {
+    const screenshot = vi.fn(async () => new Uint8Array([1]));
+    const ctx = {
+      page: {
+        locator: () => ({
+          first: () => ({ boundingBox: async () => ({ x: 10, y: 10, width: 20, height: 20 }) }),
+        }),
+        evaluate: async () => ({ width: 100, height: 100, sx: 0, sy: 0 }),
+        screenshot,
+      },
+      config: { output: { screenshots: true } },
+      artifacts: memoryArtifactSink(),
+      log: { debug: () => undefined },
+    } as unknown as PageContext;
+    await expect(captureElement(ctx, '#email', 'static-label')).resolves.toBeDefined();
+    expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ caret: 'initial' }));
   });
 });
 

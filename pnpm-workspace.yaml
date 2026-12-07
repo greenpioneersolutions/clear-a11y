@@ -22,6 +22,7 @@ catalog:
   '@swc-node/register': 1.11.1
   '@swc/core': 1.15.8
   '@swc/helpers': 0.5.18
+  '@types/chrome': ^0.3.10
   '@types/node': ^24.0.0
   '@vitest/coverage-v8': ~5.0.5
   eslint: ^9.39.0
@@ -36,6 +37,8 @@ catalog:
   vite: ^8.3.0
   vitest: ~5.0.5
   zod: ^4.6.7
+  ws: ^8.23.1
+  '@types/ws': ^8.18.2
   axe-core: 4.14.0
   '@guidepup/virtual-screen-reader': 0.33.0
   commander: ^15.0.0

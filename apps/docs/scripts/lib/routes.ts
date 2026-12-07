@@ -56,6 +56,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Scan every page and state your Playwright tests reach, with their login: a fixture, a matcher and a merged report.',
   },
   {
+    source: 'docs/extension.md',
+    slug: 'guides/extension',
+    title: 'Chrome extension',
+    description:
+      'Audit the tab you are looking at, signed in and in any state: Solo mode in the page, Local mode with every engine through a local bridge.',
+  },
+  {
     source: 'docs/pdf.md',
     slug: 'guides/pdf',
     title: 'PDF checks',
@@ -263,6 +270,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0026-run-analytics-v2',
     description:
       'ADR 0026: run analytics v2 with source, coverage scope, salted page hashes and a finding lifecycle.',
+  },
+  {
+    source: 'docs/adr/0027-chrome-extension.md',
+    slug: 'architecture/adr/0027-chrome-extension',
+    description:
+      'ADR 0027: the Chrome extension and the local bridge; Solo and Local modes, and the security model.',
   },
   {
     source: 'CONTRIBUTING.md',

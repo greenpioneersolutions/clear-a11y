@@ -78,6 +78,7 @@ import {
 } from './options.js';
 import { cliNarrowing, cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
+import { addConnectCommand } from './connect.js';
 import { addReviewCommand } from './review.js';
 
 export interface Io {
@@ -457,6 +458,7 @@ export function createProgram(io: Io = processIo): Command {
     });
 
   addReviewCommand(program, io);
+  addConnectCommand(program, io);
 
   program
     .command('watch')

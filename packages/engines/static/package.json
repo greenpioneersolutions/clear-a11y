@@ -22,6 +22,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./in-page": {
+      "@clear-a11y/source": "./src/in-page.ts",
+      "types": "./dist/in-page.d.ts",
+      "import": "./dist/in-page.js",
+      "default": "./dist/in-page.js"
     }
   },
   "files": [

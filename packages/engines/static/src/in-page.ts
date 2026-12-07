@@ -1,0 +1,30 @@
+import { installHelpers } from '@clear-a11y/browser/page-helpers';
+import type { Finding } from '@clear-a11y/core';
+import axe from 'axe-core';
+import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
+import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
+
+/**
+ * Runs the static (axe-core) layer on the current document, without Playwright. Used by the
+ * Chrome extension's Solo mode (ADR 0027): same rules, tiers and selectors as `engine-static`.
+ */
+export async function scanDocument(page: {
+  url: string;
+  state?: string;
+  viewport?: string;
+}): Promise<Finding[]> {
+  installHelpers();
+  const results = await axe.run(document, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+    resultTypes: ['violations', 'incomplete'],
+  });
+  const findings = mapAxeResults(results, {
+    url: page.url,
+    state: page.state ?? 'default',
+    viewport: page.viewport ?? 'desktop',
+  });
+  const plain = [...new Set(findings.map((f) => f.target.selector))].filter(
+    (s) => !s.includes('>>>'),
+  );
+  return applySharedSelectors(findings, collectSharedSelectors(plain));
+}

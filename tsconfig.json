@@ -101,6 +101,12 @@
     },
     {
       "path": "./packages/engines/pdf"
+    },
+    {
+      "path": "./packages/bridge"
+    },
+    {
+      "path": "./apps/extension"
     }
   ],
   "compilerOptions": {}

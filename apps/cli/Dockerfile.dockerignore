@@ -1,0 +1,34 @@
+# BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile, so the build context
+# (the repository root) stays small without a root-level .dockerignore.
+#
+# Keep every package.json (pnpm install --frozen-lockfile needs the whole workspace) and docs/
+# (the knowledge index the CLI ships is generated from docs/rules during the build).
+**/node_modules
+**/dist
+**/out-tsc
+**/test-output
+**/test-results
+**/playwright-report
+**/blob-report
+**/coverage
+**/.vitest
+**/*.tsbuildinfo
+**/*.log
+.git
+.nx
+.claude
+.superpowers
+.clear-a11y
+clear-a11y-report
+reports
+bench-results
+tmp
+apps/docs/.astro
+apps/docs/src/content/docs
+**/.env
+**/.env.*
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.auth.json
+**/storageState*.json
