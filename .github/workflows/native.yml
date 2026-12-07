@@ -88,7 +88,13 @@ jobs:
       # architecture is built, to save time.
       - name: Build the fixture APK
         working-directory: fixtures/native/app/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        # One retry: Gradle's plugin and dependency downloads sometimes fail on hosted runners.
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 || {
+            echo "::warning::Gradle failed; retrying once in 30 seconds."
+            sleep 30
+            ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          }
 
       - name: Check the APK was built
         run: test -f "$FIXTURE_APK"

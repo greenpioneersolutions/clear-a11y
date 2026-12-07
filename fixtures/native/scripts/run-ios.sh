@@ -116,6 +116,8 @@ start_appium "$results/appium-ios.log"
 # The first XCUITest session on a machine builds WebDriverAgent, which takes longer on CI
 # runners than Node's fetch waits for a response (5 minutes). Start and end one session here
 # with curl, which waits up to 20 minutes, so the test's sessions find WebDriverAgent built.
+# Appium also restarts a simulator booted without its window (as above) to show it; on a slow
+# runner that restart takes longer than Appium's default 2 minutes, hence the startup timeout.
 echo "Starting a first session to build WebDriverAgent (this can take several minutes)"
 warmup_caps="$(jq -n --arg name "$sim_name" --arg udid "$udid" '{
   capabilities: {
@@ -126,13 +128,19 @@ warmup_caps="$(jq -n --arg name "$sim_name" --arg udid "$udid" '{
       "appium:udid": $udid,
       "appium:bundleId": "com.apple.Preferences",
       "appium:wdaLaunchTimeout": 600000,
+      "appium:simulatorStartupTimeout": 600000,
       "appium:newCommandTimeout": 120
     },
     firstMatch: [{}]
   }
 }')"
-warmup_id="$(curl -sS -m 1200 -X POST -H 'content-type: application/json' -d "$warmup_caps" \
-  "$APPIUM_URL/session" | jq -r '.value.sessionId // empty' || true)"
+warmup_id=""
+for attempt in 1 2; do
+  warmup_id="$(curl -sS -m 1200 -X POST -H 'content-type: application/json' -d "$warmup_caps" \
+    "$APPIUM_URL/session" | jq -r '.value.sessionId // empty' || true)"
+  [ -n "$warmup_id" ] && break
+  echo "The first XCUITest session did not start (attempt $attempt of 2)"
+done
 if [ -n "$warmup_id" ]; then
   curl -sS -m 120 -X DELETE "$APPIUM_URL/session/$warmup_id" > /dev/null || true
   echo "WebDriverAgent is ready"
