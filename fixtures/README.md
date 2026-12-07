@@ -6,6 +6,10 @@ Seeded-barrier pages, correct-pattern pages and the expected findings the benchm
 site/<area>/<page>.html        A page with one seeded barrier (or a correct pattern: ok.html)
 expected/<area>/<page>.json    What a human auditor would log for that page
 expected-pdf/<name>.json       What a human auditor would log for each fixture PDF (site/pdf/*.pdf)
+native/app/                    Expo (React Native) app with one seeded native barrier per screen (not in the workspace)
+native/recorded/<platform>/<screen>/
+                               Recorded captures of the app's screens, scored by the native benchmark
+expected-native/<screen>.json  What a human auditor would log on each app screen
 repos/                         Sample repositories for repo scanning
 scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
@@ -82,13 +86,14 @@ A repo finding matches an issue when it is in the same `file`, within ±2 lines 
 
 Repos with Storybook stories also list **story issues**, scored by the runtime layer: `"story": "<story id>"` and `"selector"` instead of `file`/`line`, matched like site issues on that story's page; `correctStories` lists stories where any finding is noise.
 
-| Repo                   | What it is for                                                                                                                                                                                                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `react-sample`         | Static lint of React + TypeScript (jsx-a11y).                                                                                                                                                                                                                                            |
-| `vue-sample`           | Static lint of Vue single-file components (vuejs-accessibility).                                                                                                                                                                                                                         |
-| `storybook-sample`     | Runtime layer on Storybook stories: icon-only button without a name, tabs without arrow keys, a dialog without focus management and low-contrast card text, each next to a correct story. Also one source-level issue (`Tabs.tsx`). `.storybook/main.ts` throws if anything executes it. |
-| `static-app-sample`    | `--boot`: `"dev": "node server.mjs --port 0"`, a dependency-free `node:http` server that prints its URL and serves `/` (unnamed icon link) and `/form` (unlabelled input). Used by integration tests only (no `expected.json`, never booted by the benchmark).                           |
-| `framework-manifests/` | One `package.json` per dev-server framework (Vite, Next.js, CRA, Nuxt, SvelteKit, Angular) for the framework-detection table test. Nothing is installed.                                                                                                                                 |
+| Repo                   | What it is for                                                                                                                                                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `react-sample`         | Static lint of React + TypeScript (jsx-a11y).                                                                                                                                                                                                                                                                                  |
+| `vue-sample`           | Static lint of Vue single-file components (vuejs-accessibility).                                                                                                                                                                                                                                                               |
+| `react-native-sample`  | Static lint of React Native components: an `Image` marked `accessible` with no label, a `TouchableOpacity` with no role and an icon-only `Pressable` with no label (the three `repo/react-native/*` rules), next to a correct `CartBarOk.tsx`. The repo is detected as React Native from `react-native` in its `package.json`. |
+| `storybook-sample`     | Runtime layer on Storybook stories: icon-only button without a name, tabs without arrow keys, a dialog without focus management and low-contrast card text, each next to a correct story. Also one source-level issue (`Tabs.tsx`). `.storybook/main.ts` throws if anything executes it.                                       |
+| `static-app-sample`    | `--boot`: `"dev": "node server.mjs --port 0"`, a dependency-free `node:http` server that prints its URL and serves `/` (unnamed icon link) and `/form` (unlabelled input). Used by integration tests only (no `expected.json`, never booted by the benchmark).                                                                 |
+| `framework-manifests/` | One `package.json` per dev-server framework (Vite, Next.js, CRA, Nuxt, SvelteKit, Angular) for the framework-detection table test. Nothing is installed.                                                                                                                                                                       |
 
 ### The fake Storybook (`storybook-sample/storybook-static/`)
 
@@ -105,6 +110,34 @@ To add a story: add the entry to `index.json`, a renderer to the `STORIES` table
 `accessible.pdf` (passes veraPDF's PDF/UA-1 profile) and `barriers.pdf` (two pages, eight seeded issues) are built by `node fixtures/scripts/build-pdfs.mjs`, with no dependencies and a self-made Type 3 font (every glyph a block; the real text comes through a ToUnicode map), so every byte is ours. Don't edit the PDFs by hand: change the script and rebuild. `pnpm nx test fixtures` fails when the checked-in PDFs differ from what the script builds.
 
 `ok.html` and `reports.html` link the PDFs, the way a site does. Both pages are correct patterns for the site benchmark; the PDF issues are scored separately, from `expected-pdf/`, by PDF page (or `document`) and success criterion, and only where veraPDF is installed (see [docs/pdf.md](../docs/pdf.md)).
+
+## Native area (`native/`, `expected-native/`)
+
+`native/app/` is a small Expo (React Native) app with one screen per seeded native barrier (missing label, label in name, duplicate labels, missing role, swipe order, target size, contrast, text scaling, orientation lock and the Android keyboard checks), three correct-pattern screens (`ok-controls`, `ok-layout`, `ok-keyboard`) and a `home` screen. Each screen opens with the deep link `clearfixture://screen/<name>`; the app id is `org.cleara11y.fixture`. The app has its own `package.json` and is installed with npm, so `pnpm install`, Nx, ESLint and Prettier never touch it. How to build it, the screen table and how to record captures: [native/README.md](native/README.md).
+
+`expected-native/<screen>.json` (one per screen except `home`) lists what a human auditor would log, in the same spirit as `expected/`:
+
+```json
+{
+  "screen": "missing-label",
+  "title": "Icon-only button without a label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/missing-label#cart_button",
+      "rule": "native/missing-label",
+      "wcag": ["4.1.2"],
+      "target": "cart_button",
+      "platforms": ["android", "ios"],
+      "description": "The cart button is an icon with no accessibility label."
+    }
+  ]
+}
+```
+
+A finding matches an issue when it is on that screen (`app://org.cleara11y.fixture/<screen>`), shares a success criterion and, when `target` is set, has the selector `id=<target>` (the element's `testID`). `platforms` says where the issue is expected (both when left out): the keyboard screen's issues are Android only. Correct-pattern screens have no issues, and any finding on them is noise.
+
+`native/recorded/<platform>/<screen>/` holds captures recorded with `clear-a11y scan app://org.cleara11y.fixture --record fixtures/native/recorded ...`: a `capture.json` plus the tree and screenshot files it names. `pnpm nx run bench:run -- --filter=native` scores the native checks on these recordings with no device. Until recordings are committed, the native section of the benchmark says "Not measured". Commit only recordings of this fixture app, never of a real app.
 
 ## Commands
 
