@@ -29,7 +29,10 @@ export const SYSTEM_PROMPT_VERSION = 1;
 const MAX_SCREENSHOTS = 5;
 
 export interface AiEngineOptions {
-  /** Judges to run (ids or custom judges). Defaults to `ai.judges` or every built-in judge. */
+  /**
+   * Judges to run (ids or custom judges). Defaults to the web judges named in `ai.judges`, or
+   * every built-in web judge when `ai.judges` is empty.
+   */
   judges?: readonly (JudgeId | Judge)[];
   /** Nonce for the data-block delimiter. Defaults to a random value per request. */
   nonce?: () => string;
@@ -88,6 +91,14 @@ export function prepareRequest(
 
 const randomNonce = () => randomBytes(9).toString('hex');
 
+/**
+ * The web judges named in `ai.judges`, in config order. Ids of judges that never run on web
+ * pages (`native-label-quality`, used by createNativeAiEngine) are skipped, so a config that
+ * lists only native judges runs no web judges instead of failing.
+ */
+const webJudgesFor = (ids: readonly JudgeId[]): Judge[] =>
+  ids.flatMap((id) => JUDGES.filter((j) => j.id === id));
+
 async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promise<void>) {
   const queue = [...items];
   await Promise.all(
@@ -109,9 +120,11 @@ export function createAiEngine(
   engineOptions: AiEngineOptions = {},
 ): AiEngine {
   const options = parseAiOptions(config.ai);
-  const judges: Judge[] = (
-    engineOptions.judges ?? (options.judges.length ? options.judges : JUDGES)
-  ).map((j) => (typeof j === 'string' ? judgeById(j) : j));
+  const judges: Judge[] = engineOptions.judges
+    ? engineOptions.judges.map((j) => (typeof j === 'string' ? judgeById(j) : j))
+    : options.judges.length
+      ? webJudgesFor(options.judges)
+      : [...JUDGES];
   const nonce = engineOptions.nonce ?? randomNonce;
   let calls = 0;
   let disabledReason: string | undefined;
