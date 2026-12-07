@@ -150,7 +150,7 @@ Off by default. If the file named by the `config` input has an `analytics` secti
     config: clear-a11y.json
 ```
 
-A pull request run counts as `partial`: findings missing from it are not counted as fixed, because it scanned only what changed. To let pull request runs show fixes on the pages they scanned, turn on `analytics.pageHashes` with `analytics.pageHashSaltEnv` and pass the salt from a secret the same way. For a workflow that scans everything (`changed-only: false`, for example on `main`), give it a config file with `"scope": "full"`. A failed send is a warning, never a failed job, and `DO_NOT_TRACK=1` turns sending off. See [run analytics](../../docs/self-hosting.md#run-analytics).
+A pull request run counts as `partial`: findings missing from it are not counted as fixed, because it scanned only what changed. To let pull request runs show fixes on the pages they scanned, turn on `analytics.pageHashes` with `analytics.pageHashSaltEnv` and pass the salt from a secret the same way. For a workflow that scans everything (`changed-only: false`, for example on `main`), give it a config file with `"scope": "full"`. That setting is ignored for a run that `changed-only` limited to the changes or `max-pages` cut short: those always count as `partial`. A failed send is a warning, never a failed job, and `DO_NOT_TRACK=1` turns sending off. See [run analytics](../../docs/self-hosting.md#run-analytics).
 
 ## Browsers
 

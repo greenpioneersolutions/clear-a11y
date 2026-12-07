@@ -319,7 +319,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:3000/runs/summary?si
 
 ### `GET /runs/lifecycle`
 
-Each finding's history, worked out from the stored runs per repo: when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule` in the same repo shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. `fix` and `desktop` runs never change a finding's status.
+Each finding's history, worked out from the stored runs per repo and target type (URL runs and repo runs are separate streams): when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule` in the same repo, of the same target type, shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. For an AI-judge finding (rule id starting `ai/`), the first two count only when the run had an AI provider on (`coverage.ai: true`). `fix` and `desktop` runs never change a finding's status. Each listed finding carries its `target` (`url` or `repo`).
 
 Filters (all optional): `repo`, `since`, `until`. `source` does not apply: the history spans every source. `findings=open`, `fixed` or `all` also lists the findings (at most 5000, then `"findingsTruncated": true`); the default, `none`, leaves the list empty.
 
@@ -359,6 +359,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   "findings": [
     {
       "repo": "acme/checkout-web",
+      "target": "url",
       "id": "9b1c2d3e4f5a6b",
       "ruleId": "keyboard/focus-not-visible",
       "tier": "likely",
@@ -369,6 +370,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
     },
     {
       "repo": "acme/checkout-web",
+      "target": "url",
       "id": "0fa0aff03cecd7",
       "ruleId": "static/image-alt",
       "tier": "violation",
@@ -386,11 +388,12 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 - `summary.open`: findings open at the end of the window, by tier.
 - `newInWindow`, `fixedInWindow`, `reopenedInWindow`: how many findings were first seen, fixed or came back inside the window.
 - `timeToFix`: the median time, in milliseconds, from a finding's latest opening (first seen, or its last reopen) to the run that showed it fixed, for findings fixed in the window, overall and by tier.
+- The two "fixed" numbers differ on purpose: `fixedInWindow` counts fix transitions (a finding fixed, reopened and fixed again in the window counts twice), while `timeToFix.count` counts the findings that are fixed now and were fixed in the window.
 - `trend`: one point per UTC week (starting Monday), at most 104: runs that week, open findings at the end of it, and how many were new, fixed and reopened. The first point covers its whole week, so it can include changes from just before `since`.
 
 ### `GET /runs/export`
 
-For spreadsheets and BI tools. `kind=runs` (default) returns one row per run, filtered by `repo`, `since`, `until` and `source` like the summary, with the columns `run_id`, `timestamp`, `repo`, `commit`, `source`, `scope`, `target_type`, `pages`, `total`, `violation`, `likely`, `needs_review`, `truncated`. `kind=findings` returns each finding's history, filtered like the lifecycle, with the columns `repo`, `id`, `rule_id`, `tier`, `status`, `first_seen`, `last_seen`, `fixed_at`, `time_to_fix_ms`, `reopened`.
+For spreadsheets and BI tools. `kind=runs` (default) returns one row per run, filtered by `repo`, `since`, `until` and `source` like the summary, with the columns `run_id`, `timestamp`, `repo`, `commit`, `source`, `scope`, `target_type`, `pages`, `total`, `violation`, `likely`, `needs_review`, `truncated`. `kind=findings` returns each finding's history, filtered like the lifecycle, with the columns `repo`, `target`, `id`, `rule_id`, `tier`, `status`, `first_seen`, `last_seen`, `fixed_at`, `time_to_fix_ms`, `reopened`.
 
 `format=json` (default) returns an array of rows. `format=csv` returns RFC 4180 CSV with a header row, as a download named `clear-a11y-runs.csv` or `clear-a11y-findings.csv`. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return (also after leading whitespace) gets a leading `'`, so spreadsheets don't run it as a formula. The export is not capped; `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` bounds it.
 

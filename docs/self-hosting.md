@@ -145,7 +145,7 @@ Dates:
 
 - `since`, `until` and `before` take a date (`2026-11-01`) or an ISO date-time. A date alone means the start of that day (UTC) for `since` and `before`, and the end of that day for `until`.
 - In a query string, write the `+` of a time zone offset as `%2B` (`2026-11-01T09:00:00%2B02:00`). A bare `+` reads as a space and the request is refused. `clear-a11y analytics` encodes it for you.
-- `source` does not apply to `/runs/lifecycle` or to `kind=findings` exports: a finding's history is worked out across every source.
+- `source` does not apply to `/runs/lifecycle` or to `kind=findings` exports: a finding's history is worked out across every source. It is worked out per repo and target type, so `kind=findings` rows have a `target` column (`url` or `repo`).
 
 The export is not capped; its size is bounded by your retention setting. In CSV, a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so spreadsheets don't run it as a formula.
 

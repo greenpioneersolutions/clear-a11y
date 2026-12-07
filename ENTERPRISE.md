@@ -272,7 +272,7 @@ Track a few numbers per application and across the portfolio. The ones marked "a
 
 - **New `violation`s merged:** the goal is zero once the gate is on.
 - **Open findings by tier, trending down** (analytics): `summary.open` in `GET /runs/lifecycle`, and the weekly `trend` (open, new, fixed and reopened findings per week). For open findings by WCAG criterion, use `summary.bySc` in each scheduled scan's `report.json`.
-- **Fixed before the audit** (analytics): `summary.fixedInWindow` in `GET /runs/lifecycle`, with `since` set to the start of the work and `until` set to the audit date. `reopenedInWindow` shows how many fixes did not hold.
+- **Fixed before the audit** (analytics): `summary.fixedInWindow` in `GET /runs/lifecycle`, with `since` set to the start of the work and `until` set to the audit date. `reopenedInWindow` shows how many fixes did not hold. `fixedInWindow` counts fix events, so a finding fixed, reopened and fixed again counts twice; `summary.timeToFix.count` counts the findings that are fixed now and were fixed in the window.
 - **Time from detection to fix** (analytics): `summary.timeToFix` in `GET /runs/lifecycle`, the median overall and per tier. It is measured from the finding's latest opening (when it was first seen, or when it last came back) to the run that showed it fixed, so time a finding spent fixed never counts.
 - **Retest outcomes per audit round:** the share of audit items `resolved` or `resolved-differently`, and how many came back `still-open` after a fix was claimed. Each retest report has them; with analytics, `outcomes.retest` in `GET /runs/summary` sums them over a period.
 - **`needs-review` questions answered,** and how often the answer was "yes, it's a problem". Guided reviews in the desktop app send their confirmed, rejected, skipped and manually logged counts, which `GET /runs/summary` sums in `outcomes.review`.
@@ -316,17 +316,20 @@ Every event names its source. Each source sends one event per run:
 | `schedule`   | [Scheduled scans](docs/self-hosting.md#scheduled-scans) on the self-hosted server          | After each successful scheduled run           | `full`    |
 | `desktop`    | The [desktop app](docs/desktop.md), in **Settings → Run analytics**                        | When a guided review (**Review live**) ends   | `partial` |
 
-- A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`, and so does a repo scan limited with `--engines`, `--max-stories` or `--previous`, or one that hit the story limit (50 by default) and left stories unscanned.
+- A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`.
+- A narrowed run always counts as `partial`, even with `analytics.scope` set to `full`. A `clear-a11y scan` is narrowed by `--engines`, `--max-stories`, `--previous` (that run is sent as a `retest`), the story limit (50 by default) when it left stories unscanned, or a `--crawl` that stopped at `--max-pages`. Retests and watch sessions are always narrowed to what they re-checked, and also to engines with `--engines`. A GitHub Action run is narrowed when `changed-only` limited it to the changes or `max-pages` cut it short; a scheduled scan, when its crawl reached `crawl.maxPages`.
+- A run narrowed to some engines (`--engines`, and every Playwright reporter run, because the fixture runs only some engines) sends no page hashes either: a page checked by some engines is not covered for the others. Runs narrowed only to some pages, stories or files still send page hashes, because every engine ran on those pages.
 - A retest also sends its status counts and the ids of earlier findings it proved fixed (`resolved` or `resolved-differently`).
 - A fix run sends only counts: patches drafted, kept, dropped, skipped and errored. It lists no findings.
 - A desktop review sends only counts: findings confirmed, rejected and skipped, and issues logged by hand. It lists no findings or pages, and the app never reads git information from its working folder, so the repo name comes only from the repo field in its settings.
 - Scheduled scans are stored straight into the server's own database (nothing goes over the network) under the repo name `schedules/<schedule id>`. They need no client config.
 - A page that failed to load, or any engine error, makes a `full` run `partial`.
+- Each event says whether an AI provider was on (`ai.provider` other than `none`).
 
 **What each event holds:**
 
 - a random run id, a timestamp and the tool version;
-- the source, and whether the run counts as `full` or `partial`;
+- the source, whether the run counts as `full` or `partial`, and whether an AI provider was on;
 - the repo name and git commit, when available;
 - whether a URL or a repo was scanned, and how many pages;
 - counts by tier and by WCAG success criterion;
@@ -342,17 +345,21 @@ Every event names its source. Each source sends one event per run:
 
 ### When a finding counts as fixed
 
-The server works out each finding's history (open, fixed, reopened) from the stored runs, per repo. A finding that disappears is not automatically fixed: a pull request scan of one page says nothing about the other pages. So a finding counts as fixed only when a later run in the same repo, from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule`, shows it is gone:
+The server works out each finding's history (open, fixed, reopened) from the stored runs, per repo and target type. URL runs (URL scans, Action URL runs, Playwright, watch, scheduled scans) and repo runs are separate streams, so a full repo scan never fixes a finding a URL scan reported, and the other way round. A finding that disappears is not automatically fixed: a pull request scan of one page says nothing about the other pages. So a finding counts as fixed only when a later run in the same repo, of the same target type, from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule`, shows it is gone:
 
 - the run covered everything (`full`) and its findings list was not truncated; or
 - the run scanned the finding's page again (needs page hashes, below); or
 - a retest proved that finding fixed.
 
+Findings from AI judges (rule ids starting `ai/`) need more: the first two ways count only for a run that had an AI provider on, because a run without one could never have found them. A retest that proved one fixed still counts.
+
 `fix` and `desktop` events are counted in the summary but never change a finding's status, because they describe an earlier scan. A fixed finding that shows up again counts as reopened. Scheduled scans have their own repo name, so they never fix findings that developers' runs reported, and the other way round.
+
+**Known limitation: selector churn.** A finding's id comes from its rule, the element's selector and the state. If a change gives an element a new selector without fixing it, the old id counts as fixed and the new one as new. Expect fix counts to run a little high across large refactors.
 
 **Scope example.** A nightly CI job runs `clear-a11y scan .` on the whole `acme/checkout-web` repo (`full`). On Monday it reports `static/image-alt` in the cart component. On Tuesday's run that finding is gone, so it counts as fixed on Tuesday. If Tuesday's only run had been a URL scan of the account page (`partial`), the finding would stay open, because that run never looked at the cart component.
 
-To change the default, set `analytics.scope` to `full` or `partial`. It applies only to `clear-a11y scan` and the GitHub Action, whose coverage you control. Retests, watch sessions, fix runs, the Playwright reporter, the desktop app and scheduled scans ignore it and use their own scope. Put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false`.
+To change the default, set `analytics.scope` to `full` or `partial`. It applies only to `clear-a11y scan` and the GitHub Action, whose coverage you control, and `full` is ignored for a narrowed run. Retests, watch sessions, fix runs, the Playwright reporter, the desktop app and scheduled scans ignore it and use their own scope. Put `"scope": "full"` only in a config file used by a job that really covers everything, for example a GitHub Action workflow on `main` with `changed-only: false`.
 
 ### Page hashes: fixes from partial runs
 

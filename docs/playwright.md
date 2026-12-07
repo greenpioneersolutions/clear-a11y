@@ -147,7 +147,7 @@ Clear A11Y: 7 findings (6 violation, 1 likely, 0 needs-review, 1 already in the 
 | `summary`       | `true`                      | Print the one-line summary at the end.                                                                                            |
 | `analytics`     | none                        | Opt-in [run analytics](self-hosting.md#run-analytics) to your own server, same shape as the `analytics` section of a config file. |
 
-**Run analytics (opt-in).** With `analytics: { endpoint, tokenEnv }`, the reporter sends one summary event (source `playwright`) to your own Clear A11Y server after it writes the reports: counts, finding ids, rule ids and tiers, never URLs or page text. The run counts as `partial`, because tests visit only some pages, so findings missing from it are not counted as fixed unless you also turn on `pageHashes` (with `pageHashSaltEnv`). Invalid options are ignored with a warning, a failed send prints one line to stderr and never fails the run, and `DO_NOT_TRACK=1` turns sending off.
+**Run analytics (opt-in).** With `analytics: { endpoint, tokenEnv }`, the reporter sends one summary event (source `playwright`) to your own Clear A11Y server after it writes the reports: counts, finding ids, rule ids and tiers, never URLs or page text. The run counts as `partial`, because tests visit only some pages and the fixture runs only some engines, so findings missing from it are never counted as fixed by it. For the same reason it sends no page hashes, even with `pageHashes` on. Invalid options are ignored with a warning, a failed send prints one line to stderr and never fails the run, and `DO_NOT_TRACK=1` turns sending off.
 
 ```ts
 reporter: [

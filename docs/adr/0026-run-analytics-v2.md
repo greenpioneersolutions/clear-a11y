@@ -20,6 +20,7 @@ Add event schema version 2 in `@clear-a11y/core`. It is still a strict schema: u
 - `source`: one of `cli`, `action`, `playwright`, `retest`, `fix`, `watch`, `schedule`, `desktop`.
 - `coverage.scope`: `full` or `partial`.
 - `coverage.pages` (optional): salted hashes of every page, state and viewport that was scanned cleanly. Each finding may carry `page`, an index into this list. Indexes outside the list are refused.
+- `coverage.ai` (optional): whether an AI provider was on for the run.
 - `retest` (optional): status counts, plus `fixed`, the ids of earlier findings the retest proved fixed.
 - `review` (optional): counts of confirmed, rejected, skipped and manual verdicts.
 - `fix` (optional): counts of drafted, kept, dropped, skipped and errored fix attempts.
@@ -29,9 +30,12 @@ The server accepts v1 and v2 (`RunEventSchema` is a union on `schemaVersion`). `
 
 How the lifecycle works (computed when read, from stored runs; there is no separate table, so retention and deletion stay consistent):
 
-1. A finding is fixed only when a later run in the same repo stream, from a lifecycle source, (a) has scope `full` and is not truncated, (b) lists the finding's page hash in `coverage.pages`, or (c) is a retest whose `retest.fixed` lists the id. A fixed finding that shows up again is reopened.
+1. A finding is fixed only when a later run in the same stream, from a lifecycle source, (a) has scope `full` and is not truncated, (b) lists the finding's page hash in `coverage.pages`, or (c) is a retest whose `retest.fixed` lists the id. A fixed finding that shows up again is reopened. A stream is a repo plus a target type (`url` or `repo`): a full repo scan never fixes a finding from URL scans (CLI URL scans, Action URL runs, Playwright, watch, schedules), and the reverse.
 2. Lifecycle sources are `cli`, `action`, `playwright`, `retest`, `watch` and `schedule`. `fix` and `desktop` events are stored and counted but never move the lifecycle, because they describe an earlier scan.
-3. Default scope: a whole-repo CLI scan and a scheduled scan are `full`. URL scans, Action runs, Playwright runs, retests and watch sessions are `partial`. `analytics.scope` overrides this for the CLI and Action.
+3. Default scope: a whole-repo CLI scan and a scheduled scan are `full`. URL scans, Action runs, Playwright runs, retests and watch sessions are `partial`. `analytics.scope` overrides this for CLI and Action runs that are not narrowed.
+   - A narrowed run is always `partial`, whatever `analytics.scope` says. Narrowed to engines (`--engines`, and every Playwright reporter run, because the fixture runs only the in-place engines): no page hashes and no finding page indexes either, because a page scanned by some engines is not covered for the others. Narrowed to pages (`--max-stories`, `--previous`, the story cap, a crawl that reached its page limit, retests, watch sessions, an Action `changed-only` run or one cut short by `max-pages`, a scheduled crawl that reached `crawl.maxPages`): page hashes are still sent, because every engine ran on those pages.
+   - `scan --previous` is sent as `source: 'retest'`.
+   - AI-judge findings (rule ids starting `ai/`) count as fixed by absence (rule a or b) only in a run with `coverage.ai: true`. A run without an AI provider cannot find them, so their absence proves nothing. A retest's `retest.fixed` (rule c) still fixes them.
 4. A page with a load error, or any engine error, is left out of coverage. Any engine error downgrades `full` to `partial`.
 5. The dashboard is a file: `clear-a11y analytics` pulls data from the server and writes `analytics.html` and `analytics.json`. There is no server page, so no token reaches browser JavaScript, and the file can be scanned by Clear A11Y itself.
 6. Export is `GET /runs/export?format=csv|json&kind=runs|findings`. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'` so spreadsheets do not run them as formulas.
@@ -42,10 +46,12 @@ Page hashes are opt-in (`analytics.pageHashes`, with `analytics.pageHashSaltEnv`
 ## Consequences
 
 - Fix rates, reopen rates and per-source breakdowns become computable, and a pull request scan can show fixes on the pages it covered when page hashes are on.
-- Public API additions in `@clear-a11y/core`: `RUN_EVENT_V1_SCHEMA_VERSION`, `RUN_EVENT_MAX_PAGES`, `RUN_EVENT_MAX_FIXED_IDS`, `RUN_EVENT_MAX_BYTES`, `RUN_EVENT_SOURCES`, `RunEventSourceSchema`, `LIFECYCLE_SOURCES`, `COVERAGE_SCOPES`, `CoverageScopeSchema`, `PAGE_HASH_PATTERN`, `RunEventV1Schema`, `RunEventV2Schema`, `normalizeRunEvent`, and the types `RunEventSource`, `CoverageScope`, `RunEventV1`, `AnyRunEvent`. `RUN_EVENT_SCHEMA_VERSION` is now 2 and `RunEvent` means v2. Config gains `analytics.scope`, `analytics.pageHashes` and `analytics.pageHashSaltEnv`. These go in the changelog. The Finding schema does not change.
+- Public API additions in `@clear-a11y/core`: `RUN_EVENT_V1_SCHEMA_VERSION`, `RUN_EVENT_MAX_PAGES`, `RUN_EVENT_MAX_FIXED_IDS`, `RUN_EVENT_MAX_BYTES`, `RUN_EVENT_SOURCES`, `RunEventSourceSchema`, `LIFECYCLE_SOURCES`, `COVERAGE_SCOPES`, `CoverageScopeSchema`, `PAGE_HASH_PATTERN`, `RunEventV1Schema`, `RunEventV2Schema`, `normalizeRunEvent`, and the types `RunEventSource`, `CoverageScope`, `RunEventV1`, `AnyRunEvent`; `coverage.ai` on v2 events, and `target` / `ai` on `LifecycleRun` (`target` on `FindingLifecycle`). `RUN_EVENT_SCHEMA_VERSION` is now 2 and `RunEvent` means v2. Config gains `analytics.scope`, `analytics.pageHashes` and `analytics.pageHashSaltEnv`. These go in the changelog. The Finding schema does not change.
 - Later work adds the server endpoints (export, delete, retention), the `clear-a11y analytics` command and the server environment variable above.
 - Old servers refuse v2 events (strict schema). Upgrade the server before the clients.
 - Computing the lifecycle at read time costs more per query than a table would. Run history per repo is small, so this is acceptable.
+- Known limitation, selector churn: a finding id is a hash of rule, target selector and state. When a change alters an element's selector without fixing it, the old id counts as fixed and the new id as new. Fix counts can run high across refactors; reopen counts can run low.
+- Two "fixed" counts answer different questions: `fixedInWindow` counts fix transitions in the window (a finding fixed, reopened and fixed again counts twice), while `timeToFix.count` counts findings whose current state is fixed within the window.
 
 ## Alternatives considered
 
