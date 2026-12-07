@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "platform": "android",
+  "appId": "org.cleara11y.fixture",
+  "screen": "swipe-order",
+  "url": "app://org.cleara11y.fixture/swipe-order",
+  "device": "sdk_gphone64_arm64 (Android 15)",
+  "snapshots": [
+    {
+      "kind": "default",
+      "tree": "default.json",
+      "screenshot": "default.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 914.2857142857143,
+        "height": 411.42857142857144
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    },
+    {
+      "kind": "font",
+      "tree": "font-200.json",
+      "screenshot": "font-200.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 914.2857142857143,
+        "height": 411.42857142857144
+      },
+      "orientation": "landscape",
+      "fontScale": 2
+    },
+    {
+      "kind": "landscape",
+      "tree": "landscape.json",
+      "screenshot": "landscape.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 914.2857142857143,
+        "height": 411.42857142857144
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    }
+  ],
+  "keyboard": {
+    "cycled": false,
+    "stops": [
+      {
+        "index": 1
+      },
+      {
+        "index": 2
+      },
+      {
+        "index": 3
+      },
+      {
+        "index": 4
+      },
+      {
+        "index": 5
+      },
+      {
+        "index": 6
+      }
+    ]
+  }
+}

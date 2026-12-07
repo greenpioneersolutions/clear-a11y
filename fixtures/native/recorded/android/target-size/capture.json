@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "platform": "android",
+  "appId": "org.cleara11y.fixture",
+  "screen": "target-size",
+  "url": "app://org.cleara11y.fixture/target-size",
+  "device": "sdk_gphone64_arm64 (Android 15)",
+  "snapshots": [
+    {
+      "kind": "default",
+      "tree": "default.json",
+      "screenshot": "default.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 411.42857142857144,
+        "height": 914.2857142857143
+      },
+      "orientation": "portrait",
+      "fontScale": 1
+    },
+    {
+      "kind": "font",
+      "tree": "font-200.json",
+      "screenshot": "font-200.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 411.42857142857144,
+        "height": 914.2857142857143
+      },
+      "orientation": "portrait",
+      "fontScale": 2
+    },
+    {
+      "kind": "landscape",
+      "tree": "landscape.json",
+      "screenshot": "landscape.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 914.2857142857143,
+        "height": 411.42857142857144
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    }
+  ],
+  "keyboard": {
+    "cycled": true,
+    "stops": [
+      {
+        "index": 0,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/3",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "Track order",
+          "text": "",
+          "bounds": {
+            "x": 33.142857142857146,
+            "y": 169.52380952380952,
+            "width": 120,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "3",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "Track order",
+            "resource-id": "track_button",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[87,445][402,571]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "4",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "386"
+          },
+          "children": [],
+          "id": "track_button",
+          "selected": false
+        },
+        "focusedCrop": "kb-0-focused.png"
+      },
+      {
+        "index": 1,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/4",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "Close",
+          "text": "",
+          "bounds": {
+            "x": 155.42857142857142,
+            "y": 185.52380952380952,
+            "width": 16,
+            "height": 16
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "4",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "Close",
+            "resource-id": "close_small",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[408,487][450,529]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "5",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "386"
+          },
+          "children": [],
+          "id": "close_small",
+          "selected": false
+        },
+        "focusedCrop": "kb-1-focused.png",
+        "unfocusedCrop": "kb-1-unfocused.png"
+      }
+    ]
+  }
+}

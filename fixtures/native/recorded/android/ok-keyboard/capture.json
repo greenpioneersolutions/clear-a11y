@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "platform": "android",
+  "appId": "org.cleara11y.fixture",
+  "screen": "ok-keyboard",
+  "url": "app://org.cleara11y.fixture/ok-keyboard",
+  "device": "sdk_gphone64_arm64 (Android 15)",
+  "snapshots": [
+    {
+      "kind": "default",
+      "tree": "default.json",
+      "screenshot": "default.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 411.42857142857144,
+        "height": 914.2857142857143
+      },
+      "orientation": "portrait",
+      "fontScale": 1
+    },
+    {
+      "kind": "font",
+      "tree": "font-200.json",
+      "screenshot": "font-200.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 411.42857142857144,
+        "height": 914.2857142857143
+      },
+      "orientation": "portrait",
+      "fontScale": 2
+    },
+    {
+      "kind": "landscape",
+      "tree": "landscape.json",
+      "screenshot": "landscape.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 914.2857142857143,
+        "height": 411.42857142857144
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    }
+  ],
+  "keyboard": {
+    "cycled": true,
+    "stops": [
+      {
+        "index": 0,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/2",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "Save draft",
+          "text": "",
+          "bounds": {
+            "x": 16,
+            "y": 152.38095238095238,
+            "width": 379.42857142857144,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "2",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "Save draft",
+            "resource-id": "ok_save_button",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[42,400][1038,526]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "3",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "372"
+          },
+          "children": [],
+          "id": "ok_save_button",
+          "selected": false
+        },
+        "focusedCrop": "kb-0-focused.png"
+      },
+      {
+        "index": 1,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/3",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "Preview",
+          "text": "",
+          "bounds": {
+            "x": 16,
+            "y": 216.38095238095238,
+            "width": 379.42857142857144,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "3",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "Preview",
+            "resource-id": "ok_preview_button",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[42,568][1038,694]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "4",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "372"
+          },
+          "children": [],
+          "id": "ok_preview_button",
+          "selected": false
+        },
+        "focusedCrop": "kb-1-focused.png",
+        "unfocusedCrop": "kb-1-unfocused.png"
+      },
+      {
+        "index": 2,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/4",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "Send now",
+          "text": "",
+          "bounds": {
+            "x": 16,
+            "y": 280.3809523809524,
+            "width": 379.42857142857144,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "4",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "Send now",
+            "resource-id": "ok_send_button",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[42,736][1038,862]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "5",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "372"
+          },
+          "children": [],
+          "id": "ok_send_button",
+          "selected": false
+        },
+        "focusedCrop": "kb-2-focused.png",
+        "unfocusedCrop": "kb-2-unfocused.png"
+      }
+    ]
+  }
+}
