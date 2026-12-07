@@ -113,6 +113,7 @@ export default defineConfig({
             'architecture/adr/0022-ticket-export',
             'architecture/adr/0024-external-benchmark',
             'architecture/adr/0025-fix-pull-requests',
+            'architecture/adr/0026-native-app-scanning',
             'architecture/github-action',
           ],
         },

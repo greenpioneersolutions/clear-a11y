@@ -266,6 +266,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
   },
   {
+    source: 'docs/adr/0026-native-app-scanning.md',
+    slug: 'architecture/adr/0026-native-app-scanning',
+    description:
+      'ADR 0026: native app scanning with Appium, captures and pure checks; the Finding schema is unchanged.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',
