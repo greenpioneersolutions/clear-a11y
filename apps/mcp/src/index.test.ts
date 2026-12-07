@@ -7,6 +7,7 @@ describe('@clear-a11y/mcp', () => {
     expect(mcp.TOOL_NAMES).toEqual([
       'scan_url',
       'scan_repo',
+      'scan_app',
       'keyboard_walk',
       'get_findings',
       'get_report',
