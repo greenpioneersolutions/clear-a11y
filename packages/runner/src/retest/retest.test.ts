@@ -1,6 +1,14 @@
 import { createFinding } from '@clear-a11y/core';
 import { isIdSelector, normalizeName } from './locate.js';
-import { pageViewsToReopen, splitManual, viewportByName } from './retest.js';
+import {
+  APP_RETEST_MESSAGE,
+  isAppScanResult,
+  pageViewsToReopen,
+  retest,
+  splitManual,
+  viewportByName,
+  type RetestOptions,
+} from './retest.js';
 import { parseReviewExport } from './review.js';
 import { decideClickFix, type ClickFixProbe } from './verifiers.js';
 
@@ -130,5 +138,30 @@ describe('pageViewsToReopen', () => {
         [pdf],
       ),
     ).toEqual({ urls: ['https://example.org/'], viewports: ['desktop', 'mobile'] });
+  });
+});
+
+describe('app scan reports', () => {
+  const appPage = { url: 'app://org.example.shop/home', state: 'default', viewport: 'Pixel 8' };
+
+  it('recognizes a report by its app:// pages or finding pages, in any case', () => {
+    expect(isAppScanResult({ pages: [appPage] as never, findings: [] })).toBe(true);
+    expect(
+      isAppScanResult({
+        pages: [],
+        findings: [{ page: { ...appPage, url: 'APP://org.example.shop/cart' } }] as never,
+      }),
+    ).toBe(true);
+    expect(
+      isAppScanResult({ pages: [{ url: 'https://example.com/' }] as never, findings: [] }),
+    ).toBe(false);
+    expect(isAppScanResult({ pages: [], findings: [] })).toBe(false);
+  });
+
+  it('refuses to retest an app scan before opening anything', async () => {
+    const options = {
+      previous: { targets: ['app://org.example.shop'], pages: [appPage], findings: [] },
+    } as unknown as RetestOptions;
+    await expect(retest(options)).rejects.toThrow(APP_RETEST_MESSAGE);
   });
 });

@@ -44,7 +44,7 @@ Native Android: keep `android:focusable="true"` (the default for `Button`) on cl
 
 ## How it's detected
 
-With `native.keyboard` on, the scan connects a hardware keyboard to the Android emulator or device and presses Tab up to `native.maxTabStops` times (default 60), recording the focused element after each press. The walk ends early when focus comes back to the first stop: a full cycle. Stops are matched to the screen's default snapshot by developer id (`testID`), then tree path, then bounds within 2pt.
+With `native.keyboard` on, the scan connects a hardware keyboard to the Android emulator or device and presses Tab up to `native.maxTabStops` times (default 60), recording the focused element after each press. The walk ends early when focus comes back to the first stop: a full cycle. It also ends when focus stays on one control, or on nothing, for 6 presses in a row. A control that already has focus when the screen opens is recorded as stop 0. Stops are matched to the screen's default snapshot by developer id (`testID`), then tree path, then bounds within 2pt.
 
 - No stop had a focused element, and the screen has controls: one screen-level finding (confidence 0.7).
 - The walk completed a full cycle: every accessible, actionable, visible and enabled control that was never focused gets a finding (confidence 0.8). Focus on a focusable child inside a clickable row counts as reaching the row.
@@ -52,7 +52,7 @@ With `native.keyboard` on, the scan connects a hardware keyboard to the Android 
 ## Limitations
 
 - Android only: iOS keyboard walks are not captured.
-- A walk that hits the press limit before cycling proves nothing about the controls it didn't reach, so nothing is reported for them. Raise `native.maxTabStops` on long screens.
+- A walk that hits the press limit, or ends because focus stopped moving, before cycling proves nothing about the controls it didn't reach, so nothing is reported for them. Raise `native.maxTabStops` on long screens.
 - Controls reachable only with arrow keys (inside a list or grid) are reported; mark those as false positives.
 
 ## Examples

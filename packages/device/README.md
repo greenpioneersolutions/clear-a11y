@@ -56,7 +56,7 @@ What a session can do:
 | `accessibilityAudit`                                      | returns `[]`                               | Xcode's `performAccessibilityAudit`                |
 | `readWithScreenReader`                                    | TalkBack (experimental)                    | returns `[]`                                       |
 
-After opening a link, relaunching, tapping, going back, rotating or changing text size, the session waits for the screen to settle: it reads the page source every 300 ms until two reads in a row match, for at most 3 seconds.
+After opening a link, relaunching, tapping, going back, rotating or changing text size, the session waits for the screen to settle: it reads the page source every 300 ms until two reads in a row match, for at most 3 seconds. When a session starts and after `relaunch`, it first waits for the app to show labeled content (up to about 20 seconds of waiting; it warns and goes on if none appears). After a deep link it first waits up to 3 seconds for the screen to change, so it does not settle on the screen it is leaving.
 
 `readWithScreenReader` is **experimental**. It turns TalkBack on, swipes through the screen and reads what TalkBack logged. TalkBack's log format is not a stable API. TalkBack is always turned off again afterwards, even when a step fails.
 

@@ -91,6 +91,8 @@ A manual finding that names an automated rule (for example `keyboard/click-not-f
 
 A report from `clear-a11y scan ./my-app` is retested by linting the repo again. Source findings match by rule and file, nearest line first, so code added above a finding doesn't break the match. Pass `--repo <path>` when the repo has moved. Runtime findings (Storybook stories) are matched through the new findings on the same story.
 
+Reports from native app scans (`app://` pages) are refused for now: scan the app again and compare the two reports with `clear-a11y diff <old report.json> <new report.json>`.
+
 ## Scan and compare in one step
 
 `scan --previous` scans the targets you give (with your config's viewports and crawling) and compares them with a previous report:

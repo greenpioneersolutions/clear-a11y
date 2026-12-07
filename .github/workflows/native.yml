@@ -151,7 +151,7 @@ jobs:
           appium --version
           appium driver list --installed
 
-      # Picks an iPhone simulator on the newest iOS runtime and boots it, builds the app for it
+      # Creates its own iPhone simulator on the newest iOS runtime and boots it, builds the app for it
       # (the workspace and scheme are read from the generated project), installs it and scans it.
       - name: Build and scan the fixture app on an iOS simulator
         run: bash fixtures/native/scripts/run-ios.sh

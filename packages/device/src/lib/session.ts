@@ -144,7 +144,7 @@ function rectSize(value: unknown): { width: number; height: number } {
 
 /**
  * Starts an Appium session on the app (UiAutomator2 on Android, XCUITest on iOS) and returns
- * controls for it. Needs a running Appium 2 server with the matching driver; text size and
+ * controls for it. Needs a running Appium 3 server with the matching driver; text size and
  * screen reader controls also need `adb` (Android) or `xcrun simctl` (iOS simulators).
  */
 export async function openSession(options: SessionOptions): Promise<DeviceSession> {

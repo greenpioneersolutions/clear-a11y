@@ -98,7 +98,7 @@ Same result shape as `scan_url`. When only the static layer ran, a notice says s
 
 Scan a native Android or iOS app, screen by screen: missing labels, labels that don't match the visible text, missing roles, reading order, small touch targets, contrast, text that doesn't grow to 200%, screens locked to portrait and (Android, `keyboard: true`) keyboard reachability and visible focus. Local server only.
 
-It drives an emulator, simulator or device through an **Appium 2 server on this machine**, which you install and start yourself (`npm install -g appium`, `appium driver install uiautomator2` or `xcuitest`, then `npx appium`). Nothing is bundled and no AI model is called.
+It drives an emulator, simulator or device through an **Appium 3 server on this machine**, which you install and start yourself (`npm install -g appium@3`, `appium driver install uiautomator2` or `xcuitest`, then `npx appium`). Nothing is bundled and no AI model is called.
 
 | Input       | Type            | Notes                                                                                                                                |
 | ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

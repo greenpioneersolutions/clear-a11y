@@ -183,7 +183,7 @@ async function walkKeyboard(
     const node = deepestFocused(root);
 
     const repeated =
-      stops.length > 0 && (node && previous ? sameNode(node, previous) : !node && !previous);
+      stops.length > 0 && (node && previous ? isStuckOn(node, previous) : !node && !previous);
     repeats = repeated ? repeats + 1 : 1;
     previous = node;
 
@@ -234,6 +234,15 @@ function deepestFocused(root: NativeNode): NativeNode | undefined {
 }
 
 /** The same element in two page sources: same tree path, or the same developer id. */
+/**
+ * Focus did not move: the same element at the same place in the tree. Stricter than `sameNode`,
+ * because list rows often share one id (Android resource-id, React Native testID) and moving
+ * from row to row is progress, not a stuck walk.
+ */
+function isStuckOn(a: NativeNode, b: NativeNode): boolean {
+  return a.path === b.path && a.id === b.id;
+}
+
 function sameNode(a: NativeNode, b: NativeNode): boolean {
   return a.path === b.path || (!!a.id && a.id === b.id);
 }

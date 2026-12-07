@@ -21,6 +21,8 @@ root="$(cd "$here/../../.." && pwd)"
 
 default_apk="$root/fixtures/native/app/android/app/build/outputs/apk/release/app-release.apk"
 apk="${1:-${FIXTURE_APK:-$default_apk}}"
+# The script and the test run from the repo root: resolve a relative path from here first.
+case "$apk" in /*) ;; *) apk="$PWD/$apk" ;; esac
 results="$root/native-results"
 app_id="org.cleara11y.fixture"
 keyboard_dump="$results/android-keyboard.xml"
@@ -103,7 +105,7 @@ check_keyboard_barrier
 trap stop_appium EXIT
 start_appium "$results/appium-android.log"
 
-# --skip-nx-cache: the environment below is not a cache input, so never reuse an earlier run.
+# --skip-nx-cache: a live device scan is never reused from the cache, even with the same inputs.
 CLEAR_A11Y_NATIVE=android \
   CLEAR_A11Y_NATIVE_APP="$apk" \
   CLEAR_A11Y_NATIVE_DEVICE="$serial" \

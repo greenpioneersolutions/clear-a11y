@@ -29,7 +29,7 @@ Clear A11Y can scan native iOS and Android apps. It drives an emulator, simulato
 
 Only an unlabeled control is a `violation`, safe to fail CI on. `likely` means a strong signal with a small chance of a false positive. `needs-review` means a person answers a yes/no question, for example: Do all 3 controls labeled "More" do the same thing? AI findings are never `violation`.
 
-The tier in the table is each rule's usual tier. A few findings get a lower one when the evidence is weaker: an unlabeled image that is not tappable is `likely`, text with a contrast between 3:1 and 4.5:1 is `needs-review` (it passes if the text is large), and the AI judge asks a question when it is unsure. A finding can also carry a subset of its rule's criteria. The [native rules overview](rules/native/index.md) has the same list with every rule page.
+The tier in the table is each rule's usual tier. A few findings get a lower one when the evidence is weaker: an unlabeled image that is not tappable is `likely`, text with a contrast between 3:1 and 4.5:1 is `needs-review` (it passes if the text is large), a tappable plain `android.view.View` without a role is `needs-review` (React Native reports links and headers that way, and the page source does not show their role), and the AI judge asks a question when it is unsure. A finding can also carry a subset of its rule's criteria. The [native rules overview](rules/native/index.md) has the same list with every rule page.
 
 ## Requirements
 
@@ -99,7 +99,7 @@ Findings from the larger text and landscape captures name them in the report's v
 
 ## Keyboard walk
 
-The keyboard walk is Android only (on iOS, `--keyboard` is ignored). iOS needs Full Keyboard Access, which Clear A11Y does not drive yet. The walk checks that every control you can tap can also be reached with Tab, that focus never gets stuck on one control, that Tab does not jump back up the screen, and that the focused control looks different from the unfocused one (it compares screenshot crops). Unreachable controls are only reported when the walk went all the way around the screen and back to the first control: a walk that hits the `maxTabStops` limit first proves nothing about the controls it did not get to.
+The keyboard walk is Android only (on iOS, `--keyboard` is ignored). iOS needs Full Keyboard Access, which Clear A11Y does not drive yet. The walk checks that every control you can tap can also be reached with Tab, that focus never gets stuck on one control, that Tab does not jump back up the screen, and that the focused control looks different from the unfocused one (it compares screenshot crops). Unreachable controls are only reported when the walk went all the way around the screen and back to the first control: a walk that hits the `maxTabStops` limit first proves nothing about the controls it did not get to. The walk also ends early when focus stays on the same control, or on nothing, for 6 presses in a row, and that walk proves nothing about unreached controls either. A control that already has focus when the screen opens (Android does this after an earlier keyboard walk) is recorded as the first stop, number 0; it is not checked for a visible focus style, because the screenshot taken before the walk may already show it.
 
 ## Exploring
 

@@ -87,7 +87,7 @@ Results are compact on purpose: long text is truncated, screenshots are file pat
 
 It needs things the server does not install:
 
-- **Appium 2**, running on the same machine as the MCP server, with the `uiautomator2` driver (Android) or the `xcuitest` driver (iOS). Start it with `npx appium`.
+- **Appium 3** (the current drivers need it), running on the same machine as the MCP server, with the `uiautomator2` driver (Android) or the `xcuitest` driver (iOS). Start it with `npx appium`.
 - **An emulator, simulator or device** with the app installed, or a build for the server to install (`app`).
 
 | Input       | Type            | Notes                                                                                                                                   |

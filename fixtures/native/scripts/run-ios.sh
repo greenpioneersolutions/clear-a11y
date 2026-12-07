@@ -41,7 +41,11 @@ if [ -z "$udid" ]; then
   sim_name="ClearA11Y Fixture iPhone"
   # Remove simulators left by an earlier run, so the name stays unique.
   xcrun simctl list devices --json | jq -r --arg name "$sim_name" '.devices[][] | select(.name == $name) | .udid' |
-    while read -r old; do xcrun simctl delete "$old" || true; done
+    while read -r old; do
+      # A booted simulator cannot be deleted: shut it down first.
+      xcrun simctl shutdown "$old" 2> /dev/null || true
+      xcrun simctl delete "$old" || true
+    done
   udid="$(xcrun simctl create "$sim_name" "$device_type" "$runtime")"
 else
   sim_name="$(xcrun simctl list devices --json | jq -r --arg udid "$udid" '
@@ -60,6 +64,8 @@ xcrun simctl bootstatus "$udid" -b
 # --- Build ---------------------------------------------------------------------------------------
 
 app="${FIXTURE_APP:-}"
+# The test runs from the repo root: resolve a relative path from here first.
+case "$app" in "" | /*) ;; *) app="$PWD/$app" ;; esac
 if [ -z "$app" ]; then
   if [ ! -d "$ios_dir" ]; then
     echo "No iOS project at $ios_dir. Run: (cd fixtures/native/app && npx expo prebuild --platform ios)" >&2
@@ -107,7 +113,7 @@ rm -f "$results/ios.json"
 trap stop_appium EXIT
 start_appium "$results/appium-ios.log"
 
-# --skip-nx-cache: the environment below is not a cache input, so never reuse an earlier run.
+# --skip-nx-cache: a live device scan is never reused from the cache, even with the same inputs.
 CLEAR_A11Y_NATIVE=ios \
   CLEAR_A11Y_NATIVE_APP="$app" \
   CLEAR_A11Y_NATIVE_DEVICE="$sim_name" \

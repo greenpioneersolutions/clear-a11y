@@ -551,6 +551,33 @@ describe('captureScreen', () => {
       expect(capture.keyboard?.stops.every((s) => s.node === undefined)).toBe(true);
     });
 
+    it('keeps walking through list rows that share one id', async () => {
+      // Eight rows with the same testID, then a button: Tab moves one row at a time.
+      const ids = ['row', 'row', 'row', 'row', 'row', 'row', 'row', 'row', 'done'];
+      const tree = (state: Readonly<FakeState>): NativeNode =>
+        node(
+          '0',
+          { role: 'none', focusable: false, actionable: false },
+          ids.map((id, i) =>
+            node(`0/${i}`, {
+              id,
+              focused: state.tabs === (i + 1) % (ids.length + 1) && state.tabs > 0,
+              bounds: { x: 10, y: 20 + i * 50, width: 30, height: 40 },
+            }),
+          ),
+        );
+      const { session } = fakeSession({ tree });
+
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 12 },
+      );
+
+      expect(capture.keyboard?.stops.map((s) => s.node?.path)).toContain('0/8');
+      expect(capture.keyboard?.stops.length).toBeGreaterThan(STUCK_TAB_STOPS);
+    });
+
     it('restarts the stuck count when focus moves', async () => {
       // a, a, b, b, b, b, b, b: six presses in a row on "b" end the walk after eight presses.
       const { session, calls } = fakeSession({
