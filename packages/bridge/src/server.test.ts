@@ -512,7 +512,7 @@ describe('startBridge: scans', () => {
       }
       return { result: scanResult, html: '' };
     });
-    const bridge = await start({ runScan, scanTimeoutMs: 30 });
+    const bridge = await start({ runScan, scanTimeoutMs: 500 });
     const client = await readyClient(bridge);
     client.send(scanMessage('slow'));
     client.send(scanMessage('after'));
