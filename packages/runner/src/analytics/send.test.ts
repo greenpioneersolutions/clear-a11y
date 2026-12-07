@@ -436,21 +436,21 @@ describe('reportRun: v2 fields', () => {
     expect(pages.findings[0].page).toBe(0);
   });
 
-  it('sends coverage.ai only when the caller says whether AI was on', async () => {
-    const withAi = async (ai?: boolean) => {
+  it('sends coverage.optIn only when the caller gives the opt-in families', async () => {
+    const withOptIn = async (optIn?: ('ai' | 'pdf' | 'persona')[]) => {
       const outcome = await reportRun({
         ...base,
         source: 'cli',
-        ...(ai === undefined ? {} : { ai }),
+        ...(optIn === undefined ? {} : { optIn }),
         analytics: analytics('https://a.test/runs'),
         env: {},
         fetch: spyFetch().fetch,
       });
       return outcome.status === 'sent' ? outcome.event.coverage : undefined;
     };
-    expect((await withAi(true))?.ai).toBe(true);
-    expect((await withAi(false))?.ai).toBe(false);
-    expect(await withAi()).not.toHaveProperty('ai');
+    expect((await withOptIn(['pdf', 'ai']))?.optIn).toEqual(['ai', 'pdf']);
+    expect((await withOptIn([]))?.optIn).toEqual([]);
+    expect(await withOptIn()).not.toHaveProperty('optIn');
   });
 
   it('uses options.repo after analytics.repo and before the git remote', async () => {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   FIXED_STATUSES,
   isValidRepoName,
+  OPT_IN_FAMILIES,
   RETEST_STATUSES,
   RUN_EVENT_MAX_BYTES,
   RUN_EVENT_MAX_FINDINGS,
@@ -11,6 +12,7 @@ import {
   RunEventV2Schema,
   stableHash,
   type CoverageScope,
+  type OptInFamily,
   type RunEvent,
   type RunEventSource,
   type RunEventTargetType,
@@ -42,8 +44,11 @@ export interface RunEventContext {
    * sends no page hashes (a page scanned by some engines is not covered for the others).
    */
   narrowed?: RunNarrowing;
-  /** Whether an AI provider was on. Sent as `coverage.ai`; omitted when unknown. */
-  ai?: boolean;
+  /**
+   * Opt-in rule families the run had on (`optInFromConfig`). Sent as `coverage.optIn`, deduped;
+   * omitted when unknown.
+   */
+  optIn?: readonly OptInFamily[];
   /** Salt for page hashes; when absent, no hashes are sent. */
   pageHashSalt?: string;
   review?: { confirmed: number; rejected: number; skipped: number; manual: number };
@@ -99,6 +104,9 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     result.pages.every((p) => !p.error)
       ? 'full'
       : 'partial';
+  const optIn = context.optIn
+    ? OPT_IN_FAMILIES.filter((family) => context.optIn?.includes(family))
+    : undefined;
   // One id per build: the size fallback re-assembles the event and must keep it.
   const runId = context.runId ?? randomUUID();
 
@@ -153,7 +161,7 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
       coverage: {
         scope,
         ...(hashes ? { pages: hashes } : {}),
-        ...(context.ai !== undefined ? { ai: context.ai } : {}),
+        ...(optIn ? { optIn } : {}),
       },
       counts: { total: result.findings.length, byTier, bySc },
       findings: findings.slice(0, maxFindings),

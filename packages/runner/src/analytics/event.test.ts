@@ -387,12 +387,17 @@ describe('buildRunEvent', () => {
     });
   });
 
-  it('sets coverage.ai from the context, and leaves it out when unknown', () => {
-    expect(buildRunEvent(result(findings), { ...context, ai: true }).coverage.ai).toBe(true);
-    expect(buildRunEvent(result(findings), { ...context, ai: false }).coverage.ai).toBe(false);
-    expect(buildRunEvent(result(findings), context).coverage).not.toHaveProperty('ai');
+  it('sets coverage.optIn from the context, deduped in a fixed order, and leaves it out when unknown', () => {
+    const optIn = (families: readonly ('ai' | 'pdf' | 'persona')[]) =>
+      buildRunEvent(result(findings), { ...context, optIn: families }).coverage.optIn;
+    expect(optIn(['ai'])).toEqual(['ai']);
+    expect(optIn(['persona', 'ai', 'persona', 'pdf'])).toEqual(['ai', 'pdf', 'persona']);
+    expect(optIn([])).toEqual([]);
+    expect(buildRunEvent(result(findings), context).coverage).not.toHaveProperty('optIn');
     expect(
-      RunEventV2Schema.safeParse(buildRunEvent(result(findings), { ...context, ai: true })).success,
+      RunEventV2Schema.safeParse(
+        buildRunEvent(result(findings), { ...context, optIn: ['pdf', 'pdf', 'ai'] }),
+      ).success,
     ).toBe(true);
   });
 

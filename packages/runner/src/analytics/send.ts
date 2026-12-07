@@ -2,6 +2,7 @@ import { isValidRepoName } from '@clear-a11y/core';
 import type {
   AnalyticsConfig,
   CoverageScope,
+  OptInFamily,
   RunEvent,
   RunEventSource,
   RunEventTargetType,
@@ -94,13 +95,14 @@ export interface ReportRunOptions {
    */
   scope?: CoverageScope;
   /**
-   * How the run was narrowed (`--engines`, changed files, a story or page cap...). Forces
+   * How the run was narrowed (`--engines`, engines off in the config, changed files, a story or
+   * page cap, a lint-only repo scan...). Forces
    * `partial`, so a config `scope: full` can't claim coverage the run didn't have; `engines` also
    * sends no page hashes.
    */
   narrowed?: RunNarrowing;
-  /** Whether an AI provider was on (`config.ai.provider !== 'none'`); sent as `coverage.ai`. */
-  ai?: boolean;
+  /** Opt-in rule families the run had on (`optInFromConfig(config)`); sent as `coverage.optIn`. */
+  optIn?: readonly OptInFamily[];
   /** Repo name to use when `analytics.repo` is unset (before the git remote). */
   repo?: string;
   review?: RunEventContext['review'];
@@ -161,7 +163,7 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
         options.scope ??
         'partial',
       ...(options.narrowed ? { narrowed: options.narrowed } : {}),
-      ...(options.ai !== undefined ? { ai: options.ai } : {}),
+      ...(options.optIn ? { optIn: options.optIn } : {}),
       ...(pageHashSalt ? { pageHashSalt } : {}),
       ...(options.review ? { review: options.review } : {}),
       ...(options.fix ? { fix: options.fix } : {}),

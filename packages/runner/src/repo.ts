@@ -50,6 +50,7 @@ import {
 } from '@clear-a11y/repo';
 import { finalizeFindings } from './dedupe.js';
 import { scanRepoPdfs } from './repo-pdf.js';
+import { crawlReachedLimit, forEachWithinBudget } from './runtime-budget.js';
 import type { PdfValidator } from '@clear-a11y/engine-pdf';
 import {
   createScanner,
@@ -90,6 +91,10 @@ export interface RepoRuntimeSummary {
   stories?: number;
   /** True when `repo.maxStories` left some stories unscanned (Storybook mode). */
   storiesCapped?: boolean;
+  /** True when the runtime time budget (`repo.runtimeTimeoutMs`) ran out before every story or page was scanned. */
+  budgetExhausted?: boolean;
+  /** True when the `--boot` dev-server crawl reached `crawl.maxPages`, so linked pages may be unchecked. */
+  bootCrawlCapped?: boolean;
   /** Runtime pages scanned (stories or crawled pages). */
   pages: number;
   /** Runtime findings after dedupe. */
@@ -285,21 +290,14 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
   const deadline = Date.now() + repoConfig.runtimeTimeoutMs;
   let scanner: Scanner | undefined;
   try {
-    scanner = await createScanner(scannerOptions(ctx, { prepare }));
-    let scanned = 0;
-    for (const story of selection.stories) {
-      if (Date.now() > deadline) {
-        out.notices.push(
-          `Runtime time budget used up (repo.runtimeTimeoutMs): ${selection.stories.length - scanned} stories were not scanned.`,
-        );
-        break;
-      }
+    const open = await createScanner(scannerOptions(ctx, { prepare }));
+    scanner = open;
+    const run = await forEachWithinBudget(selection.stories, deadline, async (story) => {
       const url = storyIframeUrl(base, story.id);
       log.info(`scanning story ${story.id}`);
-      const r = await scanner.scanUrl(url);
-      scanned++;
+      const r = await open.scanUrl(url);
       const fallback = await storyFallback(ctx, story, source);
-      const mapped = (await mapToSource(root, scanner, url, r.findings, prepare)).map(fallback);
+      const mapped = (await mapToSource(root, open, url, r.findings, prepare)).map(fallback);
       out.findings.push(...mapped.map((f) => withPageUrl(f, rebase(f.page.url))));
       out.pages.push(...r.pages.map((p): ScannedPage => ({ ...p, url: rebase(p.url) })));
       out.errors.push(...r.errors.map((e): ScanError => ({ ...e, url: rebase(e.url) })));
@@ -320,8 +318,14 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
           engine: REPO_RUNTIME_ENGINE,
           message: `story "${story.title} / ${story.name}" did not render (Storybook error display)`,
         });
+    });
+    if (run.exhausted) {
+      summary.budgetExhausted = true;
+      out.notices.push(
+        `Runtime time budget used up (repo.runtimeTimeoutMs): ${selection.stories.length - run.done} stories were not scanned.`,
+      );
     }
-    summary.stories = scanned;
+    summary.stories = run.done;
   } finally {
     await scanner?.close();
     await server?.close();
@@ -341,7 +345,8 @@ async function scanDevServer(ctx: Context): Promise<void> {
   try {
     summary.origin = server.url;
     out.targets.push(server.url);
-    scanner = await createScanner(scannerOptions(ctx));
+    const open = await createScanner(scannerOptions(ctx));
+    scanner = open;
     const urls = await crawl(
       {
         start: [server.url],
@@ -350,22 +355,23 @@ async function scanDevServer(ctx: Context): Promise<void> {
         include: config.crawl.include,
         exclude: config.crawl.exclude,
       },
-      browserLinkSource(scanner.session, config.timeoutMs),
+      browserLinkSource(open.session, config.timeoutMs),
     );
+    if (crawlReachedLimit(urls.length, config.crawl.maxPages)) summary.bootCrawlCapped = true;
     const deadline = Date.now() + repoConfig.runtimeTimeoutMs;
-    for (const [i, url] of urls.entries()) {
-      if (Date.now() > deadline) {
-        out.notices.push(
-          `Runtime time budget used up (repo.runtimeTimeoutMs): ${urls.length - i} pages were not scanned.`,
-        );
-        break;
-      }
+    const run = await forEachWithinBudget(urls, deadline, async (url) => {
       log.info(`scanning ${url}`);
-      const r = await scanner.scanUrl(url);
-      out.findings.push(...(await mapToSource(root, scanner, url, r.findings)));
+      const r = await open.scanUrl(url);
+      out.findings.push(...(await mapToSource(root, open, url, r.findings)));
       out.pages.push(...r.pages);
       out.errors.push(...r.errors);
       out.resolved?.push(...(r.resolved ?? []));
+    });
+    if (run.exhausted) {
+      summary.budgetExhausted = true;
+      out.notices.push(
+        `Runtime time budget used up (repo.runtimeTimeoutMs): ${urls.length - run.done} pages were not scanned.`,
+      );
     }
   } finally {
     await scanner?.close().catch(() => undefined);
