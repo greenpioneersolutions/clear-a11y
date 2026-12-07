@@ -1,6 +1,11 @@
 import { AiOptionsSchema } from '@clear-a11y/ai';
 import { TierSchema } from '@clear-a11y/core';
-import { JOB_STATUSES, ScanJobPayloadSchema, type ScanJobPayload } from '@clear-a11y/queue';
+import {
+  AnyScanJobPayloadSchema,
+  HttpUrlSchema,
+  JOB_STATUSES,
+  type ScanJobPayload,
+} from '@clear-a11y/queue';
 import { z } from 'zod';
 import type { ServerConfig } from '../config.js';
 
@@ -11,17 +16,21 @@ const KEY_PROVIDERS = new Set(['anthropic', 'openai']);
 /** `ai` keys that point the server at URLs or files it would otherwise never touch. */
 const AI_KEYS_REFUSED = ['baseUrl', 'recordingsDir'];
 const AiSectionSchema = AiOptionsSchema.strict();
+/** `config.native` keys an app scan request sets at its top level instead (`appId`, ...). */
+const NATIVE_TOP_LEVEL_KEYS = ['appId', 'platform', 'screens'] as const;
 
 type Policy = Pick<ServerConfig, 'maxTargets' | 'maxPages' | 'maxTimeoutMs' | 'aiKeyEnvs'>;
 
 /**
- * The POST /scans body: the queue's `ScanJobPayload` (http(s) targets, a config validated by
- * core's ConfigSchema) plus this server's policy. Settings that would make the server read its
- * own files, write outside its data directory, crawl other origins or use secrets beyond the
- * operator's allowlist are refused. Target addresses are checked separately (SSRF guard).
+ * The POST /scans body: the queue's `ScanJobPayload` (http(s) targets, or `kind: "app"` with an
+ * app id and deep links; a config validated by core's ConfigSchema) plus this server's policy.
+ * Settings that would make the server read its own files, write outside its data directory,
+ * crawl other origins, talk to another Appium server or use secrets beyond the operator's
+ * allowlist are refused. Target addresses are checked separately (SSRF guard). Whether app scans
+ * are allowed at all is checked by the scans service (403).
  */
 export function createScanRequestSchema(policy: Policy) {
-  return ScanJobPayloadSchema.superRefine((body, ctx) => {
+  return AnyScanJobPayloadSchema.superRefine((body, ctx) => {
     const config = (body.config ?? {}) as Record<string, unknown> & {
       targets?: string[];
       auth?: { storageState?: string };
@@ -31,19 +40,71 @@ export function createScanRequestSchema(policy: Policy) {
       viewports?: unknown[];
       ai?: Record<string, unknown>;
       analytics?: { endpoint?: string };
+      native?: Record<string, unknown> & {
+        timeoutMs?: number;
+        explore?: { maxScreens?: number };
+      };
     };
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
 
-    const total = body.targets.length + (config.targets?.length ?? 0);
-    if (total > policy.maxTargets) {
-      issue(['targets'], `at most ${policy.maxTargets} targets per scan on this server`);
-    }
-    config.targets?.forEach((t, i) => {
-      if (!ScanJobPayloadSchema.shape.targets.element.safeParse(t).success) {
-        issue(['config', 'targets', i], 'must be an absolute http:// or https:// URL');
+    if (body.kind === 'app') {
+      if ((body.screens?.length ?? 0) > policy.maxTargets) {
+        issue(['screens'], `at most ${policy.maxTargets} screens per scan on this server`);
       }
-    });
+      if (body.app !== undefined) {
+        issue(
+          ['app'],
+          'is not accepted over the API (it names a file on the server); install the app on the device first',
+        );
+      }
+      if (config.targets !== undefined) {
+        issue(['config', 'targets'], 'is not used by app scans');
+      }
+      const native: NonNullable<typeof config.native> = config.native ?? {};
+      for (const key of NATIVE_TOP_LEVEL_KEYS) {
+        if (native[key] !== undefined) {
+          issue(['config', 'native', key], `goes at the top level of an app scan request (${key})`);
+        }
+      }
+      if (native['app'] !== undefined) {
+        issue(
+          ['config', 'native', 'app'],
+          'is not accepted over the API (it names a file on the server)',
+        );
+      }
+      if (native['sourceRoot'] !== undefined) {
+        issue(
+          ['config', 'native', 'sourceRoot'],
+          'is not accepted over the API (it names a folder on the server)',
+        );
+      }
+      if (native['appiumUrl'] !== undefined) {
+        issue(
+          ['config', 'native', 'appiumUrl'],
+          'is decided by the server (CLEAR_A11Y_APPIUM_URL)',
+        );
+      }
+      if ((native.timeoutMs ?? 0) > policy.maxTimeoutMs) {
+        issue(['config', 'native', 'timeoutMs'], `at most ${policy.maxTimeoutMs} on this server`);
+      }
+      if ((native.explore?.maxScreens ?? 0) > policy.maxPages) {
+        issue(
+          ['config', 'native', 'explore', 'maxScreens'],
+          `at most ${policy.maxPages} on this server`,
+        );
+      }
+    } else {
+      const total = body.targets.length + (config.targets?.length ?? 0);
+      if (total > policy.maxTargets) {
+        issue(['targets'], `at most ${policy.maxTargets} targets per scan on this server`);
+      }
+      config.targets?.forEach((t, i) => {
+        if (!HttpUrlSchema.safeParse(t).success) {
+          issue(['config', 'targets', i], 'must be an absolute http:// or https:// URL');
+        }
+      });
+    }
     if (config.auth?.storageState !== undefined) {
       issue(
         ['config', 'auth', 'storageState'],

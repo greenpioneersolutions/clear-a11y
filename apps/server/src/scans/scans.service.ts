@@ -1,12 +1,20 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { Finding, ScanResult } from '@clear-a11y/core';
-import type { Job, JobStatus, ScanJobPayload, ScanJobResult } from '@clear-a11y/queue';
+import {
+  isAppScanJobPayload,
+  scanJobTargets,
+  type Job,
+  type JobStatus,
+  type ScanJobPayload,
+  type ScanJobResult,
+} from '@clear-a11y/queue';
 import { sarifToString, toHtml, toJson, toSarif } from '@clear-a11y/reporter';
 import { allRules } from '@clear-a11y/runner';
 import type { z } from 'zod';
@@ -20,6 +28,7 @@ import { createScanRequestSchema, isJobId } from './dto.js';
 export interface ScanView {
   id: string;
   status: JobStatus;
+  /** The URLs, or `app://<appId>` for an app scan. */
   targets: string[];
   label?: string;
   progress?: Job['progress'];
@@ -38,7 +47,7 @@ export function toView(job: Job<ScanJobPayload, ScanJobResult>): ScanView {
   const view: ScanView = {
     id: job.id,
     status: job.status,
-    targets: job.payload.targets,
+    targets: scanJobTargets(job.payload),
     attempts: job.attempts,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
@@ -55,6 +64,19 @@ export function toView(job: Job<ScanJobPayload, ScanJobResult>): ScanView {
     view.links.report = `${self}/report?format=html`;
   }
   return view;
+}
+
+export const APP_SCANS_OFF =
+  'App scans are turned off on this server. The operator can turn them on with CLEAR_A11Y_ALLOW_APP_SCANS=1.';
+
+/** True when a request body asks for an app scan (`kind: "app"`), before it is validated. */
+export function isAppScanRequest(body: unknown): boolean {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    !Array.isArray(body) &&
+    (body as Record<string, unknown>)['kind'] === 'app'
+  );
 }
 
 /** Zod issues as `{ path, message }`, without the submitted values. */
@@ -83,8 +105,14 @@ export class ScansService {
     this.schema = createScanRequestSchema(config);
   }
 
-  /** Validates the body and every target (SSRF guard). Throws 400 with readable issues. */
+  /**
+   * Validates the body and every target (SSRF guard). Throws 400 with readable issues, or 403 for
+   * an app scan when this server does not allow them.
+   */
   async validate(body: unknown): Promise<ScanJobPayload> {
+    if (isAppScanRequest(body) && !this.config.allowAppScans) {
+      throw new ForbiddenException({ message: APP_SCANS_OFF });
+    }
     const parsed = this.schema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -98,6 +126,9 @@ export class ScansService {
   }
 
   async assertTargetsAllowed(payload: ScanJobPayload): Promise<void> {
+    // An app scan opens no web address: it drives the operator's own Appium server
+    // (CLEAR_A11Y_APPIUM_URL), and requests cannot point it anywhere else (see dto.ts).
+    if (isAppScanJobPayload(payload)) return;
     const targets = [...payload.targets, ...(payload.config?.targets ?? [])];
     const issues: { path: string; message: string }[] = [];
     for (const [i, target] of targets.entries()) {
