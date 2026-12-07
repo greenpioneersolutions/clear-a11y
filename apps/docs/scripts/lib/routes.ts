@@ -266,10 +266,16 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
   },
   {
-    source: 'docs/adr/0026-chrome-extension.md',
-    slug: 'architecture/adr/0026-chrome-extension',
+    source: 'docs/adr/0026-run-analytics-v2.md',
+    slug: 'architecture/adr/0026-run-analytics-v2',
     description:
-      'ADR 0026: the Chrome extension and the local bridge; Solo and Local modes, and the security model.',
+      'ADR 0026: run analytics v2 with source, coverage scope, salted page hashes and a finding lifecycle.',
+  },
+  {
+    source: 'docs/adr/0027-chrome-extension.md',
+    slug: 'architecture/adr/0027-chrome-extension',
+    description:
+      'ADR 0027: the Chrome extension and the local bridge; Solo and Local modes, and the security model.',
   },
   {
     source: 'CONTRIBUTING.md',

@@ -6,7 +6,7 @@ import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selec
 
 /**
  * Runs the static (axe-core) layer on the current document, without Playwright. Used by the
- * Chrome extension's Solo mode (ADR 0026): same rules, tiers and selectors as `engine-static`.
+ * Chrome extension's Solo mode (ADR 0027): same rules, tiers and selectors as `engine-static`.
  */
 export async function scanDocument(page: {
   url: string;

@@ -27,7 +27,7 @@ The matching private key was discarded and is not needed to load the extension u
 
 ## Permissions
 
-`debugger` is a required permission so Local mode works without a prompt. The debugger attaches only to the tab you start a scan on, only for that scan. See ADR 0026.
+`debugger` is a required permission so Local mode works without a prompt. The debugger attaches only to the tab you start a scan on, only for that scan. See ADR 0027.
 
 ## Icons
 
@@ -43,4 +43,4 @@ Minimal Local setup, after loading the unpacked extension:
 npx clear-a11y connect
 ```
 
-In the side panel's **Engine** section, choose **Connect**, then type the code it prints into **Pairing code from your terminal** and choose **Pair**. Then choose **Scan this page**; the first scan of a site asks for access to that site. The security model is in [ADR 0026](../../docs/adr/0026-chrome-extension.md).
+In the side panel's **Engine** section, choose **Connect**, then type the code it prints into **Pairing code from your terminal** and choose **Pair**. Then choose **Scan this page**; the first scan of a site asks for access to that site. The security model is in [ADR 0027](../../docs/adr/0027-chrome-extension.md).

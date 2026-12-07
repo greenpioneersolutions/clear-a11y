@@ -42,7 +42,7 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
 /**
  * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
  * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
- * behind, ADR 0026) and a page's Content-Security-Policy does not govern it. A script tag is the
+ * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
  * fallback.
  */
 async function injectAxe(page: PageContext['page']): Promise<void> {

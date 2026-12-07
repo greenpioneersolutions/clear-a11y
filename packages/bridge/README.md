@@ -27,4 +27,4 @@ socket.onmessage = (event) => {
 
 See the [documentation](https://greenpioneersolutions.github.io/clear-a11y/).
 
-The bridge is started with `npx clear-a11y connect` (or the Docker image). Setup, pairing, privacy and troubleshooting are in the [Chrome extension guide](../../docs/extension.md); the security model is in [ADR 0026](../../docs/adr/0026-chrome-extension.md).
+The bridge is started with `npx clear-a11y connect` (or the Docker image). Setup, pairing, privacy and troubleshooting are in the [Chrome extension guide](../../docs/extension.md); the security model is in [ADR 0027](../../docs/adr/0027-chrome-extension.md).

@@ -41,7 +41,7 @@ export interface LivePageScanOptions {
    * With `interactive`: run the interactive engines in a browser the scanner launches itself,
    * signed in with this Playwright storage-state file, instead of new tabs in the live page's
    * context. For hosts that must never open tabs in the user's browser (the Chrome extension
-   * bridge, ADR 0026). The caller owns and deletes the file.
+   * bridge, ADR 0027). The caller owns and deletes the file.
    */
   isolatedStorageState?: string;
   artifacts?: ArtifactSink;

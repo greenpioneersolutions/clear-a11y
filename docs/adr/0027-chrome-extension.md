@@ -1,4 +1,4 @@
-# ADR 0026: Chrome extension and local bridge
+# ADR 0027: Chrome extension and local bridge
 
 - Status: Accepted
 - Date: 2026-12-06

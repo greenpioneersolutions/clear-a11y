@@ -71,7 +71,8 @@
     "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/review": "workspace:*",
     "@clear-a11y/tickets": "workspace:*",
-    "@clear-a11y/fix": "workspace:*"
+    "@clear-a11y/fix": "workspace:*",
+    "zod": "catalog:"
   },
   "license": "Apache-2.0",
   "repository": {

@@ -60,6 +60,7 @@ describe('describeProgram', () => {
       'bench',
       'bench import-audit',
       'explain',
+      'analytics',
     ]);
     expect(ref.commands.find((c) => c.name === 'bench import-audit')?.usage).toBe(
       'clear-a11y bench import-audit [options] <audit>',

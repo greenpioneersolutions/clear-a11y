@@ -1,6 +1,10 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TestCase, TestResult } from '@playwright/test/reporter';
 import { createFinding } from '@clear-a11y/core';
 import { emptyPayload, mergePayloads } from './merge.js';
-import { readPayload, toScanResult } from './reporter.js';
+import ClearA11yReporter, { readPayload, toScanResult } from './reporter.js';
 
 describe('readPayload', () => {
   it('reads clear-a11y-scan attachments and ignores everything else', async () => {
@@ -49,5 +53,95 @@ describe('toScanResult', () => {
       resolved: [],
     });
     expect(result.checked).toBeUndefined();
+  });
+});
+
+describe('ClearA11yReporter analytics', () => {
+  const attachment = () => ({
+    name: 'clear-a11y-scan',
+    contentType: 'application/json',
+    body: Buffer.from(
+      JSON.stringify({
+        ...emptyPayload(),
+        pages: [{ url: 'http://a/x', viewport: 'd', states: ['default'] }],
+      }),
+    ),
+  });
+
+  async function run(options: ConstructorParameters<typeof ClearA11yReporter>[0]) {
+    const dir = await mkdtemp(join(tmpdir(), 'ca11y-reporter-'));
+    const reporter = new ClearA11yReporter({
+      outputDir: dir,
+      summary: false,
+      formats: ['json'],
+      env: {},
+      ...options,
+    });
+    reporter.onTestEnd({} as TestCase, { attachments: [attachment()] } as TestResult);
+    try {
+      await reporter.onEnd();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('sends one partial playwright event when an endpoint is configured', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    await run({ analytics: { endpoint: 'http://localhost:9/runs', repo: 'acme/web' }, fetch });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('http://localhost:9/runs');
+    const event = JSON.parse(String(init.body));
+    expect(event).toMatchObject({ source: 'playwright', coverage: { scope: 'partial' } });
+    expect(String(init.body)).not.toContain('http://a/x');
+  });
+
+  it('sends no page hashes: fixture scans run only some engines', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    await run({
+      analytics: {
+        endpoint: 'http://localhost:9/runs',
+        repo: 'acme/web',
+        pageHashes: true,
+        pageHashSaltEnv: 'A11Y_SALT',
+      },
+      env: { A11Y_SALT: 'org-salt' },
+      fetch,
+    });
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    const event = JSON.parse(String(init.body));
+    expect(event.coverage).toEqual({ scope: 'partial' });
+  });
+
+  it('sends nothing without an endpoint', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    await run({ analytics: {}, fetch });
+    await run({ fetch });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when DO_NOT_TRACK is set', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    await run({
+      analytics: { endpoint: 'http://localhost:9/runs', repo: 'acme/web' },
+      fetch,
+      env: { DO_NOT_TRACK: '1' },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('only warns when the send fails', async () => {
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      const fetch = vi.fn(async () => {
+        throw new Error('down');
+      });
+      await expect(
+        run({ analytics: { endpoint: 'http://localhost:9/runs', repo: 'acme/web' }, fetch }),
+      ).resolves.toBeUndefined();
+      expect(write).toHaveBeenCalledWith(expect.stringContaining('analytics event not sent'));
+    } finally {
+      write.mockRestore();
+    }
   });
 });

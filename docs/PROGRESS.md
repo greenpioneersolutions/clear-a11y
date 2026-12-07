@@ -196,6 +196,7 @@ Find issues while people work: compare runs, a localhost watch mode, scheduled d
 ## After v0.1
 
 - [x] Opt-in run analytics (ADR 0004): `analytics.endpoint` config (off by default, `DO_NOT_TRACK=1` respected), run event builder and sender in runner, `clear-a11y scan` sends one event per run, server `POST /runs` and `GET /runs/summary` on SQLite. No detection change, no benchmark delta.
+- [x] Run analytics v2 (ADR 0026): event schema v2 in core (source, coverage scope, opt-in salted page hashes, retest/review/fix outcome blocks; v1 still accepted), finding lifecycle and weekly trend computed at read time, events from `retest`, `watch`, `fix`, the GitHub Action, the Playwright reporter (`analytics` option), server schedules (`schedules/<id>`) and desktop guided reviews (Settings → Run analytics); server `GET /runs/summary` filters and outcomes, `GET /runs/lifecycle`, `GET /runs/export` (CSV with formula guard, or JSON), `DELETE /runs` and `/runs/:runId`, `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS`, automatic `analytics.db` migration; `clear-a11y analytics` writes `analytics.html` and `analytics.json`. No detection change, no benchmark delta.
 
 ## After v0.1: Guided review
 

@@ -7,7 +7,7 @@ It has two modes:
 - **Solo** runs axe-core inside the page. Nothing else to install.
 - **Local** pairs with a program on your own computer, the bridge, and runs every Clear A11Y engine (keyboard, states, visual, accessibility tree and more) on the tab.
 
-The design and the security model are in [ADR 0026](adr/0026-chrome-extension.md). Developer notes are in [`apps/extension/README.md`](../apps/extension/README.md) and [`packages/bridge/README.md`](../packages/bridge/README.md).
+The design and the security model are in [ADR 0027](adr/0027-chrome-extension.md). Developer notes are in [`apps/extension/README.md`](../apps/extension/README.md) and [`packages/bridge/README.md`](../packages/bridge/README.md).
 
 ## Install
 
@@ -117,7 +117,7 @@ The hidden browser loads the page's URL fresh. It does not see data that only ex
 
 - Nothing leaves your computer by default. The extension talks only to the bridge on `127.0.0.1`, and the bridge runs the engines locally.
 - Page content goes to an AI model only if you configured a provider in the bridge config, and then only to that provider. See [AI providers](providers.md). The default is none.
-- The bridge listens on loopback only, requires a pairing code, and accepts connections only from the extension. The full list of protections is in [ADR 0026](adr/0026-chrome-extension.md).
+- The bridge listens on loopback only, requires a pairing code, and accepts connections only from the extension. The full list of protections is in [ADR 0027](adr/0027-chrome-extension.md).
 - Saved scans are written to your disk and contain page text and selectors. Don't commit `.clear-a11y/` to a public repo if you scanned a signed-in page.
 
 ## Saved reports

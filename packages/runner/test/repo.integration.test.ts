@@ -111,10 +111,24 @@ describe('scanRepo with a built Storybook (integration)', () => {
     });
     expect(runtime.stories).toBe(2);
     expect(notices).toEqual([expect.stringMatching(/first 2 of 4 stories \(repo.maxStories\)/)]);
+    expect(runtime.storiesCapped).toBe(true);
+    expect(runtime.budgetExhausted).toBeUndefined();
     expect(result.pages.map((p) => storyIdFromUrl(p.url)).filter(Boolean)).toEqual([
       'components-button--primary',
       'components-button--icon-only',
     ]);
+  }, 120_000);
+
+  it('flags a runtime time budget that ran out before every story was scanned', async () => {
+    const { runtime, notices } = await scanRepo({
+      path: repoDir('storybook-sample'),
+      config,
+      only: ['static'],
+      repo: { maxStories: 3, runtimeTimeoutMs: 1 },
+    });
+    expect(runtime.budgetExhausted).toBe(true);
+    expect(runtime.stories).toBeLessThan(3);
+    expect(notices.join('\n')).toMatch(/Runtime time budget used up/);
   }, 120_000);
 });
 
@@ -148,6 +162,8 @@ describe('scanRepo --boot (integration)', () => {
     expect(pid).toBeGreaterThan(0);
     expect(groupAlive(pid)).toBe(false);
     expect(runtime).toMatchObject({ mode: 'dev-server', pages: 3 });
+    // Three pages under the default crawl.maxPages (20): the crawl was not cut short.
+    expect(runtime.bootCrawlCapped).toBeUndefined();
     const origin = runtime.origin as string;
     expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
     expect(result.targets).toEqual([`repo:${repoDir('static-app-sample')}`, origin]);
@@ -160,6 +176,16 @@ describe('scanRepo --boot (integration)', () => {
       );
     expect(hit('/', 'static/link-name', '#cart-link')).toBe(true);
     expect(hit('/form', 'static/label', '#contact-email')).toBe(true);
+  }, 120_000);
+
+  it('flags a boot crawl that reached crawl.maxPages', async () => {
+    const { runtime } = await scanRepo({
+      path: repoDir('static-app-sample'),
+      config: { ...config, crawl: { maxPages: 2 } },
+      only: ['static'],
+      repo: { boot: true },
+    });
+    expect(runtime).toMatchObject({ mode: 'dev-server', pages: 2, bootCrawlCapped: true });
   }, 120_000);
 
   it('keeps the static results and kills the server when booting fails', async () => {

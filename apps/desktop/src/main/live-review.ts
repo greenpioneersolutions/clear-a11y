@@ -36,6 +36,12 @@ export interface LiveReviewServiceOptions {
   /** Playwright's Chromium, or undefined when it is not installed. */
   executablePath(): string | undefined;
   onProgress(progress: LiveReviewProgress): void;
+  /**
+   * Called once when a review run ends, with the final session and the session as it was when
+   * the run started. Not awaited: sending analytics must never delay closing the review window.
+   * Must not throw.
+   */
+  onRunEnd?(session: ReviewSession, before: ReviewSession): void;
   env?: Record<string, string | undefined>;
   /** Tests only: run without a window. */
   headless?: boolean;
@@ -137,6 +143,11 @@ export class LiveReviewService {
         name: 'clear-a11y desktop',
         version: o.appVersion,
       });
+      try {
+        o.onRunEnd?.(out.session, session);
+      } catch {
+        // A reporting hook must never break the review.
+      }
       const st = sessionStats(out.session);
       const summary: LiveReviewSummary = {
         scanId,

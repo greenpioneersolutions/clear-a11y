@@ -2,7 +2,7 @@ import type { ClientMessage, ServerMessage } from '@clear-a11y/bridge/protocol';
 import { errorMessage, isRecord } from './util.js';
 
 // Forwards CDP between the local bridge and chrome.debugger for ONE tab: the tab the user started a
-// Local scan on (security model item 5, ADR 0026). Every cdp-* message for any other tab is refused.
+// Local scan on (security model item 5, ADR 0027). Every cdp-* message for any other tab is refused.
 
 /** The chrome.debugger API surface we use. index.ts adapts `chrome.debugger` to it; tests pass a fake. */
 export interface DebuggerApi {
