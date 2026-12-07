@@ -6,14 +6,20 @@ Private package (`@clear-a11y/desktop`, Nx project `desktop`). Installers, signi
 
 ## Features
 
-- **Targets.** Add web page URLs (http/https only) or local repo folders (folder picker, or type the path). Remove them any time. Stored in `targets.json` in the app data folder.
-- **Scans with progress.** One queue-backed job per target, run one at a time in the main process with `@clear-a11y/runner` (`scan` for URLs, `scanRepo` for folders). Progress per page; **Cancel** stops a scan between pages and drops its result. Past scans stay listed across restarts.
+- **Targets.** Add web page URLs (http/https only), local repo folders (folder picker, or type the path) or native apps (`app://<appId>` in the web address field, for example `app://com.example.shop`, with the Android package name or iOS bundle id). Remove them any time. Stored in `targets.json` in the app data folder.
+- **Scans with progress.** One queue-backed job per target, run one at a time in the main process with `@clear-a11y/runner` (`scan` for URLs, `scanRepo` for folders, `scanApp` for apps). Progress per page (per screen for apps); **Cancel** stops a scan between pages and drops its result. Past scans stay listed across restarts.
 - **Report.** Findings grouped by tier (Violation, Likely issue, Needs review) with plain-language meanings, a tier filter, and details per finding (WCAG criterion, element, page, rule, engine, fix, screenshot). **Show the full HTML report** embeds the same `toHtml` report the CLI writes, in a sandboxed frame.
 - **Focus path.** The keyboard walk drawn over the element boxes: numbered stops, arrows in Tab order, backward jumps red, dashed and labelled "backward", followed by the same path as a numbered list (the text alternative). Layout comes from the reporter's `layoutFocusPath`.
 - **Review questions.** One `needs-review` question at a time: Yes, No or Skip, with an optional note. Shortcuts Alt+Shift+Y, Alt+Shift+N, Alt+Shift+S (never a single key, WCAG 2.1.4). Answers are saved locally as calibration data and never change a finding's tier.
 - **Review live.** Opens the scan's pages in a headed Playwright Chromium window with the guided review overlay from `@clear-a11y/review` (the same as `clear-a11y review`): every finding, Agree / Disagree / Skip, issues the scan missed, focus paths, state replay, form posts and navigation blocked. One review at a time; the session lives in `review/<scan id>/` and resumes when you press **Review live** again. Each verdict is also a calibration row (with `verdict`), and the audit report is written next to the session. See [docs/review.md](../../docs/review.md).
 - **Settings.** AI provider (default **None**), model, the **name** of the environment variable that holds the API key, base URL for Azure/Ollama, which key variables are set (yes/no only), **Test connection**. Scan options (crawl same-site links, page cap). Browser setup. Export review answers as JSON.
 - **Keyboard and screen readers.** Landmarks, one `h1` per view, focus moves to the view heading on navigation and the change is announced in a polite live region, visible focus, AA contrast in light and dark, reduced motion respected, reflow at 320 CSS px, 40px+ targets, and an app menu with Ctrl/Cmd+1...6 for the six views.
+
+### Native app targets
+
+An `app://<appId>` target is scanned through an Appium server on this computer, the same way as `clear-a11y scan app://<appId>` ([Native apps](../../docs/native.md)). The desktop app installs nothing: you start Appium 3 (with the `uiautomator2` or `xcuitest` driver) and an emulator, simulator or device with the app already installed. The scan uses the `native` defaults: Appium at `http://127.0.0.1:4723`, the screen shown after the app launches, a larger text size and landscape, and the iOS audit. If Appium does not answer, the scan fails with a one-line message saying where it looked.
+
+The desktop app has no settings for the other app options yet (platform, deep links to screens, keyboard walk, exploring, a build to install). The platform cannot be guessed without a build, so until a platform setting exists, app scans in the desktop app stop with "Cannot tell the platform". Use the CLI (`--platform`, `--screen` and the other app options) for those scans.
 
 ## Run it
 

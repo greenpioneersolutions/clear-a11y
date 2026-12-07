@@ -127,10 +127,10 @@ xcrun simctl openurl booted clearfixture://screen/contrast                      
 
 ## Scan and record captures
 
-Scanning drives the app through Appium 2, which you install yourself (it is not a dependency of this repo):
+Scanning drives the app through Appium 3, which you install yourself (it is not a dependency of this repo). The current `uiautomator2` and `xcuitest` drivers need Appium 3:
 
 ```sh
-npm install -g appium
+npm install -g appium               # Appium 3
 appium driver install uiautomator2   # Android
 appium driver install xcuitest       # iOS
 appium                               # leave it running

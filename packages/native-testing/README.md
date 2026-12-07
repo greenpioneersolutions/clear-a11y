@@ -13,7 +13,7 @@ Run [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) inside the
 npm install --save-dev @clear-a11y/native-testing
 ```
 
-Needs Node.js 22.13 or newer, and tests that drive your app through Appium 2 (the `uiautomator2` driver for Android, `xcuitest` for iOS). Appium is not bundled.
+Needs Node.js 22.13 or newer, and tests that drive your app through Appium 3 (the `uiautomator2` driver for Android, `xcuitest` for iOS: `npm i -g appium`, then `appium driver install uiautomator2` or `appium driver install xcuitest`). Appium is not bundled.
 
 ## WebdriverIO
 
