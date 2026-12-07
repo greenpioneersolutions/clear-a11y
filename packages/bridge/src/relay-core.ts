@@ -47,19 +47,18 @@ export interface ExtensionPort {
   ): Promise<unknown>;
 }
 
-/** Root-session methods that would create or destroy targets or contexts in the user's own browser. */
-const REFUSED_ROOT_METHODS = new Set([
+/**
+ * Methods that would create or destroy targets or contexts in the user's own browser. Refused on the root
+ * session and on the tab session alike, since both reach the user's tab. Playwright sends Page.close on
+ * the page session for `page.close({ runBeforeUnload: true })`; forwarding it would close the user's tab.
+ */
+const REFUSED_METHODS = new Set([
+  'Page.close',
   'Target.createTarget',
   'Target.createBrowserContext',
   'Target.disposeBrowserContext',
   'Target.closeTarget',
 ]);
-
-/**
- * Tab-session methods refused for the same reason. Playwright sends Page.close on the page session for
- * `page.close({ runBeforeUnload: true })`; forwarding it would close the user's tab.
- */
-const REFUSED_TAB_METHODS = new Set(['Page.close']);
 
 class RelayError extends Error {}
 
@@ -130,9 +129,10 @@ export class RelayCore {
 
   private async dispatch(request: CdpRequest): Promise<unknown> {
     const { method, params, sessionId } = request;
+    if (REFUSED_METHODS.has(method)) throw new RelayError(NOT_AVAILABLE);
     if (sessionId === undefined) return this.dispatchRoot(method, params);
     if (sessionId === TAB_SESSION) {
-      if (REFUSED_TAB_METHODS.has(method)) throw new RelayError(NOT_AVAILABLE);
+      if (method === 'Browser.close') return {};
       return this.forward(method, params, undefined);
     }
     // A child session (frame or worker) that Chrome reported through the tab.
@@ -143,7 +143,6 @@ export class RelayCore {
     method: string,
     params: Record<string, unknown> | undefined,
   ): Promise<unknown> {
-    if (REFUSED_ROOT_METHODS.has(method)) throw new RelayError(NOT_AVAILABLE);
     switch (method) {
       case 'Browser.getVersion':
         return {

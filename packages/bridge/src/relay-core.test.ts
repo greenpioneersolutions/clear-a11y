@@ -290,6 +290,33 @@ describe('RelayCore sessions', () => {
     expect(calls).toEqual([]);
   });
 
+  it('refuses Page.close on the root session', async () => {
+    const { relay, sent, calls } = setup();
+    await relay.handlePlaywright({ id: 15, method: 'Page.close' });
+    expect(sent).toEqual([
+      { id: 15, error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' } },
+    ]);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses Target.createTarget on the tab session and Target.closeTarget on a child session', async () => {
+    const { relay, sent, calls } = setup();
+    await relay.handlePlaywright({ id: 16, sessionId: TAB_SESSION, method: 'Target.createTarget' });
+    await relay.handlePlaywright({ id: 17, sessionId: 'child', method: 'Target.closeTarget' });
+    expect(sent.map((m) => (m as { error?: { message: string } }).error?.message)).toEqual([
+      'Not available through the Clear A11Y extension relay',
+      'Not available through the Clear A11Y extension relay',
+    ]);
+    expect(calls).toEqual([]);
+  });
+
+  it('answers Browser.close on the tab session with a no-op', async () => {
+    const { relay, sent, calls } = setup();
+    await relay.handlePlaywright({ id: 18, sessionId: TAB_SESSION, method: 'Browser.close' });
+    expect(sent).toEqual([{ id: 18, sessionId: TAB_SESSION, result: {} }]);
+    expect(calls).toEqual([]);
+  });
+
   it('never throws, even when send throws', async () => {
     const port: ExtensionPort = {
       attach: () => Promise.resolve({ ...tabInfo }),

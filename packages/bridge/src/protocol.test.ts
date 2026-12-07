@@ -76,6 +76,11 @@ describe('client messages', () => {
     expect(parseClientMessage(JSON.stringify(scan))).toBeUndefined();
   });
 
+  it.each(['../x', 'a/b', 'a b', ''])('rejects scan id %j', (badId) => {
+    const scan = { type: 'scan', id: badId, tabId: 1, url: 'https://e.com/', interactive: false };
+    expect(parseClientMessage(JSON.stringify(scan))).toBeUndefined();
+  });
+
   it('caps id and method lengths', () => {
     const scan = { type: 'scan', id: 'a'.repeat(65), tabId: 1, url: 'https://e.com/', interactive: false };
     expect(parseClientMessage(JSON.stringify(scan))).toBeUndefined();

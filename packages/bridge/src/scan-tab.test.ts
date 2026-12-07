@@ -21,7 +21,7 @@ const live: LivePageScanResult = {
 };
 
 function setup(opts: { noPage?: boolean; scanError?: Error } = {}) {
-  const page = { evaluate: vi.fn(async () => [['k', 'v']]) };
+  const page = { evaluate: vi.fn(async () => [['k', 'v']]), url: () => 'https://example.com/current' };
   const close = vi.fn(async () => undefined);
   const browser = {
     contexts: () => [{ pages: () => (opts.noPage ? [] : [page]) }],
@@ -74,7 +74,7 @@ describe('runTabScan', () => {
   it('copies the session into a temp file for interactive scans and removes it afterwards', async () => {
     const { deps, calls, tabCommand } = setup();
     await runTabScan({ ...request, interactive: true }, deps);
-    expect(tabCommand).toHaveBeenCalledWith('Network.getCookies', { urls: [request.url] });
+    expect(tabCommand).toHaveBeenCalledWith('Network.getCookies', { urls: ['https://example.com/current'] });
     const path = calls[0]?.isolatedStorageState;
     expect(path).toEqual(expect.any(String));
     await expect(access(path as string)).rejects.toThrow();

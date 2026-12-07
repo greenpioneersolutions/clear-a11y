@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // Browser-safe: the extension imports this file. Only zod, core and ./constants.js may be imported.
 
-const id = z.string().min(1).max(64);
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const method = z.string().min(1).max(128);
 const int = z.number().int();
 

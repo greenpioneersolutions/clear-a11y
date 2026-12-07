@@ -83,14 +83,17 @@ export async function runTabScan(
     if (!page) throw new Error('The tab is not available. Reload it and scan again.');
 
     if (request.interactive) {
+      // Cookies and the storage-state origin both come from the page's current URL, so they describe
+      // the same origin even if the tab navigated after the scan was requested.
+      const pageUrl = page.url();
       const response = (await deps.tabCommand('Network.getCookies', {
-        urls: [request.url],
+        urls: [pageUrl],
       })) as { cookies?: CdpCookie[] } | undefined;
       const entries = await page
         .evaluate(() => Object.entries(localStorage))
         .catch((): Array<[string, string]> => []);
       tmp = await writeTempStorageState(
-        toStorageState(response?.cookies ?? [], request.url, entries),
+        toStorageState(response?.cookies ?? [], pageUrl, entries),
       );
     }
 
