@@ -83,7 +83,25 @@ Rules every implementation follows (checked by the shared contract suite):
 
 ## Scan jobs
 
-`ScanJobPayloadSchema` (Zod) is the payload the Clear A11Y server queues: `targets` (absolute http(s) URLs, 1 to 100), optional `config` (the `clear-a11y.config.json` shape, validated by `ConfigSchema` from `@clear-a11y/core`, unknown top-level keys refused) and an optional `label`. `ScanJobResult` is the summary a scan job stores (`resultRef`, `summary`, `pages`, `errors`).
+The Clear A11Y server queues two kinds of scan job. `AnyScanJobPayloadSchema` (Zod) accepts both; `parseScanJobPayload(input)` validates one and throws a `ZodError` naming the wrong field.
+
+- **URL scans** (`ScanJobPayloadSchema`, also exported as `UrlScanJobPayloadSchema`): `kind: "url"` or no `kind` at all (jobs queued before app scans existed have none), `targets` (absolute http(s) URLs, 1 to 100), an optional `config` and an optional `label`.
+- **Native app scans** (`AppScanJobPayloadSchema`, [ADR 0026](https://github.com/greenpioneersolutions/clear-a11y/blob/main/docs/adr/0026-native-app-scanning.md)): `kind: "app"`, `appId` (an Android package name or iOS bundle id such as `com.example.shop`, checked by `AppIdSchema`), an optional `app` (a build to install first: `.apk`, `.app` or `.ipa`), an optional `platform` (`android` or `ios`), optional `screens` (deep links such as `myapp://settings`, at most 100, checked by `DeepLinkSchema`, which refuses `javascript:`, `data:`, `file:`, `vbscript:` and `blob:` links), and the same optional `config` and `label`. Without `screens`, the screen shown after launch is scanned. The worker puts these fields into `config.native`.
+
+```ts
+import { parseScanJobPayload, isAppScanJobPayload, scanJobTargets } from '@clear-a11y/queue';
+
+const payload = parseScanJobPayload({
+  kind: 'app',
+  appId: 'com.example.shop',
+  platform: 'android',
+  screens: ['myapp://home', 'myapp://settings'],
+});
+isAppScanJobPayload(payload); // true
+scanJobTargets(payload); // ['app://com.example.shop']
+```
+
+In both kinds, `config` is the `clear-a11y.config.json` shape, validated by `ConfigSchema` from `@clear-a11y/core` (unknown top-level keys refused) and stored as given; defaults are applied when the job runs. Both schemas are strict: unknown fields are refused. `isAppScanJobPayload(payload)` tells the two apart, and `scanJobTargets(payload)` gives what a job list shows: the URLs, or `app://<appId>`. These schemas check shape only: the server adds its own policy on top (for example, it refuses `app` because it names a file on the server). `ScanJobResult` is the summary a scan job stores (`resultRef`, `summary`, `pages`, `errors`).
 
 ## Schedules
 
