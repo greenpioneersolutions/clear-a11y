@@ -6,10 +6,11 @@ import { readJsonFile, writeJsonFile } from './json-file.js';
 /** Defaults: provider `none` (nothing leaves the machine), no crawling. */
 export const defaultSettings = (): Settings => SettingsSchema.parse({}) as Settings;
 
-/** Applies a validated patch. `ai` is replaced as a whole so stale fields don't linger. */
+/** Applies a validated patch. `ai` and `analytics` are replaced as a whole so stale fields don't linger. */
 export function applyPatch(current: Settings, patch: SettingsPatch): Settings {
   const next: Settings = {
     ai: patch.ai ? { ...patch.ai } : current.ai,
+    analytics: patch.analytics ? { ...patch.analytics } : current.analytics,
     scan: { ...current.scan, ...(patch.scan ?? {}) },
     browsers: { ...current.browsers },
   };

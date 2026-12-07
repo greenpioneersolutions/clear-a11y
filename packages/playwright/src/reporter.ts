@@ -1,9 +1,16 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
+import type { z } from 'zod';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
-import { SCAN_RESULT_SCHEMA_VERSION, summarize, type ScanResult } from '@clear-a11y/core';
+import {
+  AnalyticsConfigSchema,
+  SCAN_RESULT_SCHEMA_VERSION,
+  summarize,
+  type AnalyticsConfig,
+  type ScanResult,
+} from '@clear-a11y/core';
 import { parseFormats, writeReports, type ReportFormat } from '@clear-a11y/reporter';
-import { VERSION } from '@clear-a11y/runner';
+import { reportRun, VERSION, type ReportRunOptions } from '@clear-a11y/runner';
 import { ATTACHMENT_NAME, mergePayloads, PAYLOAD_VERSION, type ScanPayload } from './merge.js';
 
 export interface ClearA11yReporterOptions {
@@ -13,6 +20,15 @@ export interface ClearA11yReporterOptions {
   formats?: ReportFormat[];
   /** Print a one-line summary at the end. Default true. */
   summary?: boolean;
+  /**
+   * Opt-in run analytics, same shape as the `analytics` section of a Clear A11Y config. With an
+   * `endpoint`, one summary event (counts and finding ids, never URLs or page text) is sent to your
+   * own server after the reports are written. Off by default; `DO_NOT_TRACK=1` always wins.
+   */
+  analytics?: z.input<typeof AnalyticsConfigSchema>;
+  /** Test seams for the analytics send. Not part of the documented options. */
+  fetch?: ReportRunOptions['fetch'];
+  env?: NodeJS.ProcessEnv;
 }
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -63,11 +79,20 @@ export default class ClearA11yReporter implements Reporter {
   private readonly pending: Promise<void>[] = [];
   private readonly formats: ReportFormat[];
   private outputDir: string;
+  private readonly analytics: AnalyticsConfig | undefined;
   private startedAt = new Date().toISOString();
 
   constructor(private readonly options: ClearA11yReporterOptions = {}) {
     this.formats = parseFormats(options.formats ?? ['json', 'sarif', 'html']);
     this.outputDir = resolve(options.outputDir ?? 'clear-a11y-report');
+    if (options.analytics) {
+      const parsed = AnalyticsConfigSchema.safeParse(options.analytics);
+      if (parsed.success) this.analytics = parsed.data;
+      else
+        process.stderr.write(
+          `clear-a11y: analytics options ignored (${parsed.error.issues.map((i) => `${i.path.join('.') || 'analytics'}: ${i.message}`).join('; ')}).\n`,
+        );
+    }
   }
 
   onBegin(config: FullConfig): void {
@@ -104,6 +129,20 @@ export default class ClearA11yReporter implements Reporter {
       await writeFile(file, Buffer.from(base64, 'base64'));
     }
     const written = await writeReports(result, this.outputDir, this.formats);
+    await reportRun({
+      result,
+      source: 'playwright',
+      scope: 'partial',
+      // The fixture runs only the in-place engines by default, so a scanned page is not covered
+      // for the rest: never claim page coverage.
+      narrowed: 'engines',
+      target: 'url',
+      analytics: this.analytics,
+      gitDir: process.cwd(),
+      warn: (line) => void process.stderr.write(line),
+      ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
+      ...(this.options.env ? { env: this.options.env } : {}),
+    });
     if (this.options.summary === false) return;
     const t = result.summary.byTier;
     const known = merged.known.length ? `, ${merged.known.length} already in the baseline` : '';

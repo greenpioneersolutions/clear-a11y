@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type {
   AiSettings,
+  AnalyticsSettings,
   AppInfo,
   BrowserInstallProgress,
   BrowserStatus,
@@ -314,6 +315,99 @@ function ProviderSection({ api, announce }: Pick<ViewProps, 'api' | 'announce'>)
   );
 }
 
+function AnalyticsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce'>) {
+  const [analytics, setAnalytics] = useState<AnalyticsSettings>({ endpoint: '' });
+  const [error, setError] = useState<string>();
+  const [saved, setSaved] = useState<string>();
+
+  useEffect(() => {
+    api.settings
+      .get()
+      .then((settings) => setAnalytics(settings.analytics))
+      .catch((err) => setError(errorMessage(err)));
+  }, [api]);
+
+  const update = (patch: Partial<AnalyticsSettings>) => {
+    setSaved(undefined);
+    setAnalytics((cur) => ({ ...cur, ...patch }));
+  };
+
+  const save = async (event: Event) => {
+    event.preventDefault();
+    setError(undefined);
+    setSaved(undefined);
+    const clean: AnalyticsSettings = { endpoint: analytics.endpoint.trim() };
+    if (analytics.repo?.trim()) clean.repo = analytics.repo.trim();
+    if (analytics.tokenEnv?.trim()) clean.tokenEnv = analytics.tokenEnv.trim();
+    try {
+      const next = await api.settings.set({ analytics: clean });
+      setAnalytics(next.analytics);
+      setSaved('Analytics settings saved.');
+      announce('Analytics settings saved.');
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  return (
+    <form class="card" onSubmit={save} noValidate aria-labelledby="analytics-heading">
+      <h2 id="analytics-heading">Run analytics</h2>
+      <p>
+        Nothing is sent unless you set an endpoint. When a guided review ends, the app sends one
+        summary to your own server: how many findings you confirmed, rejected and skipped, and how
+        many you logged yourself, plus the repo name you set here. It never sends page text, URLs or
+        findings.
+      </p>
+      <div class="field">
+        <label for="analytics-endpoint">Endpoint URL (optional)</label>
+        <input
+          id="analytics-endpoint"
+          type="url"
+          spellcheck={false}
+          autoComplete="off"
+          value={analytics.endpoint}
+          onInput={(e) => update({ endpoint: (e.currentTarget as HTMLInputElement).value })}
+        />
+      </div>
+      <div class="field">
+        <label for="analytics-repo">Repo name (optional)</label>
+        <input
+          id="analytics-repo"
+          type="text"
+          spellcheck={false}
+          autoComplete="off"
+          value={analytics.repo ?? ''}
+          onInput={(e) => update({ repo: (e.currentTarget as HTMLInputElement).value })}
+        />
+      </div>
+      <div class="field">
+        <label for="analytics-token-env">Token environment variable (optional)</label>
+        <input
+          id="analytics-token-env"
+          type="text"
+          spellcheck={false}
+          autoComplete="off"
+          value={analytics.tokenEnv ?? ''}
+          aria-describedby="analytics-token-hint"
+          onInput={(e) => update({ tokenEnv: (e.currentTarget as HTMLInputElement).value })}
+        />
+        <p class="hint" id="analytics-token-hint">
+          The name of the variable, not the token. Set the variable before you start the app.
+        </p>
+      </div>
+      <ErrorText message={error} />
+      <p role="status" class="ok-text">
+        {saved || null}
+      </p>
+      <div class="button-row">
+        <button type="submit" class="button primary">
+          Save analytics
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function ScanOptionsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce'>) {
   const [settings, setSettings] = useState<Settings>();
   const [error, setError] = useState<string>();
@@ -444,6 +538,7 @@ export function SettingsView({ api, announce }: ViewProps) {
         <BrowserSection api={api} announce={announce} />
         <ProviderSection api={api} announce={announce} />
         <ScanOptionsSection api={api} announce={announce} />
+        <AnalyticsSection api={api} announce={announce} />
         <CalibrationSection api={api} announce={announce} />
         <AboutSection api={api} />
       </div>

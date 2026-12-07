@@ -208,8 +208,17 @@ export interface AiSettings {
   baseUrl?: string;
 }
 
+/** Opt-in run analytics. Nothing is sent while `endpoint` is empty. Never holds a token. */
+export interface AnalyticsSettings {
+  endpoint: string;
+  repo?: string;
+  /** Name of the environment variable that holds the bearer token. Never the token itself. */
+  tokenEnv?: string;
+}
+
 export interface Settings {
   ai: AiSettings;
+  analytics: AnalyticsSettings;
   scan: {
     /** Also scan same-site pages linked from the target. */
     crawl: boolean;
@@ -223,6 +232,7 @@ export interface Settings {
 
 export interface SettingsPatch {
   ai?: AiSettings;
+  analytics?: AnalyticsSettings;
   scan?: Partial<Settings['scan']>;
   browsers?: { path?: string | null };
 }

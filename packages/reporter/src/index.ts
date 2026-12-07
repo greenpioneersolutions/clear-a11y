@@ -37,3 +37,10 @@ export {
 } from './retest/index.js';
 export { renderRetest } from './html/retest.js';
 export { baselineStates } from './sarif/to-sarif.js';
+export {
+  renderAnalyticsHtml,
+  formatDuration,
+  type AnalyticsDashboardData,
+  type AnalyticsQuery,
+  type AnalyticsRunsSummary,
+} from './analytics-html.js';

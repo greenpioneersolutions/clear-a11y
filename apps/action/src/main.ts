@@ -5,6 +5,8 @@ import * as core from '@actions/core';
 import type { Logger } from '@clear-a11y/browser';
 import {
   SCAN_RESULT_SCHEMA_VERSION,
+  isValidRepoName,
+  resolveConfig,
   summarize,
   type ClearA11yConfigInput,
   type ScanResult,
@@ -19,7 +21,19 @@ import {
   type ChangeTargets,
 } from '@clear-a11y/repo';
 import { toMarkdownSummary, writeReports } from '@clear-a11y/reporter';
-import { allRules, scan, scanRepo, VERSION } from '@clear-a11y/runner';
+import {
+  allRules,
+  enginesNarrowedByConfig,
+  optInFromConfig,
+  reportRun,
+  scan,
+  scanRepo,
+  splitByTarget,
+  VERSION,
+  type RepoRuntimeSummary,
+  type RunEventInput,
+  type RunNarrowing,
+} from '@clear-a11y/runner';
 import { readEventRange, type CommitRange } from './event.js';
 import { readInputs, type ActionInputs } from './inputs.js';
 import { failureMessage, tierCounts, upsertPrComment } from './outputs.js';
@@ -42,6 +56,112 @@ export interface RunResult {
   changedFiles?: string[];
   summary: string;
 }
+
+/**
+ * How an action run was narrowed, for run analytics: `pages` when it scanned only what changed
+ * (`changed-only` with a commit range), `max-pages` cut the pages, stories or crawl short, or the
+ * repo scan was lint only (no stories: `storybook-static` unset or nothing matched) or its
+ * runtime layer stopped early. The action has no engine selection; engines switched off in the
+ * config make `sendRunAnalytics` send `engines` instead.
+ */
+export function actionNarrowing(run: {
+  changedOnly: boolean;
+  pages: { matched: number; scanned: number };
+  stories: { matched: number; scanned: number };
+  crawl?: { pages: number; maxPages: number };
+  /** The repo scan's runtime summary, when the run scanned the repo. */
+  repoRuntime?: Pick<
+    RepoRuntimeSummary,
+    'pages' | 'storiesCapped' | 'budgetExhausted' | 'bootCrawlCapped' | 'runtimeFailed'
+  >;
+}): RunNarrowing | undefined {
+  const capped =
+    run.pages.scanned < run.pages.matched ||
+    run.stories.scanned < run.stories.matched ||
+    (run.crawl !== undefined && run.crawl.pages >= run.crawl.maxPages);
+  const rt = run.repoRuntime;
+  const repoShort =
+    rt !== undefined &&
+    (rt.pages === 0 ||
+      rt.storiesCapped === true ||
+      rt.budgetExhausted === true ||
+      rt.bootCrawlCapped === true ||
+      rt.runtimeFailed === true);
+  return run.changedOnly || capped || repoShort ? 'pages' : undefined;
+}
+
+/**
+ * Opt-in run analytics: a no-op unless `analytics.endpoint` is in the config file. The repo is
+ * `GITHUB_REPOSITORY` unless `analytics.repo` is set. A failure is a warning, never an error.
+ * A `narrowed` run is always `partial`, whatever `analytics.scope` says. A config that switches
+ * off a default engine narrows every event to `engines`.
+ */
+export async function sendRunAnalytics(options: {
+  result: ScanResult;
+  config: ClearA11yConfigInput;
+  /**
+   * `both`: the run scanned URLs and repo sources, so the result is split and sent as two events,
+   * one per target type, keeping each finding-lifecycle stream separate.
+   */
+  target: 'repo' | 'url' | 'both';
+  narrowed?: RunNarrowing;
+  /**
+   * Per-kind narrowing for `both`, used instead of `narrowed`: an unset value means that side was
+   * not narrowed, so a lint-only repo side never makes the URL event partial.
+   */
+  narrowedUrl?: RunNarrowing;
+  narrowedRepo?: RunNarrowing;
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  fetch?: typeof fetch;
+}): Promise<void> {
+  try {
+    const config = resolveConfig(options.config);
+    const repo = options.env['GITHUB_REPOSITORY']?.trim();
+    const enginesOff = enginesNarrowedByConfig(config);
+    const optIn = optInFromConfig(config);
+    const send = (
+      result: RunEventInput,
+      target: 'repo' | 'url',
+      pagesNarrowed: RunNarrowing | undefined,
+    ) => {
+      const narrowed = enginesOff ? 'engines' : pagesNarrowed;
+      return reportRun({
+        result,
+        source: 'action',
+        scope: 'partial',
+        ...(narrowed ? { narrowed } : {}),
+        optIn,
+        target,
+        analytics: config.analytics,
+        ...(repo && isValidRepoName(repo) ? { repo } : {}),
+        gitDir: options.cwd,
+        env: options.env,
+        warn: (line) => core.warning(line.trim()),
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      });
+    };
+    if (options.target !== 'both') {
+      await send(options.result, options.target, options.narrowed);
+      return;
+    }
+    const parts = splitByTarget(options.result);
+    if (parts.url) await send(parts.url, 'url', options.narrowedUrl);
+    if (parts.repo) await send(parts.repo, 'repo', options.narrowedRepo);
+  } catch (err) {
+    core.warning(`clear-a11y: analytics event not sent (${(err as Error).message}).`);
+  }
+}
+
+const narrowing = (run: Parameters<typeof actionNarrowing>[0]) => {
+  const narrowed = actionNarrowing(run);
+  return narrowed ? { narrowed } : {};
+};
+
+const optional = <K extends string>(key: K, run: Parameters<typeof actionNarrowing>[0]) => {
+  const narrowed = actionNarrowing(run);
+  return narrowed ? { [key]: narrowed } : {};
+};
 
 const actionsLogger: Logger = {
   debug: (m, d) => core.debug(d ? `${m} ${JSON.stringify(d)}` : m),
@@ -198,6 +318,8 @@ export async function run(options: RunOptions = {}): Promise<RunResult> {
 
   const results: ScanResult[] = [];
   const scannedUrls: string[] = [];
+  let crawledPages: number | undefined;
+  let repoRuntime: RepoRuntimeSummary | undefined;
   const urls = pageUrls.slice(0, inputs.maxPages);
   if (pageUrls.length > urls.length)
     notes.push(`Scanned the first ${urls.length} of ${pageUrls.length} pages (max-pages).`);
@@ -214,11 +336,11 @@ export async function run(options: RunOptions = {}): Promise<RunResult> {
     if (crawlSite)
       notes.push(`Crawled ${inputs.baseUrl} (up to ${inputs.maxPages} same-origin pages).`);
     core.info(`Scanning ${urls.length} page(s) in Chromium`);
-    results.push(
-      await withBrowserHint(() =>
-        scan({ targets: urls, config, outDir: inputs.outDir, log: actionsLogger }),
-      ),
+    const pages = await withBrowserHint(() =>
+      scan({ targets: urls, config, outDir: inputs.outDir, log: actionsLogger }),
     );
+    results.push(pages);
+    if (crawlSite) crawledPages = new Set(pages.pages.map((p) => p.url)).size;
     scannedUrls.push(...urls);
   }
 
@@ -262,6 +384,7 @@ export async function run(options: RunOptions = {}): Promise<RunResult> {
         log: actionsLogger,
       }),
     );
+    repoRuntime = repo.runtime;
     const origin = repo.runtime.mode === 'storybook' ? repo.runtime.origin : undefined;
     const isStory = (url: string) => !!origin && url.startsWith(origin);
     results.push(
@@ -301,6 +424,41 @@ export async function run(options: RunOptions = {}): Promise<RunResult> {
   const summaryFile = env['GITHUB_STEP_SUMMARY'];
   if (summaryFile) await appendFile(summaryFile, `${summary}\n`);
   else core.info(summary);
+
+  const repoSide = lint || stories.length > 0;
+  const pagesRun = { matched: pageUrls.length, scanned: urls.length };
+  const storiesRun = { matched: storyIds.length, scanned: stories.length };
+  const crawl =
+    crawledPages !== undefined ? { crawl: { pages: crawledPages, maxPages: inputs.maxPages } } : {};
+  const none = { matched: 0, scanned: 0 };
+  await sendRunAnalytics({
+    result,
+    config: inputs.config,
+    // A run that scanned URLs and repo sources reports each kind as its own event.
+    target: repoSide && urls.length ? 'both' : repoSide ? 'repo' : 'url',
+    ...narrowing({
+      changedOnly: files !== undefined,
+      pages: pagesRun,
+      stories: storiesRun,
+      ...crawl,
+      ...(repoRuntime ? { repoRuntime } : {}),
+    }),
+    ...optional('narrowedUrl', {
+      changedOnly: files !== undefined,
+      pages: pagesRun,
+      stories: none,
+      ...crawl,
+    }),
+    ...optional('narrowedRepo', {
+      changedOnly: files !== undefined,
+      pages: none,
+      stories: storiesRun,
+      ...(repoRuntime ? { repoRuntime } : {}),
+    }),
+    env,
+    cwd,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
 
   const counts = tierCounts(result);
   core.setOutput('violations', counts.violation);

@@ -1,5 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { diffScans, type RunDiff, type ScanResult } from '@clear-a11y/core';
+import {
+  diffScans,
+  isValidRepoName,
+  resolveConfig,
+  stableHash,
+  type OptInFamily,
+  type RunDiff,
+  type ScanResult,
+} from '@clear-a11y/core';
 import {
   startScheduler,
   type Job,
@@ -8,11 +16,19 @@ import {
   type ScheduleRun,
   type SchedulerHandle,
 } from '@clear-a11y/queue';
+import {
+  buildRunEvent,
+  enginesNarrowedByConfig,
+  optInFromConfig,
+  type RunNarrowing,
+} from '@clear-a11y/runner';
 import type { ServerConfig } from '../config.js';
 import { ResultStore } from '../storage/result-store.js';
+import type { RunStore } from '../storage/run-store.js';
 import {
   JOB_QUEUE,
   RESULT_STORE,
+  RUN_STORE,
   SCHEDULE_STORE,
   SERVER_CONFIG,
   WEBHOOK_SENDER,
@@ -21,6 +37,33 @@ import {
   type WebhookSender,
 } from '../tokens.js';
 import { schedulePayload, type StoredDiffSummary } from './schedules.service.js';
+
+/** The analytics repo stream of a schedule: `schedules/<id>`, hashed when the id is not a valid name part. */
+export function scheduleStream(scheduleId: string): string {
+  const name = `schedules/${scheduleId}`;
+  return isValidRepoName(name) ? name : `schedules/${stableHash(scheduleId)}`;
+}
+
+/**
+ * Run analytics coverage of a scheduled scan: a config that switches off a default engine narrows
+ * the run to `engines`; a crawl that stopped at its page limit (`crawl.maxPages`) left linked
+ * pages unchecked, so the run is narrowed to the pages it scanned. `optIn` lists the opt-in rule
+ * families (AI judges, PDF, personas) the job's config had on.
+ */
+export function scheduleCoverage(
+  payload: Pick<ScanJobPayload, 'config'>,
+  result: Pick<ScanResult, 'pages'>,
+): { narrowed?: RunNarrowing; optIn: OptInFamily[] } {
+  const config = resolveConfig(payload.config ?? {});
+  const capped =
+    config.crawl.enabled && new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
+  const narrowed: RunNarrowing | undefined = enginesNarrowedByConfig(config)
+    ? 'engines'
+    : capped
+      ? 'pages'
+      : undefined;
+  return { ...(narrowed ? { narrowed } : {}), optIn: optInFromConfig(config) };
+}
 
 /** The most new violations a webhook body lists (the full list is at `links.diff`). */
 export const WEBHOOK_MAX_VIOLATIONS = 20;
@@ -76,6 +119,7 @@ export class ScheduleRunsService {
     @Inject(JOB_QUEUE) private readonly queue: ScanQueue,
     @Inject(RESULT_STORE) private readonly results: ResultStore,
     @Inject(WEBHOOK_SENDER) private readonly sendWebhook: WebhookSender,
+    @Inject(RUN_STORE) private readonly runs: RunStore,
   ) {}
 
   start(): void {
@@ -115,6 +159,20 @@ export class ScheduleRunsService {
         ...(baselineJobId ? { baselineJobId } : {}),
       };
       const finished = this.store.finishRun(job.id, { status: 'succeeded', diff: summary });
+
+      try {
+        this.runs.add(
+          buildRunEvent(result, {
+            target: 'url',
+            source: 'schedule',
+            scope: 'full',
+            ...scheduleCoverage(job.payload, result),
+            repo: scheduleStream(run.scheduleId),
+          }),
+        );
+      } catch (err) {
+        this.log.warn(`[${job.id}] Could not record run analytics: ${(err as Error).message}`);
+      }
 
       const schedule = this.store.get(run.scheduleId);
       if (!schedule?.webhookUrl || !baselineJobId || diff.summary.newByTier.violation < 1) return;

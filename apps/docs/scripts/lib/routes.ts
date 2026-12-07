@@ -259,6 +259,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'ADR 0025: fix pull requests, drafted by your model and verified by retest.',
   },
   {
+    source: 'docs/adr/0026-run-analytics-v2.md',
+    slug: 'architecture/adr/0026-run-analytics-v2',
+    description:
+      'ADR 0026: run analytics v2 with source, coverage scope, salted page hashes and a finding lifecycle.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

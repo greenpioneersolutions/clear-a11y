@@ -112,7 +112,7 @@ clear-a11y retest previous/report.json --out .clear-a11y --format json,sarif,htm
 - `--fail-on` works as in `scan`: it looks at the findings of the new report.
 - SARIF results carry `baselineState` (`new`, `unchanged` or `updated`), which code scanning uses to show what is new.
 - The Markdown job summary shows the retest counts and what still needs work.
-- With [run analytics](self-hosting.md#run-analytics) configured, a retest sends one event, like a scan.
+- With [run analytics](self-hosting.md#run-analytics) configured, a retest sends one event, like a scan, with source `retest`. It also carries the status counts and the ids of the earlier findings it proved fixed (`resolved` or `resolved-differently`), so the server counts those findings as fixed even though a retest only re-checks part of the site.
 
 ## From a coding agent
 

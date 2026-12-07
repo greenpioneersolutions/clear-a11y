@@ -1,5 +1,18 @@
-import type { AnalyticsConfig, RunEvent, RunEventTargetType, ScanResult } from '@clear-a11y/core';
-import { buildRunEvent } from './event.js';
+import { isValidRepoName } from '@clear-a11y/core';
+import type {
+  AnalyticsConfig,
+  CoverageScope,
+  OptInFamily,
+  RunEvent,
+  RunEventSource,
+  RunEventTargetType,
+} from '@clear-a11y/core';
+import {
+  buildRunEvent,
+  type RunEventContext,
+  type RunEventInput,
+  type RunNarrowing,
+} from './event.js';
 import { detectGitInfo, runGit, type GitRunner } from './git.js';
 
 /** How long one send may take before it is abandoned. */
@@ -67,9 +80,33 @@ export async function sendRunEvent(
   }
 }
 
+/** Sources whose coverage the user can know, so `analytics.scope` may override the caller's scope. */
+const SCOPE_OVERRIDE_SOURCES: ReadonlySet<RunEventSource> = new Set(['cli', 'action']);
+
 export interface ReportRunOptions {
-  result: ScanResult;
+  result: RunEventInput;
   target: RunEventTargetType;
+  /** Which entry point produced the run. */
+  source: RunEventSource;
+  /**
+   * Default `partial`. For `cli` and `action` runs that are not `narrowed`, `analytics.scope` in
+   * the config wins over it; other sources ignore that setting because their coverage is not what
+   * the config describes.
+   */
+  scope?: CoverageScope;
+  /**
+   * How the run was narrowed (`--engines`, engines off in the config, changed files, a story or
+   * page cap, a lint-only repo scan...). Forces
+   * `partial`, so a config `scope: full` can't claim coverage the run didn't have; `engines` also
+   * sends no page hashes.
+   */
+  narrowed?: RunNarrowing;
+  /** Opt-in rule families the run had on (`optInFromConfig(config)`); sent as `coverage.optIn`. */
+  optIn?: readonly OptInFamily[];
+  /** Repo name to use when `analytics.repo` is unset (before the git remote). */
+  repo?: string;
+  review?: RunEventContext['review'];
+  fix?: RunEventContext['fix'];
   /** The resolved `analytics` config section. */
   analytics: AnalyticsConfig | undefined;
   /** Folder to read the git repo name and commit from: the scanned repo, or the current folder. */
@@ -96,7 +133,7 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
   const env = options.env ?? process.env;
   const off = analyticsOffReason(options.analytics, env);
   if (off || !options.analytics) return { status: 'off', reason: off ?? 'off' };
-  const { endpoint, repo, tokenEnv } = options.analytics;
+  const { endpoint, repo, tokenEnv, pageHashes, pageHashSaltEnv, scope } = options.analytics;
   const fail = (reason: string, event?: RunEvent): ReportRunOutcome => {
     options.warn?.(`clear-a11y: analytics event not sent (${reason}). The scan is unaffected.\n`);
     return { status: 'failed', reason, ...(event ? { event } : {}) };
@@ -105,9 +142,31 @@ export async function reportRun(options: ReportRunOptions): Promise<ReportRunOut
     const token = tokenEnv ? env[tokenEnv]?.trim() : undefined;
     if (tokenEnv && !token) return fail(`environment variable ${tokenEnv} is empty`);
     const git = await detectGitInfo(options.gitDir, options.git ?? runGit);
-    const name = repo ?? git.name;
+    const name =
+      repo ??
+      (options.repo && isValidRepoName(options.repo) ? options.repo : undefined) ??
+      git.name;
+    let pageHashSalt: string | undefined;
+    if (pageHashes && pageHashSaltEnv) {
+      pageHashSalt = env[pageHashSaltEnv]?.trim() || undefined;
+      if (!pageHashSalt) {
+        options.warn?.(
+          `clear-a11y: page hashes are off because environment variable ${pageHashSaltEnv} is empty.\n`,
+        );
+      }
+    }
     const event = buildRunEvent(options.result, {
       target: options.target,
+      source: options.source,
+      scope:
+        (SCOPE_OVERRIDE_SOURCES.has(options.source) && !options.narrowed ? scope : undefined) ??
+        options.scope ??
+        'partial',
+      ...(options.narrowed ? { narrowed: options.narrowed } : {}),
+      ...(options.optIn ? { optIn: options.optIn } : {}),
+      ...(pageHashSalt ? { pageHashSalt } : {}),
+      ...(options.review ? { review: options.review } : {}),
+      ...(options.fix ? { fix: options.fix } : {}),
       ...(name ? { repo: name } : {}),
       ...(git.commit ? { commit: git.commit } : {}),
     });
