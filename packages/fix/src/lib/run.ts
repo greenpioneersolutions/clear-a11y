@@ -170,7 +170,7 @@ function summarize(items: FixItem[]): Pick<FixRun, 'counts' | 'successRate' | 'v
 }
 
 /**
- * Drafts, checks and verifies a fix for each selected location (ADR 0023): fix bundle → model
+ * Drafts, checks and verifies a fix for each selected location (ADR 0025): fix bundle → model
  * draft → apply in a scratch worktree → patch guard → retest. Kept fixes are written as .patch
  * files and, when asked, opened as draft pull requests. Nothing touches the user's checkout.
  */

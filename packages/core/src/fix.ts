@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TierSchema } from './finding.js';
 
 /**
- * Fix pull requests (ADR 0023): `clear-a11y fix` drafts patches for repo findings that have a
+ * Fix pull requests (ADR 0025): `clear-a11y fix` drafts patches for repo findings that have a
  * source location, verifies each one with a retest in a scratch copy of the repo, and writes
  * `.patch` files or opens draft pull requests. This is the `fix` section of the config file.
  * Off by default; credentials are never part of it.

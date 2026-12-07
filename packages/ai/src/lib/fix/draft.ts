@@ -8,7 +8,7 @@ import { recordingKey } from '../recording-key.js';
 import { parseWith } from '../verdict.js';
 
 /**
- * Drafting a source patch for repo findings (ADR 0023). The model only proposes edits: the fix
+ * Drafting a source patch for repo findings (ADR 0025). The model only proposes edits: the fix
  * workflow applies them in a scratch copy, checks them against a patch guard and keeps them only
  * when a deterministic retest proves the finding resolved. Nothing here writes files.
  */
