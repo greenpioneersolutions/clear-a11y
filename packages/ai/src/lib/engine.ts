@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
 import type { ClearA11yConfig, Finding } from '@clear-a11y/core';
-import { parseAiOptions, type AiOptions, type JudgeId } from './config.js';
+import { isNativeJudgeId, parseAiOptions, type AiOptions, type JudgeId } from './config.js';
 import { buildPrompt } from './delimit.js';
 import { AiConfigError, AiProviderError } from './errors.js';
 import { findInstructionLikeText } from './injection-guard.js';
@@ -29,7 +29,11 @@ export const SYSTEM_PROMPT_VERSION = 1;
 const MAX_SCREENSHOTS = 5;
 
 export interface AiEngineOptions {
-  /** Judges to run (ids or custom judges). Defaults to `ai.judges` or every built-in judge. */
+  /**
+   * Judges to run (ids or custom judges). Defaults to the web judges named in `ai.judges`, or
+   * every built-in web judge when `ai.judges` is empty. Native-only ids (`NATIVE_JUDGE_IDS`) are
+   * skipped here too.
+   */
   judges?: readonly (JudgeId | Judge)[];
   /** Nonce for the data-block delimiter. Defaults to a random value per request. */
   nonce?: () => string;
@@ -88,6 +92,14 @@ export function prepareRequest(
 
 const randomNonce = () => randomBytes(9).toString('hex');
 
+/**
+ * The web judges for a list of ids or custom judges, in order. Ids of judges that never run on
+ * web pages (`NATIVE_JUDGE_IDS`, used by createNativeAiEngine) are skipped, so a list that names
+ * only native judges runs no web judges instead of failing with "unknown judge".
+ */
+const webJudgesFor = (judges: readonly (JudgeId | Judge)[]): Judge[] =>
+  judges.flatMap((j) => (typeof j !== 'string' ? [j] : isNativeJudgeId(j) ? [] : [judgeById(j)]));
+
 async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promise<void>) {
   const queue = [...items];
   await Promise.all(
@@ -109,9 +121,11 @@ export function createAiEngine(
   engineOptions: AiEngineOptions = {},
 ): AiEngine {
   const options = parseAiOptions(config.ai);
-  const judges: Judge[] = (
-    engineOptions.judges ?? (options.judges.length ? options.judges : JUDGES)
-  ).map((j) => (typeof j === 'string' ? judgeById(j) : j));
+  const judges: Judge[] = engineOptions.judges
+    ? webJudgesFor(engineOptions.judges)
+    : options.judges.length
+      ? webJudgesFor(options.judges)
+      : [...JUDGES];
   const nonce = engineOptions.nonce ?? randomNonce;
   let calls = 0;
   let disabledReason: string | undefined;

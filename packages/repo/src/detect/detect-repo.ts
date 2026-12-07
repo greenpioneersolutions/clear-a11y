@@ -6,6 +6,7 @@ export const FRAMEWORKS = [
   'preact',
   'next',
   'cra',
+  'react-native',
   'vue',
   'nuxt',
   'angular',
@@ -17,8 +18,8 @@ export type Framework = (typeof FRAMEWORKS)[number];
 
 export type PackageManager = 'pnpm' | 'yarn' | 'npm' | 'bun' | 'unknown';
 
-/** Which static lint layer applies to the repo. */
-export type Linter = 'jsx' | 'vue' | 'angular';
+/** Which static lint layer applies to the repo. `react-native` runs on top of `jsx`. */
+export type Linter = 'jsx' | 'vue' | 'angular' | 'react-native';
 
 export interface StorybookInfo {
   present: boolean;
@@ -122,6 +123,7 @@ export function detectFromInput(input: DetectInput): RepoDetection {
   if (has('preact')) frameworks.add('preact');
   if (has('next')) frameworks.add('next').add('react');
   if (has('react-scripts')) frameworks.add('cra').add('react');
+  if (has('react-native')) frameworks.add('react-native').add('react');
   if (has('vue')) frameworks.add('vue');
   if (has('nuxt') || has('nuxt3')) frameworks.add('nuxt').add('vue');
   if (has('@angular/core')) frameworks.add('angular');
@@ -152,6 +154,7 @@ export function detectFromInput(input: DetectInput): RepoDetection {
   const anyFramework = ['vue', 'angular', 'svelte'].some((f) => frameworks.has(f as Framework));
   // No framework found at all: still lint .jsx/.tsx, since plain JSX is the most common case.
   if (jsx || !anyFramework) linters.push('jsx');
+  if (frameworks.has('react-native')) linters.push('react-native');
   if (frameworks.has('vue')) linters.push('vue');
   if (frameworks.has('angular')) linters.push('angular');
 

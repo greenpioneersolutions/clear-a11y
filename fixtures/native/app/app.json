@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Clear A11Y Fixture",
+    "slug": "clear-a11y-fixture",
+    "version": "1.0.0",
+    "scheme": "clearfixture",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "org.cleara11y.fixture",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "org.cleara11y.fixture",
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": ["expo-screen-orientation"]
+  }
+}

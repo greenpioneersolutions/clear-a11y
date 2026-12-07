@@ -2,7 +2,12 @@ import type { Tier } from '@clear-a11y/core';
 import type { ElementInfo } from './element.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
-export const LINT_PLUGINS = ['jsx-a11y', 'vuejs-accessibility', 'angular-template'] as const;
+export const LINT_PLUGINS = [
+  'jsx-a11y',
+  'vuejs-accessibility',
+  'angular-template',
+  'react-native',
+] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
 
 /** What the tier policy can see about one lint message. */
@@ -328,6 +333,36 @@ const elementsContent: RepoRuleEntry = {
   tier: 'likely',
 };
 
+const rnPressableRole: RepoRuleEntry = {
+  wcag: ['4.1.2'],
+  title: 'Pressable without an accessibility role',
+  message:
+    'This pressable element (Pressable or a Touchable component) has an onPress handler but no accessibilityRole, so VoiceOver and TalkBack do not announce it as a button and screen reader users may not know they can activate it.',
+  fix: 'Add accessibilityRole="button" (or role="button"); use "link" when it opens a web page or another app.',
+  tier: 'likely',
+};
+
+const rnPressableLabel: RepoRuleEntry = {
+  wcag: ['4.1.2'],
+  title: 'Icon-only pressable without a label',
+  message:
+    'This pressable element has an onPress handler and only an icon or image inside, with no accessibilityLabel, so screen reader users hear "button" (or nothing) with no idea what it does.',
+  fix: 'Add accessibilityLabel (or aria-label) that says what the control does, for example accessibilityLabel="Open cart".',
+  tier: 'likely',
+};
+
+const rnImageLabel: RepoRuleEntry = {
+  wcag: ['1.1.1'],
+  title: 'Accessible image without a label',
+  message:
+    'This image is marked accessible, so screen readers stop on it, but it has no accessibilityLabel: users hear "image" and get no description of what it shows.',
+  fix: 'If the image conveys information, add accessibilityLabel describing it. If it is decorative, remove accessible so screen readers skip it.',
+  tier: 'needs-review',
+  // The plan's wording ("Does this image convey information? Then it needs a label."), kept as one
+  // yes/no question that ends with a question mark like every other needs-review rule.
+  question: 'Does this image convey information (if so, it needs a label)?',
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -398,6 +433,11 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'angular-template/interactive-supports-focus': interactiveSupportsFocus,
   'angular-template/role-has-required-aria': roleHasRequiredAriaProps,
   'angular-template/no-positive-tabindex': tabindexNoPositive,
+
+  // Our React Native plugin (./react-native/plugin.ts), run when a repo depends on react-native
+  'react-native/pressable-role': rnPressableRole,
+  'react-native/pressable-label': rnPressableLabel,
+  'react-native/image-label': rnImageLabel,
 };
 
 /**

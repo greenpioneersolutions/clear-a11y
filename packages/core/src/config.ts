@@ -239,6 +239,116 @@ export const ConfigSchema = z.object({
     })
     .prefault({})
     .describe('Options for PDF checks (`engines.pdf`).'),
+  native: z
+    .object({
+      appId: z
+        .string()
+        .optional()
+        .describe(
+          'The app to scan: its Android package name or iOS bundle id, e.g. `com.example.shop`. Required for app scans (`clear-a11y scan --app`). Findings are reported on `app://<appId>/<screen>`.',
+        ),
+      app: z
+        .string()
+        .optional()
+        .describe(
+          'App build to install before scanning: `.apk` (Android), `.app` (iOS simulator) or `.ipa`. Omit when the app is already installed.',
+        ),
+      platform: z
+        .enum(['android', 'ios'])
+        .optional()
+        .describe('`android` or `ios`. Default: from the `app` file extension.'),
+      appiumUrl: z
+        .string()
+        .default('http://127.0.0.1:4723')
+        .describe(
+          'Appium server to drive the emulator, simulator or device. Appium is not bundled: install it with its `uiautomator2` (Android) or `xcuitest` (iOS) driver. When it does not answer, the app scan stops with a one-line message.',
+        ),
+      device: z
+        .string()
+        .optional()
+        .describe(
+          'Emulator, simulator or device name (Appium `deviceName`). Default: the one Appium picks.',
+        ),
+      screens: z
+        .array(z.string())
+        .default([])
+        .describe(
+          "Deep links to scan, one per screen, e.g. `myapp://settings`. Empty: scan the screen shown after launch. The screen name is the link's last path segment.",
+        ),
+      fontScales: z
+        .array(z.number().gt(1).max(4))
+        .default([2])
+        .describe(
+          'Larger text sizes to re-check each screen at (1.4.4 Resize text): 2 means 200%. Empty: skip.',
+        ),
+      orientation: z
+        .boolean()
+        .default(true)
+        .describe(
+          'Rotate each screen to landscape to check it is not locked to portrait (1.3.4 Orientation).',
+        ),
+      keyboard: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Android only: walk each screen with an external keyboard (Tab) to check every control is reachable, focus is visible, focus order and keyboard traps.',
+        ),
+      maxTabStops: z
+        .number()
+        .int()
+        .positive()
+        .default(60)
+        .describe('Upper limit on Tab presses per screen for `native.keyboard`.'),
+      audit: z
+        .boolean()
+        .default(true)
+        .describe(
+          "iOS only: also run Xcode's accessibility audit (`performAccessibilityAudit`) as a second opinion. Its findings are never `violation`s.",
+        ),
+      screenReader: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Android only, opt-in: swipe through each screen with TalkBack and use what it says to confirm findings. Needs TalkBack on the emulator. Never adds or removes findings.',
+        ),
+      explore: z
+        .object({
+          enabled: z
+            .boolean()
+            .default(false)
+            .describe(
+              'Tap each control on a scanned screen once and scan new screens it opens, within the limits below. Never types text.',
+            ),
+          maxScreens: z
+            .number()
+            .int()
+            .positive()
+            .default(10)
+            .describe('Upper limit on new screens found by exploring, per scanned screen.'),
+          maxTaps: z
+            .number()
+            .int()
+            .positive()
+            .default(30)
+            .describe('Upper limit on taps while exploring, per scanned screen.'),
+        })
+        .prefault({})
+        .describe('Bounded exploration of screens reached by tapping (off by default).'),
+      sourceRoot: z
+        .string()
+        .optional()
+        .describe(
+          'React Native source folder: findings on elements with a `testID` get the file and line that sets it.',
+        ),
+      timeoutMs: z
+        .number()
+        .int()
+        .positive()
+        .default(120_000)
+        .describe('Time limit for one screen (all its captures), in milliseconds.'),
+    })
+    .prefault({})
+    .describe('Options for native app scans (`clear-a11y scan --app`).'),
   auth: z
     .object({
       storageState: z

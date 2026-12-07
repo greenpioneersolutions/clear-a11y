@@ -4,6 +4,8 @@ export {
   viewportByName,
   repoPathOf,
   pageViewsToReopen,
+  isAppScanResult,
+  APP_RETEST_MESSAGE,
   type RetestOptions,
 } from './retest.js';
 export { locateElement, normalizeName, isIdSelector, type Location } from './locate.js';

@@ -42,6 +42,27 @@ const { result, runtime } = await scanRepo({ path: './my-app' });
 console.log(runtime.mode, runtime.stories, result.summary);
 ```
 
+## App scans
+
+`scanApp({ config, outDir?, log?, recordDir?, signal?, onScreen? })` scans a native iOS or Android app. It reads `config.native` (the app id, an optional build to install, the platform, the Appium URL and the deep links to scan), drives the app through an [Appium](https://appium.io/) server you run, captures each screen (accessibility tree, screenshot, larger text, landscape, and on Android an optional keyboard walk and TalkBack pass) and runs the native engines on it: `engine-native` and, when an AI provider is set, the native label judge. It returns a normal `ScanResult`, so reports, `diff` and analytics work as for web scans. Each screen has its own time limit (`native.timeoutMs`); a screen that fails is recorded in `errors` and the scan goes on.
+
+```ts
+import { resolveConfig } from '@clear-a11y/core';
+import { scanApp } from '@clear-a11y/runner';
+
+const config = resolveConfig({
+  native: {
+    appId: 'com.example.shop', // Android package name or iOS bundle id
+    app: 'build/app-release.apk', // optional: install this build first
+    screens: ['myapp://home', 'myapp://cart'], // deep links, one per screen
+  },
+});
+const result = await scanApp({ config, outDir: '.clear-a11y' });
+console.log(result.summary);
+```
+
+With `recordDir`, every screen capture is also saved to `<recordDir>/<platform>/<screen>/`. `scanCaptures(captures, { config })` scans saved captures again without a device or Appium (the benchmark's native layer does this); load them with `loadCaptures(dir)` from `@clear-a11y/device`. See [docs/native.md](../../docs/native.md).
+
 ## Retest
 
 `allRules()` includes the AI judges' rules (tier `likely`). URL scans put the AI judges' pass records in `ScanResult.checked` ("checked: sufficient", [ADR 0017](../../docs/adr/0017-ai-set-judges.md)).

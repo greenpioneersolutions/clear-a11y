@@ -18,8 +18,8 @@ The result is a normal report (`report.json`, `report.sarif`, `report.html`). Ev
 
 ## Static layer: what happens
 
-1. **Detect** (`detectRepo`). Reads `package.json` at the root, in every direct child folder and one level inside `packages/`, `apps/` and `libs/`. It finds the package manager (`packageManager` field or lockfile), frameworks (React, Preact, Next.js, Create React App, Vue, Nuxt, Angular, Svelte/SvelteKit, Vite), Storybook (`.storybook/`, `@storybook/*` or `storybook` dependencies, a prebuilt `storybook-static/`), TypeScript, and source folders (`src`, `app`, `pages`, `components`, `lib` per package).
-2. **List files.** Walks the source folders for `.jsx`, `.tsx`, `.js` (React family or no framework), `.vue` (Vue) and `.html` (Angular templates). It skips `node_modules`, build output (`dist`, `build`, `out`, `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.angular`, `storybook-static`), coverage, dot-folders, symbolic links, tests (`*.test.*`, `*.spec.*`, `__tests__`), stories (`*.stories.*`, scanned at runtime instead), `*.d.ts` and files larger than 512 KB.
+1. **Detect** (`detectRepo`). Reads `package.json` at the root, in every direct child folder and one level inside `packages/`, `apps/` and `libs/`. It finds the package manager (`packageManager` field or lockfile), frameworks (React, Preact, Next.js, Create React App, React Native, Vue, Nuxt, Angular, Svelte/SvelteKit, Vite), Storybook (`.storybook/`, `@storybook/*` or `storybook` dependencies, a prebuilt `storybook-static/`), TypeScript, and source folders (`src`, `app`, `pages`, `components`, `lib` per package).
+2. **List files.** Walks the source folders for `.jsx`, `.tsx`, `.js` (React family, React Native or no framework), `.vue` (Vue) and `.html` (Angular templates). It skips `node_modules`, build output (`dist`, `build`, `out`, `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.angular`, `storybook-static`), coverage, dot-folders, symbolic links, tests (`*.test.*`, `*.spec.*`, `__tests__`), stories (`*.stories.*`, scanned at runtime instead), `*.d.ts` and files larger than 512 KB.
 3. **Lint** each file in memory with our own fixed rule set (below).
 4. **Normalize** every lint hit into a canonical Finding: `ruleId` `repo/<plugin>/<rule>` (for example `repo/jsx-a11y/alt-text`), engine `repo-eslint`, WCAG criteria and tier from the mapping table, a plain-language `message` and `fix`, and the target described as a short element, for example `<img className="hero" src={…}>`. The raw lint text stays in `evidence.data.lintMessage`.
 
@@ -112,6 +112,28 @@ Deliberately **not** enabled (recommended, but no defensible WCAG failure):
 Mapped the same way (`repo/angular-template/<rule>`): `alt-text` 1.1.1, `elements-content` 4.1.2/2.4.4, `label-has-associated-control` 1.3.1/4.1.2, `table-scope` 1.3.1, `valid-aria` 4.1.2, `click-events-have-key-events` 2.1.1, `mouse-events-have-key-events` 2.1.1, `no-autofocus` 2.4.3 (needs-review), `no-distracting-elements` 2.2.2, `interactive-supports-focus` 2.1.1, `role-has-required-aria` 4.1.2, `no-positive-tabindex` 2.4.3.
 
 The Angular plugin is **not** bundled with Clear A11Y. It is loaded from the scanned repo's own `node_modules`, which executes code from that repo, so it only happens when you opt in with `--trust-repo-plugins` (or `repo.trustRepoPlugins: true`). Without the opt-in, or when the plugin isn't installed, the report says that Angular templates were not linted. Inline templates inside `.ts` components are not linted yet.
+
+## React Native
+
+A repo is React Native when any of its `package.json` files lists `react-native` in `dependencies`, `devDependencies` or `peerDependencies` (Expo apps do). Its components are linted with jsx-a11y as for React, plus three rules of our own for React Native's accessibility props (`packages/repo/src/static/react-native/plugin.ts`). They read the JSX only, never run the app, and are mapped like the other lint rules (`repo/react-native/<rule>`, engine `repo-eslint`):
+
+| Rule                                                            | WCAG  | Tier         | Reports                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------- | ----- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`pressable-role`](rules/repo/react-native/pressable-role.md)   | 4.1.2 | likely       | A `Pressable`, `TouchableOpacity`, `TouchableHighlight`, `TouchableWithoutFeedback` or `TouchableNativeFeedback` with `onPress` and no `accessibilityRole` (or `role`), so it is not announced as a button.                                                                                |
+| [`pressable-label`](rules/repo/react-native/pressable-label.md) | 4.1.2 | likely       | The same components with `onPress`, only icons or images inside (or nothing) and no `accessibilityLabel`, `aria-label`, `accessibilityLabelledBy` or `aria-labelledby`. Children it cannot see statically (props, render functions, custom components) are given the benefit of the doubt. |
+| [`image-label`](rules/repo/react-native/image-label.md)         | 1.1.1 | needs-review | An `Image` or `ImageBackground` marked `accessible` with no label (`accessibilityLabel`, `alt`, `aria-label`...). The question: does this image convey information?                                                                                                                        |
+
+None of them is ever a `violation`: a label or role can still come from spread props or a wrapper component. Elements with `accessible={false}` are skipped (they are hidden from screen readers on purpose). Lint cannot see what renders, so scan the app itself too: [Native apps](native.md) checks the real accessibility tree on an emulator or device, where the same barriers show up as `native/missing-role` and `native/missing-label`. The benchmark scores these rules on `fixtures/repos/react-native-sample/` (three seeded barriers in `CartBar.tsx`, the correct pattern in `CartBarOk.tsx`).
+
+### `testID` source mapping for app scans
+
+An app scan does not read source by default: its findings point at elements on the screen (`id=<testID>` when the element has a `testID`, else its position in the tree). Set `native.sourceRoot` (or `--source-root <dir>`) to your React Native source folder, and Clear A11Y adds `source` (file, line and, when it can tell, the component) to every app finding whose element has a `testID` it finds in that source:
+
+```sh
+clear-a11y scan app://com.example.shop --platform android --screen myapp://cart --source-root src
+```
+
+It reads `.js`, `.jsx`, `.ts` and `.tsx` files under that folder as text (never running them) and looks for literal `testID` and `nativeID` values: `testID="cart_button"`, `testID={'cart_button'}` or a template string without `${…}`. Computed values are skipped. A `testID` set in more than one place is left out, because the finding could belong to either. Dependencies, build output, dot-folders and test files are skipped, and at most 5000 files are read. The `source.file` path is relative to the folder you gave: point it at the repository root (`--source-root .`) when you want repo-relative paths, for example for SARIF results in GitHub code scanning.
 
 ## Runtime layer
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { BrowserStatus, Target } from '../../shared/api-types.js';
+import type { BrowserStatus, Target, TargetKind } from '../../shared/api-types.js';
 import { errorMessage } from '../api.js';
 import type { ViewProps } from '../app.js';
 import { ErrorText, Notice, ViewHeading } from '../components/common.js';
@@ -16,6 +16,17 @@ export function BrowserMissingNotice({ status }: { status?: BrowserStatus }) {
       </p>
     </Notice>
   );
+}
+
+/** What the web address field holds: an `app://<appId>` native app, or a web page. */
+export function kindOfAddress(value: string): 'url' | 'app' {
+  return /^app:\/\//i.test(value.trim()) ? 'app' : 'url';
+}
+
+export function kindLabel(kind: TargetKind): string {
+  if (kind === 'repo') return 'Repo folder';
+  if (kind === 'app') return 'App';
+  return 'Website';
 }
 
 export function TargetsView({ api, announce, refreshScans }: ViewProps) {
@@ -53,7 +64,7 @@ export function TargetsView({ api, announce, refreshScans }: ViewProps) {
       return;
     }
     try {
-      const target = await api.targets.add({ kind: 'url', value: url });
+      const target = await api.targets.add({ kind: kindOfAddress(url), value: url });
       setUrl('');
       await load();
       announce(`Added ${target.label}.`);
@@ -146,6 +157,8 @@ export function TargetsView({ api, announce, refreshScans }: ViewProps) {
             />
             <p class="hint" id="target-url-hint">
               Only pages you list are scanned (plus same-site links if crawling is on in Settings).
+              To scan a native app through a local Appium server, enter app:// and its package name
+              or bundle id, for example app://com.example.shop.
             </p>
             <ErrorText id="target-url-error" message={urlError} />
           </div>
@@ -209,7 +222,7 @@ export function TargetsView({ api, announce, refreshScans }: ViewProps) {
                 <div class="item-main">
                   <p class="item-title">{t.label}</p>
                   <p class="item-meta">
-                    <span class="tag">{t.kind === 'url' ? 'Website' : 'Repo folder'}</span>{' '}
+                    <span class="tag">{kindLabel(t.kind)}</span>{' '}
                     <span class="mono break">{t.value}</span>
                   </p>
                 </div>

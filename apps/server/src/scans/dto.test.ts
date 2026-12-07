@@ -78,4 +78,64 @@ describe('createScanRequestSchema', () => {
     expect(r.success).toBe(false);
     expect(r.error?.issues[0]?.message).toMatch(/disabled/);
   });
+
+  describe('app scans', () => {
+    const app = { kind: 'app', appId: 'com.example.shop' };
+
+    it('accepts an app request with screens and native options', () => {
+      expect(
+        issues({
+          ...app,
+          platform: 'android',
+          screens: ['shop://home', 'shop://settings'],
+          config: { native: { fontScales: [2], keyboard: true, explore: { enabled: true } } },
+          label: 'shop app',
+        }),
+      ).toEqual([]);
+      expect(issues(app)).toEqual([]);
+    });
+
+    it('still accepts URL requests that name their kind', () => {
+      expect(issues({ kind: 'url', targets: [target] })).toEqual([]);
+    });
+
+    it('caps screens like targets', () => {
+      expect(issues({ ...app, screens: ['a://1', 'a://2', 'a://3', 'a://4'] })).toEqual([
+        'screens: at most 3 screens per scan on this server',
+      ]);
+    });
+
+    it('reports bad app fields with their paths', () => {
+      expect(issues({ kind: 'app', appId: 'not an id' }).map((i) => i.split(':')[0])).toEqual([
+        'appId',
+      ]);
+      expect(issues({ ...app, screens: ['javascript:alert(1)'] })[0]).toMatch(/^screens\.0:/);
+    });
+
+    it.each([
+      [{ app: '/srv/builds/shop.apk' }, 'app'],
+      [{ config: { targets: [target] } }, 'config.targets'],
+      [{ config: { native: { appId: 'com.other.app' } } }, 'config.native.appId'],
+      [{ config: { native: { platform: 'ios' } } }, 'config.native.platform'],
+      [{ config: { native: { screens: ['shop://home'] } } }, 'config.native.screens'],
+      [{ config: { native: { app: '/srv/builds/shop.apk' } } }, 'config.native.app'],
+      [{ config: { native: { sourceRoot: '/srv/src' } } }, 'config.native.sourceRoot'],
+      [{ config: { native: { appiumUrl: 'http://10.0.0.1:4723' } } }, 'config.native.appiumUrl'],
+      [{ config: { native: { timeoutMs: 600_000 } } }, 'config.native.timeoutMs'],
+      [
+        { config: { native: { explore: { maxScreens: 500 } } } },
+        'config.native.explore.maxScreens',
+      ],
+      [{ config: { auth: { storageState: '/etc/shadow' } } }, 'config.auth.storageState'],
+      [{ config: { ai: { provider: 'ollama' } } }, 'config.ai.provider'],
+    ])('refuses %o on an app request', (extra, path) => {
+      expect(issues({ ...app, ...extra }).some((i) => i.startsWith(`${path}:`))).toBe(true);
+    });
+
+    it('does not apply app-only rules to URL requests', () => {
+      expect(
+        issues({ targets: [target], config: { native: { appiumUrl: 'http://10.0.0.1:4723' } } }),
+      ).toEqual([]);
+    });
+  });
 });

@@ -1,0 +1,2 @@
+# The Expo fixture app has its own package.json and node_modules; it is not a workspace project.
+fixtures/native/app

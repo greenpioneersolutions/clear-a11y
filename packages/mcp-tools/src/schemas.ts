@@ -1,6 +1,6 @@
 import { engineKeys } from '@clear-a11y/runner';
 import { z } from 'zod';
-import { MAX_PATH_LENGTH, MAX_URL_LENGTH } from './safety.js';
+import { MAX_APP_ID_LENGTH, MAX_PATH_LENGTH, MAX_URL_LENGTH } from './safety.js';
 
 /**
  * Engines a client may pick. The AI judges and persona agents are not offered: this server never
@@ -18,6 +18,7 @@ export const MAX_VIEWPORTS = 4;
 export const TOP_FINDINGS = 20;
 export const MAX_PAGE_SIZE = 100;
 export const MAX_WALK_STOPS = 300;
+export const MAX_APP_SCREENS = 20;
 
 const TIER = z.enum(['violation', 'likely', 'needs-review']);
 const url = z.string().min(1).max(MAX_URL_LENGTH);
@@ -27,7 +28,11 @@ const viewport = z
     /^(desktop|mobile|reflow|\d{2,5}x\d{2,5})$/,
     'use desktop, mobile, reflow or WIDTHxHEIGHT',
   );
-const scanId = z.string().min(1).max(64).describe('The scanId returned by scan_url or scan_repo.');
+const scanId = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe('The scanId returned by scan_url, scan_repo or scan_app.');
 
 // ---------- inputs (raw shapes: the SDK turns them into JSON Schema) ----------
 
@@ -91,6 +96,55 @@ export const scanRepoInput = {
     .optional()
     .describe(
       "Start the repo's dev server and scan it, when supported. Runs the repo's own code: only for trusted repos, and only when the user asked. Default false.",
+    ),
+};
+
+export const scanAppInput = {
+  appId: z
+    .string()
+    .min(1)
+    .max(MAX_APP_ID_LENGTH)
+    .describe(
+      'The app to scan: its Android package name or iOS bundle id, e.g. "com.example.shop".',
+    ),
+  app: z
+    .string()
+    .min(1)
+    .max(MAX_PATH_LENGTH)
+    .optional()
+    .describe(
+      'App build to install first: .apk (Android), .app (iOS simulator) or .ipa. Absolute, or relative to the server working directory. Omit when the app is already installed.',
+    ),
+  platform: z
+    .enum(['android', 'ios'])
+    .optional()
+    .describe('android or ios. Default: from the app file extension.'),
+  screens: z
+    .array(z.string().min(1).max(MAX_URL_LENGTH))
+    .max(MAX_APP_SCREENS)
+    .optional()
+    .describe(
+      `Deep links to scan, one per screen (max ${MAX_APP_SCREENS}), e.g. "myapp://settings". Default: the screen shown after launch.`,
+    ),
+  appiumUrl: z
+    .string()
+    .min(1)
+    .max(MAX_URL_LENGTH)
+    .optional()
+    .describe(
+      'Appium server on this machine (localhost, 127.0.0.1 or [::1]). Default http://127.0.0.1:4723.',
+    ),
+  keyboard: z
+    .boolean()
+    .optional()
+    .describe(
+      'Android only: also walk each screen with an external keyboard (Tab). Default false.',
+    ),
+  explore: z
+    .boolean()
+    .optional()
+    .describe(
+      'Also tap each control once and scan new screens it opens (bounded; never types text or taps buy, delete or sign-out controls). Default false.',
     ),
 };
 
@@ -243,7 +297,7 @@ export const summarySchema = z.object({
 
 export const scanOutput = {
   scanId: z.string(),
-  kind: z.enum(['url', 'repo']),
+  kind: z.enum(['url', 'repo', 'app']),
   targets: z.array(z.string()),
   pagesScanned: z.number(),
   summary: summarySchema,

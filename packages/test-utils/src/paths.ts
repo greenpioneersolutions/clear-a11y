@@ -19,6 +19,12 @@ export const fixturesExpectedDir = (): string => join(fixturesDir(), 'expected')
 export const fixturesReposDir = (): string => join(fixturesDir(), 'repos');
 /** Expected findings for the fixture PDFs (the PDF benchmark layer). */
 export const fixturesPdfExpectedDir = (): string => join(fixturesDir(), 'expected-pdf');
+/** Native app fixtures: the Expo app (fixtures/native/app) and recorded captures (fixtures/native/recorded). */
+export const fixturesNativeDir = (): string => join(fixturesDir(), 'native');
+/** Recorded screen captures of the fixture app, per platform and screen. */
+export const fixturesNativeRecordedDir = (): string => join(fixturesNativeDir(), 'recorded');
+/** Expected findings for the fixture app screens (the native benchmark layer). */
+export const fixturesNativeExpectedDir = (): string => join(fixturesDir(), 'expected-native');
 /** Vendored third-party test material, one folder per source (ADR 0024). */
 export const fixturesExternalDir = (): string => join(fixturesDir(), 'external');
 /** Expected findings for the external sources, one suite file per source. */

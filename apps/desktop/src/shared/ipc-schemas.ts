@@ -17,8 +17,10 @@ export const ProviderIdSchema = z.enum(['none', 'anthropic', 'openai', 'azure', 
 
 const NoPayload = z.undefined();
 
+export const TARGET_KINDS = ['url', 'repo', 'app'] as const;
+
 export const TargetInputSchema = z.strictObject({
-  kind: z.enum(['url', 'repo']),
+  kind: z.enum(TARGET_KINDS),
   value: z.string().trim().min(1).max(4096),
   label: z.string().trim().max(200).optional(),
 });

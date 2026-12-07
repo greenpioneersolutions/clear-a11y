@@ -1,0 +1,15 @@
+{
+  "screen": "duplicate-label",
+  "title": "Buttons with the same label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/duplicate-label#more_1",
+      "rule": "native/duplicate-label",
+      "wcag": ["2.4.6"],
+      "target": "more_1",
+      "platforms": ["android", "ios"],
+      "description": "Three \"More\" buttons (more_1, more_2, more_3) open three different invoices but share the label \"More\". The rule asks one review question for the group, on the first button."
+    }
+  ]
+}

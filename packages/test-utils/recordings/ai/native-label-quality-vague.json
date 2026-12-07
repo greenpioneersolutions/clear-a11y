@@ -1,0 +1,15 @@
+{
+  "name": "ai/native-label-quality-vague",
+  "source": "synthetic",
+  "request": {
+    "judge": "native-label-quality",
+    "promptVersion": 1,
+    "match": { "label": "Button", "role": "button" }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.9,
+    "reason": "The screen reader only says \"Button\", which repeats the role and does not say what the control does; the nearby \"Blue T-shirt\" and \"Price: $20\" suggest it adds the shirt to the cart.",
+    "suggestion": "Set accessibilityLabel=\"Add Blue T-shirt to cart\"."
+  }
+}

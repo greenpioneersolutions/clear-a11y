@@ -32,4 +32,10 @@ describe('safe links', () => {
       '<a href="http://a.test/%22x%22">http://a.test/&quot;x&quot;</a>',
     );
   });
+
+  it('keeps app:// screen URLs as plain escaped text, never a link', () => {
+    expect(safeHttpUrl('app://org.cleara11y.fixture/home')).toBeUndefined();
+    expect(linkOrText('app://org.cleara11y.fixture/home')).toBe('app://org.cleara11y.fixture/home');
+    expect(linkOrText('app://x/"y"')).toBe('app://x/&quot;y&quot;');
+  });
 });

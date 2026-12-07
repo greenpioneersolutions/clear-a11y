@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "platform": "ios",
+  "appId": "org.cleara11y.fixture",
+  "screen": "contrast",
+  "url": "app://org.cleara11y.fixture/contrast",
+  "device": "ClearA11Y Fixture iPhone (iOS 27.2)",
+  "snapshots": [
+    {
+      "kind": "default",
+      "tree": "default.json",
+      "screenshot": "default.png",
+      "scale": 3,
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "orientation": "portrait",
+      "fontScale": 1
+    },
+    {
+      "kind": "font",
+      "tree": "font-200.json",
+      "screenshot": "font-200.png",
+      "scale": 3,
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "orientation": "portrait",
+      "fontScale": 2
+    },
+    {
+      "kind": "landscape",
+      "tree": "landscape.json",
+      "screenshot": "landscape.png",
+      "scale": 3,
+      "screen": {
+        "width": 874,
+        "height": 402
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    }
+  ],
+  "platformAudit": []
+}

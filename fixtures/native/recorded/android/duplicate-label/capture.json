@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "platform": "android",
+  "appId": "org.cleara11y.fixture",
+  "screen": "duplicate-label",
+  "url": "app://org.cleara11y.fixture/duplicate-label",
+  "device": "sdk_gphone64_arm64 (Android 15)",
+  "snapshots": [
+    {
+      "kind": "default",
+      "tree": "default.json",
+      "screenshot": "default.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 411.42857142857144,
+        "height": 914.2857142857143
+      },
+      "orientation": "portrait",
+      "fontScale": 1
+    },
+    {
+      "kind": "font",
+      "tree": "font-200.json",
+      "screenshot": "font-200.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 411.42857142857144,
+        "height": 914.2857142857143
+      },
+      "orientation": "portrait",
+      "fontScale": 2
+    },
+    {
+      "kind": "landscape",
+      "tree": "landscape.json",
+      "screenshot": "landscape.png",
+      "scale": 2.625,
+      "screen": {
+        "width": 914.2857142857143,
+        "height": 411.42857142857144
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    }
+  ],
+  "keyboard": {
+    "cycled": true,
+    "stops": [
+      {
+        "index": 0,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/3",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "More",
+          "text": "",
+          "bounds": {
+            "x": 320,
+            "y": 112.38095238095238,
+            "width": 75.42857142857143,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "3",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "More",
+            "resource-id": "more_1",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[840,295][1038,421]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "4",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "348"
+          },
+          "children": [],
+          "id": "more_1",
+          "selected": false
+        },
+        "focusedCrop": "kb-0-focused.png"
+      },
+      {
+        "index": 1,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/6",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "More",
+          "text": "",
+          "bounds": {
+            "x": 320,
+            "y": 193.52380952380952,
+            "width": 75.42857142857143,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "6",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "More",
+            "resource-id": "more_2",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[840,508][1038,634]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "7",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "348"
+          },
+          "children": [],
+          "id": "more_2",
+          "selected": false
+        },
+        "focusedCrop": "kb-1-focused.png",
+        "unfocusedCrop": "kb-1-unfocused.png"
+      },
+      {
+        "index": 2,
+        "node": {
+          "path": "0/0/0/0/0/0/0/1/0/9",
+          "type": "android.widget.Button",
+          "role": "button",
+          "label": "More",
+          "text": "",
+          "bounds": {
+            "x": 320,
+            "y": 274.2857142857143,
+            "width": 75.42857142857143,
+            "height": 48
+          },
+          "accessible": true,
+          "actionable": true,
+          "focusable": true,
+          "focused": true,
+          "enabled": true,
+          "visible": true,
+          "attributes": {
+            "index": "9",
+            "package": "org.cleara11y.fixture",
+            "class": "android.widget.Button",
+            "text": "",
+            "content-desc": "More",
+            "resource-id": "more_3",
+            "checkable": "false",
+            "checked": "false",
+            "clickable": "true",
+            "enabled": "true",
+            "focusable": "true",
+            "focused": "true",
+            "long-clickable": "false",
+            "password": "false",
+            "scrollable": "false",
+            "selected": "false",
+            "bounds": "[840,720][1038,846]",
+            "displayed": "true",
+            "a11y-important": "true",
+            "screen-reader-focusable": "false",
+            "drawing-order": "10",
+            "showing-hint": "false",
+            "text-entry-key": "false",
+            "dismissable": "false",
+            "a11y-focused": "false",
+            "heading": "false",
+            "live-region": "0",
+            "context-clickable": "false",
+            "content-invalid": "false",
+            "window-id": "348"
+          },
+          "children": [],
+          "id": "more_3",
+          "selected": false
+        },
+        "focusedCrop": "kb-2-focused.png",
+        "unfocusedCrop": "kb-2-unfocused.png"
+      }
+    ]
+  }
+}

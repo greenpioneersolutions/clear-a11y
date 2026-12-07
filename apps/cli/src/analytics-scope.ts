@@ -56,11 +56,11 @@ export function cliNarrowing(flags: ScopeNarrowingFlags): RunNarrowing | undefin
 /**
  * Coverage of a `scan` run for run analytics: scope `full` only for a repo target with no flag or
  * cap that narrows what is scanned. Every URL scan is `partial` (only the listed pages were
- * checked). `narrowed` tells the event builder how the run was narrowed, so it stays `partial`
+ * checked), and so is every app scan (only the listed screens were). `narrowed` tells the event builder how the run was narrowed, so it stays `partial`
  * whatever `analytics.scope` says and, for `engines`, sends no page hashes.
  */
 export function cliScanScope(
-  target: { kind: 'url' | 'repo' },
+  target: { kind: 'url' | 'repo' | 'app' },
   flags: ScopeNarrowingFlags,
 ): { scope: CoverageScope; narrowed?: RunNarrowing } {
   const narrowed = cliNarrowing(flags);

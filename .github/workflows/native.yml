@@ -1,0 +1,165 @@
+name: Native apps (Appium)
+
+# Live native app scans (ADR 0028): builds the fixture app (fixtures/native/app), installs it on an
+# Android emulator and an iOS simulator, and runs packages/runner/test/native.integration.test.ts,
+# which scans every fixture screen through Appium and checks each seeded barrier in
+# fixtures/expected-native/ is found. These jobs are separate from ci.yml because they need an
+# emulator or simulator, Appium and a native build, which take a long time and nothing else needs.
+# The recorded native layer (fixtures/native/recorded) needs no device: ci.yml's benchmark scores
+# it on every change. Fork-safe: no secrets, no Nx Cloud, read-only access to the repository.
+#
+# The device steps live in fixtures/native/scripts/run-android.sh and run-ios.sh, so a contributor
+# can run exactly what CI runs (see fixtures/native/README.md).
+on:
+  pull_request:
+    paths:
+      - 'packages/device/**'
+      - 'packages/engines/native/**'
+      - 'packages/runner/src/app/**'
+      - 'packages/runner/test/native.integration.test.ts'
+      - 'fixtures/native/**'
+      - 'fixtures/expected-native/**'
+      - '.github/workflows/native.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/device/**'
+      - 'packages/engines/native/**'
+      - 'packages/runner/src/app/**'
+      - 'packages/runner/test/native.integration.test.ts'
+      - 'fixtures/native/**'
+      - 'fixtures/expected-native/**'
+      - '.github/workflows/native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NX_NO_CLOUD: true
+  NX_DAEMON: false
+  EXPO_NO_TELEMETRY: 1
+  # Appium and its drivers are not project dependencies: they are installed for this run only.
+  # The current uiautomator2 and xcuitest drivers need Appium 3; `appium driver install` picks
+  # the newest driver release that supports the installed Appium.
+  APPIUM_VERSION: '3'
+
+jobs:
+  android:
+    name: Android emulator (UiAutomator2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      FIXTURE_APK: ${{ github.workspace }}/fixtures/native/app/android/app/build/outputs/apk/release/app-release.apk
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup
+
+      # The emulator needs hardware acceleration; the runner's /dev/kvm is root-only by default.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install the fixture app's dependencies
+        working-directory: fixtures/native/app
+        run: npm ci
+
+      - name: Generate the Android project
+        working-directory: fixtures/native/app
+        run: npx expo prebuild --platform android --no-install
+
+      # A release build bundles the JavaScript, so no Metro server is needed. Only the emulator's
+      # architecture is built, to save time.
+      - name: Build the fixture APK
+        working-directory: fixtures/native/app/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Check the APK was built
+        run: test -f "$FIXTURE_APK"
+
+      - name: Install Appium and the UiAutomator2 driver
+        run: |
+          npm install -g "appium@${APPIUM_VERSION}"
+          appium driver install uiautomator2
+          appium --version
+          appium driver list --installed
+
+      # android-emulator-runner runs each `script` line as a separate shell command, so everything
+      # that needs the emulator (Appium, installing $FIXTURE_APK, the test) is one script. The
+      # pixel_6 profile gives a phone-sized screen: the fixture screens are laid out for one.
+      - name: Scan the fixture app on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash fixtures/native/scripts/run-android.sh
+
+      - name: Upload the native scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-results-android
+          path: native-results/
+          if-no-files-found: warn
+
+  ios:
+    name: iOS simulator (XCUITest)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup
+
+      - name: Install the fixture app's dependencies
+        working-directory: fixtures/native/app
+        run: npm ci
+
+      - name: Generate the iOS project
+        working-directory: fixtures/native/app
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods dependencies
+        working-directory: fixtures/native/app/ios
+        run: pod install
+
+      - name: Install Appium and the XCUITest driver
+        run: |
+          npm install -g "appium@${APPIUM_VERSION}"
+          appium driver install xcuitest
+          appium --version
+          appium driver list --installed
+
+      # Creates its own iPhone simulator on the newest iOS runtime and boots it, builds the app for it
+      # (the workspace and scheme are read from the generated project), installs it and scans it.
+      - name: Build and scan the fixture app on an iOS simulator
+        run: bash fixtures/native/scripts/run-ios.sh
+
+      - name: Upload the native scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-results-ios
+          path: native-results/
+          if-no-files-found: warn

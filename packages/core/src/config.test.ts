@@ -28,6 +28,31 @@ describe('config', () => {
     expect(c.crawl.enabled).toBe(false);
   });
 
+  it('defaults native app scans to text size 200%, rotation and the iOS audit, with keyboard, screen reader and exploring off', () => {
+    const c = resolveConfig();
+    expect(c.native).toEqual({
+      appiumUrl: 'http://127.0.0.1:4723',
+      screens: [],
+      fontScales: [2],
+      orientation: true,
+      keyboard: false,
+      maxTabStops: 60,
+      audit: true,
+      screenReader: false,
+      explore: { enabled: false, maxScreens: 10, maxTaps: 30 },
+      timeoutMs: 120_000,
+    });
+  });
+
+  it('rejects native font scales at or below 1 and unknown platforms', () => {
+    expect(() => resolveConfig({ native: { fontScales: [1] } })).toThrow();
+    expect(() => resolveConfig({ native: { platform: 'windows' as never } })).toThrow();
+  });
+
+  it('maps the native engine to the native layer', () => {
+    expect(layerOf('engine-native')).toBe('native');
+  });
+
   it('merges partial input', () => {
     const c = resolveConfig({ engines: { visual: false }, ai: { provider: 'mock' } });
     expect(c.engines.visual).toBe(false);

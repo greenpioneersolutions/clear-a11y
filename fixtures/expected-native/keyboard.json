@@ -1,0 +1,23 @@
+{
+  "screen": "keyboard",
+  "title": "Keyboard focus problems",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/keyboard-unreachable#unreachable_button",
+      "rule": "native/keyboard-unreachable",
+      "wcag": ["2.1.1"],
+      "target": "unreachable_button",
+      "platforms": ["android"],
+      "description": "The \"Save draft\" button is a plain View with a touch handler, not a Pressable. TalkBack announces it as a button and it can be tapped, but it is not keyboard-focusable, so pressing Tab on a hardware keyboard never reaches it. The check finds it only when its node in the Android page source has clickable=\"true\" and focusable=\"false\" (see Known gaps in fixtures/native/README.md)."
+    },
+    {
+      "id": "native/focus-visible#no_focus_style",
+      "rule": "native/focus-visible",
+      "wcag": ["2.4.7"],
+      "target": "no_focus_style",
+      "platforms": ["android"],
+      "description": "The \"Send now\" button looks the same with and without keyboard focus (a copy of its look is drawn over it, hiding even Android's default focus highlight), so a keyboard user cannot see where focus is."
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launchBrowser, type BrowserSession, type StaticServer } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
-import { scan, scanRepo } from '@clear-a11y/runner';
+import { scan, scanApp, scanRepo } from '@clear-a11y/runner';
 import { fixturesReposDir, startFixtureServer } from '@clear-a11y/test-utils';
 import { dispatchIpc } from '../src/main/ipc.js';
 import type { ScanRecord, Settings, Target } from '../src/shared/api-types.js';
@@ -41,7 +41,7 @@ describe('desktop UI dogfood (integration)', () => {
   beforeAll(async () => {
     fixtures = await startFixtureServer();
     ui = await serveRenderer();
-    h = await createHarness({ fns: { scan, scanRepo } });
+    h = await createHarness({ fns: { scan, scanRepo, scanApp } });
 
     // Real data: scan three fixture pages through the real services.
     const targets: Target[] = [];

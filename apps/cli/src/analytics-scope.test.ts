@@ -6,6 +6,10 @@ describe('cliScanScope', () => {
     expect(cliScanScope({ kind: 'repo' }, {})).toEqual({ scope: 'full' });
   });
 
+  it('is partial for an app scan, which checks only the listed screens', () => {
+    expect(cliScanScope({ kind: 'app' }, {})).toEqual({ scope: 'partial' });
+  });
+
   it('is partial for a URL scan, with or without flags', () => {
     expect(cliScanScope({ kind: 'url' }, {})).toEqual({ scope: 'partial' });
     expect(cliScanScope({ kind: 'url' }, { routes: '/a' })).toEqual({

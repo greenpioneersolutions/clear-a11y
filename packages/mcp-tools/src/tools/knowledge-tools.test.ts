@@ -7,6 +7,7 @@ import {
   ariaPatternInput,
   explainRuleInput,
   fixGuidanceInput,
+  fixGuidanceOutput,
   listRulesInput,
   lookupWcagInput,
 } from '../schemas.js';
@@ -59,7 +60,22 @@ const repoFinding: Finding = createFinding({
   source: { file: 'src/Hero.tsx', line: 7, column: 3 },
 });
 
-const stored = (findings: Finding[], kind: 'url' | 'repo' = 'url'): StoredScan => {
+const appFinding: Finding = createFinding({
+  ruleId: 'native/missing-label',
+  wcag: ['4.1.2'],
+  tier: 'violation',
+  confidence: 1,
+  engine: 'engine-native',
+  page: {
+    url: 'app://org.cleara11y.fixture/missing-label',
+    state: 'default',
+    viewport: 'Pixel 8 (Android 15)',
+  },
+  target: { selector: 'id=cart_button', role: 'button' },
+  message: 'The button has no accessibility label.',
+});
+
+const stored = (findings: Finding[], kind: StoredScan['kind'] = 'url'): StoredScan => {
   const result: ScanResult = {
     schemaVersion: 1,
     tool: { name: 'clear-a11y', version: '0.0.0' },
@@ -159,6 +175,26 @@ describe('knowledge tools', () => {
       path: '/work/app/src/Hero.tsx',
     });
     expect(out.verify.rescan).toEqual({ tool: 'scan_repo', args: { path: '/work/app' } });
+  });
+
+  it('fix_guidance re-scans app findings with scan_app', () => {
+    const out = runFixGuidance(stored([appFinding], 'app'), appFinding.id);
+    expect(out.location).toMatchObject({
+      selector: 'id=cart_button',
+      page: { url: 'app://org.cleara11y.fixture/missing-label' },
+    });
+    expect(out.verify.rescan).toEqual({
+      tool: 'scan_app',
+      args: {
+        appId: 'org.cleara11y.fixture',
+        platform: 'android',
+        screens: ['<deep link that opens missing-label>'],
+      },
+    });
+    expect(out.verify.thenFilter?.args).toMatchObject({ ruleId: 'native/missing-label' });
+    expect(out.verify.cli).toMatch(/^clear-a11y scan app:\/\/org\.cleara11y\.fixture /);
+    expect(out.steps.join(' ')).not.toMatch(/scan_url/);
+    expect(z.object(fixGuidanceOutput).safeParse(out).success).toBe(true);
   });
 
   it('fix_guidance rejects an unknown finding id', () => {

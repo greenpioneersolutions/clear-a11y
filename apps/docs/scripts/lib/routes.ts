@@ -70,6 +70,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Check PDFs linked from your pages or kept in your repo with veraPDF: install, options, rules and limits.',
   },
   {
+    source: 'docs/native.md',
+    slug: 'guides/native',
+    title: 'Native apps',
+    description:
+      'Scan iOS and Android apps with Appium: requirements, quick start, rules, React Native source mapping, recording, tests and limits.',
+  },
+  {
     source: 'docs/desktop.md',
     slug: 'guides/desktop',
     title: 'Desktop app',
@@ -276,6 +283,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0027-chrome-extension',
     description:
       'ADR 0027: the Chrome extension and the local bridge; Solo and Local modes, and the security model.',
+  },
+  {
+    source: 'docs/adr/0028-native-app-scanning.md',
+    slug: 'architecture/adr/0028-native-app-scanning',
+    description:
+      'ADR 0028: native app scanning with Appium, captures and pure checks; the Finding schema is unchanged.',
   },
   {
     source: 'CONTRIBUTING.md',

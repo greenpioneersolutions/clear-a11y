@@ -22,6 +22,7 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
   - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
   - `pdf` (opt-in, needs [veraPDF](https://verapdf.org)): PDFs linked from scanned pages and PDFs in repos, checked against PDF/UA-1 and mapped to WCAG where the mapping is sound
+  - `native`: iOS and Android apps, driven through [Appium](https://appium.io) and checked on captured screens (labels, roles, target size, contrast, text scaling, orientation, keyboard), with React Native source mapping
 - **AI second, and only for judgment calls.** Is this alt text meaningful? Do the page's alt texts work together, the way an auditor reads them? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.
 - **Every finding has a trust tier:**
   - `violation`: deterministic and high certainty. Allowed to fail CI.
@@ -98,6 +99,8 @@ clear-a11y scan ./my-app --boot                               # opt-in: start th
 Repo findings point at the file and line. See [docs/repo-scanning.md](docs/repo-scanning.md).
 
 PDFs too: with [veraPDF](https://verapdf.org) installed and `"engines": { "pdf": true }` in your config, PDFs linked from scanned pages and PDFs in the repo are checked against PDF/UA-1, with findings mapped to WCAG where the mapping is sound. Without veraPDF the scan says so in one line and carries on. See [docs/pdf.md](docs/pdf.md).
+
+Native apps too: with [Appium](https://appium.io) running and an emulator or simulator available, `clear-a11y scan app://com.example.shop --app app.apk --screen myapp://home` captures each screen you name and checks it for missing labels, small targets, low contrast, text that breaks at 200% and more, with the same tiers and report as web pages. See [docs/native.md](docs/native.md).
 
 While you work, `clear-a11y watch . --url http://localhost:3000/` re-scans only the routes your edits affect on your local dev server and prints what is new and what is fixed. It only scans localhost.
 

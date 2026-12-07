@@ -161,8 +161,20 @@ const manualItem = (f: Finding): RetestItem =>
  * recommended fix, and gives every previous finding a status (ADR 0016). Needs no AI and keeps no
  * state: the returned ScanResult is a normal scan of the pages with a `retest` block added.
  */
+/** Why app scan reports are refused: retest reopens pages in a browser, which an app is not. */
+export const APP_RETEST_MESSAGE =
+  'retest does not support app scans yet: scan the app again and compare the two reports with clear-a11y diff <old report.json> <new report.json>.';
+
+/** True when a report comes from a native app scan (its pages are app://<appId>/<screen>). */
+export function isAppScanResult(result: Pick<ScanResult, 'pages' | 'findings'>): boolean {
+  return [...result.pages.map((p) => p.url), ...result.findings.map((f) => f.page.url)].some((u) =>
+    /^app:\/\//i.test(u),
+  );
+}
+
 export async function retest(options: RetestOptions): Promise<ScanResult> {
   const { previous } = options;
+  if (isAppScanResult(previous)) throw new Error(APP_RETEST_MESSAGE);
   const review = splitManual(options.review?.findings ?? []);
   const reviewed = new Set([...review.automated, ...review.manualOnly].map((f) => f.id));
   const checkable = [...previous.findings.filter((f) => !reviewed.has(f.id)), ...review.automated];

@@ -3,6 +3,7 @@ import {
   OPT_IN_FAMILIES,
   optInFamilyOf,
   RunEventSchema,
+  RunEventTargetTypeSchema,
   RunEventV2Schema,
   RUN_EVENT_MAX_PAGES,
   type RunEvent,
@@ -53,6 +54,21 @@ describe('analytics config', () => {
 describe('RunEventSchema', () => {
   it('accepts a well-formed event', () => {
     expect(RunEventSchema.parse(v1Event())).toEqual(v1Event());
+  });
+
+  it('accepts every scan kind as the target type: url, repo and app', () => {
+    for (const type of ['url', 'repo', 'app'] as const) {
+      const withType = { ...v1Event(), target: { type, pages: 1 } };
+      expect(RunEventSchema.parse(withType).target.type).toBe(type);
+    }
+    expect(RunEventTargetTypeSchema.options).toEqual(['url', 'repo', 'app']);
+  });
+
+  it('rejects an unknown target type', () => {
+    expect(
+      RunEventSchema.safeParse({ ...v1Event(), target: { type: 'desktop', pages: 1 } }).success,
+    ).toBe(false);
+    expect(RunEventTargetTypeSchema.safeParse('APP').success).toBe(false);
   });
 
   it('rejects extra fields anywhere, so a server never stores more than the schema allows', () => {

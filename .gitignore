@@ -72,3 +72,6 @@ packages/knowledge/src/generated/
 
 # Copied from packages/mcp-tools at build (nx run mcp:copy-skill)
 apps/mcp/SKILL.md
+
+# Native app integration test reports (packages/runner/test/native.integration.test.ts; uploaded by native.yml)
+native-results/

@@ -17,6 +17,8 @@ describe('detectFromInput', () => {
     [{ next: '15', react: '19' }, ['react', 'next'], ['jsx']],
     [{ 'react-scripts': '5' }, ['react', 'cra'], ['jsx']],
     [{ preact: '10' }, ['preact'], ['jsx']],
+    [{ 'react-native': '0.76', react: '18' }, ['react', 'react-native'], ['jsx', 'react-native']],
+    [{ 'react-native': '0.76', expo: '52' }, ['react', 'react-native'], ['jsx', 'react-native']],
     [{ vue: '3', vite: '5' }, ['vue', 'vite'], ['vue']],
     [{ nuxt: '3' }, ['vue', 'nuxt'], ['vue']],
     [{ '@angular/core': '19' }, ['angular'], ['angular']],
@@ -26,6 +28,20 @@ describe('detectFromInput', () => {
     const d = detect([manifest(deps)]);
     expect(d.frameworks).toEqual(frameworks);
     expect(d.linters).toEqual(linters);
+  });
+
+  it('picks up react-native in any workspace package and lints it as JSX', () => {
+    const d = detect(
+      [manifest({}), manifest({ 'react-native': '0.76', react: '18' }, 'apps/mobile')],
+      ['apps/mobile/src'],
+    );
+    expect(d.frameworks).toEqual(['react', 'react-native']);
+    expect(d.linters).toEqual(['jsx', 'react-native']);
+    expect(d.sourceGlobs).toEqual(['apps/mobile/src/**/*.{jsx,tsx,js}']);
+    expect(d.unsupported).toEqual([]);
+    expect(detect([manifest({ 'react-native-web': '0.19', react: '18' })]).linters).toEqual([
+      'jsx',
+    ]);
   });
 
   it('marks Svelte as unsupported by the static layer', () => {

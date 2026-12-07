@@ -5,6 +5,7 @@ import {
   resolveConfig,
   tierAtLeast,
   type Finding,
+  type RunEventTargetType,
   type ScanResult,
   FIX_MAX_PER_RUN,
   TICKET_GROUPINGS,
@@ -39,9 +40,11 @@ import {
   runAuditBenchmark,
   runFixtureBenchmark,
   scan,
+  scanApp,
   scanRepo,
   VERSION,
   watchRepo,
+  type AppScanOptions,
   type RepoRuntimeSummary,
 } from '@clear-a11y/runner';
 import {
@@ -75,6 +78,7 @@ import {
   parseTier,
   type RetestFlags,
   type ScanFlags,
+  type ScanTarget,
 } from './options.js';
 import { cliNarrowing, cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
@@ -136,6 +140,13 @@ export function runtimeNote(runtime: RepoRuntimeSummary): string {
   return `Repo scan: source lint plus ${what}, scanned with every enabled engine.`;
 }
 
+/** The run analytics target type (ADR 0004) for a scan target: a site is 'url'. */
+export function runEventTarget(kind: ScanTarget['kind']): RunEventTargetType {
+  if (kind === 'repo') return 'repo';
+  if (kind === 'app') return 'app';
+  return 'url';
+}
+
 export function shouldFail(findings: readonly Finding[], failOn: Tier): boolean {
   return findings.some((f) => tierAtLeast(f.tier, failOn));
 }
@@ -193,9 +204,12 @@ export function createProgram(io: Io = processIo): Command {
   program
     .command('scan')
     .description(
-      "Scan one or more URLs, or a local source repo directory, and write a report. Only the URLs you list are scanned (plus same-origin links with --crawl). A repo is linted from source and, when it has a built Storybook, every story is scanned in the browser; the repo's dev server runs only with --boot.",
+      "Scan one or more URLs, a local source repo directory, or a native app (app://<appId>), and write a report. Only the URLs you list are scanned (plus same-origin links with --crawl). A repo is linted from source and, when it has a built Storybook, every story is scanned in the browser; the repo's dev server runs only with --boot. An app is driven through Appium on an emulator, simulator or device you provide, screen by screen (--screen).",
     )
-    .argument('<targets...>', 'URLs to scan, or one path to a source repo')
+    .argument(
+      '<targets...>',
+      'URLs to scan, one path to a source repo, or one app://<appId> (Android package name or iOS bundle id)',
+    )
     .option('-c, --config <file>', 'JSON config file (see docs: configuration)')
     .option('-o, --out <dir>', 'report directory', '.clear-a11y')
     .option(
@@ -253,9 +267,49 @@ export function createProgram(io: Io = processIo): Command {
       '--review <file>',
       'with --previous: a guided-review export whose manual findings are retested too',
     )
+    .option(
+      '--app <path>',
+      'app scans: app build to install first (.apk for Android, .app or .ipa for iOS). Omit when the app is already installed',
+    )
+    .option(
+      '--platform <android|ios>',
+      'app scans: android or ios (default: from the --app file extension)',
+    )
+    .option(
+      '--screen <link...>',
+      'app scans: deep links to scan, one per screen (repeatable), e.g. myapp://settings. Default: the screen shown after launch',
+    )
+    .option(
+      '--appium-url <url>',
+      'app scans: the Appium server that drives the device (default http://127.0.0.1:4723)',
+    )
+    .option(
+      '--device <name>',
+      'app scans: emulator, simulator or device name (default: the one Appium picks)',
+    )
+    .option(
+      '--keyboard',
+      'app scans: walk each screen with an external keyboard (Tab) to check reachability, focus visibility, order and traps (Android only)',
+    )
+    .option(
+      '--explore',
+      'app scans: tap each control once and also scan the new screens it opens, within limits. Never types text',
+    )
+    .option(
+      '--screen-reader',
+      'app scans: swipe through each screen with TalkBack and use what it says to confirm findings (Android only; needs TalkBack on the emulator)',
+    )
+    .option(
+      '--source-root <dir>',
+      'app scans: React Native source folder, so findings on elements with a testID get the file and line that sets it',
+    )
+    .option(
+      '--record <dir>',
+      'app scans: also save every screen capture (page source, screenshots) to this folder, for offline scans and the benchmark',
+    )
     .action(async (targets: string[], flags: ScanFlags) => {
       const target = await classifyTargets(targets);
-      const input = await buildConfig(flags);
+      const input = await buildConfig(flags, target.kind === 'app' ? target.appId : undefined);
       const config = resolveConfig(input);
       const outDir = isAbsolute(config.output.dir) ? config.output.dir : resolve(config.output.dir);
       const log = consoleLogger(flags.json ? 'warn' : 'info');
@@ -273,8 +327,22 @@ export function createProgram(io: Io = processIo): Command {
       };
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
+      // A plain Error (not a commander error) so the CLI exits 2 with this one line.
+      if (target.kind === 'app' && flags.previous)
+        throw new Error(
+          '--previous does not work with app scans yet. Scan again and compare the two reports with clear-a11y diff.',
+        );
       const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
-      if (prior) {
+      if (target.kind === 'app') {
+        // `recordDir` is typed separately so this compiles whether or not AppScanOptions declares it.
+        const options: AppScanOptions & { recordDir?: string } = {
+          config,
+          outDir,
+          log,
+          ...(flags.record ? { recordDir: resolve(flags.record) } : {}),
+        };
+        result = await scanApp(options);
+      } else if (prior) {
         result = await retest({
           ...prior,
           ...(target.kind === 'repo' ? { repoPath: target.path } : { targets: target.urls }),
@@ -326,7 +394,7 @@ export function createProgram(io: Io = processIo): Command {
         config.crawl.enabled &&
         new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
       const coverage = cliScanScope(
-        { kind: target.kind === 'repo' ? 'repo' : 'url' },
+        { kind: target.kind === 'site' ? 'url' : target.kind },
         { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config) },
       );
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
@@ -337,7 +405,7 @@ export function createProgram(io: Io = processIo): Command {
         scope: coverage.scope,
         ...(coverage.narrowed ? { narrowed: coverage.narrowed } : {}),
         optIn: optInFromConfig(config),
-        target: target.kind === 'repo' ? 'repo' : 'url',
+        target: runEventTarget(target.kind),
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
         env: io.env ?? process.env,

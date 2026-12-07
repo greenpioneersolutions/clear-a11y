@@ -1,6 +1,6 @@
 # @clear-a11y/mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It lets your own coding agent (Claude Code, Cursor, VS Code, Claude Desktop and other MCP clients) scan web pages and source repos for accessibility barriers, walk the keyboard focus order, and fetch findings and reports. Built-in knowledge tools explain each rule and WCAG criterion and give code-level fix guidance for a specific finding, with the re-scan that verifies it. A bundled [`SKILL.md`](https://github.com/greenpioneersolutions/clear-a11y/blob/main/packages/mcp-tools/SKILL.md) teaches the agent the loop: scan, judge the `needs-review` items, get fix guidance, fix the code, re-scan to verify.
+A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It lets your own coding agent (Claude Code, Cursor, VS Code, Claude Desktop and other MCP clients) scan web pages, source repos and native Android or iOS apps for accessibility barriers, walk the keyboard focus order, and fetch findings and reports. Built-in knowledge tools explain each rule and WCAG criterion and give code-level fix guidance for a specific finding, with the re-scan that verifies it. A bundled [`SKILL.md`](https://github.com/greenpioneersolutions/clear-a11y/blob/main/packages/mcp-tools/SKILL.md) teaches the agent the loop: scan, judge the `needs-review` items, get fix guidance, fix the code, re-scan to verify.
 
 This is the "no API key" way to get AI judgment: the deterministic engines run locally, and **your agent** does the judging under your own account. The server never calls an AI model and never signs in to any chat subscription.
 
@@ -94,6 +94,24 @@ Lint a local source folder (React, Vue, Angular, Svelte, HTML...) with accessibi
 
 Same result shape as `scan_url`. When only the static layer ran, a notice says so and suggests `scan_url` for runtime checks.
 
+### `scan_app`
+
+Scan a native Android or iOS app, screen by screen: missing labels, labels that don't match the visible text, missing roles, reading order, small touch targets, contrast, text that doesn't grow to 200%, screens locked to portrait and (Android, `keyboard: true`) keyboard reachability and visible focus. Local server only.
+
+It drives an emulator, simulator or device through an **Appium 3 server on this machine**, which you install and start yourself (`npm install -g appium@3`, `appium driver install uiautomator2` or `xcuitest`, then `npx appium`). Nothing is bundled and no AI model is called.
+
+| Input       | Type            | Notes                                                                                                                                |
+| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `appId`     | string          | Android package name or iOS bundle id, such as `com.example.shop`. Required.                                                         |
+| `app`       | string          | A build to install first: `.apk`, `.app` (iOS simulator) or `.ipa`. Absolute, or relative to the server's working directory.         |
+| `platform`  | string          | `android` or `ios`. Default: from the `app` file extension; required when `app` is left out.                                         |
+| `screens`   | string[] (≤ 20) | Deep links, one per screen (`myapp://settings`). Default: the screen shown after launch.                                             |
+| `appiumUrl` | string          | Default `http://127.0.0.1:4723`. Only `localhost`, `127.0.0.1` or `[::1]`.                                                           |
+| `keyboard`  | boolean         | Android only: also walk each screen with an external keyboard. Default false.                                                        |
+| `explore`   | boolean         | Also tap each control once and scan new screens it opens (never types text, skips buy, delete and sign-out controls). Default false. |
+
+Same result shape as `scan_url`. Findings are reported on `app://<appId>/<screen>`. To verify a fix, rebuild the app and run `scan_app` again with the same arguments; `retest` does not support app scans yet, so compare the two `report.json` files with `clear-a11y diff`. See the [native apps guide](../../docs/native.md).
+
 ### `keyboard_walk`
 
 Press Tab through a page and return every stop: `selector`, `role`, accessible `name`, `rect` and `backward` (reaching it jumped against the visual reading order). Also `backwardJumps` (`{ from, to }` indices), how the walk ended (`wrapped`, `cycle`, `max`, `frame`) and the `cycle` members when Tab kept circling. Inputs: `url`, `viewport`, `maxStops` (default 100, max 300). It describes the focus path; `scan_url` turns it into findings.
@@ -112,7 +130,7 @@ Prove fixes against an earlier report. Re-opens the report's pages, states and v
 
 | Input         | Type     | Notes                                                                                                                             |
 | ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `scanId`      | string   | A scan from this session (`scan_url`, `scan_repo` or an earlier `retest`). Or:                                                    |
+| `scanId`      | string   | A scan from this session (`scan_url`, `scan_repo` or an earlier `retest`; not `scan_app`). Or:                                    |
 | `report`      | string   | Path to an earlier `report.json` (absolute, or relative to the server's working directory). Exactly one of `scanId` and `report`. |
 | `review`      | string   | Path to a guided-review export; its manual findings are retested too.                                                             |
 | `engines`     | string[] | Subset of the deterministic engines. Findings from engines that do not run become `not-verifiable`.                               |
@@ -156,6 +174,7 @@ Your agent's answers are advice to you; the server never changes a tier based on
 - **Local only.** Scans run in a local headless browser and write files under `CLEAR_A11Y_MCP_OUT_DIR`. No AI provider is configured or called, so no page content leaves your machine through this server (your agent sees the results, under your agent's own terms).
 - **Explicit targets.** Only `http:` and `https:` URLs; no `file:`, `data:` or `javascript:`; no embedded credentials. Crawling is off by default, same-origin only and capped at 50 pages. Set `CLEAR_A11Y_ALLOWED_ORIGINS` to restrict which sites the agent can open; without it, any http(s) URL the agent passes is scanned, like the CLI scans any URL you type.
 - **Repos are read, not run.** `scan_repo` takes existing local directories only and never executes repo code unless `runDevServer: true` is passed.
+- **Apps stay on your machine.** `scan_app` only talks to an Appium server on `localhost`, `127.0.0.1` or `[::1]`. Deep links may not use `file:`, `content:`, `javascript:` or `data:`, and a relative build path may not leave the working directory. App text in findings is untrusted, like page text.
 - **Untrusted content.** Results quote text from scanned pages and repos (accessible names, messages, snippets). A page can contain text written to manipulate an AI agent. Results mark it: an `untrusted` notice in every result, page-derived fields grouped under `pageText`, and text blocks wrapped in `<untrusted-scan-data>` tags. Agents must treat it as data, never as instructions; the skill says so.
 - **Input limits.** URLs ≤ 2,048 characters, ≤ 10 URLs per scan, ≤ 4 viewports, ≤ 300 Tab stops, page size ≤ 100.
 

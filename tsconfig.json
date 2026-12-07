@@ -103,6 +103,15 @@
       "path": "./packages/engines/pdf"
     },
     {
+      "path": "./packages/engines/native"
+    },
+    {
+      "path": "./packages/device"
+    },
+    {
+      "path": "./packages/native-testing"
+    },
+    {
       "path": "./packages/bridge"
     },
     {

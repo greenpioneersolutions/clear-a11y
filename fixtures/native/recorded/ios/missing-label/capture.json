@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "platform": "ios",
+  "appId": "org.cleara11y.fixture",
+  "screen": "missing-label",
+  "url": "app://org.cleara11y.fixture/missing-label",
+  "device": "ClearA11Y Fixture iPhone (iOS 27.2)",
+  "snapshots": [
+    {
+      "kind": "default",
+      "tree": "default.json",
+      "screenshot": "default.png",
+      "scale": 3,
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "orientation": "portrait",
+      "fontScale": 1
+    },
+    {
+      "kind": "font",
+      "tree": "font-200.json",
+      "screenshot": "font-200.png",
+      "scale": 3,
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "orientation": "portrait",
+      "fontScale": 2
+    },
+    {
+      "kind": "landscape",
+      "tree": "landscape.json",
+      "screenshot": "landscape.png",
+      "scale": 3,
+      "screen": {
+        "width": 874,
+        "height": 402
+      },
+      "orientation": "landscape",
+      "fontScale": 1
+    }
+  ],
+  "platformAudit": [
+    {
+      "type": "sufficientElementDescription",
+      "description": "Element has no description",
+      "label": "Attributes: Button, 0x10ab9b480, {{146.0, 108.7}, {62.0, 50.0}}, identifier: 'cart_button'\nElement subtree:\n →Button, 0x10ab9b480, {{146.0, 108.7}, {62.0, 50.0}}, identifier: 'cart_button'\n    Other, 0x106e28c80, {{165.0, 121.7}, {24.0, 24.0}}\n      Other, 0x106e2ae40, {{167.0, 125.7}, {20.0, 13.0}}\n      Other, 0x106e2a080, {{169.0, 140.7}, {5.0, 5.0}}\n      Other, 0x113020000, {{180.0, 140.7}, {5.0, 5.0}}\nPath to element:\n →Application, 0x10ab9bac0, pid: 30891, label: 'Clear A11Y Fixture'\n  ↳Window (Main), 0x10ab9b200, {{0.0, 0.0}, {402.0, 874.0}}\n   ↳Other, 0x10ab9b980, {{0.0, 0.0}, {402.0, 874.0}}\n    ↳Other, 0x10ab9a080, {{0.0, 0.0}, {402.0, 874.0}}\n     ↳Other, 0x10ab992c0, {{0.0, 0.0}, {402.0, 874.0}}\n      ↳Other, 0x10ab99540, {{0.0, 0.0}, {402.0, 874.0}}\n       ↳Other, 0x10ab98c80, {{0.0, 0.0}, {402.0, 874.0}}\n        ↳Other, 0x10ab9a440, {{0.0, 0.0}, {402.0, 874.0}}\n         ↳ScrollView, 0x10ab9bd40, {{0.0, 0.0}, {402.0, 874.0}}\n          ↳Other, 0x10ab9a940, {{0.0, 0.0}, {402.0, 190.7}}\n           ↳Other, 0x10ab98780, {{0.0, 0.0}, {402.0, 190.7}}\n            ↳Button, 0x10ab9b480, {{146.0, 108.7}, {62.0, 50.0}}, identifier: 'cart_button'\nQuery chain:\n →Find: Application 'org.cleara11y.fixture'\n  Output: {\n    Application, 0x113023c00, pid: 30891, label: 'Clear A11Y Fixture'\n  }\n  ↪︎Find: Descendant with identity binding to AX element pid: 30891, elementOrHash.elementID: 4418855680.32\n    Output: {\n      Button, 0x113022440, {{146.0, 108.7}, {62.0, 50.0}}, identifier: 'cart_button'\n    }",
+      "id": "cart_button",
+      "bounds": {
+        "x": 146,
+        "y": 108,
+        "width": 62,
+        "height": 51
+      }
+    }
+  ]
+}

@@ -18,6 +18,8 @@ import {
   shellQuote,
   verifyPlan,
 } from '../index.js';
+import { platformOfViewport } from './fix.js';
+import { appTargetOfUrl, isNativeRule } from './verify.js';
 
 /** True when `u` is a W3C WCAG 2.2 Understanding page (exact host, anchored path). */
 const isUnderstandingUrl = (u: string | undefined): boolean => {
@@ -276,6 +278,103 @@ describe('fixGuidance', () => {
     expect(g.question).toBe('Is this a button?');
     expect(g.steps.join(' ')).toMatch(/answer the yes\/no question/);
   });
+
+  const appFinding = (over: Partial<Parameters<typeof createFinding>[0]> = {}) =>
+    createFinding({
+      ruleId: 'native/missing-label',
+      wcag: ['4.1.2'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: 'engine-native',
+      page: {
+        url: 'app://org.cleara11y.fixture/missing-label',
+        viewport: 'Pixel 8 (Android 15)',
+      },
+      target: { selector: 'id=cart_button', role: 'button' },
+      message: 'The button has no accessibility label.',
+      ...over,
+    });
+
+  it('points app findings at the screen and a scan_app re-scan on the same platform', () => {
+    const g = fixGuidance(appFinding(), { scanKind: 'app' });
+    expect(g.verify.rescan).toEqual({
+      tool: 'scan_app',
+      args: {
+        appId: 'org.cleara11y.fixture',
+        platform: 'android',
+        screens: ['<deep link that opens missing-label>'],
+      },
+    });
+    expect(g.verify.cli).toBe(
+      "clear-a11y scan app://org.cleara11y.fixture --platform android --screen '<deep link that opens missing-label>'",
+    );
+    expect(g.verify.thenFilter).toEqual({
+      tool: 'get_findings',
+      args: { scanId: '<scanId from the re-scan>', ruleId: 'native/missing-label' },
+    });
+    expect(g.steps[0]).toMatch(
+      /^Find the element in location\.selector on the missing-label screen of org\.cleara11y\.fixture/,
+    );
+    expect(g.steps[0]).toMatch(/testID/);
+    // The selector is app data: it stays in location, never in the steps.
+    expect(g.steps.join(' ')).not.toContain('cart_button');
+    expect(g.steps.join(' ')).toMatch(/Rebuild the app/);
+    expect(g.steps.join(' ')).toMatch(/TalkBack/);
+    expect(g.steps.join(' ')).not.toMatch(/scan_url/);
+  });
+
+  it('maps app:// pages to an app re-scan whatever the scan kind (tickets pass url)', () => {
+    const g = fixGuidance(appFinding(), { scanKind: 'url' });
+    expect(g.verify.rescan?.tool).toBe('scan_app');
+    const repo = fixGuidance(
+      appFinding({ source: { file: 'src/Cart.tsx', line: 4, component: 'Cart' } }),
+      { scanKind: 'repo', repoRoot: '/work/app' },
+    );
+    expect(repo.verify.rescan?.tool).toBe('scan_app');
+    expect(repo.steps[0]).toMatch(/^Open \/work\/app\/src\/Cart\.tsx:4 \(component Cart\)/);
+  });
+
+  it('omits the deep link for the launch screen and the platform when the device does not say', () => {
+    const g = fixGuidance(
+      appFinding({ page: { url: 'app://com.example.shop/launch', viewport: 'Some device' } }),
+      { scanKind: 'app' },
+    );
+    expect(g.verify.rescan).toEqual({ tool: 'scan_app', args: { appId: 'com.example.shop' } });
+    expect(g.verify.cli).toBe('clear-a11y scan app://com.example.shop');
+    expect(g.steps.join(' ')).toMatch(/same platform \("android" or "ios"/);
+  });
+
+  it('keeps keyboard and exploring for keyboard-walk findings on explored screens', () => {
+    const g = fixGuidance(
+      appFinding({
+        ruleId: 'native/focus-visible',
+        wcag: ['2.4.7'],
+        tier: 'likely',
+        confidence: 0.8,
+        page: {
+          url: 'app://org.cleara11y.fixture/keyboard',
+          state: 'tap:id=open_menu',
+          viewport: 'Pixel 8 (Android 15) · text 200%',
+        },
+      }),
+      { scanKind: 'app' },
+    );
+    expect(g.verify.rescan?.args).toMatchObject({
+      keyboard: true,
+      explore: true,
+      platform: 'android',
+    });
+    expect(g.verify.cli).toMatch(/ --keyboard --explore$/);
+    expect(g.steps[0]).toMatch(/reached by tapping the control in location\.page\.state/);
+    // The explored state names an app element: it is never quoted in the steps.
+    expect(g.steps.join(' ')).not.toContain('open_menu');
+  });
+
+  it('gives app scans without an app URL a placeholder app id', () => {
+    const g = fixGuidance(appFinding({ page: { url: 'about:blank' } }), { scanKind: 'app' });
+    expect(g.verify.rescan?.args).toMatchObject({ appId: '<app id>' });
+    expect(g.verify.cli).toMatch(/^clear-a11y scan 'app:\/\/<app id>'/);
+  });
 });
 
 describe('verifyPlan and explain', () => {
@@ -292,6 +391,98 @@ describe('verifyPlan and explain', () => {
     });
     expect(plan.rescan).toBeNull();
     expect(plan.cli).toMatch(/--engines personas/);
+  });
+
+  it('re-scans native rules with scan_app, with placeholders when there is no target', () => {
+    for (const id of ['native/missing-label', 'native/contrast']) {
+      const plan = verifyPlan(findRule(id), id);
+      expect(plan.rescan, id).toEqual({
+        tool: 'scan_app',
+        args: { appId: '<app id>', screens: ['<deep link that opens the screen>'] },
+      });
+      expect(plan.cli, id).toBe(
+        "clear-a11y scan 'app://<app id>' --screen '<deep link that opens the screen>'",
+      );
+      expect(plan.steps.join(' '), id).toMatch(/VoiceOver/);
+      expect(plan.steps.join(' '), id).not.toMatch(/persona/);
+    }
+    // Without a knowledge entry the layer comes from the rule id.
+    expect(verifyPlan(undefined, 'native/some-new-rule').rescan?.tool).toBe('scan_app');
+    const keyboard = verifyPlan(undefined, 'native/keyboard-trap', {
+      kind: 'app',
+      appId: 'com.example.shop',
+      screen: 'settings',
+      platform: 'android',
+    });
+    expect(keyboard.rescan?.args).toEqual({
+      appId: 'com.example.shop',
+      platform: 'android',
+      screens: ['<deep link that opens settings>'],
+      keyboard: true,
+    });
+    expect(keyboard.steps.join(' ')).toMatch(/Android only/);
+  });
+
+  it('cannot re-run the native AI judge over MCP', () => {
+    const plan = verifyPlan(findRule('ai/native-label-quality'), 'ai/native-label-quality', {
+      kind: 'app',
+      appId: 'com.example.shop',
+      screen: 'cart',
+      platform: 'ios',
+    });
+    expect(plan.rescan).toBeNull();
+    expect(plan.thenFilter).toBeNull();
+    expect(plan.cli).toBe(
+      "clear-a11y scan app://com.example.shop --platform ios --screen '<deep link that opens cart>' --config clear-a11y.json",
+    );
+    const text = plan.steps.join(' ');
+    expect(text).toMatch(/can't re-run AI judges/);
+    expect(text).toMatch(/never violation/);
+    expect(text).toMatch(/TalkBack/);
+  });
+
+  it('re-scans any rule on an app target with scan_app, but repo rules with scan_repo', () => {
+    expect(
+      verifyPlan(findRule('keyboard/focus-not-visible'), 'keyboard/focus-not-visible', {
+        kind: 'app',
+        appId: 'com.example.shop',
+      }).rescan?.tool,
+    ).toBe('scan_app');
+    expect(verifyPlan(undefined, 'repo/react-native/pressable-role').rescan?.tool).toBe(
+      'scan_repo',
+    );
+    // A web rule without a target still re-scans a page.
+    expect(
+      verifyPlan(findRule('keyboard/focus-not-visible'), 'keyboard/focus-not-visible').rescan?.tool,
+    ).toBe('scan_url');
+  });
+
+  it('parses app:// page URLs, platforms and native rule ids', () => {
+    expect(appTargetOfUrl('app://com.example.shop/settings')).toEqual({
+      appId: 'com.example.shop',
+      screen: 'settings',
+    });
+    expect(appTargetOfUrl('APP://com.example.shop/my%20cart?x=1#y')).toEqual({
+      appId: 'com.example.shop',
+      screen: 'my cart',
+    });
+    expect(appTargetOfUrl('app://com.example.shop/%E0%A4%A')).toEqual({
+      appId: 'com.example.shop',
+      screen: '%E0%A4%A',
+    });
+    expect(appTargetOfUrl('app://com.example.shop')).toEqual({ appId: 'com.example.shop' });
+    expect(appTargetOfUrl('app://com.example.shop/')).toEqual({ appId: 'com.example.shop' });
+    expect(appTargetOfUrl('app:///settings')).toBeUndefined();
+    expect(appTargetOfUrl('https://example.com/app://x')).toBeUndefined();
+    expect(platformOfViewport('Pixel 8 (Android 15) · text 200% · landscape')).toBe('android');
+    expect(platformOfViewport('iPhone 16 (iOS 18.2)')).toBe('ios');
+    expect(platformOfViewport('iOS device (iOS)')).toBe('ios');
+    expect(platformOfViewport('desktop')).toBeUndefined();
+    expect(platformOfViewport('Android phone')).toBeUndefined();
+    expect(isNativeRule('native', 'native/contrast')).toBe(true);
+    expect(isNativeRule('ai', 'ai/native-label-quality')).toBe(true);
+    expect(isNativeRule('ai', 'ai/alt-text')).toBe(false);
+    expect(isNativeRule('keyboard', 'keyboard/focus-not-visible')).toBe(false);
   });
 
   it('routes a query to a rule, a criterion, or suggestions', () => {

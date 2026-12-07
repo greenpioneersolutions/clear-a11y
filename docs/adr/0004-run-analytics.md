@@ -36,16 +36,16 @@ Add **run analytics**: one small summary event per CLI scan, sent only to an end
 
 **The event** is described by `RunEventSchema` in `@clear-a11y/core`. The schema is strict, so a field that isn't listed is rejected:
 
-| Field           | Content                                                    |
-| --------------- | ---------------------------------------------------------- |
-| `schemaVersion` | `1`                                                        |
-| `runId`         | Random UUID per run                                        |
-| `timestamp`     | When the scan finished                                     |
-| `tool`          | `{ name: "clear-a11y", version }`                          |
-| `repo`          | `{ name?, commit? }`, when known                           |
-| `target`        | `{ type: "url" \| "repo", pages }`: distinct pages scanned |
-| `counts`        | `{ total, byTier, bySc }`                                  |
-| `findings`      | `[{ id, ruleId, tier }]`, at most 1000 (`truncated: true`) |
+| Field           | Content                                                                              |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `schemaVersion` | `1`                                                                                  |
+| `runId`         | Random UUID per run                                                                  |
+| `timestamp`     | When the scan finished                                                               |
+| `tool`          | `{ name: "clear-a11y", version }`                                                    |
+| `repo`          | `{ name?, commit? }`, when known                                                     |
+| `target`        | `{ type: "url" \| "repo" \| "app", pages }`: distinct pages (or app screens) scanned |
+| `counts`        | `{ total, byTier, bySc }`                                                            |
+| `findings`      | `[{ id, ruleId, tier }]`, at most 1000 (`truncated: true`)                           |
 
 The event never contains page text, DOM, selectors, accessible names, messages, evidence, screenshots, source paths, URLs (with or without query strings), page titles or user names. The builder (`buildRunEvent` in `@clear-a11y/runner`) copies only those fields. Each field is restricted by a pattern: rule ids, SC numbers, hex commit hashes, plain repo names and 64-character id tokens. Finding ids that aren't already hashes are hashed. A test plants distinctive strings in every page-derived field of a scan result and asserts that none of them, or any fragment of them, appears in the event.
 

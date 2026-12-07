@@ -83,6 +83,17 @@ Meet teams in the tools and documents they already have.
 - [ ] Chrome Web Store listing (revisit the required `debugger` permission first).
 - [ ] Cypress adapter: the same fixture, matcher and merged report for Cypress suites.
 
+### Native apps (2026-12)
+
+Scan iOS and Android apps the way we scan the web: capture each screen through Appium, then check the captures.
+
+- [x] **Decision records and guide**: [RFC 0001](rfcs/0001-native-app-scanning.md), [ADR 0028](adr/0028-native-app-scanning.md), [slice S17](slices/S17-native-apps.md) and the [native apps guide](native.md).
+- [x] **Contract and foundation** (`@clear-a11y/device`, `@clear-a11y/engine-native`, `@clear-a11y/native-testing`): one normalized accessibility tree for Android and iOS, a plain-data screen capture, the `native` config section and the `native` benchmark layer.
+- [ ] **Native checks**: labels, roles, reading order, target size, contrast, text scaling, orientation, keyboard walk (Android) and the iOS platform audit; an AI judge for label quality; React Native `testID` source mapping.
+- [ ] **Entry points**: `clear-a11y scan app://<appId>`, MCP `scan_app`, server and desktop app targets, and test-runner adapters (WebdriverIO and a runner-neutral API).
+- [ ] **Fixture app, recordings and benchmark**: an Expo app with seeded barriers, committed recordings so the native benchmark layer runs with no device, and live emulator and simulator jobs in CI.
+- Next: Android's Accessibility Test Framework through instrumentation, iOS keyboard walks (Full Keyboard Access), Flutter semantics.
+
 ### v0.3: Depth
 
 - More APG widget contracts (treegrid, carousel, feed).
