@@ -18,6 +18,16 @@ export const JUDGE_IDS = [
 ] as const;
 export type JudgeId = (typeof JUDGE_IDS)[number];
 
+/**
+ * Judges that run only on native app screens (`createNativeAiEngine`), never on web pages. The
+ * web engine (`createAiEngine`) skips these ids when they are listed in `ai.judges`, so one
+ * `ai.judges` list can name web and native judges together.
+ */
+export const NATIVE_JUDGE_IDS: ReadonlySet<JudgeId> = new Set<JudgeId>(['native-label-quality']);
+
+/** True for a judge that runs only on native app screens (see `NATIVE_JUDGE_IDS`). */
+export const isNativeJudgeId = (id: JudgeId): boolean => NATIVE_JUDGE_IDS.has(id);
+
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 /** Default environment variable per provider. Keys are only ever read from the environment. */
