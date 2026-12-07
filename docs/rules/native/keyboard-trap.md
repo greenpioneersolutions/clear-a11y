@@ -49,4 +49,4 @@ During the keyboard walk (see [`native/keyboard-unreachable`](keyboard-unreachab
 ## Examples
 
 - Barrier: the fixture app has no seeded trap; the unit tests in [`packages/engines/native/src/rules/keyboard.test.ts`](../../../packages/engines/native/src/rules/keyboard.test.ts) cover 4 and 5 presses in a row.
-- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`): Tab moves through every control and wraps to the first.
+- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`): Tab moves through every control and wraps to the first. Expected findings: [`fixtures/expected-native/ok-keyboard.json`](../../../fixtures/expected-native/ok-keyboard.json)

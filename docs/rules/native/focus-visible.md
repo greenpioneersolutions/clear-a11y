@@ -63,4 +63,4 @@ During the keyboard walk (see [`native/keyboard-unreachable`](keyboard-unreachab
 ## Examples
 
 - Barrier: the fixture app's `keyboard` screen (`clearfixture://screen/keyboard`): a `Pressable` whose look does not change on focus (`testID="no_focus_style"`).
-- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`): every control has a visible focus style.
+- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`): every control has a visible focus style. Expected findings: [`fixtures/expected-native/ok-keyboard.json`](../../../fixtures/expected-native/ok-keyboard.json)

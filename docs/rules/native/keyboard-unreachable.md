@@ -58,4 +58,4 @@ With `native.keyboard` on, the scan connects a hardware keyboard to the Android 
 ## Examples
 
 - Barrier: the fixture app's `keyboard` screen (`clearfixture://screen/keyboard`): a `Pressable` with `focusable={false}` (`testID="unreachable_button"`).
-- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`): every control focusable.
+- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`): every control focusable. Expected findings: [`fixtures/expected-native/ok-keyboard.json`](../../../fixtures/expected-native/ok-keyboard.json)

@@ -69,4 +69,4 @@ On iOS, with `native.audit` on (the default), the scan runs Xcode's accessibilit
 ## Examples
 
 - Barriers: the fixture app's `contrast`, `target-size`, `text-scaling` and `missing-label` screens (`clearfixture://screen/<name>`) usually trigger the matching audit types on iOS.
-- Correct pattern: the fixture app's `ok-layout` and `ok-controls` screens.
+- Correct pattern: the fixture app's `ok-layout` and `ok-controls` screens. Expected findings: [`fixtures/expected-native/ok-layout.json`](../../../fixtures/expected-native/ok-layout.json), [`fixtures/expected-native/ok-controls.json`](../../../fixtures/expected-native/ok-controls.json)

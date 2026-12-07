@@ -64,3 +64,4 @@ With [`ai.recommend`](../../providers.md#recommendations) on (`--recommend`), th
 
 - Failing: an icon-only cart button labeled "Button" next to "Blue T-shirt" and "Price: $20". Synthetic model answer: [`native-label-quality-vague.json`](../../../packages/test-utils/recordings/ai/native-label-quality-vague.json).
 - Passing: the same button labeled "Add Blue T-shirt to cart". Synthetic model answer: [`native-label-quality-good.json`](../../../packages/test-utils/recordings/ai/native-label-quality-good.json).
+- Correct pattern: the fixture app's `ok-controls` screen, whose labels say what each control does. Expected findings: [`fixtures/expected-native/ok-controls.json`](../../../fixtures/expected-native/ok-controls.json)

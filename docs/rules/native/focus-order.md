@@ -55,4 +55,4 @@ During the keyboard walk (see [`native/keyboard-unreachable`](keyboard-unreachab
 ## Examples
 
 - Barrier: the fixture app has no seeded focus-order screen; the unit tests in [`packages/engines/native/src/rules/keyboard.test.ts`](../../../packages/engines/native/src/rules/keyboard.test.ts) cover the jump, the 8pt margin, side-by-side columns and the wrap at the end of a cycle. The same layout read by a screen reader is checked by `native/swipe-order` on the `swipe-order` screen.
-- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`).
+- Correct pattern: the fixture app's `ok-keyboard` screen (`clearfixture://screen/ok-keyboard`). Expected findings: [`fixtures/expected-native/ok-keyboard.json`](../../../fixtures/expected-native/ok-keyboard.json)
