@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runLiveReview } from '@clear-a11y/review';
-import { scan, scanRepo } from '@clear-a11y/runner';
+import { scan, scanApp, scanRepo } from '@clear-a11y/runner';
 import {
   app,
   BrowserWindow,
@@ -126,7 +126,7 @@ export async function startApp(): Promise<void> {
   services = await createServices({
     dataDir: app.getPath('userData'),
     appVersion: app.getVersion(),
-    fns: { scan, scanRepo },
+    fns: { scan, scanRepo, scanApp },
     liveReview: runLiveReview,
     installer: spawnPlaywrightInstaller({
       cliPath: playwrightCli,

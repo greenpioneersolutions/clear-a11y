@@ -25,11 +25,21 @@ export {
 } from './bullmq/bull-queue.js';
 export {
   ScanJobPayloadSchema,
+  UrlScanJobPayloadSchema,
+  AppScanJobPayloadSchema,
+  AnyScanJobPayloadSchema,
   HttpUrlSchema,
+  AppIdSchema,
+  DeepLinkSchema,
+  APP_ID_PATTERN,
   parseScanJobPayload,
+  isAppScanJobPayload,
+  scanJobTargets,
   MAX_PAYLOAD_TARGETS,
   MAX_URL_LENGTH,
   type ScanJobPayload,
+  type UrlScanJobPayload,
+  type AppScanJobPayload,
   type ScanJobResult,
 } from './payload.js';
 export * from './schedules/index.js';

@@ -73,6 +73,9 @@ describe('loadServerConfig', () => {
     [{ ALLOWED_WEBHOOKS: 'https://hooks.example.com/path' }, /ALLOWED_WEBHOOKS/],
     [{ CLEAR_A11Y_WEBHOOK_SECRET: 'short' }, /CLEAR_A11Y_WEBHOOK_SECRET/],
     [{ CLEAR_A11Y_MIN_SCHEDULE_MINUTES: '0' }, /CLEAR_A11Y_MIN_SCHEDULE_MINUTES/],
+    [{ CLEAR_A11Y_ALLOW_APP_SCANS: 'yes' }, /CLEAR_A11Y_ALLOW_APP_SCANS/],
+    [{ CLEAR_A11Y_APPIUM_URL: 'file:///tmp/appium' }, /CLEAR_A11Y_APPIUM_URL/],
+    [{ CLEAR_A11Y_APPIUM_URL: '127.0.0.1:4723' }, /CLEAR_A11Y_APPIUM_URL/],
   ])('rejects %o', (env, message) => {
     expect(() => loadServerConfig(env)).toThrow(message);
   });
@@ -144,5 +147,29 @@ describe('loadServerConfig', () => {
         CLEAR_A11Y_MCP_ALLOWED_ORIGINS: 'https://app.example.com///',
       }).mcpAllowedOrigins,
     ).toEqual(['https://app.example.com']);
+  });
+
+  it('keeps app scans off by default and points them at a local Appium server', () => {
+    const c = loadServerConfig({});
+    expect(c.allowAppScans).toBe(false);
+    expect(c.appiumUrl).toBe('http://127.0.0.1:4723');
+  });
+
+  it.each([
+    ['1', true],
+    ['true', true],
+    ['on', true],
+    ['0', false],
+    ['false', false],
+    ['off', false],
+  ])('reads CLEAR_A11Y_ALLOW_APP_SCANS=%s as %s', (value, expected) => {
+    expect(loadServerConfig({ CLEAR_A11Y_ALLOW_APP_SCANS: value }).allowAppScans).toBe(expected);
+  });
+
+  it('reads CLEAR_A11Y_APPIUM_URL without trailing slashes', () => {
+    expect(
+      loadServerConfig({ CLEAR_A11Y_APPIUM_URL: 'http://appium.internal:4723/wd/hub/' }).appiumUrl,
+    ).toBe('http://appium.internal:4723/wd/hub');
+    expect(loadServerConfig({ CLEAR_A11Y_APPIUM_URL: '' }).appiumUrl).toBe('http://127.0.0.1:4723');
   });
 });

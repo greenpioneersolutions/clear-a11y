@@ -54,6 +54,13 @@ export interface ServerConfig {
   mcpAllowedOrigins: string[];
   /** Scans and keyboard walks /mcp runs at once. */
   mcpMaxConcurrent: number;
+  /**
+   * Accept native app scans (`kind: "app"`, ADR 0026). Off by default: an app scan drives the
+   * emulator, simulator or device behind `appiumUrl` on this machine.
+   */
+  allowAppScans: boolean;
+  /** The Appium server app scans use. Requests cannot choose another one. */
+  appiumUrl: string;
 }
 
 const LOOPBACK_NAMES = new Set(['localhost', 'ip6-localhost', 'ip6-loopback']);
@@ -99,6 +106,19 @@ const EnvSchema = z.object({
   CLEAR_A11Y_MCP: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('off'),
   CLEAR_A11Y_MCP_ALLOWED_ORIGINS: z.string().default(''),
   CLEAR_A11Y_MCP_MAX_CONCURRENT: int(1, 16).default(1),
+  CLEAR_A11Y_ALLOW_APP_SCANS: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('off'),
+  CLEAR_A11Y_APPIUM_URL: z
+    .string()
+    .max(2048)
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+      } catch {
+        return false;
+      }
+    }, 'CLEAR_A11Y_APPIUM_URL must be an http:// or https:// URL, e.g. http://127.0.0.1:4723')
+    .default('http://127.0.0.1:4723'),
 });
 
 const list = (value: string) =>
@@ -204,5 +224,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     mcp,
     mcpAllowedOrigins,
     mcpMaxConcurrent: e.CLEAR_A11Y_MCP_MAX_CONCURRENT,
+    allowAppScans: ['true', '1', 'on'].includes(e.CLEAR_A11Y_ALLOW_APP_SCANS),
+    appiumUrl: trimTrailingSlashes(e.CLEAR_A11Y_APPIUM_URL),
   };
 }

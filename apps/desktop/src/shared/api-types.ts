@@ -6,13 +6,13 @@
  */
 import type { FocusStop, Finding, ScanSummary, Tier } from '@clear-a11y/core';
 
-export type TargetKind = 'url' | 'repo';
+export type TargetKind = 'url' | 'repo' | 'app';
 
-/** Something to scan: a web page URL or a local source repo folder. */
+/** Something to scan: a web page URL, a local repo folder or a native app (`app://<appId>`). */
 export interface Target {
   id: string;
   kind: TargetKind;
-  /** The URL, or the absolute folder path. */
+  /** The URL, the absolute folder path, or `app://<appId>`. */
   value: string;
   /** Short name shown in lists. */
   label: string;
