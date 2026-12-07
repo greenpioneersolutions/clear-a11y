@@ -33,7 +33,8 @@ describe('viewportName', () => {
 
 describe('interactiveScannerOptions', () => {
   it('reuses the live context when no isolated session is given', () => {
-    const ctx = {} as BrowserContext;
+    // contextSession reads the context's browser; a stub with no browser is enough here.
+    const ctx = { browser: () => null } as unknown as BrowserContext;
     const o = interactiveScannerOptions({ config: {}, context: ctx });
     expect(o.session).toBeDefined();
     expect(o.config.auth?.storageState).toBeUndefined();

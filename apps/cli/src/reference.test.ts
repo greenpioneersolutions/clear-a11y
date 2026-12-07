@@ -52,6 +52,7 @@ describe('describeProgram', () => {
       'retest',
       'report',
       'review',
+      'connect',
       'watch',
       'diff',
       'issues',
