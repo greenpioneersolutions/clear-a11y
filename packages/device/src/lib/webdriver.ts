@@ -4,6 +4,8 @@
  * "Appium: <error>: <message>".
  */
 
+import { trimTrailingSlashes } from './platform.js';
+
 export interface NewSessionResult {
   id: string;
   /** The capabilities the server matched (device name, udid, platform version, ...). */
@@ -54,7 +56,7 @@ export function createWebDriverClient(
   fetchFn: typeof fetch,
   timeoutMs: number,
 ): WebDriverClient {
-  const base = baseUrl.replace(/\/+$/, '');
+  const base = trimTrailingSlashes(baseUrl);
   let sessionId: string | undefined;
 
   async function request(method: string, path: string, body?: unknown): Promise<unknown> {

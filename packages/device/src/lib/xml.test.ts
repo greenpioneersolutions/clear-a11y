@@ -1,4 +1,4 @@
-import { decodeEntities, parseXml } from './xml.js';
+import { decodeEntities, parseXml, stripSpecialSections } from './xml.js';
 
 describe('parseXml', () => {
   it('parses nesting, attributes and self-closing elements', () => {
@@ -34,5 +34,27 @@ describe('decodeEntities', () => {
   it('drops unknown or out-of-range references instead of expanding them', () => {
     expect(decodeEntities('&#x110000;x')).toBe('x');
     expect(decodeEntities('&nbsp;')).toBe('&nbsp;');
+  });
+});
+
+describe('stripSpecialSections', () => {
+  it('removes processing instructions, comments, CDATA and the doctype, any case', () => {
+    expect(
+      stripSpecialSections(
+        '<?xml version="1.0"?><!doctype x><a><!-- <b/> --><![CDATA[<c/>]]><d/></a>',
+      ),
+    ).toBe('<a><d/></a>');
+  });
+
+  it('keeps ordinary tags and text, and drops an unterminated section to the end', () => {
+    expect(stripSpecialSections('a < b <x/>')).toBe('a < b <x/>');
+    expect(stripSpecialSections('<a/><!-- never closed <b/>')).toBe('<a/>');
+  });
+
+  it('stays correct on many repeated openers', () => {
+    expect(stripSpecialSections('<?'.repeat(50_000))).toBe('');
+    expect(stripSpecialSections(`<r>${'<!-'.repeat(10_000)}</r>`)).toBe(
+      `<r>${'<!-'.repeat(10_000)}</r>`,
+    );
   });
 });

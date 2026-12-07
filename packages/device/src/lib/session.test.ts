@@ -543,6 +543,16 @@ describe('DeviceSession', () => {
   });
 
   describe('hasAppContent', () => {
+    it('reads an attribute after an empty one, and ignores a stray "<" before a tag', () => {
+      expect(
+        hasAppContent(
+          '<a <node package="org.cleara11y.fixture" text="" content-desc="Cart"/>',
+          'android',
+          'org.cleara11y.fixture',
+        ),
+      ).toBe(true);
+    });
+
     it('Android: needs text or content-desc on an element of the app package', () => {
       expect(hasAppContent(ANDROID_HOME, 'android', 'org.cleara11y.fixture')).toBe(true);
       expect(

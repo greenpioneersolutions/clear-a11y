@@ -74,7 +74,7 @@ export function swipeRightArgs(screen: { width: number; height: number }): strin
 export const TALKBACK_SERVICE =
   'com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService';
 
-const SPEECH_MARKER = /\b(?:speaking|speak)\b\s*[:=]?\s*(.*)$/i;
+const SPEECH_WORD = /\bspeak(?:ing)?\b/i;
 
 /** Removes wrapping parentheses and quotes: `("Send")` → `Send`. */
 function unwrap(text: string): string {
@@ -100,9 +100,12 @@ function unwrap(text: string): string {
 export function parseTalkBackSpeech(logcat: string): string[] {
   const phrases = new Set<string>();
   for (const line of logcat.split(/\r?\n/)) {
-    const m = SPEECH_MARKER.exec(line);
+    const m = SPEECH_WORD.exec(line);
     if (!m) continue;
-    const phrase = unwrap(m[1]);
+    // After the word: optional spaces, one optional ":" or "=", then the phrase.
+    let rest = line.slice(m.index + m[0].length).trimStart();
+    if (rest.startsWith(':') || rest.startsWith('=')) rest = rest.slice(1);
+    const phrase = unwrap(rest);
     if (phrase) phrases.add(phrase);
   }
   return [...phrases];

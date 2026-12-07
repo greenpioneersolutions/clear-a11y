@@ -94,6 +94,14 @@ describe('parseTalkBackSpeech', () => {
     expect(parseTalkBackSpeech('')).toEqual([]);
   });
 
+  it('accepts "speak", "=" separators and tabs, and drops a separator only once', () => {
+    expect(
+      parseTalkBackSpeech(
+        'V TalkBack: speak= ("Next")\nV TalkBack: Speaking\t\t:\tSave\nV TalkBack: Speaking: : odd',
+      ),
+    ).toEqual(['Next', 'Save', ': odd']);
+  });
+
   it('does not treat words that merely contain "speak" as markers', () => {
     expect(parseTalkBackSpeech('V TalkBack: speaker volume changed')).toEqual([]);
   });

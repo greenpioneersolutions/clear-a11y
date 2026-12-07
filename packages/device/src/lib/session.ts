@@ -19,6 +19,7 @@ import {
   swipeRightArgs,
   TALKBACK_SERVICE,
 } from './controls.js';
+import { trimTrailingSlashes } from './platform.js';
 import { asRecord, createWebDriverClient, isRecord, type WebDriverClient } from './webdriver.js';
 
 export type AppiumStatus = { ok: true; version: string } | { ok: false; reason: string };
@@ -36,10 +37,12 @@ const APP_READY_MAX_MS = 20_000;
  * window or splash first, and deep links sent before its UI is up can be lost.
  */
 export function hasAppContent(xml: string, platform: Platform, appId: string): boolean {
-  const named = /(?:\btext|content-desc|\blabel)="[^"]*[^"\s][^"]*"/;
-  for (const match of xml.matchAll(/<[A-Za-z][^>]*>/g)) {
+  for (const match of xml.matchAll(/<[A-Za-z][^<>]*>/g)) {
     const tag = match[0];
-    if (!named.test(tag)) continue;
+    const named = [...tag.matchAll(/\b(?:text|content-desc|label)="([^"]*)"/g)].some(
+      (attr) => (attr[1] ?? '').trim() !== '',
+    );
+    if (!named) continue;
     if (platform === 'ios') {
       if (!/XCUIElementTypeApplication/.test(tag)) return true;
       continue;
@@ -66,7 +69,7 @@ export async function appiumStatus(
   appiumUrl: string,
   fetchFn?: typeof fetch,
 ): Promise<AppiumStatus> {
-  const url = appiumUrl.replace(/\/+$/, '');
+  const url = trimTrailingSlashes(appiumUrl);
   try {
     const client = createWebDriverClient(url, fetchFn ?? fetch, STATUS_TIMEOUT_MS);
     const value = await client.get('/status');

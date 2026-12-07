@@ -33,7 +33,8 @@ export const KEYBOARD_IOS_NOTICE =
 /** The platform a build file is for, from its extension (.apk/.aab Android, .app/.ipa iOS). */
 function platformOfBuild(app: string | undefined): AppPlatform | undefined {
   if (!app) return undefined;
-  const lower = app.toLowerCase().replace(/[/\\]+$/, '');
+  let lower = app.toLowerCase();
+  while (lower.endsWith('/') || lower.endsWith('\\')) lower = lower.slice(0, -1);
   if (lower.endsWith('.apk') || lower.endsWith('.aab')) return 'android';
   if (lower.endsWith('.app') || lower.endsWith('.ipa')) return 'ios';
   return undefined;

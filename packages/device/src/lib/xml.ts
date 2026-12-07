@@ -27,13 +27,45 @@ function safeCodePoint(n: number): string {
 const TAG = /<(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
 const ATTR = /([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
+/** Sections that hold no elements, by their opening and closing text. */
+const SPECIAL_SECTIONS: readonly (readonly [open: string, close: string])[] = [
+  ['<?', '?>'],
+  ['<!--', '-->'],
+  ['<![CDATA[', ']]>'],
+  ['<!DOCTYPE', '>'],
+];
+
+/**
+ * Removes processing instructions, comments, CDATA sections and the doctype in one pass with
+ * indexOf (no regex backtracking on hostile input). An unterminated section runs to the end.
+ */
+export function stripSpecialSections(xml: string): string {
+  let out = '';
+  let i = 0;
+  while (i < xml.length) {
+    const lt = xml.indexOf('<', i);
+    if (lt === -1) {
+      out += xml.slice(i);
+      break;
+    }
+    out += xml.slice(i, lt);
+    const section = SPECIAL_SECTIONS.find(
+      ([open]) => xml.slice(lt, lt + open.length).toUpperCase() === open.toUpperCase(),
+    );
+    if (!section) {
+      out += '<';
+      i = lt + 1;
+      continue;
+    }
+    const end = xml.indexOf(section[1], lt + section[0].length);
+    i = end === -1 ? xml.length : end + section[1].length;
+  }
+  return out;
+}
+
 /** Parses the document and returns its root element. Throws on an empty or unbalanced document. */
 export function parseXml(xml: string): XmlElement {
-  const body = xml
-    .replace(/<\?[\s\S]*?\?>/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '')
-    .replace(/<!DOCTYPE[^>]*>/gi, '');
+  const body = stripSpecialSections(xml);
   const stack: XmlElement[] = [];
   let root: XmlElement | undefined;
   for (const m of body.matchAll(TAG)) {

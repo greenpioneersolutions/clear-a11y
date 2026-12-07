@@ -69,7 +69,8 @@ function isIconLike(opening: AstNode): boolean {
     IMAGE_COMPONENTS.includes(base) ||
     ICON_FAMILIES.has(base) ||
     /Icons?$/.test(base) ||
-    /^Svg|Svg$/.test(base) ||
+    base.startsWith('Svg') ||
+    base.endsWith('Svg') ||
     segments.includes('Svg')
   );
 }
