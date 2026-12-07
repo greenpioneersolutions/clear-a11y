@@ -52,11 +52,24 @@ function describeOption(option: Option): CliOption {
   };
 }
 
+/** "bench import-audit" for a subcommand: the command names below the program. */
+function pathOf(command: Command): string {
+  const names: string[] = [];
+  for (let c: Command | null = command; c?.parent; c = c.parent) names.unshift(c.name());
+  return names.join(' ');
+}
+
+function rootOf(command: Command): Command {
+  let c = command;
+  while (c.parent) c = c.parent;
+  return c;
+}
+
 function describeCommand(command: Command): CliCommand {
   return {
-    name: command.name(),
+    name: pathOf(command),
     description: command.description(),
-    usage: `${command.parent?.name() ?? ''} ${command.name()} ${command.usage()}`.trim(),
+    usage: `${rootOf(command).name()} ${pathOf(command)} ${command.usage()}`.trim(),
     arguments: command.registeredArguments.map((a) => ({
       name: a.name(),
       description: a.description,
@@ -74,6 +87,10 @@ export function describeProgram(program: Command): CliReference {
     description: program.description(),
     version: program.version() ?? '',
     options: program.options.filter((o) => !o.hidden).map(describeOption),
-    commands: program.commands.map(describeCommand),
+    // Subcommands follow their parent, named by their path ("bench import-audit").
+    commands: program.commands.flatMap((c) => [
+      describeCommand(c),
+      ...c.commands.map(describeCommand),
+    ]),
   };
 }

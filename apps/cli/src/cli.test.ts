@@ -89,6 +89,92 @@ describe('program', () => {
       'bench',
       'explain',
     ]);
+    const bench = createProgram().commands.find((c) => c.name() === 'bench');
+    expect(bench?.commands.map((c) => c.name())).toEqual(['import-audit']);
+  });
+
+  it('still requires --site and --expected for bench itself', async () => {
+    const h = io();
+    expect(await run(['bench', '--expected', 'x'], h.io)).toBe(1);
+    expect(h.err.join('')).toContain("required option '--site <dir>' not specified");
+  });
+
+  it('scores a sanitized audit against an existing report, privately, and writes a mapping file', async () => {
+    const url = 'http://127.0.0.1/cart.html';
+    const contrast = createFinding({
+      ruleId: 'visual/contrast',
+      wcag: ['1.4.3'],
+      tier: 'violation',
+      confidence: 1,
+      engine: 'engine-visual',
+      page: { url },
+      target: { selector: '.cart .price' },
+      message: 'Low contrast.',
+    });
+    const focus = createFinding({
+      ruleId: 'keyboard/focus-not-visible',
+      wcag: ['2.4.7'],
+      tier: 'likely',
+      confidence: 0.8,
+      engine: 'engine-keyboard',
+      page: { url },
+      target: { selector: '#checkout' },
+      message: 'No focus indicator.',
+    });
+    const result: ScanResult = {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings: [contrast, focus],
+      errors: [],
+      summary: summarize([contrast, focus]),
+    };
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-audit-'));
+    await writeFile(join(dir, 'report.json'), JSON.stringify(result));
+    await writeFile(
+      join(dir, 'audit.csv'),
+      `page,sc,description,selector,severity\n${url},1.4.3,Price text too light,.price,high\n${url},2.4.7,No focus ring,,medium\n`,
+    );
+    const out = join(dir, 'out');
+    const h = io();
+    const argv = [
+      'bench',
+      'import-audit',
+      join(dir, 'audit.csv'),
+      '--report',
+      join(dir, 'report.json'),
+      '--out',
+      out,
+    ];
+    expect(await run(argv, h.io)).toBe(0);
+    expect(h.out.join('')).toContain('| Recall over decided issues | 100.0% (1/1) |');
+    expect(h.out.join('')).toContain('1 issue(s) need a person to confirm');
+    const mapping = JSON.parse(await readFile(join(out, 'mapping.json'), 'utf-8'));
+    expect(mapping.issues).toHaveLength(1);
+    mapping.issues[0].match = focus.id;
+    await writeFile(join(out, 'mapping.json'), JSON.stringify(mapping));
+    const h2 = io();
+    expect(await run([...argv, '--mapping', join(out, 'mapping.json')], h2.io)).toBe(0);
+    expect(h2.out.join('')).toContain('| Recall over decided issues | 100.0% (2/2) |');
+    const score = JSON.parse(await readFile(join(out, 'score.json'), 'utf-8'));
+    expect(score).toMatchObject({ matched: 2, pending: 0, foundBy: { keyboard: 1, visual: 1 } });
+  });
+
+  it('reports every problem in an invalid audit file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-audit-bad-'));
+    await writeFile(join(dir, 'audit.csv'), 'page,sc,description\nhttps://a.example,,x\n');
+    const h = io();
+    expect(
+      await run(
+        ['bench', 'import-audit', join(dir, 'audit.csv'), '--report', join(dir, 'none.json')],
+        h.io,
+      ),
+    ).toBe(2);
+    expect(await run(['bench', 'import-audit', join(dir, 'audit.csv')], h.io)).toBe(2);
+    expect(h.err.join('')).toContain('row 1: "sc" needs a WCAG success criterion');
   });
 
   it('renders HTML and SARIF from an existing report.json', async () => {

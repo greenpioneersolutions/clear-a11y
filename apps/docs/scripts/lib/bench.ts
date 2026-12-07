@@ -1,4 +1,4 @@
-import type { BenchmarkResult } from '@clear-a11y/runner';
+import type { BenchmarkResult, ExternalBenchmarkResult } from '@clear-a11y/runner';
 import { compareSc } from '@clear-a11y/core';
 import { cell, prose } from './markdown.ts';
 import { layerName, layerRank, type ScLookup } from './wcag.ts';
@@ -251,5 +251,87 @@ export function renderBenchmark(
       ),
     );
   }
+  return out.join('\n\n');
+}
+
+const noiseCell = (r: BenchmarkResult) =>
+  r.correctPatternPages === 0
+    ? 'no passing pages'
+    : `${r.correctPatternPagesWithNoise ?? 0} of ${r.correctPatternPages} pages`;
+
+/**
+ * Markdown for the external baseline on "How coverage is measured", from
+ * `bench-results/external/latest.json`. Deterministic for a given input.
+ */
+export function renderExternalBenchmark(
+  ext: ExternalBenchmarkResult | undefined,
+  lookup: ScLookup,
+): string {
+  if (!ext)
+    return 'The external benchmark has not been recorded yet. Run `pnpm nx run bench:run -- --suite=external`.';
+  const o = ext.overall;
+  const out: string[] = [];
+  out.push(
+    `Latest run: ${o.pages} pages from ${ext.sources.length} outside sources (${o.correctPatternPages} of them passing examples), ${o.expectedIssues} expected issues taken from each source's own published list. Generated ${ext.generatedAt.slice(0, 10)} from \`bench-results/external/latest.json\`. Scanned offline, with no AI.`,
+  );
+  out.push(
+    table(
+      [
+        'Source',
+        'Recall (any tier)',
+        'Precision of `violation`',
+        'Noise on passing pages',
+        "Outside the source's scope",
+        'Not scored',
+      ],
+      [
+        ...ext.sources.map((s) => [
+          `[${s.source.name}](${s.source.url})`,
+          ratio(s.result.matchedIssues, s.result.expectedIssues, s.result.recall),
+          precision(s.result.violation),
+          noiseCell(s.result),
+          String(s.result.outsideScope ?? 0),
+          `${s.excluded} list items`,
+        ]),
+        [
+          '**All external sources**',
+          ratio(o.matchedIssues, o.expectedIssues, o.recall),
+          precision(o.violation),
+          noiseCell(o),
+          String(o.outsideScope ?? 0),
+          `${ext.sources.reduce((n, s) => n + s.excluded, 0)} list items`,
+        ],
+      ],
+    ),
+  );
+  out.push(
+    '### Recall by layer',
+    'The layer comes from a fixed table by success criterion; "found by" is what actually caught each issue.',
+  );
+  out.push(table(['Layer', 'Recall', 'Matched / expected'], byLayerRows(o.byLayer)));
+  out.push(
+    table(
+      ['Found by', 'Issues'],
+      Object.entries(o.foundBy)
+        .sort(([a], [b]) => layerRank(a) - layerRank(b) || a.localeCompare(b))
+        .map(([layer, n]) => [layerName(layer), String(n)]),
+    ),
+  );
+  out.push('### Recall by WCAG success criterion');
+  out.push(
+    table(
+      ['Success criterion', 'Recall', 'Matched / expected'],
+      Object.entries(o.bySc)
+        .sort(([a], [b]) => compareSc(a, b))
+        .map(([sc, r]) => {
+          const c = lookup(sc);
+          return [
+            c ? `[${sc} ${c.title}](${c.understanding})` : sc,
+            pct(r.recall),
+            `${r.matched}/${r.expected}`,
+          ];
+        }),
+    ),
+  );
   return out.join('\n\n');
 }

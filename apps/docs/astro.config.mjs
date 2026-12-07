@@ -57,6 +57,7 @@ export default defineConfig({
             'guides/review',
             'guides/tickets',
             'guides/fixes',
+            'guides/audit-import',
             'guides/personas',
             'guides/self-hosting',
             'guides/desktop',
@@ -64,7 +65,12 @@ export default defineConfig({
         },
         {
           label: 'Concepts',
-          items: ['concepts/architecture', 'concepts/coverage', 'concepts/faq'],
+          items: [
+            'concepts/architecture',
+            'concepts/coverage',
+            'concepts/benchmark-external',
+            'concepts/faq',
+          ],
         },
         {
           label: 'Reference',
@@ -104,6 +110,7 @@ export default defineConfig({
             'architecture/adr/0016-retest-status-model',
             'architecture/adr/0019-human-verdict-layer',
             'architecture/adr/0022-ticket-export',
+            'architecture/adr/0024-external-benchmark',
             'architecture/adr/0025-fix-pull-requests',
             'architecture/github-action',
           ],

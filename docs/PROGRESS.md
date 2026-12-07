@@ -43,7 +43,7 @@ By layer (final): at 31/31, keyboard 16/16, states 8/8, widgets 11/11, visual 18
 
 ### Top 5 next steps before announcing publicly
 
-1. **Measure against real audits.** Seed fixtures from sanitized human audit reports and the alphagov accessibility-tool-audit page (needs network beyond registries), score them, and only then talk about the 80% target.
+1. **Measure against real audits.** Done for public sources (the external baseline below: 62.8% recall on GDS, W3C BAD and W3C ACT Rules pages). Still to do: score against sanitized human audit reports with `clear-a11y bench import-audit`, and only then talk about the 80% target.
 2. **Run the CI-only paths once with network:** Electron smoke test + packaging, Docker image build, BullMQ against real Redis, the release workflow in dry-run mode, and the docs Pages deploy.
 3. **Close the deterministic gaps:** a reading-order vs visual-order check (1.3.2), a header-row heuristic for tables axe treats as layout (1.3.1), a flash detector (2.3.1), and persona tasks for the multi-page fixture sets.
 4. **Validate the AI layer with a real provider** (opt-in, recorded) to measure judge precision on the ai/ fixtures, keeping AI findings capped at `likely`.
@@ -86,13 +86,19 @@ Four parts, one PR each, in this order (retest first: it needs no AI).
 Two parts, one PR each, the first merged on a green `main` before the second starts.
 
 - [x] **Playwright fixture** (`@clear-a11y/playwright`, ADR 0021). `scanLivePage` in the runner scans a page someone else is driving: read-only engines (`static`, `voice`, `ai`) in place, interactive engines opt-in on a new tab of the same context. Fixture (`a11y.scan`, `findings`, `settled`), `autoScan` (`off`, `navigation`, `end`), `toHaveNoA11yViolations()`, `failOn` by tier, `baseline`, and `@clear-a11y/playwright/reporter` merging findings by id into JSON, SARIF and HTML. `engine-static` now runs under a strict CSP without `bypassCSP`. Example: `fixtures/playwright-example` (sign-in flow, new tag `type:example`). Benchmark unchanged, as expected (the fixture adds no detection): recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0 on 138 correct-pattern pages. The example project is not benchmarked.
-- [x] **PDF checks with veraPDF** (`@clear-a11y/engine-pdf`, ADR 0023). Opt-in (`engines.pdf`), read-only: PDFs linked from scanned pages (same origin, downloaded through the page's browser context and so the egress guard) and PDFs in repo scans, validated with the veraPDF CLI's PDF/UA-1 profile (`pdf.profile` for the experimental WCAG 2.2 machine profile; the CLI bundles no WCAG profile). 14 grouped rules mapped to WCAG only where W3C's PDF techniques support it; `pdf/figure-alt` is the only `violation`. Without veraPDF: one line, no findings, never a failed scan. Findings are reported on the PDF (`page N` or `document`), and checked PDFs are listed as scanned pages (`Engine.takeDocuments`). Self-made fixture PDFs (`fixtures/scripts/build-pdfs.mjs`), PDF benchmark layer and a CI `pdf` job with Java and veraPDF. Benchmark: site numbers unchanged, recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0 on 140 correct-pattern pages (2 new PDF link pages); PDF layer (veraPDF 1.30.4) recall 1.000 (8/8), `violation` precision 1.000 (1/1), noise 0 on the accessible PDF.
+- [x] **PDF checks with veraPDF** (`@clear-a11y/engine-pdf`, ADR 0024). Opt-in (`engines.pdf`), read-only: PDFs linked from scanned pages (same origin, downloaded through the page's browser context and so the egress guard) and PDFs in repo scans, validated with the veraPDF CLI's PDF/UA-1 profile (`pdf.profile` for the experimental WCAG 2.2 machine profile; the CLI bundles no WCAG profile). 14 grouped rules mapped to WCAG only where W3C's PDF techniques support it; `pdf/figure-alt` is the only `violation`. Without veraPDF: one line, no findings, never a failed scan. Findings are reported on the PDF (`page N` or `document`), and checked PDFs are listed as scanned pages (`Engine.takeDocuments`). Self-made fixture PDFs (`fixtures/scripts/build-pdfs.mjs`), PDF benchmark layer and a CI `pdf` job with Java and veraPDF. Benchmark: site numbers unchanged, recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0 on 140 correct-pattern pages (2 new PDF link pages); PDF layer (veraPDF 1.30.4) recall 1.000 (8/8), `violation` precision 1.000 (1/1), noise 0 on the accessible PDF.
 
 ---
 
 This file is the run's memory. Resume from the first unticked task. Do not redo ticked work.
 
 Status legend: `[ ]` todo, `[x]` done, `[~]` in progress, `BLOCKED` = failed 3 times (see notes).
+
+## After v0.1: external proof (2026-12)
+
+- [x] **External benchmark** ([ADR 0024](adr/0024-external-benchmark.md)). GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases vendored in `fixtures/external/` with licenses and NOTICE entries; expected findings from each source's own issue list in `fixtures/expected/external/`; `bench:run -- --suite=external` (offline). First run, no engine tuned: recall 0.628 (268/427; ACT 0.728, GDS 0.524, BAD 0.370), `violation` precision 0.963 (444/461; GDS 0.904, below target), noise on 59 of 340 passing pages. axe-core layer alone: 0.520 (222/427). Gap report: [benchmark-external.md](benchmark-external.md); results `bench-results/external/`.
+- [x] **Audit import.** `clear-a11y bench import-audit <file.csv|json>` scores a sanitized human audit locally, with a mapping file for issues without a selector ([guide](audit-import.md)).
+- Seeded benchmark unchanged by this work (on current `main`): recall 0.828 (125/151), `violation` precision 1.000 (77/77), noise 0.
 
 ## Benchmark progression
 
