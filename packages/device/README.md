@@ -8,7 +8,7 @@ Part of [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). The r
 
 None of these are npm dependencies of this package. Install what your platform needs:
 
-- **Appium 2** with the driver for your platform: `npm i -g appium`, then `appium driver install uiautomator2` (Android) and/or `appium driver install xcuitest` (iOS). Start it with `npx appium` (default `http://127.0.0.1:4723`).
+- **Appium 3** with the driver for your platform (the current `uiautomator2` and `xcuitest` drivers need Appium 3): `npm i -g appium`, then `appium driver install uiautomator2` (Android) and/or `appium driver install xcuitest` (iOS). Start it with `npx appium` (default `http://127.0.0.1:4723`).
 - **Android:** the Android SDK platform tools (`adb` on your `PATH`) and an emulator or device with USB debugging. Text size and screen reader controls use `adb`.
 - **iOS:** macOS with Xcode and a booted simulator. Text size uses `xcrun simctl`, so it works on simulators only. The platform audit needs Xcode 15 or later.
 

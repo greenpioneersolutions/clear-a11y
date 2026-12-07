@@ -36,11 +36,11 @@ One screen is captured in several configurations, because many native barriers o
 
 ### Projects
 
-| Project | Path | Tags | Role |
-| --- | --- | --- | --- |
-| `@clear-a11y/device` | `packages/device` | `type:data-access`, `publish:public` | Appium session, page source to `NativeNode`, screen capture, pixels, recordings. |
-| `@clear-a11y/engine-native` | `packages/engines/native` | `type:engine`, `publish:public` | Native rules over captures. Never imports another engine. |
-| `@clear-a11y/native-testing` | `packages/native-testing` | `type:feature`, `publish:public` | `createNativeA11y`: scan from inside a team's own mobile tests (runner-neutral, with a WebdriverIO helper). |
+| Project                      | Path                      | Tags                                 | Role                                                                                                        |
+| ---------------------------- | ------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `@clear-a11y/device`         | `packages/device`         | `type:data-access`, `publish:public` | Appium session, page source to `NativeNode`, screen capture, pixels, recordings.                            |
+| `@clear-a11y/engine-native`  | `packages/engines/native` | `type:engine`, `publish:public`      | Native rules over captures. Never imports another engine.                                                   |
+| `@clear-a11y/native-testing` | `packages/native-testing` | `type:feature`, `publish:public`     | `createNativeA11y`: scan from inside a team's own mobile tests (runner-neutral, with a WebdriverIO helper). |
 
 Also changed: `core` (a `native` config section and a `native` layer), `ai` (a native label judge), `repo` (React Native static rules and `testID` source mapping), `runner` (scan an app, scan captures, explore, record), `reporter` (app URLs), `cli`, `mcp-tools`, `server`, `queue`, `desktop`, `bench` and `fixtures`.
 
@@ -76,7 +76,7 @@ A new `native` config section (app id, build, platform, Appium URL, device, scre
 
 ## Security and privacy
 
-- Appium is installed and run by the user, locally. We do not bundle it or start a remote device farm.
+- Appium 3 (with its `uiautomator2` or `xcuitest` driver) is installed and run by the user, locally. We do not bundle it or start a remote device farm.
 - The server only runs app scans when `allowAppScans` is on, because they drive a device on the server's machine.
 - Exploring taps each control once, never types text and skips controls that look destructive (delete, remove, sign out, pay, buy, and similar words).
 - Page source, labels, text and spoken phrases are untrusted data. They never steer an AI judge, which gets them as quoted data with the same prompt-injection hardening as page content.

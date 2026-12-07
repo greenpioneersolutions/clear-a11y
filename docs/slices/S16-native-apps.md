@@ -10,18 +10,18 @@ Follows wave 7 (the v0.1 bootstrap). The foundation (contract, stubs, config sec
 
 ## Projects
 
-| Project | Path | Package | Tags | Status |
-| --- | --- | --- | --- | --- |
-| `device` | `packages/device` | `@clear-a11y/device` | `type:data-access`, `scope:device`, `publish:public` | created |
-| `engine-native` | `packages/engines/native` | `@clear-a11y/engine-native` | `type:engine`, `scope:engines`, `publish:public` | created |
-| `native-testing` | `packages/native-testing` | `@clear-a11y/native-testing` | `type:feature`, `publish:public` | created |
-| `core` | `packages/core` | `@clear-a11y/core` | `type:util` | touched (`native` config section, `native` layer) |
-| `ai` | `packages/ai` | `@clear-a11y/ai` | `type:engine` | touched (native label judge, prompt) |
-| `repo` | `packages/repo` | `@clear-a11y/repo` | `type:feature` | touched (React Native rules, `testID` mapping) |
-| `runner` | `packages/runner` | `@clear-a11y/runner` | `type:feature` | touched (`scanApp`, `scanCaptures`, explore, record) |
-| `reporter` | `packages/reporter` | `@clear-a11y/reporter` | `type:feature` | touched (`app://` page URLs) |
-| `cli`, `mcp-tools`, `server`, `queue`, `desktop` | `apps/*`, `packages/*` | | | touched (app targets) |
-| `bench`, `fixtures` | `tools/bench`, `fixtures` | | `type:tool`, `type:test` | touched (native layer, fixture app, expected findings) |
+| Project                                          | Path                      | Package                      | Tags                                                 | Status                                                 |
+| ------------------------------------------------ | ------------------------- | ---------------------------- | ---------------------------------------------------- | ------------------------------------------------------ |
+| `device`                                         | `packages/device`         | `@clear-a11y/device`         | `type:data-access`, `scope:device`, `publish:public` | created                                                |
+| `engine-native`                                  | `packages/engines/native` | `@clear-a11y/engine-native`  | `type:engine`, `scope:engines`, `publish:public`     | created                                                |
+| `native-testing`                                 | `packages/native-testing` | `@clear-a11y/native-testing` | `type:feature`, `publish:public`                     | created                                                |
+| `core`                                           | `packages/core`           | `@clear-a11y/core`           | `type:util`                                          | touched (`native` config section, `native` layer)      |
+| `ai`                                             | `packages/ai`             | `@clear-a11y/ai`             | `type:engine`                                        | touched (native label judge, prompt)                   |
+| `repo`                                           | `packages/repo`           | `@clear-a11y/repo`           | `type:feature`                                       | touched (React Native rules, `testID` mapping)         |
+| `runner`                                         | `packages/runner`         | `@clear-a11y/runner`         | `type:feature`                                       | touched (`scanApp`, `scanCaptures`, explore, record)   |
+| `reporter`                                       | `packages/reporter`       | `@clear-a11y/reporter`       | `type:feature`                                       | touched (`app://` page URLs)                           |
+| `cli`, `mcp-tools`, `server`, `queue`, `desktop` | `apps/*`, `packages/*`    |                              |                                                      | touched (app targets)                                  |
+| `bench`, `fixtures`                              | `tools/bench`, `fixtures` |                              | `type:tool`, `type:test`                             | touched (native layer, fixture app, expected findings) |
 
 ## Depends on
 
@@ -29,7 +29,7 @@ S01 (runner and Finding), S06 (reporter), S07 (AI providers and judges), S09 (re
 
 ## Scope
 
-- **Device package:** Appium session over plain WebDriver HTTP (no `webdriverio`), Android and iOS page source to a normalized `NativeNode` tree, screen capture (default, font scales, landscape, Tab walk, iOS audit, TalkBack), PNG pixel helpers, and a recordings loader and writer.
+- **Device package:** Appium 3 session over plain WebDriver HTTP (no `webdriverio`; the user installs Appium 3 with `npm i -g appium` and `appium driver install uiautomator2` or `xcuitest`), Android and iOS page source to a normalized `NativeNode` tree, screen capture (default, font scales, landscape, Tab walk, iOS audit, TalkBack), PNG pixel helpers, and a recordings loader and writer.
 - **Engine `engine-native`:** structure rules (missing label, label in name, duplicate label, missing role, swipe order), visual rules (target size, contrast, text scaling, orientation lock), keyboard rules (unreachable, trap, focus order, focus visible), the iOS platform audit rule, and optional screen reader confirmation.
 - **AI:** `ai/native-label-quality` judge with a versioned prompt; never a `violation`.
 - **Repo:** React Native static rules (`pressable-role`, `pressable-label`, `image-label`) and `testID` source mapping.
@@ -57,20 +57,20 @@ See the implementation plan, `docs/superpowers/plans/2026-12-06-native-app-scann
 
 The fixture app has one screen per seeded barrier, plus correct-pattern screens:
 
-| Screen | Seeded barrier | Rule |
-| --- | --- | --- |
-| `missing-label` | icon-only button with no label | `native/missing-label` |
-| `label-in-name` | button shows "Send", label says "Submit form" | `native/label-in-name` |
-| `duplicate-label` | three "More" buttons for different items | `native/duplicate-label` |
-| `missing-role` | pressable "Continue" with no role | `native/missing-role` |
-| `swipe-order` | "Step 2" drawn above "Step 1" but read after it | `native/swipe-order` |
-| `target-size` | 16 by 16 close button | `native/target-size` |
-| `contrast` | `#AAAAAA` text on white | `native/contrast` |
-| `text-scaling` | text clipped at 200%, text that ignores scaling | `native/text-scaling` |
-| `orientation-lock` | screen locks to portrait | `native/orientation-lock` |
-| `keyboard` | control with `focusable={false}`, control with no focus style | `native/keyboard-unreachable`, `native/focus-visible` |
-| `ok-controls`, `ok-layout`, `ok-keyboard` | correct patterns | none |
-| `home` | launch screen linking to every screen | none |
+| Screen                                    | Seeded barrier                                                | Rule                                                  |
+| ----------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------- |
+| `missing-label`                           | icon-only button with no label                                | `native/missing-label`                                |
+| `label-in-name`                           | button shows "Send", label says "Submit form"                 | `native/label-in-name`                                |
+| `duplicate-label`                         | three "More" buttons for different items                      | `native/duplicate-label`                              |
+| `missing-role`                            | pressable "Continue" with no role                             | `native/missing-role`                                 |
+| `swipe-order`                             | "Step 2" drawn above "Step 1" but read after it               | `native/swipe-order`                                  |
+| `target-size`                             | 16 by 16 close button                                         | `native/target-size`                                  |
+| `contrast`                                | `#AAAAAA` text on white                                       | `native/contrast`                                     |
+| `text-scaling`                            | text clipped at 200%, text that ignores scaling               | `native/text-scaling`                                 |
+| `orientation-lock`                        | screen locks to portrait                                      | `native/orientation-lock`                             |
+| `keyboard`                                | control with `focusable={false}`, control with no focus style | `native/keyboard-unreachable`, `native/focus-visible` |
+| `ok-controls`, `ok-layout`, `ok-keyboard` | correct patterns                                              | none                                                  |
+| `home`                                    | launch screen linking to every screen                         | none                                                  |
 
 Expected findings live in `fixtures/expected-native/<screen>.json`; the keyboard screen's issues are Android only. Correct-pattern files have `"correctPattern": true` and no issues. Recordings live in `fixtures/native/recorded/<platform>/<screen>/`.
 
