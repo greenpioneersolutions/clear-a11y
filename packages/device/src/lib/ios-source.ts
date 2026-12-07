@@ -79,7 +79,33 @@ function roleFor(
   return role;
 }
 
-function convert(el: XmlElement, path: string, parentSimple: string | undefined): NativeNode {
+const ECHO_KEYS = ['type', 'label', 'x', 'y', 'width', 'height'] as const;
+
+/**
+ * Newer XCUITest versions list some elements twice: an outer element that carries the
+ * accessibility identifier and, as its only child, a copy with the same type, label and frame
+ * that is the one marked accessible. Merge such labeled copies into one element, keeping the outer
+ * identifier, so a text is one node (one screen reader stop with its id), not two.
+ */
+function mergeEchoes(el: XmlElement): XmlElement {
+  let current = el;
+  for (;;) {
+    const [child, ...rest] = current.children;
+    if (!child || rest.length > 0) return current;
+    const a = current.attributes;
+    const c = child.attributes;
+    // Plain containers often share a frame; only labeled copies are echoes.
+    if (!a.label?.trim() || !ECHO_KEYS.every((key) => a[key] === c[key])) return current;
+    const outerId = a.name !== undefined && a.name !== '' && a.name !== a.label;
+    const attributes: Record<string, string> = { ...a, ...c };
+    if (outerId) attributes.name = a.name ?? '';
+    if (a.accessible === 'true' || c.accessible === 'true') attributes.accessible = 'true';
+    current = { ...child, attributes };
+  }
+}
+
+function convert(raw: XmlElement, path: string, parentSimple: string | undefined): NativeNode {
+  const el = mergeEchoes(raw);
   const a = el.attributes;
   const type = a.type || el.name;
   const simple = simpleType(type);

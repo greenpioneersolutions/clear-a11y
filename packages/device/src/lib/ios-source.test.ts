@@ -249,3 +249,82 @@ describe('parseIosSource details', () => {
     expect(() => parseIosSource('<AppiumAUT/>')).toThrow(/no elements/);
   });
 });
+
+describe('parseIosSource echoed elements (XCUITest lists some elements twice)', () => {
+  const text = (attrs: string, inner = ''): string =>
+    `<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" enabled="true" visible="true" x="16" y="145" width="370" height="25" ${attrs}>${inner}</XCUIElementTypeStaticText>`;
+
+  it('merges a labeled copy into its parent, keeping the outer id and the inner accessibility', () => {
+    const root = parseIosSource(
+      wrap(
+        `<XCUIElementTypeOther type="XCUIElementTypeOther" visible="true" x="0" y="0" width="402" height="874">` +
+          text(
+            'name="step_2" label="Step 2" accessible="false"',
+            text('name="Step 2" label="Step 2" value="Step 2" accessible="true"'),
+          ) +
+          `</XCUIElementTypeOther>`,
+      ),
+    );
+    const step = root.children[0];
+    expect(step).toMatchObject({
+      path: '0/0',
+      id: 'step_2',
+      label: 'Step 2',
+      text: 'Step 2',
+      accessible: true,
+      children: [],
+    });
+  });
+
+  it('merges a chain of copies and keeps the inner id when the outer has none', () => {
+    const root = parseIosSource(
+      wrap(
+        text(
+          'name="Hello" label="Hello" accessible="false"',
+          text(
+            'name="Hello" label="Hello" accessible="false"',
+            text('name="hello_text" label="Hello" accessible="true"'),
+          ),
+        ),
+      ),
+    );
+    expect(root).toMatchObject({ id: 'hello_text', accessible: true, children: [] });
+  });
+
+  it('keeps a button and its text child apart (different types)', () => {
+    const root = parseIosSource(
+      wrap(
+        `<XCUIElementTypeButton type="XCUIElementTypeButton" enabled="true" visible="true" accessible="true" x="16" y="145" width="370" height="25" name="send" label="Send">` +
+          text('label="Send" accessible="false"') +
+          `</XCUIElementTypeButton>`,
+      ),
+    );
+    expect(root.role).toBe('button');
+    expect(root.children).toHaveLength(1);
+    expect(root.children[0]?.role).toBe('text');
+  });
+
+  it('keeps copies apart when the frame differs, there are siblings, or the outer has no label', () => {
+    const moved = parseIosSource(
+      wrap(
+        text(
+          'label="A" accessible="false"',
+          text('label="A" accessible="true"').replace('y="145"', 'y="150"'),
+        ),
+      ),
+    );
+    expect(moved.children).toHaveLength(1);
+
+    const siblings = parseIosSource(wrap(text('label="A"', text('label="A"') + text('label="B"'))));
+    expect(siblings.children).toHaveLength(2);
+
+    const unlabeled = parseIosSource(
+      wrap(
+        `<XCUIElementTypeOther type="XCUIElementTypeOther" visible="true" x="0" y="0" width="10" height="10">` +
+          `<XCUIElementTypeOther type="XCUIElementTypeOther" visible="true" x="0" y="0" width="10" height="10"/>` +
+          `</XCUIElementTypeOther>`,
+      ),
+    );
+    expect(unlabeled.children).toHaveLength(1);
+  });
+});
