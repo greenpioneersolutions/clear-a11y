@@ -1,0 +1,23 @@
+{
+  "screen": "keyboard",
+  "title": "Keyboard focus problems",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/keyboard-unreachable#unreachable_button",
+      "rule": "native/keyboard-unreachable",
+      "wcag": ["2.1.1"],
+      "target": "unreachable_button",
+      "platforms": ["android"],
+      "description": "The \"Save draft\" button sets focusable={false}, so a hardware keyboard cannot reach or press it."
+    },
+    {
+      "id": "native/focus-visible#no_focus_style",
+      "rule": "native/focus-visible",
+      "wcag": ["2.4.7"],
+      "target": "no_focus_style",
+      "platforms": ["android"],
+      "description": "The \"Send now\" button looks the same with and without keyboard focus, so a keyboard user cannot see where focus is."
+    }
+  ]
+}

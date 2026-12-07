@@ -1,0 +1,15 @@
+{
+  "screen": "contrast",
+  "title": "Low-contrast text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/contrast#low_contrast_text",
+      "rule": "native/contrast",
+      "wcag": ["1.4.3"],
+      "target": "low_contrast_text",
+      "platforms": ["android", "ios"],
+      "description": "\"Terms apply\" is #AAAAAA on #FFFFFF, a contrast ratio of 2.32:1, below the 4.5:1 minimum."
+    }
+  ]
+}

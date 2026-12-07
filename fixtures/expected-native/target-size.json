@@ -1,0 +1,15 @@
+{
+  "screen": "target-size",
+  "title": "Small touch target",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/target-size#close_small",
+      "rule": "native/target-size",
+      "wcag": ["2.5.8"],
+      "target": "close_small",
+      "platforms": ["android", "ios"],
+      "description": "The \"Close\" button is 16 by 16 points, smaller than the 24 by 24 minimum."
+    }
+  ]
+}
