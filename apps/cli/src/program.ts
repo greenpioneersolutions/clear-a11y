@@ -72,7 +72,7 @@ import {
   type RetestFlags,
   type ScanFlags,
 } from './options.js';
-import { cliScanScope } from './analytics-scope.js';
+import { cliNarrowing, cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
 import { addReviewCommand } from './review.js';
 
@@ -84,7 +84,10 @@ export interface Io {
   color?: boolean;
   /** Environment for `DO_NOT_TRACK` and the analytics token. Default: `process.env`. */
   env?: NodeJS.ProcessEnv;
-  /** HTTP client for `clear-a11y analytics`. Default: the global `fetch`. Tests pass a fake. */
+  /**
+   * HTTP client for `clear-a11y analytics` and for run analytics events. Default: the global
+   * `fetch`. Tests pass a fake.
+   */
   fetch?: AnalyticsFetch;
 }
 
@@ -293,19 +296,30 @@ export function createProgram(io: Io = processIo): Command {
         ...(target.kind === 'repo' ? { repoRoot: target.path } : {}),
       });
       finish(io, result, written, flags, config.failOn, notes);
+      // A crawl that stopped at its page limit left linked pages unchecked.
+      const pagesCapped =
+        !prior &&
+        target.kind !== 'repo' &&
+        config.crawl.enabled &&
+        new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
+      const coverage = cliScanScope(
+        { kind: target.kind === 'repo' ? 'repo' : 'url' },
+        { ...flags, storiesCapped, pagesCapped },
+      );
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
       await reportRun({
         result,
-        source: 'cli',
-        scope: cliScanScope(
-          { kind: target.kind === 'repo' ? 'repo' : 'url' },
-          { ...flags, storiesCapped },
-        ),
+        // `scan --previous` is a retest: it re-checks the earlier report's findings.
+        source: prior ? 'retest' : 'cli',
+        scope: coverage.scope,
+        ...(coverage.narrowed ? { narrowed: coverage.narrowed } : {}),
+        ai: config.ai.provider !== 'none',
         target: target.kind === 'repo' ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
         env: io.env ?? process.env,
         warn: io.err,
+        ...(io.fetch ? { fetch: io.fetch } : {}),
       });
     });
 
@@ -371,15 +385,20 @@ export function createProgram(io: Io = processIo): Command {
       finish(io, result, written, flags, config.failOn, recommend ? [recommend] : []);
       // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
+      // A retest re-checks only the earlier report's findings: narrowed to pages, or to engines.
+      const narrowed = cliNarrowing({ engines: flags.engines, previous: reportPath });
       await reportRun({
         result,
         source: 'retest',
         scope: 'partial',
+        ...(narrowed ? { narrowed } : {}),
+        ai: config.ai.provider !== 'none',
         target: repoTarget ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
         env: io.env ?? process.env,
         warn: io.err,
+        ...(io.fetch ? { fetch: io.fetch } : {}),
       });
     });
 
@@ -527,18 +546,24 @@ export function createProgram(io: Io = processIo): Command {
             },
           });
           await handle.done;
-          // One run analytics event per watch session (ADR 0004), when a scan happened.
-          if (latest)
+          // One run analytics event per watch session (ADR 0004), when a scan happened. Watch
+          // scans pages of a local dev server (a URL target), only the routes a change affects.
+          if (latest) {
+            const resolved = resolveConfig(input);
             await reportRun({
               result: latest,
               source: 'watch',
               scope: 'partial',
-              target: 'repo',
-              analytics: resolveConfig(input).analytics,
+              narrowed: flags.engines?.length ? 'engines' : 'pages',
+              ai: resolved.ai.provider !== 'none',
+              target: 'url',
+              analytics: resolved.analytics,
               gitDir: root,
               env: io.env ?? process.env,
               warn: io.err,
+              ...(io.fetch ? { fetch: io.fetch } : {}),
             });
+          }
         } finally {
           process.off('SIGINT', onSignal);
           process.off('SIGTERM', onSignal);
@@ -783,9 +808,16 @@ export function createProgram(io: Io = processIo): Command {
         });
         io.out(flags.json ? JSON.stringify(run, null, 2) + '\n' : fixSummaryText(run));
         if (run.counts.error > 0) io.setExitCode(1);
-        // The fix event carries counts only, never findings (ADR 0004).
+        // The fix event carries counts only, never findings (ADR 0004). Its time and tool are this
+        // fix run's, not the scanned report's.
         await reportRun({
-          result: { ...report, findings: [], pages: [], errors: [] },
+          result: {
+            tool: { name: 'clear-a11y', version: VERSION },
+            finishedAt: new Date().toISOString(),
+            findings: [],
+            pages: [],
+            errors: [],
+          },
           source: 'fix',
           scope: 'partial',
           target: 'repo',
@@ -800,6 +832,7 @@ export function createProgram(io: Io = processIo): Command {
           gitDir: flags.repo ? resolve(flags.repo) : process.cwd(),
           env: io.env ?? process.env,
           warn: io.err,
+          ...(io.fetch ? { fetch: io.fetch } : {}),
         });
       },
     );

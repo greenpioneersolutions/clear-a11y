@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
-import { scanRepo } from '@clear-a11y/runner';
+import { scanRepo, VERSION } from '@clear-a11y/runner';
 import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
@@ -455,15 +455,34 @@ describe('fix', () => {
       JSON.stringify({
         fix: { enabled: true },
         ai: { provider: 'mock', recordingsDir: join(recordingsDir(), 'ai', 'fix') },
+        analytics: { endpoint: 'https://a11y.example.test/runs', repo: 'acme/fix-sample' },
       }),
     );
+    const bodies: Record<string, unknown>[] = [];
+    const fetch = async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return { ok: true, status: 201, json: async () => ({}) };
+    };
     const h = io();
     const out = join(dir, 'fixes');
-    expect(await run(['fix', reportFile, '-c', config, '-o', out], { ...h.io, env: {} })).toBe(0);
+    const startedAt = Date.now();
+    expect(
+      await run(['fix', reportFile, '-c', config, '-o', out], { ...h.io, env: {}, fetch }),
+    ).toBe(0);
     const text = h.out.join('');
     expect(text).toContain('Fix success rate: 50% of locations; 57.1% of drafted patches');
     expect(text).toMatch(/✗ src\/Toolbar.tsx:7 .*\n\s+Dropped: retest still finds/);
     expect((await readdir(out)).filter((f) => f.endsWith('.patch'))).toHaveLength(4);
+    // One fix event, stamped with this run's own time and tool, never the scanned report's.
+    expect(bodies).toHaveLength(1);
+    const event = bodies[0] as { source: string; timestamp: string; tool: unknown; findings: [] };
+    expect(event.source).toBe('fix');
+    expect(event.tool).toEqual({ name: 'clear-a11y', version: VERSION });
+    expect(Date.parse(event.timestamp)).toBeGreaterThanOrEqual(startedAt);
+    const scanned = JSON.parse(await readFile(reportFile, 'utf-8')) as ScanResult;
+    expect(event.timestamp).not.toBe(scanned.finishedAt);
+    expect(event.findings).toEqual([]);
+    expect(event).not.toHaveProperty('retest');
   }, 120_000);
 });
 

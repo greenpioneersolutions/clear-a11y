@@ -1,6 +1,7 @@
 import type { CoverageScope } from '@clear-a11y/core';
+import type { RunNarrowing } from '@clear-a11y/runner';
 
-/** Flags that limit which files, stories or routes a scan looks at. */
+/** Flags that limit which files, stories, routes, pages or engines a scan looks at. */
 export interface ScopeNarrowingFlags {
   changed?: unknown;
   since?: unknown;
@@ -9,6 +10,8 @@ export interface ScopeNarrowingFlags {
   maxStories?: unknown;
   /** The repo scan hit the story limit (default 50) even without `--max-stories`. */
   storiesCapped?: boolean;
+  /** A crawl stopped at its page limit (`--max-pages`), so linked pages were left unchecked. */
+  pagesCapped?: boolean;
   /** `--previous`: a retest only re-checks what the earlier report held. */
   previous?: unknown;
   /** `--engines <list>`: running only some engines leaves the other engines' findings unchecked. */
@@ -21,23 +24,32 @@ const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.l
 const isSet = (value: unknown): boolean =>
   value !== undefined && value !== null && value !== false && value !== '' && !isEmptyList(value);
 
-/**
- * Coverage scope of a `scan` run for run analytics: `full` only for a repo target with no flag or
- * story cap that narrows what is scanned. Every URL scan is `partial` (only the listed pages were checked).
- */
-export function cliScanScope(
-  target: { kind: 'url' | 'repo' },
-  flags: ScopeNarrowingFlags,
-): CoverageScope {
-  if (target.kind !== 'repo') return 'partial';
-  const narrowed = [
+/** How the flags narrow a run: `engines` wins over `pages`; undefined when nothing narrows it. */
+export function cliNarrowing(flags: ScopeNarrowingFlags): RunNarrowing | undefined {
+  if (isSet(flags.engines)) return 'engines';
+  const pages = [
     flags.changed,
     flags.since,
     flags.routes,
     flags.maxStories,
     flags.storiesCapped,
+    flags.pagesCapped,
     flags.previous,
-    flags.engines,
   ].some(isSet);
-  return narrowed ? 'partial' : 'full';
+  return pages ? 'pages' : undefined;
+}
+
+/**
+ * Coverage of a `scan` run for run analytics: scope `full` only for a repo target with no flag or
+ * cap that narrows what is scanned. Every URL scan is `partial` (only the listed pages were
+ * checked). `narrowed` tells the event builder how the run was narrowed, so it stays `partial`
+ * whatever `analytics.scope` says and, for `engines`, sends no page hashes.
+ */
+export function cliScanScope(
+  target: { kind: 'url' | 'repo' },
+  flags: ScopeNarrowingFlags,
+): { scope: CoverageScope; narrowed?: RunNarrowing } {
+  const narrowed = cliNarrowing(flags);
+  const scope: CoverageScope = target.kind === 'repo' && !narrowed ? 'full' : 'partial';
+  return { scope, ...(narrowed ? { narrowed } : {}) };
 }

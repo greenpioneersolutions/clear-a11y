@@ -184,13 +184,23 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
     const event = JSON.parse(events[0]?.body ?? '{}');
     expect(event).toMatchObject({
       repo: { name: 'acme/web' },
+      source: 'cli',
       target: { type: 'url', pages: 1 },
       counts: { byTier: { violation: expect.any(Number) } },
     });
+    // `--engines static` narrows the run: partial, no page hashes; no AI provider was on.
+    expect(event.coverage).toEqual({ scope: 'partial', ai: false });
     expect(event.findings).toContainEqual(
       expect.objectContaining({ ruleId: 'static/image-alt', tier: 'violation' }),
     );
     expect(events[0]?.body).not.toMatch(/127\.0\.0\.1|img-missing-alt|jane|selector|<img/);
+  });
+
+  it('ignores analytics.scope full for an engine-narrowed scan', async () => {
+    events.length = 0;
+    await scanWith({ endpoint: `${collectorUrl}/runs`, scope: 'full' }, {});
+    expect(events).toHaveLength(1);
+    expect(JSON.parse(events[0]?.body ?? '{}').coverage.scope).toBe('partial');
   });
 
   it('a failed send prints one line and does not change the exit code', async () => {
@@ -221,7 +231,26 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
       const previous = join(out, 'report.json');
       await run(['retest', previous, ...common, '-o', join(out, 'retest')], io);
       expect(events).toHaveLength(1);
-      expect(JSON.parse(events[0]?.body ?? '{}')).toMatchObject({ target: { type: 'url' } });
+      expect(JSON.parse(events[0]?.body ?? '{}')).toMatchObject({
+        source: 'retest',
+        target: { type: 'url' },
+        coverage: { scope: 'partial' },
+      });
+      // `scan --previous` is a retest too.
+      await run(
+        [
+          'scan',
+          server.url('static/img-missing-alt.html'),
+          ...common,
+          '--previous',
+          previous,
+          '-o',
+          join(out, 'again'),
+        ],
+        io,
+      );
+      expect(events).toHaveLength(2);
+      expect(JSON.parse(events[1]?.body ?? '{}')).toMatchObject({ source: 'retest' });
     } finally {
       await server.close();
     }
