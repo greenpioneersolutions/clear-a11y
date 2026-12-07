@@ -397,6 +397,54 @@ describe('run analytics v2 API', () => {
       .expect(200);
     expect(ignored.body.summary.newInWindow).toBe(2);
   });
+
+  it('keeps URL and repo runs apart and fixes AI findings only from runs with AI on', async () => {
+    const repo = { name: 'acme/ai-stream' };
+    const post = (e: RunEvent) => http().post('/runs').set(auth).send(e).expect(201);
+    const both: RunEvent['findings'] = [
+      { id: 'static1', ruleId: 'static/image-alt', tier: 'violation' },
+      { id: 'judge1', ruleId: 'ai/alt-text-quality', tier: 'likely' },
+    ];
+    const status = async () => {
+      const { body } = await http()
+        .get('/runs/lifecycle?repo=acme/ai-stream&findings=all')
+        .set(auth)
+        .expect(200);
+      return Object.fromEntries(
+        (body.findings as { id: string; target: string; status: string }[]).map((f) => [
+          `${f.target}:${f.id}`,
+          f.status,
+        ]),
+      );
+    };
+    const urlRun = (timestamp: string, ai: boolean, findings: RunEvent['findings']) =>
+      when(timestamp, {
+        repo,
+        source: 'cli',
+        target: { type: 'url', pages: 1 },
+        coverage: { scope: 'full', ai },
+        counts: counts(findings.length),
+        findings,
+      });
+    await post(urlRun('2026-11-02T10:00:00.000Z', true, both));
+    // A full repo scan of the same repo is another stream: it fixes nothing from URL scans.
+    await post(
+      when('2026-11-03T10:00:00.000Z', {
+        repo,
+        source: 'cli',
+        target: { type: 'repo', pages: 0 },
+        coverage: { scope: 'full', ai: true },
+        counts: counts(0),
+        findings: [],
+      }),
+    );
+    expect(await status()).toEqual({ 'url:static1': 'open', 'url:judge1': 'open' });
+    // A full URL run without AI fixes the deterministic finding, not the AI-judge one.
+    await post(urlRun('2026-11-04T10:00:00.000Z', false, []));
+    expect(await status()).toEqual({ 'url:static1': 'fixed', 'url:judge1': 'open' });
+    await post(urlRun('2026-11-05T10:00:00.000Z', true, []));
+    expect(await status()).toEqual({ 'url:static1': 'fixed', 'url:judge1': 'fixed' });
+  });
 });
 
 describe('capFindings', () => {
@@ -656,6 +704,7 @@ describe('run analytics export API', () => {
     expect(body).toEqual([
       {
         repo: 'acme/exp',
+        target: 'url',
         id: 'a',
         rule_id: 'static/image-alt',
         tier: 'violation',
@@ -676,8 +725,8 @@ describe('run analytics export API', () => {
       .expect(200);
     expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(res.text.split('\r\n').slice(0, 2)).toEqual([
-      'repo,id,rule_id,tier,status,first_seen,last_seen,fixed_at,time_to_fix_ms,reopened',
-      'acme/exp,a,static/image-alt,violation,fixed,2026-10-01T10:00:00.000Z,2026-10-01T10:00:00.000Z,2026-10-02T10:00:00.000Z,86400000,0',
+      'repo,target,id,rule_id,tier,status,first_seen,last_seen,fixed_at,time_to_fix_ms,reopened',
+      'acme/exp,url,a,static/image-alt,violation,fixed,2026-10-01T10:00:00.000Z,2026-10-01T10:00:00.000Z,2026-10-02T10:00:00.000Z,86400000,0',
     ]);
   });
 

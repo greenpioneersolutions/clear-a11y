@@ -7,6 +7,7 @@ import {
   type CoverageScope,
   type LifecycleRun,
   type RunEventSource,
+  type RunEventTargetType,
   type Tier,
 } from '@clear-a11y/core';
 import type { RUN_EXPORT_COLUMNS } from '../runs/export.js';
@@ -62,7 +63,8 @@ CREATE TABLE IF NOT EXISTS runs (
   page_hashes  TEXT,
   retest       TEXT,
   review       TEXT,
-  fix          TEXT
+  fix          TEXT,
+  ai           INTEGER
 );
 CREATE INDEX IF NOT EXISTS runs_repo ON runs (repo);
 CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
@@ -78,7 +80,10 @@ CREATE TABLE IF NOT EXISTS run_findings (
 CREATE INDEX IF NOT EXISTS run_findings_rule ON run_findings (rule_id);
 `;
 
-/** v1 -> v2: new columns carry the v1 meaning (a CLI run covering an unknown part). */
+/**
+ * v1 -> v2: new columns carry the v1 meaning (a CLI run covering an unknown part). `ai` is null
+ * when the event did not say whether an AI provider was on.
+ */
 const MIGRATE_V1_TO_V2 = `
 ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'cli';
 ALTER TABLE runs ADD COLUMN scope TEXT NOT NULL DEFAULT 'partial';
@@ -86,6 +91,7 @@ ALTER TABLE runs ADD COLUMN page_hashes TEXT;
 ALTER TABLE runs ADD COLUMN retest TEXT;
 ALTER TABLE runs ADD COLUMN review TEXT;
 ALTER TABLE runs ADD COLUMN fix TEXT;
+ALTER TABLE runs ADD COLUMN ai INTEGER;
 ALTER TABLE run_findings ADD COLUMN page_hash TEXT;
 CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
 CREATE INDEX IF NOT EXISTS runs_repo_timestamp ON runs (repo, timestamp);
@@ -147,8 +153,8 @@ export class RunStore {
         .prepare(
           `INSERT OR IGNORE INTO runs (run_id, received_at, timestamp, tool_version, repo, git_commit,
              target_type, pages, total, violation, likely, needs_review, by_sc, truncated,
-             source, scope, page_hashes, retest, review, fix)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             source, scope, page_hashes, retest, review, fix, ai)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           event.runId,
@@ -172,6 +178,7 @@ export class RunStore {
           json(event.retest),
           json(event.review),
           json(event.fix),
+          event.coverage.ai === undefined ? null : event.coverage.ai ? 1 : 0,
         );
       if (Number(inserted.changes) === 0) {
         db.exec('ROLLBACK');
@@ -199,19 +206,22 @@ export class RunStore {
     const until = filter.until ?? null;
     const rows = db
       .prepare(
-        `SELECT run_id, repo, timestamp, source, scope, truncated, page_hashes, retest
+        `SELECT run_id, repo, target_type, timestamp, source, scope, truncated, page_hashes,
+           retest, ai
          FROM runs WHERE (? IS NULL OR repo = ?) AND (? IS NULL OR timestamp <= ?)
          ORDER BY timestamp, run_id`,
       )
       .all(repo, repo, until, until) as {
       run_id: string;
       repo: string | null;
+      target_type: string;
       timestamp: string;
       source: string;
       scope: string;
       truncated: number;
       page_hashes: string | null;
       retest: string | null;
+      ai: number | null;
     }[];
     const findings = db
       .prepare(
@@ -243,10 +253,12 @@ export class RunStore {
       return {
         runId: r.run_id,
         repo: r.repo,
+        target: r.target_type as RunEventTargetType,
         timestamp: r.timestamp,
         source: r.source as RunEventSource,
         scope: r.scope as CoverageScope,
         truncated: Number(r.truncated) === 1,
+        ...(r.ai === null ? {} : { ai: Number(r.ai) === 1 }),
         ...(r.page_hashes ? { pages: JSON.parse(r.page_hashes) as string[] } : {}),
         findings: byRun.get(r.run_id) ?? [],
         ...(retest?.fixed ? { retestFixed: retest.fixed } : {}),

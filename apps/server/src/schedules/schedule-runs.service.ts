@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   diffScans,
   isValidRepoName,
+  resolveConfig,
   stableHash,
   type RunDiff,
   type ScanResult,
@@ -14,7 +15,7 @@ import {
   type ScheduleRun,
   type SchedulerHandle,
 } from '@clear-a11y/queue';
-import { buildRunEvent } from '@clear-a11y/runner';
+import { buildRunEvent, type RunNarrowing } from '@clear-a11y/runner';
 import type { ServerConfig } from '../config.js';
 import { ResultStore } from '../storage/result-store.js';
 import type { RunStore } from '../storage/run-store.js';
@@ -35,6 +36,21 @@ import { schedulePayload, type StoredDiffSummary } from './schedules.service.js'
 export function scheduleStream(scheduleId: string): string {
   const name = `schedules/${scheduleId}`;
   return isValidRepoName(name) ? name : `schedules/${stableHash(scheduleId)}`;
+}
+
+/**
+ * Run analytics coverage of a scheduled scan: a crawl that stopped at its page limit
+ * (`crawl.maxPages`) left linked pages unchecked, so the run is narrowed to the pages it scanned.
+ * `ai` says whether the job's config had an AI provider on.
+ */
+export function scheduleCoverage(
+  payload: Pick<ScanJobPayload, 'config'>,
+  result: Pick<ScanResult, 'pages'>,
+): { narrowed?: RunNarrowing; ai: boolean } {
+  const config = resolveConfig(payload.config ?? {});
+  const capped =
+    config.crawl.enabled && new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
+  return { ...(capped ? { narrowed: 'pages' as const } : {}), ai: config.ai.provider !== 'none' };
 }
 
 /** The most new violations a webhook body lists (the full list is at `links.diff`). */
@@ -138,6 +154,7 @@ export class ScheduleRunsService {
             target: 'url',
             source: 'schedule',
             scope: 'full',
+            ...scheduleCoverage(job.payload, result),
             repo: scheduleStream(run.scheduleId),
           }),
         );

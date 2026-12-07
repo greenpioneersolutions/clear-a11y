@@ -9,7 +9,7 @@ import type { ServerConfig } from '../config.js';
 import type { ResultStore } from '../storage/result-store.js';
 import type { RunStore } from '../storage/run-store.js';
 import type { ScanQueue, ScanScheduleStore, WebhookSender } from '../tokens.js';
-import { ScheduleRunsService, scheduleStream } from './schedule-runs.service.js';
+import { ScheduleRunsService, scheduleCoverage, scheduleStream } from './schedule-runs.service.js';
 
 const finding = (selector: string) =>
   createFinding({
@@ -49,7 +49,10 @@ function scan(withEngineError: boolean): ScanResult {
   };
 }
 
-const job = { id: 'job-2' } as Job<ScanJobPayload, ScanJobResult>;
+const job = {
+  id: 'job-2',
+  payload: { targets: ['https://shop.example.test/'] },
+} as Job<ScanJobPayload, ScanJobResult>;
 
 function setup(addImpl: () => boolean = () => true) {
   const add = vi.fn(addImpl);
@@ -103,6 +106,22 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
     expect(event.coverage.scope).toBe('partial');
   });
 
+  it('records a crawl that hit its page limit as partial, and whether AI was on', async () => {
+    const { service, add } = setup();
+    const capped = {
+      ...job,
+      payload: {
+        ...job.payload,
+        config: { crawl: { enabled: true, maxPages: 1 }, ai: { provider: 'ollama' as const } },
+      },
+    } as Job<ScanJobPayload, ScanJobResult>;
+    await service.onSucceeded(capped, scan(false));
+    const event = (add.mock.calls[0] as unknown[])[0] as {
+      coverage: { scope: string; ai: boolean };
+    };
+    expect(event.coverage).toEqual({ scope: 'partial', ai: true });
+  });
+
   it('logs a failing store and still calls the webhook', async () => {
     const { service, sendWebhook, warn } = setup(() => {
       throw new Error('disk full');
@@ -110,6 +129,32 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
     await service.onSucceeded(job, scan(false));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('disk full'));
     expect(sendWebhook).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('scheduleCoverage', () => {
+  const pages = (n: number) => ({
+    pages: Array.from({ length: n }, (_, i) => ({
+      url: `https://shop.example.test/p${i}`,
+      viewport: 'desktop',
+      states: ['default'],
+    })),
+  });
+
+  it('is not narrowed without a crawl, or when the crawl stopped below its limit', () => {
+    expect(scheduleCoverage({}, pages(3))).toEqual({ ai: false });
+    const crawl = { config: { crawl: { enabled: true, maxPages: 5 } } };
+    expect(scheduleCoverage(crawl, pages(4))).toEqual({ ai: false });
+  });
+
+  it('is page-narrowed when the crawl reached its page limit', () => {
+    const crawl = { config: { crawl: { enabled: true, maxPages: 5 } } };
+    expect(scheduleCoverage(crawl, pages(5))).toEqual({ narrowed: 'pages', ai: false });
+    // The default limit applies when the config sets none.
+    expect(scheduleCoverage({ config: { crawl: { enabled: true } } }, pages(20))).toEqual({
+      narrowed: 'pages',
+      ai: false,
+    });
   });
 });
 

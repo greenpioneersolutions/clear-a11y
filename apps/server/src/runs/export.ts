@@ -19,6 +19,7 @@ export const RUN_EXPORT_COLUMNS = [
 
 export const FINDING_EXPORT_COLUMNS = [
   'repo',
+  'target',
   'id',
   'rule_id',
   'tier',

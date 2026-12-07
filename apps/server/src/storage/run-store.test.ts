@@ -94,12 +94,18 @@ describe('RunStore v2', () => {
       expect(runs[1]).toMatchObject({
         runId: 'r1',
         repo: 'acme/old',
+        target: 'url',
         source: 'cli',
         scope: 'partial',
         truncated: false,
         findings: [{ id: 'f1', ruleId: 'static/image-alt', tier: 'violation' }],
       });
+      // v1 events never said whether AI was on.
+      expect(runs[1]).not.toHaveProperty('ai');
       expect(store.summary().runs).toBe(2);
+      // The migrated table takes v2 events with coverage.ai.
+      expect(store.add(v2({ coverage: { scope: 'full', ai: true }, findings: [] }))).toBe(true);
+      expect(store.lifecycleRuns({}).at(-1)?.ai).toBe(true);
       store.close();
 
       const check = new DatabaseSync(path);
@@ -146,6 +152,7 @@ describe('RunStore v2', () => {
     expect(run).toEqual({
       runId: e.runId,
       repo: 'acme/web',
+      target: 'url',
       timestamp: e.timestamp,
       source: 'retest',
       scope: 'full',
@@ -157,6 +164,28 @@ describe('RunStore v2', () => {
       ],
       retestFixed: ['old1', 'old2'],
     });
+    store.close();
+  });
+
+  it('stores the target type and coverage.ai (true, false or not given)', async () => {
+    const store = await RunStore.open(':memory:');
+    const at = (timestamp: string, o: Partial<RunEvent>) =>
+      v2({ timestamp, findings: [], retest: undefined, ...o });
+    store.add(
+      at('2026-12-01T00:00:00.000Z', {
+        target: { type: 'repo', pages: 0 },
+        coverage: { scope: 'full', ai: true },
+      }),
+    );
+    store.add(at('2026-12-02T00:00:00.000Z', { coverage: { scope: 'full', ai: false } }));
+    store.add(at('2026-12-03T00:00:00.000Z', { coverage: { scope: 'full' } }));
+    const runs = store.lifecycleRuns({});
+    expect(runs.map((r) => [r.target, r.ai])).toEqual([
+      ['repo', true],
+      ['url', false],
+      ['url', undefined],
+    ]);
+    expect(runs[2]).not.toHaveProperty('ai');
     store.close();
   });
 

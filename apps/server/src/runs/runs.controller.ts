@@ -133,6 +133,7 @@ export class RunsController {
       });
       rows = report.findings.map((f) => ({
         repo: f.repo,
+        target: f.target,
         id: f.id,
         rule_id: f.ruleId,
         tier: f.tier,
