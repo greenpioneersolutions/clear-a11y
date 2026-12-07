@@ -7,6 +7,9 @@ name: Native apps (Appium)
 # emulator or simulator, Appium and a native build, which take a long time and nothing else needs.
 # The recorded native layer (fixtures/native/recorded) needs no device: ci.yml's benchmark scores
 # it on every change. Fork-safe: no secrets, no Nx Cloud, read-only access to the repository.
+#
+# The device steps live in fixtures/native/scripts/run-android.sh and run-ios.sh, so a contributor
+# can run exactly what CI runs (see fixtures/native/README.md).
 on:
   pull_request:
     paths:
@@ -40,18 +43,16 @@ env:
   NX_NO_CLOUD: true
   NX_DAEMON: false
   EXPO_NO_TELEMETRY: 1
-  # Appium and its drivers, pinned. Not project dependencies: installed for this run only. The
-  # driver majors are the last ones that support Appium 2.
-  APPIUM_VERSION: '2'
-  UIAUTOMATOR2_DRIVER: appium-uiautomator2-driver@4
-  XCUITEST_DRIVER: appium-xcuitest-driver@9
-  APPIUM_URL: http://127.0.0.1:4723
+  # Appium and its drivers are not project dependencies: they are installed for this run only.
+  # The current uiautomator2 and xcuitest drivers need Appium 3; `appium driver install` picks
+  # the newest driver release that supports the installed Appium.
+  APPIUM_VERSION: '3'
 
 jobs:
   android:
     name: Android emulator (UiAutomator2)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       FIXTURE_APK: ${{ github.workspace }}/fixtures/native/app/android/app/build/outputs/apk/release/app-release.apk
     steps:
@@ -94,47 +95,23 @@ jobs:
 
       - name: Install Appium and the UiAutomator2 driver
         run: |
-          npm i -g "appium@${APPIUM_VERSION}"
-          appium driver install --source=npm "${UIAUTOMATOR2_DRIVER}"
+          npm install -g "appium@${APPIUM_VERSION}"
+          appium driver install uiautomator2
           appium --version
           appium driver list --installed
 
-      # android-emulator-runner runs each `script` line on its own (with sh -c), so the steps that
-      # need the emulator live in one bash script. $RUNNER_TEMP has no spaces.
-      - name: Write the emulator script
-        run: |
-          cat > "$RUNNER_TEMP/native-android.sh" <<'SH'
-          set -euo pipefail
-          mkdir -p native-results
-          # Appium only listens on localhost. --relaxed-security lets the driver run adb shell
-          # commands (for example the system text size) on this throwaway emulator.
-          appium --address 127.0.0.1 --port 4723 --relaxed-security \
-            --log "$PWD/native-results/appium-android.log" --log-no-colors > /dev/null 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fs "$APPIUM_URL/status" > /dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          curl -fsS "$APPIUM_URL/status"
-          echo
-          adb install -r "$FIXTURE_APK"
-          # --skip-nx-cache: the environment below is not a cache input, so never reuse a run.
-          CLEAR_A11Y_NATIVE=android \
-            CLEAR_A11Y_NATIVE_APP="$FIXTURE_APK" \
-            CLEAR_A11Y_APPIUM_URL="$APPIUM_URL" \
-            pnpm nx run @clear-a11y/runner:test-integration --skip-nx-cache -- \
-            test/native.integration.test.ts
-          # The test writes its report only when the scan ran: fail if it was skipped.
-          test -f native-results/android.json
-          SH
-
+      # android-emulator-runner runs each `script` line as a separate shell command, so everything
+      # that needs the emulator (Appium, installing $FIXTURE_APK, the test) is one script. The
+      # pixel_6 profile gives a phone-sized screen: the fixture screens are laid out for one.
       - name: Scan the fixture app on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
+          profile: pixel_6
           disable-animations: true
-          script: bash $RUNNER_TEMP/native-android.sh
+          script: bash fixtures/native/scripts/run-android.sh
 
       - name: Upload the native scan results
         if: always()
@@ -147,7 +124,7 @@ jobs:
   ios:
     name: iOS simulator (XCUITest)
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -167,85 +144,17 @@ jobs:
         working-directory: fixtures/native/app/ios
         run: pod install
 
-      # The first available iPhone on the newest installed iOS runtime.
-      - name: Pick an iPhone simulator
-        id: simulator
-        run: |
-          set -euo pipefail
-          read -r udid name < <(xcrun simctl list devices available --json | jq -r '
-            [.devices | to_entries[]
-              | select(.key | test("SimRuntime\\.iOS-"))
-              | { v: (.key | sub(".*iOS-"; "") | split("-") | map(tonumber)), d: .value[] }
-              | select(.d.name | startswith("iPhone"))]
-            | sort_by(.v) | last | .d | "\(.udid) \(.name)"')
-          if [ -z "$udid" ] || [ "$udid" = "null" ]; then
-            echo "No available iPhone simulator" >&2
-            exit 1
-          fi
-          echo "Using $name ($udid)"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-
-      # The workspace and scheme are named after the Expo app, so they are read from the project.
-      - name: Build the fixture app for the simulator
-        working-directory: fixtures/native/app/ios
-        env:
-          SIM_UDID: ${{ steps.simulator.outputs.udid }}
-        run: |
-          set -euo pipefail
-          workspace=$(ls -d *.xcworkspace | head -n 1)
-          scheme="${workspace%.xcworkspace}"
-          xcodebuild \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
-            -configuration Release \
-            -sdk iphonesimulator \
-            -destination "id=$SIM_UDID" \
-            -derivedDataPath build \
-            ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-          app=$(find "$PWD/build/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' | head -n 1)
-          test -n "$app"
-          echo "FIXTURE_APP=$app" >> "$GITHUB_ENV"
-
-      - name: Boot the simulator
-        env:
-          SIM_UDID: ${{ steps.simulator.outputs.udid }}
-        run: |
-          xcrun simctl boot "$SIM_UDID" || true
-          xcrun simctl bootstatus "$SIM_UDID" -b
-
       - name: Install Appium and the XCUITest driver
         run: |
-          npm i -g "appium@${APPIUM_VERSION}"
-          appium driver install --source=npm "${XCUITEST_DRIVER}"
+          npm install -g "appium@${APPIUM_VERSION}"
+          appium driver install xcuitest
           appium --version
           appium driver list --installed
 
-      - name: Scan the fixture app on the iOS simulator
-        env:
-          SIM_NAME: ${{ steps.simulator.outputs.name }}
-        run: |
-          set -euo pipefail
-          mkdir -p native-results
-          appium --address 127.0.0.1 --port 4723 \
-            --log "$PWD/native-results/appium-ios.log" --log-no-colors > /dev/null 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fs "$APPIUM_URL/status" > /dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          curl -fsS "$APPIUM_URL/status"
-          echo
-          # --skip-nx-cache: the environment below is not a cache input, so never reuse a run.
-          CLEAR_A11Y_NATIVE=ios \
-            CLEAR_A11Y_NATIVE_APP="$FIXTURE_APP" \
-            CLEAR_A11Y_NATIVE_DEVICE="$SIM_NAME" \
-            CLEAR_A11Y_APPIUM_URL="$APPIUM_URL" \
-            pnpm nx run @clear-a11y/runner:test-integration --skip-nx-cache -- \
-            test/native.integration.test.ts
-          # The test writes its report only when the scan ran: fail if it was skipped.
-          test -f native-results/ios.json
+      # Picks an iPhone simulator on the newest iOS runtime and boots it, builds the app for it
+      # (the workspace and scheme are read from the generated project), installs it and scans it.
+      - name: Build and scan the fixture app on an iOS simulator
+        run: bash fixtures/native/scripts/run-ios.sh
 
       - name: Upload the native scan results
         if: always()
