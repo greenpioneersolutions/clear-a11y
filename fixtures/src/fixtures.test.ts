@@ -2,14 +2,17 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ExpectedPageSchema, getSuccessCriterion, LAYERS } from '@clear-a11y/core';
-import { expectedDir, expectedPdfDir, siteDir } from './index.js';
+import { expectedDir, expectedPdfDir, externalExpectedDir, siteDir } from './index.js';
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
   );
 
-const expectedFiles = walk(expectedDir).filter((f) => f.endsWith('.json'));
+// expected/external/ holds the external suites (external.test.ts); the seeded suite never reads it.
+const expectedFiles = walk(expectedDir).filter(
+  (f) => f.endsWith('.json') && !f.startsWith(externalExpectedDir),
+);
 const pages = walk(siteDir).filter((f) => f.endsWith('.html'));
 
 describe('fixtures', () => {

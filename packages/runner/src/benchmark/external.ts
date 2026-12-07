@@ -1,0 +1,191 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  parseAllowlist,
+  startStaticServer,
+  type BlockedRequest,
+  type EgressOptions,
+} from '@clear-a11y/browser';
+import {
+  ExternalSuiteSchema,
+  type ClearA11yConfigInput,
+  type ExpectedPage,
+  type ExternalSource,
+  type ExternalSuite,
+  type Finding,
+} from '@clear-a11y/core';
+import { createScanner, type ScannerOptions } from '../scan.js';
+import { collectFindings } from './run.js';
+import { scoreBenchmark } from './score.js';
+import type { BenchmarkResult } from './types.js';
+
+/** Loads and validates fixtures/expected/external/<id>.json, optionally only some sources. */
+export async function loadExternalSuites(
+  dir: string,
+  only?: readonly string[],
+): Promise<ExternalSuite[]> {
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json')).sort();
+  const suites = await Promise.all(
+    files.map(async (file) => {
+      const parsed = ExternalSuiteSchema.safeParse(
+        JSON.parse(await readFile(join(dir, file), 'utf-8')),
+      );
+      if (!parsed.success) throw new Error(`${file}: ${parsed.error.message}`);
+      if (`${parsed.data.source.id}.json` !== file)
+        throw new Error(`${file}: source id "${parsed.data.source.id}" must match the file name`);
+      return parsed.data;
+    }),
+  );
+  if (only?.length) {
+    const unknown = only.filter((id) => !suites.some((s) => s.source.id === id));
+    if (unknown.length)
+      throw new Error(
+        `unknown external source(s): ${unknown.join(', ')} (have: ${suites.map((s) => s.source.id).join(', ')})`,
+      );
+    return suites.filter((s) => only.includes(s.source.id));
+  }
+  return suites;
+}
+
+export interface ExternalSourceResult {
+  source: ExternalSource;
+  /** Items in the source's list that are not scored (AAA, advisory, no claim), with reasons in the suite file. */
+  excluded: number;
+  result: BenchmarkResult;
+}
+
+export interface ExternalBenchmarkResult {
+  suite: 'external';
+  generatedAt: string;
+  label?: string;
+  /** All sources together; page paths are prefixed with `<source id>/`. */
+  overall: BenchmarkResult;
+  sources: ExternalSourceResult[];
+}
+
+const prefixed = (id: string, page: ExpectedPage): ExpectedPage => ({
+  ...page,
+  page: `${id}/${page.page}`,
+});
+
+/**
+ * Scores external suites. `findingsBySource` maps a source id to its findings keyed by page path
+ * (relative to that source's site). Each source is scored on its own and all together.
+ */
+export function scoreExternalBenchmark(
+  suites: readonly ExternalSuite[],
+  findingsBySource: ReadonlyMap<string, ReadonlyMap<string, readonly Finding[]>>,
+  options: { label?: string; now?: Date; filter?: string } = {},
+): ExternalBenchmarkResult {
+  const now = options.now ?? new Date();
+  const keep = (id: string, p: ExpectedPage) =>
+    !options.filter || `${id}/${p.page}`.startsWith(options.filter);
+  const sources = suites
+    .filter((suite) => suite.pages.some((p) => keep(suite.source.id, p)))
+    .map((suite) => {
+      const id = suite.source.id;
+      const findings = findingsBySource.get(id) ?? new Map<string, readonly Finding[]>();
+      return {
+        source: suite.source,
+        excluded: suite.excluded.length,
+        result: scoreBenchmark(
+          suite.pages.filter((p) => keep(id, p)).map((p) => prefixed(id, p)),
+          new Map([...findings].map(([page, f]) => [`${id}/${page}`, f])),
+          { now },
+        ),
+      };
+    });
+  const allPages = suites.flatMap((s) =>
+    s.pages.filter((p) => keep(s.source.id, p)).map((p) => prefixed(s.source.id, p)),
+  );
+  const allFindings = new Map<string, readonly Finding[]>();
+  for (const [id, byPage] of findingsBySource)
+    for (const [page, f] of byPage) allFindings.set(`${id}/${page}`, f);
+  return {
+    suite: 'external',
+    generatedAt: now.toISOString(),
+    ...(options.label ? { label: options.label } : {}),
+    overall: scoreBenchmark(allPages, allFindings, { now, label: options.label }),
+    sources,
+  };
+}
+
+/**
+ * Egress policy that keeps a scan on the local fixture server: its origin is allowlisted and every
+ * host name is refused without a DNS lookup, so third-party embeds in vendored pages (videos,
+ * frames, scripts) never load and results don't depend on the network.
+ */
+export function offlineEgress(
+  origin: string,
+  onBlock?: (blocked: BlockedRequest) => void,
+): EgressOptions {
+  return {
+    allowlist: parseAllowlist(origin),
+    ...(onBlock ? { onBlock } : {}),
+    lookup: async (host) => {
+      throw new Error(`offline benchmark: ${host} is not reachable`);
+    },
+  };
+}
+
+export interface ExternalBenchmarkOptions extends Omit<ScannerOptions, 'config' | 'egress'> {
+  /** fixtures/external: one folder per source with its site directory. */
+  externalDir: string;
+  /** fixtures/expected/external: one suite file per source. */
+  expectedDir: string;
+  /** Only these source ids. */
+  sources?: readonly string[];
+  /** Only pages whose `<source id>/<page>` path starts with this prefix. */
+  filter?: string;
+  config?: ClearA11yConfigInput;
+  label?: string;
+  concurrency?: number;
+  onPage?: (page: string, findings: number) => void;
+  /** Every request the offline guard refused (a third-party embed, script or frame). */
+  onBlockedRequest?: (blocked: BlockedRequest) => void;
+}
+
+/** Serves each vendored source on 127.0.0.1 with no network access, scans it and scores it. */
+export async function runExternalBenchmark(
+  options: ExternalBenchmarkOptions,
+): Promise<ExternalBenchmarkResult> {
+  const suites = await loadExternalSuites(options.expectedDir, options.sources);
+  const findingsBySource = new Map<string, Map<string, Finding[]>>();
+  for (const suite of suites) {
+    const id = suite.source.id;
+    const pages = suite.pages.filter(
+      (p) => !options.filter || `${id}/${p.page}`.startsWith(options.filter),
+    );
+    if (!pages.length) continue;
+    const server = await startStaticServer({
+      root: join(options.externalDir, id, suite.source.siteDir),
+    });
+    const scanner = await createScanner({
+      ...options,
+      egress: offlineEgress(server.origin, options.onBlockedRequest),
+      config: {
+        ...options.config,
+        output: { screenshots: false, ...options.config?.output },
+      },
+    });
+    try {
+      findingsBySource.set(
+        id,
+        await collectFindings({
+          expected: pages,
+          baseUrl: server.url('/'),
+          concurrency: options.concurrency,
+          scan: async (url) => (await scanner.scanUrl(url)).findings,
+          onPage: (page, findings) => options.onPage?.(`${id}/${page}`, findings.length),
+        }),
+      );
+    } finally {
+      await scanner.close();
+      await server.close();
+    }
+  }
+  return scoreExternalBenchmark(suites, findingsBySource, {
+    label: options.label,
+    filter: options.filter,
+  });
+}

@@ -57,9 +57,13 @@ describe('describeProgram', () => {
       'issues',
       'fix',
       'bench',
+      'bench import-audit',
       'explain',
       'analytics',
     ]);
+    expect(ref.commands.find((c) => c.name === 'bench import-audit')?.usage).toBe(
+      'clear-a11y bench import-audit [options] <audit>',
+    );
     const scan = ref.commands[0];
     expect(scan?.options.find((o) => o.flags.includes('--out'))?.default).toBe('.clear-a11y');
     expect(scan?.options.every((o) => o.description.length > 0)).toBe(true);

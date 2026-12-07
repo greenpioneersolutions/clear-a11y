@@ -50,7 +50,10 @@ Testing the way people who use voice control, screen readers and keyboards actua
 
 ### v0.2: Real-world calibration
 
-- Seed fixtures from sanitized real audit reports; add the alphagov accessibility-tool-audit page as an external baseline.
+- [x] External baseline: the GDS accessibility tool audit, W3C BAD and W3C ACT Rules test cases, scored against their own issue lists (`bench:run -- --suite=external`, [gap report](benchmark-external.md), [ADR 0024](adr/0024-external-benchmark.md)).
+- [x] Score against your own sanitized audit: `clear-a11y bench import-audit` ([guide](audit-import.md)).
+- Close the top gaps from the external report, each proven with a seeded fixture first: language of content vs `lang` (3.1.1, 3.1.2), use of color (1.4.1), the keyboard-trap and text-resize false positives, page-level criteria on realistic sites (2.4.1, 3.2.1, 3.3.2), and an external run with a configured AI provider for the judgment criteria.
+- Seed fixtures from sanitized real audit reports.
 - Use needs-review answers from the desktop app and guided review verdicts (`calibration.json`) as calibration data for tier thresholds.
 - **Shipped:** guided review (`clear-a11y review`, `@clear-a11y/review`): a tester confirms or rejects findings on the live page, logs missed issues and exports an audit report. Next: a "Review live" button in the desktop app, reading calibration data back to tune tiers, and measuring time per item with real testers.
 - Recorded flows (login, checkout) in the crawler.
@@ -71,7 +74,7 @@ Review content the way a human auditor does, and make retests nearly free.
 Meet teams in the tools and documents they already have.
 
 - [x] **Playwright fixture** (`@clear-a11y/playwright`): an `a11y` fixture, automatic scans after each navigation or at the end of each test, `toHaveNoA11yViolations()`, tests that fail on new violations (tier and baseline configurable), and a reporter that merges every test's findings into JSON, SARIF and HTML. Read-only engines scan the test's page in place, with its login and state; interactive engines are opt-in and run on a new tab in the same context. [ADR 0021](adr/0021-playwright-fixture.md), [guide](playwright.md).
-- [x] **PDF checks with veraPDF** (`engines.pdf`, opt-in): PDFs linked from scanned pages and PDFs in repos, validated against PDF/UA-1 and mapped to WCAG where the mapping is sound, with a PDF benchmark layer. [ADR 0023](adr/0023-pdf-checks-verapdf.md), [guide](pdf.md). Next: veraPDF's WCAG profile once it is stable and bundled, PDF/UA-2, page numbers for tag-tree findings, and AI review of PDF alt text and reading order.
+- [x] **PDF checks with veraPDF** (`engines.pdf`, opt-in): PDFs linked from scanned pages and PDFs in repos, validated against PDF/UA-1 and mapped to WCAG where the mapping is sound, with a PDF benchmark layer. [ADR 0024](adr/0023-pdf-checks-verapdf.md), [guide](pdf.md). Next: veraPDF's WCAG profile once it is stable and bundled, PDF/UA-2, page numbers for tag-tree findings, and AI review of PDF alt text and reading order.
 - [ ] Cypress adapter: the same fixture, matcher and merged report for Cypress suites.
 
 ### v0.3: Depth

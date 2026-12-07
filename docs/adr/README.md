@@ -46,5 +46,6 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0021](0021-playwright-fixture.md)              | Scanning inside a user's Playwright tests                    | Accepted |
 | [0022](0022-ticket-export.md)                   | Ticket export to Jira, Azure DevOps and GitHub Issues        | Accepted |
 | [0023](0023-pdf-checks-verapdf.md)              | PDF checks with veraPDF                                      | Accepted |
+| [0024](0024-external-benchmark.md)              | External benchmark method                                    | Accepted |
 | [0025](0025-fix-pull-requests.md)               | Fix pull requests, drafted by your model, verified by retest | Accepted |
 | [0026](0026-run-analytics-v2.md)                | Run analytics v2: source, coverage and outcomes              | Accepted |

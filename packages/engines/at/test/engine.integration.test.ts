@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Page } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
@@ -6,6 +6,7 @@ import {
   expectFinding,
   expectNoFinding,
   fixtureHarness,
+  seededExpectedFiles,
   type OpenFixtureOptions,
 } from '@clear-a11y/test-utils';
 import { createAtEngine } from '../src/index.js';
@@ -17,14 +18,8 @@ const scan = async (path: string, options?: OpenFixtureOptions): Promise<Finding
   createAtEngine().run((await harness.open(path, options)).ctx);
 
 const expectedDir = join(import.meta.dirname, '../../../../fixtures/expected');
-const expectedPages = (dir: string): Array<{ page: string; correctPattern: boolean }> =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory()
-      ? expectedPages(join(dir, e.name))
-      : e.name.endsWith('.json')
-        ? [JSON.parse(readFileSync(join(dir, e.name), 'utf-8'))]
-        : [],
-  );
+const expectedPages = (): Array<{ page: string; correctPattern: boolean }> =>
+  seededExpectedFiles().map((f) => JSON.parse(readFileSync(f, 'utf-8')));
 
 describe('engine-at (integration)', () => {
   it('reports nothing on the blank fixture page', async () => {
@@ -399,7 +394,7 @@ describe('engine-at (integration)', () => {
   });
 
   it('reports nothing on any correct-pattern page and no stray violations elsewhere', async () => {
-    const pages = expectedPages(expectedDir);
+    const pages = expectedPages();
     expect(pages.length).toBeGreaterThan(20);
     const problems: string[] = [];
     for (const { page, correctPattern } of pages) {

@@ -7,7 +7,12 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
 
 ## Read this first: what the numbers mean today
 
-The numbers below come from **seeded fixtures that we wrote ourselves**: small pages, each with known barriers, built alongside the engines that detect them. They prove that each check works and keep it from regressing. They are **not yet a measurement against real human audits**, and a high recall on our own fixtures does not mean Clear A11Y finds that share of the barriers on your site. Measuring against sanitized findings from real audits is the next milestone on the [roadmap](/roadmap/).
+There are two benchmarks, and they are never mixed:
+
+- **Seeded fixtures that we wrote ourselves**: small pages, each with known barriers, built alongside the engines that detect them. They prove that each check works and keep it from regressing. A high recall here shows the engines catch the barriers we designed.
+- **An external baseline**: test pages written by others (the GDS accessibility tool audit, the W3C Before and After Demonstration and the W3C ACT Rules test cases), scored against each source's own published issue list. This is the more honest number, and it is lower. See [External baseline and gap report](/concepts/benchmark-external/) for what it misses.
+
+Neither is a measurement against real human audits of real sites, and neither means Clear A11Y finds that share of the barriers on your site. To measure that for your own site, [score Clear A11Y against your own audit](/guides/audit-import/).
 
 ## The method
 
@@ -32,13 +37,20 @@ pnpm nx run bench:run
 
 The results are written to `bench-results/latest.json` and `latest.md`. A run takes a few minutes and needs no network access. To score your own pages, use `clear-a11y bench --site <dir> --expected <dir>` (see the [CLI reference](/reference/cli/#clear-a11y-bench)).
 
-## Latest results
+## Latest results (seeded fixtures)
 
 {{benchmark}}
 
+## External baseline
+
+Pages we did not write, scored the same way with three differences: the expected findings come from each source's own list; issues match on page and success criterion (`*` selector), because the sources hold one barrier per page or report per criterion; and findings on criteria a source did not evaluate are counted as "outside the source's scope", not as false positives. Reproduce it with `pnpm nx run bench:run -- --suite=external`. The method is [ADR 0024](/architecture/adr/0024-external-benchmark/).
+
+{{external-benchmark}}
+
 ## What's next
 
-- **Real audits.** Seed fixtures from sanitized findings of real human audits, and add the open [alphagov accessibility tool audit](https://alphagov.github.io/accessibility-tool-audit/) page as an external baseline.
+- **Real audits.** Score against sanitized findings of real human audits. Teams can already do this privately with [`clear-a11y bench import-audit`](/guides/audit-import/); a published, shareable audit set is the next step.
+- **Close the external gaps.** Each miss in the [gap report](/concepts/benchmark-external/) becomes a seeded fixture first, so the fix is proven on our pages and then re-measured on theirs.
 - **Wider WCAG coverage.** Add fixtures across all WCAG 2.2 A and AA success criteria, including the ones no rule checks yet.
 - **AI judges.** Measure the judges with real models (they need an API key or a local model, so they are not part of the offline benchmark). `bench:run -- --ai=mock` runs the AI layer offline with the mock provider and synthetic recorded answers: it checks candidate selection, mapping and prompt-injection hardening, not model quality, and its report says so.
 
