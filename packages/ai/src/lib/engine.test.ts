@@ -153,6 +153,35 @@ describe('createAiEngine', () => {
     ).toEqual([]);
     expect(provider.requests).toHaveLength(0);
   });
+
+  it('runs no web judges when ai.judges lists only the native label judge', async () => {
+    const provider = recordingProvider(failAnswer);
+    const config = resolveConfig({ ai: { provider: 'mock', judges: ['native-label-quality'] } });
+    // Building the engine must not throw: native-label-quality is not a web judge.
+    const engine = createAiEngine(config, provider);
+    const warn = vi.fn<(message: string) => void>();
+    // The default state, where web judges would select candidates (and, with no page here,
+    // warn that selection failed). No judge runs, so nothing is selected, warned or sent.
+    expect(await engine.run({ ...ctxFor(), log: { ...silentLogger, warn } })).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(provider.requests).toHaveLength(0);
+    expect(engine.calls()).toBe(0);
+  });
+
+  it('skips the native label judge and keeps the web judges listed with it', async () => {
+    const provider = recordingProvider(failAnswer);
+    const config = resolveConfig({
+      ai: { provider: 'mock', judges: ['native-label-quality', 'link-purpose'] },
+    });
+    const engine = createAiEngine(config, provider);
+    const warn = vi.fn<(message: string) => void>();
+    // link-purpose runs in the default state; with no page, its selection fails and warns.
+    expect(await engine.run({ ...ctxFor(), log: { ...silentLogger, warn } })).toEqual([]);
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      'ai link-purpose: candidate selection failed',
+    ]);
+    expect(provider.requests).toHaveLength(0);
+  });
 });
 
 describe('prepareRequest', () => {
