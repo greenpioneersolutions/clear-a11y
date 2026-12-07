@@ -134,7 +134,11 @@ export async function scanFromPanel(panel: Page, timeoutMs = SCAN_TIMEOUT): Prom
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const text = ((await status.textContent()) ?? '').trim();
-    if ((await status.getAttribute('class')) === 'error')
+    if (
+      (await status.getAttribute('class')) === 'error' ||
+      text.includes('needs access to this site') ||
+      text.includes('The extension restarted')
+    )
       throw new Error(`The scan failed: ${text}`);
     if (text.startsWith('Found ')) return text;
     if (Date.now() > deadline)
@@ -145,7 +149,7 @@ export async function scanFromPanel(panel: Page, timeoutMs = SCAN_TIMEOUT): Prom
 
 /** Number of violations in the panel's summary text. */
 export function violationCount(summary: string): number {
-  const match = /: (\d+) violations,/.exec(summary);
+  const match = /: (\d+) violations?,/.exec(summary);
   if (!match?.[1]) throw new Error(`Not a scan summary: "${summary}"`);
   return Number(match[1]);
 }

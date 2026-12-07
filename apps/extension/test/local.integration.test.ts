@@ -28,16 +28,15 @@ const STATIC_RULE = 'static/label';
 interface DomSnapshot {
   url: string;
   body: string;
-  /** <head> without <script> elements: engine-static adds axe-core to the page with a script tag. */
-  head: string[];
+  /** The whole document: engines that run in place must not add, remove or change any node. */
+  html: string;
   overlays: number;
 }
 
 function snapshot(page: Page): Promise<DomSnapshot> {
   return page.evaluate(() => ({
     url: location.href,
-    body: document.body.outerHTML,
-    head: [...document.head.children].filter((e) => e.tagName !== 'SCRIPT').map((e) => e.outerHTML),
+    html: document.documentElement.outerHTML,
     overlays: document.querySelectorAll('[data-clear-a11y-overlay]').length,
   }));
 }
