@@ -143,6 +143,13 @@ describe('run event v2', () => {
     );
   });
 
+  it('accepts a boolean coverage.ai and refuses anything else', () => {
+    const withAi = (ai: unknown) => ({ ...v2Event(), coverage: { ...v2Event().coverage, ai } });
+    expect(RunEventSchema.safeParse(withAi(true)).success).toBe(true);
+    expect(RunEventSchema.safeParse(withAi(false)).success).toBe(true);
+    expect(RunEventSchema.safeParse(withAi('anthropic')).success).toBe(false);
+  });
+
   it('caps coverage pages', () => {
     const pages = Array.from({ length: RUN_EVENT_MAX_PAGES + 1 }, (_, i) =>
       i.toString(16).padStart(32, '0'),

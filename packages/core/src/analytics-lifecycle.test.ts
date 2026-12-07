@@ -11,6 +11,7 @@ import {
 const run = (over: Partial<LifecycleRun> & Pick<LifecycleRun, 'timestamp'>): LifecycleRun => ({
   runId: over.timestamp,
   repo: 'acme/web',
+  target: 'url',
   source: 'cli',
   scope: 'full',
   truncated: false,
@@ -116,6 +117,71 @@ describe('computeLifecycle', () => {
     expect(byRepo).toEqual({ 'acme/a': 'fixed', 'acme/b': 'open', null: 'open' });
     // open first, then repo with null last
     expect(r.findings.map((x) => x.repo)).toEqual(['acme/b', null, 'acme/a']);
+  });
+
+  it('keeps URL and repo scans of one repo as separate streams', () => {
+    const urlFirst = computeLifecycle([
+      run({ timestamp: T1, target: 'url', findings: [f('a')] }),
+      run({ timestamp: T2, target: 'repo' }),
+    ]);
+    expect(urlFirst.findings.map((x) => [x.id, x.target, x.status])).toEqual([
+      ['a', 'url', 'open'],
+    ]);
+    const repoFirst = computeLifecycle([
+      run({ timestamp: T1, target: 'repo', findings: [f('a')] }),
+      run({ timestamp: T2, target: 'url' }),
+    ]);
+    expect(repoFirst.findings.map((x) => [x.id, x.target, x.status])).toEqual([
+      ['a', 'repo', 'open'],
+    ]);
+    // The same id in both streams is two findings; a full run of one target fixes only its own.
+    const both = computeLifecycle([
+      run({ timestamp: T1, target: 'url', findings: [f('a')] }),
+      run({ timestamp: T1, target: 'repo', findings: [f('a')] }),
+      run({ timestamp: T2, target: 'repo' }),
+    ]);
+    expect(both.findings.map((x) => [x.target, x.status])).toEqual([
+      ['url', 'open'],
+      ['repo', 'fixed'],
+    ]);
+  });
+
+  describe('AI-judge findings', () => {
+    const ai = (id: string, page?: string) => ({ ...f(id, 'likely', page), ruleId: `ai/${id}` });
+
+    it('stay open when a full run had no AI provider on', () => {
+      for (const flag of [undefined, false]) {
+        const r = computeLifecycle([
+          run({ timestamp: T1, ai: true, findings: [ai('a'), f('b')] }),
+          run({ timestamp: T2, ...(flag === undefined ? {} : { ai: flag }) }),
+        ]);
+        const byId = Object.fromEntries(r.findings.map((x) => [x.id, x.status]));
+        expect(byId).toEqual({ a: 'open', b: 'fixed' });
+      }
+    });
+
+    it('are fixed by a full run, or a run covering their page, with AI on', () => {
+      const full = computeLifecycle([
+        run({ timestamp: T1, ai: true, findings: [ai('a')] }),
+        run({ timestamp: T2, ai: true }),
+      ]);
+      expect(full.findings[0]?.status).toBe('fixed');
+      const paged = (on: boolean) =>
+        computeLifecycle([
+          run({ timestamp: T1, ai: true, findings: [ai('a', 'p1')] }),
+          run({ timestamp: T2, scope: 'partial', pages: ['p1'], ai: on }),
+        ]).findings[0]?.status;
+      expect(paged(true)).toBe('fixed');
+      expect(paged(false)).toBe('open');
+    });
+
+    it('are still fixed by a retest that lists them, AI on or not', () => {
+      const r = computeLifecycle([
+        run({ timestamp: T1, ai: true, findings: [ai('a')] }),
+        run({ timestamp: T2, source: 'retest', scope: 'partial', retestFixed: ['a'] }),
+      ]);
+      expect(r.findings[0]?.status).toBe('fixed');
+    });
   });
 
   it('applies since/until to transitions and reports state at until', () => {

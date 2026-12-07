@@ -136,6 +136,8 @@ const RunEventV2BaseSchema = z.strictObject({
     scope: CoverageScopeSchema,
     /** Opt-in salted page hashes (HMAC-SHA256, 32 hex) of every page+state+viewport scanned cleanly. */
     pages: z.array(z.string().regex(PAGE_HASH_PATTERN)).max(RUN_EVENT_MAX_PAGES).optional(),
+    /** True when an AI provider was on, so AI-judge findings missing from the run count as fixed. */
+    ai: z.boolean().optional(),
   }),
   counts: CountsSchema,
   findings: z.array(RunEventFindingV2Schema).max(RUN_EVENT_MAX_FINDINGS),
@@ -206,7 +208,7 @@ export const AnalyticsConfigSchema = z
         message: 'must be empty or an http(s) URL',
       })
       .describe(
-        'URL of your own server to send one summary event to after every CLI scan, for example `https://a11y.internal.example.com/runs` (a Clear A11Y server). Empty, the default, means nothing is sent and no network call is made. Setting `DO_NOT_TRACK=1` also turns it off. Events hold counts and finding ids only: never page text, DOM, selectors, screenshots, URLs or user names.',
+        'URL of your own server to send one summary event to after every run: CLI scans, retests, watch sessions, `fix` runs, GitHub Action runs, Playwright reporter runs and desktop reviews, for example `https://a11y.internal.example.com/runs` (a Clear A11Y server). Empty, the default, means nothing is sent and no network call is made. Setting `DO_NOT_TRACK=1` also turns it off. Events hold counts and finding ids only: never page text, DOM, selectors, screenshots, URLs or user names.',
       ),
     repo: z
       .string()
@@ -225,7 +227,7 @@ export const AnalyticsConfigSchema = z
         "Name of the environment variable holding the bearer token for the endpoint (the server's `CLEAR_A11Y_TOKEN`). Tokens are never stored in the config file.",
       ),
     scope: CoverageScopeSchema.optional().describe(
-      'Overrides how much of the site or repo a run counts as covering. `full`: findings missing from this run count as fixed. `partial`: only findings on pages this run scanned (with `pageHashes`) or a retest proved fixed count as fixed. Default: `full` for whole-repo CLI scans and scheduled scans, `partial` for everything else.',
+      'Overrides how much of the site or repo a run counts as covering. `full`: findings missing from this run count as fixed. `partial`: only findings on pages this run scanned (with `pageHashes`) or a retest proved fixed count as fixed. Applies to CLI scans and GitHub Action runs only. Default: `full` for whole-repo CLI scans and scheduled scans, `partial` for everything else. A run narrowed to some engines, files, routes, stories or pages (`--engines`, `--changed`, `--since`, `--routes`, `--max-stories`, `--previous`, a story or page cap) is always `partial`, whatever this says.',
     ),
     pageHashes: z
       .boolean()

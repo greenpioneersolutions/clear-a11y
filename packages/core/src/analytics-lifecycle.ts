@@ -1,4 +1,9 @@
-import { LIFECYCLE_SOURCES, type CoverageScope, type RunEventSource } from './analytics.js';
+import {
+  LIFECYCLE_SOURCES,
+  type CoverageScope,
+  type RunEventSource,
+  type RunEventTargetType,
+} from './analytics.js';
 import { TIERS, type Tier } from './finding.js';
 import { TIER_RANK } from './tiers.js';
 
@@ -8,10 +13,14 @@ export const LIFECYCLE_MAX_TREND_WEEKS = 104;
 export interface LifecycleRun {
   runId: string;
   repo: string | null;
+  /** URL scans and repo scans are separate streams: one never fixes the other's findings. */
+  target: RunEventTargetType;
   timestamp: string;
   source: RunEventSource;
   scope: CoverageScope;
   truncated: boolean;
+  /** True when the run had an AI provider on, so AI-judge (`ai/`) findings could be found again. */
+  ai?: boolean;
   /** Covered page hashes. */
   pages?: readonly string[];
   /** `page` is a page hash. */
@@ -27,6 +36,7 @@ export interface LifecycleWindow {
 
 export interface FindingLifecycle {
   repo: string | null;
+  target: RunEventTargetType;
   id: string;
   ruleId: string;
   tier: Tier;
@@ -119,11 +129,16 @@ function parseBound(name: 'since' | 'until', value: string | undefined): number 
   return ms;
 }
 
+/** AI-judge findings: only a run with an AI provider on can show they are gone. */
+const isAiRule = (ruleId: string): boolean => ruleId.startsWith('ai/');
+
 /**
- * Replays runs per repo to derive each finding's lifecycle, summary and weekly trend.
+ * Replays runs per stream (repo and target type) to derive each finding's lifecycle, summary and weekly trend.
  * Runs with an unparseable timestamp are ignored. Time to fix is measured from the finding's
  * most recent opening (first seen, or the latest reopen). The first trend point covers its whole
- * UTC week, so it can include transitions just before `since`.
+ * UTC week, so it can include transitions just before `since`. A finding missing from a run counts
+ * as fixed only when the run covered it: `full` scope and not truncated, its page hash in the run's
+ * pages, or listed in `retestFixed`. An `ai/` finding needs a run with `ai: true` for the first two.
  */
 export function computeLifecycle(
   runs: readonly LifecycleRun[],
@@ -148,7 +163,7 @@ export function computeLifecycle(
   for (const r of usable) {
     const at = Date.parse(r.timestamp);
     runTimes.push(at);
-    const key = r.repo ?? '\u0000';
+    const key = JSON.stringify([r.repo, r.target]);
     let state = streams.get(key);
     if (!state) streams.set(key, (state = new Map()));
     const seen = new Set<string>();
@@ -158,6 +173,7 @@ export function computeLifecycle(
       if (!cur) {
         state.set(x.id, {
           repo: r.repo,
+          target: r.target,
           id: x.id,
           ruleId: x.ruleId,
           tier: x.tier,
@@ -194,7 +210,9 @@ export function computeLifecycle(
       if (cur.status !== 'open' || seen.has(cur.id)) continue;
       const covered =
         retestFixed.has(cur.id) ||
-        (!r.truncated && (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
+        (!r.truncated &&
+          (r.ai === true || !isAiRule(cur.ruleId)) &&
+          (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
       if (!covered) continue;
       cur.status = 'fixed';
       cur.fixedAt = r.timestamp;
@@ -265,6 +283,7 @@ export function computeLifecycle(
       (a, b) =>
         Number(a.status === 'fixed') - Number(b.status === 'fixed') ||
         compareRepo(a.repo, b.repo) ||
+        cmp(a.target, b.target) ||
         TIER_RANK[a.tier] - TIER_RANK[b.tier] ||
         cmp(a.ruleId, b.ruleId) ||
         cmp(a.id, b.id),
