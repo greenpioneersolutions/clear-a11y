@@ -153,6 +153,17 @@ function rectSize(value: unknown): { width: number; height: number } {
  */
 export const SESSION_START_MIN_MS = 600_000;
 
+/** A request that gave up waiting: our own timeout, or Node fetch's limit for response headers. */
+export function isTimeout(error: unknown): boolean {
+  for (let e: unknown = error, depth = 0; e instanceof Error && depth < 5; depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (e.name === 'TimeoutError' || e.name === 'HeadersTimeoutError') return true;
+    if (code === 'UND_ERR_HEADERS_TIMEOUT') return true;
+    e = e.cause;
+  }
+  return false;
+}
+
 /** The timeout for the new-session request: at least `SESSION_START_MIN_MS`; 0 stays "none". */
 export function sessionStartTimeout(timeoutMs: number): number {
   return timeoutMs > 0 ? Math.max(timeoutMs, SESSION_START_MIN_MS) : timeoutMs;
@@ -169,9 +180,20 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
   );
   const android = platform === 'android';
 
-  const created = await client.newSession(sessionCapabilities(options), {
-    timeoutMs: sessionStartTimeout(timeoutMs),
-  });
+  let created: Awaited<ReturnType<WebDriverClient['newSession']>>;
+  try {
+    created = await client.newSession(sessionCapabilities(options), {
+      timeoutMs: sessionStartTimeout(timeoutMs),
+    });
+  } catch (error) {
+    if (platform === 'ios' && isTimeout(error)) {
+      throw new Error(
+        `${errorMessage(error)}. The first iOS session on a machine builds WebDriverAgent, which can take longer than a request may wait: run the scan again once Appium has finished building it.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
   const base = `/session/${created.id}`;
   const caps = created.capabilities;
   const udid = capability(caps, 'udid') ?? capability(caps, 'deviceUDID');

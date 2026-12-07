@@ -113,6 +113,33 @@ rm -f "$results/ios.json"
 trap stop_appium EXIT
 start_appium "$results/appium-ios.log"
 
+# The first XCUITest session on a machine builds WebDriverAgent, which takes longer on CI
+# runners than Node's fetch waits for a response (5 minutes). Start and end one session here
+# with curl, which waits up to 20 minutes, so the test's sessions find WebDriverAgent built.
+echo "Starting a first session to build WebDriverAgent (this can take several minutes)"
+warmup_caps="$(jq -n --arg name "$sim_name" --arg udid "$udid" '{
+  capabilities: {
+    alwaysMatch: {
+      platformName: "iOS",
+      "appium:automationName": "XCUITest",
+      "appium:deviceName": $name,
+      "appium:udid": $udid,
+      "appium:bundleId": "com.apple.Preferences",
+      "appium:wdaLaunchTimeout": 600000,
+      "appium:newCommandTimeout": 120
+    },
+    firstMatch: [{}]
+  }
+}')"
+warmup_id="$(curl -sS -m 1200 -X POST -H 'content-type: application/json' -d "$warmup_caps" \
+  "$APPIUM_URL/session" | jq -r '.value.sessionId // empty' || true)"
+if [ -n "$warmup_id" ]; then
+  curl -sS -m 120 -X DELETE "$APPIUM_URL/session/$warmup_id" > /dev/null || true
+  echo "WebDriverAgent is ready"
+else
+  echo "::warning::The first XCUITest session did not start; the scan will try again. See native-results/appium-ios.log."
+fi
+
 # --skip-nx-cache: a live device scan is never reused from the cache, even with the same inputs.
 CLEAR_A11Y_NATIVE=ios \
   CLEAR_A11Y_NATIVE_APP="$app" \

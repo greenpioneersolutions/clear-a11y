@@ -4,6 +4,7 @@ import {
   SESSION_START_MIN_MS,
   appiumStatus,
   hasAppContent,
+  isTimeout,
   openSession,
   sessionStartTimeout,
 } from './session.js';
@@ -1065,5 +1066,21 @@ describe('sessionStartTimeout', () => {
     expect(sessionStartTimeout(120_000)).toBe(SESSION_START_MIN_MS);
     expect(sessionStartTimeout(SESSION_START_MIN_MS * 2)).toBe(SESSION_START_MIN_MS * 2);
     expect(sessionStartTimeout(0)).toBe(0);
+  });
+});
+
+describe('isTimeout', () => {
+  it('recognizes our timeout and Node fetch header timeouts, also as a cause', () => {
+    const abort = Object.assign(new Error('The operation was aborted due to timeout'), {
+      name: 'TimeoutError',
+    });
+    const headers = Object.assign(new Error('Headers Timeout Error'), {
+      name: 'HeadersTimeoutError',
+      code: 'UND_ERR_HEADERS_TIMEOUT',
+    });
+    expect(isTimeout(abort)).toBe(true);
+    expect(isTimeout(new TypeError('fetch failed', { cause: headers }))).toBe(true);
+    expect(isTimeout(new Error('Appium: session not created: boom'))).toBe(false);
+    expect(isTimeout('timeout')).toBe(false);
   });
 });
