@@ -1,0 +1,15 @@
+{
+  "screen": "missing-label",
+  "title": "Icon-only button without a label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/missing-label#cart_button",
+      "rule": "native/missing-label",
+      "wcag": ["4.1.2"],
+      "target": "cart_button",
+      "platforms": ["android", "ios"],
+      "description": "The cart button is an icon with no accessibility label."
+    }
+  ]
+}

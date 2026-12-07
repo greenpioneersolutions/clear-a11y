@@ -1,0 +1,23 @@
+{
+  "screen": "text-scaling",
+  "title": "Text that does not scale",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/text-scaling#fixed_height_text",
+      "rule": "native/text-scaling",
+      "wcag": ["1.4.4"],
+      "target": "fixed_height_text",
+      "platforms": ["android", "ios"],
+      "description": "The text sits in a 20 point tall container limited to one line, so at 200% text size it is cut off."
+    },
+    {
+      "id": "native/text-scaling#no_scaling_text",
+      "rule": "native/text-scaling",
+      "wcag": ["1.4.4"],
+      "target": "no_scaling_text",
+      "platforms": ["android", "ios"],
+      "description": "The text sets allowFontScaling={false}, so it stays the same size when the user makes text larger."
+    }
+  ]
+}

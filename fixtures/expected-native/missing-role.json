@@ -1,0 +1,15 @@
+{
+  "screen": "missing-role",
+  "title": "Pressable without a role",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/missing-role#continue_pressable",
+      "rule": "native/missing-role",
+      "wcag": ["4.1.2"],
+      "target": "continue_pressable",
+      "platforms": ["android", "ios"],
+      "description": "The \"Continue\" control is pressable but has no accessibility role, so a screen reader does not say it is a button."
+    }
+  ]
+}

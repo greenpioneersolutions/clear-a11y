@@ -1,0 +1,31 @@
+{
+  "screen": "duplicate-label",
+  "title": "Buttons with the same label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/duplicate-label#more_1",
+      "rule": "native/duplicate-label",
+      "wcag": ["2.4.6"],
+      "target": "more_1",
+      "platforms": ["android", "ios"],
+      "description": "\"More\" button 1 of 3 opens a different invoice from the other two but has the same label, \"More\"."
+    },
+    {
+      "id": "native/duplicate-label#more_2",
+      "rule": "native/duplicate-label",
+      "wcag": ["2.4.6"],
+      "target": "more_2",
+      "platforms": ["android", "ios"],
+      "description": "\"More\" button 2 of 3 opens a different invoice from the other two but has the same label, \"More\"."
+    },
+    {
+      "id": "native/duplicate-label#more_3",
+      "rule": "native/duplicate-label",
+      "wcag": ["2.4.6"],
+      "target": "more_3",
+      "platforms": ["android", "ios"],
+      "description": "\"More\" button 3 of 3 opens a different invoice from the other two but has the same label, \"More\"."
+    }
+  ]
+}

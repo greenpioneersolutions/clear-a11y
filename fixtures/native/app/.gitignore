@@ -1,0 +1,27 @@
+# This app is outside the pnpm workspace. Never commit its dependencies or generated native projects.
+node_modules/
+android/
+ios/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native build leftovers and signing material
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+
+# Logs and local env
+npm-debug.*
+.env*.local
+*.tsbuildinfo
+.DS_Store

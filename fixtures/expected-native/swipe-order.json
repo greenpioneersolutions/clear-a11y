@@ -1,0 +1,15 @@
+{
+  "screen": "swipe-order",
+  "title": "Reading order differs from visual order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/swipe-order#step_2",
+      "rule": "native/swipe-order",
+      "wcag": ["1.3.2"],
+      "target": "step_2",
+      "platforms": ["android", "ios"],
+      "description": "\"Step 2\" is drawn above \"Step 1\" but a screen reader reaches it after \"Step 1\", jumping back up the screen."
+    }
+  ]
+}

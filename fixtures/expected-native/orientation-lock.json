@@ -1,0 +1,14 @@
+{
+  "screen": "orientation-lock",
+  "title": "Screen locked to portrait",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "native/orientation-lock#screen",
+      "rule": "native/orientation-lock",
+      "wcag": ["1.3.4"],
+      "platforms": ["android", "ios"],
+      "description": "The screen locks itself to portrait when it opens, so it cannot be used with the device in landscape."
+    }
+  ]
+}
