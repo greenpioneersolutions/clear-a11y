@@ -14,6 +14,8 @@ Contributor notes for `packages/reporter`. User-facing format docs are in the pa
 
 The report is a UI we ship, so it must pass Clear A11Y (AGENTS.md principle 7). `apps/cli/test/report-dogfood.integration.test.ts` scans fixture pages, writes `report.html`, serves it, scans it with every engine and requires **zero** findings of any tier. It also checks that the page makes no network requests, works without JavaScript at 320 px, and that filters, saving and downloading answers work.
 
+The analytics dashboard (`clear-a11y analytics`, [ADR 0026](adr/0026-run-analytics-v2.md)) gets the same treatment in `apps/cli/test/analytics-report-dogfood.integration.test.ts`: it writes `analytics.html` from a sample summary, scans it with every engine at desktop and 320 px and requires zero findings. Both file names contain `report-dogfood`, the filter the dogfood workflow's HTML report step passes, so that step runs both on every pull request.
+
 Decisions worth knowing before you change the template:
 
 - **Tier is never color alone.** Badges carry the tier name as text; finding cards also use different border styles (solid, double, dotted).
