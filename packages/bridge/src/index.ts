@@ -35,4 +35,10 @@ export {
   type TabScanOutput,
   type TabScanRequest,
 } from './scan-tab.js';
-export { toStorageState, type CdpCookie, type StorageState } from './storage-state.js';
+export {
+  sweepStaleStorageState,
+  toStorageState,
+  type CdpCookie,
+  type StorageState,
+  type SweepOptions,
+} from './storage-state.js';

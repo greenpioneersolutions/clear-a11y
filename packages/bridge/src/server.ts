@@ -18,6 +18,7 @@ import { Pairing } from './pairing.js';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from './protocol.js';
 import { RelayCore, type CdpRequest, type ExtensionPort } from './relay-core.js';
 import { runTabScan, type TabScanRequest } from './scan-tab.js';
+import { sweepStaleStorageState } from './storage-state.js';
 
 /** Largest WebSocket message accepted on either endpoint (`ws` closes the socket with 1009 above it). */
 export const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
@@ -72,6 +73,8 @@ export interface BridgeOptions {
   /** Cap on one CDP command. Defaults to COMMAND_TIMEOUT_MS; tests shorten it. */
   commandTimeoutMs?: number;
   env?: NodeJS.ProcessEnv;
+  /** Removes session copies a crashed bridge left in the temp dir. Defaults to sweepStaleStorageState. */
+  sweepStaleState?: () => Promise<number>;
 }
 
 export interface Bridge {
@@ -182,6 +185,13 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   assertBindable(host, env);
 
   const log = options.log ?? silentLogger;
+  // A crashed bridge cannot delete its copy of a signed-in session (cookies, localStorage); this one does.
+  const removed = await (options.sweepStaleState ?? sweepStaleStorageState)().catch(() => 0);
+  if (removed > 0) {
+    log.info('Deleted session copies left behind by an earlier run that stopped unexpectedly', {
+      count: removed,
+    });
+  }
   const pairing = options.pairing ?? new Pairing();
   const runScan = options.runScan ?? runTabScan;
   const scanTimeoutMs = options.scanTimeoutMs ?? SCAN_TIMEOUT_MS;

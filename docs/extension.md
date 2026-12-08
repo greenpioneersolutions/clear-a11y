@@ -107,7 +107,7 @@ When you start a scan, the bridge connects to your tab through the extension and
 
 ### Interactive checks
 
-Interactive checks are off until you turn them on for a site. When connected to the local engine, the **This page** section shows an **Interactive checks on this site** checkbox. Check it (Chrome may ask for access to the site first). If you do, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. Your own tab is never clicked or resized.
+Interactive checks are off until you turn them on for a site. When connected to the local engine, the **This page** section shows an **Interactive checks on this site** checkbox. Check it (Chrome may ask for access to the site first). If you do, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. If the bridge crashes before it can delete it, the bridge deletes it the next time it starts. Your own tab is never clicked or resized.
 
 Use interactive checks when you want the full audit. Skip them when the site has actions you do not want repeated (for example a form that sends an email), because the state explorer submits forms in the hidden browser, signed in as you. The choice is remembered per site.
 

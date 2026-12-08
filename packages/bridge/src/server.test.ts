@@ -90,6 +90,8 @@ async function start(options: BridgeOptions = {}): Promise<Bridge> {
     port: 0,
     pairing: new Pairing({ code: CODE }),
     env: {},
+    // Unit tests leave the real temp dir alone.
+    sweepStaleState: () => Promise.resolve(0),
     ...options,
   });
   bridges.push(bridge);
@@ -166,6 +168,20 @@ describe('startBridge: HTTP and origins', () => {
       expect(await response.text()).toBe('');
       expect(response.headers.get('access-control-allow-origin')).toBeNull();
     }
+  });
+
+  it('sweeps leftover session copies before it listens, and logs how many', async () => {
+    const sweep = vi.fn(() => Promise.resolve(2));
+    const info = vi.fn();
+    const log: Logger = { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() };
+    await start({ sweepStaleState: sweep, log });
+    expect(sweep).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(expect.stringMatching(/session copies/), { count: 2 });
+  });
+
+  it('starts even if the sweep fails', async () => {
+    const bridge = await start({ sweepStaleState: () => Promise.reject(new Error('EACCES')) });
+    expect(bridge.port).toBeGreaterThan(0);
   });
 
   it('reports its url and port', async () => {
