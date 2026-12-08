@@ -11,7 +11,9 @@
 .nx
 .claude
 .clear-a11y
-bench-results
+# The knowledge index (packages/knowledge, built into both images) reads the benchmark summary.
+bench-results/*
+!bench-results/latest.json
 **/.env
 **/.env.*
 **/*.db
