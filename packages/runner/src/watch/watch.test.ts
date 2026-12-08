@@ -156,6 +156,26 @@ describe('WatchState', () => {
     expect(state.snapshot()?.findings).toHaveLength(2);
     expect(state.snapshot()?.summary.total).toBe(2);
   });
+
+  it("keeps every URL's incomplete opt-in families in the snapshot", () => {
+    const state = new WatchState();
+    const result = (url: string, incompleteFamilies?: ('ai' | 'pdf' | 'persona')[]) => ({
+      schemaVersion: 1 as const,
+      tool: { name: 'clear-a11y', version: '0' },
+      startedAt: '2026-12-04T10:00:00.000Z',
+      finishedAt: '2026-12-04T10:00:01.000Z',
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings: [],
+      errors: [],
+      summary: { total: 0, byTier: {}, byEngine: {}, bySc: {} },
+      ...(incompleteFamilies ? { incompleteFamilies } : {}),
+    });
+    state.record(result('/a'), ['/a']);
+    expect(state.snapshot()).not.toHaveProperty('incompleteFamilies');
+    state.record(result('/b', ['pdf', 'ai']), ['/b']);
+    expect(state.snapshot()?.incompleteFamilies).toEqual(['ai', 'pdf']);
+  });
 });
 
 describe('watchRepo', () => {

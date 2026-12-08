@@ -122,6 +122,20 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
     expect(event.coverage).toEqual({ scope: 'partial', optIn: ['ai'] });
   });
 
+  it('leaves out an opt-in family the stored result marks incomplete', async () => {
+    const { service, add } = setup();
+    const withPdfAndAi = {
+      ...job,
+      payload: {
+        ...job.payload,
+        config: { engines: { pdf: true }, ai: { provider: 'ollama' as const } },
+      },
+    } as Job<ScanJobPayload, ScanJobResult>;
+    await service.onSucceeded(withPdfAndAi, { ...scan(false), incompleteFamilies: ['pdf'] });
+    const event = (add.mock.calls[0] as unknown[])[0] as { coverage: { optIn: string[] } };
+    expect(event.coverage.optIn).toEqual(['ai']);
+  });
+
   it('logs a failing store and still calls the webhook', async () => {
     const { service, sendWebhook, warn } = setup(() => {
       throw new Error('disk full');
@@ -164,6 +178,31 @@ describe('scheduleCoverage', () => {
     });
     const cappedOff = { config: { crawl: { enabled: true, maxPages: 2 }, engines: { at: false } } };
     expect(scheduleCoverage(cappedOff, pages(2))).toEqual({ narrowed: 'engines', optIn: [] });
+  });
+
+  it('is engine-narrowed when a per-engine option switches a default check off', () => {
+    expect(scheduleCoverage({ config: { visual: { contrast: false } } }, pages(3))).toEqual({
+      narrowed: 'engines',
+      optIn: [],
+    });
+    expect(scheduleCoverage({ config: { at: { probeForms: 0 } } }, pages(3))).toEqual({
+      narrowed: 'engines',
+      optIn: [],
+    });
+  });
+
+  it('judges an app job by its native options, not engines.*', () => {
+    const app = { kind: 'app' as const };
+    expect(scheduleCoverage({ ...app, config: { engines: { static: false } } }, pages(1))).toEqual({
+      optIn: [],
+    });
+    expect(
+      scheduleCoverage({ ...app, config: { native: { orientation: false } } }, pages(1)),
+    ).toEqual({ narrowed: 'engines', optIn: [] });
+    // The same config on a URL job: native options don't apply there.
+    expect(scheduleCoverage({ config: { native: { orientation: false } } }, pages(1))).toEqual({
+      optIn: [],
+    });
   });
 
   it('lists the opt-in families the config had on', () => {

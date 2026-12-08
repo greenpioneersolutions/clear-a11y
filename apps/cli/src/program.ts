@@ -324,6 +324,8 @@ export function createProgram(io: Io = processIo): Command {
         budgetExhausted: false,
         bootCrawlCapped: false,
         runtimeFailed: false,
+        storyFiltered: false,
+        lintTruncated: false,
       };
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
@@ -371,6 +373,9 @@ export function createProgram(io: Io = processIo): Command {
           budgetExhausted: runtime.budgetExhausted === true,
           bootCrawlCapped: runtime.bootCrawlCapped === true,
           runtimeFailed: runtime.runtimeFailed === true,
+          // repo.storyFilter chose the stories; repo.maxFiles/maxFileBytes left files unlinted.
+          storyFiltered: runtime.storyFiltered === true,
+          lintTruncated: runtime.lintTruncated === true,
         };
         notes.push(runtimeNote(scanned.runtime), ...scanned.runtime.notes);
       } else {
@@ -393,9 +398,11 @@ export function createProgram(io: Io = processIo): Command {
         target.kind !== 'repo' &&
         config.crawl.enabled &&
         new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
+      const kind = target.kind === 'site' ? 'url' : target.kind;
       const coverage = cliScanScope(
-        { kind: target.kind === 'site' ? 'url' : target.kind },
-        { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config) },
+        { kind },
+        // App scans read native.* options, not engines.* (enginesNarrowedByConfig).
+        { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config, kind) },
       );
       // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
       await reportRun({
@@ -480,7 +487,7 @@ export function createProgram(io: Io = processIo): Command {
       const narrowed = cliNarrowing({
         engines: flags.engines,
         previous: reportPath,
-        enginesOff: enginesNarrowedByConfig(config),
+        enginesOff: enginesNarrowedByConfig(config, repoTarget ? 'repo' : 'url'),
       });
       await reportRun({
         result,
@@ -651,7 +658,9 @@ export function createProgram(io: Io = processIo): Command {
               source: 'watch',
               scope: 'partial',
               narrowed:
-                flags.engines?.length || enginesNarrowedByConfig(resolved) ? 'engines' : 'pages',
+                flags.engines?.length || enginesNarrowedByConfig(resolved, 'url')
+                  ? 'engines'
+                  : 'pages',
               optIn: optInFromConfig(resolved),
               target: 'url',
               analytics: resolved.analytics,

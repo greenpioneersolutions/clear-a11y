@@ -344,6 +344,21 @@ describe('actionNarrowing', () => {
       'pages',
     );
   });
+
+  it('is page-narrowed when repo.storyFilter chose the stories or the lint layer was cut', () => {
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, storyFiltered: true } })).toBe(
+      'pages',
+    );
+    expect(actionNarrowing({ ...all, repoRuntime: { pages: 2, lintTruncated: true } })).toBe(
+      'pages',
+    );
+    expect(
+      actionNarrowing({
+        ...all,
+        repoRuntime: { pages: 2, storyFiltered: false, lintTruncated: false },
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe('sendRunAnalytics', () => {
@@ -520,6 +535,22 @@ describe('sendRunAnalytics', () => {
       config: { analytics: { endpoint: 'https://a.test/runs', scope: 'full' } },
       target: 'repo',
       narrowed: 'pages',
+      env: noGit,
+      cwd: noGit.GITHUB_WORKSPACE,
+      fetch,
+    });
+    expect(calls[0]?.body).toMatchObject({ coverage: { scope: 'partial' } });
+  });
+
+  it('keeps a run partial when a per-engine option switches a default check off', async () => {
+    const { calls, fetch } = spyFetch();
+    await sendRunAnalytics({
+      result,
+      config: {
+        analytics: { endpoint: 'https://a.test/runs', scope: 'full' },
+        visual: { contrast: false },
+      },
+      target: 'repo',
       env: noGit,
       cwd: noGit.GITHUB_WORKSPACE,
       fetch,

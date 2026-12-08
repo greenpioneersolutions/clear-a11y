@@ -401,6 +401,48 @@ describe('buildRunEvent', () => {
     ).toBe(true);
   });
 
+  it('drops the opt-in families the result marks incomplete from coverage.optIn', () => {
+    const all = ['ai', 'pdf', 'persona'] as const;
+    const optIn = (incompleteFamilies: ScanResult['incompleteFamilies']) =>
+      buildRunEvent(
+        { ...result(findings), ...(incompleteFamilies ? { incompleteFamilies } : {}) },
+        { ...context, optIn: all },
+      ).coverage.optIn;
+    expect(optIn(undefined)).toEqual(['ai', 'pdf', 'persona']);
+    expect(optIn(['pdf'])).toEqual(['ai', 'persona']);
+    expect(optIn(['ai', 'persona'])).toEqual(['pdf']);
+    expect(optIn(['ai', 'pdf', 'persona'])).toEqual([]);
+  });
+
+  it('drops the family of an opt-in engine that failed from coverage.optIn', () => {
+    const failed = (engine: string) =>
+      buildRunEvent(
+        {
+          ...result(findings),
+          errors: [
+            { url: SECRETS.url, state: 'default', viewport: 'desktop', engine, message: 'x' },
+          ],
+        },
+        { ...context, optIn: ['ai', 'pdf', 'persona'] },
+      ).coverage.optIn;
+    expect(failed('engine-pdf')).toEqual(['ai', 'persona']);
+    expect(failed('ai-judges')).toEqual(['pdf', 'persona']);
+    expect(failed('ai-native-label-quality')).toEqual(['pdf', 'persona']);
+    expect(failed('persona')).toEqual(['ai', 'pdf']);
+    expect(failed('engine-visual')).toEqual(['ai', 'pdf', 'persona']);
+  });
+
+  it('never adds a family the context did not list, even when it is marked incomplete', () => {
+    const event = buildRunEvent(
+      { ...result(findings), incompleteFamilies: ['ai'] },
+      { ...context, optIn: ['pdf'] },
+    );
+    expect(event.coverage.optIn).toEqual(['pdf']);
+    expect(
+      buildRunEvent({ ...result(findings), incompleteFamilies: ['ai'] }, context).coverage,
+    ).not.toHaveProperty('optIn');
+  });
+
   describe('retest block', () => {
     const item = (
       previous: Finding,

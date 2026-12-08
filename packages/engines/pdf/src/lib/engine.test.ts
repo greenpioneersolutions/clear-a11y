@@ -28,6 +28,28 @@ function ctx(over: Partial<PageContext> = {}, links: string[] = []): PageContext
   } as PageContext;
 }
 
+/** A validator that finds every PDF compliant. */
+const clean: PdfValidator = {
+  available: async () => ({ ok: true, version: 'test' }),
+  validate: async (files) => files.map((file) => ({ file, compliant: true, failures: [] })),
+};
+
+/** Gives the context's page a request API that serves a tiny PDF (or fails with `status`). */
+function withDownloads(c: PageContext, status = 200): PageContext {
+  const request = {
+    get: vi.fn(async (url: string) => ({
+      ok: () => status >= 200 && status < 300,
+      status: () => status,
+      url: () => url,
+      headers: () => ({}),
+      body: async () => Buffer.from('%PDF-1.7 test'),
+      dispose: async () => undefined,
+    })),
+  };
+  Object.assign(c.page, { context: () => ({ request }) });
+  return c;
+}
+
 const unavailable: PdfValidator = {
   available: async () => ({ ok: false, reason: 'veraPDF not found ("verapdf")' }),
   validate: async () => {
@@ -72,5 +94,56 @@ describe('createPdfEngine', () => {
       'PDF checks skipped: veraPDF not found ("verapdf").',
     );
     expect(engine.takeDocuments()).toEqual([]);
+  });
+
+  it('does not report the pdf family as incomplete when the page links no PDF', async () => {
+    const engine = createPdfEngine({ validator: unavailable });
+    await engine.run(ctx({}, ['http://127.0.0.1:4173/about.html']));
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+
+  it('reports the pdf family as incomplete when veraPDF is unavailable', async () => {
+    const engine = createPdfEngine({ validator: unavailable });
+    await engine.run(ctx({}, ['http://127.0.0.1:4173/pdf/a.pdf']));
+    expect(engine.incompleteFamilies()).toEqual(['pdf']);
+  });
+
+  it('reports the pdf family as incomplete when pdf.maxDocuments cuts the list', async () => {
+    const engine = createPdfEngine({ validator: clean });
+    const c = withDownloads(ctx({}, ['http://127.0.0.1:4173/pdf/a.pdf']));
+    await engine.run(c);
+    expect(engine.incompleteFamilies()).toEqual([]);
+    const capped = withDownloads(
+      ctx({}, ['http://127.0.0.1:4173/pdf/b.pdf', 'http://127.0.0.1:4173/pdf/c.pdf']),
+    );
+    capped.config = { ...capped.config, pdf: { ...capped.config.pdf, maxDocuments: 2 } };
+    await engine.run(capped);
+    expect(engine.takeDocuments().map((d) => d.url)).toEqual([
+      'http://127.0.0.1:4173/pdf/a.pdf',
+      'http://127.0.0.1:4173/pdf/b.pdf',
+    ]);
+    expect(engine.incompleteFamilies()).toEqual(['pdf']);
+  });
+
+  it('reports the pdf family as incomplete when a download fails', async () => {
+    const engine = createPdfEngine({ validator: clean });
+    const c = withDownloads(ctx({}, ['http://127.0.0.1:4173/pdf/a.pdf']), 404);
+    expect(await engine.run(c)).toEqual([]);
+    expect(engine.takeDocuments()).toEqual([
+      expect.objectContaining({ error: 'could not download: HTTP 404' }),
+    ]);
+    expect(engine.incompleteFamilies()).toEqual(['pdf']);
+  });
+
+  it('reports the pdf family as incomplete when veraPDF fails on a document', async () => {
+    const failing: PdfValidator = {
+      ...clean,
+      validate: async () => {
+        throw new Error('veraPDF crashed');
+      },
+    };
+    const engine = createPdfEngine({ validator: failing });
+    await engine.run(withDownloads(ctx({}, ['http://127.0.0.1:4173/pdf/a.pdf'])));
+    expect(engine.incompleteFamilies()).toEqual(['pdf']);
   });
 });

@@ -85,6 +85,7 @@ export {
   nativeLabelWcag,
   describeNativeNode,
   NATIVE_AI_ENGINE_NAME,
+  type NativeAiEngine,
 } from './lib/native/engine.js';
 export {
   selectNativeLabelCandidates,

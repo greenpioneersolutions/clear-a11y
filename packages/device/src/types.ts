@@ -1,4 +1,4 @@
-import type { ClearA11yConfig, Evidence, Finding, Rect } from '@clear-a11y/core';
+import type { ClearA11yConfig, Evidence, Finding, OptInFamily, Rect } from '@clear-a11y/core';
 
 /**
  * The native app contract (ADR 0028). Everything an engine sees about a native screen is plain
@@ -171,6 +171,12 @@ export interface NativeEngine {
   /** "engine-native", "ai-native-label-quality". */
   name: string;
   run(ctx: ScreenContext): Promise<Finding[]>;
+  /**
+   * Opt-in rule families (`ai`) this engine instance was on for but could not finish on every
+   * screen so far, so their missing findings never count as fixed (ADR 0026). Optional, like
+   * `Engine.incompleteFamilies`.
+   */
+  incompleteFamilies?(): readonly OptInFamily[];
 }
 
 /** Runs a shell command; injected so device controls unit-test without adb or simctl. */

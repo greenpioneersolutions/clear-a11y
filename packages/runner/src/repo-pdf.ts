@@ -10,6 +10,12 @@ export interface RepoPdfScan {
   pages: ScannedPage[];
   /** Lines for the user: skipped checks, limits reached. */
   notices: string[];
+  /**
+   * True when a PDF in the repo went unchecked: veraPDF missing, `pdf.maxDocuments` reached, a
+   * PDF over `pdf.maxBytes`, or a document veraPDF couldn't check. The repo scan then marks the
+   * `pdf` family incomplete (ADR 0026), so missing PDF findings never count as fixed.
+   */
+  incomplete: boolean;
 }
 
 /**
@@ -24,27 +30,37 @@ export async function scanRepoPdfs(
   log: Logger,
   validator: PdfValidator = validatorFromConfig(config),
 ): Promise<RepoPdfScan> {
-  const out: RepoPdfScan = { findings: [], pages: [], notices: [] };
+  const out: RepoPdfScan = { findings: [], pages: [], notices: [], incomplete: false };
   const listed = await listSourceFiles(root, ['.'], {
     extensions: ['pdf'],
     exclude: repoConfig.exclude,
     maxFiles: config.pdf.maxDocuments,
     maxFileBytes: config.pdf.maxBytes,
   });
-  if (!listed.files.length) return out;
-  const status = await validator.available();
-  if (!status.ok) {
-    out.notices.push(`PDF checks skipped: ${status.reason}.`);
-    return out;
-  }
-  if (listed.truncated)
-    out.notices.push(
-      `Only the first ${config.pdf.maxDocuments} PDFs were checked (pdf.maxDocuments).`,
-    );
-  if (listed.tooLarge.length)
+  const tooLarge = () => {
+    if (!listed.tooLarge.length) return;
+    out.incomplete = true;
     out.notices.push(
       `${listed.tooLarge.length} PDF(s) larger than pdf.maxBytes were not checked: ${listed.tooLarge.slice(0, 5).join(', ')}.`,
     );
+  };
+  if (!listed.files.length) {
+    tooLarge();
+    return out;
+  }
+  const status = await validator.available();
+  if (!status.ok) {
+    out.notices.push(`PDF checks skipped: ${status.reason}.`);
+    out.incomplete = true;
+    return out;
+  }
+  if (listed.truncated) {
+    out.incomplete = true;
+    out.notices.push(
+      `Only the first ${config.pdf.maxDocuments} PDFs were checked (pdf.maxDocuments).`,
+    );
+  }
+  tooLarge();
   log.info(`checking ${listed.files.length} PDF(s) with veraPDF ${status.version}`);
   const result = await checkPdfFiles(
     listed.files.map((file) => ({
@@ -57,5 +73,6 @@ export async function scanRepoPdfs(
   );
   out.findings.push(...result.findings);
   out.pages.push(...result.documents);
+  if (result.documents.some((d) => d.error)) out.incomplete = true;
   return out;
 }

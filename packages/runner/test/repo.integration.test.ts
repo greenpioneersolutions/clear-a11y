@@ -53,6 +53,10 @@ describe('scanRepo with a built Storybook (integration)', () => {
     expect(result.pages.some((p) => p.url === 'repo:src/components/Tabs.tsx')).toBe(true);
     expect(result.errors).toEqual([]);
     expect(scanned.notices).toEqual([]);
+    // No story filter and every source file linted: nothing narrows the run.
+    expect(runtime.storyFiltered).toBeUndefined();
+    expect(runtime.lintTruncated).toBeUndefined();
+    expect(scanned.lintTruncated).toBe(false);
   });
 
   it('finds every seeded barrier, nothing on correct stories, and no unexpected violation', async () => {
@@ -112,6 +116,8 @@ describe('scanRepo with a built Storybook (integration)', () => {
     expect(runtime.stories).toBe(2);
     expect(notices).toEqual([expect.stringMatching(/first 2 of 4 stories \(repo.maxStories\)/)]);
     expect(runtime.storiesCapped).toBe(true);
+    // A story filter chose which stories ran: run analytics narrows the run to pages.
+    expect(runtime.storyFiltered).toBe(true);
     expect(runtime.budgetExhausted).toBeUndefined();
     expect(result.pages.map((p) => storyIdFromUrl(p.url)).filter(Boolean)).toEqual([
       'components-button--primary',
@@ -129,6 +135,18 @@ describe('scanRepo with a built Storybook (integration)', () => {
     expect(runtime.budgetExhausted).toBe(true);
     expect(runtime.stories).toBeLessThan(3);
     expect(notices.join('\n')).toMatch(/Runtime time budget used up/);
+  }, 120_000);
+});
+
+describe('scanRepo lint truncation (integration)', () => {
+  it('passes the lint layer truncation on to the runtime summary', async () => {
+    const { runtime, lintTruncated } = await scanRepo({
+      path: repoDir('storybook-sample'),
+      config,
+      repo: { runtime: false, maxFiles: 1 },
+    });
+    expect(lintTruncated).toBe(true);
+    expect(runtime.lintTruncated).toBe(true);
   }, 120_000);
 });
 
@@ -210,4 +228,45 @@ describe('scanRepo --boot (integration)', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+describe('scanRepo PDF layer coverage (integration)', () => {
+  it('marks the pdf family incomplete when the PDF layer is skipped', async () => {
+    const repo = await mkdtemp(join(tmpdir(), 'clear-a11y-repo-pdf-skipped-'));
+    try {
+      await writeFile(join(repo, 'guide.pdf'), '%PDF-1.7');
+      const { result } = await scanRepo({
+        path: repo,
+        config: { ...config, engines: { pdf: true } },
+        pdfValidator: {
+          available: async () => ({ ok: false, reason: 'veraPDF not found ("verapdf")' }),
+          validate: async () => {
+            throw new Error('must not validate');
+          },
+        },
+      });
+      expect(() => ScanResultSchema.parse(result)).not.toThrow();
+      expect(result.incompleteFamilies).toEqual(['pdf']);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves incompleteFamilies out when the repo has no PDF to check', async () => {
+    const repo = await mkdtemp(join(tmpdir(), 'clear-a11y-repo-no-pdf-'));
+    try {
+      await writeFile(join(repo, 'README.md'), '# readme');
+      const { result } = await scanRepo({
+        path: repo,
+        config: { ...config, engines: { pdf: true } },
+        pdfValidator: {
+          available: async () => ({ ok: false, reason: 'veraPDF not found ("verapdf")' }),
+          validate: async () => [],
+        },
+      });
+      expect(result).not.toHaveProperty('incompleteFamilies');
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
 });

@@ -45,19 +45,22 @@ export function scheduleStream(scheduleId: string): string {
 }
 
 /**
- * Run analytics coverage of a scheduled scan: a config that switches off a default engine narrows
- * the run to `engines`; a crawl that stopped at its page limit (`crawl.maxPages`) left linked
+ * Run analytics coverage of a scheduled scan: a config that switches off a default engine or check
+ * narrows the run to `engines` (an app job by its `native.*` options, see
+ * `enginesNarrowedByConfig`); a crawl that stopped at its page limit (`crawl.maxPages`) left linked
  * pages unchecked, so the run is narrowed to the pages it scanned. `optIn` lists the opt-in rule
  * families (AI judges, PDF, personas) the job's config had on.
  */
 export function scheduleCoverage(
-  payload: Pick<ScanJobPayload, 'config'>,
+  payload: { kind?: ScanJobPayload['kind']; config?: ScanJobPayload['config'] },
   result: Pick<ScanResult, 'pages'>,
 ): { narrowed?: RunNarrowing; optIn: OptInFamily[] } {
   const config = resolveConfig(payload.config ?? {});
+  // A job without `kind` is a URL scan (jobs queued before app scans existed have none).
+  const kind = payload.kind === 'app' ? 'app' : 'url';
   const capped =
     config.crawl.enabled && new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
-  const narrowed: RunNarrowing | undefined = enginesNarrowedByConfig(config)
+  const narrowed: RunNarrowing | undefined = enginesNarrowedByConfig(config, kind)
     ? 'engines'
     : capped
       ? 'pages'

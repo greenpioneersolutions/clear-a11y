@@ -188,6 +188,11 @@ export interface LintRepoResult {
   files: string[];
   /** Coverage gaps worth telling the user about (skipped frameworks, file limits). */
   notices: string[];
+  /**
+   * True when `repo.maxFiles` cut the file list or files over `repo.maxFileBytes` were skipped,
+   * so some source files were not linted (run analytics narrows the run to `pages`).
+   */
+  truncated: boolean;
 }
 
 const EXTENSIONS: Record<SourceKind, string[]> = {
@@ -265,5 +270,6 @@ export async function lintRepo(
     if (r.error) errors.push({ file, message: r.error });
     messages.push(...r.messages);
   }
-  return { messages, errors, files: listed.files, notices };
+  const truncated = listed.truncated || listed.tooLarge.length > 0;
+  return { messages, errors, files: listed.files, notices, truncated };
 }

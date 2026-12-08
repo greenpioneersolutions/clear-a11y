@@ -61,6 +61,7 @@ export function liveToScanResult(live: LivePageScanResult, startedAt: string): S
     summary: summarize(live.findings, live.resolved),
     ...(live.resolved ? { resolved: live.resolved } : {}),
     ...(checked.length ? { checked } : {}),
+    ...(live.incompleteFamilies?.length ? { incompleteFamilies: live.incompleteFamilies } : {}),
   };
 }
 

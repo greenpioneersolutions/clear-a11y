@@ -1,4 +1,5 @@
 import { summarize, type ScanResult } from '@clear-a11y/core';
+import { incompleteFamiliesField } from '../incomplete-families.js';
 
 /**
  * The latest scan of every URL watch mode has seen. Each run replaces the entries of the URLs it
@@ -50,8 +51,11 @@ function merge(parts: readonly ScanResult[]): ScanResult {
   const findings = parts.flatMap((p) => p.findings);
   const resolved = parts.flatMap((p) => p.resolved ?? []);
   const times = (k: 'startedAt' | 'finishedAt') => parts.map((p) => p[k]).sort();
+  const { incompleteFamilies: _first, ...rest } = first;
   return {
-    ...first,
+    ...rest,
+    // A family that did not finish for any URL did not finish for the watch session (ADR 0026).
+    ...incompleteFamiliesField(parts.flatMap((p) => p.incompleteFamilies ?? [])),
     startedAt: times('startedAt')[0] ?? first.startedAt,
     finishedAt: times('finishedAt').at(-1) ?? first.finishedAt,
     targets: parts.flatMap((p) => p.targets),

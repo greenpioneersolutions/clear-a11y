@@ -25,6 +25,7 @@ import {
   type ClearA11yConfig,
   type ClearA11yConfigInput,
   type Finding,
+  type OptInFamily,
   type PassRecord,
   type ResolvedFinding,
   type ScanError,
@@ -38,6 +39,7 @@ import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { withTimeout } from './timeout.js';
 
@@ -315,6 +317,11 @@ export interface CollectedScan {
   resolved: ResolvedFinding[];
   /** AI "checked: sufficient" records (ADR 0017). */
   checked?: PassRecord[];
+  /**
+   * Opt-in families that were on but did not finish (`ScanResult.incompleteFamilies`, ADR 0026).
+   * `toScanResult` also adds the families of failed engines in `errors`.
+   */
+  incompleteFamilies?: OptInFamily[];
 }
 
 /**
@@ -346,7 +353,13 @@ export async function collectScan(
     all.checked?.push(...checkedRecords(r.passes ?? []));
   }
   progress({ done: urls.length, total: urls.length });
-  return { ...all, findings: finalizeFindings(all.findings) };
+  // Engine hooks are cumulative: read once, after the last page.
+  const incompleteFamilies = incompleteFamiliesOf(scanner.engines, all.errors);
+  return {
+    ...all,
+    findings: finalizeFindings(all.findings),
+    ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
+  };
 }
 
 /** The canonical ScanResult for collected findings. */
@@ -366,6 +379,9 @@ export function toScanResult(
     summary: summarize(collected.findings, collected.resolved),
     resolved: collected.resolved,
     ...(collected.checked?.length ? { checked: collected.checked } : {}),
+    ...incompleteFamiliesField(
+      incompleteFamiliesOf([], collected.errors, collected.incompleteFamilies),
+    ),
   };
 }
 

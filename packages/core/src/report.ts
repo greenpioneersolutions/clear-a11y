@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OPT_IN_FAMILIES, OptInFamilySchema } from './analytics.js';
 import { FindingListSchema, type Finding, type Tier } from './finding.js';
 import { PassRecordSchema, ResolvedFindingSchema, type ResolvedFinding } from './pass.js';
 import { RetestSummarySchema } from './retest.js';
@@ -61,6 +62,19 @@ export const ScanResultSchema = z.object({
    * recorded a pass (always, with the default provider `none`).
    */
   checked: z.array(PassRecordSchema).optional(),
+  /**
+   * Opt-in rule families (`ai`, `pdf`, `persona`) that were on but did not finish on every page
+   * and state they should have: a failed, capped or out-of-budget AI request, a PDF left
+   * unchecked (veraPDF missing, `pdf.maxDocuments`, `pdf.maxBytes`, a failed download), a skipped
+   * or failed persona task. Run analytics leaves these out of `coverage.optIn`, so their missing
+   * findings never count as fixed (ADR 0026). Each family at most once, in `OPT_IN_FAMILIES`
+   * order. Optional: omitted when every family that ran finished, and in older results.
+   */
+  incompleteFamilies: z
+    .array(OptInFamilySchema)
+    .max(OPT_IN_FAMILIES.length)
+    .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
+    .optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;
 

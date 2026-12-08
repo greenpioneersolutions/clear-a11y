@@ -60,8 +60,9 @@ export interface RunResult {
 /**
  * How an action run was narrowed, for run analytics: `pages` when it scanned only what changed
  * (`changed-only` with a commit range), `max-pages` cut the pages, stories or crawl short, or the
- * repo scan was lint only (no stories: `storybook-static` unset or nothing matched) or its
- * runtime layer stopped early. The action has no engine selection; engines switched off in the
+ * repo scan was lint only (no stories: `storybook-static` unset or nothing matched), its
+ * runtime layer stopped early, `repo.storyFilter` chose the stories, or the lint layer hit
+ * `repo.maxFiles` or `repo.maxFileBytes`. The action has no engine selection; engines switched off in the
  * config make `sendRunAnalytics` send `engines` instead.
  */
 export function actionNarrowing(run: {
@@ -72,7 +73,13 @@ export function actionNarrowing(run: {
   /** The repo scan's runtime summary, when the run scanned the repo. */
   repoRuntime?: Pick<
     RepoRuntimeSummary,
-    'pages' | 'storiesCapped' | 'budgetExhausted' | 'bootCrawlCapped' | 'runtimeFailed'
+    | 'pages'
+    | 'storiesCapped'
+    | 'budgetExhausted'
+    | 'bootCrawlCapped'
+    | 'runtimeFailed'
+    | 'storyFiltered'
+    | 'lintTruncated'
   >;
 }): RunNarrowing | undefined {
   const capped =
@@ -86,7 +93,9 @@ export function actionNarrowing(run: {
       rt.storiesCapped === true ||
       rt.budgetExhausted === true ||
       rt.bootCrawlCapped === true ||
-      rt.runtimeFailed === true);
+      rt.runtimeFailed === true ||
+      rt.storyFiltered === true ||
+      rt.lintTruncated === true);
   return run.changedOnly || capped || repoShort ? 'pages' : undefined;
 }
 
@@ -94,7 +103,7 @@ export function actionNarrowing(run: {
  * Opt-in run analytics: a no-op unless `analytics.endpoint` is in the config file. The repo is
  * `GITHUB_REPOSITORY` unless `analytics.repo` is set. A failure is a warning, never an error.
  * A `narrowed` run is always `partial`, whatever `analytics.scope` says. A config that switches
- * off a default engine narrows every event to `engines`.
+ * off a default engine or check (`enginesNarrowedByConfig`) narrows every event to `engines`.
  */
 export async function sendRunAnalytics(options: {
   result: ScanResult;
@@ -118,14 +127,13 @@ export async function sendRunAnalytics(options: {
   try {
     const config = resolveConfig(options.config);
     const repo = options.env['GITHUB_REPOSITORY']?.trim();
-    const enginesOff = enginesNarrowedByConfig(config);
     const optIn = optInFromConfig(config);
     const send = (
       result: RunEventInput,
       target: 'repo' | 'url',
       pagesNarrowed: RunNarrowing | undefined,
     ) => {
-      const narrowed = enginesOff ? 'engines' : pagesNarrowed;
+      const narrowed = enginesNarrowedByConfig(config, target) ? 'engines' : pagesNarrowed;
       return reportRun({
         result,
         source: 'action',

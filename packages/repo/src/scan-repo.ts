@@ -46,6 +46,11 @@ export interface RepoScanResult {
   detection: RepoDetection;
   /** Coverage gaps and limits the user should know about (also listed in `result.errors`). */
   notices: string[];
+  /**
+   * True when the lint layer left source files out: `repo.maxFiles` cut the list or files over
+   * `repo.maxFileBytes` were skipped. Run analytics narrows such a run to `pages`.
+   */
+  lintTruncated: boolean;
 }
 
 /** `repo:<absolute path>`: the scan target for a source repo. */
@@ -122,5 +127,6 @@ export async function scanRepo(options: ScanRepoOptions): Promise<RepoScanResult
     },
     detection,
     notices,
+    lintTruncated: lint.truncated,
   };
 }

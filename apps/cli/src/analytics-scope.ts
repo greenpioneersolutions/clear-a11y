@@ -20,6 +20,10 @@ export interface ScopeNarrowingFlags {
   bootCrawlCapped?: boolean;
   /** The repo scan's runtime layer threw partway through. */
   runtimeFailed?: boolean;
+  /** A non-empty `repo.storyFilter` chose which Storybook stories the repo scan ran. */
+  storyFiltered?: boolean;
+  /** The repo scan's lint layer left source files out (`repo.maxFiles` or `repo.maxFileBytes`). */
+  lintTruncated?: boolean;
   /** The config switches off an engine (or check) that runs by default (`enginesNarrowedByConfig`). */
   enginesOff?: boolean;
   /** `--previous`: a retest only re-checks what the earlier report held. */
@@ -48,6 +52,8 @@ export function cliNarrowing(flags: ScopeNarrowingFlags): RunNarrowing | undefin
     flags.budgetExhausted,
     flags.bootCrawlCapped,
     flags.runtimeFailed,
+    flags.storyFiltered,
+    flags.lintTruncated,
     flags.previous,
   ].some(isSet);
   return pages ? 'pages' : undefined;

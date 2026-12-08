@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { ClearA11yConfig, Finding, RuleMeta } from '@clear-a11y/core';
+import type { ClearA11yConfig, Finding, OptInFamily, RuleMeta } from '@clear-a11y/core';
 import type { NativeEngine, NativeNode, ScreenContext } from '@clear-a11y/device';
 import { parseAiOptions } from '../config.js';
 import { prepareRequest, type PreparedRequest } from '../engine.js';
@@ -126,6 +126,16 @@ async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promi
   );
 }
 
+/** The native AI engine: a NativeEngine that also reports whether it left candidates unjudged. */
+export interface NativeAiEngine extends NativeEngine {
+  /**
+   * `['ai']` once a candidate went unjudged (a failed request, a call cap or the time budget
+   * left it unsent, candidate selection threw, or the engine disabled itself), else `[]`.
+   * Cumulative for the instance. An invalid model answer is not a gap (ADR 0026).
+   */
+  incompleteFamilies(): readonly OptInFamily[];
+}
+
 /**
  * AI judges for native screens: judgment calls deterministic checks can't make (does this
  * label say what the control does?). Runs only when `ai.provider` is not `none` and the
@@ -135,20 +145,28 @@ async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promi
  * block only. Findings are `likely` or `needs-review`, never `violation`; call caps, the time
  * budget and prompt-injection hardening are the same as for web judges.
  */
-export function createNativeAiEngine(config: ClearA11yConfig, provider: AiProvider): NativeEngine {
+export function createNativeAiEngine(
+  config: ClearA11yConfig,
+  provider: AiProvider,
+): NativeAiEngine {
   const options = parseAiOptions(config.ai);
   const enabled =
     options.provider !== 'none' &&
     (options.judges.length === 0 || options.judges.includes(nativeLabelJudge.id));
   let calls = 0;
   let disabledReason: string | undefined;
+  // Set once any candidate this engine should have judged went unjudged (ADR 0026).
+  let incomplete = false;
 
   return {
     name: NATIVE_AI_ENGINE_NAME,
+    incompleteFamilies: () => (incomplete ? ['ai'] : []),
     async run(ctx: ScreenContext): Promise<Finding[]> {
+      // Off, or the `none` provider: the run has no AI family here, so nothing is incomplete.
       if (!enabled || !provider.available) return [];
       if (disabledReason) {
         ctx.log.debug('ai native judges disabled for this scan', { reason: disabledReason });
+        incomplete = true;
         return [];
       }
       const { capture } = ctx;
@@ -174,6 +192,7 @@ export function createNativeAiEngine(config: ClearA11yConfig, provider: AiProvid
           ctx.log.warn('ai native-label-quality: candidate selection failed', {
             error: String(err),
           });
+          incomplete = true;
         }
         const prepared: NativeRequest[] = candidates.map((c) => ({
           native: c,
@@ -188,6 +207,7 @@ export function createNativeAiEngine(config: ClearA11yConfig, provider: AiProvid
         const pageCap = Math.min(options.maxCallsPerPage, options.maxCallsPerScan - calls);
         const toSend = prepared.slice(0, Math.max(0, pageCap));
         if (prepared.length > toSend.length) {
+          incomplete = true;
           ctx.log.info('ai native judges: candidate cap reached', {
             candidates: prepared.length,
             sent: toSend.length,
@@ -205,6 +225,7 @@ export function createNativeAiEngine(config: ClearA11yConfig, provider: AiProvid
         await pool(toSend, options.concurrency, async (p) => {
           if (deadline.signal.aborted || disabledReason) {
             outcomes.set(p, { kind: 'error', error: 'not sent: time budget used' });
+            incomplete = true;
             return;
           }
           try {
@@ -219,6 +240,7 @@ export function createNativeAiEngine(config: ClearA11yConfig, provider: AiProvid
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             outcomes.set(p, { kind: 'error', error: message });
+            incomplete = true;
             if (err instanceof AiConfigError || (err instanceof AiProviderError && err.fatal)) {
               disabledReason = message;
             }

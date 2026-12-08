@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Engine, Page, PageContext } from '@clear-a11y/browser';
-import type { ClearA11yConfig, Finding, ScannedPage } from '@clear-a11y/core';
+import type { ClearA11yConfig, Finding, OptInFamily, ScannedPage } from '@clear-a11y/core';
 import { checkPdfFiles, pdfDocument } from './check.js';
 import { collectPdfCandidates, selectPdfUrls } from './discover.js';
 import { ENGINE_NAME } from './engine-name.js';
@@ -19,6 +19,11 @@ export interface PdfEngineOptions {
 export interface PdfEngine extends Engine {
   /** PDFs checked since the last call, as scanned "pages" for the report. */
   takeDocuments(): ScannedPage[];
+  /**
+   * `['pdf']` once a PDF this engine should have checked went unchecked (veraPDF unavailable,
+   * `pdf.maxDocuments` reached, a failed download or a veraPDF failure), else `[]`. Cumulative.
+   */
+  incompleteFamilies(): readonly OptInFamily[];
 }
 
 /** The validator `config.pdf` describes. */
@@ -76,12 +81,17 @@ export async function downloadPdf(
  * Opt-in (`engines.pdf`), read-only: it reads links and downloads PDFs through the page's browser
  * context, never touching the page. Each PDF is checked once per scan, from the default state at
  * the first viewport. Without veraPDF it logs one line and reports nothing.
+ *
+ * A PDF it should have checked but didn't (veraPDF missing, the `pdf.maxDocuments` cap, a failed
+ * download, a document veraPDF couldn't check) marks the `pdf` family incomplete for the run
+ * (ADR 0026), so missing PDF findings never count as fixed. A page with no PDFs is not a gap.
  */
 export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
   const seen = new Set<string>();
   let documents: ScannedPage[] = [];
   let validator = options.validator;
   let warned = false;
+  let incomplete = false;
   return {
     name: ENGINE_NAME,
     mutatesPage: false,
@@ -90,18 +100,22 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
       documents = [];
       return taken;
     },
+    incompleteFamilies() {
+      return incomplete ? ['pdf'] : [];
+    },
     async run(ctx: PageContext): Promise<Finding[]> {
       const first = ctx.config.viewports[0];
       if (ctx.state !== 'default' || (first && ctx.viewport.name !== first.name)) return [];
       const settings = ctx.config.pdf;
       const pageUrl = ctx.page.url() || ctx.url;
       const candidates = await ctx.page.evaluate(collectPdfCandidates);
-      const urls = selectPdfUrls(candidates, pageUrl, {
+      const unseen = selectPdfUrls(candidates, pageUrl, {
         sameOrigin: settings.sameOrigin,
-        max: settings.maxDocuments,
-      })
-        .filter((u) => !seen.has(u))
-        .slice(0, Math.max(0, settings.maxDocuments - seen.size));
+        max: Number.POSITIVE_INFINITY,
+      }).filter((u) => !seen.has(u));
+      const urls = unseen.slice(0, Math.max(0, settings.maxDocuments - seen.size));
+      // PDFs past `pdf.maxDocuments` go unchecked: the run didn't look at every PDF.
+      if (urls.length < unseen.length) incomplete = true;
       if (!urls.length) return [];
 
       validator ??= validatorFromConfig(ctx.config);
@@ -109,6 +123,7 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
       if (!status.ok) {
         if (!warned) ctx.log.warn(`PDF checks skipped: ${status.reason}.`);
         warned = true;
+        incomplete = true;
         return [];
       }
       for (const url of urls) seen.add(url);
@@ -126,6 +141,7 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
           if (!got.ok) {
             ctx.log.info(`${url}: ${got.error}`);
             documents.push(pdfDocument(url, got.error));
+            incomplete = true;
             continue;
           }
           const path = join(dir, `${i + 1}.pdf`);
@@ -134,6 +150,7 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
         }
         const result = await checkPdfFiles(inputs, validator, ctx.log);
         documents.push(...result.documents);
+        if (result.documents.some((d) => d.error)) incomplete = true;
         return result.findings;
       } finally {
         await rm(dir, { recursive: true, force: true });
