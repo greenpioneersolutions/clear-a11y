@@ -98,6 +98,8 @@ Under Docker, interactive checks can't reach a dev server on your computer's `lo
 
 The pairing code has 8 characters, shown as `XXXX-XXXX`. It works once and expires after 10 minutes. After 5 wrong tries the bridge prints a new code. Once you pair, the extension keeps a session token for as long as the bridge process runs. Restarting the bridge means pairing again.
 
+The token is sent only once, when you pair. Each time the extension reconnects, the bridge must first prove it holds the token, and only then does the extension prove the same. A program pretending to be the bridge on that port can't collect the token and can't pass as the bridge.
+
 ### What Local mode checks
 
 When you start a scan, the bridge connects to your tab through the extension and runs the engines in two groups:
@@ -146,6 +148,10 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 **The panel says it cannot find the local engine.** Check that `clear-a11y connect` is running and the port matches (default `7341`). If you used Docker, check that `-p 127.0.0.1:7341:7341` is in the command.
 
 **The bridge refuses my extension.** It only trusts the pinned unpacked ID by default. Check the ID on `chrome://extensions`; if it differs (a store build or a rebuilt copy with its own key), run `clear-a11y connect --extension-id <id>`.
+
+**"The program on port 7341 could not prove it is the Clear A11Y engine you paired with".** Something other than the bridge you paired with is listening on that port. Find and stop it (on macOS or Linux, `lsof -i :7341`), then start `clear-a11y connect` and pair again.
+
+**The extension and the CLI don't match.** The extension and the bridge use different protocol versions. Update both to the same release.
 
 **The pairing code is rejected.** Codes work once and expire after 10 minutes, and five wrong tries replace the code. Use the newest code in the terminal. Codes use uppercase letters and digits, and leave out the look-alikes `0`, `O`, `1`, `I` and `L`.
 

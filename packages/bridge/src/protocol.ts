@@ -1,19 +1,26 @@
 import { ScanResultSchema } from '@clear-a11y/core';
 import { z } from 'zod';
+import { AUTH_VALUE } from './auth.js';
 
-// Browser-safe: the extension imports this file. Only zod, core and ./constants.js may be imported.
+// Browser-safe: the extension imports this file. Only zod, core, ./constants.js and ./auth.js may be
+// imported.
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const method = z.string().min(1).max(128);
 const int = z.number().int();
+/** A nonce, key id or proof: base64url of 32 bytes. */
+const authValue = z.string().regex(AUTH_VALUE);
 
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('hello'),
     protocol: int,
     extensionVersion: z.string().max(64),
-    token: z.string().max(256).optional(),
+    /** Present when the extension holds a session token. The token itself is never sent (auth.ts). */
+    auth: z.object({ keyId: authValue, nonce: authValue }).optional(),
   }),
+  /** The extension's proof, sent only after the bridge's challenge proof checked out. */
+  z.object({ type: z.literal('auth'), proof: authValue }),
   z.object({ type: z.literal('pair'), code: z.string().max(16) }),
   z.object({
     type: z.literal('scan'),
@@ -51,6 +58,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     engines: z.array(z.string()),
     aiProvider: z.string(),
   }),
+  /** The bridge's answer to a hello with auth: its nonce, and its proof that it holds the token. */
+  z.object({ type: z.literal('challenge'), nonce: authValue, proof: authValue }),
   z.object({ type: z.literal('pair-required') }),
   z.object({ type: z.literal('paired'), token: z.string() }),
   z.object({
@@ -102,4 +111,5 @@ export function parseServerMessage(raw: string): ServerMessage | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+export * from './auth.js';
 export * from './constants.js';

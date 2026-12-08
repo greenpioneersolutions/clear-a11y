@@ -1,4 +1,12 @@
-import type { ClientMessage } from '@clear-a11y/bridge/protocol';
+import {
+  AUTH_VALUE,
+  PROTOCOL_VERSION,
+  keyId,
+  proof,
+  randomNonce,
+  verifyProof,
+  type ClientMessage,
+} from '@clear-a11y/bridge/protocol';
 import { SCAN_RESULT_SCHEMA_VERSION, summarize, type ScanResult } from '@clear-a11y/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PanelEvent, TabInfo } from '../shared/messages.js';
@@ -9,6 +17,7 @@ import {
   SCAN_TIMEOUT_MS,
   VERSION_MISMATCH_MESSAGE,
   unpairedReadyMessage,
+  unprovenBridgeMessage,
   unreachableMessage,
   type RelayLike,
   type SocketLike,
@@ -73,11 +82,19 @@ class FakeRelay implements RelayLike {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+/** Web Crypto work finishes off the main thread, so wait in macrotasks until `check` holds. */
+async function waitFor(check: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !check(); i += 1) await flush();
+  if (!check()) throw new Error('timed out waiting');
+}
+
+const TOKEN = 'stored-session-token';
+
 const TAB: TabInfo = { id: 42, url: 'https://shop.test/cart', title: 'Cart' };
 
 const READY = {
   type: 'ready',
-  protocol: 1,
+  protocol: PROTOCOL_VERSION,
   bridgeVersion: '0.1.0',
   engines: ['static', 'keyboard'],
   aiProvider: 'none',
@@ -124,11 +141,43 @@ function setup(stored: Record<string, unknown> = {}) {
   return { storage, sockets, urls, events, relay, client, socket };
 }
 
+type Harness = ReturnType<typeof setup>;
+type Hello = Extract<ClientMessage, { type: 'hello' }>;
+
+function lastHello(socket: FakeSocket): Hello {
+  const hello = socket.sent.filter((m): m is Hello => m.type === 'hello').at(-1);
+  if (!hello) throw new Error('no hello sent');
+  return hello;
+}
+
+/**
+ * Plays the real bridge's side of a reconnect: a fresh nonce and a proof made with `bridgeToken`
+ * (the right token, or a squatter's guess).
+ */
+async function sendChallenge(t: Harness, bridgeToken: string) {
+  const auth = lastHello(t.socket()).auth;
+  if (!auth) throw new Error('the hello offered no token');
+  const serverNonce = randomNonce();
+  t.socket().receive({
+    type: 'challenge',
+    nonce: serverNonce,
+    proof: await proof(bridgeToken, 'bridge', auth.nonce, serverNonce),
+  });
+  return { clientNonce: auth.nonce, serverNonce };
+}
+
+/** The bridge proves `token`; resolves once the extension has answered with its own proof. */
+async function prove(t: Harness, token: string) {
+  const nonces = await sendChallenge(t, token);
+  await waitFor(() => t.socket().sent.at(-1)?.type === 'auth');
+  return nonces;
+}
+
 async function opened(stored: Record<string, unknown> = {}) {
   const t = setup(stored);
   t.client.connect(7341);
   t.socket().onopen?.();
-  await flush();
+  await waitFor(() => t.socket().sent.some((m) => m.type === 'hello'));
   // connect() starts with a teardown that revokes debugger access; forget those calls so each test
   // sees only what the code under test does.
   t.relay.allowed = [];
@@ -137,7 +186,8 @@ async function opened(stored: Record<string, unknown> = {}) {
 }
 
 async function ready() {
-  const t = await opened({ token: 'tok' });
+  const t = await opened({ token: TOKEN });
+  await prove(t, TOKEN);
   t.socket().receive(READY);
   t.events.length = 0;
   return t;
@@ -148,26 +198,80 @@ function connections(events: PanelEvent[]) {
 }
 
 describe('BridgeClient', () => {
-  it('opens ws://127.0.0.1:<port>/extension and says hello with the stored token', async () => {
-    const { urls, socket, client, events } = await opened({ token: 'tok' });
+  it('opens ws://127.0.0.1:<port>/extension and offers the stored token by key id, never the token', async () => {
+    const { urls, socket, client, events } = await opened({ token: TOKEN });
     expect(urls).toEqual(['ws://127.0.0.1:7341/extension']);
     expect(socket().sent).toEqual([
-      { type: 'hello', protocol: 1, extensionVersion: '0.1.0', token: 'tok' },
+      {
+        type: 'hello',
+        protocol: PROTOCOL_VERSION,
+        extensionVersion: '0.1.0',
+        auth: { keyId: await keyId(TOKEN), nonce: expect.stringMatching(AUTH_VALUE) },
+      },
     ]);
+    expect(JSON.stringify(socket().sent)).not.toContain(TOKEN);
     expect(client.state).toBe('connecting');
     expect(connections(events)[0]).toMatchObject({ connection: 'connecting', port: 7341 });
   });
 
-  it('says hello without a token when none is stored', async () => {
+  it('says hello without auth when no token is stored', async () => {
     const { socket } = await opened();
-    expect(socket().sent).toEqual([{ type: 'hello', protocol: 1, extensionVersion: '0.1.0' }]);
+    expect(socket().sent).toEqual([
+      { type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0' },
+    ]);
+  });
+
+  it('checks the bridge proof, then answers with its own proof for the same nonces', async () => {
+    const t = await opened({ token: TOKEN });
+    const { clientNonce, serverNonce } = await prove(t, TOKEN);
+    const auth = t.socket().sent.at(-1);
+    if (auth?.type !== 'auth') throw new Error('expected auth');
+    expect(await verifyProof(TOKEN, 'extension', clientNonce, serverNonce, auth.proof)).toBe(true);
+    expect(JSON.stringify(t.socket().sent)).not.toContain(TOKEN);
+  });
+
+  it('disconnects from a program whose challenge proof is wrong, and keeps the token', async () => {
+    const t = await opened({ token: TOKEN });
+    await sendChallenge(t, 'a-squatters-guess');
+    await waitFor(() => t.client.state === 'error');
+    expect(t.events.at(-1)).toMatchObject({
+      connection: 'error',
+      message: unprovenBridgeMessage(7341),
+    });
+    expect(t.socket().closed).toBe(true);
+    expect(t.socket().sent.map((m) => m.type)).toEqual(['hello']);
+    expect((await loadSettings(t.storage)).token).toBe(TOKEN);
+  });
+
+  it('refuses ready before the bridge proved the token', async () => {
+    const t = await opened({ token: TOKEN });
+    t.socket().receive(READY);
+    expect(t.client.state).toBe('error');
+    expect(t.events.at(-1)).toMatchObject({ message: unpairedReadyMessage(7341) });
+    expect(t.socket().closed).toBe(true);
+  });
+
+  it('ignores a challenge when its hello offered no token, and a second challenge', async () => {
+    const t = await opened();
+    t.socket().receive({ type: 'challenge', nonce: randomNonce(), proof: randomNonce() });
+    await flush();
+    expect(t.socket().sent.map((m) => m.type)).toEqual(['hello']);
+    expect(t.client.state).toBe('connecting');
+
+    const u = await opened({ token: TOKEN });
+    await prove(u, TOKEN);
+    await sendChallenge(u, TOKEN);
+    await flush();
+    await flush();
+    expect(u.socket().sent.map((m) => m.type)).toEqual(['hello', 'auth']);
   });
 
   it('ready moves to the ready state in Local mode', async () => {
-    const { socket, client, events } = await opened({ token: 'tok' });
-    socket().receive(READY);
-    expect(client.state).toBe('ready');
-    expect(events.at(-1)).toEqual({
+    const t = await opened({ token: TOKEN });
+    await prove(t, TOKEN);
+    t.socket().receive(READY);
+    expect(t.client.state).toBe('ready');
+    expect(t.events.at(-1)).toEqual({
       type: 'connection',
       connection: 'ready',
       mode: 'local',
@@ -191,14 +295,14 @@ describe('BridgeClient', () => {
     client.pair(' ABCD2345 ');
     expect(socket().sent.at(-1)).toEqual({ type: 'pair', code: 'ABCD2345' });
     socket().receive({ type: 'paired', token: 'new-token' });
-    await flush();
+    await waitFor(() => socket().sent.at(-1)?.type === 'hello');
     expect((await loadSettings(storage)).token).toBe('new-token');
     expect(events).toContainEqual({ type: 'pair-result', ok: true });
     expect(socket().sent.at(-1)).toEqual({
       type: 'hello',
-      protocol: 1,
+      protocol: PROTOCOL_VERSION,
       extensionVersion: '0.1.0',
-      token: 'new-token',
+      auth: { keyId: await keyId('new-token'), nonce: expect.stringMatching(AUTH_VALUE) },
     });
   });
 
@@ -329,7 +433,7 @@ describe('BridgeClient', () => {
   });
 
   it('refuses a scan before ready and a second scan while one runs', async () => {
-    const t = await opened({ token: 'tok' });
+    const t = await opened({ token: TOKEN });
     t.client.scan(TAB);
     expect(t.events.at(-1)).toEqual({
       type: 'scan-error',
@@ -338,6 +442,7 @@ describe('BridgeClient', () => {
     });
     expect(t.relay.allowed).toEqual([]);
 
+    await prove(t, TOKEN);
     t.socket().receive(READY);
     t.client.scan(TAB);
     t.client.scan({ ...TAB, id: 43 });
@@ -372,14 +477,35 @@ describe('BridgeClient', () => {
     expect(connections(t.events)).toHaveLength(before);
   });
 
-  it('accepts ready after pairing on the same socket', async () => {
+  it('after pairing, accepts ready only once the bridge proved the new token', async () => {
     const t = await opened();
     t.socket().receive({ type: 'pair-required' });
     t.client.pair('ABCD2345');
     t.socket().receive({ type: 'paired', token: 'new-token' });
-    await flush();
+    await waitFor(() => lastHello(t.socket()).auth !== undefined);
+    await prove(t, 'new-token');
     t.socket().receive(READY);
     expect(t.client.state).toBe('ready');
+  });
+
+  it('after pairing, still refuses ready that skips the challenge', async () => {
+    const t = await opened();
+    t.socket().receive({ type: 'pair-required' });
+    t.client.pair('ABCD2345');
+    t.socket().receive({ type: 'paired', token: 'new-token' });
+    await waitFor(() => lastHello(t.socket()).auth !== undefined);
+    t.socket().receive(READY);
+    expect(t.client.state).toBe('error');
+  });
+
+  it('uses the new token for the next hello even if saving it fails', async () => {
+    const t = await opened();
+    t.storage.set = () => Promise.reject(new Error('quota'));
+    t.socket().receive({ type: 'pair-required' });
+    t.client.pair('ABCD2345');
+    t.socket().receive({ type: 'paired', token: 'new-token' });
+    await waitFor(() => lastHello(t.socket()).auth !== undefined);
+    expect(lastHello(t.socket()).auth?.keyId).toBe(await keyId('new-token'));
   });
 
   it('ignores a paired message nobody asked for, so it cannot unlock ready', async () => {
@@ -398,7 +524,7 @@ describe('BridgeClient', () => {
     t.socket().receive({ type: 'pair-required' });
     t.client.pair('ABCD2345');
     t.socket().receive({ type: 'paired', token: 'new-token' });
-    await flush();
+    await waitFor(() => lastHello(t.socket()).auth !== undefined);
     t.socket().receive({ type: 'paired', token: 'planted' });
     await flush();
     expect((await loadSettings(t.storage)).token).toBe('new-token');
