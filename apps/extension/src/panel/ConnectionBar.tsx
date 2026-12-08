@@ -13,7 +13,7 @@ export function connectionText(state: PanelState): string {
     case 'error':
       return (
         state.connectionMessage ??
-        `Could not reach the local engine on port ${state.port}. Start it with \`npx clear-a11y connect\`.`
+        `Could not reach the local engine on port ${state.port}. Start it with \`clear-a11y connect\` (from a clone: \`node apps/cli/dist/main.js connect\`).`
       );
     case 'off':
       return 'Solo: checks run in this extension';

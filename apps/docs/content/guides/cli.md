@@ -3,7 +3,7 @@ title: CLI guide
 description: Everyday use of the clear-a11y command line - scanning sites, viewports, crawling, config files, engines and CI.
 ---
 
-The main `clear-a11y` commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, `bench` scores Clear A11Y against a fixture site, and `analytics` builds a dashboard from your server's run analytics. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
+The main `clear-a11y` commands: `scan` finds barriers, `report` re-renders a saved report, `watch` re-scans your local dev server as you edit, `diff` compares two saved reports, `retest` checks your fixes, `review` runs a guided manual review, `explain` explains a rule or WCAG criterion, `issues` files tickets, `fix` drafts verified fixes, `connect` runs the engine for the Chrome extension, `bench` scores Clear A11Y against a fixture site (or your own audit with `bench import-audit`), and `analytics` builds a dashboard from your server's run analytics. This guide covers everyday use; every option is listed in the generated [CLI reference](/reference/cli/).
 
 Until the first release, run it from a clone as `node apps/cli/dist/main.js` (or `pnpm nx run cli:scan -- <url>`) after `pnpm nx run cli:build`. The examples below write `clear-a11y` for short.
 
@@ -21,7 +21,7 @@ For every page, Clear A11Y:
 
 1. runs **axe-core** on the page as it loads;
 2. **explores hidden states**: opens menus, dialogs, accordions, tabs, tooltips and popovers, and puts forms into their error state;
-3. runs every engine on each state: **keyboard** (focus order, focus visible, traps, skip links), **visual** (reflow at 320 px, text resize and spacing, real-pixel contrast, target size, hover content), the **accessibility tree** (names, roles, states, error messages, announcements) and **ARIA widget** keyboard patterns.
+3. runs every engine on each state: **keyboard** (focus order, focus visible, traps, skip links), **visual** (reflow at 320 px, text resize and spacing, real-pixel contrast, target size, hover content), the **accessibility tree** (names, roles, states, error messages, announcements, and a virtual screen reader), **ARIA widget** keyboard patterns and **voice control** (can each control be reached by saying its visible label).
 
 Duplicates found in several states are merged, so one barrier is reported once.
 
@@ -117,7 +117,7 @@ Prints what a rule checks, why it matters, how to fix it with code, a correct-pa
 clear-a11y scan http://localhost:3000/ --engines static,keyboard
 ```
 
-Engine keys: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, plus `ai` and `personas` when configured. You can also switch engines off in the config file (`"engines": { "visual": false }`).
+Engine keys: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `voice`, `pdf` (off unless turned on; needs [veraPDF](/guides/pdf/)), plus `ai` and `personas` when configured. You can also switch engines off in the config file (`"engines": { "visual": false }`).
 
 ## Config file
 
@@ -167,7 +167,7 @@ clear-a11y scan http://localhost:3000/ --fail-on violation   # default: only det
 clear-a11y scan http://localhost:3000/ --fail-on likely      # stricter
 ```
 
-Exit codes: `0` success, `1` a finding at or above `--fail-on` (for `diff`: a new finding), `2` usage or runtime error. On GitHub, prefer the [GitHub Action](/guides/github-action/), which scans only what a pull request changed and uploads SARIF.
+Exit codes: `0` success, `1` a finding at or above `--fail-on` (for `diff`: a new finding; for `issues`: a ticket could not be created, updated or closed; for `fix`: a location failed with an error), `2` usage or runtime error. On GitHub, prefer the [GitHub Action](/guides/github-action/), which scans only what a pull request changed and uploads SARIF.
 
 ## Scan a repo
 
@@ -196,7 +196,7 @@ For each screen, Clear A11Y opens its deep link (or, with no `--screen`, the scr
 
 | Option                      | What it does                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--app <path>`              | App build to install first: `.apk` (Android), `.app` (iOS simulator) or `.ipa`. Omit it when the app is already installed.                                |
+| `--app <path>`              | App build to install first: `.apk` or `.aab` (Android), `.app` (iOS simulator) or `.ipa`. Omit it when the app is already installed.                      |
 | `--platform <android\|ios>` | The platform. Default: from the `--app` file extension.                                                                                                   |
 | `--screen <link...>`        | Deep links to scan, one per screen. Repeat the flag for more screens.                                                                                     |
 | `--appium-url <url>`        | The Appium server.                                                                                                                                        |
@@ -208,6 +208,32 @@ For each screen, Clear A11Y opens its deep link (or, with no `--screen`, the scr
 | `--record <dir>`            | Also save every screen capture (page source and screenshots) to this folder, so it can be scanned again without a device.                                 |
 
 Except `--record`, these options also live in the `native` section of the config file (see the [configuration reference](/reference/configuration/)); flags win. Scan one app at a time, and don't mix an `app://` target with URLs or a repo path. `--previous <report.json>` retests an earlier app report: it scans the app again and gives each earlier finding a status. Pass the same `--screen` deep links as the earlier scan, since a report does not record them (see [Retest](/guides/retest/)).
+
+## File tickets
+
+```sh
+clear-a11y issues .clear-a11y/report.json --tracker github --project acme/shop            # dry run
+GITHUB_TOKEN=... clear-a11y issues .clear-a11y/report.json --tracker github --project acme/shop --create
+```
+
+`issues` files findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, never twice. Jira and Azure DevOps read their site address from the `tickets` section of a config file (`-c`). See [Ticket export](/guides/tickets/).
+
+## Draft fixes
+
+```sh
+clear-a11y fix .clear-a11y/report.json --context                    # no model: fix context for your coding agent
+clear-a11y fix .clear-a11y/report.json -c clear-a11y.json           # with fix.enabled and an AI provider
+```
+
+For repo findings, your own model drafts a patch and Clear A11Y keeps it only when a retest proves it. If the repo has moved since the scan, pass `--repo <path>`. See [Fix pull requests](/guides/fixes/).
+
+## Chrome extension bridge
+
+```sh
+clear-a11y connect
+```
+
+Runs the engine for the [Chrome extension](/guides/extension/)'s Local mode on `127.0.0.1:7341` (`--port`) and prints a one-time pairing code. Each scan is saved to `.clear-a11y/extension` (`-o`; `--no-save` to keep nothing), where `review`, `retest`, `issues` and `fix` can use it. `-c` applies a config file, and `--extension-id` allows another build of the extension to connect.
 
 ## AI judges
 
@@ -229,7 +255,7 @@ The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guide
 ```
 
 - **What's sent:** which command produced the run, whether it covered the whole repo or site, which opt-in check families were on (AI judges, PDF checks, persona tasks), counts by tier and WCAG criterion, each finding's id, rule id and tier, the repo name and commit, and the number of pages. A retest also sends its status counts and the ids of the findings it proved fixed; `fix` sends only its counts. Never page text, DOM, selectors, screenshots, URLs or user names.
-- **Whole repo or part of it:** a `scan` of a whole repo counts as `full`, so findings missing from it count as fixed. URL scans count as `partial`, and so does every narrowed run: a `scan` with `--engines`, `--max-stories` or `--previous` (sent as a `retest`), one that hit the story limit (50 by default), a `--crawl` that stopped at `--max-pages`, a repo scan that only linted (no Storybook stories and no `--boot`), ran out of runtime time (`repo.runtimeTimeoutMs`), whose `--boot` crawl reached `crawl.maxPages`, had a `repo.storyFilter`, or whose lint layer hit `repo.maxFiles` or skipped files over `repo.maxFileBytes`, any run with an engine or a default check switched off in the config (for example `visual.contrast: false`, `at.probeForms: 0`, `states.viewports` or `widgets.contracts` leaving something out; for app scans `native.fontScales: []`, `native.orientation: false` or `native.audit: false`), and every retest and watch session. Volume caps such as `keyboard.maxStops` don't narrow a run: they bound the work the same way every time. `analytics.scope` overrides this only for `clear-a11y scan` and the GitHub Action, and a `full` there is ignored for a narrowed run; other commands ignore it.
+- **Whole repo or part of it:** a `scan` of a whole repo counts as `full`, so findings missing from it count as fixed. URL scans and app scans count as `partial` (only the listed pages or screens were checked), and so does every narrowed run: a `scan` with `--engines`, `--max-stories` or `--previous` (sent as a `retest`), one that hit the story limit (50 by default), a `--crawl` that stopped at `--max-pages`, a repo scan that only linted (no Storybook stories and no `--boot`), ran out of runtime time (`repo.runtimeTimeoutMs`), whose `--boot` crawl reached `crawl.maxPages`, had a `repo.storyFilter`, or whose lint layer hit `repo.maxFiles` or skipped files over `repo.maxFileBytes`, any run with an engine or a default check switched off in the config (for example `visual.contrast: false`, `at.probeForms: 0`, `states.viewports` or `widgets.contracts` leaving something out; for app scans `native.fontScales: []`, `native.orientation: false` or `native.audit: false`), and every retest and watch session. Volume caps such as `keyboard.maxStops` don't narrow a run: they bound the work the same way every time. `analytics.scope` overrides this only for `clear-a11y scan` and the GitHub Action, and a `full` there is ignored for a narrowed run; other commands ignore it.
 - **Engines:** a run with `--engines` sends no page hashes, because a page checked by only some engines is not covered for the others.
 - **Separate streams:** findings from URL scans and from repo scans of the same repo are tracked apart, so a full repo scan never marks a URL scan's finding fixed. Findings of opt-in checks (`ai/...`, `pdf/...`, `persona/...`) count as fixed by a later run only if that run had the same checks on (an AI provider with every judge, `engines.pdf`, or persona tasks that can all run) and they finished: a run where veraPDF was missing, a PDF went unchecked, an AI request failed or hit a call cap or the time budget, or a persona task was skipped or crashed doesn't count for that family. The JSON report lists such families in `incompleteFamilies`.
 - **Selector churn:** a finding's id includes its element's selector, so a change that renames a selector without fixing the problem shows the old finding as fixed and a new one as new.

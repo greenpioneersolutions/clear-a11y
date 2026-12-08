@@ -37,7 +37,7 @@ We don't replace axe-core. It runs inside our `static` engine, limited to WCAG A
 | Tasks (`persona`, optional)   | Nothing                                                               | An agent tries a real task keyboard-only or screen-reader-only and reports where it got stuck                                                                                                                            | Everyone, across multi-page flows              |
 | Source (`repo`)               | Runs on a rendered page only                                          | Lints React and Vue source, scans every Storybook story, and maps findings to file and line                                                                                                                              | Developers, before code ships                  |
 
-On our seeded fixtures, which cover all 55 WCAG 2.2 A/AA success criteria, axe-core alone finds **14.2%** of the issues. Clear A11Y, with no AI configured, finds **85.8%** with **100% precision** on `violation` findings and **zero** findings on 120 correct-pattern pages. By layer: accessibility tree 31/31, keyboard 16/16, widgets 11/11, states 8/8, visual 18/20, static 8/9. Read [How we measure](#how-we-measure-and-why-were-honest-about-it) before quoting these numbers.
+On our seeded fixtures, which cover all 55 WCAG 2.2 A/AA success criteria, axe-core alone finds **14.2%** of the issues (on the 113-issue set it was last compared on). Clear A11Y, with no AI configured, finds **82.8%** of 151 issues with **100% precision** on `violation` findings and **zero** findings on 140 correct-pattern pages. By layer: accessibility tree 40/40, keyboard 23/24, states 8/8, widgets 14/14, voice 5/5, visual 19/20, static 9/10. On outside test pages we didn't write, it finds 62.8%. Read [How we measure](#how-we-measure-and-why-were-honest-about-it) before quoting these numbers.
 
 ## The principles, and why each one matters
 
@@ -139,12 +139,13 @@ The repo is an Nx monorepo. Its module boundaries aren't just style; they keep t
 |                                            | Recall    | Precision of `violation` | Noise              |
 | ------------------------------------------ | --------- | ------------------------ | ------------------ |
 | axe-core only, 113 issues                  | 14.2%     | 100%                     | 1                  |
-| **Clear A11Y, no AI**                      | **85.8%** | **100%**                 | **0 of 120 pages** |
+| **Clear A11Y, no AI** (151 issues)         | **82.8%** | **100%**                 | **0 of 140 pages** |
 | Repo layer (React, Vue, Storybook samples) | 100%      | 100%                     | 0                  |
+| External baseline (GDS, W3C BAD, W3C ACT)  | 62.8%     | 97.8%                    | 57 of 340 pages    |
 
 **What these numbers don't prove yet.** The fixtures were written alongside the engines that detect them, so they show the engines catch the barriers we designed. They are **not yet** recall against a real human audit, and the 80% target is **not yet proven**. Real sites will also expose false positives that seeded pages don't. We publish this caveat everywhere the numbers appear, because a tool built on trust can't overstate its own coverage.
 
-**Where the remaining 14.2% sits:**
+**Where the remaining 17.2% sits** (the external baseline's misses are ranked in [docs/benchmark-external.md](docs/benchmark-external.md)):
 
 - **Deterministic gaps:** tables whose headers are only bold cells (1.3.1), reading order (1.3.2) and flashing content (2.3.1).
 - **Judgment-only criteria that need a model:** for example, meaningful sequence of instructions (1.3.3), images of text (1.4.5), descriptive headings (2.4.6) and language of parts (3.1.2).
@@ -159,7 +160,7 @@ The repo is an Nx monorepo. Its module boundaries aren't just style; they keep t
 
 ## How we get to 80%, proven
 
-1. **Score against real audits.** Seed fixtures from sanitized human audit findings, and use the open alphagov accessibility-tool-audit page as an external baseline. This is the measurement that decides whether the bet pays off.
+1. **Score against real audits.** The external baseline (the GDS accessibility tool audit, W3C BAD and W3C ACT Rules; `bench:run -- --suite=external`) is in place; next, seed fixtures from sanitized human audit findings and score private audits with `clear-a11y bench import-audit`. This is the measurement that decides whether the bet pays off.
 2. **Calibrate on real sites.** Every false positive found in the wild becomes a minimal fixture and a fix. Precision on real sites matters more than precision on our own pages.
 3. **Close the deterministic gaps** (1.3.1, 1.3.2, 2.3.1) before reaching for AI.
 4. **Measure the AI layer with real providers** and write persona tasks for multi-page criteria.

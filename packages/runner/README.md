@@ -81,7 +81,7 @@ The engine registry lives in `src/engines.ts`: one line per engine.
 
 ## Persona agents
 
-When `config.personas.tasks` is non-empty, the registry adds the `persona` engine from `@clear-a11y/ai` (registry key `personas`, so `only: ['personas']` runs it alone). It mutates the page, runs only in the default state, and runs each task whose `match` fits the URL on a fresh load. Blocked tasks become `persona/task-blocked` findings from `persona-keyboard-only` / `persona-screen-reader`, which the tier policy treats as AI-tier (never `violation`). The AI planner gets a provider only when `ai.provider` is set. See [`docs/personas.md`](../../docs/personas.md).
+When `config.personas.tasks` is non-empty, the registry adds the `persona` engine from `@clear-a11y/ai` (registry key `personas`, so `only: ['personas']` runs it alone). It mutates the page, runs only in the default state, and runs each task whose `match` fits the URL on a fresh load. Blocked tasks become `persona/task-blocked` findings from `persona-keyboard-only`, `persona-screen-reader` or `persona-voice-control`, which the tier policy treats as AI-tier (never `violation`). The AI planner gets a provider only when `ai.provider` is set. See [`docs/personas.md`](../../docs/personas.md).
 
 `runFixtureBenchmark({ personas })` passes persona tasks to the scan; `bench:run` loads `fixtures/personas.json`.
 

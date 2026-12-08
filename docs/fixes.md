@@ -79,6 +79,7 @@ diff --git a/src/MenuButton.tsx b/src/MenuButton.tsx
 - **Tiers**: `violation` and `likely` by default (`fix.tiers`, `--tier`). A `needs-review` finding needs a person to confirm the barrier first, so it is left out unless you ask for it.
 - **One patch per location.** Findings on the same file and line are fixed together: the clickable `<a>` above had three findings and one patch resolved them all.
 - **At most 10 locations per run** (`fix.maxFixes`, `--max`, never more than 50). The most severe go first, then by file and line. `--finding <ids>` fixes only the locations of those findings.
+- **Where the repo is.** `fix` uses the repo folder recorded in the report. If the repo has moved or been cloned again since the scan, pass `--repo <path>`.
 
 ## How a patch is checked
 

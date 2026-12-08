@@ -22,37 +22,47 @@ Clear A11Y is an [Nx](https://nx.dev) monorepo with pnpm workspaces and TypeScri
 ```text
 apps/        Thin shells, no detection logic
   cli/         clear-a11y command line
-  mcp/         MCP server and SKILL.md for coding agents
+  mcp/         stdio MCP server for coding agents
   action/      GitHub Action
   server/      Self-hosted API and workers
   desktop/     Desktop app
+  extension/   Chrome extension (Solo and Local modes)
   docs/        This site
 packages/    All real logic
   core/        Finding schema, WCAG map, config, tiers (no browser or AI dependencies)
   browser/     Playwright sessions, viewports, page helpers
-  engines/     static, keyboard, states, visual, at, widgets, voice
+  device/      Appium sessions, screen capture and recordings for native apps
+  engines/     static, keyboard, states, visual, at, widgets, voice, pdf, native
   ai/          AI provider adapters, judges, persona agents
+  mcp-tools/   MCP tools and SKILL.md, shared by the MCP server and the self-hosted server
   crawler/     URL discovery
   runner/      The pipeline: crawler -> states -> engines -> findings; benchmark scoring
   repo/        Source lint, Storybook and dev-server scanning, source mapping
   reporter/    JSON, SARIF, HTML and text output
   knowledge/   Rule explanations, WCAG lookup, widget keyboard contracts, fix guidance (built from the rule docs)
+  playwright/  Playwright fixture, matcher and reporter for scans inside your tests
+  native-testing/ createNativeA11y and a WebdriverIO service for native scans inside your tests
+  review/      Guided review: live overlay, human verdicts, audit report
+  tickets/     Ticket export: GitHub Issues, Jira Cloud, Azure DevOps, CSV
+  fix/         Fix pull requests, kept only when a retest proves them
+  bridge/      Local bridge between the Chrome extension and the CLI
   queue/       Job queues for the server
-fixtures/    Seeded-barrier pages, sample repos, expected findings
+fixtures/    Seeded-barrier pages, sample repos, fixture PDFs, a native fixture app, expected findings
 tools/       Benchmark harness and Nx generators
 ```
 
 Every project has a `type:*` tag, and ESLint enforces which types may depend on which:
 
-| Type          | Projects                                   | May depend on                      |
-| ------------- | ------------------------------------------ | ---------------------------------- |
-| `app`         | apps/\*                                    | feature, engine, data-access, util |
-| `feature`     | runner, crawler, repo, reporter, knowledge | feature, engine, data-access, util |
-| `engine`      | engines/\*, ai                             | data-access, util                  |
-| `data-access` | browser, queue                             | util                               |
-| `util`        | core                                       | util                               |
-| `test`        | test-utils, fixtures                       | data-access, util                  |
-| `tool`        | tools/\*                                   | anything except app                |
+| Type          | Projects                                                                                                        | May depend on                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `app`         | apps/\*                                                                                                         | feature, engine, data-access, util                             |
+| `feature`     | runner, crawler, repo, reporter, knowledge, mcp-tools, playwright, review, tickets, fix, bridge, native-testing | feature, engine, data-access, util                             |
+| `engine`      | engines/\*, ai                                                                                                  | data-access, util                                              |
+| `data-access` | browser, queue, device                                                                                          | util                                                           |
+| `util`        | core                                                                                                            | util                                                           |
+| `test`        | test-utils, fixtures                                                                                            | data-access, util                                              |
+| `example`     | fixtures/playwright-example                                                                                     | feature, engine, data-access, util (as your own project would) |
+| `tool`        | tools/\*                                                                                                        | anything except app                                            |
 
 Two rules matter most: **engines never import other engines** (the runner coordinates them), and **apps never import other apps**. This site, for example, reads the CLI's options from a JSON file the CLI writes about itself, instead of importing the CLI.
 
@@ -78,6 +88,8 @@ interface Engine {
 | `engine-at`       | Reads the accessibility tree: names, roles, states, labels, error messages, live regions and announcements. A virtual screen reader reads each page in sequence to check reading order, heading and landmark navigation and repeated announcements. |
 | `engine-widgets`  | Checks ARIA widgets against the keyboard contracts of the ARIA Authoring Practices: tabs, menus, comboboxes, sliders, radio groups, tree views.                                                                                                     |
 | `engine-voice`    | Simulates voice control: says each control's visible label and "show numbers", and checks what the accessible names let a voice user reach.                                                                                                         |
+| `engine-pdf`      | Opt-in. Validates PDFs linked from pages or kept in repos with veraPDF (needs Java) and maps PDF/UA failures to WCAG where the mapping is sound.                                                                                                    |
+| `engine-native`   | Checks native iOS and Android screens captured through Appium: labels, roles, reading order, target size, contrast, text scaling, orientation, keyboard. Pure: it reads captures and never drives a device.                                         |
 | `ai-*` judges     | Optional. Answer narrow judgment questions about candidates that code selected. Never `violation`.                                                                                                                                                  |
 | `persona-*`       | Keyboard-only, screen-reader and voice-control agents that try to complete tasks you describe.                                                                                                                                                      |
 
@@ -92,7 +104,8 @@ crawler (your URLs, plus same-origin links with --crawl)
   -> browser: one page per viewport
   -> engine-states: discover hidden states (menus, dialogs, form errors...)
   -> for the default state and each discovered state:
-       replay the state, then run static, keyboard, visual, at, widgets
+       replay the state, then run static, keyboard, visual, at, widgets, voice
+       (and pdf when turned on)
        (and AI judges or personas when configured)
   -> merge duplicates across states, drop needs-review findings that another
      engine's verified pass settled (kept in `resolved`), apply the tier policy, sort

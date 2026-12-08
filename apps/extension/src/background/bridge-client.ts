@@ -61,12 +61,12 @@ export const VERSION_MISMATCH_MESSAGE =
  * does that, so this is not our engine.
  */
 export function unpairedReadyMessage(port: number): string {
-  return `The program on port ${String(port)} is not a paired Clear A11Y engine, so the extension disconnected from it. Stop it, then start \`npx clear-a11y connect\` and pair again.`;
+  return `The program on port ${String(port)} is not a paired Clear A11Y engine, so the extension disconnected from it. Stop it, then start \`clear-a11y connect\` (from a clone: \`node apps/cli/dist/main.js connect\`) and pair again.`;
 }
 
 /** A program on the port answered our hello with a challenge proof that does not match our token. */
 export function unprovenBridgeMessage(port: number): string {
-  return `The program on port ${String(port)} could not prove it is the Clear A11Y engine you paired with, so the extension disconnected from it. Stop it, then start \`npx clear-a11y connect\` and pair again.`;
+  return `The program on port ${String(port)} could not prove it is the Clear A11Y engine you paired with, so the extension disconnected from it. Stop it, then start \`clear-a11y connect\` (from a clone: \`node apps/cli/dist/main.js connect\`) and pair again.`;
 }
 
 /** The token and nonce of the hello on the current socket; the token itself never leaves the extension. */
@@ -76,7 +76,7 @@ interface HelloAuth {
 }
 
 export function unreachableMessage(port: number): string {
-  return `Could not reach the local engine on port ${String(port)}. Start it with \`npx clear-a11y connect\`.`;
+  return `Could not reach the local engine on port ${String(port)}. Start it with \`clear-a11y connect\` (from a clone: \`node apps/cli/dist/main.js connect\`).`;
 }
 
 /**

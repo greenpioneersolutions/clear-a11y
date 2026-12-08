@@ -36,6 +36,11 @@ body:
         - MCP server
         - Server / API
         - Desktop app
+        - Chrome extension
+        - Playwright fixture
+        - Native apps
+        - PDF checks
+        - Tickets, fixes, retest and review
         - AI providers
         - Repo scanning
         - Benchmark and fixtures

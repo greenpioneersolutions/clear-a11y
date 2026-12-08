@@ -17,9 +17,13 @@ test('checkout', async ({ page, a11y }) => {
 
 ## Install
 
+`@clear-a11y/playwright` is not on npm yet. Today it runs from a clone of this repository, in a project inside the pnpm workspace that depends on `"@clear-a11y/playwright": "workspace:*"`. [`fixtures/playwright-example`](../fixtures/playwright-example/README.md) is one, with a sign-in flow; copy it as a starting point and run it with:
+
 ```sh
-npm install --save-dev @clear-a11y/playwright
+pnpm nx run @clear-a11y/playwright-example:e2e
 ```
+
+Once it is published, `npm install --save-dev @clear-a11y/playwright` replaces this.
 
 It works with the `@playwright/test` you already have (1.50 or newer). Clear A11Y doesn't launch a browser of its own: it scans the pages your tests open.
 

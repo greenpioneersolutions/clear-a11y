@@ -1,6 +1,6 @@
 # Clear A11Y
 
-An open-source accessibility testing engine that tests like a human accessibility expert, not just a rules scanner. Point it at a live website or a source repo and it finds the barriers people with disabilities actually run into: focus that jumps backward, menus that trap the keyboard, error messages a screen reader never hears, layouts that break at 320 pixels.
+An open-source accessibility testing engine that tests like a human accessibility expert, not just a rules scanner. Point it at a live website, a source repo or a native iOS or Android app and it finds the barriers people with disabilities actually run into: focus that jumps backward, menus that trap the keyboard, error messages a screen reader never hears, layouts that break at 320 pixels.
 
 > **Status: alpha (0.x).** Everything below works and is tested, but APIs and the finding format may still change before 1.0. Read [How we measure](#how-we-measure) before quoting any coverage number.
 
@@ -20,7 +20,7 @@ Clear A11Y's goal is to find **80% or more of what a human accessibility audit f
   - `at`: the accessibility tree, names, roles and states, live regions and error announcements, plus a virtual screen reader that reads each page aloud (offline) to check reading order, heading and landmark navigation and repeated announcements
   - `widgets`: ARIA Authoring Practices keyboard contracts (tabs, menus, combobox, listbox, dialog, disclosure, grid, slider, radio group, tree view)
   - `voice`: simulates voice control ("click Subscribe", "show numbers") against accessible names, so controls a voice user can't reach by their visible label are found
-  - `repo`: accessibility lint of React and Vue source, and scanning of Storybook stories
+  - `repo`: accessibility lint of React, React Native and Vue source (Angular templates opt-in), and scanning of Storybook stories
   - `pdf` (opt-in, needs [veraPDF](https://verapdf.org)): PDFs linked from scanned pages and PDFs in repos, checked against PDF/UA-1 and mapped to WCAG where the mapping is sound
   - `native`: iOS and Android apps, driven through [Appium](https://appium.io) and checked on captured screens (labels, roles, target size, contrast, text scaling, orientation, keyboard), with React Native source mapping
 - **AI second, and only for judgment calls.** Is this alt text meaningful? Do the page's alt texts work together, the way an auditor reads them? Is this link's purpose clear? AI is **off by default** and you bring your own model ([providers](#ai-providers)). Persona agents can also try a task keyboard-only, screen-reader-only or by voice alone and report where they got stuck.
@@ -91,7 +91,7 @@ clear-a11y scan http://localhost:3000/ --fail-on violation    # exit code 1 for 
 ### 4. Scan your repo
 
 ```sh
-clear-a11y scan ./my-app                                      # source lint of React and Vue (never runs your code)
+clear-a11y scan ./my-app                                      # source lint of React, React Native and Vue (never runs your code)
 clear-a11y scan ./my-app --storybook-static storybook-static  # plus every Storybook story, in the browser
 clear-a11y scan ./my-app --boot                               # opt-in: start the dev server and crawl it
 ```
@@ -123,9 +123,11 @@ A browser window opens on each scanned page with the finding highlighted. Agree 
 ### 7. File tickets
 
 ```sh
-clear-a11y issues .clear-a11y/report.json --tracker jira            # dry run: prints what it would file
-clear-a11y issues .clear-a11y/report.json --tracker jira --create   # files them
+clear-a11y issues .clear-a11y/report.json -c clear-a11y.json --tracker jira            # dry run: prints what it would file
+clear-a11y issues .clear-a11y/report.json -c clear-a11y.json --tracker jira --create   # files them
 ```
+
+Jira and Azure DevOps read their site address and project from the config file's `tickets` section; GitHub Issues needs only `--tracker github --project owner/repo`.
 
 `clear-a11y issues` sends findings to Jira Cloud, Azure DevOps, GitHub Issues or a CSV file, with the message, WCAG criterion, tier, element, page, state and viewport, the evidence (screenshots attached where the tracker allows, the focus path as text), fix guidance with code, the source file and line for repo findings, and the retest command. A tracking key on each ticket means nothing is filed twice, and `--close-resolved` closes tickets a retest or diff proves fixed. Credentials come only from environment variables you name. See [docs/tickets.md](docs/tickets.md).
 
@@ -214,9 +216,10 @@ We don't support consumer chat-subscription logins. If you don't want an API key
 | -------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------ | ----------------------- |
 | axe-core only, same 113 issues                                                                                 | 14.2% (16/113)    | 100% (14/14)             | 1                       |
 | axe-core only (first scan, 22 issues)                                                                          | 27.3% (6/22)      | 100% (8/8)               | 1                       |
-| Clear A11Y, deterministic engines, no AI (151 issues across all 55 WCAG 2.2 A/AA criteria)                     | 82.8% (125/151)   | 100% (77/77)             | 0 of 138 pages          |
+| Clear A11Y, deterministic engines, no AI (151 issues across all 55 WCAG 2.2 A/AA criteria)                     | 82.8% (125/151)   | 100% (77/77)             | 0 of 140 pages          |
 | Clear A11Y with the AI layer on the mock provider (recorded answers: measures the plumbing, not model quality) | 90.7% (137/151)   | 100% (77/77)             | 2                       |
 | Repo layer (sample React, Vue, Storybook and fix-sample repos)                                                 | 100% (29/29)      | 100% (11/11)             | 0                       |
+| PDF layer (veraPDF 1.30.4, 2 fixture PDFs)                                                                     | 100% (8/8)        | 100% (1/1)               | 0                       |
 | **External baseline:** pages and issue lists we did not write (GDS, W3C BAD, W3C ACT Rules; 427 issues), no AI | 62.8% (268/427)   | 97.8% (444/454)          | 57 of 340 passing pages |
 | External baseline, axe-core layer only                                                                         | 52.0% (222/427)   | 98.3% (405/412)          | 27 of 340 passing pages |
 
@@ -232,7 +235,7 @@ By layer: accessibility tree 40/40, keyboard 23/24, states 8/8, widgets 14/14, v
 
 Start with [STRATEGY.md](STRATEGY.md) for the reasoning behind the project: what axe-core catches, what it can't, and how each engine closes the gap. Rolling it out across an organization? Read [ENTERPRISE.md](ENTERPRISE.md).
 
-The documentation site lives in [`apps/docs`](apps/docs/README.md) and deploys to GitHub Pages from `main` (`pnpm nx run docs:dev` locally): getting started, guides, architecture, the generated CLI, configuration and rules references, and contributor guides.
+The [documentation site](https://greenpioneersolutions.github.io/clear-a11y/) lives in [`apps/docs`](apps/docs/README.md) and deploys to GitHub Pages from `main` (`pnpm nx run docs:dev` locally): getting started, guides, architecture, the generated CLI, configuration and rules references, and contributor guides.
 
 ## Development
 
@@ -246,9 +249,9 @@ pnpm nx run bench:run                           # precision/recall report
 ```
 
 ```
-apps/       Thin shells: CLI, MCP server, GitHub Action, server, desktop, docs site
-packages/   All real logic: core, browser, engines/*, ai, runner, reporter, knowledge, repo, queue, ...
-fixtures/   Seeded-barrier pages, sample repos and expected findings
+apps/       Thin shells: CLI, MCP server, GitHub Action, server, desktop, Chrome extension, docs site
+packages/   All real logic: core, browser, device, engines/*, ai, runner, reporter, knowledge, repo, queue, ...
+fixtures/   Seeded-barrier pages, sample repos, a native fixture app and expected findings
 tools/      Benchmark harness and Nx generators
 docs/       Roadmap, decisions, ADRs, RFCs, rule pages
 ```

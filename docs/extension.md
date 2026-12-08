@@ -147,6 +147,7 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 - **Cross-origin iframes.** Content in an iframe from another site is only partly reachable. Findings inside it may be missing.
 - **Solo finds less.** It runs axe-core only, so it does not check focus order, reflow, target size, state changes or widget keyboard behavior.
 - **One tab at a time.** The bridge scans the tab you started on and refuses to touch any other.
+- **Ten-minute limit.** A Local scan that runs longer than 10 minutes is stopped with "The scan took too long and was stopped."
 
 ## Troubleshooting
 

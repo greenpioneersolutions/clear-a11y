@@ -1,6 +1,6 @@
 # External test material
 
-Accessibility test pages written by other people, vendored so the external benchmark runs offline (ADR 0023). Clear A11Y's own fixtures in `../site` were written alongside the engines; these were not, so they show how the engines do on barriers we did not design.
+Accessibility test pages written by other people, vendored so the external benchmark runs offline (ADR 0024). Clear A11Y's own fixtures in `../site` were written alongside the engines; these were not, so they show how the engines do on barriers we did not design.
 
 | Folder | Source | License | Scored |
 |---|---|---|---|

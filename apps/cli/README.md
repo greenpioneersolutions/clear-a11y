@@ -62,23 +62,23 @@ Details: [docs/repo-scanning.md](../../docs/repo-scanning.md).
 ```sh
 npx appium   # start Appium first: it is not bundled
 clear-a11y scan app://com.example.shop --app app.apk --screen myapp://home
-clear-a11y scan app://com.example.shop --screen myapp://home --screen myapp://cart --keyboard
+clear-a11y scan app://com.example.shop --platform android --screen myapp://home --screen myapp://cart --keyboard
 ```
 
 An `app://<appId>` target scans an iOS or Android app instead of a web page. `<appId>` is the Android package name or iOS bundle id. Clear A11Y drives the app through an [Appium](https://appium.io/) server you run, on an emulator, simulator or device you provide, and checks each screen for missing or misleading labels, missing roles, small touch targets, low contrast, text that doesn't scale and screens locked to portrait. Findings are reported on `app://<appId>/<screen>`, in the same report formats as web scans.
 
-| Flag                        | What it does                                                                                                                   |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `--app <path>`              | App build to install first: `.apk` (Android), `.app` or `.ipa` (iOS). Leave it out when the app is already installed.          |
-| `--platform <android\|ios>` | `android` or `ios` (default: from the `--app` file extension).                                                                 |
-| `--screen <link>`           | A deep link that opens one screen to scan. Repeat it for more screens. Without it, the screen shown after launch is scanned.   |
-| `--appium-url <url>`        | The Appium server (default `http://127.0.0.1:4723`).                                                                           |
-| `--device <name>`           | Emulator, simulator or device name (default: the one Appium picks).                                                            |
-| `--keyboard`                | Android only: press Tab through each screen to check every control is reachable, focus is visible and nothing traps the focus. |
-| `--explore`                 | Tap each control once and also scan the new screens it opens, within limits. Never types text.                                 |
-| `--screen-reader`           | Android only, experimental: swipe through each screen with TalkBack and use what it says to confirm findings.                  |
-| `--source-root <dir>`       | React Native source folder, so findings on elements with a `testID` point at the file and line that sets it.                   |
-| `--record <dir>`            | Also save every screen capture to this folder, to scan again later without a device.                                           |
+| Flag                        | What it does                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--app <path>`              | App build to install first: `.apk` or `.aab` (Android), `.app` or `.ipa` (iOS). Leave it out when the app is already installed. |
+| `--platform <android\|ios>` | `android` or `ios` (default: from the `--app` file extension).                                                                  |
+| `--screen <link>`           | A deep link that opens one screen to scan. Repeat it for more screens. Without it, the screen shown after launch is scanned.    |
+| `--appium-url <url>`        | The Appium server (default `http://127.0.0.1:4723`).                                                                            |
+| `--device <name>`           | Emulator, simulator or device name (default: the one Appium picks).                                                             |
+| `--keyboard`                | Android only: press Tab through each screen to check every control is reachable, focus is visible and nothing traps the focus.  |
+| `--explore`                 | Tap each control once and also scan the new screens it opens, within limits. Never types text.                                  |
+| `--screen-reader`           | Android only, experimental: swipe through each screen with TalkBack and use what it says to confirm findings.                   |
+| `--source-root <dir>`       | React Native source folder, so findings on elements with a `testID` point at the file and line that sets it.                    |
+| `--record <dir>`            | Also save every screen capture to this folder, to scan again later without a device.                                            |
 
 - Scan one app at a time; don't mix an `app://` target with URLs or a directory (exit code 2).
 - `--previous` retests an earlier app report by scanning the app again: pass the same `--screen` deep links as the earlier scan. `clear-a11y retest <report.json>` takes them from the config's `native.screens`.
@@ -140,6 +140,48 @@ clear-a11y bench --site fixtures/site --expected fixtures/expected
 
 Prints precision of `violation` findings and recall by WCAG success criterion and engine layer.
 
+To measure Clear A11Y against your own last human audit, locally:
+
+```sh
+clear-a11y bench import-audit audit.csv
+```
+
+See [docs/audit-import.md](../../docs/audit-import.md).
+
+## Guided review
+
+```sh
+clear-a11y review .clear-a11y/report.json --tester "Sam Rivera"
+```
+
+Opens each scanned page with the finding highlighted, so a tester agrees or disagrees, logs issues the scan missed and gets an audit report. It also takes URLs, or a session folder to resume. `--import-answers` reads needs-review answers from a file, and `--no-browser` only imports answers and writes the report. Details: [docs/review.md](../../docs/review.md).
+
+## File tickets
+
+```sh
+clear-a11y issues .clear-a11y/report.json --tracker github --project acme/shop   # dry run
+clear-a11y issues .clear-a11y/report.json -c clear-a11y.json --tracker jira --create
+```
+
+Files findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, never twice; `--close-resolved` closes tickets a retest or diff proves fixed. Jira and Azure DevOps need the `tickets` section of a config file. Details: [docs/tickets.md](../../docs/tickets.md).
+
+## Draft fixes
+
+```sh
+clear-a11y fix .clear-a11y/report.json --context            # no model: fix context for your coding agent
+clear-a11y fix .clear-a11y/report.json -c clear-a11y.json   # with fix.enabled and an AI provider
+```
+
+Your model drafts a patch for each repo finding, and Clear A11Y keeps it only when a retest proves it. `--repo <path>` points at the repo if it moved since the scan. Details: [docs/fixes.md](../../docs/fixes.md).
+
+## Chrome extension bridge
+
+```sh
+clear-a11y connect
+```
+
+Runs the engine for the Chrome extension's Local mode on `127.0.0.1:7341` (`--port`) and prints a pairing code. Scans are saved to `.clear-a11y/extension` (`-o`, or `--no-save`). Details: [docs/extension.md](../../docs/extension.md).
+
 ## Explain a rule or a WCAG criterion
 
 ```sh
@@ -161,7 +203,7 @@ CLEAR_A11Y_ANALYTICS_TOKEN=... clear-a11y analytics --server https://a11y.intern
 
 Reads `GET /runs/summary` and `GET /runs/lifecycle` from that server and writes `analytics.json` and a self-contained, accessible `analytics.html` dashboard to `.clear-a11y/analytics` (`--out` to change): open findings by tier, new and fixed findings, median time to fix, a weekly trend, runs by repo and source, top recurring rules, and retest, review and fix outcomes. `--repo`, `--since` and `--until` narrow it; `--token-env` names the token variable (default `CLEAR_A11Y_ANALYTICS_TOKEN`).
 
-Exit codes: `0` success, `1` findings at or above `--fail-on`, `2` usage or runtime error.
+Exit codes: `0` success, `1` findings at or above `--fail-on` (for `diff`: a new finding; for `issues`: a ticket action failed; for `fix`: a location failed with an error), `2` usage or runtime error.
 
 ## Documentation
 

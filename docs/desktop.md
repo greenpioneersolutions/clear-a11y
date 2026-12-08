@@ -16,7 +16,7 @@ The first time you scan a website, the app needs Playwright's Chromium. Settings
 
 ## Using it
 
-1. **Targets.** Add a web address (`https://...`) or a source repo folder. Only what you list is scanned; turn on crawling in Settings to include same-site links.
+1. **Targets.** Add a web address (`https://...`) or a source repo folder. Only what you list is scanned; turn on crawling in Settings to include same-site links. Native apps (`app://<appId>`) can be added too, but the app has no platform setting yet, so those scans stop with "Cannot tell the platform"; scan apps with the [CLI](native.md) for now.
 2. **Scans.** Press **Scan** next to a target, or **Scan all targets**. Scans run one at a time with a progress bar; **Cancel** stops one between pages. Finished scans stay listed.
 3. **Report.** Findings grouped by tier:
    - **Violation**: measured in code, high certainty.

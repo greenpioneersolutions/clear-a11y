@@ -85,12 +85,11 @@ Findings always come from the deterministic checks and the virtual screen reader
 
 With `at: { guidepup: true }`, after its other checks the engine moves the real reader into the page (VoiceOver: the browser is brought forward and "web content" is picked in the Item Chooser, then interacted with; NVDA: the browser window gets focus and NVDA moves to the top in browse mode; `src/lib/web-content.ts`, adapted from @guidepup/playwright). Then it presses the reader's "next item" key up to `guidepupMaxStops` times, stopping early when the reader keeps repeating itself or goes silent, and compares what it said with each virtual-screen-reader finding (`confirmFindings` in `src/lib/confirm.ts`). A finding is confirmed when the real reader said the same words in the same order: the reordered items of `at/reading-order`, the name of `at/announcement-order`, the repeated words of `at/announcement-redundant`. A confirmed finding gets a higher confidence and `evidence.data.confirmedBy: "voiceover"` (or `"nvda"`). Heading and landmark findings need the reader's navigation keys and are left as they are.
 
-To use it locally:
+The OS screen reader reads the frontmost window, so it needs a **headed** browser in a desktop session. `clear-a11y scan` and the other entry points always start Chromium headless, so setting `at.guidepup` there has nothing to read yet. Today the real reader runs through the test target below, or from your own code that starts the browser with `launchBrowser({ headless: false })`. To run it locally from a clone:
 
 1. Set up the machine once: `npx @guidepup/setup setup` (VoiceOver may need [manual steps](https://www.guidepup.dev/docs/guides/manual-voiceover-setup)).
-2. Install Guidepup yourself (it is not a dependency of this package): `pnpm add -D @guidepup/guidepup`, then `npx @guidepup/setup install`.
-3. Run the browser headed in a desktop session: the OS screen reader reads the frontmost window.
-4. Set `at: { guidepup: true }` in your config.
+2. Install Guidepup at the workspace root (it is not a dependency of this package): `pnpm add -w -D @guidepup/guidepup`, then `npx @guidepup/setup install voiceover` (or `nvda`). Don't commit that change to `package.json`.
+3. Run `CLEAR_A11Y_GUIDEPUP=1 pnpm nx run @clear-a11y/engine-at:test-screen-reader`, or set `at: { guidepup: true }` in code that launches a headed browser.
 
 The engine loads Guidepup with a dynamic import only when this is on and the platform is supported. The adapter (`ScreenReaderAdapter`, `readAloud`) lives in `src/lib/guidepup.ts`.
 
