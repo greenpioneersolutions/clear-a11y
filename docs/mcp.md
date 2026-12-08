@@ -17,6 +17,8 @@ To scan native apps with `scan_app` you also need Appium and a device on your ma
 
 Until `@clear-a11y/mcp` is on npm, build it from a clone (`pnpm nx run mcp:build`) and register `node /path/to/clear-a11y/apps/mcp/dist/main.js` instead.
 
+GitHub Copilot in VS Code: add the server to `.mcp.json` at your project root and save the skill to `.github/skills/clear-a11y/SKILL.md`. The [Copilot guide](copilot.md) walks through it.
+
 Other clients: a stdio server with command `npx` and args `["-y", "@clear-a11y/mcp"]`. Full configuration, including environment variables, is in the [package README](../apps/mcp/README.md).
 
 To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/SKILL.md` in your project. Other agents can read it from the `clear-a11y://skill` resource.

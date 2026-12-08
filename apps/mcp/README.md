@@ -35,12 +35,13 @@ Agents that don't load skills can read the same text from the `clear-a11y://skil
 
 ### Other clients
 
-Most clients take a JSON entry like this (Claude Desktop `claude_desktop_config.json`, Cursor `.cursor/mcp.json`, VS Code `.vscode/mcp.json` under `servers`):
+Most clients take a JSON entry like this (Claude Desktop `claude_desktop_config.json`, Cursor `.cursor/mcp.json`, GitHub Copilot in VS Code `.mcp.json` at the workspace root):
 
 ```json
 {
   "mcpServers": {
     "clear-a11y": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "@clear-a11y/mcp"],
       "env": { "CLEAR_A11Y_ALLOWED_ORIGINS": "http://localhost:*" }
@@ -48,6 +49,8 @@ Most clients take a JSON entry like this (Claude Desktop `claude_desktop_config.
   }
 }
 ```
+
+VS Code's older Local chat sessions (being retired in February 2027) read `.vscode/mcp.json` instead, which uses a top-level `servers` key in place of `mcpServers`. For Copilot, save `SKILL.md` as `.github/skills/clear-a11y/SKILL.md`. The [Copilot guide](../../docs/copilot.md) covers setup and troubleshooting.
 
 The server speaks MCP over stdio. The binary is `clear-a11y-mcp`. To share one server with a team over HTTP instead, turn on the `/mcp` endpoint of the self-hosted [Clear A11Y server](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/server) (see the [MCP guide](https://greenpioneersolutions.github.io/clear-a11y/guides/mcp/#remote-a-shared-server)). The tools themselves live in [`@clear-a11y/mcp-tools`](https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/mcp-tools), which both servers use.
 

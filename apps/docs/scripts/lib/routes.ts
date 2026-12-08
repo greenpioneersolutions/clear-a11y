@@ -30,6 +30,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Use Clear A11Y from Claude Code, Cursor and other MCP clients, with your own agent as the judge.',
   },
   {
+    source: 'docs/copilot.md',
+    slug: 'guides/copilot',
+    title: 'GitHub Copilot (VS Code)',
+    description:
+      'Use Clear A11Y from Copilot Chat in VS Code: Copilot runs the scans and judges the findings, with no API key.',
+  },
+  {
     source: 'packages/mcp-tools/SKILL.md',
     slug: 'guides/mcp-skill',
     title: 'The agent skill (SKILL.md)',
