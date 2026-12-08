@@ -24,6 +24,7 @@ Sighted keyboard-only and switch users can't tell which control is focused, so t
 
 - `violation` when the focused and unfocused screenshots are pixel-identical, both around the element and across the whole viewport. That is deterministic.
 - `needs-review` when something changes but too little or too faintly: fewer changed pixels with at least 3:1 contrast than half the element's short side (minimum 6). WCAG 2.4.7 has no minimum size or contrast, so a human answers "Can you see where focus is on this control?".
+- `needs-review` when focus moves into an iframe and nothing changes on the frame's box. The focus indicator is drawn by the framed page, which may come from another site or not load during an offline scan, so an unchanged box proves nothing. A human answers whether they can see where focus is inside the frame.
 
 ## How to fix
 
@@ -48,6 +49,7 @@ For each stop of the Tab walk (up to `keyboard.focusVisibleMaxStops`, default 40
 - Elements smaller than 4 px or visually hidden are skipped; they can't be compared reliably.
 - Elements that grab focus back when blurred are skipped.
 - Stops completely covered by sticky content are reported by `keyboard/focus-obscured` instead.
+- Inside an iframe, only the frame's box on the parent page is compared, so a missing indicator there is `needs-review`, never `violation`.
 
 ## Examples
 

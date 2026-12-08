@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/keyboard-trap-advised-exit-broken.html",
+  "title": "Comment form: advised exit key does nothing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/keyboard-trap-advised-exit-broken#1",
+      "wcag": ["2.1.2"],
+      "selector": "#editor",
+      "layer": "keyboard",
+      "description": "The editor swallows Tab and Shift+Tab, and the Ctrl+M exit its help text advises does nothing, so keyboard users cannot leave it.",
+      "ruleId": "keyboard/keyboard-trap"
+    }
+  ]
+}
