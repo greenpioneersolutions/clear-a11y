@@ -1,15 +1,15 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-07T00:32:16.239Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-08T03:06:12.584Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 608 (336) | 72.8% (198/272) | 95.9% (188/196) | 55 of 336 pages (65 findings) | 578 | 30 |
-| [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 79 (0) | 52.4% (43/82) | 90.4% (85/94) | n/a (no passing pages) | 0 | 60 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 608 (336) | 72.8% (198/272) | 97.9% (188/192) | 53 of 336 pages (63 findings) | 577 | 30 |
+| [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 79 (0) | 52.4% (43/82) | 93.4% (85/91) | n/a (no passing pages) | 0 | 60 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 37.0% (27/73) | 100.0% (171/171) | 4 of 4 pages (56 findings) | 79 | 37 |
-| **All external sources** | 695 (340) | 62.8% (268/427) | 96.3% (444/461) | 59 of 340 pages (121 findings) | 657 | 127 |
+| **All external sources** | 695 (340) | 62.8% (268/427) | 97.8% (444/454) | 57 of 340 pages (119 findings) | 656 | 127 |
 
-Findings: 745 counted (violation 461, likely 115, needs-review 169).
+Findings: 742 counted (violation 454, likely 115, needs-review 173).
 
 ## Recall by expected layer
 
@@ -84,9 +84,6 @@ Findings: 745 counted (violation 461, likely 115, needs-review 169).
 
 | Rule | Findings | Pages |
 |---|---|---|
-| visual/text-resize-clipped | 3 | 3 |
-| keyboard/focus-not-visible | 2 | 2 |
-| keyboard/keyboard-trap | 2 | 2 |
 | static/aria-required-attr | 2 | 2 |
 | static/target-size | 2 | 1 |
 | visual/target-size | 2 | 1 |
@@ -109,10 +106,9 @@ Findings: 745 counted (violation 461, likely 115, needs-review 169).
 | at/alt-text-suspicious | 2 | 2 | likely 2 |
 | at/character-key-shortcut | 2 | 2 | needs-review 2 |
 | at/label-in-name | 2 | 2 | likely 2 |
-| keyboard/keyboard-trap | 2 | 2 | violation 2 |
 | static/aria-required-attr | 2 | 2 | violation 2 |
 | static/label-content-name-mismatch | 2 | 2 | violation 1, needs-review 1 |
-| visual/text-resize-clipped | 2 | 2 | violation 2 |
+| visual/text-resize-clipped | 2 | 2 | needs-review 2 |
 | at/audio-autoplay-no-control | 1 | 1 | likely 1 |
 | at/media-captions-missing | 1 | 1 | likely 1 |
 | at/placeholder-only-label | 1 | 1 | likely 1 |
