@@ -152,6 +152,8 @@ input[type='number'] {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
+  /* A text box's default width (about 20 characters) is wider than a narrow panel at 200% zoom. */
+  max-width: 100%;
 }
 
 input[type='number'] {
@@ -212,10 +214,10 @@ h2:focus {
   font-weight: 600;
 }
 
+/* No nowrap: at 200% zoom in a narrow panel a label must wrap, or the fieldset scrolls sideways. */
 .radio {
   display: inline-block;
   margin: 0 12px 4px 0;
-  white-space: nowrap;
 }
 
 .findings,
