@@ -31,32 +31,27 @@ Clear A11Y can also call a model itself, so you get AI judging in the CLI and in
 
 ## Set up
 
-You need VS Code with GitHub Copilot, Node.js, and Playwright's Chromium for URL scans:
+Clear A11Y runs from a clone of its repository on your machine. Nothing is downloaded from a package registry, and the scans run in a local headless browser.
+
+You need VS Code with GitHub Copilot, Node.js and [pnpm](https://pnpm.io) (through Corepack).
+
+### 1. Build the server from the repo
 
 ```sh
-npx playwright install chromium
+git clone https://github.com/greenpioneersolutions/clear-a11y.git
+cd clear-a11y
+pnpm install
+pnpm exec playwright install chromium   # the browser URL scans use
+pnpm nx run mcp:build                   # writes apps/mcp/dist/main.js
 ```
 
-### 1. Add the MCP server
+Run `pnpm nx run mcp:build` again after you pull new changes.
 
-Create `.mcp.json` in the root of your project:
+### 2. Register the server with Copilot
 
-```json
-{
-  "mcpServers": {
-    "clear-a11y": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@clear-a11y/mcp"],
-      "env": { "CLEAR_A11Y_ALLOWED_ORIGINS": "http://localhost:*" }
-    }
-  }
-}
-```
+**Working inside the Clear A11Y repo:** there is nothing to add. The repo's own `.mcp.json` already registers the server you just built.
 
-`CLEAR_A11Y_ALLOWED_ORIGINS` limits which sites Copilot can open. Widen it if you want Copilot to scan staging too, for example `http://localhost:*,https://staging.example.com`. The other settings are in the [MCP server reference](../apps/mcp/README.md#configuration).
-
-**Before `@clear-a11y/mcp` is on npm:** build it from a clone of this repo (`pnpm nx run mcp:build`) and point `command` at Node instead:
+**Scanning your own project:** create `.mcp.json` in the root of that project and point it at your clone with an absolute path:
 
 ```json
 {
@@ -64,13 +59,16 @@ Create `.mcp.json` in the root of your project:
     "clear-a11y": {
       "type": "stdio",
       "command": "node",
-      "args": ["/absolute/path/to/clear-a11y/apps/mcp/dist/main.js"]
+      "args": ["/absolute/path/to/clear-a11y/apps/mcp/dist/main.js"],
+      "env": { "CLEAR_A11Y_ALLOWED_ORIGINS": "http://localhost:*" }
     }
   }
 }
 ```
 
-The Clear A11Y repo already includes a `.mcp.json` like this, so you can try it out on the repo's own fixtures after `pnpm nx run mcp:build`.
+**Every project at once:** put the same `mcpServers` entry in your Copilot user configuration, `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json` if you set `COPILOT_HOME`).
+
+`CLEAR_A11Y_ALLOWED_ORIGINS` limits which sites Copilot can open. Widen it if you want Copilot to scan staging too, for example `http://localhost:*,https://staging.example.com`. The other settings are in the [MCP server reference](../apps/mcp/README.md#configuration).
 
 **Older "Local" chat sessions** read `.vscode/mcp.json` instead, and that file uses a `servers` key rather than `mcpServers`:
 
@@ -79,8 +77,8 @@ The Clear A11Y repo already includes a `.mcp.json` like this, so you can try it 
   "servers": {
     "clear-a11y": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@clear-a11y/mcp"],
+      "command": "node",
+      "args": ["/absolute/path/to/clear-a11y/apps/mcp/dist/main.js"],
       "env": { "CLEAR_A11Y_ALLOWED_ORIGINS": "http://localhost:*" }
     }
   }
@@ -89,19 +87,22 @@ The Clear A11Y repo already includes a `.mcp.json` like this, so you can try it 
 
 VS Code is retiring the Local harness in February 2027, so prefer `.mcp.json`.
 
-### 2. Teach Copilot the workflow (recommended)
+### 3. Teach Copilot the workflow (recommended)
 
-The [Clear A11Y skill](../packages/mcp-tools/SKILL.md) teaches Copilot the loop below and how to treat page text safely. Copilot reads project skills from `.github/skills/`. Save the file as:
+The [Clear A11Y skill](../packages/mcp-tools/SKILL.md) teaches Copilot the loop below and how to treat page text safely. Copy it from your clone into the project you are working on:
 
+```sh
+mkdir -p .github/skills/clear-a11y
+cp /absolute/path/to/clear-a11y/packages/mcp-tools/SKILL.md .github/skills/clear-a11y/SKILL.md
 ```
-.github/skills/clear-a11y/SKILL.md
-```
+
+To use it in every project, copy it to `~/.copilot/skills/clear-a11y/SKILL.md` instead.
 
 The folder name must stay `clear-a11y`, because it has to match the `name` in the file. Otherwise VS Code skips the skill without telling you. With the skill installed, Copilot loads it automatically when you ask about accessibility, and you can also run it as `/clear-a11y`.
 
 Without the skill, Copilot can still read the same text from the server's `clear-a11y://skill` resource.
 
-### 3. Pick the Copilot harness
+### 4. Pick the Copilot harness
 
 Open Copilot Chat, start a new chat, and choose **Copilot** in the **Session Target** control. VS Code starts the MCP server the first time Copilot needs it. To check that it's running, open the Command Palette and run **MCP: List Servers**.
 
@@ -137,9 +138,9 @@ The loop Copilot follows (the skill spells it out):
 
 **Copilot doesn't seem to know about Clear A11Y.** Check that `.mcp.json` is at the root of the folder you opened, that the session target is **Copilot**, and that **MCP: List Servers** shows `clear-a11y` running. If it failed to start, select it and choose **Show Output** to see why. If your organization manages Copilot, an admin policy may turn MCP servers off; ask your admin.
 
-**`npx` fails with a 404.** The package isn't on npm yet. Use the local build shown in [Add the MCP server](#1-add-the-mcp-server).
+**The server fails with "Cannot find module ... dist/main.js".** The server isn't built, or the path is wrong. Run `pnpm nx run mcp:build` in your clone, and check that the path in `.mcp.json` is absolute and ends in `apps/mcp/dist/main.js`.
 
-**A scan says the browser is missing.** Run `npx playwright install chromium` once.
+**A scan says the browser is missing.** Run `pnpm exec playwright install chromium` once in your clone.
 
 **A scan says the URL isn't allowed.** Add its origin to `CLEAR_A11Y_ALLOWED_ORIGINS`.
 

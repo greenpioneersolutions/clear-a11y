@@ -6,29 +6,35 @@ This is the "no API key" way to get AI judgment: the deterministic engines run l
 
 ## Install
 
-URL scans use Playwright's Chromium. Install it once:
+The server runs from a clone of the Clear A11Y repository. Build it once (and again after you pull changes):
 
 ```sh
-npx playwright install chromium
+git clone https://github.com/greenpioneersolutions/clear-a11y.git
+cd clear-a11y
+pnpm install
+pnpm exec playwright install chromium   # the browser URL scans use
+pnpm nx run mcp:build                   # writes apps/mcp/dist/main.js
 ```
+
+Then register `node /absolute/path/to/clear-a11y/apps/mcp/dist/main.js` as a stdio server in your agent. Inside the Clear A11Y repo itself there is nothing to register: its `.mcp.json` already does it for Claude Code and GitHub Copilot.
 
 ### Claude Code
 
 ```sh
-claude mcp add clear-a11y -- npx -y @clear-a11y/mcp
+claude mcp add clear-a11y -- node /absolute/path/to/clear-a11y/apps/mcp/dist/main.js
 ```
 
 With an origin allowlist (recommended when the agent works unattended):
 
 ```sh
-claude mcp add clear-a11y -e CLEAR_A11Y_ALLOWED_ORIGINS='http://localhost:*' -- npx -y @clear-a11y/mcp
+claude mcp add clear-a11y -e CLEAR_A11Y_ALLOWED_ORIGINS='http://localhost:*' -- node /absolute/path/to/clear-a11y/apps/mcp/dist/main.js
 ```
 
-To teach Claude Code the workflow, save [`SKILL.md`](https://github.com/greenpioneersolutions/clear-a11y/blob/main/packages/mcp-tools/SKILL.md) (it ships in this package, at `@clear-a11y/mcp/SKILL.md`) as `.claude/skills/clear-a11y/SKILL.md` in your project, or under `~/.claude/skills/clear-a11y/` for every project. With the package installed locally:
+To teach Claude Code the workflow, copy [`SKILL.md`](https://github.com/greenpioneersolutions/clear-a11y/blob/main/packages/mcp-tools/SKILL.md) from your clone to `.claude/skills/clear-a11y/SKILL.md` in your project, or under `~/.claude/skills/clear-a11y/` for every project:
 
 ```sh
 mkdir -p .claude/skills/clear-a11y
-cp node_modules/@clear-a11y/mcp/SKILL.md .claude/skills/clear-a11y/SKILL.md
+cp /absolute/path/to/clear-a11y/packages/mcp-tools/SKILL.md .claude/skills/clear-a11y/SKILL.md
 ```
 
 Agents that don't load skills can read the same text from the `clear-a11y://skill` resource; the server's instructions point to it.
@@ -42,17 +48,17 @@ Most clients take a JSON entry like this (Claude Desktop `claude_desktop_config.
   "mcpServers": {
     "clear-a11y": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@clear-a11y/mcp"],
+      "command": "node",
+      "args": ["/absolute/path/to/clear-a11y/apps/mcp/dist/main.js"],
       "env": { "CLEAR_A11Y_ALLOWED_ORIGINS": "http://localhost:*" }
     }
   }
 }
 ```
 
-VS Code's older Local chat sessions (being retired in February 2027) read `.vscode/mcp.json` instead, which uses a top-level `servers` key in place of `mcpServers`. For Copilot, save `SKILL.md` as `.github/skills/clear-a11y/SKILL.md`. The [Copilot guide](../../docs/copilot.md) covers setup and troubleshooting.
+VS Code's older Local chat sessions (being retired in February 2027) read `.vscode/mcp.json` instead, which uses a top-level `servers` key in place of `mcpServers`. For Copilot, copy `SKILL.md` to `.github/skills/clear-a11y/SKILL.md`. The [Copilot guide](../../docs/copilot.md) covers setup and troubleshooting.
 
-The server speaks MCP over stdio. The binary is `clear-a11y-mcp`. To share one server with a team over HTTP instead, turn on the `/mcp` endpoint of the self-hosted [Clear A11Y server](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/server) (see the [MCP guide](https://greenpioneersolutions.github.io/clear-a11y/guides/mcp/#remote-a-shared-server)). The tools themselves live in [`@clear-a11y/mcp-tools`](https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/mcp-tools), which both servers use.
+The server speaks MCP over stdio. To share one server with a team over HTTP instead, turn on the `/mcp` endpoint of the self-hosted [Clear A11Y server](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/server) (see the [MCP guide](https://greenpioneersolutions.github.io/clear-a11y/guides/mcp/#remote-a-shared-server)). The tools themselves live in [`@clear-a11y/mcp-tools`](https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/mcp-tools), which both servers use.
 
 ## Configuration
 

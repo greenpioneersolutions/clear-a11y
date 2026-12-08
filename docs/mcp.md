@@ -8,18 +8,22 @@ Clear A11Y is deterministic first, AI second. The deterministic engines (axe-cor
 
 ## Set up
 
+Clear A11Y runs from a clone of this repository. Build the server once (and again after you pull changes):
+
 ```sh
-npx playwright install chromium                         # once, for URL scans
-claude mcp add clear-a11y -- npx -y @clear-a11y/mcp     # Claude Code
+pnpm install
+pnpm exec playwright install chromium                                       # once, for URL scans
+pnpm nx run mcp:build                                                       # writes apps/mcp/dist/main.js
+claude mcp add clear-a11y -- node /absolute/path/to/clear-a11y/apps/mcp/dist/main.js   # Claude Code
 ```
+
+Inside the Clear A11Y repo there is nothing to register: its `.mcp.json` already points Claude Code and GitHub Copilot at the built server.
 
 To scan native apps with `scan_app` you also need Appium and a device on your machine; see [Scanning a native app](#scanning-a-native-app-scan_app).
 
-Until `@clear-a11y/mcp` is on npm, build it from a clone (`pnpm nx run mcp:build`) and register `node /path/to/clear-a11y/apps/mcp/dist/main.js` instead.
+GitHub Copilot in VS Code: add the server to `.mcp.json` at your project root and copy the skill to `.github/skills/clear-a11y/SKILL.md`. The [Copilot guide](copilot.md) walks through it.
 
-GitHub Copilot in VS Code: add the server to `.mcp.json` at your project root and save the skill to `.github/skills/clear-a11y/SKILL.md`. The [Copilot guide](copilot.md) walks through it.
-
-Other clients: a stdio server with command `npx` and args `["-y", "@clear-a11y/mcp"]`. Full configuration, including environment variables, is in the [package README](../apps/mcp/README.md).
+Other clients: a stdio server with command `node` and args `["/absolute/path/to/clear-a11y/apps/mcp/dist/main.js"]`. Full configuration, including environment variables, is in the [package README](../apps/mcp/README.md).
 
 To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/SKILL.md` in your project. Other agents can read it from the `clear-a11y://skill` resource.
 

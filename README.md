@@ -159,7 +159,6 @@ Your end-to-end tests already sign in and walk through flows; Clear A11Y rides a
 ```sh
 pnpm nx run mcp:build
 claude mcp add clear-a11y -- node /path/to/clear-a11y/apps/mcp/dist/main.js
-# once published: claude mcp add clear-a11y -- npx -y @clear-a11y/mcp
 ```
 
 Your agent can scan, walk the keyboard focus path, judge `needs-review` items, get code-level fix guidance for each finding, fix the code and prove each fix with `retest`. It can also explain any rule or WCAG criterion (`explain_rule`, `lookup_wcag`, `aria_pattern`), answering from Clear A11Y's own rule docs with links to the W3C text. Your own agent is the judge, so no API key is needed. In a terminal, `clear-a11y explain <rule or SC>` gives the same answers. See [docs/mcp.md](docs/mcp.md) and the bundled [SKILL.md](packages/mcp-tools/SKILL.md). Teams can also serve the scan tools from the self-hosted server at `/mcp` ([remote setup](docs/mcp.md#remote-a-shared-server)).
