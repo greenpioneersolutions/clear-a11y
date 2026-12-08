@@ -11,7 +11,7 @@ pnpm install
 pnpm nx run server:serve            # builds, then listens on http://127.0.0.1:3000
 ```
 
-Or with Docker (see [Docker](#docker)).
+Or in a container with Docker or Podman (see [Containers](#containers-docker-or-podman)).
 
 ## API
 
@@ -134,7 +134,7 @@ It also caps `config.native.timeoutMs` at `CLEAR_A11Y_MAX_TIMEOUT_MS` and `confi
 
 Things to know:
 
-- The worker changes the text size with `adb` (Android) or `xcrun simctl` (iOS simulators), so those tools must be on the `PATH` of the machine that runs the worker, not only Appium's. The Docker image has neither: in a container, either run the worker on the device's host instead, or send `"config": { "native": { "fontScales": [] } }` to skip the larger text check.
+- The worker changes the text size with `adb` (Android) or `xcrun simctl` (iOS simulators), so those tools must be on the `PATH` of the machine that runs the worker, not only Appium's. The container image has neither: in a container, either run the worker on the device's host instead, or send `"config": { "native": { "fontScales": [] } }` to skip the larger text check.
 - App scans open no web address, so `ALLOWED_TARGETS` and the SSRF guard do not apply to them. A request cannot point the server at another Appium server.
 - Schedules and the remote MCP endpoint take web targets only.
 
@@ -530,10 +530,14 @@ The tools are the same code as the local `@clear-a11y/mcp` server ([`@clear-a11y
 
 Not in scope: user accounts, multiple tenants, a web UI. Put a reverse proxy with TLS in front when you expose it.
 
-## Docker
+## Containers (Docker or Podman)
 
 ```sh
 docker build -f apps/server/Dockerfile -t clear-a11y/server .      # or: pnpm nx run server:docker-build
+# or
+podman build --format docker --ignorefile apps/server/Dockerfile.dockerignore \
+  -f apps/server/Dockerfile -t clear-a11y/server .                 # or: pnpm nx run server:podman-build
+
 docker run --rm -p 3000:3000 \
   -e CLEAR_A11Y_TOKEN="$(openssl rand -hex 24)" \
   -e ALLOWED_TARGETS=https://staging.example.com \
@@ -541,17 +545,18 @@ docker run --rm -p 3000:3000 \
   clear-a11y/server
 ```
 
-The image is based on `mcr.microsoft.com/playwright:v1.61.1-noble` (the same Playwright version as the workspace, so the browsers match), installs only production dependencies with `pnpm deploy`, runs as the non-root `pwuser`, keeps data in the `/data` volume, and has a `HEALTHCHECK` on `/health`. The image sets `HOST=0.0.0.0`, so `CLEAR_A11Y_TOKEN` is required.
+For Podman, run the same command with `podman`. The image is based on `mcr.microsoft.com/playwright:v1.61.1-noble` (the same Playwright version as the workspace, so the browsers match), installs only production dependencies with `pnpm deploy`, runs as the non-root `pwuser`, keeps data in the `/data` volume, and has a `HEALTHCHECK` on `/health` (Podman keeps it only with `--format docker`). The image sets `HOST=0.0.0.0`, so `CLEAR_A11Y_TOKEN` is required.
 
-With Redis and more workers:
+With Redis and more workers, put both containers on one network (`--link` is legacy in Docker and missing in Podman):
 
 ```sh
-docker run -d --name redis redis:7
-docker run -d --link redis -e REDIS_URL=redis://redis:6379 -e CLEAR_A11Y_TOKEN=... \
+docker network create clear-a11y
+docker run -d --name redis --network clear-a11y docker.io/library/redis:7
+docker run -d --network clear-a11y -e REDIS_URL=redis://redis:6379 -e CLEAR_A11Y_TOKEN=... \
   -e CLEAR_A11Y_WORKERS=2 -v clear-a11y-data:/data -p 3000:3000 clear-a11y/server
 ```
 
-Every server sharing a Redis queue must share `DATA_DIR` (one volume), because results are files.
+Every server sharing a Redis queue must share `DATA_DIR` (one volume), because results are files. Health checks and every difference between Docker and Podman: [Running in a container](../../docs/containers.md).
 
 More: [docs/self-hosting.md](../../docs/self-hosting.md).
 

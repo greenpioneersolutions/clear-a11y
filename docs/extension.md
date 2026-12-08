@@ -66,36 +66,38 @@ The bridge prints a pairing code such as `K7QM-3XRT`. Then, in the side panel:
 
 Flags:
 
-| Flag                    | Default                 | What it does                                                               |
-| ----------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| `--port`                | `7341`                  | Port to listen on.                                                         |
-| `--host`                | `127.0.0.1`             | Address to listen on. Only loopback addresses are accepted outside Docker. |
-| `--extension-id <list>` | the pinned ID           | Extra extension IDs to trust, for example a Chrome Web Store build.        |
-| `-c, --config <file>`   |                         | A Clear A11Y config file (engines, AI provider).                           |
-| `-o, --out <dir>`       | `.clear-a11y/extension` | Where saved scans go.                                                      |
-| `--no-save`             |                         | Don't save scans to disk.                                                  |
+| Flag                    | Default                 | What it does                                                                            |
+| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `--port`                | `7341`                  | Port to listen on.                                                                      |
+| `--host`                | `127.0.0.1`             | Address to listen on. Only loopback addresses are accepted outside the container image. |
+| `--extension-id <list>` | the pinned ID           | Extra extension IDs to trust, for example a Chrome Web Store build.                     |
+| `-c, --config <file>`   |                         | A Clear A11Y config file (engines, AI provider).                                        |
+| `-o, --out <dir>`       | `.clear-a11y/extension` | Where saved scans go.                                                                   |
+| `--no-save`             |                         | Don't save scans to disk.                                                               |
 
-### With Docker
+### In a container (Docker or Podman)
 
-Use this if you would rather not install Node and Playwright browsers on your computer.
+Use this if you would rather not install Node and Playwright browsers on your computer. The image works with Docker and with Podman. Build it once from the repository root:
 
 ```sh
 docker build -f apps/cli/Dockerfile -t clear-a11y/cli .
-mkdir -p .clear-a11y
-docker run --rm -it -p 127.0.0.1:7341:7341 --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/.clear-a11y:/data" clear-a11y/cli
+# or
+podman build --format docker --ignorefile apps/cli/Dockerfile.dockerignore -f apps/cli/Dockerfile -t clear-a11y/cli .
 ```
 
-The program in the image runs as a non-root user. `--user "$(id -u):$(id -g)"` runs it as you instead, so it can write saved scans into the `.clear-a11y` folder you mounted, and the files belong to you. `-e HOME=/tmp` gives the browser a writable home folder, because your user has none inside the image. Create the folder first: if it is missing, Docker creates it owned by root and saving fails. If you don't need the reports on your own disk, use a named volume instead, which needs neither step:
+Then start the local engine. Scans are saved in a named volume:
 
 ```sh
 docker run --rm -it -p 127.0.0.1:7341:7341 -v clear-a11y-data:/data clear-a11y/cli
+# or
+podman run --rm -it -p 127.0.0.1:7341:7341 -v clear-a11y-data:/data clear-a11y/cli
 ```
 
-If saving fails anyway, the scan still finishes and shows its results in the panel; the bridge prints a warning that the report was not saved.
+To save scans into a folder on your computer instead, the two runtimes need different flags; [Running in a container](containers.md#the-chrome-extensions-local-engine-cli-image) has both commands. If saving fails, the scan still finishes and shows its results in the panel; the bridge prints a warning that the report was not saved.
 
 The terminal prints `Clear A11Y engine listening on ws://127.0.0.1:7341`, followed by a note that it is listening on all interfaces inside the container. That is expected: only the `-p 127.0.0.1:7341:7341` mapping decides who can reach it. Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
 
-Under Docker, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, run `connect` from your clone instead (see [From your clone](#from-your-clone)).
+In a container, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, run `connect` from your clone instead (see [From your clone](#from-your-clone)).
 
 ### Pairing
 
@@ -148,7 +150,7 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 
 ## Troubleshooting
 
-**The panel says it cannot find the local engine.** Check that `clear-a11y connect` is running and the port matches (default `7341`). If you used Docker, check that `-p 127.0.0.1:7341:7341` is in the command.
+**The panel says it cannot find the local engine.** Check that `clear-a11y connect` is running and the port matches (default `7341`). If you used a container, check that `-p 127.0.0.1:7341:7341` is in the command.
 
 **The bridge refuses my extension.** It only trusts the pinned unpacked ID by default. Check the ID on `chrome://extensions`; if it differs (a store build or a rebuilt copy with its own key), run `clear-a11y connect --extension-id <id>`.
 
@@ -158,13 +160,13 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 
 **The pairing code is rejected.** Codes work once and expire after 10 minutes, and five wrong tries replace the code. Use the newest code in the terminal. Codes use uppercase letters and digits, and leave out the look-alikes `0`, `O`, `1`, `I` and `L`.
 
-**The bridge refuses to start with a non-loopback host.** That is deliberate. Only the Docker image may listen on other addresses, and you should then publish the port with `127.0.0.1:` as shown above.
+**The bridge refuses to start with a non-loopback host.** That is deliberate. Only the container image may listen on other addresses, and you should then publish the port with `127.0.0.1:` as shown above.
 
 **"Clear A11Y needs access to this site".** Chrome has not given the extension access to the site yet. Choose **Scan this page** again and allow access when Chrome asks.
 
 **"Chrome does not let extensions check this page".** It is a Chrome page or the Web Store. Open a normal web page.
 
-**Interactive checks did not run.** You declined them for this site, the tab moved to a different site after you chose **Scan this page** (interactive checks only run on the site you allowed), the page is a `localhost` dev server and the bridge runs in Docker, or the bridge could not start a browser. Install one with `pnpm exec playwright install chromium`, then allow interactive checks for the site again.
+**Interactive checks did not run.** You declined them for this site, the tab moved to a different site after you chose **Scan this page** (interactive checks only run on the site you allowed), the page is a `localhost` dev server and the bridge runs in a container, or the bridge could not start a browser. Install one with `pnpm exec playwright install chromium`, then allow interactive checks for the site again.
 
 **The debugging banner stays after a scan.** Close the side panel or the tab; Chrome detaches the debugger. If it keeps happening, file an issue with the bridge's terminal output.
 

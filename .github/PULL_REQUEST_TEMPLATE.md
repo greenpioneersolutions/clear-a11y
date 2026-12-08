@@ -32,6 +32,7 @@ Closes #
 
 - [ ] Docs updated in this PR: rule page, README, CLI reference, as relevant.
 - [ ] An ADR in `docs/adr/` if this makes an architecture, Finding schema, provider policy or public API decision.
+- [ ] If this touches a Dockerfile, an ignore file, a container command in the docs, or how the bridge or server starts: it works and is documented for both Docker and Podman ([ADR 0029](../docs/adr/0029-container-runtimes.md), `tools/containers/smoke.sh`).
 
 **Commits**
 

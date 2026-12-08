@@ -20,6 +20,6 @@ export function isLoopbackHost(host: string): boolean {
 export function assertBindable(host: string, env: NodeJS.ProcessEnv = process.env): void {
   if (isLoopbackHost(host) || env['CLEAR_A11Y_CONTAINER'] === '1') return;
   throw new Error(
-    `Refusing to bind the bridge to non-loopback host "${host}". Use 127.0.0.1, or set CLEAR_A11Y_CONTAINER=1 inside the Docker image (and map the port to 127.0.0.1).`,
+    `Refusing to bind the bridge to non-loopback host "${host}". Use 127.0.0.1, or set CLEAR_A11Y_CONTAINER=1 inside the container image (and map the port to 127.0.0.1).`,
   );
 }

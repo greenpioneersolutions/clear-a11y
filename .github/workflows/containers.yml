@@ -1,0 +1,81 @@
+name: Containers (Docker and Podman)
+
+# ADR 0029: Docker and Podman are both supported. This builds the CLI and server images with each
+# runtime, through the same Nx targets contributors use (<app>:docker-build, <app>:podman-build),
+# and runs tools/containers/smoke.sh, which uses the same flags as docs/containers.md: a real scan
+# with Chromium inside the container, the server's health check, the bridge's 127.0.0.1 port
+# mapping, and a writable bind mount owned by the host user.
+#
+# Separate from ci.yml because each job pulls the Playwright base image (~2 GB) and builds the
+# workspace inside it, which nothing else needs. It runs when the images, the code they start, or
+# the Playwright version (which must match the base image tag) change, and weekly, because the
+# runner's Docker and Podman get updated under us. Fork-safe: no secrets, no Nx Cloud, no registry
+# login, read-only access to the repository.
+on:
+  pull_request:
+    paths:
+      - 'apps/cli/Dockerfile*'
+      - 'apps/server/Dockerfile*'
+      - 'apps/cli/package.json'
+      - 'apps/server/package.json'
+      - 'apps/cli/src/connect.ts'
+      - 'apps/server/src/**'
+      - 'packages/bridge/src/**'
+      - 'pnpm-workspace.yaml'
+      - 'tools/containers/**'
+      - '.github/workflows/containers.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/cli/Dockerfile*'
+      - 'apps/server/Dockerfile*'
+      - 'apps/cli/package.json'
+      - 'apps/server/package.json'
+      - 'apps/cli/src/connect.ts'
+      - 'apps/server/src/**'
+      - 'packages/bridge/src/**'
+      - 'pnpm-workspace.yaml'
+      - 'tools/containers/**'
+      - '.github/workflows/containers.yml'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NX_NO_CLOUD: true
+  NX_DAEMON: false
+
+jobs:
+  smoke:
+    name: ${{ matrix.app }} image on ${{ matrix.runtime }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # One runtime failing must not hide whether the other one works.
+      fail-fast: false
+      matrix:
+        runtime: [docker, podman]
+        app: [cli, server]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The build happens inside the image; the host only needs Nx to run the target.
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup
+
+      - name: Show the container runtime
+        run: ${{ matrix.runtime }} version
+
+      - name: Build the ${{ matrix.app }} image with ${{ matrix.runtime }}
+        run: pnpm nx run ${{ matrix.app }}:${{ matrix.runtime }}-build
+
+      - name: Smoke test the ${{ matrix.app }} image under ${{ matrix.runtime }}
+        run: tools/containers/smoke.sh ${{ matrix.runtime }} ${{ matrix.app }}

@@ -90,6 +90,8 @@ interface Pending {
   resolve(value: unknown): void;
   reject(error: Error): void;
   timer: NodeJS.Timeout;
+  /** Called synchronously when the answer arrives, before the promise settles (RelayCore ordering). */
+  arrived?: () => void;
 }
 
 interface Relay {
@@ -234,7 +236,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   }
 
   /** Sends a cdp-* request to the extension; resolves with its cdp-response. */
-  function request(conn: ExtensionConnection, build: RequestBuilder): Promise<unknown> {
+  function request(
+    conn: ExtensionConnection,
+    build: RequestBuilder,
+    arrived?: () => void,
+  ): Promise<unknown> {
     if (conn.closed) return Promise.reject(new Error(DISCONNECTED));
     const reqId = nextReqId++;
     return new Promise<unknown>((resolve, reject) => {
@@ -242,7 +248,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         conn.pending.delete(reqId);
         reject(new Error(NO_ANSWER));
       }, commandTimeoutMs);
-      conn.pending.set(reqId, { resolve, reject, timer });
+      conn.pending.set(reqId, { resolve, reject, timer, ...(arrived ? { arrived } : {}) });
       send(conn, build(reqId));
     });
   }
@@ -386,6 +392,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     if (!pending) return;
     conn.pending.delete(message.reqId);
     clearTimeout(pending.timer);
+    pending.arrived?.();
     if (message.error !== undefined) pending.reject(new Error(message.error));
     else pending.resolve(message.result);
   }
@@ -529,15 +536,19 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         if (!isRecord(targetInfo)) throw new Error('Your browser did not describe the tab');
         return targetInfo;
       },
-      command: (method, params, sessionId) =>
-        request(conn, (reqId) => ({
-          type: 'cdp-command',
-          reqId,
-          tabId,
-          method,
-          ...(sessionId !== undefined ? { sessionId } : {}),
-          ...(params !== undefined ? { params } : {}),
-        })),
+      command: (method, params, sessionId, arrived) =>
+        request(
+          conn,
+          (reqId) => ({
+            type: 'cdp-command',
+            reqId,
+            tabId,
+            method,
+            ...(sessionId !== undefined ? { sessionId } : {}),
+            ...(params !== undefined ? { params } : {}),
+          }),
+          arrived,
+        ),
     };
     const relay: Relay = {
       path,

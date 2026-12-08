@@ -67,6 +67,13 @@ describe('extension Local mode (integration)', () => {
       extensionIds: [ext.id],
       outDir,
       config: LOCAL_TEST_CONFIG,
+      // Warnings and errors only, so a scan that stalls or fails in CI says where (passing runs stay quiet).
+      log: {
+        debug: () => undefined,
+        info: () => undefined,
+        warn: (message, data) => console.warn('[bridge]', message, data ?? ''),
+        error: (message, data) => console.error('[bridge]', message, data ?? ''),
+      },
     });
     url = fixtures.url(FIXTURE);
     page = await openTab(ext.context, url);

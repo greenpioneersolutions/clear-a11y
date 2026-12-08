@@ -114,6 +114,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     description: 'Run the Clear A11Y API server and workers on your own machine or in a container.',
   },
   {
+    source: 'docs/containers.md',
+    slug: 'guides/containers',
+    title: 'Running in a container (Docker or Podman)',
+    description:
+      'Build and run the Clear A11Y CLI and server images with Docker or Podman, and where the two differ.',
+  },
+  {
     source: 'apps/server/README.md',
     slug: 'guides/server-api',
     title: 'Server API reference',
@@ -296,6 +303,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0028-native-app-scanning',
     description:
       'ADR 0028: native app scanning with Appium, captures and pure checks; the Finding schema is unchanged.',
+  },
+  {
+    source: 'docs/adr/0029-container-runtimes.md',
+    slug: 'architecture/adr/0029-container-runtimes',
+    description:
+      'ADR 0029: Docker and Podman are both supported; one Dockerfile per image, documented and tested for both.',
   },
   {
     source: 'CONTRIBUTING.md',

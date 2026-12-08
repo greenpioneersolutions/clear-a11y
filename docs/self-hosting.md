@@ -4,7 +4,7 @@ Clear A11Y runs entirely on your own machines. There are three ways to run scans
 
 1. **CLI** (`clear-a11y scan <url>`): one scan, results in a folder. No server.
 2. **API server on one machine** (`apps/server`, SQLite queue): submit scans over HTTP, poll, fetch reports. No Redis, no database server.
-3. **API server for a team** (Docker, optionally Redis): several workers, one shared queue.
+3. **API server for a team** (a Docker or Podman container, optionally Redis): several workers, one shared queue.
 
 Nothing here needs a SaaS account, Nx Cloud, or an AI key. AI providers are opt-in and bring-your-own (see [providers.md](providers.md)).
 
@@ -28,8 +28,17 @@ Because it only listens on loopback, no token is needed. Scanning a site on your
 
 ## 2. A container for a team
 
+The server image works with Docker and with Podman. Build it from the repository root:
+
 ```sh
 docker build -f apps/server/Dockerfile -t clear-a11y/server .
+# or
+podman build --format docker --ignorefile apps/server/Dockerfile.dockerignore -f apps/server/Dockerfile -t clear-a11y/server .
+```
+
+Podman needs `--format docker` to keep the image's health check. Then run it (for Podman, replace `docker` with `podman`):
+
+```sh
 docker run -d --name clear-a11y -p 3000:3000 \
   -e CLEAR_A11Y_TOKEN="$(openssl rand -hex 24)" \
   -e ALLOWED_TARGETS=https://staging.example.com,https://*.preview.example.com \
@@ -41,6 +50,7 @@ docker run -d --name clear-a11y -p 3000:3000 \
 - In the container the server binds `0.0.0.0`, so a token is required. Clients send `Authorization: Bearer <token>`.
 - Put a reverse proxy with TLS in front of it and set `TRUST_PROXY=true` so the rate limit sees real client IPs.
 - Set `ALLOWED_TARGETS` to the origins your team scans. Without it, any public address is allowed and private addresses are refused.
+- Health checks, Redis on a shared network, and every place Docker and Podman differ are in [Running in a container](containers.md).
 
 ## 3. More workers with Redis
 
@@ -49,10 +59,10 @@ Set `REDIS_URL` and the queue becomes BullMQ on Redis. Run as many server contai
 All containers must mount the same `DATA_DIR` volume: results and screenshots are files, and any container may be asked for any scan's report.
 
 ```yaml
-# docker-compose.yml (sketch)
+# compose.yaml (sketch): docker compose up -d, or podman compose up -d
 services:
   redis:
-    image: redis:7
+    image: docker.io/library/redis:7
   api:
     image: clear-a11y/server
     environment:
@@ -189,7 +199,7 @@ claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
 
 ## Native app scans
 
-The server can also scan Android and iOS apps (`POST /scans` with `kind: "app"`), driving an emulator, simulator or device through an Appium server. It is off by default. Turn it on with `CLEAR_A11Y_ALLOW_APP_SCANS=on` on a machine that has Appium 3, the device and its tools (`adb` for Android, Xcode's `xcrun simctl` for iOS simulators), and set `CLEAR_A11Y_APPIUM_URL` if Appium is not at `http://127.0.0.1:4723`. Requests cannot choose another Appium server, a build file or a source folder. The Docker image has no Appium, `adb` or Xcode, so app scans fit a worker on the device's host better than a container. The request body, the refused fields and the limits are in the [server README](../apps/server/README.md#native-app-scans); how app scans work is in [Native apps](native.md).
+The server can also scan Android and iOS apps (`POST /scans` with `kind: "app"`), driving an emulator, simulator or device through an Appium server. It is off by default. Turn it on with `CLEAR_A11Y_ALLOW_APP_SCANS=on` on a machine that has Appium 3, the device and its tools (`adb` for Android, Xcode's `xcrun simctl` for iOS simulators), and set `CLEAR_A11Y_APPIUM_URL` if Appium is not at `http://127.0.0.1:4723`. Requests cannot choose another Appium server, a build file or a source folder. The container image has no Appium, `adb` or Xcode, so app scans fit a worker on the device's host better than a container. The request body, the refused fields and the limits are in the [server README](../apps/server/README.md#native-app-scans); how app scans work is in [Native apps](native.md).
 
 ## Settings and API
 

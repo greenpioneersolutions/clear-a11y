@@ -37,7 +37,7 @@ apps/                         Deployable or user-facing shells. Thin. No detecti
   cli/                        clear-a11y CLI                      (public npm: clear-a11y)
   mcp/                        stdio MCP server                    (public npm: @clear-a11y/mcp)
   action/                     GitHub Action / PR agent            (released as a GitHub Action)
-  server/                     NestJS API + BullMQ workers         (private; Docker image)
+  server/                     NestJS API + BullMQ workers         (private; container image)
   desktop/                    Electron app                        (private; GitHub Releases)
   docs/                       Documentation site                  (private; GitHub Pages)
 packages/                     Libraries. All real logic lives here.
@@ -97,6 +97,7 @@ Additional rules:
 - **No circular dependencies.** `nx graph` must stay acyclic.
 - **Apps are thin.** An app parses input, calls `runner`/`reporter`, and renders output. If you are writing analysis logic in `apps/`, move it to a package.
 - `publish:public` projects must not depend on `publish:private` projects at runtime.
+- **Containers run on Docker and Podman** ([ADR 0029](docs/adr/0029-container-runtimes.md)). One Dockerfile per image, using only features both support. Every container command in the docs has a Podman equivalent, and differences go in the table in `docs/containers.md`. Changes to images or their docs keep `tools/containers/smoke.sh` passing under both.
 
 ### Nx practices
 
