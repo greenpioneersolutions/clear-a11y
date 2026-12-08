@@ -23,8 +23,8 @@ Clear A11Y is built around a small number of firm principles. Your rollout will 
 ## Set expectations honestly
 
 - **It's 0.x software.** The Finding format and APIs may change before 1.0. Pin versions and read the changelog before upgrading.
-- **It isn't on npm yet.** Version 0.1.0 is tagged in this repository. Until packages are published, build from the `v0.1.0` tag (see [Install for your organization](#install-for-your-organization)). The GitHub Action becomes available as `@action-v0` with the first npm release.
-- **The benchmark is promising but unproven on your sites.** On seeded fixtures, Clear A11Y finds 85.8% of issues against 14.2% for axe-core alone. Those fixtures were written alongside the engines, though. Your own pilot (step 1 below) is what tells you how much of _your_ audits it catches.
+- **It isn't on npm yet.** Version 0.1.0 is tagged in this repository, but much of what this guide uses (`retest`, `issues`, `fix`, `analytics`, `watch`, `diff`) landed after it. Until packages are published, build from `main` (see [Install for your organization](#install-for-your-organization)). The GitHub Action becomes available as `@action-v0` with the first npm release.
+- **The benchmark is promising but unproven on your sites.** On seeded fixtures, Clear A11Y finds 82.8% of issues against 14.2% for axe-core alone. Those fixtures were written alongside the engines, though; on outside test pages we didn't write (GDS, W3C BAD, W3C ACT Rules) it finds 62.8%. Your own pilot (step 1 below) is what tells you how much of _your_ audits it catches.
 - **It doesn't replace human audits.** It makes audits cheaper and catches regressions between them. Keep a periodic expert audit, and use Clear A11Y so the auditor spends time on judgment instead of rediscovering keyboard traps.
 
 ## The operating model: four loops
@@ -48,7 +48,7 @@ Don't switch it on everywhere at once. One false failure that blocks a release c
 
 1. Pick an application that has a **recent manual audit report**.
 2. Scan its staging environment: the audited pages, at desktop and mobile sizes, logged in if needed.
-3. **Score it yourself.** Go through the audit's issues and mark which ones Clear A11Y found (any tier). That's your real recall. Then go through Clear A11Y's `violation` findings and mark any that are wrong. That's your real precision.
+3. **Score it yourself.** Go through the audit's issues and mark which ones Clear A11Y found (any tier). That's your real recall. Then go through Clear A11Y's `violation` findings and mark any that are wrong. That's your real precision. `clear-a11y bench import-audit <audit.csv>` does the matching for you, locally ([guide](docs/audit-import.md)).
 4. Report false positives and missed issues upstream with the issue forms, each with a minimal HTML reproduction. They become fixtures and fixes for everyone.
 5. Decide go/no-go on the evidence. The project's own bar is 95% or better precision on `violation`.
 
@@ -74,15 +74,15 @@ Add AI judges with an approved provider, persona tasks for your key journeys, an
 
 ## Install for your organization
 
-**Today (0.1.0, from source).** Build from the tag in CI or on an internal build agent:
+**Today (from source, `main`).** Build in CI or on an internal build agent:
 
 ```sh
-git clone --branch v0.1.0 https://github.com/greenpioneersolutions/clear-a11y.git
+git clone https://github.com/greenpioneersolutions/clear-a11y.git
 cd clear-a11y
 corepack enable && pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 pnpm nx run-many -t build -p tag:publish:public
-node apps/cli/dist/main.js --version     # 0.1.0
+node apps/cli/dist/main.js --version
 ```
 
 **Once on npm.** Packages are published from CI with **npm provenance**, so your supply-chain tooling can verify they were built from this repository by its release workflow. Mirror `clear-a11y` and `@clear-a11y/*` through your internal registry (Artifactory, Nexus, GitHub Packages), pin exact versions and let Renovate or Dependabot propose upgrades.
@@ -130,7 +130,7 @@ jobs:
           fetch-depth: 0 # needed to find the files the PR changed
       - run: npm ci && npm run build && (npm start &) # or point base-url at a preview deployment
       - run: npx playwright@1.61.1 install --with-deps chromium
-      - uses: greenpioneersolutions/clear-a11y@action-v0
+      - uses: greenpioneersolutions/clear-a11y@action-v0 # available once the first release publishes the action-v0 branch
         with:
           base-url: http://localhost:3000
           routes: .github/a11y-routes.json # which source files affect which routes
@@ -166,7 +166,7 @@ Most enterprise applications start with findings. Don't let that debt block ever
 
 - Gate **only changed code** (`changed-only: true` in the Action, or scan only the routes a change affects).
 - Gate **only on `violation`**. `likely` and `needs-review` should never fail a build.
-- There's **no built-in baseline file yet**. Each finding's `id` is a stable hash of rule, target and state, so a small script that compares the `id`s in `report.json` against a stored baseline can fail only on new findings. Treat this as a stopgap, and ask for (or contribute) a built-in baseline.
+- Gate **only new findings**: keep the last accepted `report.json` as a baseline and run `clear-a11y diff baseline/report.json report.json --fail-on violation`, which exits 1 only for new findings at or above that tier. In Playwright tests, use the fixture's `baseline` option.
 
 ### Retests in the audit loop
 

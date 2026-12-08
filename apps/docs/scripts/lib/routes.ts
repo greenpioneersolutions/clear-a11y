@@ -169,7 +169,8 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
   {
     source: 'docs/personas.md',
     slug: 'guides/personas',
-    description: 'Keyboard-only and screen-reader persona agents that try to complete your tasks.',
+    description:
+      'Keyboard-only, screen-reader and voice-control persona agents that try to complete your tasks.',
   },
   {
     source: 'docs/github-action.md',
@@ -205,6 +206,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0004: opt-in run analytics, sent only to a server you run, with counts and finding ids but no page content.',
   },
   {
+    source: 'docs/adr/0005-overlapping-rules.md',
+    slug: 'architecture/adr/0005-overlapping-rules',
+    description:
+      'ADR 0005: when rules in several engines catch the same barrier, the report shows one finding.',
+  },
+  {
     source: 'docs/adr/0006-run-diff.md',
     slug: 'architecture/adr/0006-run-diff',
     description: 'ADR 0006: comparing two runs by finding id (new, fixed, recurring).',
@@ -213,6 +220,17 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     source: 'docs/adr/0007-watch-mode.md',
     slug: 'architecture/adr/0007-watch-mode',
     description: 'ADR 0007: watch mode re-scans the localhost routes a source change affects.',
+  },
+  {
+    source: 'docs/adr/0008-finding-linked-knowledge.md',
+    slug: 'architecture/adr/0008-finding-linked-knowledge',
+    description:
+      'ADR 0008: rule explanations, WCAG lookup and fix guidance tied to findings, from our own rule docs.',
+  },
+  {
+    source: 'docs/adr/0009-voice-control-engine.md',
+    slug: 'architecture/adr/0009-voice-control-engine',
+    description: 'ADR 0009: a voice control engine and a voice-control persona.',
   },
   {
     source: 'docs/adr/0010-scheduled-scans.md',
@@ -231,6 +249,24 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
     slug: 'architecture/adr/0012-browser-egress-guard',
     description:
       'ADR 0012: server scans run behind an egress proxy that checks every browser request, including redirects.',
+  },
+  {
+    source: 'docs/adr/0013-virtual-screen-reader.md',
+    slug: 'architecture/adr/0013-virtual-screen-reader',
+    description:
+      'ADR 0013: an offline virtual screen reader in engine-at for reading order, headings, landmarks and announcements.',
+  },
+  {
+    source: 'docs/adr/0014-apg-slider-radio-tree.md',
+    slug: 'architecture/adr/0014-apg-slider-radio-tree',
+    description:
+      'ADR 0014: ARIA Authoring Practices keyboard contracts for sliders, radio groups and tree views.',
+  },
+  {
+    source: 'docs/adr/0015-real-screen-reader-confirmation.md',
+    slug: 'architecture/adr/0015-real-screen-reader-confirmation',
+    description:
+      'ADR 0015: a real screen reader (VoiceOver, NVDA) only confirms existing findings.',
   },
   {
     source: 'docs/adr/0016-retest-status-model.md',

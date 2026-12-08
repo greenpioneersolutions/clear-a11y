@@ -47,7 +47,7 @@
           "!{projectRoot}/scripts/**/*.test.ts",
           "{workspaceRoot}/docs/**/*.md",
           "{workspaceRoot}/apps/*/README.md",
-          "{workspaceRoot}/apps/mcp/SKILL.md",
+          "{workspaceRoot}/packages/mcp-tools/SKILL.md",
           "{workspaceRoot}/CONTRIBUTING.md",
           "{workspaceRoot}/bench-results/*.json",
           "{workspaceRoot}/bench-results/external/*.json",

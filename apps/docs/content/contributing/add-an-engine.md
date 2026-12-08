@@ -19,13 +19,14 @@ This creates `@clear-a11y/engine-<name>` in `packages/engines/<name>` with the r
 interface Engine {
   name: string; // "engine-<name>"
   mutatesPage?: boolean; // true if run() changes the page (the runner then gives it a fresh page)
+  readsObservations?: boolean; // true if run() reads ctx.observations(); the runner runs it after the engines that record them
   run(ctx: PageContext): Promise<Finding[]>;
 }
 ```
 
 The engine gets a live page that is already in the state to test. Keep analysis in pure functions and browser I/O in the engine. Validate your own options from `ctx.config.<name>` with Zod. Build every finding with `createFinding()` from `@clear-a11y/core`, which checks the schema (a `needs-review` finding needs a `question`).
 
-An engine may depend only on `core` and `browser`. **Engines never import other engines.** If your engine needs another engine's output, the runner passes it along.
+An engine may depend only on `core` and `browser`. **Engines never import other engines.** If your engine needs another engine's output, the runner passes it along: an engine shares what it saw with `ctx.recordObservation()`, and an engine that sets `readsObservations` reads it with `ctx.observations()` ([ADR 0018](/architecture/adr/0018-engine-observations/)).
 
 ## 3. Register it in the runner
 

@@ -67,6 +67,6 @@ With `analytics: { endpoint: 'https://a11y.internal.example.com/runs', tokenEnv:
 
 ## Which engines run where
 
-Only engines that read the page run on your test's page: `static` (axe-core), `voice` and, if you configured an AI provider, `ai`. The engines that press keys, click or resize (`keyboard`, `states`, `visual`, `at`, `widgets`, `personas`) are off by default. With `interactive: true` they run on a new tab in the same browser context, so they are signed in like your test but never touch its page.
+Only engines that read the page run on your test's page: `static` (axe-core), `voice`, `pdf` when turned on (`engines.pdf`, needs veraPDF) and, if you configured an AI provider, `ai`. The engines that press keys, click or resize (`keyboard`, `states`, `visual`, `at`, `widgets`, `personas`) are off by default. With `interactive: true` they run on a new tab in the same browser context, so they are signed in like your test but never touch its page.
 
 Full guide: [Playwright tests](https://greenpioneersolutions.github.io/clear-a11y/guides/playwright/) ([source](../../docs/playwright.md)). Example project: [fixtures/playwright-example](../../fixtures/playwright-example/README.md). Design: [ADR 0021](../../docs/adr/0021-playwright-fixture.md).

@@ -12,6 +12,11 @@ fixtures/
   site/<area>/<page>.html        A page with seeded barriers, or a correct pattern (ok.html, *-ok.html)
   expected/<area>/<page>.json    What a human auditor would log for that page
   repos/<name>/                  Sample source repos for repo scanning, with expected.json
+  site/pdf/, expected-pdf/       Fixture PDFs (built by scripts/build-pdfs.mjs) and their expected findings
+  native/app/                    An Expo app with seeded barrier screens and correct-pattern screens
+  native/recorded/               Committed Android and iOS screen captures, so the native layer runs with no device
+  expected-native/               Expected findings for each native screen
+  external/                      Outside test material for the external suite (see below)
   personas.json                  Persona tasks run on site/persona/*
 ```
 
@@ -38,7 +43,7 @@ Browse the site locally with `pnpm nx run fixtures:serve` (it serves `http://127
 
 - `wcag`: the first success criterion is the primary one (used for recall by criterion); the others are accepted alternatives.
 - `selector`: alternatives are separated by `|`. A finding matches when its selector equals or contains one of them, or the reverse.
-- `layer`: the engine layer expected to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `ai`, `persona` or `repo`.
+- `layer`: the engine layer expected to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `voice`, `ai`, `persona` or `repo`.
 - Correct-pattern pages have `"correctPattern": true` and no issues. Any finding on them counts as noise.
 
 ## Add a fixture
@@ -60,6 +65,11 @@ pnpm nx run bench:run
 ```
 
 It scans every fixture page with every deterministic engine (AI off) and writes `bench-results/latest.json` and `latest.md`: recall overall, by success criterion and by layer, precision of `violation`, which layer found what, missed issues and noise on correct-pattern pages. It takes a few minutes and needs no network.
+
+Two more layers are scored separately in the same report:
+
+- **PDF** needs veraPDF and Java 11 or later. Without them the section says "Not measured on this machine"; don't commit that section, because CI's `pdf` job measures it.
+- **Native** scores the committed recordings in `fixtures/native/recorded/`, so it needs no device. Run it alone with `pnpm nx run bench:run -- --filter=native`. Native rules are written by hand; the rule generator only makes web rules.
 
 The rules a pull request must keep:
 

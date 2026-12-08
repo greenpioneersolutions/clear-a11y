@@ -10,7 +10,7 @@ Build an open-source accessibility testing engine that tests like a human access
 
 - axe-core alone covers roughly 57% of real-world issues by volume. Practitioners see 20–40%.
 - Our target is **80%+ of what a human a11y audit finds**, proven by measurement against real human findings, never by claim.
-- One engine, two entry points: **live websites** and **source repos**.
+- One engine for **live websites**, **source repos** and **native apps** (iOS and Android).
 
 ## Core principles (non-negotiable)
 
@@ -39,6 +39,7 @@ apps/                         Deployable or user-facing shells. Thin. No detecti
   action/                     GitHub Action / PR agent            (released as a GitHub Action)
   server/                     NestJS API + BullMQ workers         (private; container image)
   desktop/                    Electron app                        (private; GitHub Releases)
+  extension/                  Chrome extension (Solo and Local modes) (private; load unpacked)
   docs/                       Documentation site                  (private; GitHub Pages)
 packages/                     Libraries. All real logic lives here.
   core/                       Finding schema, WCAG map, config, shared types. No browser or AI deps.
@@ -52,8 +53,15 @@ packages/                     Libraries. All real logic lives here.
     at/                       Accessibility tree, announcements, live regions; Guidepup opt-in.
     voice/                    Voice control: spoken labels and "show numbers" against accessible names.
     pdf/                      PDFs (linked or in repos) validated with veraPDF; opt-in, needs Java.
+    native/                   iOS/Android checks on Appium screen captures (pure; capture lives in device/).
   ai/                         Provider adapters, AI judges, persona agents.
   mcp-tools/                  MCP tools + SKILL.md, shared by apps/mcp and the server's /mcp.
+  review/                     Guided review: live overlay, human verdicts, audit report.
+  tickets/                    Ticket export: GitHub Issues, Jira Cloud, Azure DevOps, CSV (dedup by tracking key).
+  fix/                        Fix pull requests: model-drafted patches kept only when retest proves them.
+  bridge/                     Local bridge between the Chrome extension and the CLI (`clear-a11y connect`).
+  device/                     Appium sessions, screen capture and recordings for native apps.
+  native-testing/             createNativeA11y and the WebdriverIO service: native scans inside users' tests.
   crawler/                    URL discovery, recorded flows, page + state queue.
   runner/                     Orchestration: crawler -> states -> engines -> findings. Apps call this.
   repo/                       Static lint, Storybook scanning, app boot, source mapping.
@@ -62,7 +70,8 @@ packages/                     Libraries. All real logic lives here.
   knowledge/                  Rule explanations, WCAG lookup, widget contracts, fix guidance (index built from docs/rules).
   queue/                      Queue interface + SQLite impl + BullMQ impl.
   test-utils/                 Fixture server helpers, recorded AI responses, matchers. (private)
-fixtures/                     Seeded-barrier sites, sample repos, expected findings.  (private project)
+fixtures/                     Seeded-barrier sites, sample repos, native recordings, expected findings.  (private project)
+  external/                   External benchmark sources (GDS, W3C BAD, W3C ACT) and their expected findings.
   playwright-example/         Example Playwright project using @clear-a11y/playwright. (private, type:example)
 tools/
   bench/                      Benchmark harness: precision/recall by SC and by layer.  (private)
@@ -75,7 +84,7 @@ docs/                         Contributor-facing docs (not the user docs site).
 .github/                      Workflows, issue/PR templates, CODEOWNERS.
 ```
 
-Project names match package names: `@clear-a11y/engine-keyboard` lives in `packages/engines/keyboard`.
+Projects without an `nx.name` use their package name (`@clear-a11y/engine-keyboard` lives in `packages/engines/keyboard`). Apps, tools and some packages set a short `nx.name` instead (`cli`, `mcp`, `docs`, `bench`, `fixtures`, `knowledge`, `mcp-tools`, `tickets`, `fix`, `bridge`, `device`, `native-testing`). Check with `pnpm nx show projects`.
 
 ### Project tags and module boundaries
 
@@ -84,9 +93,9 @@ Every project has a `type:*` tag, a `scope:*` tag, and a `publish:*` tag in its 
 | Tag | Projects | May depend on |
 |---|---|---|
 | `type:app` | apps/* | feature, engine, data-access, util |
-| `type:feature` | runner, crawler, repo, reporter, knowledge, mcp-tools, playwright | feature, engine, data-access, util |
+| `type:feature` | runner, crawler, repo, reporter, knowledge, mcp-tools, playwright, review, tickets, fix, bridge, native-testing | feature, engine, data-access, util |
 | `type:engine` | engines/*, ai | data-access, util |
-| `type:data-access` | browser, queue | util |
+| `type:data-access` | browser, queue, device | util |
 | `type:util` | core | util |
 | `type:test` | test-utils, fixtures | data-access, util (devDependency only) |
 | `type:example` | fixtures/playwright-example | feature, engine, data-access, util (as a user's project would) |
@@ -181,7 +190,7 @@ AGENTS.md / CLAUDE.md  Agent instructions.
 - Issue forms: bug, **false positive**, **missed issue (false negative)**, new rule proposal, feature request. False positive / missed issue forms ask for a minimal HTML reproduction, because those become fixtures.
 - `PULL_REQUEST_TEMPLATE.md` with a checklist: tests, fixture + correct pattern, benchmark delta, docs updated, changeset-worthy commit message, DCO sign-off.
 - `CODEOWNERS`, Dependabot or Renovate config, labels (`good first issue`, `help wanted`, `rule-proposal`, `false-positive`, `false-negative`, `needs-repro`).
-- Workflows: `ci.yml` (affected checks, no secrets, works on forks), `release.yml` (nx release + npm provenance), `docs.yml` (deploy docs site), `codeql.yml`, and `dogfood.yml` (the dogfood scan of our own HTML report, docs site and desktop renderer).
+- Workflows: `ci.yml` (affected checks, no secrets, works on forks), `release.yml` (nx release + npm provenance), `docs.yml` (deploy docs site), `codeql.yml`, `dogfood.yml` (the dogfood scan of our own HTML report, docs site and desktop renderer), `native.yml` (live iOS and Android scans on simulators and emulators) and `screen-reader.yml` (real VoiceOver and NVDA checks through Guidepup).
 
 **Contribution flow (after the initial bootstrap):**
 1. Open or pick an issue. For new rules or engines, the proposal is agreed on the issue first; large changes go through an RFC.
@@ -201,8 +210,13 @@ pnpm nx affected -t lint typecheck test build      # what changed
 pnpm nx run-many -t test-integration               # browser tests against fixtures/
 pnpm nx run @clear-a11y/playwright-example:e2e     # the Playwright fixture example (sign-in flow)
 pnpm nx run fixtures:serve                          # local seeded-barrier site on :4173
-pnpm nx run cli:scan -- <url>                      # scan URLs (repo paths from S09)
+pnpm nx run cli:scan -- <url>                      # scan URLs, a repo path or app://<id>
+pnpm nx run cli:build                               # then: node apps/cli/dist/main.js <command>
+pnpm nx run mcp:build                               # then: node apps/mcp/dist/main.js (the repo's .mcp.json points here)
+pnpm nx run extension:build                         # Chrome extension -> apps/extension/dist (load unpacked)
 pnpm nx run bench:run                               # precision/recall report -> bench-results/
+pnpm nx run bench:run -- --suite=external           # external baseline (GDS, W3C BAD, W3C ACT) -> bench-results/external/
+pnpm nx run bench:run -- --filter=native            # native layer from recordings, no device needed
 pnpm nx run docs:dev                                # docs site dev server (generates pages first)
 pnpm nx run docs:build                              # docs site -> apps/docs/dist (fails on rule/CLI/config doc drift)
 pnpm nx run docs:test-integration                   # scan the built docs site with Clear A11Y + link check
@@ -229,4 +243,4 @@ pnpm format                                         # prettier
 - **Precision of `violation`**: at or above 0.95.
 - Report recall by WCAG success criterion and by engine layer, so we know which layer earned what.
 - Publish benchmark results in the docs site and README, with the method, so anyone can reproduce them.
-- Seed fixtures from real (sanitized) human audit findings where possible. Consider the open alphagov/accessibility-tool-audit test page as an external baseline.
+- Seed fixtures from real (sanitized) human audit findings where possible. The external baseline (GDS, W3C BAD, W3C ACT; `bench:run -- --suite=external`) is described in `docs/benchmark-external.md`; teams score their own private audits with `clear-a11y bench import-audit`.

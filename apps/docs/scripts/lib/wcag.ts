@@ -28,6 +28,7 @@ export const LAYER_NAMES: Record<string, string> = {
   persona: 'Persona agents',
   repo: 'Repo (source lint)',
   pdf: 'PDF documents (veraPDF)',
+  native: 'Native apps (Appium)',
 };
 
 export const LAYER_ORDER = Object.keys(LAYER_NAMES);

@@ -13,7 +13,7 @@ This guide takes about ten minutes. You will build Clear A11Y, scan a page with 
 
 ## Install
 
-Clear A11Y is pre-alpha and not published to npm yet, so you run it from a clone of the repository:
+Clear A11Y is alpha (0.x) and not published to npm yet, so you run it from a clone of the repository:
 
 ```sh
 git clone https://github.com/greenpioneersolutions/clear-a11y.git
@@ -105,5 +105,6 @@ On GitHub, the [GitHub Action](/guides/github-action/) does this for you and sca
 
 - [CLI guide](/guides/cli/): viewports, crawling, config files and engines.
 - [Repo scanning](/guides/repo-scanning/): lint a source repo and scan its Storybook stories, with file and line for each finding.
-- [Coding agents (MCP)](/guides/mcp/): let Claude Code or another agent scan, fix and re-scan.
+- [Coding agents (MCP)](/guides/mcp/): let Claude Code or another agent scan, fix and re-scan; [GitHub Copilot](/guides/copilot/) in VS Code works the same way.
+- [Playwright tests](/guides/playwright/), the [Chrome extension](/guides/extension/) and [native apps](/guides/native/): scan where you already test.
 - [AI providers](/guides/providers/): optional AI judges for alt text, link purpose and other judgment calls.

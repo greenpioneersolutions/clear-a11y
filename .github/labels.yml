@@ -55,6 +55,15 @@
 - name: 'engine:widgets'
   color: 'bfd4f2'
   description: ARIA Authoring Practices keyboard contracts.
+- name: 'engine:voice'
+  color: 'bfd4f2'
+  description: Voice control (spoken labels and show numbers).
+- name: 'engine:pdf'
+  color: 'bfd4f2'
+  description: PDF checks with veraPDF.
+- name: 'engine:native'
+  color: 'bfd4f2'
+  description: Native iOS and Android app checks.
 - name: 'engine:ai'
   color: 'bfd4f2'
   description: AI providers, judges and persona agents.

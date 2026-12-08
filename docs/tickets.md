@@ -17,7 +17,7 @@ clear-a11y issues audit-1/report.json --tracker github --project acme/shop
 GITHUB_TOKEN=... clear-a11y issues audit-1/report.json --tracker github --project acme/shop --create
 ```
 
-The dry run prints the plan:
+The dry run prints the plan. (The `keyboard` label and the assignee in this example come from [routes](#routing-project-labels-and-assignee) in a config file passed with `-c`.)
 
 ```text
 Ticket export to GitHub Issues (acme/shop), dry run: nothing was created or changed.
@@ -69,11 +69,11 @@ Give it a diff or a retest result instead of a report, and it files only what is
 
 ```sh
 clear-a11y diff last-week/report.json today/report.json --json > diff.json
-clear-a11y issues diff.json --tracker jira --create
+clear-a11y issues diff.json -c clear-a11y.json --tracker jira --create
 
 # or, after a retest
 clear-a11y retest audit-1/report.json --out audit-2
-clear-a11y issues audit-2/report.json --new-only --tracker jira --create
+clear-a11y issues audit-2/report.json -c clear-a11y.json --new-only --tracker jira --create
 ```
 
 A diff files its `new` findings. A retest result files every current finding, or only the ones new since the previous report with `--new-only`. Existing tickets are skipped either way.
@@ -101,7 +101,7 @@ Keep the `clear-a11y` label on tickets, and don't edit the hidden marker or the 
 
 ```sh
 clear-a11y retest audit-1/report.json --out audit-2
-clear-a11y issues audit-2/report.json --close-resolved --tracker azure-devops --create
+clear-a11y issues audit-2/report.json -c clear-a11y.json --close-resolved --tracker azure-devops --create
 ```
 
 With `--close-resolved`, tickets whose findings the input marks fixed get a comment and are closed:
@@ -113,7 +113,7 @@ A grouped ticket closes only when none of its findings remains. Closing means: G
 
 ## Set up a tracker
 
-Settings go in the `tickets` section of the config file (`-c clear-a11y.json`). Credentials never do: the config names the **environment variables** that hold them, and Clear A11Y removes them from every error message.
+Settings go in the `tickets` section of the config file (`-c clear-a11y.json`). Credentials never do: the config names the **environment variables** that hold them, and Clear A11Y removes them from every error message. Jira and Azure DevOps always need this file, even for a dry run, because their site address (`tickets.jira.baseUrl`, `tickets.azureDevOps.orgUrl`) lives there; GitHub Issues and CSV work from flags alone.
 
 ```json
 {

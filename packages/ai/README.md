@@ -85,7 +85,7 @@ Details and how candidates are picked: [`docs/rules/ai/judges.md`](../../docs/ru
 
 **Native apps.** One more judge runs on native app screens (`clear-a11y scan app://…`), never on web pages: `ai-native-label-quality` (WCAG 2.4.6, 1.1.1) asks whether a control's or image's accessibility label says what it does or shows ("Button", `ic_cart_24` or three identical "More" buttons do not). `createNativeAiEngine(config, provider)` builds it; the runner adds it to app scans. Its id is in `ai.judges` like the others: the web engine skips native-only ids (`NATIVE_JUDGE_IDS`) and the native engine runs only when `ai.judges` is empty or lists `native-label-quality`. See [`docs/rules/ai/native-label-quality.md`](../../docs/rules/ai/native-label-quality.md).
 
-A `fail` verdict with confidence at or above `ai.likelyThreshold` (0.7) becomes `likely`; a lower-confidence `fail`, an `uncertain` answer (unless `ai.reportUncertain: false`) or an invalid answer becomes `needs-review` with a yes/no question. `pass` produces nothing. The runner's tier policy caps any `ai-*` finding at `likely` unless a deterministic engine reports the same violation.
+A `fail` verdict with confidence at or above `ai.likelyThreshold` (0.7) becomes `likely`; a lower-confidence `fail`, an `uncertain` answer (unless `ai.reportUncertain: false`) or an invalid answer becomes `needs-review` with a yes/no question. `pass` produces no finding; set judges record it as "checked: sufficient" in the report's `checked` list (ADR 0017). The runner's tier policy caps any `ai-*` finding at `likely` unless a deterministic engine reports the same violation.
 
 ## Persona agents
 
@@ -99,7 +99,7 @@ A persona tries to complete a task you declare (`personas.tasks` in config) unde
         "id": "checkout-pay",
         "goal": "Accept the terms and pay for the order",
         "match": "/checkout*", // URL substring, or a glob with *
-        "constraint": "keyboard-only", // or "screen-reader"
+        "constraint": "keyboard-only", // or "screen-reader", "voice-control"
         "steps": [{ "name": "I accept the terms" }, { "role": "button", "name": "Pay now" }],
         "success": { "text": "Payment complete" }, // or selector, urlIncludes
       },
@@ -108,19 +108,20 @@ A persona tries to complete a task you declare (`personas.tasks` in config) unde
 }
 ```
 
-| Constraint      | Perceives                                        | Can do                                                        |
-| --------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| `keyboard-only` | the focused element (role, name), visible text   | Tab, Shift+Tab, Enter, Space, arrows, Escape, Home, End, type |
-| `screen-reader` | the accessibility tree only (CDP), as an outline | activate / focus / type on tree nodes by ref, the same keys   |
+| Constraint      | Perceives                                                                | Can do                                                        |
+| --------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `keyboard-only` | the focused element (role, name), visible text                           | Tab, Shift+Tab, Enter, Space, arrows, Escape, Home, End, type |
+| `screen-reader` | the accessibility tree only (CDP), as an outline, and what was announced | activate / focus / type on tree nodes by ref, the same keys   |
+| `voice-control` | the screen like `keyboard-only`, plus what the software said             | `say` a voice command, dictate into the focused field         |
 
 | Planner         | When                                   | Findings                                                           |
 | --------------- | -------------------------------------- | ------------------------------------------------------------------ |
 | `deterministic` | default; follows the task's step hints | `likely` when a measured fact backs the block, else `needs-review` |
 | `ai`            | `planner: "ai"` and `ai.provider` set  | always `needs-review`                                              |
 
-A blocked task becomes one `persona/task-blocked` finding from `persona-keyboard-only` or `persona-screen-reader`: the blocking element as target, WCAG from the cause (2.1.1 unreachable or not operable, 2.1.2 trap, 2.4.3 focus lost, 4.1.2 unnamed, 4.1.2 + 1.3.1 not exposed), `evidence.data.trace` with every step, and `evidence.focusPath` for keyboard runs. Persona engines are AI-tier: never `violation`. A task that succeeds produces nothing.
+A blocked task becomes one `persona/task-blocked` finding from `persona-keyboard-only`, `persona-screen-reader` or `persona-voice-control`: the blocking element as target, WCAG from the cause (2.1.1 unreachable or not operable, 2.1.2 trap, 2.4.3 focus lost, 4.1.2 unnamed, 4.1.2 + 1.3.1 not exposed), `evidence.data.trace` with every step, and `evidence.focusPath` for keyboard runs. Persona engines are AI-tier: never `violation`. A task that succeeds produces nothing.
 
-The AI planner uses the versioned prompts `prompts/persona-system.v1.md` and `prompts/persona-<constraint>.v1.md`, the same `<page_data>` hardening and injection guard as the judges, and accepts only schema-valid actions allowed under the constraint. It sends the goal, page path, your test `inputs`, the visible text or tree outline (capped) and the last few steps; nothing when the provider is `none` (AI-planned tasks are then skipped).
+The AI planner uses the versioned prompts `prompts/persona-system.v1.md` and one prompt per constraint (`persona-keyboard-only.v1.md`, `persona-screen-reader.v2.md`, `persona-voice-control.v1.md`), the same `<page_data>` hardening and injection guard as the judges, and accepts only schema-valid actions allowed under the constraint. It sends the goal, page path, your test `inputs`, the visible text or tree outline (capped) and the last few steps; nothing when the provider is `none` (AI-planned tasks are then skipped).
 
 How to write tasks, what each constraint does and the limits: [`docs/personas.md`](../../docs/personas.md). Rule page: [`docs/rules/persona/task-blocked.md`](../../docs/rules/persona/task-blocked.md).
 

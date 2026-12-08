@@ -47,6 +47,8 @@ appium driver install xcuitest        # iOS (macOS only)
 
 If Appium does not answer, the scan stops with one line saying where it looked.
 
+**The first iOS scan on a machine is slow.** Appium builds WebDriverAgent the first time, which can take several minutes. If that scan times out, run it again once the build has finished.
+
 ## Quick start
 
 Start Appium, then scan:
@@ -69,7 +71,7 @@ Other options: `--platform android|ios` (default: from the build's extension), `
 
 ## Configuration
 
-Every option can also go in the config file's `native` section, and flags win. The [configuration reference](https://greenpioneersolutions.github.io/clear-a11y/reference/configuration/) lists each `native.*` option with its type and default.
+Every option except `--record` can also go in the config file's `native` section, and flags win. The [configuration reference](https://greenpioneersolutions.github.io/clear-a11y/reference/configuration/) lists each `native.*` option with its type and default.
 
 ```json
 {

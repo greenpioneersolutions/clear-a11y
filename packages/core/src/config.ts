@@ -57,7 +57,7 @@ const engineToggles = z
       .boolean()
       .default(true)
       .describe(
-        'Keyboard contracts of ARIA widgets: tabs, menus, comboboxes, listboxes, grids, dialogs.',
+        'Keyboard contracts of ARIA widgets: tabs, menus, comboboxes, listboxes, grids, dialogs, disclosures, sliders, radio groups and tree views.',
       ),
     voice: z
       .boolean()
@@ -187,7 +187,7 @@ export const ConfigSchema = z.object({
         .boolean()
         .default(false)
         .describe(
-          'Also run a real screen reader through Guidepup. Opt-in only, needs a desktop session, and is never required in CI.',
+          'Confirm virtual-screen-reader findings with a real screen reader (VoiceOver on macOS, NVDA on Windows) through Guidepup. It only raises confidence on existing findings and never adds one. Opt-in, needs @guidepup/guidepup and a headed browser in a desktop session (CLI scans run headless, so they cannot use it yet), and is never required in CI.',
         ),
       virtualScreenReader: z
         .boolean()
@@ -245,13 +245,13 @@ export const ConfigSchema = z.object({
         .string()
         .optional()
         .describe(
-          'The app to scan: its Android package name or iOS bundle id, e.g. `com.example.shop`. Required for app scans (`clear-a11y scan --app`). Findings are reported on `app://<appId>/<screen>`.',
+          'The app to scan: its Android package name or iOS bundle id, e.g. `com.example.shop`. Required for app scans (`clear-a11y scan app://<appId>`). Findings are reported on `app://<appId>/<screen>`.',
         ),
       app: z
         .string()
         .optional()
         .describe(
-          'App build to install before scanning: `.apk` (Android), `.app` (iOS simulator) or `.ipa`. Omit when the app is already installed.',
+          'App build to install before scanning: `.apk` or `.aab` (Android), `.app` (iOS simulator) or `.ipa`. Omit when the app is already installed.',
         ),
       platform: z
         .enum(['android', 'ios'])
@@ -348,7 +348,7 @@ export const ConfigSchema = z.object({
         .describe('Time limit for one screen (all its captures), in milliseconds.'),
     })
     .prefault({})
-    .describe('Options for native app scans (`clear-a11y scan --app`).'),
+    .describe('Options for native app scans (`clear-a11y scan app://<appId>`).'),
   auth: z
     .object({
       storageState: z

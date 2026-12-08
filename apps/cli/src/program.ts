@@ -271,7 +271,7 @@ export function createProgram(io: Io = processIo): Command {
     )
     .option(
       '--app <path>',
-      'app scans: app build to install first (.apk for Android, .app or .ipa for iOS). Omit when the app is already installed',
+      'app scans: app build to install first (.apk or .aab for Android, .app or .ipa for iOS). Omit when the app is already installed',
     )
     .option(
       '--platform <android|ios>',

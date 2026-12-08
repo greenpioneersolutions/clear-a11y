@@ -185,7 +185,7 @@ function indexPage(input: RulesInput, overviews: readonly RuleDoc[]): Page {
     description:
       'Every rule Clear A11Y checks, grouped by engine, with WCAG success criteria and tiers.',
     body: [
-      `Clear A11Y has ${input.rules.length} rules in its browser engines (${tierCounts}), plus the axe-core rules of the static layer and the lint rules of the repo layer. This page is generated from the rule metadata in the code and the pages in \`docs/rules/\`, so it can't drift from what the engines do.`,
+      `Clear A11Y has ${input.rules.length} rules in its browser and native app engines (${tierCounts}), plus the axe-core rules of the static layer and the lint rules of the repo layer. This page is generated from the rule metadata in the code and the pages in \`docs/rules/\`, so it can't drift from what the engines do.`,
       `Each rule's tier says how much to trust a finding: \`violation\` is deterministic and can fail CI, \`likely\` is a strong signal a person should confirm, and \`needs-review\` asks a person a yes/no question. See [tiers](${href('getting-started', '#tiers-how-much-to-trust-a-finding')}).`,
       `Looking for a success criterion? See [rules by WCAG success criterion](${href(`${RULES_SLUG}/by-wcag`)}).`,
       ...sections,
