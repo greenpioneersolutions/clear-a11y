@@ -508,6 +508,10 @@ describe('runScanApp', () => {
     expect(out.reportDir).toBe(join(ctx.outDir, out.scanId));
     expect(existsSync(join(ctx.outDir, out.scanId, 'report.json'))).toBe(true);
     expect(ctx.store.get(out.scanId)?.kind).toBe('app');
+    // The validated arguments are kept, so retest can scan the same app and screens again.
+    expect(ctx.store.get(out.scanId)?.app?.native).toMatchObject({
+      appId: 'org.cleara11y.fixture',
+    });
     // The output matches the tool's declared output schema.
     expect(z.object(scanOutputSchema).safeParse(out).success).toBe(true);
   });

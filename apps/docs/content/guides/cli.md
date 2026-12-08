@@ -207,7 +207,7 @@ For each screen, Clear A11Y opens its deep link (or, with no `--screen`, the scr
 | `--source-root <dir>`       | React Native source folder: findings on elements with a `testID` get the file and line that sets it.                                                      |
 | `--record <dir>`            | Also save every screen capture (page source and screenshots) to this folder, so it can be scanned again without a device.                                 |
 
-Except `--record`, these options also live in the `native` section of the config file (see the [configuration reference](/reference/configuration/)); flags win. Scan one app at a time, and don't mix an `app://` target with URLs or a repo path. `--previous` does not work with app scans yet: compare two app reports with `clear-a11y diff`.
+Except `--record`, these options also live in the `native` section of the config file (see the [configuration reference](/reference/configuration/)); flags win. Scan one app at a time, and don't mix an `app://` target with URLs or a repo path. `--previous <report.json>` retests an earlier app report: it scans the app again and gives each earlier finding a status. Pass the same `--screen` deep links as the earlier scan, since a report does not record them (see [Retest](/guides/retest/)).
 
 ## AI judges
 

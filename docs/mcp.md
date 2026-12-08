@@ -56,7 +56,7 @@ What is different from the local server:
 3. Verify `likely` findings against the evidence before changing code.
 4. Answer each `needs-review` question from its evidence (`get_findings` with `detail: true`: selector, screenshot path, focus path, accessibility tree, announcement), and explain the answer. Ask the person when the answer depends on meaning or intent the agent can't verify.
 5. `fix_guidance` for the finding: why it matters, how to fix it with code and a correct-pattern page. Then fix in code, citing the WCAG success criterion, preferring native HTML over ARIA. For a `scan_repo` finding, `fix_context` gives everything at that source line in one bundle (see [Fix pull requests](fixes.md)).
-6. `retest` the scan: every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`). Nothing counts as fixed until retest says `resolved` or `resolved-differently`. See [Retest](retest.md). For an app scan, rebuild the app, run `scan_app` again with the same arguments and compare the two reports with `clear-a11y diff` (retest does not support app scans yet).
+6. `retest` the scan: every earlier finding gets a status (`resolved`, `resolved-differently`, `still-open`, `changed`, `element-removed`, `not-verifiable`). Nothing counts as fixed until retest says `resolved` or `resolved-differently`. See [Retest](retest.md). For an app scan, rebuild and reinstall the app, then `retest` the `scan_app` scanId: it scans the same screens again.
 7. Report: what was fixed, what was judged and how, what remains.
 
 ## Tools at a glance
@@ -112,7 +112,7 @@ Example call:
 
 It returns the same fields as `scan_url`. Findings are reported on `app://<appId>/<screen>`, where the screen name is the last part of the deep link, and the viewport names the device plus any larger text size or landscape (`Pixel 8 (Android 15) · text 200%`). An `id=...` selector is the element's `testID` (React Native), resource-id (Android) or accessibilityIdentifier (iOS).
 
-To check a fix, rebuild the app and run `scan_app` again with the same arguments. `fix_guidance` on an app finding gives that call, with a placeholder for the deep link because the finding only records the screen's name. `retest` does not support app scans yet; compare the old and new `report.json` files with `clear-a11y diff` instead.
+To check a fix, rebuild and reinstall the app, then call `retest` with the `scan_app` scanId: it scans the same app and screens again and gives each earlier finding a status (see [Retest](retest.md#app-reports)). An app `report.json` from another session needs the CLI, because a report doesn't record the deep links. `fix_guidance` on an app finding gives a `scan_app` call with a placeholder for the deep link, because the finding only records the screen's name.
 
 `scan_app` is local only: it is never offered by the remote `/mcp` endpoint. It never calls an AI model, so the native AI judge (`ai/native-label-quality`) does not run; use the CLI with a configured provider for that.
 
@@ -181,6 +181,6 @@ Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scan
 
 - `explain_rule` and `fix_guidance` for axe-core rules (`static/*`) give the WCAG mapping, the finding's own fix text and a link to Deque University, not curated code examples.
 - No authenticated scans through the MCP server yet (use the CLI with `auth.storageState`).
-- `retest` does not support app scans yet: run `scan_app` again and compare the reports with `clear-a11y diff`. `scan_app` needs Appium and a device you set up yourself, and keyboard walks run on Android only.
+- `retest` re-scans an app only from a `scan_app` scanId of the same session (a report.json doesn't record deep links). `scan_app` needs Appium and a device you set up yourself, and keyboard walks run on Android only.
 - The remote endpoint is stateless and single-tenant: one token, one shared scan list. There are no user accounts.
 - Repo runtime scans (Storybook, dev server) depend on the installed `@clear-a11y/repo` version; when they are not available, the result says that only source lint ran.

@@ -65,7 +65,7 @@ clear-a11y scan app://com.example.shop --app app.apk \
 
 Open `reports/report.html`. Without `--format` and `--out`, the scan writes only `report.json`, to `.clear-a11y/`.
 
-Other options: `--platform android|ios` (default: from the build's extension), `--appium-url` (default `http://127.0.0.1:4723`), `--device`, `--keyboard`, `--explore`, `--screen-reader`, `--source-root`, `--record`. `clear-a11y scan --help` lists them all. `--previous` does not work with app scans yet: to compare two runs, keep both reports and run `clear-a11y diff <old report.json> <new report.json>`.
+Other options: `--platform android|ios` (default: from the build's extension), `--appium-url` (default `http://127.0.0.1:4723`), `--device`, `--keyboard`, `--explore`, `--screen-reader`, `--source-root`, `--record`. `clear-a11y scan --help` lists them all. To prove fixes, rebuild and reinstall the app and scan again with `--previous <report.json>` and the same `--screen` links: each earlier finding gets a status (see [Retest](retest.md#app-reports)). `clear-a11y diff <old> <new>` still compares any two reports.
 
 ## Configuration
 

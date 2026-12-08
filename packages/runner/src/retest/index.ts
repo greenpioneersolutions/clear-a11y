@@ -8,6 +8,16 @@ export {
   APP_RETEST_MESSAGE,
   type RetestOptions,
 } from './retest.js';
+export {
+  appRetestConfig,
+  appRetestFacts,
+  createAppElementIndex,
+  platformOfDevice,
+  viewportVariant,
+  SCREEN_SELECTOR,
+  type AppElementIndex,
+  type AppRetestInput,
+} from './app.js';
 export { locateElement, normalizeName, isIdSelector, type Location } from './locate.js';
 export {
   FIX_VERIFIERS,

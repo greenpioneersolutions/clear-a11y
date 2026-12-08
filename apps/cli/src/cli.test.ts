@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
-import { scanRepo, VERSION, type AppScanOptions } from '@clear-a11y/runner';
+import { scanRepo, VERSION, type AppScanOptions, type RetestOptions } from '@clear-a11y/runner';
 import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
@@ -25,14 +25,17 @@ import {
 /** What the CLI passes to `scanApp` (`recordDir` is optional in AppScanOptions). */
 type AppScanCall = AppScanOptions & { recordDir?: string };
 
-// Only `scanApp` is replaced (app scans need Appium and a device); every other runner export is real.
-const { scanAppMock } = vi.hoisted(() => ({
+// Only `scanApp` is replaced (app scans need Appium and a device); every other runner export is
+// real. `retest` is the real one behind a spy, so app retests can be checked without a device.
+const { scanAppMock, retestSpy } = vi.hoisted(() => ({
   scanAppMock: vi.fn<(options: AppScanCall) => Promise<ScanResult>>(),
+  retestSpy: vi.fn<(options: RetestOptions) => Promise<ScanResult>>(),
 }));
-vi.mock('@clear-a11y/runner', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  scanApp: scanAppMock,
-}));
+vi.mock('@clear-a11y/runner', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@clear-a11y/runner')>();
+  retestSpy.mockImplementation(actual.retest);
+  return { ...actual, scanApp: scanAppMock, retest: retestSpy };
+});
 
 const io = () => {
   const out: string[] = [];
@@ -862,7 +865,6 @@ describe('app scans', () => {
       [['scan', 'app://'], /names no app/],
       [['scan', `app://${appId}`, 'https://example.test/'], /one app at a time/],
       [['scan', `app://${appId}`, '--platform', 'windows'], /--platform must be android or ios/],
-      [['scan', `app://${appId}`, '--previous', 'report.json'], /--previous/],
     ];
     for (const [argv, message] of cases) {
       const h = io();
@@ -872,6 +874,86 @@ describe('app scans', () => {
       expect(err.trimEnd().split('\n')).toHaveLength(1);
     }
     expect(scanAppMock).not.toHaveBeenCalled();
+  });
+
+  it('scan app://<appId> --previous retests the earlier app report by scanning the app again', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-app-retest-'));
+    const previous = join(dir, 'old.json');
+    await writeFile(previous, JSON.stringify(appResult('violation')));
+    const out = join(dir, 'out');
+    retestSpy.mockResolvedValueOnce(appResult('likely'));
+    const h = io();
+    const exit = await run(
+      [
+        'scan',
+        `app://${appId}`,
+        '--screen',
+        'clearfixture://screen/missing-label',
+        '--previous',
+        previous,
+        '--out',
+        out,
+        '--json',
+      ],
+      { ...h.io, env: {} },
+    );
+    expect(exit).toBe(0);
+    const call = retestSpy.mock.calls.at(-1)?.[0];
+    expect(call?.previousFile).toBe('old.json');
+    expect(call?.previous.findings[0]?.ruleId).toBe('native/missing-label');
+    expect(call?.app?.outDir).toBe(out);
+    expect(call?.app?.config.native).toMatchObject({
+      appId,
+      screens: ['clearfixture://screen/missing-label'],
+    });
+    expect(scanAppMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses --previous with a report that is not from an app scan', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-app-retest-'));
+    const previous = join(dir, 'web.json');
+    const web = appResult('violation');
+    await writeFile(
+      previous,
+      JSON.stringify({
+        ...web,
+        targets: ['https://example.test/'],
+        pages: [{ url: 'https://example.test/', viewport: 'desktop', states: ['default'] }],
+        findings: [],
+        summary: summarize([]),
+      }),
+    );
+    const h = io();
+    expect(await run(['scan', `app://${appId}`, '--previous', previous], h.io)).toBe(2);
+    expect(h.err.join('')).toMatch(/web\.json is not an app report/);
+    expect(scanAppMock).not.toHaveBeenCalled();
+  });
+
+  it('retest <app report> scans the same app again, with the screens from the config', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-app-retest-'));
+    const previous = join(dir, 'report.json');
+    await writeFile(previous, JSON.stringify(appResult('violation')));
+    const config = join(dir, 'c.json');
+    await writeFile(
+      config,
+      JSON.stringify({ native: { screens: ['clearfixture://screen/missing-label'] } }),
+    );
+    retestSpy.mockResolvedValueOnce(appResult('likely'));
+    const h = io();
+    const out = join(dir, 'out');
+    expect(
+      await run(['retest', previous, '--config', config, '--out', out, '--json'], {
+        ...h.io,
+        env: {},
+      }),
+    ).toBe(0);
+    const call = retestSpy.mock.calls.at(-1)?.[0];
+    // The app id comes from the earlier report; the screens from the config.
+    expect(call?.app?.config.native).toMatchObject({
+      appId,
+      screens: ['clearfixture://screen/missing-label'],
+    });
+    expect(call?.app?.outDir).toBe(out);
   });
 
   it('exits 2 with the runner message when the app scan cannot start', async () => {

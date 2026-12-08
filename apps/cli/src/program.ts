@@ -28,10 +28,12 @@ import {
 } from '@clear-a11y/reporter';
 import {
   allRules,
+  appRetestConfig,
   auditScoreToMarkdown,
   benchmarkToMarkdown,
   engineKeys,
   enginesNarrowedByConfig,
+  isAppScanResult,
   optInFromConfig,
   parseReviewExport,
   parseRouteMap,
@@ -327,11 +329,6 @@ export function createProgram(io: Io = processIo): Command {
       };
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
-      // A plain Error (not a commander error) so the CLI exits 2 with this one line.
-      if (target.kind === 'app' && flags.previous)
-        throw new Error(
-          '--previous does not work with app scans yet. Scan again and compare the two reports with clear-a11y diff.',
-        );
       const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
       if (target.kind === 'app') {
         // `recordDir` is typed separately so this compiles whether or not AppScanOptions declares it.
@@ -341,7 +338,19 @@ export function createProgram(io: Io = processIo): Command {
           log,
           ...(flags.record ? { recordDir: resolve(flags.record) } : {}),
         };
-        result = await scanApp(options);
+        if (prior) {
+          // A plain Error (not a commander error) so the CLI exits 2 with this one line.
+          if (!isAppScanResult(prior.previous))
+            throw new Error(
+              `${basename(flags.previous as string)} is not an app report: --previous with an app:// target compares with an earlier app scan.`,
+            );
+          // `scan app://... --previous`: scan the app again and compare (ADR 0016, ADR 0028).
+          result = await retest({ ...prior, config: input, outDir, log, app: options });
+          if (resolve(flags.previous as string) === join(outDir, 'report.json'))
+            notes.push('The previous report was replaced; the new one records it as "previous".');
+        } else {
+          result = await scanApp(options);
+        }
       } else if (prior) {
         result = await retest({
           ...prior,
@@ -460,13 +469,19 @@ export function createProgram(io: Io = processIo): Command {
       const outDir = isAbsolute(config.output.dir) ? config.output.dir : resolve(config.output.dir);
       const repoTarget = prior.previous.targets.find((t) => t.startsWith('repo:'));
       const repoPath = flags.repo ? resolve(flags.repo) : undefined;
+      const log = consoleLogger(flags.json ? 'warn' : 'info');
+      // App reports: scan the same app again; its screens (deep links) come from the config.
+      const appReport = isAppScanResult(prior.previous);
       const result = await retest({
         ...prior,
         ...(repoPath ? { repoPath } : {}),
         config: input,
         outDir,
         only: flags.engines,
-        log: consoleLogger(flags.json ? 'warn' : 'info'),
+        log,
+        ...(appReport
+          ? { app: { config: appRetestConfig(config, prior.previous), outDir, log } }
+          : {}),
       });
       const written = await writeReports(result, outDir, config.output.formats as ReportFormat[], {
         rules: allRules(),
@@ -488,7 +503,7 @@ export function createProgram(io: Io = processIo): Command {
         scope: 'partial',
         ...(narrowed ? { narrowed } : {}),
         optIn: optInFromConfig(config),
-        target: repoTarget ? 'repo' : 'url',
+        target: appReport ? 'app' : repoTarget ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
         env: io.env ?? process.env,
