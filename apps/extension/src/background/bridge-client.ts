@@ -3,7 +3,11 @@ import {
   DEFAULT_PORT,
   EXTENSION_PATH,
   PROTOCOL_VERSION,
+  keyId,
   parseServerMessage,
+  proof,
+  randomNonce,
+  verifyProof,
   type ClientMessage,
   type ServerMessage,
 } from '@clear-a11y/bridge/protocol';
@@ -53,11 +57,22 @@ export const VERSION_MISMATCH_MESSAGE =
   "The extension and the clear-a11y CLI don't match. Update both to the same version.";
 
 /**
- * A program on the port said `ready` without checking a session token: the hello on this socket carried
- * none, and no pairing happened on it. The real bridge never does that, so this is not our engine.
+ * A program on the port said `ready` before proving it holds our session token. The real bridge never
+ * does that, so this is not our engine.
  */
 export function unpairedReadyMessage(port: number): string {
   return `The program on port ${String(port)} is not a paired Clear A11Y engine, so the extension disconnected from it. Stop it, then start \`npx clear-a11y connect\` and pair again.`;
+}
+
+/** A program on the port answered our hello with a challenge proof that does not match our token. */
+export function unprovenBridgeMessage(port: number): string {
+  return `The program on port ${String(port)} could not prove it is the Clear A11Y engine you paired with, so the extension disconnected from it. Stop it, then start \`npx clear-a11y connect\` and pair again.`;
+}
+
+/** The token and nonce of the hello on the current socket; the token itself never leaves the extension. */
+interface HelloAuth {
+  token: string;
+  clientNonce: string;
 }
 
 export function unreachableMessage(port: number): string {
@@ -77,9 +92,12 @@ export class BridgeClient {
   private bridgeVersion: string | undefined;
   private aiProvider: string | undefined;
   private message: string | undefined;
-  private helloHadToken = false;
-  /** A `paired` message answered our own `pair` on the current socket. Reset with the socket. */
-  private pairedOnSocket = false;
+  /** Set when the current hello offered a session token. Reset with each hello and with the socket. */
+  private helloAuth: HelloAuth | undefined;
+  /** A challenge for the current hello arrived; a second one is ignored. */
+  private challenged = false;
+  /** The bridge proved it holds our token on the current hello. Only then is `ready` accepted. */
+  private bridgeProven = false;
   /** We sent a `pair` on the current socket and have no answer yet. Reset with the socket. */
   private pairPending = false;
   private scanId: string | undefined;
@@ -245,10 +263,13 @@ export class BridgeClient {
 
   private handleMessage(message: ServerMessage): void {
     switch (message.type) {
+      case 'challenge':
+        void this.answerChallenge(message.nonce, message.proof);
+        break;
       case 'ready':
-        // Only a bridge that checked our token, or just paired us on this socket, may say ready.
-        // Anything else is some other program holding the port: drive no tab for it.
-        if (!this.helloHadToken && !this.pairedOnSocket) {
+        // Only a bridge that proved it holds our session token may say ready. Anything else is some
+        // other program holding the port: drive no tab for it.
+        if (!this.bridgeProven) {
           this.refuse(unpairedReadyMessage(this.port));
           break;
         }
@@ -257,9 +278,9 @@ export class BridgeClient {
         this.setConnection('ready');
         break;
       case 'pair-required':
-        // pair-required after a hello that carried a token: the token is no longer valid.
-        if (this.helloHadToken) {
-          this.helloHadToken = false;
+        // pair-required after a hello that offered a token: the bridge does not know it (it restarted).
+        if (this.helloAuth) {
+          this.helloAuth = undefined;
           void clearToken(this.deps.storage).catch(() => undefined);
         }
         this.setConnection('pair-required');
@@ -269,7 +290,6 @@ export class BridgeClient {
         // port plant a token of its choosing and then say ready, so it is ignored.
         if (!this.pairPending) break;
         this.pairPending = false;
-        this.pairedOnSocket = true;
         void this.paired(message.token);
         break;
       case 'pair-failed':
@@ -318,32 +338,66 @@ export class BridgeClient {
     }
   }
 
-  private async sendHello(): Promise<void> {
+  /** Says hello. With a token (`given`, or the stored one) it offers its key id and a nonce, never the token. */
+  private async sendHello(given?: string): Promise<void> {
     const socket = this.socket;
-    let token: string | undefined;
+    let token = given;
+    let id: string | undefined;
     try {
-      token = (await loadSettings(this.deps.storage)).token;
+      token ??= (await loadSettings(this.deps.storage)).token;
+      if (token !== undefined) id = await keyId(token);
     } catch {
       token = undefined;
     }
     if (this.socket !== socket) return;
-    this.helloHadToken = token !== undefined;
+    this.challenged = false;
+    this.bridgeProven = false;
+    this.helloAuth =
+      token !== undefined && id !== undefined ? { token, clientNonce: randomNonce() } : undefined;
     this.send({
       type: 'hello',
       protocol: PROTOCOL_VERSION,
       extensionVersion: this.deps.extensionVersion.slice(0, 64),
-      ...(token !== undefined ? { token } : {}),
+      ...(this.helloAuth && id !== undefined
+        ? { auth: { keyId: id, nonce: this.helloAuth.clientNonce } }
+        : {}),
     });
+  }
+
+  /**
+   * Checks the bridge's proof that it holds our token, and only then sends ours. A wrong proof means
+   * some other program holds the port: disconnect, and keep the token for the real bridge.
+   */
+  private async answerChallenge(serverNonce: string, given: string): Promise<void> {
+    const auth = this.helloAuth;
+    if (!auth || this.challenged) return;
+    this.challenged = true;
+    const socket = this.socket;
+    let ok = false;
+    try {
+      ok = await verifyProof(auth.token, 'bridge', auth.clientNonce, serverNonce, given);
+    } catch {
+      ok = false;
+    }
+    if (this.socket !== socket || this.helloAuth !== auth) return;
+    if (!ok) {
+      this.refuse(unprovenBridgeMessage(this.port));
+      return;
+    }
+    this.bridgeProven = true;
+    const ours = await proof(auth.token, 'extension', auth.clientNonce, serverNonce);
+    if (this.socket !== socket || this.helloAuth !== auth) return;
+    this.send({ type: 'auth', proof: ours });
   }
 
   private async paired(token: string): Promise<void> {
     try {
       await saveToken(token, this.deps.storage);
     } catch {
-      // Still usable for this connection; the next hello carries no token and pairing is asked again.
+      // Still usable for this connection: the hello below uses the token directly.
     }
     this.deps.onEvent({ type: 'pair-result', ok: true });
-    await this.sendHello();
+    await this.sendHello(token);
   }
 
   private closed(reason: string | undefined): void {
@@ -376,8 +430,9 @@ export class BridgeClient {
     const socket = this.socket;
     this.socket = undefined;
     this.open = false;
-    this.helloHadToken = false;
-    this.pairedOnSocket = false;
+    this.helloAuth = undefined;
+    this.challenged = false;
+    this.bridgeProven = false;
     this.pairPending = false;
     if (socket) {
       try {

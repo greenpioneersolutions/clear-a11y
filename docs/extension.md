@@ -47,10 +47,13 @@ Solo uses the same axe-core layer as the CLI, with the same rule ids, tiers and 
 
 Local mode needs the bridge running on your computer.
 
-### With npx
+### From your clone
+
+In your clone of the Clear A11Y repository, after the [install steps](https://github.com/greenpioneersolutions/clear-a11y#1-install):
 
 ```sh
-npx clear-a11y connect
+pnpm nx run cli:build                 # once, and after you pull changes
+node apps/cli/dist/main.js connect    # or `clear-a11y connect` with the alias from the install steps
 ```
 
 The bridge prints a pairing code such as `K7QM-3XRT`. Then, in the side panel:
@@ -94,11 +97,13 @@ To save scans into a folder on your computer instead, the two runtimes need diff
 
 The terminal prints `Clear A11Y engine listening on ws://127.0.0.1:7341`, followed by a note that it is listening on all interfaces inside the container. That is expected: only the `-p 127.0.0.1:7341:7341` mapping decides who can reach it. Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
 
-In a container, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, use `npx clear-a11y connect` instead.
+In a container, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, run `connect` from your clone instead (see [From your clone](#from-your-clone)).
 
 ### Pairing
 
 The pairing code has 8 characters, shown as `XXXX-XXXX`. It works once and expires after 10 minutes. After 5 wrong tries the bridge prints a new code. Once you pair, the extension keeps a session token for as long as the bridge process runs. Restarting the bridge means pairing again.
+
+The token is sent only once, when you pair. Each time the extension reconnects, the bridge must first prove it holds the token, and only then does the extension prove the same. A program pretending to be the bridge on that port can't collect the token and can't pass as the bridge.
 
 ### What Local mode checks
 
@@ -109,7 +114,7 @@ When you start a scan, the bridge connects to your tab through the extension and
 
 ### Interactive checks
 
-Interactive checks are off until you turn them on for a site. When connected to the local engine, the **This page** section shows an **Interactive checks on this site** checkbox. Check it (Chrome may ask for access to the site first). If you do, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. Your own tab is never clicked or resized.
+Interactive checks are off until you turn them on for a site. When connected to the local engine, the **This page** section shows an **Interactive checks on this site** checkbox. Check it (Chrome may ask for access to the site first). If you do, the bridge launches a headless browser and gives it a copy of your cookies and localStorage for that one site, so it is signed in too. The copy is a temporary file only you can read, and it is deleted when the scan ends. If the bridge crashes before it can delete it, the bridge deletes it the next time it starts. Your own tab is never clicked or resized.
 
 Use interactive checks when you want the full audit. Skip them when the site has actions you do not want repeated (for example a form that sends an email), because the state explorer submits forms in the hidden browser, signed in as you. The choice is remembered per site.
 
@@ -148,6 +153,10 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 **The panel says it cannot find the local engine.** Check that `clear-a11y connect` is running and the port matches (default `7341`). If you used a container, check that `-p 127.0.0.1:7341:7341` is in the command.
 
 **The bridge refuses my extension.** It only trusts the pinned unpacked ID by default. Check the ID on `chrome://extensions`; if it differs (a store build or a rebuilt copy with its own key), run `clear-a11y connect --extension-id <id>`.
+
+**"The program on port 7341 could not prove it is the Clear A11Y engine you paired with".** Something other than the bridge you paired with is listening on that port. Find and stop it (on macOS or Linux, `lsof -i :7341`), then start `clear-a11y connect` and pair again.
+
+**The extension and the CLI don't match.** The extension and the bridge use different protocol versions. Update both to the same release.
 
 **The pairing code is rejected.** Codes work once and expire after 10 minutes, and five wrong tries replace the code. Use the newest code in the terminal. Codes use uppercase letters and digits, and leave out the look-alikes `0`, `O`, `1`, `I` and `L`.
 

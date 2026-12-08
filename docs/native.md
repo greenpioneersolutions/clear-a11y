@@ -60,7 +60,7 @@ clear-a11y scan app://com.example.shop --app app.apk \
 - `app://com.example.shop` names the app: its Android package name or iOS bundle id. Scan one app at a time, and do not mix it with URLs or repo paths.
 - `--app` is the build to install. Leave it out when the app is already installed, and pass `--platform android` or `--platform ios` instead: without a build, Clear A11Y cannot tell the platform.
 - Each `--screen` is a deep link that opens one screen. Without any, Clear A11Y relaunches the app and scans the screen shown after launch, reported as the screen `launch`.
-- Findings are reported on `app://<appId>/<screen>`. The screen name is the last part of the link's path, or its host when it has no path (`myapp://settings` is `settings`, `myapp://screen/checkout` is `checkout`). When two links end the same way, the second gets `-2`, the third `-3`, and so on.
+- Findings are reported on `app://<appId>/<screen>`. The screen name is the last part of the link's path, or its host when it has no path (`myapp://settings` is `settings`, `myapp://screen/checkout` is `checkout`). When two links end the same way, the second gets `-2`, the third `-3`, and so on. Without `--screen`, the screen shown after launch is named `launch`; that name is reserved, so a link that ends in `/launch` is named `launch-2`.
 - A screen that cannot be opened or captured within `native.timeoutMs` (2 minutes by default) is listed as an error in the report, and the scan moves on to the next screen.
 
 Open `reports/report.html`. Without `--format` and `--out`, the scan writes only `report.json`, to `.clear-a11y/`.

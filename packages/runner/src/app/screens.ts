@@ -41,12 +41,19 @@ export function screenName(link: string, index: number): string {
 }
 
 /**
+ * The name of the screen shown after launch (no deep link opens it). Reserved: the knowledge
+ * package (`verify.ts`) reads a finding on a screen with this name as one on the launch screen.
+ */
+export const LAUNCH_SCREEN = 'launch';
+
+/**
  * The screens an app scan visits: one per deep link in `native.screens` (names de-duplicated
- * with -2, -3, ...), or the launch screen when there are none.
+ * with -2, -3, ...), or the launch screen when there are none. A deep link never gets the launch
+ * screen's name: "myapp://launch" is "launch-2".
  */
 export function screensFromConfig(native: { screens: readonly string[] }): AppScreen[] {
-  if (!native.screens.length) return [{ name: 'launch' }];
-  const taken = new Set<string>();
+  if (!native.screens.length) return [{ name: LAUNCH_SCREEN }];
+  const taken = new Set<string>([LAUNCH_SCREEN]);
   return native.screens.map((link, i) => {
     const base = screenName(link, i);
     let name = base;

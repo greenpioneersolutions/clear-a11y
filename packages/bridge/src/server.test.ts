@@ -4,6 +4,7 @@ import type { LivePageScanResult } from '@clear-a11y/runner';
 import { engineKeys } from '@clear-a11y/runner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { keyId, proof, randomNonce, verifyProof } from './auth.js';
 import { PINNED_EXTENSION_ID, PROTOCOL_VERSION } from './constants.js';
 import { Pairing } from './pairing.js';
 import type { ServerMessage } from './protocol.js';
@@ -90,6 +91,8 @@ async function start(options: BridgeOptions = {}): Promise<Bridge> {
     port: 0,
     pairing: new Pairing({ code: CODE }),
     env: {},
+    // Unit tests leave the real temp dir alone.
+    sweepStaleState: () => Promise.resolve(0),
     ...options,
   });
   bridges.push(bridge);
@@ -115,27 +118,54 @@ async function connect(bridge: Bridge, origin: string = EXTENSION_ORIGIN): Promi
   return { ws, inbox, send: (message) => ws.send(JSON.stringify(message)), closed };
 }
 
-function hello(token?: string): object {
+function hello(auth?: { keyId: string; nonce: string }): object {
   return {
     type: 'hello',
     protocol: PROTOCOL_VERSION,
     extensionVersion: '0.1.0',
-    ...(token ? { token } : {}),
+    ...(auth ? { auth } : {}),
   };
 }
 
-/** Pairs with the fixed code and says hello with the token; returns a ready client. */
-async function readyClient(bridge: Bridge): Promise<Client & { ready: ServerMessage }> {
+type ChallengeMessage = Extract<ServerMessage, { type: 'challenge' }>;
+
+/** Says hello offering `token`'s key id; returns the bridge's challenge (or whatever came instead). */
+async function helloWithToken(
+  client: Client,
+  token: string,
+  nonce: string = randomNonce(),
+): Promise<{ nonce: string; reply: ServerMessage }> {
+  client.send(hello({ keyId: await keyId(token), nonce }));
+  return { nonce, reply: await client.inbox.next() };
+}
+
+function asChallenge(message: ServerMessage): ChallengeMessage {
+  if (message.type !== 'challenge') throw new Error(`expected challenge, got ${message.type}`);
+  return message;
+}
+
+/** The extension's side of a reconnect: check the bridge's proof, send ours, return the answer. */
+async function authenticate(client: Client, token: string): Promise<ServerMessage> {
+  const { nonce, reply } = await helloWithToken(client, token);
+  const challenge = asChallenge(reply);
+  expect(await verifyProof(token, 'bridge', nonce, challenge.nonce, challenge.proof)).toBe(true);
+  client.send({ type: 'auth', proof: await proof(token, 'extension', nonce, challenge.nonce) });
+  return client.inbox.next();
+}
+
+/** Pairs with the fixed code and proves the token; returns a ready client. */
+async function readyClient(
+  bridge: Bridge,
+): Promise<Client & { ready: ServerMessage; token: string }> {
   const client = await connect(bridge);
   client.send(hello());
   expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
   client.send({ type: 'pair', code: CODE });
   const paired = await client.inbox.next();
   if (paired.type !== 'paired') throw new Error(`expected paired, got ${paired.type}`);
-  client.send(hello(paired.token));
-  const ready = await client.inbox.next();
+  const ready = await authenticate(client, paired.token);
   expect(ready).toMatchObject({ type: 'ready' });
-  return { ...client, ready };
+  return { ...client, ready, token: paired.token };
 }
 
 /** Resolves with the HTTP status of a refused WebSocket upgrade. */
@@ -166,6 +196,20 @@ describe('startBridge: HTTP and origins', () => {
       expect(await response.text()).toBe('');
       expect(response.headers.get('access-control-allow-origin')).toBeNull();
     }
+  });
+
+  it('sweeps leftover session copies before it listens, and logs how many', async () => {
+    const sweep = vi.fn(() => Promise.resolve(2));
+    const info = vi.fn();
+    const log: Logger = { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() };
+    await start({ sweepStaleState: sweep, log });
+    expect(sweep).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(expect.stringMatching(/session copies/), { count: 2 });
+  });
+
+  it('starts even if the sweep fails', async () => {
+    const bridge = await start({ sweepStaleState: () => Promise.reject(new Error('EACCES')) });
+    expect(bridge.port).toBeGreaterThan(0);
   });
 
   it('reports its url and port', async () => {
@@ -204,11 +248,11 @@ describe('startBridge: hello and pairing', () => {
     expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
   });
 
-  it('answers hello with an unknown token with pair-required', async () => {
+  it('answers hello with an unknown key id with pair-required', async () => {
     const bridge = await start();
     const client = await connect(bridge);
-    client.send(hello('not-a-token'));
-    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    const { reply } = await helloWithToken(client, 'not-a-token');
+    expect(reply).toEqual({ type: 'pair-required' });
   });
 
   it('answers a wrong code with pair-failed in plain language', async () => {
@@ -233,8 +277,7 @@ describe('startBridge: hello and pairing', () => {
     const paired = await client.inbox.next();
     if (paired.type !== 'paired') throw new Error(`expected paired, got ${paired.type}`);
     expect(paired.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    client.send(hello(paired.token));
-    expect(await client.inbox.next()).toEqual({
+    expect(await authenticate(client, paired.token)).toEqual({
       type: 'ready',
       protocol: PROTOCOL_VERSION,
       bridgeVersion: expect.any(String),
@@ -250,6 +293,86 @@ describe('startBridge: hello and pairing', () => {
     client.send(hello());
     // A later hello without a token drops the connection back to pair-required.
     expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('reconnects with challenge-response: the bridge proves the token first, the extension never sends it', async () => {
+    const bridge = await start();
+    const first = await readyClient(bridge);
+    first.ws.close();
+    await first.closed;
+    const again = await connect(bridge);
+    const { nonce, reply } = await helloWithToken(again, first.token);
+    const challenge = asChallenge(reply);
+    expect(challenge.nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(challenge.nonce).not.toBe(nonce);
+    expect(await verifyProof(first.token, 'bridge', nonce, challenge.nonce, challenge.proof)).toBe(
+      true,
+    );
+    again.send({
+      type: 'auth',
+      proof: await proof(first.token, 'extension', nonce, challenge.nonce),
+    });
+    expect(await again.inbox.next()).toMatchObject({ type: 'ready' });
+  });
+
+  it('answers a wrong extension proof with pair-required and never says ready', async () => {
+    const warn = vi.fn();
+    const log: Logger = { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() };
+    const bridge = await start({ log });
+    const { token, ws, closed } = await readyClient(bridge);
+    ws.close();
+    await closed;
+    const client = await connect(bridge);
+    const { nonce, reply } = await helloWithToken(client, token);
+    const challenge = asChallenge(reply);
+    client.send({
+      type: 'auth',
+      proof: await proof('a-guess', 'extension', nonce, challenge.nonce),
+    });
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    expect(warn).toHaveBeenCalledWith(
+      'The extension could not prove it was paired; asking it to pair again',
+    );
+    client.send(scanMessage());
+    expect((await client.closed).code).toBe(CLOSE_CODES.notReady);
+  });
+
+  it('refuses a proof replayed from an earlier connection: each challenge has a fresh nonce', async () => {
+    const bridge = await start();
+    const { token, ws, closed } = await readyClient(bridge);
+    ws.close();
+    await closed;
+    const nonce = randomNonce();
+    const one = await connect(bridge);
+    const first = asChallenge((await helloWithToken(one, token, nonce)).reply);
+    const captured = await proof(token, 'extension', nonce, first.nonce);
+    one.ws.close();
+    await one.closed;
+    const two = await connect(bridge);
+    const second = asChallenge((await helloWithToken(two, token, nonce)).reply);
+    expect(second.nonce).not.toBe(first.nonce);
+    two.send({ type: 'auth', proof: captured });
+    expect(await two.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('refuses the bridge proof echoed back as the extension proof', async () => {
+    const bridge = await start();
+    const { token, ws, closed } = await readyClient(bridge);
+    ws.close();
+    await closed;
+    const client = await connect(bridge);
+    const challenge = asChallenge((await helloWithToken(client, token)).reply);
+    client.send({ type: 'auth', proof: challenge.proof });
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('counts an auth message with no challenge outstanding as a bad message', async () => {
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    await client.inbox.next();
+    for (let i = 0; i < 20; i += 1) client.send({ type: 'auth', proof: randomNonce() });
+    expect((await client.closed).code).toBe(CLOSE_CODES.badMessages);
   });
 
   it('logs the lockout after too many wrong codes', async () => {

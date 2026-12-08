@@ -13,11 +13,13 @@ import {
   PINNED_EXTENSION_ID,
   PROTOCOL_VERSION,
 } from './constants.js';
+import { proof, randomNonce, verifyProof } from './auth.js';
 import { assertBindable, isAllowedExtensionOrigin, isLoopbackHost } from './origin.js';
 import { Pairing } from './pairing.js';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from './protocol.js';
 import { RelayCore, type CdpRequest, type ExtensionPort } from './relay-core.js';
 import { runTabScan, type TabScanRequest } from './scan-tab.js';
+import { sweepStaleStorageState } from './storage-state.js';
 
 /** Largest WebSocket message accepted on either endpoint (`ws` closes the socket with 1009 above it). */
 export const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
@@ -72,6 +74,8 @@ export interface BridgeOptions {
   /** Cap on one CDP command. Defaults to COMMAND_TIMEOUT_MS; tests shorten it. */
   commandTimeoutMs?: number;
   env?: NodeJS.ProcessEnv;
+  /** Removes session copies a crashed bridge left in the temp dir. Defaults to sweepStaleStorageState. */
+  sweepStaleState?: () => Promise<number>;
 }
 
 export interface Bridge {
@@ -96,12 +100,24 @@ interface Relay {
   socket: WebSocket | undefined;
 }
 
+/** A challenge sent in answer to a hello with auth, waiting for the extension's proof. */
+interface Challenge {
+  token: string;
+  clientNonce: string;
+  serverNonce: string;
+  extensionVersion: string;
+}
+
 interface ExtensionConnection {
   ws: WebSocket;
   /** A hello with the right protocol was received. */
   greeted: boolean;
-  /** The hello carried a valid session token. */
+  /** The extension proved it holds a session token (challenge-response). */
   ready: boolean;
+  /** Set between our challenge and the extension's auth; used once. */
+  challenge: Challenge | undefined;
+  /** Counts hellos, so async work for an earlier hello is dropped. */
+  helloSeq: number;
   closed: boolean;
   bad: number;
   helloTimer: NodeJS.Timeout;
@@ -182,6 +198,13 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   assertBindable(host, env);
 
   const log = options.log ?? silentLogger;
+  // A crashed bridge cannot delete its copy of a signed-in session (cookies, localStorage); this one does.
+  const removed = await (options.sweepStaleState ?? sweepStaleStorageState)().catch(() => 0);
+  if (removed > 0) {
+    log.info('Deleted session copies left behind by an earlier run that stopped unexpectedly', {
+      count: removed,
+    });
+  }
   const pairing = options.pairing ?? new Pairing();
   const runScan = options.runScan ?? runTabScan;
   const scanTimeoutMs = options.scanTimeoutMs ?? SCAN_TIMEOUT_MS;
@@ -257,20 +280,78 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     }
     clearTimeout(conn.helloTimer);
     conn.greeted = true;
-    if (pairing.isValidToken(message.token)) {
-      conn.ready = true;
-      log.info('Browser extension connected', { extensionVersion: message.extensionVersion });
-      send(conn, {
-        type: 'ready',
-        protocol: PROTOCOL_VERSION,
-        bridgeVersion: VERSION,
-        engines: engineKeys(),
-        aiProvider,
-      });
+    conn.ready = false;
+    conn.challenge = undefined;
+    const seq = ++conn.helloSeq;
+    if (!message.auth) {
+      send(conn, { type: 'pair-required' });
       return;
     }
-    conn.ready = false;
-    send(conn, { type: 'pair-required' });
+    void sendChallenge(conn, seq, message.auth, message.extensionVersion).catch(
+      (error: unknown) => {
+        log.warn('Could not answer the extension', { error: errorMessage(error) });
+        if (current(conn, seq)) send(conn, { type: 'pair-required' });
+      },
+    );
+  }
+
+  /** The connection is open and no newer hello arrived while we awaited. */
+  function current(conn: ExtensionConnection, seq: number): boolean {
+    return !conn.closed && conn.helloSeq === seq;
+  }
+
+  /** Proves we hold the token named by keyId; an unknown key id (say, from before a restart) means pair again. */
+  async function sendChallenge(
+    conn: ExtensionConnection,
+    seq: number,
+    auth: { keyId: string; nonce: string },
+    extensionVersion: string,
+  ): Promise<void> {
+    const token = await pairing.findToken(auth.keyId);
+    if (!current(conn, seq)) return;
+    if (token === undefined) {
+      send(conn, { type: 'pair-required' });
+      return;
+    }
+    const serverNonce = randomNonce();
+    const bridgeProof = await proof(token, 'bridge', auth.nonce, serverNonce);
+    if (!current(conn, seq)) return;
+    conn.challenge = { token, clientNonce: auth.nonce, serverNonce, extensionVersion };
+    send(conn, { type: 'challenge', nonce: serverNonce, proof: bridgeProof });
+  }
+
+  async function onAuth(conn: ExtensionConnection, given: string): Promise<void> {
+    const challenge = conn.challenge;
+    if (!challenge) {
+      onBadMessage(conn);
+      return;
+    }
+    // One proof per challenge: a wrong guess cannot be retried against the same nonces.
+    conn.challenge = undefined;
+    const seq = conn.helloSeq;
+    const ok = await verifyProof(
+      challenge.token,
+      'extension',
+      challenge.clientNonce,
+      challenge.serverNonce,
+      given,
+    );
+    if (!current(conn, seq)) return;
+    if (!ok) {
+      log.warn('The extension could not prove it was paired; asking it to pair again');
+      send(conn, { type: 'pair-required' });
+      onBadMessage(conn);
+      return;
+    }
+    conn.ready = true;
+    log.info('Browser extension connected', { extensionVersion: challenge.extensionVersion });
+    send(conn, {
+      type: 'ready',
+      protocol: PROTOCOL_VERSION,
+      bridgeVersion: VERSION,
+      engines: engineKeys(),
+      aiProvider,
+    });
   }
 
   function onPair(conn: ExtensionConnection, code: string): void {
@@ -324,6 +405,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     switch (message.type) {
       case 'hello':
         onHello(conn, message);
+        return;
+      case 'auth':
+        void onAuth(conn, message.proof).catch((error: unknown) => {
+          log.warn('Could not check the extension', { error: errorMessage(error) });
+        });
         return;
       case 'pair':
         // The protocol check in hello comes first.
@@ -401,6 +487,8 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       ws,
       greeted: false,
       ready: false,
+      challenge: undefined,
+      helloSeq: 0,
       closed: false,
       bad: 0,
       helloTimer: setTimeout(() => {

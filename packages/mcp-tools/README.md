@@ -4,7 +4,7 @@ The [Model Context Protocol](https://modelcontextprotocol.io) tools of [Clear A1
 
 Most people want one of the servers built on it instead:
 
-- [`@clear-a11y/mcp`](https://www.npmjs.com/package/@clear-a11y/mcp): the stdio server your coding agent starts on your machine (`npx -y @clear-a11y/mcp`).
+- [`@clear-a11y/mcp`](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/mcp): the stdio server your coding agent starts on your machine, built from this repository (`pnpm nx run mcp:build`, then `node apps/mcp/dist/main.js`).
 - The self-hosted [Clear A11Y server](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/server), which serves the same tools over Streamable HTTP at `/mcp`.
 
 ## Install

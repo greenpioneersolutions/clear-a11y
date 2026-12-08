@@ -83,7 +83,7 @@ If saving fails anyway, the scan still finishes and shows its results in the ext
 
 **Keep `127.0.0.1:` in `-p`.** Inside the container the engine listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen. The terminal prints a note about listening on all interfaces inside the container; that is expected.
 
-**Local dev servers.** In a container, interactive checks can't reach a dev server on your computer's `localhost`: the hidden browser runs inside the container, and there `localhost` is the container itself. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, use `npx clear-a11y connect` instead.
+**Local dev servers.** In a container, interactive checks can't reach a dev server on your computer's `localhost`: the hidden browser runs inside the container, and there `localhost` is the container itself. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, run `connect` from your clone instead (see [From your clone](extension.md#from-your-clone)).
 
 **Other commands.** The image's entry point is the `clear-a11y` CLI, so you can run a one-off scan too. The JSON report goes to your terminal; `--out` points the report folder at a place the non-root user can write:
 
