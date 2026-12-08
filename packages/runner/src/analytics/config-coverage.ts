@@ -115,14 +115,15 @@ export function enginesNarrowedByConfig(
 
   const toggles = config.engines as Record<string, boolean | undefined>;
   if (DEFAULT_ON_ENGINES.some((key) => toggles[key] === false)) return true;
-  if (raw(config.at)['virtualScreenReader'] === false) return true;
+  const at = raw(config.at);
+  if (at['virtualScreenReader'] === false) return true;
 
   const visual = raw(config.visual);
   if (VISUAL_CHECKS.some((check) => visual[check] === false)) return true;
 
   const sections: Record<keyof typeof ZERO_DISABLES, Record<string, unknown>> = {
     visual,
-    at: raw(config.at),
+    at,
     keyboard: raw(config.keyboard),
     states: raw(config.states),
     widgets: raw(config.widgets),
