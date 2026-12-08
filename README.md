@@ -180,7 +180,7 @@ It scans what the pull request changed and writes SARIF for code scanning plus a
 
 ### Self-hosted server and desktop app
 
-- **Server**: a NestJS API with a SQLite (or Redis/BullMQ) job queue and a Docker image. See [docs/self-hosting.md](docs/self-hosting.md).
+- **Server**: a NestJS API with a SQLite (or Redis/BullMQ) job queue and a container image for Docker or Podman. See [docs/self-hosting.md](docs/self-hosting.md) and [docs/containers.md](docs/containers.md).
 - **Desktop**: an Electron app to manage targets, run scans, view reports and answer review questions. See [docs/desktop.md](docs/desktop.md).
 
 ### Chrome extension

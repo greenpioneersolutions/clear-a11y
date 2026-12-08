@@ -5,6 +5,14 @@
 #   docker build -f apps/cli/Dockerfile -t clear-a11y/cli .
 #   (or: pnpm nx run cli:docker-build)
 #
+#   podman build --format docker --ignorefile apps/cli/Dockerfile.dockerignore -f apps/cli/Dockerfile -t clear-a11y/cli .
+#   (or: pnpm nx run cli:podman-build)
+#
+# This file must build and run under both Docker and Podman (docs/adr/0029-container-runtimes.md).
+# Use only instructions both support; CI checks both with tools/containers/smoke.sh. The examples
+# below are Docker's; docs/containers.md has the Podman equivalents (bind mounts need
+# --userns=keep-id there).
+#
 # Run it:
 #
 #   mkdir -p .clear-a11y

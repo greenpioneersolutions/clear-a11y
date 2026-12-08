@@ -45,6 +45,13 @@
         "options": {
           "command": "docker build -f apps/server/Dockerfile -t clear-a11y/server:local ."
         }
+      },
+      "podman-build": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "podman build --format docker --ignorefile apps/server/Dockerfile.dockerignore -f apps/server/Dockerfile -t clear-a11y/server:local ."
+        }
       }
     }
   },

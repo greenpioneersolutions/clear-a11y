@@ -32,7 +32,7 @@ Each package ships its built `dist/`, its README and the root `LICENSE` (plus `p
 
 **The GitHub Action** is built from the same release and pushed to the `action-v<major>` branch with an `action-v<version>` tag (see below).
 
-**Never published to npm:** the docs site (GitHub Pages), the server (Docker image), the desktop app (GitHub Releases), `test-utils`, `fixtures`, `bench` and `workspace-plugin`. They are `private: true`.
+**Never published to npm:** the docs site (GitHub Pages), the server (container image), the desktop app (GitHub Releases), `test-utils`, `fixtures`, `bench` and `workspace-plugin`. They are `private: true`.
 
 ## Preview a release locally
 

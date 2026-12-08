@@ -5,6 +5,12 @@
 #   docker build -f apps/server/Dockerfile -t clear-a11y/server .
 #   (or: pnpm nx run server:docker-build)
 #
+#   podman build --format docker --ignorefile apps/server/Dockerfile.dockerignore -f apps/server/Dockerfile -t clear-a11y/server .
+#   (or: pnpm nx run server:podman-build; --format docker keeps the HEALTHCHECK below)
+#
+# This file must build and run under both Docker and Podman (docs/adr/0029-container-runtimes.md).
+# Use only instructions both support; CI checks both with tools/containers/smoke.sh.
+#
 # The base image must match the Playwright version in pnpm-workspace.yaml (catalog `playwright`)
 # so the bundled browsers fit the library. Renovate's "playwright" group bumps both together.
 #

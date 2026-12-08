@@ -48,6 +48,13 @@
           "command": "docker build -f apps/cli/Dockerfile -t clear-a11y/cli:local ."
         }
       },
+      "podman-build": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "podman build --format docker --ignorefile apps/cli/Dockerfile.dockerignore -f apps/cli/Dockerfile -t clear-a11y/cli:local ."
+        }
+      },
       "scan": {
         "executor": "nx:run-commands",
         "dependsOn": [

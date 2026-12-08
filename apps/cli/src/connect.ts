@@ -40,7 +40,7 @@ const portArg = (v: string): number => {
   return n;
 };
 
-/** 0.0.0.0 or :: (the Docker image): the extension still reaches the bridge through 127.0.0.1. */
+/** 0.0.0.0 or :: (the container image): the extension still reaches the bridge through 127.0.0.1. */
 export function isWildcardHost(host: string): boolean {
   return host === '0.0.0.0' || host === '::' || host === '[::]';
 }
@@ -60,7 +60,7 @@ export function addConnectCommand(
     .option('--port <n>', 'port to listen on', portArg, 7341)
     .option(
       '--host <host>',
-      'address to listen on (loopback only outside the Docker image)',
+      'address to listen on (loopback only outside the container image)',
       '127.0.0.1',
     )
     .option(
