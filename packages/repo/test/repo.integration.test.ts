@@ -20,8 +20,12 @@ const matches = (f: Finding, issue: Expected['issues'][number]) =>
 
 describe.each(['react-sample', 'vue-sample'])('scanRepo(%s)', (name) => {
   it('reports every seeded issue at its file and line, and nothing in correct files', async () => {
-    const { result, notices } = await scanRepo({ path: repoDir(name), toolVersion: '0.0.0-test' });
+    const { result, notices, lintTruncated } = await scanRepo({
+      path: repoDir(name),
+      toolVersion: '0.0.0-test',
+    });
     expect(() => ScanResultSchema.parse(result)).not.toThrow();
+    expect(lintTruncated).toBe(false);
     expect(result.targets).toEqual([`repo:${repoDir(name)}`]);
     expect(notices).toEqual([]);
     expect(result.errors).toEqual([]);
@@ -70,6 +74,26 @@ describe('repo safety', () => {
     await expect(
       scanRepo({ path: repoDir('react-sample'), repo: { include: ['../vue-sample'] } }),
     ).rejects.toThrow(/inside the repo/);
+  });
+});
+
+describe('lint truncation', () => {
+  it('is set when repo.maxFiles cuts the file list', async () => {
+    const { lintTruncated, notices } = await scanRepo({
+      path: repoDir('react-sample'),
+      repo: { maxFiles: 1 },
+    });
+    expect(lintTruncated).toBe(true);
+    expect(notices.some((n) => n.includes('repo.maxFiles'))).toBe(true);
+  });
+
+  it('is set when files over repo.maxFileBytes are skipped', async () => {
+    const { lintTruncated, notices } = await scanRepo({
+      path: repoDir('react-sample'),
+      repo: { maxFileBytes: 1 },
+    });
+    expect(lintTruncated).toBe(true);
+    expect(notices.some((n) => n.includes('bytes were skipped'))).toBe(true);
   });
 });
 
