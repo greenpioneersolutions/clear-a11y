@@ -2,6 +2,7 @@ import type {
   ClearA11yConfig,
   Evidence,
   Finding,
+  OptInFamily,
   Rect,
   ScannedPage,
   Viewport,
@@ -110,6 +111,14 @@ export interface Engine {
    * PDFs), so reports list them as scanned. The runner calls it after each page. Optional.
    */
   takeDocuments?(): ScannedPage[];
+  /**
+   * Opt-in rule families (`ai`, `pdf`, `persona`) this engine instance was on for but could not
+   * finish on every page and state it should have: a failed or capped AI request, a PDF left
+   * unchecked, a skipped persona task. Cumulative for the instance; the runner reads it once when
+   * it assembles the result (`ScanResult.incompleteFamilies`), so those families' missing
+   * findings never count as fixed (ADR 0026). Optional: engines without opt-in families omit it.
+   */
+  incompleteFamilies?(): readonly OptInFamily[];
 }
 
 /** Helpers installed in the page as `window.__clearA11y` by `ensureHelpers(page)`. */
