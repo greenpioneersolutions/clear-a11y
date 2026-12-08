@@ -325,7 +325,7 @@ Every event names its source. Each source sends one event per run, except a GitH
 - A desktop review sends only counts: findings confirmed, rejected and skipped, and issues logged by hand. It lists no findings or pages, and the app never reads git information from its working folder, so the repo name comes only from the repo field in its settings.
 - Scheduled scans are stored straight into the server's own database (nothing goes over the network) under the repo name `schedules/<schedule id>`. They need no client config.
 - A page that failed to load, or any engine error, makes a `full` run `partial`.
-- Each scan, retest, watch, Action and scheduled event lists the opt-in check families the run had on (`coverage.optIn`), described below. Fix and desktop events list no findings, so they don't carry it. Playwright reporter events don't either: they are narrowed to engines and never fix a finding by absence.
+- Each scan, retest, watch, Action and scheduled event lists the opt-in check families the run had on and finished (`coverage.optIn`), described below. Fix and desktop events list no findings, so they don't carry it. Playwright reporter events don't either: they are narrowed to engines and never fix a finding by absence.
 
 **What each event holds:**
 
@@ -361,6 +361,13 @@ Findings from checks that run only when you turn them on need more. These opt-in
 | `persona` | `persona/*` | `personas.tasks` lists tasks, and none of them needs the AI planner without an AI provider (the engine would skip those tasks) |
 
 For a finding of one of these families, the first two ways count only for a run whose `coverage.optIn` lists the family, because a run without it could never have found the finding. A retest that proved one fixed still counts. Events from older clients don't list any family, so their runs never fix these findings by absence.
+
+A family that is on but doesn't finish is left out of `coverage.optIn` for that run, so its missing findings don't count as fixed. The scan report lists such families in `incompleteFamilies`:
+
+- `pdf`: veraPDF (or Java) wasn't available when a PDF needed checking, `pdf.maxDocuments` left PDFs unchecked, or a PDF was over `pdf.maxBytes`, failed to download or couldn't be read by veraPDF. A scan whose pages link no PDF is not affected.
+- `ai`: a model request failed, a call cap (`ai.maxCallsPerPage`, `ai.maxCallsPerScan`) or the time budget left elements unjudged, or the AI judges stopped after a fatal provider error (a bad key, for example). An answer the model got wrong in form is not a gap: it becomes a `needs-review` finding.
+- `persona`: a persona task was skipped or crashed. A task that got blocked is a result, not a gap.
+- Any of the three when its engine failed outright on a page.
 
 `fix` and `desktop` events are counted in the summary but never change a finding's status, because they describe an earlier scan. A fixed finding that shows up again counts as reopened. Scheduled scans have their own repo name, so they never fix findings that developers' runs reported, and the other way round.
 
