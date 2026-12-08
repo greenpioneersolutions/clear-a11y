@@ -58,6 +58,18 @@ describe('screensFromConfig', () => {
     expect(names).toEqual(['settings-2', 'settings', 'settings-3']);
   });
 
+  it('never gives a deep link the launch screen name', () => {
+    expect(
+      screensFromConfig({
+        screens: ['myapp://launch', 'myapp://onboarding/launch', 'myapp://x/home'],
+      }),
+    ).toEqual([
+      { name: 'launch-2', link: 'myapp://launch' },
+      { name: 'launch-3', link: 'myapp://onboarding/launch' },
+      { name: 'home', link: 'myapp://x/home' },
+    ]);
+  });
+
   it('names links without a path or host by position', () => {
     expect(screensFromConfig({ screens: ['a://x/home', 'myapp://'] })).toEqual([
       { name: 'home', link: 'a://x/home' },

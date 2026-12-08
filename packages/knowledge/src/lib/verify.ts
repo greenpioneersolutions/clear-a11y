@@ -49,7 +49,10 @@ const NATIVE_KEYBOARD_RULES = new Set([
   'native/focus-visible',
 ]);
 
-/** The screen name an app scan gives the launch screen (no deep link opens it). */
+/**
+ * The screen name an app scan gives the launch screen (no deep link opens it). The runner
+ * reserves it (`screensFromConfig`), so a deep-linked screen is never named this.
+ */
 const LAUNCH_SCREEN = 'launch';
 
 /** True for rules that check native app screens: the native layer and the native AI judges. */
