@@ -46,7 +46,8 @@ export function scheduleStream(scheduleId: string): string {
 
 /**
  * Run analytics coverage of a scheduled scan: a config that switches off a default engine or check
- * narrows the run to `engines` (an app job by its `native.*` options, see `enginesNarrowedByConfig`); a crawl that stopped at its page limit (`crawl.maxPages`) left linked
+ * narrows the run to `engines` (an app job by its `native.*` options, see
+ * `enginesNarrowedByConfig`); a crawl that stopped at its page limit (`crawl.maxPages`) left linked
  * pages unchecked, so the run is narrowed to the pages it scanned. `optIn` lists the opt-in rule
  * families (AI judges, PDF, personas) the job's config had on.
  */
