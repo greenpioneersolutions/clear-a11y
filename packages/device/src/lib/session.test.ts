@@ -129,6 +129,7 @@ async function open(
     device?: string;
     handler?: Handler;
     exec?: ReturnType<typeof fakeExec>;
+    now?: () => number;
   } = {},
 ) {
   const appium = fakeAppium(platform, extra.handler);
@@ -144,6 +145,7 @@ async function open(
     log: logs.log,
     fetch: appium.fetch,
     exec: exec.exec,
+    now: extra.now,
   });
   return { session, calls: appium.calls, execCalls: exec.calls, logs: logs.entries };
 }
@@ -501,6 +503,23 @@ describe('DeviceSession', () => {
       // one poll to see the change, then at most 10 settle polls
       expect(sleepMock).toHaveBeenCalledTimes(11);
     });
+
+    it('counts the time Appium takes to answer, not only the sleeps, toward the 3 seconds', async () => {
+      let clock = 0;
+      let n = 0;
+      const { session } = await open('android', {
+        now: () => clock,
+        handler: (c) => {
+          if (c.path !== '/session/S1/source') return undefined;
+          clock += 1_000; // a slow device: each page source takes 1 s
+          return { value: `<node package="org.cleara11y.fixture" text="n${n++}"/>` };
+        },
+      });
+      sleepMock.mockClear();
+      await session.openDeepLink('clearfixture://screen/home');
+      // one poll to see the change, then settling stops once 3 s have passed: 3 polls, not 10
+      expect(sleepMock).toHaveBeenCalledTimes(4);
+    });
   });
 
   describe('waiting for the app to start', () => {
@@ -524,6 +543,24 @@ describe('DeviceSession', () => {
         handler: (c) => (c.path === '/session/S1/source' ? { value: '<hierarchy/>' } : undefined),
       });
       expect(sleepMock).toHaveBeenCalledTimes(67);
+      expect(logs.some((l) => l.level === 'warn' && /no content after 20 s/.test(l.message))).toBe(
+        true,
+      );
+    });
+
+    it('stops after 20 seconds of real time when each page source is slow', async () => {
+      let clock = 0;
+      const { logs, calls } = await open('android', {
+        now: () => clock,
+        handler: (c) => {
+          if (c.path !== '/session/S1/source') return undefined;
+          clock += 5_000; // a busy emulator: each page source takes 5 s
+          return { value: '<hierarchy/>' };
+        },
+      });
+      // 4 polls take 20 s; counting only the sleeps would have polled 67 times (over 5 minutes)
+      expect(calls.filter((c) => c.path === '/session/S1/source')).toHaveLength(4);
+      expect(sleepMock).toHaveBeenCalledTimes(4);
       expect(logs.some((l) => l.level === 'warn' && /no content after 20 s/.test(l.message))).toBe(
         true,
       );

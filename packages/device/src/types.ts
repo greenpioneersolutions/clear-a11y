@@ -229,6 +229,8 @@ export interface SessionOptions {
   /** Test seams. */
   fetch?: typeof fetch;
   exec?: ExecFn;
+  /** Clock for the settle and app-ready time limits (default `Date.now`). */
+  now?: () => number;
 }
 
 export interface CaptureOptions {
