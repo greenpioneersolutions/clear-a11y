@@ -337,6 +337,11 @@ export function hasFocusableAfter(id: string): boolean {
   });
 }
 
+/** The page's rendered text (no hidden elements), capped so huge pages stay cheap to search. */
+export function visibleText(): string {
+  return (document.body?.innerText ?? '').slice(0, 20_000);
+}
+
 /** Resolves after two animation frames, so style changes from a key press are painted. */
 export function nextFrames(): Promise<void> {
   return new Promise((resolve) => {

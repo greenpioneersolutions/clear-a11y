@@ -16,17 +16,17 @@ All three are vendored in `fixtures/external/` with their licenses, and scanned 
 
 ## Results
 
-Deterministic engines, no AI provider (the default), 2026-12-05:
+Deterministic engines, no AI provider (the default), 2026-12-07, after the false-`violation` fixes described under [false positives](#false-positives):
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation` | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ------------------------ | ------------------------------ |
-| W3C ACT Rules       | 608 (336)       | 72.8% (198/272)     | 95.9% (188/196)          | 55 of 336 pages (65 findings)  |
-| GDS tool audit      | 79 (0)          | 52.4% (43/82)       | 90.4% (85/94)            | n/a (no passing pages)         |
+| W3C ACT Rules       | 608 (336)       | 72.8% (198/272)     | 97.9% (188/192)          | 53 of 336 pages (63 findings)  |
+| GDS tool audit      | 79 (0)          | 52.4% (43/82)       | 93.4% (85/91)            | n/a (no passing pages)         |
 | W3C BAD             | 8 (4)           | 37.0% (27/73)       | 100% (171/171)           | 4 of 4 pages (56 findings)     |
-| **All external**    | 695 (340)       | **62.8% (268/427)** | **96.3% (444/461)**      | 59 of 340 pages (121 findings) |
+| **All external**    | 695 (340)       | **62.8% (268/427)** | **97.8% (444/454)**      | 57 of 340 pages (119 findings) |
 | axe-core layer only | 695 (340)       | 52.0% (222/427)     | 98.3% (405/412)          | 27 of 340 pages (159 findings) |
 
-For comparison, the seeded benchmark finds 82.8% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
+For comparison, the seeded benchmark finds 83.0% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
 
 The other engines add 48 issues over the axe-core layer alone, mostly media alternatives (1.2.x), resize and orientation (1.4.4, 1.3.4), keyboard traps and operation (2.1.1, 2.1.2), reading order (1.3.2) and change on input (3.2.2). They lose 2, explained under [contrast](#contrast-settled-by-pixels-where-the-source-fails-a-technique).
 
@@ -102,25 +102,30 @@ On two BAD "before" pages, W3C fails 1.4.3 because of technique F24: a foregroun
 
 ## False positives
 
-17 `violation`s match nothing on the source's list. Precision overall is 96.3%, above our 0.95 target. **On the GDS pages it is 90.4%, below the target.** A GDS page names one barrier, so a `violation` it doesn't name is either a false positive or a real barrier the page wasn't built to show. Each one needs a person to decide before an engine changes.
+10 `violation`s match nothing on the source's list. Precision overall is 97.8%, above our 0.95 target. **On the GDS pages it is 93.4%, still below the target.** A GDS page names one barrier, so a `violation` it doesn't name is either a false positive or a real barrier the page wasn't built to show. Each one needs a person to decide before an engine changes.
 
-| Rule                                       | Count | Where                                                                                                                                  |
-| ------------------------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `static/target-size`, `visual/target-size` | 2 + 2 | GDS `example-pages/keyboardtrap.html`: the same small list links reported by both engines. Possibly a real 2.5.8 failure on that page. |
-| `visual/text-resize-clipped`               | 3     | ACT text-spacing examples (2), GDS marquee page (1): moving or deliberately clipped text measured as clipped                           |
-| `keyboard/focus-not-visible`               | 2     | GDS iframe pages: focus moves into a frame we can't draw a focus indicator for                                                         |
-| `keyboard/keyboard-trap`                   | 2     | ACT keyboard-trap passed examples                                                                                                      |
-| `static/aria-required-attr`                | 2     | ACT passed examples (axe-core rule)                                                                                                    |
-| `static/frame-title`                       | 1     | An ACT passed example (axe-core rule)                                                                                                  |
-| `static/label-content-name-mismatch`       | 1     | An ACT passed example (axe-core rule)                                                                                                  |
-| `static/scrollable-region-focusable`       | 1     | GDS wide-content page                                                                                                                  |
-| `visual/reflow-horizontal-scroll`          | 1     | GDS background-image page                                                                                                              |
+| Rule                                       | Count | Where                                                                                                                                                                       |
+| ------------------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `static/target-size`, `visual/target-size` | 2 + 2 | GDS `example-pages/keyboardtrap.html`: the same small list links reported by both engines. Possibly a real 2.5.8 failure on that page.                                      |
+| `static/aria-required-attr`                | 2     | ACT passed examples (axe-core rule)                                                                                                                                         |
+| `static/frame-title`                       | 1     | An ACT passed example (axe-core rule)                                                                                                                                       |
+| `static/label-content-name-mismatch`       | 1     | An ACT passed example (axe-core rule)                                                                                                                                       |
+| `static/scrollable-region-focusable`       | 1     | GDS wide-content page                                                                                                                                                       |
+| `visual/reflow-horizontal-scroll`          | 1     | GDS background-image page. Checked by hand: a real 1.4.10 barrier the page wasn't built to show (a 30em box plus 40px padding is 520px wide at 320px). Kept as `violation`. |
 
-The keyboard-trap and text-resize false positives are the ones to fix first: they are our own `violation` rules, they would fail a CI build, and the ACT examples give exact passing cases to add as correct-pattern fixtures.
+### Fixed after the first run
+
+The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in `docs/DECISIONS.md`, 2026-12-07):
+
+- **`keyboard/keyboard-trap` (2, ACT passed examples).** The page tells users which key leaves the widget ("Press Ctrl+M to exit"). ACT rule 80af7b accepts that. The engine now reads modifier key combinations from the page text, presses them, and reports a trap only if focus still can't leave. [Rule page](rules/keyboard/keyboard-trap.md).
+- **`visual/text-resize-clipped` (3).** Two ACT examples shorten text on purpose (`white-space: nowrap` with an ellipsis, or a box exactly one line tall). ACT rule 59br37 lists both as exceptions, but the full text may still be missing, so these are now `needs-review` with a question. The GDS marquee page was measured mid-scroll; `<marquee>` and endlessly scrolling text are now skipped. [Rule page](rules/visual/text-resize-clipped.md).
+- **`keyboard/focus-not-visible` (2, GDS iframe pages).** The framed page draws its own focus indicator, and it may not load in an offline scan, so an unchanged frame box is now `needs-review`. [Rule page](rules/keyboard/focus-not-visible.md).
+
+The rest are axe-core rules, plus the GDS target-size and reflow cases above. They need a person's decision, not an engine change.
 
 ## Noise on passing pages
 
-The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 121 findings: 97 `needs-review`, 16 `likely` and 8 `violation` (those 8 are in the table above).
+The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).
 
 - **Color contrast questions on BAD "after" pages (53).** Table cells and text blocks where axe-core can't compute the contrast and the pixel measurement doesn't settle it either. The axe-core layer alone asks 132 such questions on these pages; the pixel pass settles the rest.
 - **`static/frame-title-unique` (14).** ACT iframe examples where two frames share a title on purpose because they have the same content.

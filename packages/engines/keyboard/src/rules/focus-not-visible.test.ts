@@ -1,5 +1,9 @@
 import type { FocusChange } from '../lib/pixels.js';
-import { classifyFocusIndicator, focusNotVisibleRule } from './focus-not-visible.js';
+import {
+  classifyFocusIndicator,
+  focusNotVisibleRule,
+  focusNotVisibleTier,
+} from './focus-not-visible.js';
 
 const change = (changed: number, strong: number, maxContrast = 1): FocusChange => ({
   total: 1000,
@@ -30,5 +34,12 @@ describe('keyboard/focus-not-visible', () => {
 
   it('does not flag the correct pattern (3px outline with strong contrast)', () => {
     expect(classifyFocusIndicator(change(600, 560, 6.3), 24)).toBe('visible');
+  });
+
+  it('reports no change as a violation, but asks when focus is inside an iframe', () => {
+    expect(focusNotVisibleTier('none', false)).toBe('violation');
+    expect(focusNotVisibleTier('none', true)).toBe('needs-review');
+    expect(focusNotVisibleTier('weak', false)).toBe('needs-review');
+    expect(focusNotVisibleTier('visible', true)).toBeNull();
   });
 });

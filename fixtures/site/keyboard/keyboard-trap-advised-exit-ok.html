@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Comment form: editor with an advised Ctrl+M exit</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      #editor { border: 1px solid #555; min-height: 120px; padding: 8px; max-width: 480px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Leave a comment</h1>
+      <p><a id="before" href="#guidelines">Read the guidelines</a></p>
+      <!-- Correct pattern: the editor keeps Tab, Shift+Tab and Escape for itself, but its help
+           text advises a non-standard exit (Ctrl+M) and that exit works, which SC 2.1.2 allows.
+           Mirrors W3C ACT rule 80af7b, passed examples 4 and 5. -->
+      <p id="editor-help">Tab inserts spaces. Press Ctrl+M to leave the editor.</p>
+      <div id="editor" role="textbox" aria-multiline="true" aria-label="Comment" aria-describedby="editor-help" contenteditable="true" tabindex="0"></div>
+      <p><button id="post" type="button">Post comment</button></p>
+    </main>
+    <script>
+      const editor = document.getElementById('editor');
+      editor.addEventListener('keydown', (event) => {
+        if (event.ctrlKey && event.key.toLowerCase() === 'm') {
+          event.preventDefault();
+          document.getElementById('post').focus();
+          return;
+        }
+        if (event.key === 'Tab' || event.key === 'Escape') {
+          event.preventDefault();
+          if (event.key === 'Tab') document.execCommand('insertText', false, '    ');
+        }
+      });
+    </script>
+  </body>
+</html>

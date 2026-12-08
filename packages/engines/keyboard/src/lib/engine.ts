@@ -21,14 +21,22 @@ import {
   isOverlayKind,
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
-import { focusNotVisibleRule } from '../rules/focus-not-visible.js';
+import {
+  focusNotVisibleRule,
+  focusNotVisibleTier,
+  FRAME_FOCUS_QUESTION,
+} from '../rules/focus-not-visible.js';
 import {
   focusObscuredRule,
   isEntirelyObscured,
   userCanRevealByEscape,
 } from '../rules/focus-obscured.js';
 import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
-import { detectKeyboardTrap, keyboardTrapRule } from '../rules/keyboard-trap.js';
+import {
+  detectKeyboardTrap,
+  keyboardTrapRule,
+  parseAdvisedExitKeys,
+} from '../rules/keyboard-trap.js';
 import {
   detectOverlayFocusNotMoved,
   overlayFocusNotMovedRule,
@@ -57,6 +65,7 @@ import {
   pageStructure,
   refocus,
   skipTargetExists,
+  visibleText,
 } from './page-scripts.js';
 import { measureFocusIndicator, preparePage, type FocusMeasure } from './screenshot.js';
 import { detectCycle, isStrictSubset } from './trap.js';
@@ -403,22 +412,32 @@ async function reportFocusVisible(
   out: Findings,
 ): Promise<void> {
   for (const [index, m] of measures) {
-    if (m.indicator === 'visible') continue;
     const stop = walk.stops[index] as WalkStop;
-    const none = m.indicator === 'none';
+    const tier = focusNotVisibleTier(m.indicator, stop.frame);
+    if (!tier) continue;
+    const none = tier === 'violation';
+    const frameQuestion = m.indicator === 'none' && stop.frame;
     await out.add(
       {
         rule: focusNotVisibleRule,
         selector: stop.selector,
         role: stop.role,
         name: stop.name,
-        tier: none ? 'violation' : 'needs-review',
-        wcag: none ? ['2.4.7'] : ['2.4.7', '1.4.11'],
+        tier,
+        wcag: none || frameQuestion ? ['2.4.7'] : ['2.4.7', '1.4.11'],
         confidence: none ? 0.95 : 0.5,
         message: none
           ? `Nothing on screen changes when ${label(stop)} receives keyboard focus. Sighted ${WHO_LOWER} cannot tell where they are.`
-          : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`,
-        ...(none ? {} : { question: 'Can you see where focus is on this control?' }),
+          : frameQuestion
+            ? `Nothing changes on the box of ${label(stop)} when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it.`
+            : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`,
+        ...(none
+          ? {}
+          : {
+              question: frameQuestion
+                ? FRAME_FOCUS_QUESTION
+                : 'Can you see where focus is on this control?',
+            }),
         evidence: {
           focusPath: pathAround(walk.stops, index),
           data: {
@@ -542,12 +561,30 @@ async function checkTrap(ctx: PageContext, walk: WalkResult, out: Findings): Pro
     if (!escapedAfterEscape)
       modalWithCloseControl = await page.evaluate(inModalWithCloseControl, first);
   }
+  // SC 2.1.2 allows a non-standard exit when users are told about it: press each key combination
+  // the page advises ("Press Ctrl+M to exit") and see whether focus leaves, directly or on Tab.
+  const advisedKeys =
+    escapedBackward || escapedAfterEscape || modalWithCloseControl
+      ? []
+      : parseAdvisedExitKeys(await page.evaluate(visibleText));
+  let escapedByAdvisedKey = false;
+  for (const key of advisedKeys) {
+    await page.evaluate(refocus, first);
+    await page.keyboard.press(key);
+    await page.evaluate(nextFrames);
+    const info = await page.evaluate(describeActive, null);
+    if (!info || !members.has(info.selector) || (await escapesSet(page, members, 'Tab', presses))) {
+      escapedByAdvisedKey = true;
+      break;
+    }
+  }
   const input = {
     cycleSize: cycle.members.length,
     tabbableCount,
     escapedBackward,
     escapedAfterEscape,
     modalWithCloseControl,
+    escapedByAdvisedKey,
   };
   if (!detectKeyboardTrap(input)) return;
   const stop = walk.stops[cycle.start] as WalkStop;
@@ -557,10 +594,10 @@ async function checkTrap(ctx: PageContext, walk: WalkResult, out: Findings): Pro
     role: stop?.role,
     name: stop?.name,
     confidence: 0.95,
-    message: `Keyboard focus gets stuck in ${cycle.members.length === 1 ? label(stop) : `a group of ${cycle.members.length} controls starting at ${label(stop)}`}: Tab, Shift+Tab and Escape do not move it out (the page has ${tabbableCount} tabbable elements). ${WHO} cannot reach the rest of the page.`,
+    message: `Keyboard focus gets stuck in ${cycle.members.length === 1 ? label(stop) : `a group of ${cycle.members.length} controls starting at ${label(stop)}`}: Tab, Shift+Tab and Escape${advisedKeys.length ? `, and the ${advisedKeys.join(', ')} the page tells users to press,` : ''} do not move it out (the page has ${tabbableCount} tabbable elements). ${WHO} cannot reach the rest of the page.`,
     evidence: {
       focusPath: pathAround(walk.stops, cycle.start),
-      data: { cycle: cycle.members, ...input },
+      data: { cycle: cycle.members, ...input, ...(advisedKeys.length ? { advisedKeys } : {}) },
     },
   });
 }

@@ -247,7 +247,8 @@ export function installVisualProbe(): void {
       if (!isRendered(el) || !H.isVisible(el) || !hasVisibleText(el)) continue;
       // A marquee or ticker clips its moving content by design, and the content's position
       // changes between measurements; visual/motion-without-pause (2.2.2) reports it instead.
-      if (scrollsForever(el)) continue;
+      // Chromium animates <marquee> internally, out of reach of getAnimations(), so it is named.
+      if (el.localName === 'marquee' || el.closest('marquee') || scrollsForever(el)) continue;
       out.push({
         id: idOf(el),
         selector: H.selector(el),
@@ -256,6 +257,11 @@ export function installVisualProbe(): void {
         scrollWidth: cx ? el.scrollWidth : el.clientWidth,
         scrollHeight: cy ? el.scrollHeight : el.clientHeight,
         ellipsis: cs.textOverflow === 'ellipsis',
+        nowrap: cs.whiteSpace === 'nowrap' || cs.getPropertyValue('text-wrap-mode') === 'nowrap',
+        ...(Number.isFinite(parseFloat(cs.lineHeight))
+          ? { lineHeight: parseFloat(cs.lineHeight) }
+          : {}),
+        boxHeight: el.getBoundingClientRect().height,
       });
     }
     return out;

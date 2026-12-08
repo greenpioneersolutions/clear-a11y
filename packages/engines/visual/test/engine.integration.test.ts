@@ -91,10 +91,22 @@ describe('engine-visual (integration)', () => {
   });
 
   describe('text resize (1.4.4)', () => {
-    it('finds the clipped button label at the 200% zoom layout', async () => {
+    it('asks about the button label truncated with an ellipsis at the 200% zoom layout', async () => {
+      // A single nowrap line ending in an ellipsis is a clean truncation (W3C ACT rule 59br37
+      // passes it): it loses content only if the full text isn't available another way.
       const f = expectFinding(await scan('visual/text-resize-clipped.html'), {
         ruleId: 'visual/text-resize-clipped',
         selector: '#subscribe-button',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/another way/);
+      expect(f.evidence.data).toMatchObject({ mode: 'zoom' });
+    });
+
+    it('finds the card description cut off mid-text at the 200% zoom layout', async () => {
+      const f = expectFinding(await scan('visual/text-resize-clipped-card.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#plan-description',
       });
       expect(f.tier).toBe('violation');
       expect(f.evidence.data).toMatchObject({ mode: 'zoom' });

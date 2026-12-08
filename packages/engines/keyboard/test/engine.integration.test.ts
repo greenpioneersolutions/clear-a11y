@@ -36,6 +36,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-not-visible-ok.html',
       'keyboard/focus-obscured-ok.html',
       'keyboard/keyboard-trap-ok.html',
+      'keyboard/keyboard-trap-advised-exit-ok.html',
       'keyboard/modal-contained-ok.html',
       'keyboard/click-not-focusable-ok.html',
       'keyboard/escape-does-not-close-ok.html',
@@ -176,6 +177,17 @@ describe('engine-keyboard (integration)', () => {
     const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#editor' });
     expect(f.tier).toBe('violation');
     expect(f.evidence.data).toMatchObject({ cycle: ['#editor'], escapedAfterEscape: false });
+  });
+
+  it('still finds the trap when the exit key the page advises does nothing', async () => {
+    const findings = await scan('keyboard/keyboard-trap-advised-exit-broken.html');
+    const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#editor' });
+    expect(f.tier).toBe('violation');
+    expect(f.evidence.data).toMatchObject({
+      advisedKeys: ['Control+m'],
+      escapedByAdvisedKey: false,
+    });
+    expect(f.message).toContain('Control+m');
   });
 
   it('finds mouse-only controls (onclick and addEventListener)', async () => {

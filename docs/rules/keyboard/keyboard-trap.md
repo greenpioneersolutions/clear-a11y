@@ -24,7 +24,7 @@ Keyboard-only and switch users are stuck. The only way out is to reload the page
 
 ## How to fix
 
-Let Tab and Shift+Tab leave. If the component needs Tab, provide and document an exit, such as Escape then Tab:
+Let Tab and Shift+Tab leave. If the component needs Tab, provide an exit and tell users about it in visible text near the component, such as Escape then Tab:
 
 ```js
 let leaving = false;
@@ -44,14 +44,16 @@ Modal dialogs may keep focus inside, as long as Escape or a close button inside 
 
 1. The Tab walk stops when a stop repeats. `detectCycle(sequence)` finds the loop.
 2. If the loop covers fewer elements than the page has tabbable elements (`isStrictSubset`), the engine presses Shift+Tab up to loop size + 2 times, then Escape followed by Tab, and checks whether focus ever leaves the loop.
-3. If it never leaves, and the loop is not inside an open modal dialog (`dialog[open]`, `[aria-modal=true]`) that has a button, it is a trap.
+3. If it never leaves, and the loop is not inside an open modal dialog (`dialog[open]`, `[aria-modal=true]`) that has a button, the engine looks for an exit the page tells users about. `parseAdvisedExitKeys` reads the page's visible text for key combinations with a modifier, such as "Press Ctrl+M to exit" (at most three; browser shortcuts such as Ctrl+W are never sent). It presses each one inside the loop, then Tab, and checks whether focus leaves. SC 2.1.2 allows a non-standard exit when users are advised of it, so an advised exit that works is not a trap. This matches W3C ACT rule [80af7b](https://www.w3.org/WAI/standards-guidelines/act/rules/80af7b/): instructions that name no key, or a key that does nothing, still fail.
+4. If nothing gets focus out, it is a trap. The finding lists any advised keys that were tried.
 
 ## Limitations
 
 - Focus inside cross-origin iframes can't be inspected; loops through iframes are not reported.
-- Exit methods other than Shift+Tab and Escape then Tab (for example Ctrl+M) are not tried. If your component documents another exit, mark the finding as a false positive and tell us on the false-positive issue form.
+- Advised exits are found only in the page's visible text, and only as a modifier plus a key (Ctrl+M, Alt+Shift+Q, Ctrl+F6). Instructions in a tooltip, an image, or words such as "press the M key while holding Control" are not read. If your component documents an exit we miss, mark the finding as a false positive and tell us on the false-positive issue form.
 
 ## Examples
 
 - Barrier: [`fixtures/site/keyboard/keyboard-trap.html`](../../../fixtures/site/keyboard/keyboard-trap.html)
-- Correct pattern: [`fixtures/site/keyboard/keyboard-trap-ok.html`](../../../fixtures/site/keyboard/keyboard-trap-ok.html), modal that contains focus: [`modal-contained-ok.html`](../../../fixtures/site/keyboard/modal-contained-ok.html)
+- Barrier with an advised exit that does nothing: [`keyboard-trap-advised-exit-broken.html`](../../../fixtures/site/keyboard/keyboard-trap-advised-exit-broken.html)
+- Correct pattern: [`fixtures/site/keyboard/keyboard-trap-ok.html`](../../../fixtures/site/keyboard/keyboard-trap-ok.html), advised Ctrl+M exit that works: [`keyboard-trap-advised-exit-ok.html`](../../../fixtures/site/keyboard/keyboard-trap-advised-exit-ok.html), modal that contains focus: [`modal-contained-ok.html`](../../../fixtures/site/keyboard/modal-contained-ok.html)

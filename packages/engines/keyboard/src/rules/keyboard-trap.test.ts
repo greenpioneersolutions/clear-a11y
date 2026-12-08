@@ -1,4 +1,9 @@
-import { detectKeyboardTrap, keyboardTrapRule, type KeyboardTrapInput } from './keyboard-trap.js';
+import {
+  detectKeyboardTrap,
+  keyboardTrapRule,
+  parseAdvisedExitKeys,
+  type KeyboardTrapInput,
+} from './keyboard-trap.js';
 
 const trapped: KeyboardTrapInput = {
   cycleSize: 1,
@@ -34,5 +39,38 @@ describe('keyboard/keyboard-trap', () => {
 
   it('does not flag a cycle that covers every tabbable element', () => {
     expect(detectKeyboardTrap({ ...trapped, cycleSize: 3, tabbableCount: 3 })).toBe(false);
+  });
+
+  it('does not flag a trap whose advised exit works (ACT 80af7b passed examples 4 and 5)', () => {
+    expect(detectKeyboardTrap({ ...trapped, escapedByAdvisedKey: true })).toBe(false);
+    expect(detectKeyboardTrap({ ...trapped, escapedByAdvisedKey: false })).toBe(true);
+  });
+});
+
+describe('parseAdvisedExitKeys', () => {
+  it('reads key combinations a page tells users to press', () => {
+    expect(parseAdvisedExitKeys('Press Ctrl+M to Exit')).toEqual(['Control+m']);
+    expect(parseAdvisedExitKeys('press Alt + Shift + Q to leave the editor')).toEqual([
+      'Alt+Shift+q',
+    ]);
+    expect(parseAdvisedExitKeys('Use Cmd-Esc or Control+F6')).toEqual([
+      'Meta+Escape',
+      'Control+F6',
+    ]);
+  });
+
+  it('ignores text without a modifier combination (ACT 80af7b failed example 4)', () => {
+    expect(parseAdvisedExitKeys('Go to the next element')).toEqual([]);
+    expect(parseAdvisedExitKeys('Press Escape, then Tab')).toEqual([]);
+    expect(parseAdvisedExitKeys('Shift-click to select several rows')).toEqual([]);
+  });
+
+  it('never sends browser shortcuts, and stops at three', () => {
+    expect(parseAdvisedExitKeys('Press Ctrl+W to close')).toEqual([]);
+    expect(parseAdvisedExitKeys('Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+4 Ctrl+1')).toEqual([
+      'Control+1',
+      'Control+2',
+      'Control+3',
+    ]);
   });
 });

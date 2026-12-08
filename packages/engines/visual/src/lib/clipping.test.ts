@@ -1,4 +1,4 @@
-import { hiddenOverflow, newlyClipped, type ClipMeasure } from './clipping.js';
+import { hiddenOverflow, isCleanTruncation, newlyClipped, type ClipMeasure } from './clipping.js';
 
 const m = (
   id: number,
@@ -44,5 +44,43 @@ describe('clipping', () => {
 
   it('ignores elements without a baseline', () => {
     expect(newlyClipped([], [m(1, 48, 96)])).toHaveLength(0);
+  });
+});
+
+describe('isCleanTruncation (ACT 59br37 exceptions)', () => {
+  const clip = (after: Partial<ClipMeasure>, extra: { x: number; y: number }) => ({
+    before: m(1, 16, 16),
+    after: { ...m(1, 16, 16), ...after },
+    extra,
+  });
+
+  it('accepts a single nowrap line that ends in an ellipsis', () => {
+    expect(isCleanTruncation(clip({ nowrap: true, ellipsis: true }, { x: 500, y: 0 }))).toBe(true);
+  });
+
+  it('rejects horizontal clipping without an ellipsis or without nowrap', () => {
+    expect(isCleanTruncation(clip({ nowrap: true, ellipsis: false }, { x: 500, y: 0 }))).toBe(
+      false,
+    );
+    expect(isCleanTruncation(clip({ nowrap: false, ellipsis: true }, { x: 500, y: 0 }))).toBe(
+      false,
+    );
+  });
+
+  it('accepts a box exactly one line tall', () => {
+    expect(isCleanTruncation(clip({ lineHeight: 16, boxHeight: 16 }, { x: 0, y: 40 }))).toBe(true);
+  });
+
+  it('rejects a box taller than one line, or a line height it cannot measure', () => {
+    expect(isCleanTruncation(clip({ lineHeight: 24, boxHeight: 48 }, { x: 0, y: 40 }))).toBe(false);
+    expect(isCleanTruncation(clip({ boxHeight: 24 }, { x: 0, y: 40 }))).toBe(false);
+  });
+
+  it('needs every clipped axis to be clean', () => {
+    expect(
+      isCleanTruncation(
+        clip({ nowrap: true, ellipsis: true, lineHeight: 16, boxHeight: 40 }, { x: 500, y: 20 }),
+      ),
+    ).toBe(false);
   });
 });

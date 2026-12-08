@@ -1,5 +1,10 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
-import { newlyClipped, type ClipMeasure, type NewClip } from '../lib/clipping.js';
+import {
+  isCleanTruncation,
+  newlyClipped,
+  type ClipMeasure,
+  type NewClip,
+} from '../lib/clipping.js';
 
 export const textResizeClippedRule: RuleMeta = {
   id: 'visual/text-resize-clipped',
@@ -14,17 +19,26 @@ export const textResizeClippedRule: RuleMeta = {
 
 export type ResizeMode = 'zoom' | 'text-only';
 
+/** Asked when text is cut at a clean edge (an ellipsis, or a box exactly one line tall). */
+export const TEXT_RESIZE_TRUNCATED_QUESTION =
+  'At 200% text size this text is shortened to fit its box (it ends in an ellipsis or shows only its first line). Can people still get the full text another way, such as a link to it, the same text elsewhere on the page, or a control that expands it?';
+
 /**
  * Pure analysis for visual/text-resize-clipped: elements that hide more text after resizing.
- * Zoom-equivalent results (narrower viewport, the way browser zoom lays out) are `violation`;
- * text-only resize (font sizes doubled by the engine) is `likely`, because the engine's own
- * inline styles can break layouts that browser zoom would not.
+ * Text cut off mid-line at the zoom-equivalent layout (narrower viewport, the way browser zoom
+ * lays out) is `violation`; text-only resize (font sizes doubled by the engine) is `likely`,
+ * because the engine's own inline styles can break layouts that browser zoom would not.
+ * Text truncated at a clean edge is `needs-review` in either mode: W3C ACT rule 59br37 passes it,
+ * and it only loses content when the full text isn't available another way.
  */
 export function detectTextResizeClipped(
   before: readonly ClipMeasure[],
   after: readonly ClipMeasure[],
   mode: ResizeMode,
-): (NewClip & { tier: Tier })[] {
-  const tier: Tier = mode === 'zoom' ? 'violation' : 'likely';
-  return newlyClipped(before, after).map((c) => ({ ...c, tier }));
+): (NewClip & { tier: Tier; truncated: boolean })[] {
+  return newlyClipped(before, after).map((c) => {
+    const truncated = isCleanTruncation(c);
+    const tier: Tier = truncated ? 'needs-review' : mode === 'zoom' ? 'violation' : 'likely';
+    return { ...c, tier, truncated };
+  });
 }

@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/keyboard-trap-advised-exit-ok.html",
+  "title": "Comment form: editor with an advised Ctrl+M exit",
+  "correctPattern": true,
+  "issues": []
+}

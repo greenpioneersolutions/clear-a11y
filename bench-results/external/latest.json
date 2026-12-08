@@ -1,25 +1,25 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-07T00:32:16.239Z",
+  "generatedAt": "2026-12-08T03:06:12.584Z",
   "overall": {
-    "generatedAt": "2026-12-07T00:32:16.239Z",
+    "generatedAt": "2026-12-08T03:06:12.584Z",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
     "matchedIssues": 268,
     "recall": 0.628,
     "violation": {
-      "total": 461,
+      "total": 454,
       "truePositive": 444,
-      "falsePositive": 17,
-      "precision": 0.963
+      "falsePositive": 10,
+      "precision": 0.978
     },
     "findings": {
-      "total": 745,
+      "total": 742,
       "byTier": {
-        "violation": 461,
+        "violation": 454,
         "likely": 115,
-        "needs-review": 169
+        "needs-review": 173
       }
     },
     "bySc": {
@@ -1727,34 +1727,6 @@
         "message": "Frames must have an accessible name: Element has no title attribute aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/47d2a65e7d1fcc2ac9457a6283e35e82d68aa3ce.html",
-        "ruleId": "visual/text-resize-clipped",
-        "selector": "body > div",
-        "tier": "violation",
-        "message": "At the 200% zoom layout (half the viewport width), body > div cuts off 581px of its text because its size is fixed and overflow is hidden."
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/f6c5d3bf4a33699dfa4d53d1949c262df1021735.html",
-        "ruleId": "visual/text-resize-clipped",
-        "selector": "body > div",
-        "tier": "violation",
-        "message": "At the 200% zoom layout (half the viewport width), body > div cuts off 33px of its text because its size is fixed and overflow is hidden."
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
-        "ruleId": "keyboard/keyboard-trap",
-        "selector": "#btn1",
-        "tier": "violation",
-        "message": "Keyboard focus gets stuck in a group of 2 controls starting at \"Button 1\": Tab, Shift+Tab and Escape do not move it out (the page has 4 tabbable elements). Keyboard-only and switch users cannot reach the rest of the page."
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
-        "ruleId": "keyboard/keyboard-trap",
-        "selector": "#btn1",
-        "tier": "violation",
-        "message": "Keyboard focus gets stuck in a group of 2 controls starting at \"Button 1\": Tab, Shift+Tab and Escape do not move it out (the page has 4 tabbable elements). Keyboard-only and switch users cannot reach the rest of the page."
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/09ea6ee13f7f26b0d6e3103946209ea0726876de.html",
         "ruleId": "static/aria-required-attr",
         "selector": "body > div",
@@ -1797,20 +1769,6 @@
         "message": "This target is 39.1 x 18 CSS px, smaller than 24 x 24, and a 24px circle centered on it touches another target. People with limited dexterity may activate the wrong one."
       },
       {
-        "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
-        "ruleId": "keyboard/focus-not-visible",
-        "selector": "body > main > iframe",
-        "tier": "violation",
-        "message": "Nothing on screen changes when `body > main > iframe` receives keyboard focus. Sighted keyboard-only and switch users cannot tell where they are."
-      },
-      {
-        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-        "ruleId": "keyboard/focus-not-visible",
-        "selector": "body > main > iframe",
-        "tier": "violation",
-        "message": "Nothing on screen changes when \"Facebook\" receives keyboard focus. Sighted keyboard-only and switch users cannot tell where they are."
-      },
-      {
         "page": "alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
         "ruleId": "visual/reflow-horizontal-scroll",
         "selector": "body > main > div",
@@ -1823,13 +1781,6 @@
         "selector": "body > main > div",
         "tier": "violation",
         "message": "Scrollable region must have keyboard access: Element should have focusable content Element should be focusable"
-      },
-      {
-        "page": "alphagov/tests/typography-marquee-element-found.html",
-        "ruleId": "visual/text-resize-clipped",
-        "selector": "body > main > marquee",
-        "tier": "violation",
-        "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 105px of its text because its size is fixed and overflow is hidden."
       }
     ],
     "correctPatternNoise": [
@@ -1975,13 +1926,13 @@
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/47d2a65e7d1fcc2ac9457a6283e35e82d68aa3ce.html",
         "ruleId": "visual/text-resize-clipped",
         "selector": "body > div",
-        "tier": "violation"
+        "tier": "needs-review"
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/f6c5d3bf4a33699dfa4d53d1949c262df1021735.html",
         "ruleId": "visual/text-resize-clipped",
         "selector": "body > div",
-        "tier": "violation"
+        "tier": "needs-review"
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
@@ -2012,18 +1963,6 @@
         "ruleId": "at/motion-actuation",
         "selector": "html",
         "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
-        "ruleId": "keyboard/keyboard-trap",
-        "selector": "#btn1",
-        "tier": "violation"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
-        "ruleId": "keyboard/keyboard-trap",
-        "selector": "#btn1",
-        "tier": "violation"
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
@@ -2560,8 +2499,8 @@
         "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 59,
-    "outsideScope": 657
+    "correctPatternPagesWithNoise": 57,
+    "outsideScope": 656
   },
   "sources": [
     {
@@ -2579,24 +2518,24 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-07T00:32:16.239Z",
+        "generatedAt": "2026-12-08T03:06:12.584Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
         "matchedIssues": 198,
         "recall": 0.728,
         "violation": {
-          "total": 196,
+          "total": 192,
           "truePositive": 188,
-          "falsePositive": 8,
-          "precision": 0.959
+          "falsePositive": 4,
+          "precision": 0.979
         },
         "findings": {
-          "total": 294,
+          "total": 292,
           "byTier": {
-            "violation": 196,
+            "violation": 192,
             "likely": 24,
-            "needs-review": 74
+            "needs-review": 76
           }
         },
         "bySc": {
@@ -3478,34 +3417,6 @@
             "message": "Frames must have an accessible name: Element has no title attribute aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/47d2a65e7d1fcc2ac9457a6283e35e82d68aa3ce.html",
-            "ruleId": "visual/text-resize-clipped",
-            "selector": "body > div",
-            "tier": "violation",
-            "message": "At the 200% zoom layout (half the viewport width), body > div cuts off 581px of its text because its size is fixed and overflow is hidden."
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/f6c5d3bf4a33699dfa4d53d1949c262df1021735.html",
-            "ruleId": "visual/text-resize-clipped",
-            "selector": "body > div",
-            "tier": "violation",
-            "message": "At the 200% zoom layout (half the viewport width), body > div cuts off 33px of its text because its size is fixed and overflow is hidden."
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
-            "ruleId": "keyboard/keyboard-trap",
-            "selector": "#btn1",
-            "tier": "violation",
-            "message": "Keyboard focus gets stuck in a group of 2 controls starting at \"Button 1\": Tab, Shift+Tab and Escape do not move it out (the page has 4 tabbable elements). Keyboard-only and switch users cannot reach the rest of the page."
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
-            "ruleId": "keyboard/keyboard-trap",
-            "selector": "#btn1",
-            "tier": "violation",
-            "message": "Keyboard focus gets stuck in a group of 2 controls starting at \"Button 1\": Tab, Shift+Tab and Escape do not move it out (the page has 4 tabbable elements). Keyboard-only and switch users cannot reach the rest of the page."
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/09ea6ee13f7f26b0d6e3103946209ea0726876de.html",
             "ruleId": "static/aria-required-attr",
             "selector": "body > div",
@@ -3663,13 +3574,13 @@
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/47d2a65e7d1fcc2ac9457a6283e35e82d68aa3ce.html",
             "ruleId": "visual/text-resize-clipped",
             "selector": "body > div",
-            "tier": "violation"
+            "tier": "needs-review"
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/f6c5d3bf4a33699dfa4d53d1949c262df1021735.html",
             "ruleId": "visual/text-resize-clipped",
             "selector": "body > div",
-            "tier": "violation"
+            "tier": "needs-review"
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
@@ -3700,18 +3611,6 @@
             "ruleId": "at/motion-actuation",
             "selector": "html",
             "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
-            "ruleId": "keyboard/keyboard-trap",
-            "selector": "#btn1",
-            "tier": "violation"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
-            "ruleId": "keyboard/keyboard-trap",
-            "selector": "#btn1",
-            "tier": "violation"
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
@@ -3912,8 +3811,8 @@
             "tier": "likely"
           }
         ],
-        "correctPatternPagesWithNoise": 55,
-        "outsideScope": 578
+        "correctPatternPagesWithNoise": 53,
+        "outsideScope": 577
       }
     },
     {
@@ -3931,24 +3830,24 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-07T00:32:16.239Z",
+        "generatedAt": "2026-12-08T03:06:12.584Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
         "matchedIssues": 43,
         "recall": 0.524,
         "violation": {
-          "total": 94,
+          "total": 91,
           "truePositive": 85,
-          "falsePositive": 9,
-          "precision": 0.904
+          "falsePositive": 6,
+          "precision": 0.934
         },
         "findings": {
-          "total": 162,
+          "total": 161,
           "byTier": {
-            "violation": 94,
+            "violation": 91,
             "likely": 30,
-            "needs-review": 38
+            "needs-review": 40
           }
         },
         "bySc": {
@@ -4515,20 +4414,6 @@
             "message": "This target is 39.1 x 18 CSS px, smaller than 24 x 24, and a 24px circle centered on it touches another target. People with limited dexterity may activate the wrong one."
           },
           {
-            "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
-            "ruleId": "keyboard/focus-not-visible",
-            "selector": "body > main > iframe",
-            "tier": "violation",
-            "message": "Nothing on screen changes when `body > main > iframe` receives keyboard focus. Sighted keyboard-only and switch users cannot tell where they are."
-          },
-          {
-            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-            "ruleId": "keyboard/focus-not-visible",
-            "selector": "body > main > iframe",
-            "tier": "violation",
-            "message": "Nothing on screen changes when \"Facebook\" receives keyboard focus. Sighted keyboard-only and switch users cannot tell where they are."
-          },
-          {
             "page": "alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
             "ruleId": "visual/reflow-horizontal-scroll",
             "selector": "body > main > div",
@@ -4541,13 +4426,6 @@
             "selector": "body > main > div",
             "tier": "violation",
             "message": "Scrollable region must have keyboard access: Element should have focusable content Element should be focusable"
-          },
-          {
-            "page": "alphagov/tests/typography-marquee-element-found.html",
-            "ruleId": "visual/text-resize-clipped",
-            "selector": "body > main > marquee",
-            "tier": "violation",
-            "message": "At the 200% zoom layout (half the viewport width), body > main > marquee cuts off 105px of its text because its size is fixed and overflow is hidden."
           }
         ],
         "correctPatternNoise": [],
@@ -4569,7 +4447,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-07T00:32:16.239Z",
+        "generatedAt": "2026-12-08T03:06:12.584Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,

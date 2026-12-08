@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plan card: description cut off mid-line when zoomed</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .plan { border: 1px solid #555; padding: 12px; width: 24vw; }
+      /* Seeded barrier: the description box is three lines tall with overflow hidden, and its
+         width follows the viewport. At 200% zoom (half the CSS viewport) the text wraps onto
+         more lines and the end is cut off mid-text, not at a clean single-line edge (1.4.4). */
+      #plan-description { margin: 0; height: 4.5em; line-height: 1.5; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Choose a plan</h1>
+      <div class="plan">
+        <h2>Team</h2>
+        <p id="plan-description">Scan up to ten sites a day and share every report with your team.</p>
+      </div>
+    </main>
+  </body>
+</html>
