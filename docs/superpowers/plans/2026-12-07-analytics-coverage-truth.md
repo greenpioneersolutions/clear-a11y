@@ -37,6 +37,7 @@
 ## Task 1: Opt-in families from what ran (decisions 20–22)
 
 **Files:**
+
 - Modify: `packages/core/src/report.ts` (`incompleteFamilies` on `ScanResultSchema`, describe text), its test.
 - Modify: `packages/browser/src/types.ts` (`Engine.incompleteFamilies?`).
 - Modify: `packages/engines/pdf/src/lib/engine.ts` (track `pdf` gaps), its test.
@@ -53,6 +54,7 @@ Commits: `feat(core): ...`, `feat(engine-pdf): ...`, `feat(ai): ...`, `feat(runn
 ## Task 2: Per-engine options and app scans (decisions 23–26)
 
 **Files:**
+
 - Modify: `packages/runner/src/analytics/config-coverage.ts` (`enginesNarrowedByConfig(config, kind)`), its test (one case per option, defaults → false, app kind ignores `engines.static: false`).
 - Modify: callers: `apps/cli/src/program.ts` (scan passes the target kind; app scans `'app'`), `apps/action/src/main.ts`, `apps/server/src/schedules/schedule-runs.service.ts`; their tests where they assert narrowing.
 - Modify: `packages/repo` lint (`packages/repo/src/static/lint.ts`, `scan-repo.ts`) to expose `lintTruncated`; `packages/runner/src/repo.ts` passes it on; `apps/cli/src/analytics-scope.ts` (`cliNarrowing`: `storyFilter`, `lintTruncated` → pages) and `apps/action/src/main.ts` (`actionNarrowing`) the same; tests.
