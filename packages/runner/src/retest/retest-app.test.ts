@@ -79,7 +79,9 @@ const appOptions = (): AppScanOptions => ({
   }),
 });
 
-beforeEach(() => mocks.scanApp.mockReset());
+beforeEach(() => {
+  mocks.scanApp.mockReset();
+});
 
 describe('retest of an app report', () => {
   it('scans the app again and gives each earlier finding a status', async () => {
