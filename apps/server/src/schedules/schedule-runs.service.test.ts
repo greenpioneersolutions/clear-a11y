@@ -122,6 +122,20 @@ describe('ScheduleRunsService.onSucceeded run analytics', () => {
     expect(event.coverage).toEqual({ scope: 'partial', optIn: ['ai'] });
   });
 
+  it('leaves out an opt-in family the stored result marks incomplete', async () => {
+    const { service, add } = setup();
+    const withPdfAndAi = {
+      ...job,
+      payload: {
+        ...job.payload,
+        config: { engines: { pdf: true }, ai: { provider: 'ollama' as const } },
+      },
+    } as Job<ScanJobPayload, ScanJobResult>;
+    await service.onSucceeded(withPdfAndAi, { ...scan(false), incompleteFamilies: ['pdf'] });
+    const event = (add.mock.calls[0] as unknown[])[0] as { coverage: { optIn: string[] } };
+    expect(event.coverage.optIn).toEqual(['ai']);
+  });
+
   it('logs a failing store and still calls the webhook', async () => {
     const { service, sendWebhook, warn } = setup(() => {
       throw new Error('disk full');
