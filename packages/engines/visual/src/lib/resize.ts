@@ -1,6 +1,7 @@
 import { detectTextOverlap } from '../rules/text-overlap.js';
 import {
   detectTextResizeClipped,
+  TEXT_RESIZE_TRUNCATED_QUESTION,
   textResizeClippedRule,
   type ResizeMode,
 } from '../rules/text-resize-clipped.js';
@@ -24,7 +25,10 @@ async function report(
     await run.emit(textResizeClippedRule, {
       selector: c.after.selector,
       tier: c.tier,
-      message: `${how}, ${c.after.selector} cuts off ${round(Math.max(c.extra.x, c.extra.y), 0)}px of its text because its size is fixed and overflow is hidden.`,
+      message: c.truncated
+        ? `${how}, ${c.after.selector} shortens its text to fit (${round(Math.max(c.extra.x, c.extra.y), 0)}px hidden${c.extra.x > 0 ? ' behind an ellipsis' : ' below its first line'}). People who enlarge text lose the rest unless it is available another way.`
+        : `${how}, ${c.after.selector} cuts off ${round(Math.max(c.extra.x, c.extra.y), 0)}px of its text because its size is fixed and overflow is hidden.`,
+      ...(c.truncated ? { question: TEXT_RESIZE_TRUNCATED_QUESTION } : {}),
       evidence: {
         data: {
           mode,

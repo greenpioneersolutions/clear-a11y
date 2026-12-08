@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-resize-clipped-card.html",
+  "title": "Plan card: description cut off mid-line when zoomed",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-resize-clipped-card#1",
+      "wcag": ["1.4.4"],
+      "selector": "#plan-description",
+      "layer": "visual",
+      "description": "At 200% zoom the plan description wraps onto more lines than its fixed-height box holds, and overflow is hidden, so the end of the description is cut off mid-text.",
+      "ruleId": "visual/text-resize-clipped"
+    }
+  ]
+}
