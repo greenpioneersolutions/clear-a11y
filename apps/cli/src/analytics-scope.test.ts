@@ -56,6 +56,8 @@ describe('cliScanScope', () => {
     ['a runtime time budget that ran out', { budgetExhausted: true }],
     ['a --boot crawl that reached crawl.maxPages', { bootCrawlCapped: true }],
     ['a runtime layer that failed partway through', { runtimeFailed: true }],
+    ['a repo.storyFilter that chose the stories', { storyFiltered: true }],
+    ['a lint layer that hit repo.maxFiles or repo.maxFileBytes', { lintTruncated: true }],
   ])('is partial and page-narrowed for a repo scan with %s', (_name, flags) => {
     expect(cliScanScope({ kind: 'repo' }, flags)).toEqual({ scope: 'partial', narrowed: 'pages' });
   });
@@ -64,7 +66,14 @@ describe('cliScanScope', () => {
     expect(
       cliScanScope(
         { kind: 'repo' },
-        { lintOnly: false, budgetExhausted: false, bootCrawlCapped: false, storiesCapped: false },
+        {
+          lintOnly: false,
+          budgetExhausted: false,
+          bootCrawlCapped: false,
+          storiesCapped: false,
+          storyFiltered: false,
+          lintTruncated: false,
+        },
       ),
     ).toEqual({ scope: 'full' });
   });
