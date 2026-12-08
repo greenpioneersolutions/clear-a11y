@@ -470,12 +470,11 @@ describe('native/missing-role', () => {
           type: 'android.view.View',
           label: 'Pressable without a role',
         }),
-        control('0/1', { id: 'unnamed', role: 'none', type: 'android.view.View', label: '' }),
       ]),
     );
-    const [named, unnamed, ...rest] = checkMissingRole(ctx);
+    const [f, ...rest] = checkMissingRole(ctx);
     expect(rest).toEqual([]);
-    expect(named).toMatchObject({
+    expect(f).toMatchObject({
       ruleId: 'native/missing-role',
       tier: 'needs-review',
       confidence: 0.4,
@@ -483,10 +482,51 @@ describe('native/missing-role', () => {
       question:
         'Does TalkBack announce a role (such as "button" or "link") for "Pressable without a role"?',
     });
-    expect(unnamed).toMatchObject({
-      tier: 'needs-review',
-      question: 'Does TalkBack announce a role (such as "button" or "link") for this control?',
+    expect(f?.evidence.data).toBeUndefined();
+    const unnamed = screenOf(
+      root([control('0/0', { id: 'unnamed', role: 'none', type: 'android.view.View', label: '' })]),
+    );
+    expect(checkMissingRole(unnamed)[0]?.question).toBe(
+      'Does TalkBack announce a role (such as "button" or "link") for this control?',
+    );
+  });
+
+  it('asks one question for all the plain Views on a screen, naming the first three', () => {
+    const links = ['Contrast', 'Keyboard', 'Missing label', 'Missing role', 'Target size'];
+    const ctx = screenOf(
+      root([
+        ...links.map((label, i) =>
+          control(`0/${i}`, { id: `link_${i}`, role: 'none', type: 'android.view.View', label }),
+        ),
+        control('0/9', { id: 'group', role: 'none', type: 'android.view.ViewGroup' }),
+      ]),
+    );
+    const findings = checkMissingRole(ctx);
+    expect(findings.map((f) => [f.target.selector, f.tier])).toEqual([
+      ['id=group', 'likely'],
+      ['id=link_0', 'needs-review'],
+    ]);
+    const grouped = findings[1];
+    expect(grouped?.question).toBe(
+      'Does TalkBack announce a role (such as "button" or "link") for each of these 5 controls: "Contrast", "Keyboard", "Missing label" and 2 more?',
+    );
+    expect(grouped?.message).toMatch(/^5 elements on this screen/);
+    expect(grouped?.evidence.data).toEqual({
+      count: 5,
+      others: ['id=link_1', 'id=link_2', 'id=link_3', 'id=link_4'],
     });
+  });
+
+  it('counts unnamed plain Views in a grouped question without quoting them', () => {
+    const ctx = screenOf(
+      root([
+        control('0/0', { id: 'a', role: 'none', type: 'android.view.View', label: '' }),
+        control('0/1', { id: 'b', role: 'none', type: 'android.view.View', label: '' }),
+      ]),
+    );
+    expect(checkMissingRole(ctx)[0]?.question).toBe(
+      'Does TalkBack announce a role (such as "button" or "link") for each of these 2 controls?',
+    );
   });
 
   it('keeps the likely tier for other Android classes and on iOS', () => {
