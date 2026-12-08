@@ -29,6 +29,18 @@ The matching private key was discarded and is not needed to load the extension u
 
 `debugger` is a required permission so Local mode works without a prompt. The debugger attaches only to the tab you start a scan on, only for that scan. See ADR 0027.
 
+## Tests
+
+```
+pnpm nx run extension:test               # unit tests
+pnpm nx run extension:test-integration   # the built extension in Playwright Chromium
+```
+
+The side panel must pass Clear A11Y itself (AGENTS.md principle 7). Two integration tests scan it:
+
+- `test/dogfood.integration.test.ts` loads the real extension and scans the real panel. Reloading the panel loses its state, so this test runs only the engines that don't reload (static and voice).
+- `test/panel-dogfood.integration.test.ts` serves the built panel as a web page, with a stand-in service worker (`test/support/panel-worker.ts`) that replays real scan data for each state (empty, pairing error, results, finding details) on every load. It scans each state with every engine and also checks that the panel fits 320 and 160 CSS px (a 320px panel at 200% zoom) without scrolling sideways. `.github/workflows/dogfood.yml` runs it on every pull request: `pnpm nx run extension:test-integration -- panel-dogfood`.
+
 ## Icons
 
 `public/icons/*.png` come from `node scripts/icons.mjs` (run once, PNGs committed).

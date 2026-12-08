@@ -5,6 +5,7 @@ name: Dogfood
 #   - the HTML report (a sample report.html written by the CLI from fixture pages),
 #   - the documentation site (apps/docs/dist, every page, plus an internal link check),
 #   - the desktop app's renderer (every view, with real scan data behind a stand-in bridge),
+#   - the extension's side panel (every state, with real scan data behind a stand-in service worker),
 # with every engine. Engine changes can change these results, so it runs on every pull request,
 # not only when the UIs change. Fork-safe: no secrets, no Nx Cloud, read-only token.
 on:
@@ -48,3 +49,6 @@ jobs:
 
       - name: Desktop app renderer (build it, then scan every view)
         run: pnpm nx run desktop:test-integration -- dogfood
+
+      - name: Extension side panel (build it, then scan every state)
+        run: pnpm nx run extension:test-integration -- panel-dogfood

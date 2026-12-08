@@ -46,4 +46,4 @@ To change a guide, edit its source file, not the generated copy. Relative links 
 
 ## Deploying
 
-`.github/workflows/dogfood.yml` builds the site and runs the scan on every pull request (together with the HTML report and desktop renderer scans), and `.github/workflows/docs.yml` builds, scans and deploys it to GitHub Pages from `main`. Forks work without changes: the site URL and base path come from the Pages configuration of the repository the workflow runs in (`DOCS_SITE`, `DOCS_BASE` and `DOCS_REPO_URL`).
+`.github/workflows/dogfood.yml` builds the site and runs the scan on every pull request (together with the HTML report, desktop renderer and extension side panel scans), and `.github/workflows/docs.yml` builds, scans and deploys it to GitHub Pages from `main`. Forks work without changes: the site URL and base path come from the Pages configuration of the repository the workflow runs in (`DOCS_SITE`, `DOCS_BASE` and `DOCS_REPO_URL`).

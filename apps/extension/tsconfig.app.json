@@ -30,6 +30,9 @@
     },
     {
       "path": "../../packages/runner/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/browser/tsconfig.lib.json"
     }
   ]
 }
