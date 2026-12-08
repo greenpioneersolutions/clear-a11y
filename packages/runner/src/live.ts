@@ -21,7 +21,7 @@ import {
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines } from './engines.js';
-import { incompleteFamiliesOf } from './incomplete-families.js';
+import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
 
@@ -239,6 +239,6 @@ export async function scanLivePage(
     url,
     state,
     viewport,
-    ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
+    ...incompleteFamiliesField(incompleteFamilies),
   };
 }

@@ -1,3 +1,4 @@
+import { incompleteFamiliesField } from '../incomplete-families.js';
 import type { RunEventInput } from './event.js';
 
 /** Repo-side pages (lint source files, static Storybook stories) are labelled `repo:...`. */
@@ -26,9 +27,7 @@ export function splitByTarget(result: RunEventInput): {
       pages,
       errors,
       findings,
-      ...(result.incompleteFamilies?.length
-        ? { incompleteFamilies: [...result.incompleteFamilies] }
-        : {}),
+      ...incompleteFamiliesField(result.incompleteFamilies),
     };
   };
   const url = part(false);
