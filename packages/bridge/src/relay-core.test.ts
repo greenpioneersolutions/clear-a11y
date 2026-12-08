@@ -19,6 +19,8 @@ interface Call {
   method: string;
   params: Record<string, unknown> | undefined;
   sessionId: string | undefined;
+  /** What the server calls the moment the extension's answer arrives (before the promise settles). */
+  arrived?: () => void;
 }
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
@@ -43,10 +45,11 @@ function setup(
       attachCount += 1;
       return options.attach ? options.attach() : Promise.resolve({ ...tabInfo });
     },
-    command: (method, params, sessionId) => {
+    command: (method, params, sessionId, arrived) => {
       const call = { method, params, sessionId };
       calls.push(call);
-      return options.command ? options.command(call) : Promise.resolve({ ok: method });
+      if (options.command) return options.command({ ...call, ...(arrived ? { arrived } : {}) });
+      return Promise.resolve({ ok: method });
     },
   };
   const relay = new RelayCore(port, (message) => sent.push(message));
@@ -336,9 +339,35 @@ describe('RelayCore sessions', () => {
   });
 });
 
+/** Names what Playwright saw, in order: `reply <id>` or the event's method. */
+function seen(sent: object[]): string[] {
+  return sent.map((m) =>
+    'id' in m ? `reply ${String(m.id)}` : String((m as { method: string }).method),
+  );
+}
+
+/**
+ * A command whose answer the test delivers the way the server does: `arrive()` calls the relay's
+ * arrival hook and settles the promise in the same tick, as onCdpResponse does.
+ */
+function heldCommand(method: string) {
+  const answer = deferred<unknown>();
+  let arrived: (() => void) | undefined;
+  const command = (call: Call): Promise<unknown> => {
+    if (call.method !== method) return Promise.resolve({});
+    arrived = call.arrived;
+    return answer.promise;
+  };
+  const arrive = (result: unknown): void => {
+    arrived?.();
+    answer.resolve(result);
+  };
+  return { command, arrive };
+}
+
 describe('RelayCore events', () => {
-  async function attachedSetup() {
-    const ctx = setup();
+  async function attachedSetup(options: Parameters<typeof setup>[0] = {}) {
+    const ctx = setup(options);
     await ctx.relay.handlePlaywright({ id: 1, method: 'Target.setAutoAttach' });
     ctx.sent.length = 0;
     return ctx;
@@ -362,6 +391,90 @@ describe('RelayCore events', () => {
     expect(sent).toEqual([
       { method: 'Runtime.consoleAPICalled', sessionId: 'CHILD', params: { type: 'log' } },
     ]);
+  });
+
+  it('never lets an event overtake a reply that arrived before it', async () => {
+    // Playwright sends Page.getFrameTree and Runtime.enable together and only listens for execution
+    // contexts once it has the frame tree; Chrome answers in that order. When the extension's reply and
+    // the next event reach the bridge in one network chunk, ws hands them over back to back with no
+    // microtask in between, while the reply still has awaits to go. Before the fix the event went out
+    // first, Playwright dropped the page's context, and every page.evaluate waited forever (seen in CI).
+    const frameTree = heldCommand('Page.getFrameTree');
+    const { relay, sent } = await attachedSetup({ command: frameTree.command });
+    const pending = relay.handlePlaywright({
+      id: 2,
+      sessionId: TAB_SESSION,
+      method: 'Page.getFrameTree',
+    });
+    await Promise.resolve();
+    frameTree.arrive({ frameTree: { frame: { id: 'F1' } } });
+    relay.handleExtensionEvent({
+      method: 'Runtime.executionContextCreated',
+      params: { context: { id: 1, auxData: { frameId: 'F1' } } },
+    });
+    await pending;
+    expect(seen(sent)).toEqual(['reply 2', 'Runtime.executionContextCreated']);
+  });
+
+  it('keeps an event that arrived before a reply ahead of it', async () => {
+    const evaluate = heldCommand('Runtime.evaluate');
+    const { relay, sent } = await attachedSetup({ command: evaluate.command });
+    const pending = relay.handlePlaywright({
+      id: 3,
+      sessionId: TAB_SESSION,
+      method: 'Runtime.evaluate',
+    });
+    await Promise.resolve();
+    relay.handleExtensionEvent({ method: 'Page.loadEventFired' });
+    evaluate.arrive({ result: { value: 2 } });
+    await pending;
+    expect(seen(sent)).toEqual(['Page.loadEventFired', 'reply 3']);
+  });
+
+  it('holds later events and a detach behind a reply still on its way, in order', async () => {
+    const evaluate = heldCommand('Runtime.evaluate');
+    const { relay, sent } = await attachedSetup({ command: evaluate.command });
+    const pending = relay.handlePlaywright({
+      id: 4,
+      sessionId: TAB_SESSION,
+      method: 'Runtime.evaluate',
+    });
+    await Promise.resolve();
+    evaluate.arrive({ result: { value: 1 } });
+    relay.handleExtensionEvent({ method: 'Page.frameStartedLoading', params: { n: 1 } });
+    relay.handleExtensionEvent({ method: 'Page.frameNavigated', params: { n: 2 } });
+    relay.handleDetached();
+    expect(sent).toEqual([]);
+    await pending;
+    expect(seen(sent)).toEqual([
+      'reply 4',
+      'Page.frameStartedLoading',
+      'Page.frameNavigated',
+      'Target.detachedFromTarget',
+    ]);
+  });
+
+  it('keeps an error reply in its place too', async () => {
+    let arrived: (() => void) | undefined;
+    let fail!: (error: Error) => void;
+    const { relay, sent } = await attachedSetup({
+      command: (call) => {
+        arrived = call.arrived;
+        return new Promise((_resolve, reject) => {
+          fail = reject;
+        });
+      },
+    });
+    const pending = relay.handlePlaywright({ id: 5, sessionId: TAB_SESSION, method: 'DOM.bogus' });
+    await Promise.resolve();
+    // onCdpResponse calls `arrived`, then rejects, in the same tick.
+    arrived?.();
+    fail(new Error("'DOM.bogus' wasn't found"));
+    relay.handleExtensionEvent({ method: 'Page.loadEventFired' });
+    expect(sent).toEqual([]);
+    await pending;
+    expect(seen(sent)).toEqual(['reply 5', 'Page.loadEventFired']);
+    expect(sent[0]).toMatchObject({ id: 5, error: { message: "'DOM.bogus' wasn't found" } });
   });
 
   it('queues events until attachedToTarget is sent', async () => {

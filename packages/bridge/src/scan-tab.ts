@@ -75,9 +75,11 @@ function stamp(date: Date): string {
 }
 
 /**
- * Reading localStorage goes through page.evaluate over the relay, which has no timeout of its own and can
- * wait forever for the tab's execution context (seen in CI). The copy is best-effort, so give up on it
- * after this long and scan with the cookies alone, instead of holding the scan until SCAN_TIMEOUT_MS.
+ * Reading localStorage goes through page.evaluate over the relay, which has no timeout of its own: if
+ * Playwright never learns the tab's execution context, it waits forever. That happened in CI when the relay
+ * let an event overtake the frame-tree reply (fixed in RelayCore); this stays as a safeguard. The copy is
+ * best-effort, so give up on it after this long and scan with the cookies alone, instead of holding the
+ * scan until SCAN_TIMEOUT_MS.
  */
 export const LOCAL_STORAGE_TIMEOUT_MS = 10_000;
 
