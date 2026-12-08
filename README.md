@@ -184,7 +184,7 @@ It scans what the pull request changed and writes SARIF for code scanning plus a
 
 ### Chrome extension
 
-Audit the tab you are looking at, signed in and in any state. **Solo** mode runs axe-core in the page with nothing else to install. **Local** mode pairs with `npx clear-a11y connect` and runs every engine on your machine. See [docs/extension.md](docs/extension.md).
+Audit the tab you are looking at, signed in and in any state. **Solo** mode runs axe-core in the page with nothing else to install. **Local** mode pairs with `clear-a11y connect` (run from your clone) and runs every engine on your machine. See [docs/extension.md](docs/extension.md).
 
 ## AI providers
 

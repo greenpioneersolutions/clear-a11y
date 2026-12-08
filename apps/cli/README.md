@@ -4,10 +4,19 @@ Command line for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11
 
 ## Install
 
+Clear A11Y runs from a clone of its repository. You need Node.js 22.23.4+, 24 or 26, and pnpm through Corepack:
+
 ```sh
-npm install -g clear-a11y
-npx playwright install chromium
+git clone https://github.com/greenpioneersolutions/clear-a11y.git
+cd clear-a11y
+corepack enable
+pnpm install
+pnpm exec playwright install chromium     # the browser the engines drive
+pnpm nx run cli:build
+alias clear-a11y="node $PWD/apps/cli/dist/main.js"
 ```
+
+The examples below use that `clear-a11y` alias. Without it, run `node /path/to/clear-a11y/apps/cli/dist/main.js` instead. Run `pnpm nx run cli:build` again after you pull changes.
 
 ## Scan a site
 
