@@ -34,6 +34,8 @@ export interface TabScanDeps {
   outDir?: string;
   log: Logger;
   progress(message: string): void;
+  /** How long to wait for the tab's localStorage. Defaults to LOCAL_STORAGE_TIMEOUT_MS; tests shorten it. */
+  localStorageTimeoutMs?: number;
   /** Injection points for tests. */
   connect?: (endpoint: string) => Promise<Browser>;
   scanLive?: typeof scanLivePage;
@@ -70,6 +72,29 @@ function stamp(date: Date): string {
     `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}` +
     `-${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`
   );
+}
+
+/**
+ * Reading localStorage goes through page.evaluate over the relay, which has no timeout of its own and can
+ * wait forever for the tab's execution context (seen in CI). The copy is best-effort, so give up on it
+ * after this long and scan with the cookies alone, instead of holding the scan until SCAN_TIMEOUT_MS.
+ */
+export const LOCAL_STORAGE_TIMEOUT_MS = 10_000;
+
+export const LOCAL_STORAGE_SKIPPED =
+  "Could not read the tab's localStorage in time; interactive checks run with its cookies only";
+
+/** Settles with `fallback` if `promise` has not settled after `ms`, and never leaves a timer behind. */
+async function settleWithin<T>(promise: Promise<T>, ms: number, fallback: () => T): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback()), ms);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const INTERACTIVE_ORIGIN_CHANGED =
@@ -127,9 +152,14 @@ export async function runTabScan(
       const response = (await deps.tabCommand('Network.getCookies', {
         urls: [pageUrl],
       })) as { cookies?: CdpCookie[] } | undefined;
-      const entries = await page
-        .evaluate(() => Object.entries(localStorage))
-        .catch((): Array<[string, string]> => []);
+      const entries = await settleWithin(
+        page.evaluate(() => Object.entries(localStorage)).catch((): Array<[string, string]> => []),
+        deps.localStorageTimeoutMs ?? LOCAL_STORAGE_TIMEOUT_MS,
+        (): Array<[string, string]> => {
+          deps.log.warn(LOCAL_STORAGE_SKIPPED, { id: request.id });
+          return [];
+        },
+      );
       tmp = await writeTempStorageState(toStorageState(response?.cookies ?? [], pageUrl, entries));
     }
 

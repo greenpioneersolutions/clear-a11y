@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   INTERACTIVE_ORIGIN_CHANGED,
   interactiveAllowedFor,
+  LOCAL_STORAGE_SKIPPED,
   liveToScanResult,
   runTabScan,
   type TabScanDeps,
@@ -25,9 +26,13 @@ const live: LivePageScanResult = {
   resolved: [],
 };
 
-function setup(opts: { noPage?: boolean; scanError?: Error; pageUrl?: string } = {}) {
+function setup(
+  opts: { noPage?: boolean; scanError?: Error; pageUrl?: string; evaluateHangs?: boolean } = {},
+) {
   const page = {
-    evaluate: vi.fn(async () => [['k', 'v']]),
+    evaluate: vi.fn((): Promise<Array<[string, string]>> =>
+      opts.evaluateHangs ? new Promise(() => undefined) : Promise.resolve([['k', 'v']]),
+    ),
     url: () => opts.pageUrl ?? 'https://example.com/current',
   };
   const close = vi.fn(async () => undefined);
@@ -95,6 +100,17 @@ describe('runTabScan', () => {
     const path = calls[0]?.isolatedStorageState;
     expect(path).toEqual(expect.any(String));
     await expect(access(path as string)).rejects.toThrow();
+  });
+
+  it('does not hang when reading localStorage never settles: scans with cookies only, and says why', async () => {
+    // Seen in CI: page.evaluate through the relay can wait forever for the tab's execution context.
+    const { deps, calls, warnings, events } = setup({ evaluateHangs: true });
+    const out = await runTabScan(interactiveRequest, { ...deps, localStorageTimeoutMs: 20 });
+    expect(out.result.tool.name).toBe('clear-a11y');
+    expect(calls[0]?.interactive).toBe(true);
+    expect(calls[0]?.isolatedStorageState).toEqual(expect.any(String));
+    expect(warnings).toContain(LOCAL_STORAGE_SKIPPED);
+    expect(events).toContain('Running checks');
   });
 
   it('fails clearly when there is no page, and still disconnects', async () => {
