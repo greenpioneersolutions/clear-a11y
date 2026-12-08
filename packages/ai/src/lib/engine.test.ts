@@ -230,10 +230,13 @@ describe('createAiEngine: incomplete families', () => {
       name: 'mock',
       available: true,
       remote: false,
-      async complete() {
-        await new Promise((resolve) => setTimeout(resolve, 30));
-        return { text: failAnswer(), model: 'test-model' };
-      },
+      // Answers only once the page's time budget has run out, so the next candidate is never sent.
+      complete: (req) =>
+        new Promise((resolve) => {
+          const done = () => resolve({ text: failAnswer(), model: 'test-model' });
+          if (req.signal?.aborted) done();
+          else req.signal?.addEventListener('abort', done, { once: true });
+        }),
     };
     const engine = createAiEngine(
       resolveConfig({ ai: { provider: 'mock', concurrency: 1, budgetMs: 1 } }),

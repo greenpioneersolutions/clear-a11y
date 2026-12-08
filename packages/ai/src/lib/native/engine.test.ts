@@ -527,10 +527,13 @@ describe('createNativeAiEngine: incomplete families', () => {
 
   it('reports ai when the time budget leaves candidates unsent', async () => {
     const provider = scriptedProvider(() => '', {
-      complete: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 30));
-        return { text: answer('pass', 0.9), model: 'test-model' };
-      },
+      // Answers only once the page's time budget has run out, so the next candidate is never sent.
+      complete: (req) =>
+        new Promise((resolve) => {
+          const done = () => resolve({ text: answer('pass', 0.9), model: 'test-model' });
+          if (req.signal?.aborted) done();
+          else req.signal?.addEventListener('abort', done, { once: true });
+        }),
     });
     const engine = createNativeAiEngine(mockConfig({ concurrency: 1, budgetMs: 1 }), provider);
     await engine.run(ctxFor(manyButtons(3)));
