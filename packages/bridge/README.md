@@ -10,7 +10,7 @@ npm install @clear-a11y/bridge
 
 ## Example
 
-The message protocol is shared by the extension and the bridge. It is browser-safe and only needs `zod` and `@clear-a11y/core`.
+The message protocol is shared by the extension and the bridge. It is browser-safe and only needs `zod`, `@clear-a11y/core` and Web Crypto. The reconnect challenge-response helpers (`keyId`, `proof`, `verifyProof`, `randomNonce`) are exported from the same entry point, so both sides compute proofs with the same code. The session token is sent once, in `paired`; later hellos prove it instead (ADR 0027, rule 3).
 
 ```ts
 import { PROTOCOL_VERSION } from '@clear-a11y/bridge';

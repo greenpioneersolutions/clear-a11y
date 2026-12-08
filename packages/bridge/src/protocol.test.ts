@@ -20,8 +20,17 @@ const scanResult = {
 };
 
 const clientMessages: ClientMessage[] = [
-  { type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0', token: 'abc' },
+  {
+    type: 'hello',
+    protocol: PROTOCOL_VERSION,
+    extensionVersion: '0.1.0',
+    auth: {
+      keyId: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      nonce: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    },
+  },
   { type: 'hello', protocol: PROTOCOL_VERSION, extensionVersion: '0.1.0' },
+  { type: 'auth', proof: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
   { type: 'pair', code: 'ABCD2345' },
   {
     type: 'scan',
@@ -46,6 +55,11 @@ const serverMessages: ServerMessage[] = [
     bridgeVersion: '0.1.0',
     engines: ['static'],
     aiProvider: 'none',
+  },
+  {
+    type: 'challenge',
+    nonce: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    proof: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
   },
   { type: 'pair-required' },
   { type: 'paired', token: 'tok' },
@@ -74,6 +88,42 @@ const serverMessages: ServerMessage[] = [
   { type: 'cdp-detach', reqId: 3, tabId: 7 },
   { type: 'ping' },
 ];
+
+describe('protocol 2: the session token never travels after pairing', () => {
+  it('drops a token field from hello', () => {
+    const raw = JSON.stringify({
+      type: 'hello',
+      protocol: PROTOCOL_VERSION,
+      extensionVersion: '0.1.0',
+      token: 'secret',
+    });
+    expect(parseClientMessage(raw)).toEqual({
+      type: 'hello',
+      protocol: PROTOCOL_VERSION,
+      extensionVersion: '0.1.0',
+    });
+  });
+
+  it('rejects auth values that are not 32 bytes of base64url', () => {
+    const bad = ['', 'short', '+'.repeat(43), 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'];
+    for (const value of bad) {
+      expect(parseClientMessage(JSON.stringify({ type: 'auth', proof: value }))).toBeUndefined();
+      expect(
+        parseServerMessage(
+          JSON.stringify({
+            type: 'challenge',
+            nonce: value,
+            proof: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          }),
+        ),
+      ).toBeUndefined();
+    }
+  });
+
+  it('is protocol version 2', () => {
+    expect(PROTOCOL_VERSION).toBe(2);
+  });
+});
 
 describe('client messages', () => {
   it.each(clientMessages)('round-trips $type', (message) => {

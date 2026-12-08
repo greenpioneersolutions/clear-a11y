@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { keyId } from './auth.js';
 import { CODE_ALPHABET, CODE_TTL_MS, Pairing } from './pairing.js';
 
 const CODE = 'ABCD2345';
@@ -53,6 +54,14 @@ describe('Pairing', () => {
     time += CODE_TTL_MS + 1;
     expect(pairing.tryPair(CODE)).toEqual({ ok: false, reason: 'expired' });
     expect(pairing.displayCode).not.toBe(before);
+  });
+
+  it('finds an issued token by its key id, and nothing for an unknown id', async () => {
+    const pairing = new Pairing({ code: CODE });
+    const result = pairing.tryPair(CODE);
+    if (!result.ok) throw new Error('expected pairing to succeed');
+    expect(await pairing.findToken(await keyId(result.token))).toBe(result.token);
+    expect(await pairing.findToken(await keyId('never-issued'))).toBeUndefined();
   });
 
   it('rejects an undefined or unknown token', () => {

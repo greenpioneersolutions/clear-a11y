@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { keyId } from './auth.js';
 
 /** 31 characters, no 0/O/1/I/L so a code read off a terminal is hard to mistype. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -66,6 +67,14 @@ export class Pairing {
 
   isValidToken(token: string | undefined): boolean {
     return token !== undefined && this.tokens.has(token);
+  }
+
+  /** The issued token with this key id (auth.ts `keyId`), if any. The extension never sends the token itself. */
+  async findToken(id: string): Promise<string | undefined> {
+    for (const token of this.tokens) {
+      if ((await keyId(token)) === id) return token;
+    }
+    return undefined;
   }
 
   private regenerate(): void {

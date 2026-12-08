@@ -1,4 +1,5 @@
-export const PROTOCOL_VERSION = 1;
+/** 2: reconnects use challenge-response instead of sending the session token (ADR 0027). */
+export const PROTOCOL_VERSION = 2;
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 7341;
 export const EXTENSION_PATH = '/extension';
