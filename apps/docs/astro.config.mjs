@@ -52,6 +52,7 @@ export default defineConfig({
             'guides/pdf',
             'guides/native',
             'guides/mcp',
+            'guides/copilot',
             'guides/mcp-skill',
             'guides/providers',
             'guides/reports',

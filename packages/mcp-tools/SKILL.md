@@ -15,15 +15,18 @@ Native Android and iOS apps are scanned the same way through an Appium server on
 
 ## Setup
 
-Claude Code:
+The server runs from a clone of the Clear A11Y repository: `pnpm install`, then
+`pnpm nx run mcp:build`, which writes `apps/mcp/dist/main.js`. Inside the Clear A11Y repo its
+`.mcp.json` already registers the server. From another project, Claude Code:
 
 ```sh
-claude mcp add clear-a11y -- npx -y @clear-a11y/mcp
+claude mcp add clear-a11y -- node /absolute/path/to/clear-a11y/apps/mcp/dist/main.js
 ```
 
-Other MCP clients (Cursor, VS Code, Claude Desktop...): add a stdio server with command `npx` and
-args `["-y", "@clear-a11y/mcp"]`. URL scans need Playwright's Chromium: run
-`npx playwright install chromium` once if a scan says the browser is missing.
+Other MCP clients (GitHub Copilot in VS Code, Cursor, Claude Desktop...): add a stdio server with
+command `node` and args `["/absolute/path/to/clear-a11y/apps/mcp/dist/main.js"]`. URL scans need
+Playwright's Chromium: run `pnpm exec playwright install chromium` once in the clone if a scan
+says the browser is missing.
 
 Optional environment variables for the server:
 

@@ -179,11 +179,21 @@ Writes `clear-a11y-tickets.csv` (`tickets.csv.file`) with one row per ticket: ke
 
 ## In CI
 
-A nightly job that files new findings and closes fixed ones:
+A nightly job that files new findings and closes fixed ones. It builds Clear A11Y from its repository first:
 
 ```yaml
-- run: npx clear-a11y retest previous/report.json --out current --format json,html
-- run: npx clear-a11y issues current/report.json -c clear-a11y.json --new-only --close-resolved --create
+- uses: actions/checkout@v4
+  with:
+    repository: greenpioneersolutions/clear-a11y
+    path: .clear-a11y-src
+- run: |
+    corepack enable
+    pnpm install --frozen-lockfile
+    pnpm exec playwright install --with-deps chromium
+    pnpm nx run cli:build
+  working-directory: .clear-a11y-src
+- run: node .clear-a11y-src/apps/cli/dist/main.js retest previous/report.json --out current --format json,html
+- run: node .clear-a11y-src/apps/cli/dist/main.js issues current/report.json -c clear-a11y.json --new-only --close-resolved --create
   env:
     JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
     JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}

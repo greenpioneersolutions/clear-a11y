@@ -50,6 +50,13 @@
           "build",
           "^build"
         ]
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/.mcp.json"
+        ]
       }
     }
   },

@@ -47,10 +47,13 @@ Solo uses the same axe-core layer as the CLI, with the same rule ids, tiers and 
 
 Local mode needs the bridge running on your computer.
 
-### With npx
+### From your clone
+
+In your clone of the Clear A11Y repository, after the [install steps](https://github.com/greenpioneersolutions/clear-a11y#1-install):
 
 ```sh
-npx clear-a11y connect
+pnpm nx run cli:build                 # once, and after you pull changes
+node apps/cli/dist/main.js connect    # or `clear-a11y connect` with the alias from the install steps
 ```
 
 The bridge prints a pairing code such as `K7QM-3XRT`. Then, in the side panel:
@@ -92,7 +95,7 @@ If saving fails anyway, the scan still finishes and shows its results in the pan
 
 The terminal prints `Clear A11Y engine listening on ws://127.0.0.1:7341`, followed by a note that it is listening on all interfaces inside the container. That is expected: only the `-p 127.0.0.1:7341:7341` mapping decides who can reach it. Keep the `127.0.0.1:` in `-p`. The program inside the container listens on all of the container's addresses (the image sets `CLEAR_A11Y_CONTAINER=1`), and the `127.0.0.1:` prefix is what keeps the port off your network. Without it, other computers on your network could reach the pairing screen.
 
-Under Docker, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, use `npx clear-a11y connect` instead.
+Under Docker, interactive checks can't reach a dev server on your computer's `localhost`. The hidden browser runs inside the container, and there `localhost` is the container itself, not your computer. Read-only checks still work on those pages, because they run on your real tab through the extension. To run interactive checks on a local dev server, run `connect` from your clone instead (see [From your clone](#from-your-clone)).
 
 ### Pairing
 

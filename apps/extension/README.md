@@ -37,10 +37,11 @@ The matching private key was discarded and is not needed to load the extension u
 
 Users: see the [Chrome extension guide](../../docs/extension.md) for Solo and Local modes, pairing, privacy and troubleshooting.
 
-Minimal Local setup, after loading the unpacked extension:
+Minimal Local setup, after loading the unpacked extension, from the root of your clone:
 
-```
-npx clear-a11y connect
+```sh
+pnpm nx run cli:build
+node apps/cli/dist/main.js connect
 ```
 
 In the side panel's **Engine** section, choose **Connect**, then type the code it prints into **Pairing code from your terminal** and choose **Pair**. Then choose **Scan this page**; the first scan of a site asks for access to that site. The security model is in [ADR 0027](../../docs/adr/0027-chrome-extension.md).

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "clear-a11y": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["apps/mcp/dist/main.js"],
+      "env": { "CLEAR_A11Y_ALLOWED_ORIGINS": "http://localhost:*,http://127.0.0.1:*" }
+    }
+  }
+}
