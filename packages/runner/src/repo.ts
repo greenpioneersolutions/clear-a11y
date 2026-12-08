@@ -99,6 +99,13 @@ export interface RepoRuntimeSummary {
   bootCrawlCapped?: boolean;
   /** True when the runtime layer threw partway through, so some stories or pages may be unscanned. */
   runtimeFailed?: boolean;
+  /** True when a non-empty `repo.storyFilter` chose which stories to scan (Storybook mode). */
+  storyFiltered?: boolean;
+  /**
+   * True when the static lint layer left source files out (`repo.maxFiles` or
+   * `repo.maxFileBytes`). Kept here with the runtime gaps so every caller reads one summary.
+   */
+  lintTruncated?: boolean;
   /** Runtime pages scanned (stories or crawled pages). */
   pages: number;
   /** Runtime findings after dedupe. */
@@ -259,6 +266,7 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
     filter: repoConfig.storyFilter,
     max: repoConfig.maxStories,
   });
+  if (repoConfig.storyFilter.length) summary.storyFiltered = true;
   if (index.invalid)
     out.notices.push(
       `${index.invalid} Storybook index entries were not understood and were skipped.`,
@@ -424,6 +432,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
     findings: 0,
     notes: plan.mode === 'none' ? [] : [...plan.notes],
     ...(plan.mode === 'none' ? { reason: plan.reason } : {}),
+    ...(staticScan.lintTruncated ? { lintTruncated: true } : {}),
   };
   const ctx: Context = {
     root,
@@ -481,6 +490,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
   return {
     detection: staticScan.detection,
     notices: [...staticScan.notices, ...out.notices, ...(pdf?.notices ?? [])],
+    lintTruncated: staticScan.lintTruncated,
     runtime: summary,
     result: {
       ...staticScan.result,
