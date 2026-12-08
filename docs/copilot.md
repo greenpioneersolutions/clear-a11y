@@ -136,7 +136,7 @@ The loop Copilot follows (the skill spells it out):
 
 **Copilot says it can't use Copilot as the AI for Clear A11Y.** That's expected: there is no Copilot provider (see [above](#why-there-is-no-aiprovider-copilot)). Ask Copilot to use the Clear A11Y tools instead.
 
-**Copilot doesn't seem to know about Clear A11Y.** Check that `.mcp.json` is at the root of the folder you opened, that the session target is **Copilot**, and that **MCP: List Servers** shows `clear-a11y` running. If it failed to start, select it and choose **Show Output** to see why. If your organization manages Copilot, an admin policy may turn MCP servers off; ask your admin.
+**Copilot doesn't seem to know about Clear A11Y.** Check that `.mcp.json` is at the root of the folder you opened, that the session target is **Copilot**, and that **MCP: List Servers** shows `clear-a11y` running. If it failed to start, select it and choose **Show Output** to see why. If `clear-a11y` isn't listed at all, VS Code didn't pick up the project file: put the same `mcpServers` entry, with the **absolute** path to `apps/mcp/dist/main.js`, in your Copilot user configuration `~/.copilot/mcp-config.json` and start a new chat. That works in every folder you open. If your organization manages Copilot, an admin policy may turn MCP servers off; ask your admin.
 
 **The server fails with "Cannot find module ... dist/main.js".** The server isn't built, or the path is wrong. Run `pnpm nx run mcp:build` in your clone, and check that the path in `.mcp.json` is absolute and ends in `apps/mcp/dist/main.js`.
 
