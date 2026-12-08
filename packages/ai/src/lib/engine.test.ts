@@ -186,6 +186,106 @@ describe('createAiEngine', () => {
   });
 });
 
+describe('createAiEngine: incomplete families', () => {
+  it('reports nothing when every candidate got an answer, even an invalid one', async () => {
+    const provider = recordingProvider(() => 'not json');
+    const engine = createAiEngine(resolveConfig({ ai: { provider: 'mock' } }), provider, {
+      judges: [fakeJudge([cand('#a', 'IMG_1.jpg')])],
+    });
+    await engine.run(ctxFor());
+    expect(provider.requests).toHaveLength(1);
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+
+  it('reports ai when a model request fails', async () => {
+    const provider: AiProvider = {
+      name: 'ollama',
+      available: true,
+      remote: false,
+      async complete() {
+        throw new AiProviderError('ollama request failed: ECONNREFUSED');
+      },
+    };
+    const engine = createAiEngine(resolveConfig(), provider, {
+      judges: [fakeJudge([cand('#a', 'IMG_1.jpg')])],
+    });
+    await engine.run(ctxFor());
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports ai when a call cap leaves candidates unsent', async () => {
+    const provider = recordingProvider(failAnswer);
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', maxCallsPerPage: 1 } }),
+      provider,
+      { judges: [fakeJudge([cand('#a', 'IMG_1.jpg'), cand('#b', 'IMG_2.jpg')])] },
+    );
+    await engine.run(ctxFor());
+    expect(provider.requests).toHaveLength(1);
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports ai when the time budget leaves candidates unsent', async () => {
+    const provider: AiProvider = {
+      name: 'mock',
+      available: true,
+      remote: false,
+      async complete() {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return { text: failAnswer(), model: 'test-model' };
+      },
+    };
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', concurrency: 1, budgetMs: 1 } }),
+      provider,
+      { judges: [fakeJudge([cand('#a', 'IMG_1.jpg'), cand('#b', 'IMG_2.jpg')])] },
+    );
+    await engine.run(ctxFor());
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports ai when candidate selection throws', async () => {
+    const provider = recordingProvider(failAnswer);
+    const broken: Judge = {
+      ...altTextJudge,
+      select: async () => {
+        throw new Error('page closed');
+      },
+    };
+    const engine = createAiEngine(resolveConfig({ ai: { provider: 'mock' } }), provider, {
+      judges: [broken],
+    });
+    await engine.run(ctxFor());
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('keeps reporting ai on later pages once the engine disabled itself', async () => {
+    const provider: AiProvider = {
+      name: 'anthropic',
+      available: true,
+      remote: true,
+      async complete() {
+        throw new AiProviderError('anthropic returned HTTP 401: invalid key', 401);
+      },
+    };
+    const engine = createAiEngine(resolveConfig({ ai: { concurrency: 1 } }), provider, {
+      judges: [fakeJudge([cand('#a', 'x')])],
+    });
+    await engine.run(ctxFor());
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+    await engine.run(ctxFor());
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports nothing with the none provider: the run has no AI family', async () => {
+    const engine = createAiEngine(resolveConfig(), noneProvider, {
+      judges: [fakeJudge([cand('#a', 'x')])],
+    });
+    await engine.run(ctxFor());
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+});
+
 describe('NATIVE_JUDGE_IDS', () => {
   it('lists the native label judge, a known judge id that is not a web judge', () => {
     expect([...NATIVE_JUDGE_IDS]).toEqual(['native-label-quality']);

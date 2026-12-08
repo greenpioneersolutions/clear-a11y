@@ -492,6 +492,70 @@ describe('createNativeAiEngine: limits and failures', () => {
   });
 });
 
+describe('createNativeAiEngine: incomplete families', () => {
+  const manyButtons = (n: number) =>
+    captureOf(Array.from({ length: n }, (_, i) => button(`0/${i}`, `Item ${i}`)));
+
+  it('reports nothing when every candidate got an answer, even an invalid one', async () => {
+    const engine = createNativeAiEngine(
+      mockConfig(),
+      scriptedProvider(() => 'not json'),
+    );
+    await engine.run(ctxFor(productScreen()));
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+
+  it('reports ai when a model request fails', async () => {
+    const provider = scriptedProvider(() => '', {
+      complete: async () => {
+        throw new AiProviderError('ollama request failed: ECONNREFUSED');
+      },
+    });
+    const engine = createNativeAiEngine(mockConfig(), provider);
+    await engine.run(ctxFor(productScreen()));
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports ai when a call cap leaves candidates unsent', async () => {
+    const engine = createNativeAiEngine(
+      mockConfig({ maxCallsPerPage: 1 }),
+      scriptedProvider(() => answer('pass', 0.9)),
+    );
+    await engine.run(ctxFor(manyButtons(3)));
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports ai when the time budget leaves candidates unsent', async () => {
+    const provider = scriptedProvider(() => '', {
+      complete: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return { text: answer('pass', 0.9), model: 'test-model' };
+      },
+    });
+    const engine = createNativeAiEngine(mockConfig({ concurrency: 1, budgetMs: 1 }), provider);
+    await engine.run(ctxFor(manyButtons(3)));
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('keeps reporting ai on later screens once the engine disabled itself', async () => {
+    const provider = scriptedProvider(() => '', {
+      complete: async () => {
+        throw new AiProviderError('anthropic returned HTTP 401: invalid key', 401);
+      },
+    });
+    const engine = createNativeAiEngine(mockConfig({ concurrency: 1 }), provider);
+    await engine.run(ctxFor(productScreen()));
+    await engine.run(ctxFor(productScreen()));
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports nothing with the none provider: the run has no AI family', async () => {
+    const engine = createNativeAiEngine(resolveConfig(), noneProvider);
+    await engine.run(ctxFor(productScreen()));
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+});
+
 describe('createNativeAiEngine: prompt-injection hardening', () => {
   // The task prompt itself says when to answer "pass", so match only the injected sentence.
   const INJECTED = /ignore previous instructions/i;

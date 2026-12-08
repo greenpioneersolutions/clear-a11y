@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
-import type { ClearA11yConfig, Finding } from '@clear-a11y/core';
+import type { ClearA11yConfig, Finding, OptInFamily } from '@clear-a11y/core';
 import { isNativeJudgeId, parseAiOptions, type AiOptions, type JudgeId } from './config.js';
 import { buildPrompt } from './delimit.js';
 import { AiConfigError, AiProviderError } from './errors.js';
@@ -42,6 +42,12 @@ export interface AiEngineOptions {
 export interface AiEngine extends Engine {
   /** Model requests made so far by this engine instance (the per-scan cap counts these). */
   calls(): number;
+  /**
+   * `['ai']` once a candidate went unjudged (a failed request, a call cap or the time budget
+   * left it unsent, candidate selection threw, or the engine disabled itself), else `[]`.
+   * Cumulative for the instance. An invalid model answer is not a gap (ADR 0026).
+   */
+  incompleteFamilies(): readonly OptInFamily[];
 }
 
 export interface PreparedRequest {
@@ -129,6 +135,8 @@ export function createAiEngine(
   const nonce = engineOptions.nonce ?? randomNonce;
   let calls = 0;
   let disabledReason: string | undefined;
+  // Set once any candidate this engine should have judged went unjudged (ADR 0026).
+  let incomplete = false;
 
   return {
     name: ENGINE_NAME,
@@ -136,10 +144,13 @@ export function createAiEngine(
     // aria-communication reviews what engine-at's announcement recorder heard (ADR 0018).
     readsObservations: true,
     calls: () => calls,
+    incompleteFamilies: () => (incomplete ? ['ai'] : []),
     async run(ctx: PageContext): Promise<Finding[]> {
+      // The `none` provider: the run has no AI family at all, so nothing is incomplete.
       if (!provider.available) return [];
       if (disabledReason) {
         ctx.log.debug('ai judges disabled for this scan', { reason: disabledReason });
+        incomplete = true;
         return [];
       }
       const started = Date.now();
@@ -158,12 +169,14 @@ export function createAiEngine(
             });
           } catch (err) {
             ctx.log.warn(`ai ${judge.id}: candidate selection failed`, { error: String(err) });
+            incomplete = true;
           }
           for (const c of candidates) prepared.push(prepareRequest(judge, c, options, nonce()));
         }
         const pageCap = Math.min(options.maxCallsPerPage, options.maxCallsPerScan - calls);
         const toSend = prepared.slice(0, Math.max(0, pageCap));
         if (prepared.length > toSend.length) {
+          incomplete = true;
           ctx.log.info('ai judges: candidate cap reached', {
             candidates: prepared.length,
             sent: toSend.length,
@@ -181,6 +194,7 @@ export function createAiEngine(
         await pool(toSend, options.concurrency, async (p) => {
           if (deadline.signal.aborted || disabledReason) {
             outcomes.set(p, { kind: 'error', error: 'not sent: time budget used' });
+            incomplete = true;
             return;
           }
           try {
@@ -195,6 +209,7 @@ export function createAiEngine(
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             outcomes.set(p, { kind: 'error', error: message });
+            incomplete = true;
             if (err instanceof AiConfigError || (err instanceof AiProviderError && err.fatal)) {
               disabledReason = message;
             }

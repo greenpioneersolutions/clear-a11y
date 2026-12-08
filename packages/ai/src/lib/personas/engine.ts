@@ -1,5 +1,5 @@
 import { gotoAndSettle, type Engine, type Page, type PageContext } from '@clear-a11y/browser';
-import type { ClearA11yConfig, Finding } from '@clear-a11y/core';
+import type { ClearA11yConfig, Finding, OptInFamily } from '@clear-a11y/core';
 import { parseAiOptions } from '../config.js';
 import type { AiProvider } from '../providers/types.js';
 import { matchesUrl, parsePersonaOptions, type PersonaTask } from './config.js';
@@ -15,6 +15,12 @@ export const PERSONA_ENGINE_NAME = 'persona';
 export interface PersonaEngine extends Engine {
   /** Runs of the last `run()` call, successes included (traces for reports and tests). */
   lastRuns(): PersonaRun[];
+  /**
+   * `['persona']` once a task that should have run didn't finish (skipped: the AI planner
+   * without a provider; or `runPersona` threw), else `[]`. Cumulative for the instance. A blocked
+   * task is a result, not a gap (ADR 0026).
+   */
+  incompleteFamilies(): readonly OptInFamily[];
 }
 
 export interface PersonaEngineOptions {
@@ -43,6 +49,8 @@ export function createPersonaEngine(
   const options = parsePersonaOptions(config.personas);
   const maxTokens = parseAiOptions(config.ai).maxTokens;
   let runs: PersonaRun[] = [];
+  // Set once a task this engine should have run didn't finish (ADR 0026).
+  let incomplete = false;
 
   const plannerFor = (task: PersonaTask, kind: 'deterministic' | 'ai'): PersonaPlanner =>
     kind === 'ai'
@@ -62,6 +70,7 @@ export function createPersonaEngine(
     name: PERSONA_ENGINE_NAME,
     mutatesPage: true,
     lastRuns: () => runs,
+    incompleteFamilies: () => (incomplete ? ['persona'] : []),
     async run(ctx: PageContext): Promise<Finding[]> {
       runs = [];
       if (ctx.state !== 'default') return [];
@@ -81,6 +90,7 @@ export function createPersonaEngine(
           const kind = task.planner ?? options.planner;
           if (kind === 'ai' && !provider?.available) {
             ctx.log.warn(`persona ${task.id}: the AI planner needs ai.provider; task skipped`);
+            incomplete = true;
             continue;
           }
           if (i > 0) await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
@@ -95,6 +105,7 @@ export function createPersonaEngine(
             });
           } catch (err) {
             ctx.log.warn(`persona ${task.id} failed`, { error: String(err) });
+            incomplete = true;
             continue;
           }
           if (kind === 'ai' && provider) {
