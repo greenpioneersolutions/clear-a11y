@@ -322,6 +322,18 @@ describe('results', () => {
     expect(m.startedAt).toBe('2026-10-31T09:00:00.000Z');
     expect(m.finishedAt).toBe('2026-10-31T11:00:00.000Z');
     expect(m.summary.total).toBe(2);
+    expect(m.incompleteFamilies).toBeUndefined();
     expect(() => mergeScanResults([])).toThrow();
+  });
+
+  it('keeps every incomplete opt-in family of the merged results, in family order', () => {
+    const a = result([], { incompleteFamilies: ['pdf'] });
+    const b = result([], { incompleteFamilies: ['persona', 'ai'] });
+    expect(mergeScanResults([a, b]).incompleteFamilies).toEqual(['ai', 'pdf', 'persona']);
+  });
+
+  it('keeps incomplete families when it limits a result to changed files', () => {
+    const r = limitResultToFiles(result([], { incompleteFamilies: ['pdf'] }), ['src/a.tsx']);
+    expect(r.incompleteFamilies).toEqual(['pdf']);
   });
 });

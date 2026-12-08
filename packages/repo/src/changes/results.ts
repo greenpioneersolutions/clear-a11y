@@ -1,4 +1,10 @@
-import { summarize, type Finding, type ResolvedFinding, type ScanResult } from '@clear-a11y/core';
+import {
+  OPT_IN_FAMILIES,
+  summarize,
+  type Finding,
+  type ResolvedFinding,
+  type ScanResult,
+} from '@clear-a11y/core';
 import { repoPageUrl } from '../static/to-finding.js';
 
 export interface LimitResultOptions {
@@ -39,7 +45,8 @@ export function limitResultToFiles(
 /**
  * Combines several scan results (site pages, stories, repo lint) into one canonical result:
  * targets, pages, findings (deduplicated by id) and errors are concatenated, the time span covers
- * all of them and the summary is recomputed. Throws when given nothing.
+ * all of them and the summary is recomputed. An opt-in family incomplete in any input stays
+ * incomplete (`incompleteFamilies`, ADR 0026). Throws when given nothing.
  */
 export function mergeScanResults(results: readonly ScanResult[]): ScanResult {
   const [first] = results;
@@ -58,6 +65,9 @@ export function mergeScanResults(results: readonly ScanResult[]): ScanResult {
   const resolved: ResolvedFinding[] | undefined = withResolved.length
     ? withResolved.flatMap((r) => r.resolved ?? [])
     : undefined;
+  const incompleteFamilies = OPT_IN_FAMILIES.filter((family) =>
+    results.some((r) => r.incompleteFamilies?.includes(family)),
+  );
   return {
     schemaVersion: first.schemaVersion,
     tool: first.tool,
@@ -69,5 +79,6 @@ export function mergeScanResults(results: readonly ScanResult[]): ScanResult {
     errors: results.flatMap((r) => r.errors),
     summary: summarize(findings, resolved),
     ...(resolved ? { resolved } : {}),
+    ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
   };
 }
