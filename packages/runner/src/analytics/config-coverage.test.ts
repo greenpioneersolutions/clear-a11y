@@ -1,8 +1,10 @@
 import { resolveConfig, type ClearA11yConfigInput } from '@clear-a11y/core';
+import { WIDGET_KINDS } from '@clear-a11y/engine-widgets';
 import { enginesNarrowedByConfig, optInFromConfig } from './config-coverage.js';
 
 const optIn = (input: ClearA11yConfigInput) => optInFromConfig(resolveConfig(input));
-const narrowed = (input: ClearA11yConfigInput) => enginesNarrowedByConfig(resolveConfig(input));
+const narrowed = (input: ClearA11yConfigInput, kind?: 'url' | 'repo' | 'app') =>
+  enginesNarrowedByConfig(resolveConfig(input), kind);
 
 const task = (planner?: 'deterministic' | 'ai') => ({
   id: 'checkout',
@@ -72,5 +74,110 @@ describe('enginesNarrowedByConfig', () => {
   it("is true when the accessibility-tree engine's virtual screen reader is off", () => {
     expect(narrowed({ at: { virtualScreenReader: false } })).toBe(true);
     expect(narrowed({ at: { guidepup: true } })).toBe(false);
+  });
+
+  it('is true when a visual check is switched off', () => {
+    for (const check of [
+      'reflow',
+      'textResize',
+      'textSpacing',
+      'contrast',
+      'nonTextContrast',
+      'targetSize',
+      'hover',
+      'motion',
+      'orientation',
+    ]) {
+      expect(narrowed({ visual: { [check]: false } }), check).toBe(true);
+      expect(narrowed({ visual: { [check]: true } }), check).toBe(false);
+    }
+  });
+
+  it('is true when a per-engine option switches a check off with 0', () => {
+    const zeroes: [keyof ClearA11yConfigInput, string][] = [
+      ['visual', 'maxContrastCandidates'],
+      ['visual', 'maxNonTextCandidates'],
+      ['visual', 'maxHoverTriggers'],
+      ['at', 'probeButtons'],
+      ['at', 'probeForms'],
+      ['keyboard', 'focusVisibleMaxStops'],
+      ['states', 'maxStates'],
+      ['states', 'maxForms'],
+      ['states', 'maxInputs'],
+      ['widgets', 'maxDialogProbes'],
+    ];
+    for (const [section, key] of zeroes) {
+      expect(
+        narrowed({ [section]: { [key]: 0 } } as ClearA11yConfigInput),
+        `${section}.${key}`,
+      ).toBe(true);
+      // A lower cap still runs the check: volume caps are not narrowing.
+      expect(
+        narrowed({ [section]: { [key]: 1 } } as ClearA11yConfigInput),
+        `${section}.${key}`,
+      ).toBe(false);
+    }
+  });
+
+  it('is false for volume caps, whatever their value', () => {
+    expect(narrowed({ keyboard: { maxStops: 1 } })).toBe(false);
+    expect(narrowed({ states: { maxCandidates: 1 } })).toBe(false);
+    expect(narrowed({ voice: { maxControls: 1 } })).toBe(false);
+    expect(narrowed({ widgets: { maxPerKind: 1 } })).toBe(false);
+  });
+
+  it('is true when states.viewports leaves out a scanned viewport', () => {
+    const viewports = [
+      { name: 'desktop', width: 1280, height: 800 },
+      { name: 'mobile', width: 375, height: 667 },
+    ];
+    expect(narrowed({ viewports, states: { viewports: ['desktop', 'mobile'] } })).toBe(false);
+    expect(narrowed({ viewports, states: { viewports: ['mobile', 'desktop', 'tablet'] } })).toBe(
+      false,
+    );
+    expect(narrowed({ viewports, states: { viewports: ['desktop'] } })).toBe(true);
+    expect(narrowed({ viewports, states: { viewports: [] } })).toBe(true);
+    expect(narrowed({ viewports })).toBe(false);
+  });
+
+  it('is true when widgets.contracts leaves out a widget kind', () => {
+    expect(narrowed({ widgets: { contracts: [...WIDGET_KINDS] } })).toBe(false);
+    expect(narrowed({ widgets: { contracts: WIDGET_KINDS.slice(1) } })).toBe(true);
+    expect(narrowed({ widgets: { contracts: [] } })).toBe(true);
+  });
+
+  it('reads raw values and never throws on an invalid option', () => {
+    expect(narrowed({ visual: { contrast: 'no' } })).toBe(false);
+    expect(narrowed({ states: { viewports: 'desktop' } })).toBe(false);
+    expect(narrowed({ widgets: { contracts: 'tabs' } })).toBe(false);
+  });
+
+  it('treats repo scans like URL scans', () => {
+    expect(narrowed({}, 'repo')).toBe(false);
+    expect(narrowed({ engines: { visual: false } }, 'repo')).toBe(true);
+    expect(narrowed({ visual: { contrast: false } }, 'repo')).toBe(true);
+  });
+});
+
+describe('enginesNarrowedByConfig for app scans', () => {
+  it('is false for the default config', () => {
+    expect(narrowed({}, 'app')).toBe(false);
+  });
+
+  it('ignores engines.* and at.*, which the native engine set does not use', () => {
+    expect(narrowed({ engines: { static: false } }, 'app')).toBe(false);
+    expect(narrowed({ at: { virtualScreenReader: false } }, 'app')).toBe(false);
+    expect(narrowed({ at: { probeButtons: 0 } }, 'app')).toBe(false);
+  });
+
+  it('is true when a native option skips a default check', () => {
+    expect(narrowed({ native: { fontScales: [] } }, 'app')).toBe(true);
+    expect(narrowed({ native: { fontScales: [1.5] } }, 'app')).toBe(false);
+    expect(narrowed({ native: { orientation: false } }, 'app')).toBe(true);
+    expect(narrowed({ native: { audit: false } }, 'app')).toBe(true);
+  });
+
+  it('does not count opt-in native checks left off', () => {
+    expect(narrowed({ native: { keyboard: false, screenReader: false } }, 'app')).toBe(false);
   });
 });

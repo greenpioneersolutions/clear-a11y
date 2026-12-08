@@ -1,4 +1,5 @@
 import { resolveConfig, type ClearA11yConfig, type OptInFamily } from '@clear-a11y/core';
+import { WIDGET_KINDS } from '@clear-a11y/engine-widgets';
 
 /** Engine toggles that are on unless the config switches them off (every engine but `pdf`). */
 const DEFAULT_ON_ENGINES = Object.entries(resolveConfig({}).engines)
@@ -40,15 +41,100 @@ export function optInFromConfig(
   return out;
 }
 
-/**
- * True when the config switches off a check that runs by default: an engine in `engines` (all
- * but `pdf` are on by default) or the accessibility-tree engine's virtual screen reader. Such a
- * run is narrowed to `engines`: a scanned page is not covered for the checks that were off.
- */
-export function enginesNarrowedByConfig(config: Pick<ClearA11yConfig, 'engines' | 'at'>): boolean {
-  const toggles = config.engines as Record<string, boolean | undefined>;
+/** `visual.*` checks that run unless set to `false`. */
+const VISUAL_CHECKS = [
+  'reflow',
+  'textResize',
+  'textSpacing',
+  'contrast',
+  'nonTextContrast',
+  'targetSize',
+  'hover',
+  'motion',
+  'orientation',
+] as const;
+
+/** Per-engine options where `0` switches a check off, by config section. */
+const ZERO_DISABLES = {
+  visual: ['maxContrastCandidates', 'maxNonTextCandidates', 'maxHoverTriggers'],
+  at: ['probeButtons', 'probeForms'],
+  keyboard: ['focusVisibleMaxStops'],
+  states: ['maxStates', 'maxForms', 'maxInputs'],
+  widgets: ['maxDialogProbes'],
+} as const;
+
+/** The kind of target a run scanned: URL and repo scans run the browser engines, app scans the native one. */
+export type ScanTargetKind = 'url' | 'repo' | 'app';
+
+type NarrowingConfig = Pick<
+  ClearA11yConfig,
+  'engines' | 'at' | 'visual' | 'keyboard' | 'states' | 'widgets' | 'viewports' | 'native'
+>;
+
+/** A config section read as raw values: options are never parsed here, so nothing can throw. */
+const raw = (section: unknown): Record<string, unknown> =>
+  section && typeof section === 'object' ? (section as Record<string, unknown>) : {};
+
+/** `true` when a list option is set and leaves out one of `all`. */
+const missesAny = (value: unknown, all: readonly string[]): boolean =>
+  Array.isArray(value) && all.some((item) => !value.includes(item));
+
+/** An app scan is narrowed when a `native.*` option skips a check the native engine runs by default. */
+function appNarrowed(native: NarrowingConfig['native']): boolean {
+  const options = raw(native);
   return (
-    DEFAULT_ON_ENGINES.some((key) => toggles[key] === false) ||
-    config.at.virtualScreenReader === false
+    (Array.isArray(options['fontScales']) && options['fontScales'].length === 0) ||
+    options['orientation'] === false ||
+    options['audit'] === false
   );
+}
+
+/**
+ * True when the config switches off a check that runs by default, so the run is narrowed to
+ * `engines`: a scanned page is not covered for the checks that were off.
+ *
+ * URL and repo scans: an engine in `engines` (all but `pdf` are on by default), the
+ * accessibility-tree engine's virtual screen reader, a `visual.*` check set to `false`, a
+ * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
+ * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `at.probeButtons`, `at.probeForms`,
+ * `keyboard.focusVisibleMaxStops`, `states.maxStates`, `states.maxForms`, `states.maxInputs`,
+ * `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
+ * `widgets.contracts` leaving out a widget kind.
+ *
+ * App scans ignore `engines.*` and `at.*` (the native engine set doesn't use them) and are
+ * narrowed when `native.fontScales` is empty or `native.orientation` or `native.audit` is `false`.
+ *
+ * Volume caps (`keyboard.maxStops`, `states.maxCandidates`, ...) are not narrowing: they bound
+ * work per page the same way on every run. Raw values are read, so an invalid option never throws.
+ */
+export function enginesNarrowedByConfig(
+  config: NarrowingConfig,
+  kind: ScanTargetKind = 'url',
+): boolean {
+  if (kind === 'app') return appNarrowed(config.native);
+
+  const toggles = config.engines as Record<string, boolean | undefined>;
+  if (DEFAULT_ON_ENGINES.some((key) => toggles[key] === false)) return true;
+  if (raw(config.at)['virtualScreenReader'] === false) return true;
+
+  const visual = raw(config.visual);
+  if (VISUAL_CHECKS.some((check) => visual[check] === false)) return true;
+
+  const sections: Record<keyof typeof ZERO_DISABLES, Record<string, unknown>> = {
+    visual,
+    at: raw(config.at),
+    keyboard: raw(config.keyboard),
+    states: raw(config.states),
+    widgets: raw(config.widgets),
+  };
+  for (const [section, keys] of Object.entries(ZERO_DISABLES) as [
+    keyof typeof ZERO_DISABLES,
+    readonly string[],
+  ][]) {
+    if (keys.some((key) => sections[section][key] === 0)) return true;
+  }
+
+  const viewportNames = (config.viewports ?? []).map((viewport) => viewport.name);
+  if (missesAny(sections.states['viewports'], viewportNames)) return true;
+  return missesAny(sections.widgets['contracts'], WIDGET_KINDS);
 }
