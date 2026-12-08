@@ -65,3 +65,14 @@ Constraints: contributors build and test offline, with no device (AGENTS.md prin
 - **Checking live only, with no recordings:** every benchmark run would need a device, which breaks offline builds for contributors.
 - **Making missing-role or target-size a `violation`:** native trees mark decorative or custom controls in ways we cannot tell from a real barrier, so precision would drop below 0.95.
 - **A TalkBack run as the default:** slow, needs setup on the emulator, and it can only confirm, so it stays opt-in.
+
+## Amendment (2026-12-07): retest for app reports
+
+App reports can now be retested (issue #44). Retest scans the app again with `scanApp` and gives each earlier finding a status ([ADR 0016](0016-retest-status-model.md)):
+
+- **Deep links come from the caller.** A report records screen names, not the deep links that opened them. The CLI takes them from `--screen` (`scan app://... --previous`) or the config's `native.screens` (`retest`). The MCP server stores the validated `scan_app` arguments with the scan, so `retest` on that scanId re-scans the same screens. An app `report.json` given to MCP `retest` is refused with a pointer to the CLI.
+- **Matching.** A finding matches by screen URL, state, snapshot variant (default, larger text, landscape) and element selector. The device label may differ; the platform may not.
+- **Never fixed by omission.** When a finding's screen, snapshot, keyboard walk or platform audit wasn't captured again, the finding is `not-verifiable` with the reason, never `resolved`. Elements are looked up in the new captures (through `AppScanOptions.onCapture`), so a missing one is `element-removed`.
+- **No fix checks.** The fix verifiers drive a browser, so app retests run none. `resolved` means the rule no longer fires on an element that is still there.
+
+Separately (issue #43), Android plain Views that may hide a React Native role now share one `needs-review` question per screen instead of one each.

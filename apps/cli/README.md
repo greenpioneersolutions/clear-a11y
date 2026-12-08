@@ -81,7 +81,7 @@ An `app://<appId>` target scans an iOS or Android app instead of a web page. `<a
 | `--record <dir>`            | Also save every screen capture to this folder, to scan again later without a device.                                           |
 
 - Scan one app at a time; don't mix an `app://` target with URLs or a directory (exit code 2).
-- `--previous` and `clear-a11y retest` do not work with app scans yet: scan again and compare the two reports with `clear-a11y diff`.
+- `--previous` retests an earlier app report by scanning the app again: pass the same `--screen` deep links as the earlier scan. `clear-a11y retest <report.json>` takes them from the config's `native.screens`.
 - Other options (text sizes, orientation, exploring limits) go in the `native` section of the `--config` file.
 
 Details: [docs/native.md](../../docs/native.md).

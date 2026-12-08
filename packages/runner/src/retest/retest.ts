@@ -25,6 +25,8 @@ import {
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
+import { nativeEngines } from '../app/engines.js';
+import { scanApp, type AppScanOptions } from '../app/scan-app.js';
 import { assertLandedOnTarget } from '../egress.js';
 import { createEngines } from '../engines.js';
 import { scanRepo, type RepoScanOptions } from '../repo.js';
@@ -38,6 +40,7 @@ import {
   type ScanOptions,
   type ScannerOptions,
 } from '../scan.js';
+import { appRetestFacts, createAppElementIndex } from './app.js';
 import { locateElement, type Location } from './locate.js';
 import { FIX_VERIFIERS, type FixVerifier } from './verifiers.js';
 
@@ -59,6 +62,11 @@ export interface RetestOptions extends ScannerOptions, Pick<ScanOptions, 'onProg
   repo?: Pick<RepoScanOptions, 'repo' | 'devServer' | 'fetch'>;
   /** Fix checks per rule. Default: `FIX_VERIFIERS`. */
   verifiers?: readonly FixVerifier[];
+  /**
+   * App reports: how to scan the app again (its `config.native` names the app, platform and
+   * screens). App reports are refused without it. `config` above is not used for app retests.
+   */
+  app?: AppScanOptions;
 }
 
 const REPO_PREFIX = 'repo:';
@@ -161,9 +169,9 @@ const manualItem = (f: Finding): RetestItem =>
  * recommended fix, and gives every previous finding a status (ADR 0016). Needs no AI and keeps no
  * state: the returned ScanResult is a normal scan of the pages with a `retest` block added.
  */
-/** Why app scan reports are refused: retest reopens pages in a browser, which an app is not. */
+/** Why an app report is refused without app scan settings: retest needs the screens' deep links. */
 export const APP_RETEST_MESSAGE =
-  'retest does not support app scans yet: scan the app again and compare the two reports with clear-a11y diff <old report.json> <new report.json>.';
+  'Retesting an app report scans the app again, which needs its deep links: run clear-a11y scan app://<appId> --screen <deep link> ... --previous <report.json> with the same screens as the earlier scan.';
 
 /** True when a report comes from a native app scan (its pages are app://<appId>/<screen>). */
 export function isAppScanResult(result: Pick<ScanResult, 'pages' | 'findings'>): boolean {
@@ -174,15 +182,18 @@ export function isAppScanResult(result: Pick<ScanResult, 'pages' | 'findings'>):
 
 export async function retest(options: RetestOptions): Promise<ScanResult> {
   const { previous } = options;
-  if (isAppScanResult(previous)) throw new Error(APP_RETEST_MESSAGE);
+  const appReport = isAppScanResult(previous);
+  if (appReport && !options.app) throw new Error(APP_RETEST_MESSAGE);
   const review = splitManual(options.review?.findings ?? []);
   const reviewed = new Set([...review.automated, ...review.manualOnly].map((f) => f.id));
   const checkable = [...previous.findings.filter((f) => !reviewed.has(f.id)), ...review.automated];
   const repoTarget = previous.targets.find((t) => t.startsWith(REPO_PREFIX));
   const outcome =
-    repoTarget && !options.targets?.length
-      ? await retestRepo(options, checkable, repoTarget)
-      : await retestSite(options, checkable);
+    appReport && options.app
+      ? await retestApp(options, options.app, checkable)
+      : repoTarget && !options.targets?.length
+        ? await retestRepo(options, checkable, repoTarget)
+        : await retestSite(options, checkable);
   const items = [...outcome.items, ...review.manualOnly.map(manualItem)];
   for (const i of items) if (reviewed.has(i.previous.id)) i.manual = true;
   return {
@@ -377,6 +388,41 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
 
 /** Repo path recorded in a repo report target (`repo:<absolute path>`). */
 export const repoPathOf = (target: string): string => target.slice(REPO_PREFIX.length);
+
+/**
+ * Scans the app again (same app and screens, from `app.config.native`) and gives each previous
+ * finding a status from what that scan captured (see `appRetestFacts`). The elements are looked up
+ * in the new captures by selector; fix checks are web-only, so none run here.
+ */
+async function retestApp(
+  options: RetestOptions,
+  app: AppScanOptions,
+  checkable: Finding[],
+): Promise<Outcome> {
+  const elements = createAppElementIndex();
+  const result = await scanApp({
+    ...app,
+    onCapture: (capture, state) => {
+      elements.add(capture, state);
+      app.onCapture?.(capture, state);
+    },
+  });
+  const ran = unique([
+    ...nativeEngines(app.config).map((e) => e.name),
+    ...result.findings.map((f) => f.engine),
+  ]);
+  const items = checkable.map((f) => {
+    const { currentSelector, ...facts } = appRetestFacts(f, {
+      current: result.findings,
+      pages: result.pages,
+      elements,
+      engineRan: (engine) => engineRan(engine, ran),
+      previousAll: options.previous.findings,
+    });
+    return item(f, facts, currentSelector ? { currentSelector } : {});
+  });
+  return { result, items };
+}
 
 /** Lines around a previous source finding where a new, different rule counts as `changed`. */
 const CHANGED_LINE_WINDOW = 2;

@@ -119,7 +119,7 @@ It drives an emulator, simulator or device through an **Appium 3 server on this 
 | `keyboard`  | boolean         | Android only: also walk each screen with an external keyboard. Default false.                                                        |
 | `explore`   | boolean         | Also tap each control once and scan new screens it opens (never types text, skips buy, delete and sign-out controls). Default false. |
 
-Same result shape as `scan_url`. Findings are reported on `app://<appId>/<screen>`. To verify a fix, rebuild the app and run `scan_app` again with the same arguments; `retest` does not support app scans yet, so compare the two `report.json` files with `clear-a11y diff`. See the [native apps guide](../../docs/native.md).
+Same result shape as `scan_url`. Findings are reported on `app://<appId>/<screen>`. To verify a fix, rebuild and reinstall the app, then call `retest` with the `scan_app` scanId: it scans the same screens again and gives each earlier finding a status. An app `report.json` from another session can't be retested here, because it doesn't record the deep links; use `clear-a11y scan app://<appId> --screen <deep link> --previous <report.json>`. See the [native apps guide](../../docs/native.md).
 
 ### `keyboard_walk`
 

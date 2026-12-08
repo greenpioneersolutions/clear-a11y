@@ -255,33 +255,69 @@ export function checkDuplicateLabel(ctx: ScreenContext): Finding[] {
  */
 const ROLE_HIDDEN_CLASS = 'android.view.View';
 
-/** native/missing-role: accessible, tappable elements that expose no role. */
+/** Names quoted in a grouped missing-role question; the rest are counted. */
+export const MAX_ROLE_QUESTION_NAMES = 3;
+
+const ROLE_QUESTION = 'Does TalkBack announce a role (such as "button" or "link")';
+
+/**
+ * The review question for Android plain Views that may hide their role. One element gets its own
+ * question; several on a screen share one, since they usually come from the same component.
+ */
+function hiddenRoleQuestion(nodes: readonly NativeNode[]): string {
+  if (nodes.length === 1) {
+    const name = quote(nodes[0]?.label || nodes[0]?.text || '');
+    return name ? `${ROLE_QUESTION} for "${name}"?` : `${ROLE_QUESTION} for this control?`;
+  }
+  const names = nodes.map((n) => quote(n.label || n.text)).filter(Boolean);
+  const shown = names.slice(0, MAX_ROLE_QUESTION_NAMES).map((name) => `"${name}"`);
+  const more = nodes.length - shown.length;
+  const list = shown.length ? `: ${shown.join(', ')}${more ? ` and ${more} more` : ''}` : '';
+  return `${ROLE_QUESTION} for each of these ${nodes.length} controls${list}?`;
+}
+
+/**
+ * native/missing-role: accessible, tappable elements that expose no role. Android plain Views
+ * (see `ROLE_HIDDEN_CLASS`) get one review question per screen, not one each: a React Native
+ * screen with a list of links would otherwise ask the same question once per link.
+ */
 export function checkMissingRole(ctx: ScreenContext): Finding[] {
   const snapshot = ctx.capture.default;
   const out: Finding[] = [];
+  const hidden: NativeNode[] = [];
   const message =
     'This element can be tapped but has no role, so screen readers do not announce it as a button, link or other control, and users may not know they can activate it.';
   for (const n of walk(snapshot.root)) {
     if (!isCandidate(n) || !n.accessible || !n.actionable || n.role !== 'none') continue;
     if (snapshot.platform === 'android' && n.type === ROLE_HIDDEN_CLASS) {
-      const name = quote(n.label || n.text);
-      out.push(
-        nativeFinding(ctx, {
-          rule: missingRoleRule,
-          snapshot,
-          node: n,
-          tier: 'needs-review',
-          confidence: 0.4,
-          message,
-          question: name
-            ? `Does TalkBack announce a role (such as "button" or "link") for "${name}"?`
-            : 'Does TalkBack announce a role (such as "button" or "link") for this control?',
-        }),
-      );
+      hidden.push(n);
       continue;
     }
     out.push(
       nativeFinding(ctx, { rule: missingRoleRule, snapshot, node: n, confidence: 0.8, message }),
+    );
+  }
+  const [first, ...rest] = hidden;
+  if (first) {
+    out.push(
+      nativeFinding(ctx, {
+        rule: missingRoleRule,
+        snapshot,
+        node: first,
+        tier: 'needs-review',
+        confidence: 0.4,
+        message: rest.length
+          ? `${hidden.length} elements on this screen can be tapped but show no role in the page source. React Native reports links and headings this way, so TalkBack may still announce a role; if it does not, users may not know they can activate them.`
+          : message,
+        question: hiddenRoleQuestion(hidden),
+        ...(rest.length
+          ? {
+              evidence: {
+                data: { count: hidden.length, others: rest.map((n) => nativeSelector(n)) },
+              },
+            }
+          : {}),
+      }),
     );
   }
   return out;

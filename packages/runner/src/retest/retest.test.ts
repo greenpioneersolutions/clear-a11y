@@ -158,7 +158,7 @@ describe('app scan reports', () => {
     expect(isAppScanResult({ pages: [], findings: [] })).toBe(false);
   });
 
-  it('refuses to retest an app scan before opening anything', async () => {
+  it('refuses to retest an app scan without app scan settings, before opening anything', async () => {
     const options = {
       previous: { targets: ['app://org.example.shop'], pages: [appPage], findings: [] },
     } as unknown as RetestOptions;

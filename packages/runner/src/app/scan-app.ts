@@ -56,6 +56,8 @@ export interface AppScanOptions {
    * `saveCapture`), so it can be scanned again later with `scanCaptures`, without a device.
    */
   recordDir?: string;
+  /** Called with each capture the engines check, and its state ('default' or explored). */
+  onCapture?: (capture: ScreenCapture, state: string) => void;
 }
 
 export interface CaptureScanOptions {
@@ -109,6 +111,7 @@ function createCollector(options: {
   config: ClearA11yConfig;
   log: Logger;
   outDir?: string;
+  onCapture?: (capture: ScreenCapture, state: string) => void;
 }): CaptureCollector {
   const { config, log } = options;
   const engines: NativeEngine[] = nativeEngines(config);
@@ -189,6 +192,7 @@ function createCollector(options: {
       const state = exploredStates.get(capture) ?? 'default';
       const page = pageOf(capture.url, capture.device);
       if (!page.states.includes(state)) page.states.push(state);
+      options.onCapture?.(capture, state);
       let found: Finding[] = [];
       for (const engine of engines) found.push(...(await runNativeEngine(engine, capture, state)));
       if (capture.spoken) found = confirmNativeFindings(found, capture.spoken);
@@ -255,6 +259,7 @@ export async function scanApp(options: AppScanOptions): Promise<ScanResult> {
     config,
     log,
     ...(options.outDir ? { outDir: options.outDir } : {}),
+    ...(options.onCapture ? { onCapture: options.onCapture } : {}),
   });
   // Exploring captures each new screen under the same per-screen time limit.
   const captureExplored: CaptureFn = (session, screen) =>

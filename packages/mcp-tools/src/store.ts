@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { ScanResult } from '@clear-a11y/core';
+import type { ClearA11yConfigInput, ScanResult } from '@clear-a11y/core';
 
 /** What a scan covered: web pages (scan_url), a source repo (scan_repo) or a native app (scan_app). */
 export type ScanKind = 'url' | 'repo' | 'app';
@@ -17,6 +17,8 @@ export interface StoredScan {
   notices: string[];
   /** Scans made for remote clients: tool output never shows server file paths. */
   hidePaths?: boolean;
+  /** App scans: the validated `native` config, so `retest` can scan the same app and screens. */
+  app?: { native: NonNullable<ClearA11yConfigInput['native']> };
 }
 
 /** `s-<time>-<random>`: sortable, short, and safe to use as a directory name. */

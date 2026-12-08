@@ -91,7 +91,25 @@ A manual finding that names an automated rule (for example `keyboard/click-not-f
 
 A report from `clear-a11y scan ./my-app` is retested by linting the repo again. Source findings match by rule and file, nearest line first, so code added above a finding doesn't break the match. Pass `--repo <path>` when the repo has moved. Runtime findings (Storybook stories) are matched through the new findings on the same story.
 
-Reports from native app scans (`app://` pages) are refused for now: scan the app again and compare the two reports with `clear-a11y diff <old report.json> <new report.json>`.
+## App reports
+
+A report from a native app scan (`app://` pages) is retested by scanning the app again through Appium. Rebuild and reinstall the app first. A report doesn't record the deep links that opened its screens, so give them again:
+
+```sh
+clear-a11y scan app://com.example.shop --screen myapp://cart --screen myapp://settings --previous reports/report.json --out reports-2
+```
+
+`clear-a11y retest <report.json>` works too when your config file has the `native` section (its `screens`). The app id and platform default to the ones in the report. In the MCP server, `retest` on a `scan_app` scanId scans the same app and screens again.
+
+Findings are matched by screen, state, snapshot (default, larger text, landscape) and element selector (`id=...` when the element has a developer id). The device may differ between the two scans; the platform may not. A finding is never called fixed when what found it was not checked again. It is `not-verifiable`, with the reason, when:
+
+- its screen wasn't scanned again, or failed;
+- the earlier scan ran on the other platform;
+- its text size or orientation wasn't captured (`native.fontScales`, `native.orientation`);
+- it needs the keyboard walk (`native.keyboard`) or Xcode's audit (`native.audit`) and they didn't run;
+- it was on a screen reached by exploring, and that screen wasn't reached again.
+
+An element that is no longer on the screen is `element-removed`. App retests run no extra fix checks: those are web-only, so `resolved` means the rule no longer fires on the element.
 
 ## Scan and compare in one step
 

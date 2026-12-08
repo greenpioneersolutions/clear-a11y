@@ -14,6 +14,7 @@ import { createContext, type ServerContext } from '../context.js';
 import type { StoredScan } from '../store.js';
 import {
   APP_RETEST_REFUSAL,
+  APP_RETEST_REMOTE,
   isAppReport,
   MAX_RETEST_PAGES,
   planRetest,
@@ -154,16 +155,46 @@ describe('retest and app scans', () => {
     notices: [],
   });
 
-  it('refuses a stored app scan with a clear message instead of a URL error', async () => {
+  it('plans an app retest from a stored scan_app scan, with its native config', async () => {
+    const native = {
+      appId: 'org.cleara11y.fixture',
+      platform: 'android' as const,
+      screens: ['clearfixture://screen/missing-label'],
+    };
+    ctx.store.add({
+      ...stored('app', result([appFinding()], ['org.cleara11y.fixture'])),
+      app: { native },
+    });
+    expect(await planRetest(ctx, { scanId: 's-1-abcdef' })).toMatchObject({
+      kind: 'app',
+      appNative: native,
+      previousScanId: 's-1-abcdef',
+      previousFile: 's-1-abcdef/report.json',
+    });
+  });
+
+  it('refuses a stored app scan without its scan_app arguments, instead of a URL error', async () => {
     ctx.store.add(stored('app', result([appFinding()], ['org.cleara11y.fixture'])));
     const err = await planRetest(ctx, { scanId: 's-1-abcdef' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toBe(APP_RETEST_REFUSAL);
-    expect((err as Error).message).toMatch(/run scan_app again and compare with clear-a11y diff/);
+    expect((err as Error).message).toMatch(/--previous <report\.json>/);
     expect((err as Error).message).not.toMatch(/ALLOWED_ORIGINS|not an http/);
   });
 
-  it('refuses an app scan with no findings by its kind alone', async () => {
+  it('refuses an app retest from a remote server', async () => {
+    const remote: ServerContext = {
+      ...ctx,
+      remote: { checkTarget: async () => undefined, maxPages: 1, maxConcurrent: 1 },
+    };
+    ctx.store.add({
+      ...stored('app', result([appFinding()], ['org.cleara11y.fixture'])),
+      app: { native: { appId: 'org.cleara11y.fixture', platform: 'android' } },
+    });
+    await expect(planRetest(remote, { scanId: 's-1-abcdef' })).rejects.toThrow(APP_RETEST_REMOTE);
+  });
+
+  it('refuses an app scan with no findings and no stored arguments by its kind alone', async () => {
     ctx.store.add(stored('app', { ...result([]), targets: ['org.cleara11y.fixture'] }));
     await expect(planRetest(ctx, { scanId: 's-1-abcdef' })).rejects.toThrow(APP_RETEST_REFUSAL);
   });
