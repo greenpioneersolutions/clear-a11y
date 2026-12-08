@@ -179,6 +179,13 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
     timeoutMs,
   );
   const android = platform === 'android';
+  const now = options.now ?? Date.now;
+  /**
+   * True while a wait that started at `start` and has slept `slept` ms is under `maxMs`. Real time
+   * counts, not only the sleeps: each poll also waits on Appium, which is slow on a busy device.
+   */
+  const within = (start: number, slept: number, maxMs: number): boolean =>
+    slept < maxMs && now() - start < maxMs;
 
   let created: Awaited<ReturnType<WebDriverClient['newSession']>>;
   try {
@@ -252,7 +259,8 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
   /** Waits until two consecutive page sources match, polling every 300 ms for at most 3 s. */
   async function settle(start?: string): Promise<void> {
     let previous = start ?? (await source());
-    for (let waited = 0; waited < SETTLE_MAX_MS; waited += SETTLE_POLL_MS) {
+    const began = now();
+    for (let slept = 0; within(began, slept, SETTLE_MAX_MS); slept += SETTLE_POLL_MS) {
       await sleep(SETTLE_POLL_MS);
       const next = await source();
       if (next === previous) return;
@@ -266,7 +274,8 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
    * Settling alone can return before the app has started to navigate.
    */
   async function settleAfterChange(before: string): Promise<void> {
-    for (let waited = 0; waited < SETTLE_MAX_MS; waited += SETTLE_POLL_MS) {
+    const began = now();
+    for (let slept = 0; within(began, slept, SETTLE_MAX_MS); slept += SETTLE_POLL_MS) {
       await sleep(SETTLE_POLL_MS);
       const next = await source();
       if (next !== before) return settle(next);
@@ -275,7 +284,8 @@ export async function openSession(options: SessionOptions): Promise<DeviceSessio
 
   /** After launching the app: waits for its own content (at most 20 s), then settles. */
   async function waitForApp(): Promise<void> {
-    for (let waited = 0; waited < APP_READY_MAX_MS; waited += SETTLE_POLL_MS) {
+    const began = now();
+    for (let slept = 0; within(began, slept, APP_READY_MAX_MS); slept += SETTLE_POLL_MS) {
       const xml = await source();
       if (hasAppContent(xml, platform, appId)) return settle(xml);
       await sleep(SETTLE_POLL_MS);
