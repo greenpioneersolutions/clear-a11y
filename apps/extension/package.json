@@ -50,6 +50,7 @@
     "preact": "catalog:"
   },
   "devDependencies": {
+    "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "@clear-a11y/test-utils": "workspace:*",
     "@types/chrome": "catalog:",
