@@ -15,11 +15,13 @@ import {
   resolveConfig,
   resolveWithPasses,
   type ClearA11yConfigInput,
+  type OptInFamily,
   type Viewport,
 } from '@clear-a11y/core';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines } from './engines.js';
+import { incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
 
@@ -52,6 +54,11 @@ export interface LivePageScanResult extends PageScanResult {
   url: string;
   state: string;
   viewport: Viewport;
+  /**
+   * Opt-in families that were on but did not finish (`ScanResult.incompleteFamilies`, ADR 0026):
+   * the engines' hooks plus the families of failed engines. Omitted when there are none.
+   */
+  incompleteFamilies?: OptInFamily[];
 }
 
 /** Engines split by whether they may run on a page someone else is using. */
@@ -223,6 +230,7 @@ export async function scanLivePage(
     mergeOverlappingRules(dropStateDuplicates(out.findings)),
     passes,
   );
+  const incompleteFamilies = incompleteFamiliesOf(engines, out.errors);
   return {
     ...out,
     passes,
@@ -231,5 +239,6 @@ export async function scanLivePage(
     url,
     state,
     viewport,
+    ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
   };
 }

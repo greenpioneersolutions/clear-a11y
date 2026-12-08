@@ -33,6 +33,7 @@ import {
 import { confirmNativeFindings } from '@clear-a11y/engine-native';
 import { mapNativeFindingsToSource, mapTestIds } from '@clear-a11y/repo';
 import { dropStateDuplicates, finalizeFindings } from '../dedupe.js';
+import { incompleteFamiliesOf } from '../incomplete-families.js';
 import { toScanResult } from '../scan.js';
 import { withTimeout } from '../timeout.js';
 import { nativeEngines } from './engines.js';
@@ -211,6 +212,8 @@ function createCollector(options: {
           errors,
           resolved,
           checked: checkedRecords(passes),
+          // The native AI engine's hook, read once; failed engines are added by toScanResult.
+          incompleteFamilies: incompleteFamiliesOf(engines, []),
         },
         meta,
       );

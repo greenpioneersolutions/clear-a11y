@@ -53,6 +53,7 @@ describe('scanRepoPdfs', () => {
     expect(result.pages).toEqual([
       { url: 'repo:docs/guide.pdf', viewport: 'none', states: ['document'] },
     ]);
+    expect(result.incomplete).toBe(false);
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]).toMatchObject({
       ruleId: 'pdf/figure-alt',
@@ -74,6 +75,7 @@ describe('scanRepoPdfs', () => {
       findings: [],
       pages: [],
       notices: ['PDF checks skipped: veraPDF not found ("verapdf").'],
+      incomplete: true,
     });
   });
 
@@ -94,6 +96,34 @@ describe('scanRepoPdfs', () => {
         error: 'not checked: veraPDF took longer than 10 ms',
       },
     ]);
+    expect(result.incomplete).toBe(true);
+  });
+
+  it('is incomplete when pdf.maxDocuments leaves PDFs unchecked', async () => {
+    await writeFile(join(root, 'docs', 'more.pdf'), '%PDF-1.7');
+    const validator: PdfValidator = {
+      available: async () => ({ ok: true, version: '1.30.4' }),
+      validate: async (files) => files.map((file) => ({ file, compliant: true, failures: [] })),
+    };
+    const capped = resolveConfig({ engines: { pdf: true }, pdf: { maxDocuments: 1 } });
+    const result = await scanRepoPdfs(root, capped, { exclude: [] }, silentLogger, validator);
+    expect(result.pages).toHaveLength(1);
+    expect(result.notices).toEqual(['Only the first 1 PDFs were checked (pdf.maxDocuments).']);
+    expect(result.incomplete).toBe(true);
+  });
+
+  it('is incomplete when a PDF is larger than pdf.maxBytes, even with no other PDF', async () => {
+    const validate = vi.fn();
+    const small = resolveConfig({ engines: { pdf: true }, pdf: { maxBytes: 4 } });
+    const result = await scanRepoPdfs(root, small, { exclude: [] }, silentLogger, {
+      available: async () => ({ ok: true, version: '1.30.4' }),
+      validate,
+    });
+    expect(validate).not.toHaveBeenCalled();
+    expect(result.notices).toEqual([
+      '1 PDF(s) larger than pdf.maxBytes were not checked: docs/guide.pdf.',
+    ]);
+    expect(result.incomplete).toBe(true);
   });
 
   it('does nothing in a repo without PDFs', async () => {
@@ -104,7 +134,7 @@ describe('scanRepoPdfs', () => {
         available,
         validate: vi.fn(),
       });
-      expect(result).toEqual({ findings: [], pages: [], notices: [] });
+      expect(result).toEqual({ findings: [], pages: [], notices: [], incomplete: false });
       expect(available).not.toHaveBeenCalled();
     } finally {
       await rm(empty, { recursive: true, force: true });

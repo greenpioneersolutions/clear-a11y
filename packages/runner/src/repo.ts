@@ -14,6 +14,7 @@ import {
   summarize,
   type ClearA11yConfig,
   type Finding,
+  type OptInFamily,
   type ResolvedFinding,
   type ScanError,
   type ScannedPage,
@@ -49,6 +50,7 @@ import {
   type StoryIndexEntry,
 } from '@clear-a11y/repo';
 import { finalizeFindings } from './dedupe.js';
+import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { scanRepoPdfs } from './repo-pdf.js';
 import { crawlReachedLimit, forEachWithinBudget } from './runtime-budget.js';
 import type { PdfValidator } from '@clear-a11y/engine-pdf';
@@ -114,6 +116,8 @@ export interface FullRepoScanResult extends RepoScanResult {
 interface RuntimeOutput extends PageScanResult {
   notices: string[];
   targets: string[];
+  /** Opt-in families the runtime scanners' engines did not finish (ADR 0026). */
+  incompleteFamilies: OptInFamily[];
 }
 
 /** Waits until a Storybook story rendered into #storybook-root (or shows Storybook's error display). */
@@ -329,6 +333,8 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
     }
     summary.stories = run.done;
   } finally {
+    // Engine hooks are cumulative for the scanner: read them once, also after a failure.
+    if (scanner) out.incompleteFamilies.push(...incompleteFamiliesOf(scanner.engines, []));
     await scanner?.close();
     await server?.close();
   }
@@ -376,6 +382,8 @@ async function scanDevServer(ctx: Context): Promise<void> {
       );
     }
   } finally {
+    // Engine hooks are cumulative for the scanner: read them once, also after a failure.
+    if (scanner) out.incompleteFamilies.push(...incompleteFamiliesOf(scanner.engines, []));
     await scanner?.close().catch(() => undefined);
     // Always end the dev server's whole process tree, also after errors and timeouts.
     await server.stop();
@@ -408,6 +416,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
     resolved: [],
     notices: [],
     targets: [],
+    incompleteFamilies: [],
   };
   const summary: RepoRuntimeSummary = {
     mode: plan.mode,
@@ -453,6 +462,22 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
     ...(pdf?.findings ?? []),
   ]);
   const target = repoTarget(root);
+  const errors: ScanError[] = [
+    ...staticScan.result.errors,
+    ...out.errors,
+    ...out.notices.map((message): ScanError => ({
+      url: target,
+      state: 'runtime',
+      viewport: 'none',
+      engine: REPO_RUNTIME_ENGINE,
+      message,
+    })),
+  ];
+  // Runtime engines' gaps, the PDF layer's unchecked PDFs and failed opt-in engines (ADR 0026).
+  const incompleteFamilies = incompleteFamiliesOf([], errors, [
+    ...out.incompleteFamilies,
+    ...(pdf?.incomplete ? (['pdf'] as const) : []),
+  ]);
   return {
     detection: staticScan.detection,
     notices: [...staticScan.notices, ...out.notices, ...(pdf?.notices ?? [])],
@@ -463,19 +488,10 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
       targets: [...staticScan.result.targets, ...out.targets],
       pages: [...staticScan.result.pages, ...out.pages],
       findings,
-      errors: [
-        ...staticScan.result.errors,
-        ...out.errors,
-        ...out.notices.map((message): ScanError => ({
-          url: target,
-          state: 'runtime',
-          viewport: 'none',
-          engine: REPO_RUNTIME_ENGINE,
-          message,
-        })),
-      ],
+      errors,
       summary: summarize(findings, out.resolved),
       resolved: out.resolved ?? [],
+      ...incompleteFamiliesField(incompleteFamilies),
     },
   };
 }

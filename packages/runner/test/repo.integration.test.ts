@@ -211,3 +211,44 @@ describe('scanRepo --boot (integration)', () => {
     }
   }, 60_000);
 });
+
+describe('scanRepo PDF layer coverage (integration)', () => {
+  it('marks the pdf family incomplete when the PDF layer is skipped', async () => {
+    const repo = await mkdtemp(join(tmpdir(), 'clear-a11y-repo-pdf-skipped-'));
+    try {
+      await writeFile(join(repo, 'guide.pdf'), '%PDF-1.7');
+      const { result } = await scanRepo({
+        path: repo,
+        config: { ...config, engines: { pdf: true } },
+        pdfValidator: {
+          available: async () => ({ ok: false, reason: 'veraPDF not found ("verapdf")' }),
+          validate: async () => {
+            throw new Error('must not validate');
+          },
+        },
+      });
+      expect(() => ScanResultSchema.parse(result)).not.toThrow();
+      expect(result.incompleteFamilies).toEqual(['pdf']);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves incompleteFamilies out when the repo has no PDF to check', async () => {
+    const repo = await mkdtemp(join(tmpdir(), 'clear-a11y-repo-no-pdf-'));
+    try {
+      await writeFile(join(repo, 'README.md'), '# readme');
+      const { result } = await scanRepo({
+        path: repo,
+        config: { ...config, engines: { pdf: true } },
+        pdfValidator: {
+          available: async () => ({ ok: false, reason: 'veraPDF not found ("verapdf")' }),
+          validate: async () => [],
+        },
+      });
+      expect(result).not.toHaveProperty('incompleteFamilies');
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
+});

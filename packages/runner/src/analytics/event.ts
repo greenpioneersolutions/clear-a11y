@@ -18,12 +18,13 @@ import {
   type RunEventTargetType,
   type ScanResult,
 } from '@clear-a11y/core';
+import { incompleteFamiliesOf } from '../incomplete-families.js';
 import { coveredPageKeys, hashPage, pageKey } from './page-hash.js';
 
 /** The parts of a scan the event builder reads. */
 export type RunEventInput = Pick<
   ScanResult,
-  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings'
+  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings' | 'incompleteFamilies'
 > & { retest?: ScanResult['retest'] };
 
 /**
@@ -45,8 +46,9 @@ export interface RunEventContext {
    */
   narrowed?: RunNarrowing;
   /**
-   * Opt-in rule families the run had on (`optInFromConfig`). Sent as `coverage.optIn`, deduped;
-   * omitted when unknown.
+   * Opt-in rule families the run had on (`optInFromConfig`). Sent as `coverage.optIn`, deduped,
+   * without the families that did not finish (`result.incompleteFamilies` and the families of
+   * failed engines in `result.errors`, ADR 0026); omitted when unknown.
    */
   optIn?: readonly OptInFamily[];
   /** Salt for page hashes; when absent, no hashes are sent. */
@@ -104,8 +106,13 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     result.pages.every((p) => !p.error)
       ? 'full'
       : 'partial';
+  // A family only counts when it ran in full: a missing finding of a family that failed, was
+  // capped or skipped on some page proves nothing (ADR 0026, decision 22).
+  const incomplete = incompleteFamiliesOf([], result.errors, result.incompleteFamilies);
   const optIn = context.optIn
-    ? OPT_IN_FAMILIES.filter((family) => context.optIn?.includes(family))
+    ? OPT_IN_FAMILIES.filter(
+        (family) => context.optIn?.includes(family) && !incomplete.includes(family),
+      )
     : undefined;
   // One id per build: the size fallback re-assembles the event and must keep it.
   const runId = context.runId ?? randomUUID();

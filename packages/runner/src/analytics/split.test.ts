@@ -88,6 +88,24 @@ describe('splitByTarget', () => {
     expect(splitByTarget(base)).toEqual({});
   });
 
+  it('copies incompleteFamilies to both parts: the gap could be on either side', () => {
+    const { url, repo } = splitByTarget({
+      ...base,
+      incompleteFamilies: ['pdf'],
+      pages: [
+        { url: 'https://a.test/', viewport: 'desktop', states: ['default'] },
+        { url: 'repo:src/App.tsx', viewport: 'none', states: ['source'] },
+      ],
+    });
+    expect(url?.incompleteFamilies).toEqual(['pdf']);
+    expect(repo?.incompleteFamilies).toEqual(['pdf']);
+    const plain = splitByTarget({
+      ...base,
+      pages: [{ url: 'https://a.test/', viewport: 'desktop', states: ['default'] }],
+    });
+    expect(plain.url).not.toHaveProperty('incompleteFamilies');
+  });
+
   it('puts the retest block in neither part', () => {
     const { url } = splitByTarget({
       ...base,
