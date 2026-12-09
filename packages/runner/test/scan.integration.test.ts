@@ -128,6 +128,14 @@ describe('scan (integration)', () => {
         engine: 'engine-slow',
         reason: 'time-budget',
       },
+      // engine-states' entry on default also stands for the states of the page view.
+      {
+        url,
+        state: 'menu:open',
+        viewport: 'desktop',
+        engine: 'engine-states',
+        reason: 'time-budget',
+      },
     ]);
     // A record of work not done, not an error.
     expect(result.errors).toEqual([]);

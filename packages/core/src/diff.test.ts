@@ -139,6 +139,31 @@ describe('diffScans', () => {
     expect(diff.fixed.map((f) => f.target.selector).sort()).toEqual(['#cart', '#img']);
   });
 
+  it('does not call an engine-states finding in a derived state fixed when its budget ran out', () => {
+    // engine-states runs in default but tags findings with the states it opened; the runner copies
+    // its default entry onto the page view's states.
+    const inForm = finding('#signup input', {
+      engine: 'engine-states',
+      ruleId: 'states/error-not-associated',
+      page: { url: URL_A, state: 'form-empty#signup' },
+    });
+    const pages = [page(URL_A, { states: ['default', 'form-empty#signup'] }), page(URL_B)];
+    const cut = (state: string) => ({
+      url: URL_A,
+      state,
+      viewport: 'desktop',
+      engine: 'engine-states',
+      reason: 'time-budget' as const,
+    });
+    const current: ScanResult = {
+      ...result([], pages),
+      incompletePages: [cut('default'), cut('form-empty#signup')],
+    };
+    const diff = diffScans(result([inForm], pages), current);
+    expect(diff.unverified.map((f) => f.target.selector)).toEqual(['#signup input']);
+    expect(diff.fixed).toEqual([]);
+  });
+
   it("names why the engine did not finish on the finding's page view", () => {
     const view = { url: URL_A, state: 'default', viewport: 'desktop', engine: 'engine-keyboard' };
     const failed = { errors: [{ ...view, message: 'timed out' }] };

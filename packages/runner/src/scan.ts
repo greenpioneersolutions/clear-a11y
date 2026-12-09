@@ -42,6 +42,7 @@ import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { withTimeout } from './timeout.js';
@@ -276,6 +277,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       }
       if (shared !== base) await shared.close();
     }
+    // engine-states' findings carry the states it opened; its budget cut on default covers them.
+    if (out.incompletePages)
+      out.incompletePages = expandStatesIncomplete(out.incompletePages, page);
     await base.close();
   }
 
