@@ -159,11 +159,22 @@ These tools are agents: left to their defaults they can run commands and edit fi
 5. **A self-test.** Before the first judge call of each scan, Clear A11Y asks the model, with its own test prompt and no page content, to use a tool to create a file. If anything runs, it refuses to send page content to that tool. `clear-a11y ai check` runs the same test.
 6. **The usual defenses.** As with every provider: page text is wrapped so it can't pose as instructions, instruction-like page text can never pass, only a schema-checked verdict is read, AI findings are never `violation`s, a timeout kills the tool and everything it started, and the call caps apply.
 
+The exact switches, per tool:
+
+| Tool        | What turns the tools off                                                                                        | What keeps it from reading your setup                                                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Copilot     | `--excluded-tools` (every built-in tool), `--deny-tool` for shell, write, read, url and memory, `--no-ask-user` | `--no-custom-instructions`, `--disable-builtin-mcps`, the empty folder. Clear A11Y also escapes `@` inside page text, because Copilot would read a file named after `@` into the prompt. |
+| Claude Code | `--tools ""`, `--disallowedTools "*"`, `--max-turns 1`                                                          | `--bare` (no hooks, skills, MCP servers, `CLAUDE.md` or stored login), `--strict-mcp-config`, `--no-session-persistence`                                                                 |
+| Codex       | `features.shell_tool=false`, `web_search="disabled"`, `--sandbox read-only`, `approval_policy="never"`          | `--ignore-user-config`, `--ignore-rules`, `--ephemeral`, an empty `CODEX_HOME` with `forced_login_method="api"`                                                                          |
+
 What can't be blocked: the network. The tool has to reach its vendor to answer. With its tools off, the model has no way to make requests of its own, and the tripwire and self-test check that the tools really are off.
 
-### Images: text only
+### Images
 
-We couldn't confirm that any of these tools accepts images when run from a script, so Clear A11Y sends them text only, whatever `ai.images` says. The alt-text judges then judge from the alt text, file name and surrounding text. They answer "uncertain" more often, which becomes a `needs-review` question for a person. Use an API provider if you want the judges to see the images.
+- **Copilot** and **Codex** take image files from a script (`--attachment` and `-i`), so the alt-text judges see the image crops, as with an API provider. Set `ai.images: false` to send text only.
+- **Claude Code** gets text only: we couldn't confirm it accepts images from a script. Its alt-text judges judge from the alt text, file name and surrounding text, answer "uncertain" more often, and those become `needs-review` questions for a person.
+
+`clear-a11y ai check` shows which of these applies to each tool.
 
 ### Time and cost
 

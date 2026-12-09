@@ -71,7 +71,7 @@ Nothing is sent unless you set `ai.provider`. When you do, for each page and sta
 **With the `cli` provider** the same page data goes to the command-line tool you chose, which sends it to its vendor (GitHub for Copilot CLI, Anthropic or your Bedrock, Vertex or Foundry account for Claude Code, OpenAI for Codex) under your login or key:
 
 - The prompt goes to the tool on stdin or as an argument, never through a shell. The tool runs in a new, empty temporary folder (deleted afterwards) with no tools enabled and a trimmed environment: only basic system variables, proxy and CA settings, and that tool's own sign-in variables. Other secrets in your environment are not passed on.
-- No images: CLI providers are text only, whatever `ai.images` says.
+- Images: Copilot and Codex get the same image crops as API providers (unless `ai.images: false`); Claude Code gets text only.
 - Before the first judge call of each scan, one extra request with a fixed test prompt (no page content) checks that the tool can't use tools. If it can, no page content is sent to it.
 - What the vendor keeps and how it uses your prompts is set by your plan with that vendor, not by Clear A11Y.
 

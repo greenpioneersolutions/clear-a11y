@@ -63,9 +63,9 @@ Every call goes through all of them.
 
 **Residual risk.** We can't block the network: the CLI has to reach its vendor to answer. With tools off, the model has no way to make a request of its own, and layers 4 and 5 check that tools really are off. An operating-system sandbox mode (no network except the vendor, no file access outside the folder) may come later.
 
-### 4. Text only, no images
+### 4. Images where the CLI documents them
 
-We could not confirm that any of the three CLIs accepts images in non-interactive mode, so CLI providers report `supportsImages: false` and the engines never send them image crops, whatever `ai.images` says. The alt-text and alt-text-set judges then judge from the alt text, file name and surrounding text alone. They answer `uncertain` more often, which becomes a `needs-review` question. When a CLI documents image input for scripted use, its adapter can turn images on.
+Copilot (`--attachment`, scripted mode only) and Codex (`-i`) document image input for scripted runs, so their adapters write the crops into the call's folder and attach them; `ai.images: false` still turns that off. We could not confirm image input for Claude Code in print mode, so its adapter reports `supportsImages: false` and the engines never build crops for it. Its alt-text judges then judge from the alt text, file name and surrounding text, answer `uncertain` more often, and those become `needs-review` questions.
 
 ### 5. Timeouts
 
