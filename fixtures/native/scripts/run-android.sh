@@ -81,6 +81,68 @@ check_keyboard_barrier() {
   return 0
 }
 
+# The CI emulator renders in software and is slow, so its home screen app (Pixel Launcher) sometimes
+# stops responding. Android then puts an "isn't responding" (ANR) dialog over whatever is on screen,
+# including the fixture app, and the scan sees the dialog on every screen instead of the app (issue
+# #55). This turns error and ANR dialogs off for the rest of the run (Android then closes an app that
+# stops responding instead of asking) and closes a dialog that is already showing, which can appear
+# while the emulator boots. It only changes the emulator, and it never fails the run.
+#
+# Like check_keyboard_barrier, it runs before Appium starts, because it uses `uiautomator dump`.
+quiet_system_dialogs() {
+  local dump node title button x1 y1 x2 y2 error="" checked="" closed=0
+  if ! adb shell settings put global hide_error_dialogs 1 > /dev/null 2>&1; then
+    echo "::warning::Could not turn off error dialogs on the emulator (hide_error_dialogs)."
+  fi
+  dump="$(mktemp)"
+  # Right after boot the UI is often not idle yet and `uiautomator dump` fails, so try for up to a
+  # minute, as check_keyboard_barrier does. Close at most 5 dialogs.
+  for _ in $(seq 1 20); do
+    if ! error="$(adb shell uiautomator dump /sdcard/dialogs.xml 2>&1)" \
+      || ! adb pull /sdcard/dialogs.xml "$dump" > /dev/null 2>&1; then
+      sleep 3
+      continue
+    fi
+    # Error and ANR dialogs have "Close app" (aerr_close) and "Wait" (aerr_wait) buttons.
+    if ! grep -q 'resource-id="android:id/aerr_' "$dump"; then
+      checked=yes
+      break
+    fi
+    if [ "$closed" -ge 5 ]; then
+      echo "::warning::A system dialog is still on the emulator's screen after closing 5; the scan may see it instead of the app."
+      checked=still-showing
+      break
+    fi
+    title="$(grep -o '<node [^>]*resource-id="android:id/alertTitle"[^>]*>' "$dump" \
+      | sed -n 's/.* text="\([^"]*\)".*/\1/p' || true)"
+    echo "::warning::Closing a system dialog on the emulator: ${title:-untitled}"
+    # "Close app" ends the app that stopped responding; Android starts the launcher again itself.
+    node=""
+    for button in aerr_close aerr_wait; do
+      node="$(grep -o "<node [^>]*resource-id=\"android:id/$button\"[^>]*>" "$dump" || true)"
+      [ -n "$node" ] && break
+    done
+    x2=""
+    read -r x1 y1 x2 y2 < <(printf '%s\n' "$node" \
+      | sed -n 's/.* bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p') || true
+    if [ -n "${x2:-}" ]; then
+      adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) > /dev/null 2>&1 || true
+    else
+      adb shell input keyevent KEYCODE_BACK > /dev/null 2>&1 || true
+    fi
+    closed=$((closed + 1))
+    sleep 2
+  done
+  case "$checked" in
+    yes) echo "No system error dialog on screen (closed ${closed})." ;;
+    still-showing) ;;
+    *) echo "::warning::uiautomator dump kept failing for a minute, so the screen was not checked for system dialogs: ${error:-no output}" ;;
+  esac
+  adb shell rm -f /sdcard/dialogs.xml > /dev/null 2>&1 || true
+  rm -f "$dump"
+  return 0
+}
+
 # adb runs from the test process too (it sets the system text size).
 if [ -n "${ANDROID_HOME:-}" ]; then
   export PATH="$ANDROID_HOME/platform-tools:$PATH"
@@ -96,6 +158,7 @@ mkdir -p "$results"
 rm -f "$results/android.json" "$keyboard_dump"
 
 adb wait-for-device
+quiet_system_dialogs
 adb install -r "$apk"
 serial="$(adb get-serialno)"
 echo "Installed $apk on $serial"
