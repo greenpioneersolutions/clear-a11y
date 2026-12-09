@@ -58,6 +58,33 @@ describe('optInFromConfig', () => {
   });
 });
 
+describe('optInFromConfig by target kind', () => {
+  const byKind = (input: ClearA11yConfigInput, kind: 'url' | 'repo' | 'app') =>
+    optInFromConfig(resolveConfig(input), kind);
+  const all = {
+    ai: { provider: 'ollama' as const },
+    engines: { pdf: true },
+    personas: { tasks: [task()] },
+  };
+
+  it('gives an app scan only ai, even with pdf and personas configured', () => {
+    expect(byKind(all, 'app')).toEqual(['ai']);
+  });
+
+  it('gives an app scan nothing without an AI provider', () => {
+    expect(byKind({ ...all, ai: { provider: 'none' } }, 'app')).toEqual([]);
+  });
+
+  it('gives an app scan nothing when ai.judges selects a subset', () => {
+    expect(byKind({ ...all, ai: { provider: 'ollama', judges: ['alt-text'] } }, 'app')).toEqual([]);
+  });
+
+  it('leaves url and repo kinds unchanged', () => {
+    expect(byKind(all, 'url')).toEqual(['ai', 'pdf', 'persona']);
+    expect(byKind(all, 'repo')).toEqual(['ai', 'pdf', 'persona']);
+  });
+});
+
 describe('enginesNarrowedByConfig', () => {
   it('is false for the default config and for opt-in engines turned on', () => {
     expect(narrowed({})).toBe(false);

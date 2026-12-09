@@ -30,12 +30,17 @@ function allPersonaTasksRun(config: Pick<ClearA11yConfig, 'personas' | 'ai'>): b
  *   other judges' findings unchecked).
  * - `pdf`: `engines.pdf` is on.
  * - `persona`: `personas.tasks` lists tasks and all of them can run.
+ *
+ * App scans run the native engine set, which has no PDF or persona engine: only `ai` can apply
+ * (the native AI judges, under the same provider and `ai.judges` rule).
  */
 export function optInFromConfig(
   config: Pick<ClearA11yConfig, 'ai' | 'engines' | 'personas'>,
+  kind: ScanTargetKind = 'url',
 ): OptInFamily[] {
   const out: OptInFamily[] = [];
   if (config.ai.provider !== 'none' && config.ai.judges.length === 0) out.push('ai');
+  if (kind === 'app') return out;
   if (config.engines.pdf) out.push('pdf');
   if (allPersonaTasksRun(config)) out.push('persona');
   return out;
