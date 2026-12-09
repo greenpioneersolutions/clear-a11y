@@ -90,6 +90,13 @@ describe('runTabScan', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('takes no screenshots on the user tab, interactive or not', async () => {
+    const { deps, calls } = setup();
+    await runTabScan(request, deps);
+    await runTabScan(interactiveRequest, deps);
+    expect(calls.map((c) => c?.screenshotsInPlace)).toEqual([false, false]);
+  });
+
   it('copies the session into a temp file for interactive scans and removes it afterwards', async () => {
     const { deps, calls, tabCommand } = setup();
     await runTabScan(interactiveRequest, deps);

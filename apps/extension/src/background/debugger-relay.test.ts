@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DebuggerRelay,
   NOT_ATTACHED_MESSAGE,
+  OTHER_SITE_COOKIES_MESSAGE,
   OTHER_TAB_MESSAGE,
   REFUSED_METHOD_MESSAGE,
   type DebuggerApi,
@@ -155,14 +156,87 @@ describe('DebuggerRelay', () => {
     expect(sent).toEqual([{ type: 'cdp-response', reqId: 8, error: NOT_ATTACHED_MESSAGE }]);
   });
 
-  it('refuses commands that would close or create targets in the user browser', async () => {
+  it('refuses every command off the allow-list, on the tab and on child sessions', async () => {
     const { api, sent, relay } = await attached();
-    await relay.handle({ type: 'cdp-command', reqId: 9, tabId: 7, method: 'Page.close' });
-    await relay.handle({ type: 'cdp-command', reqId: 10, tabId: 7, method: 'Target.createTarget' });
+    const refused = [
+      'Page.close',
+      'Target.createTarget',
+      'Browser.close',
+      'Page.navigate',
+      'Network.getAllCookies',
+      'Storage.getCookies',
+      'Target.attachToBrowserTarget',
+      'Input.dispatchMouseEvent',
+    ];
+    let reqId = 9;
+    for (const method of refused) {
+      await relay.handle({ type: 'cdp-command', reqId: reqId++, tabId: 7, method });
+    }
+    await relay.handle({
+      type: 'cdp-command',
+      reqId: reqId++,
+      tabId: 7,
+      sessionId: 'S1',
+      method: 'Page.navigate',
+    });
     expect(api.commands).toEqual([]);
+    expect(sent.map((m) => (m.type === 'cdp-response' ? m.error : undefined))).toEqual([
+      ...refused.map((method) => `${REFUSED_METHOD_MESSAGE}: ${method}`),
+      `${REFUSED_METHOD_MESSAGE}: Page.navigate`,
+    ]);
+  });
+
+  it("reads cookies only for the scanned tab's site", async () => {
+    const { api, sent, relay } = await attached();
+    await relay.handle({
+      type: 'cdp-command',
+      reqId: 20,
+      tabId: 7,
+      method: 'Network.getCookies',
+      params: { urls: ['https://shop.test/cart'] },
+    });
+    expect(api.commands.map((c) => c.method)).toEqual([
+      'Target.getTargetInfo',
+      'Network.getCookies',
+    ]);
     expect(sent).toEqual([
-      { type: 'cdp-response', reqId: 9, error: REFUSED_METHOD_MESSAGE },
-      { type: 'cdp-response', reqId: 10, error: REFUSED_METHOD_MESSAGE },
+      { type: 'cdp-response', reqId: 20, result: { echoed: 'Network.getCookies' } },
+    ]);
+
+    api.commands.length = 0;
+    sent.length = 0;
+    const refused = [
+      { urls: ['https://bank.test/'] },
+      { urls: ['https://shop.test/', 'https://bank.test/'] },
+      { urls: [] },
+      {},
+    ];
+    let reqId = 21;
+    for (const params of refused) {
+      await relay.handle({
+        type: 'cdp-command',
+        reqId: reqId++,
+        tabId: 7,
+        method: 'Network.getCookies',
+        params,
+      });
+    }
+    // On a child session (a frame or worker) it is not the bridge asking: refused like any other.
+    await relay.handle({
+      type: 'cdp-command',
+      reqId: reqId++,
+      tabId: 7,
+      sessionId: 'S1',
+      method: 'Network.getCookies',
+      params: { urls: ['https://shop.test/'] },
+    });
+    expect(api.commands.map((c) => c.method)).not.toContain('Network.getCookies');
+    expect(sent.map((m) => (m.type === 'cdp-response' ? m.error : undefined))).toEqual([
+      OTHER_SITE_COOKIES_MESSAGE,
+      OTHER_SITE_COOKIES_MESSAGE,
+      OTHER_SITE_COOKIES_MESSAGE,
+      OTHER_SITE_COOKIES_MESSAGE,
+      `${REFUSED_METHOD_MESSAGE}: Network.getCookies`,
     ]);
   });
 

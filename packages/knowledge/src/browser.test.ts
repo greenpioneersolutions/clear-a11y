@@ -32,10 +32,25 @@ describe('browser entry', () => {
     expect(explainRule('nope/nope')).toBeUndefined();
   });
 
-  it('builds the public rule page URL', () => {
-    expect(ruleDocUrl('static/image-alt')).toBe(
-      'https://greenpioneersolutions.github.io/clear-a11y/reference/rules/static/image-alt/',
+  it('links to the page that documents the rule', () => {
+    expect(ruleDocUrl('keyboard/focus-order-backward')).toBe(
+      'https://greenpioneersolutions.github.io/clear-a11y/reference/rules/keyboard/focus-order-backward/',
     );
+    // axe rules share one page; there is no page per axe rule.
+    expect(ruleDocUrl('static/image-alt')).toBe(
+      'https://greenpioneersolutions.github.io/clear-a11y/reference/rules/static/',
+    );
+  });
+
+  it('takes the docs site from the generated index, not a hard-coded URL', () => {
+    const pkg = JSON.parse(readFileSync(resolve(here, '..', 'package.json'), 'utf8')) as {
+      homepage: string;
+    };
+    const base = pkg.homepage.replace(/\/?$/, '/');
+    expect(ruleDocUrl('static/image-alt')).toBe(findRule('static/image-alt')?.doc.url);
+    expect(ruleDocUrl('static/image-alt').startsWith(base)).toBe(true);
+    // A rule the index doesn't know still gets a link under the same site.
+    expect(ruleDocUrl('nope/nope')).toBe(`${base}reference/rules/nope/nope/`);
   });
 
   it('imports nothing from node: in browser.ts or its relative imports', () => {

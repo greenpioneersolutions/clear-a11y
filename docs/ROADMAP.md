@@ -80,7 +80,8 @@ Meet teams in the tools and documents they already have.
 - [x] Extension bridge challenge-response: after pairing the session token never crosses the socket; on each reconnect the bridge proves it holds the token before the extension does, so a program squatting on the port can neither collect the token nor pass as the bridge ([ADR 0027](adr/0027-chrome-extension.md), bridge protocol 2).
 - [ ] Guided review inside the extension.
 - [ ] Flow recording in the extension into Playwright tests and scheduled scans.
-- [ ] Chrome Web Store listing (revisit the required `debugger` permission first).
+- [x] Extension bridge hardening: the relay forwards only an allow-list of CDP methods, the user's live tab gets no evidence screenshots, the relay reports the real Chrome version, an expired pairing code is replaced at once, and a connection that never pairs is closed after 5 minutes ([ADR 0027](adr/0027-chrome-extension.md)).
+- [ ] Chrome Web Store listing: work through the listing checklist in [ADR 0027](adr/0027-chrome-extension.md) first (an optional `debugger` permission, the store build's extension ID).
 - [ ] Cypress adapter: the same fixture, matcher and merged report for Cypress suites.
 
 ### Native apps (2026-12)
