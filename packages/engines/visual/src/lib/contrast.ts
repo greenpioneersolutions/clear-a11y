@@ -82,15 +82,16 @@ export async function checkTextContrast(run: VisualRun): Promise<void> {
   if (!candidates.length) return;
   const size = await pageSize(page);
   for (const c of candidates) {
-    if (run.timeLeft() < 2_000) {
+    const fg = parseCssColor(c.color);
+    const clip = clampClip(c.clip, 2, size);
+    // A candidate skipped anyway is not work the budget cut, so check that first.
+    if (!fg || fg.a === 0 || !clip) continue;
+    if (run.outOfTime(2_000)) {
       run.ctx.log.debug('engine-visual: contrast budget exhausted', {
         remaining: candidates.length,
       });
       break;
     }
-    const fg = parseCssColor(c.color);
-    const clip = clampClip(c.clip, 2, size);
-    if (!fg || fg.a === 0 || !clip) continue;
     const shown = await shot(page, clip);
     await page.evaluate((id) => window.__ca11yVisual.setHidden(id, true), c.id);
     let hidden: RgbaImage;
@@ -228,9 +229,9 @@ export async function checkNonTextContrast(run: VisualRun): Promise<void> {
   const size = await pageSize(page);
   const PAD = 4;
   for (const c of candidates) {
-    if (run.timeLeft() < 2_000) break;
     const clip = clampClip(c.box, PAD, size);
     if (!clip) continue;
+    if (run.outOfTime(2_000)) break;
     const img = await shot(page, clip);
     const scale = img.width / clip.width;
     if (Math.abs(scale - 1) > 0.01) continue; // Pixel math assumes deviceScaleFactor 1.

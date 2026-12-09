@@ -1,0 +1,117 @@
+import type { PageContext } from '@clear-a11y/browser';
+import type { IncompletePageReason } from '@clear-a11y/core';
+import { parseVisualConfig } from './config.js';
+import { VisualRun } from './context.js';
+import { checkNonTextContrast, checkTextContrast } from './contrast.js';
+import { checkHoverContent } from './hover.js';
+import type { ContrastCandidate, HoverTrigger, NonTextCandidate } from './probe.js';
+
+/**
+ * A page context whose `page.evaluate` answers in call order (candidate list, then page size),
+ * recording every `reportIncomplete`. Any later call means a check went past the budget.
+ */
+function fakeRun(deadline: number, answers: unknown[]) {
+  const reports: IncompletePageReason[] = [];
+  const queue = [...answers];
+  const ctx = {
+    url: 'https://a.test/',
+    state: 'default',
+    viewport: { name: 'desktop' },
+    log: { debug: () => undefined, warn: () => undefined },
+    page: {
+      evaluate: async () => {
+        if (!queue.length) throw new Error('unexpected page.evaluate: the budget was ignored');
+        return queue.shift();
+      },
+    },
+    reportIncomplete: (reason: IncompletePageReason) => reports.push(reason),
+  } as unknown as PageContext;
+  return { run: new VisualRun(ctx, parseVisualConfig(undefined), deadline), reports };
+}
+
+const box = { x: 10, y: 10, width: 40, height: 20 };
+const size = { width: 800, height: 600 };
+const textCandidate = (color: string): ContrastCandidate => ({
+  id: 1,
+  selector: '#hero h1',
+  clip: box,
+  color,
+  opacity: 1,
+  fontSize: 16,
+  fontWeight: 400,
+  reason: 'background-image',
+  text: 'Summer sale',
+});
+const fieldCandidate: NonTextCandidate = {
+  id: 1,
+  selector: '#email',
+  box,
+  borders: { top: 1, right: 1, bottom: 1, left: 1 },
+  kind: 'input',
+};
+const trigger: HoverTrigger = { id: 1, selector: '#help', source: 'css' };
+
+describe('VisualRun.outOfTime', () => {
+  it('reports the page view as cut short once, the first time the budget stops a check', () => {
+    const { run, reports } = fakeRun(Date.now() + 1_000, []);
+    expect(run.outOfTime(2_000)).toBe(true);
+    expect(run.outOfTime(2_000)).toBe(true);
+    expect(reports).toEqual(['time-budget']);
+  });
+
+  it('reports nothing while there is time left', () => {
+    const { run, reports } = fakeRun(Date.now() + 60_000, []);
+    expect(run.outOfTime(2_000)).toBe(false);
+    expect(reports).toEqual([]);
+  });
+});
+
+describe('engine-visual time budget', () => {
+  const spent = () => Date.now() - 1;
+
+  it('reports a contrast check stopped with candidates left', async () => {
+    const { run, reports } = fakeRun(spent(), [[textCandidate('rgb(0, 0, 0)')], size]);
+    await checkTextContrast(run);
+    expect(reports).toEqual(['time-budget']);
+  });
+
+  it('does not report a contrast candidate that would be skipped anyway', async () => {
+    const { run, reports } = fakeRun(spent(), [[textCandidate('transparent')], size]);
+    await checkTextContrast(run);
+    expect(reports).toEqual([]);
+  });
+
+  it('reports a non-text contrast check stopped with candidates left', async () => {
+    const { run, reports } = fakeRun(spent(), [[fieldCandidate], size]);
+    await checkNonTextContrast(run);
+    expect(reports).toEqual(['time-budget']);
+  });
+
+  it('reports a hover check stopped with triggers left', async () => {
+    const { run, reports } = fakeRun(spent(), [[trigger]]);
+    await checkHoverContent(run);
+    expect(reports).toEqual(['time-budget']);
+  });
+
+  it('reports once per page view when several checks are stopped', async () => {
+    const { run, reports } = fakeRun(spent(), [
+      [textCandidate('rgb(0, 0, 0)')],
+      size,
+      [fieldCandidate],
+      size,
+      [trigger],
+    ]);
+    await checkTextContrast(run);
+    await checkNonTextContrast(run);
+    await checkHoverContent(run);
+    expect(reports).toEqual(['time-budget']);
+  });
+
+  it('does not report when there is nothing left to check', async () => {
+    const { run, reports } = fakeRun(spent(), [[], [], []]);
+    await checkTextContrast(run);
+    await checkNonTextContrast(run);
+    await checkHoverContent(run);
+    expect(reports).toEqual([]);
+  });
+});

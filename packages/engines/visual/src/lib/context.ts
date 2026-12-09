@@ -32,6 +32,7 @@ export interface EmitInput {
 export class VisualRun {
   readonly findings: Finding[] = [];
   private shots = 0;
+  private cut = false;
 
   constructor(
     readonly ctx: PageContext,
@@ -42,6 +43,21 @@ export class VisualRun {
 
   timeLeft(): number {
     return this.deadline - Date.now();
+  }
+
+  /**
+   * True when less than `needMs` is left before the deadline, so a check should stop before its
+   * next item. Call it only when that item would really be worked on: the first time it says
+   * stop, it tells the runner the page view was cut short (`ctx.reportIncomplete`, ADR 0026), at
+   * most once per run (one page view).
+   */
+  outOfTime(needMs: number): boolean {
+    if (this.timeLeft() >= needMs) return false;
+    if (!this.cut) {
+      this.cut = true;
+      this.ctx.reportIncomplete?.('time-budget');
+    }
+    return true;
   }
 
   async emit(rule: RuleMeta, input: EmitInput): Promise<void> {
