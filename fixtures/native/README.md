@@ -190,7 +190,9 @@ The live test skips with a reason unless both variables are set (`CLEAR_A11Y_NAT
 
 ### The scripts CI runs
 
-`.github/workflows/native.yml` runs the live test through two scripts, which you can also run yourself once Appium 3 and its driver are installed (they start and stop Appium themselves):
+`.github/workflows/native.yml` runs on every pull request, but its Android and iOS jobs only start when the pull request changes a native path (`packages/device`, `packages/engines/native`, `packages/runner/src/app`, the live test, `fixtures/native`, `fixtures/expected-native` or the workflow itself). Its last job, `native-gate`, always reports a result: it passes when nothing native changed, and otherwise only when both device jobs passed. `native-gate` is the check to require in branch protection. Don't require the device jobs themselves: they are skipped on most pull requests. If a device job fails because of the emulator or simulator rather than the change (a system dialog over the app, for example), re-run the failed jobs.
+
+The device jobs run the live test through two scripts, which you can also run yourself once Appium 3 and its driver are installed (they start and stop Appium themselves):
 
 ```sh
 # Android: an emulator must be running, and the release APK built (see above).
