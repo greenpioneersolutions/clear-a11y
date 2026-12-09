@@ -1,8 +1,8 @@
 import {
+  incompletePagesField,
   OPT_IN_FAMILIES,
   summarize,
   type Finding,
-  type IncompletePage,
   type ResolvedFinding,
   type ScanResult,
 } from '@clear-a11y/core';
@@ -14,27 +14,6 @@ export interface LimitResultOptions {
    * runtime pages of the stories selected for a pull request (`repo:storybook-static/…`).
    */
   keepUrl?: (url: string) => boolean;
-}
-
-/**
- * `ScanResult.incompletePages` (ADR 0026): one entry per url, state, viewport and engine (the first
- * wins), sorted by them, as `{ incompletePages }` to spread into a result, or `{}` when empty.
- * The runner has the same helper; this package can't import it.
- */
-function incompletePagesField(entries: readonly IncompletePage[] | undefined): {
-  incompletePages?: IncompletePage[];
-} {
-  const keys = ['url', 'state', 'viewport', 'engine'] as const;
-  const byKey = new Map<string, IncompletePage>();
-  for (const entry of entries ?? []) {
-    const key = JSON.stringify(keys.map((k) => entry[k]));
-    if (!byKey.has(key)) byKey.set(key, entry);
-  }
-  const list = [...byKey.values()].sort((a, b) => {
-    for (const k of keys) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
-    return 0;
-  });
-  return list.length ? { incompletePages: list } : {};
 }
 
 /**
