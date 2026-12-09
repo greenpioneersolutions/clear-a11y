@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { RELAY_CDP_METHODS } from './cdp-methods.js';
 import {
   FALLBACK_BROWSER_CONTEXT_ID,
+  NOT_AVAILABLE,
   RelayCore,
   TAB_SESSION,
   type ExtensionPort,
@@ -183,27 +185,41 @@ describe('RelayCore browser-level handshake', () => {
   });
 
   it.each([
+    // Would create, close or dispose targets and contexts in the user's own browser.
     'Target.createTarget',
     'Target.createBrowserContext',
     'Target.disposeBrowserContext',
     'Target.closeTarget',
-  ])('refuses %s with an error reply', async (method) => {
+    // Would reach past the tab: other sites' cookies, the whole browser, or navigating the user's tab.
+    'Storage.getCookies',
+    'Network.getAllCookies',
+    'Network.getCookies',
+    'Target.attachToBrowserTarget',
+    'Page.navigate',
+    'Input.dispatchKeyEvent',
+  ])('refuses %s with an error reply that names it', async (method) => {
     const { relay, sent, calls } = setup();
     await relay.handlePlaywright({ id: 4, method, params: { url: 'about:blank' } });
     expect(sent).toEqual([
-      {
-        id: 4,
-        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
-      },
+      { id: 4, error: { code: -32000, message: `${NOT_AVAILABLE}: ${method}` } },
     ]);
     expect(calls).toEqual([]);
   });
 
-  it('forwards other root methods to the tab', async () => {
+  it('forwards allowed root methods to the tab', async () => {
     const { relay, sent, calls } = setup();
-    await relay.handlePlaywright({ id: 5, method: 'Storage.getCookies', params: {} });
-    expect(calls).toEqual([{ method: 'Storage.getCookies', params: {}, sessionId: undefined }]);
-    expect(sent).toEqual([{ id: 5, result: { ok: 'Storage.getCookies' } }]);
+    await relay.handlePlaywright({ id: 5, method: 'Runtime.evaluate', params: {} });
+    expect(calls).toEqual([{ method: 'Runtime.evaluate', params: {}, sessionId: undefined }]);
+    expect(sent).toEqual([{ id: 5, result: { ok: 'Runtime.evaluate' } }]);
+  });
+
+  it('allows only reading the page: no input, navigation, cookie, storage or target-creation methods', () => {
+    for (const method of RELAY_CDP_METHODS) {
+      expect(method, method).toMatch(/^(Page|Runtime|DOM|Network|Log|Emulation|Target)\./);
+      expect(method, method).not.toMatch(
+        /^Input\.|navigate|reload|close|Cookie|Storage|createTarget|BrowserContext|attachToBrowserTarget|setDeviceMetricsOverride/i,
+      );
+    }
   });
 
   it('acknowledges a root detach of the tab session without forwarding it', async () => {
@@ -297,7 +313,7 @@ describe('RelayCore sessions', () => {
       {
         id: 14,
         sessionId: TAB_SESSION,
-        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
+        error: { code: -32000, message: `${NOT_AVAILABLE}: Page.close` },
       },
     ]);
     expect(calls).toEqual([]);
@@ -309,7 +325,7 @@ describe('RelayCore sessions', () => {
     expect(sent).toEqual([
       {
         id: 15,
-        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
+        error: { code: -32000, message: `${NOT_AVAILABLE}: Page.close` },
       },
     ]);
     expect(calls).toEqual([]);
@@ -320,8 +336,8 @@ describe('RelayCore sessions', () => {
     await relay.handlePlaywright({ id: 16, sessionId: TAB_SESSION, method: 'Target.createTarget' });
     await relay.handlePlaywright({ id: 17, sessionId: 'child', method: 'Target.closeTarget' });
     expect(sent.map((m) => (m as { error?: { message: string } }).error?.message)).toEqual([
-      'Not available through the Clear A11Y extension relay',
-      'Not available through the Clear A11Y extension relay',
+      `${NOT_AVAILABLE}: Target.createTarget`,
+      `${NOT_AVAILABLE}: Target.closeTarget`,
     ]);
     expect(calls).toEqual([]);
   });
@@ -477,7 +493,11 @@ describe('RelayCore events', () => {
         });
       },
     });
-    const pending = relay.handlePlaywright({ id: 5, sessionId: TAB_SESSION, method: 'DOM.bogus' });
+    const pending = relay.handlePlaywright({
+      id: 5,
+      sessionId: TAB_SESSION,
+      method: 'DOM.describeNode',
+    });
     await Promise.resolve();
     // onCdpResponse calls `arrived`, then rejects, in the same tick.
     arrived?.();

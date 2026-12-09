@@ -2,8 +2,8 @@ import { ScanResultSchema } from '@clear-a11y/core';
 import { z } from 'zod';
 import { AUTH_VALUE } from './auth.js';
 
-// Browser-safe: the extension imports this file. Only zod, core, ./constants.js and ./auth.js may be
-// imported.
+// Browser-safe: the extension imports this file. Only zod, core, ./constants.js, ./auth.js and
+// ./cdp-methods.js may be imported.
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const method = z.string().min(1).max(128);
@@ -126,4 +126,5 @@ export function parseServerMessage(raw: string): ServerMessage | undefined {
 }
 
 export * from './auth.js';
+export * from './cdp-methods.js';
 export * from './constants.js';

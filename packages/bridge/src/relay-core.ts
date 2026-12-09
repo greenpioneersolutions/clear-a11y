@@ -2,7 +2,8 @@
 //
 // chrome.debugger attaches to one tab target, not to the browser, so the relay answers Playwright's
 // browser-level handshake itself and shows Playwright exactly one page target (the user's tab) under
-// the fixed session id TAB_SESSION. Everything else is forwarded to the tab.
+// the fixed session id TAB_SESSION. Other commands are forwarded to the tab only if they are on the
+// allow-list (cdp-methods.ts); the rest are refused.
 //
 // Handshake checked against playwright-core 1.61.1 (CRBrowser.connect with `persistent`, which is what
 // connectOverCDP uses):
@@ -15,6 +16,8 @@
 // Playwright 1.61 never sends Target.getBrowserContexts or Target.setDiscoverTargets on connectOverCDP;
 // they are answered anyway for other CDP clients. Closing a connectOverCDP browser only closes the
 // socket (no Browser.close), but Browser.close is still swallowed in case a client sends it.
+
+import { RELAY_CDP_METHODS } from './cdp-methods.js';
 
 export const TAB_SESSION = 'clear-a11y-tab';
 
@@ -32,7 +35,7 @@ export const PLACEHOLDER_BROWSER = {
 };
 
 const RELAY_ERROR_CODE = -32000;
-const NOT_AVAILABLE = 'Not available through the Clear A11Y extension relay';
+export const NOT_AVAILABLE = 'Not available through the Clear A11Y extension relay';
 const DETACHED = 'The Clear A11Y extension detached from the tab';
 
 export interface CdpRequest {
@@ -62,19 +65,6 @@ export interface ExtensionPort {
 interface ReplySlot {
   message?: object;
 }
-
-/**
- * Methods that would create or destroy targets or contexts in the user's own browser. Refused on the root
- * session and on the tab session alike, since both reach the user's tab. Playwright sends Page.close on
- * the page session for `page.close({ runBeforeUnload: true })`; forwarding it would close the user's tab.
- */
-const REFUSED_METHODS = new Set([
-  'Page.close',
-  'Target.createTarget',
-  'Target.createBrowserContext',
-  'Target.disposeBrowserContext',
-  'Target.closeTarget',
-]);
 
 class RelayError extends Error {}
 
@@ -171,7 +161,6 @@ export class RelayCore {
 
   private async dispatch(request: CdpRequest, slot: { reply?: ReplySlot }): Promise<unknown> {
     const { method, params, sessionId } = request;
-    if (REFUSED_METHODS.has(method)) throw new RelayError(NOT_AVAILABLE);
     if (sessionId === undefined) return this.dispatchRoot(method, params, slot);
     if (sessionId === TAB_SESSION) {
       if (method === 'Browser.close') return {};
@@ -225,6 +214,9 @@ export class RelayCore {
     sessionId: string | undefined,
     slot: { reply?: ReplySlot },
   ): Promise<unknown> {
+    // Allow-list (ADR 0027): only what Playwright needs to read the page reaches the user's tab. It
+    // keeps out anything that would close the tab, open targets, navigate, or read other sites' data.
+    if (!RELAY_CDP_METHODS.has(method)) throw new RelayError(`${NOT_AVAILABLE}: ${method}`);
     if (this.state === 'detached') throw new RelayError(DETACHED);
     return this.port.command(method, params, sessionId, () => {
       // The answer just arrived: hold this reply's place ahead of any event that arrives after it.

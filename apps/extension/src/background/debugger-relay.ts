@@ -1,4 +1,8 @@
-import type { ClientMessage, ServerMessage } from '@clear-a11y/bridge/protocol';
+import {
+  RELAY_CDP_METHODS,
+  type ClientMessage,
+  type ServerMessage,
+} from '@clear-a11y/bridge/protocol';
 import { errorMessage, isRecord } from './util.js';
 
 // Forwards CDP between the local bridge and chrome.debugger for ONE tab: the tab the user started a
@@ -31,18 +35,24 @@ export const OTHER_TAB_MESSAGE = 'Clear A11Y only attaches to the tab you scan';
 export const NOT_ATTACHED_MESSAGE = 'Clear A11Y is not attached to this tab';
 export const REFUSED_METHOD_MESSAGE = 'Not available through the Clear A11Y extension';
 
+/** The bridge reads the scanned tab's cookies for interactive checks (Network.getCookies). */
+const COOKIES = 'Network.getCookies';
+export const OTHER_SITE_COOKIES_MESSAGE = 'Clear A11Y only reads cookies for the page you scan';
+
 /**
- * Defense in depth: the bridge's relay already refuses these, but the extension must not let a
- * command create, close or dispose targets and contexts in the user's own browser either.
+ * Defense in depth: the bridge's relay already refuses anything off the allow-list
+ * (RELAY_CDP_METHODS), and the extension refuses it again. The one addition is the bridge's own
+ * Network.getCookies, and only for URLs on the scanned tab's site.
  */
-const REFUSED_METHODS = new Set([
-  'Target.createTarget',
-  'Target.createBrowserContext',
-  'Target.disposeBrowserContext',
-  'Target.closeTarget',
-  'Browser.close',
-  'Page.close',
-]);
+function originOf(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  try {
+    const origin = new URL(url).origin;
+    return origin === 'null' ? undefined : origin;
+  } catch {
+    return undefined;
+  }
+}
 
 export class DebuggerRelay {
   private allowed: number | undefined;
@@ -138,11 +148,30 @@ export class DebuggerRelay {
     const { tabId, sessionId, method } = message;
     this.assertAllowed(tabId);
     if (!this.attached.has(tabId)) throw new Error(NOT_ATTACHED_MESSAGE);
-    if (REFUSED_METHODS.has(method)) throw new Error(REFUSED_METHOD_MESSAGE);
-    const target = sessionId === undefined ? { tabId } : { tabId, sessionId };
     const params = isRecord(message.params) ? message.params : undefined;
+    if (method === COOKIES && sessionId === undefined) {
+      await this.assertOwnSiteCookies(tabId, params);
+    } else if (!RELAY_CDP_METHODS.has(method)) {
+      throw new Error(`${REFUSED_METHOD_MESSAGE}: ${method}`);
+    }
+    const target = sessionId === undefined ? { tabId } : { tabId, sessionId };
     const result = await this.api.sendCommand(target, method, params);
     return result ?? {};
+  }
+
+  /** Network.getCookies only with explicit URLs, all on the site the tab shows right now. */
+  private async assertOwnSiteCookies(
+    tabId: number,
+    params: Record<string, unknown> | undefined,
+  ): Promise<void> {
+    const urls = params?.['urls'];
+    if (!Array.isArray(urls) || urls.length === 0) throw new Error(OTHER_SITE_COOKIES_MESSAGE);
+    const info = await this.api.sendCommand({ tabId }, 'Target.getTargetInfo');
+    const targetInfo = isRecord(info) ? info['targetInfo'] : undefined;
+    const tabOrigin = originOf(isRecord(targetInfo) ? targetInfo['url'] : undefined);
+    if (tabOrigin === undefined || !urls.every((u) => originOf(u) === tabOrigin)) {
+      throw new Error(OTHER_SITE_COOKIES_MESSAGE);
+    }
   }
 
   private async detachTab(tabId: number): Promise<void> {
