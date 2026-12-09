@@ -23,6 +23,7 @@ import {
   resolveWithPasses,
   summarize,
   SCAN_RESULT_SCHEMA_VERSION,
+  incompletePagesField,
   type ClearA11yConfig,
   type ClearA11yConfigInput,
   type Finding,
@@ -42,7 +43,6 @@ import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
-import { incompletePagesField } from './incomplete-pages.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { withTimeout } from './timeout.js';
 
@@ -94,7 +94,10 @@ export interface PageScanResult {
   resolved?: ResolvedFinding[];
   /**
    * Page views an engine (or state discovery, as `engine-states`) reported as cut short by its
-   * time budget (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none.
+   * time budget (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none. Not
+   * deduped: the same page view can appear twice (state discovery and the states engine both
+   * report as `engine-states`), so anything that assembles a ScanResult from this must dedupe with
+   * core's `incompletePagesField` / `orderIncompletePages`.
    */
   incompletePages?: IncompletePage[];
 }

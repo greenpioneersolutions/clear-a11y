@@ -10,6 +10,7 @@ import {
 } from '@clear-a11y/browser';
 import {
   findingId,
+  incompletePagesField,
   resolveConfig,
   summarize,
   type ClearA11yConfig,
@@ -52,7 +53,6 @@ import {
 } from '@clear-a11y/repo';
 import { finalizeFindings } from './dedupe.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
-import { incompletePagesField } from './incomplete-pages.js';
 import { scanRepoPdfs } from './repo-pdf.js';
 import { crawlReachedLimit, forEachWithinBudget } from './runtime-budget.js';
 import type { PdfValidator } from '@clear-a11y/engine-pdf';

@@ -1,6 +1,5 @@
-import { summarize, type ScanResult } from '@clear-a11y/core';
+import { incompletePagesField, summarize, type ScanResult } from '@clear-a11y/core';
 import { incompleteFamiliesField } from '../incomplete-families.js';
-import { incompletePagesField } from '../incomplete-pages.js';
 
 /**
  * The latest scan of every URL watch mode has seen. Each run replaces the entries of the URLs it

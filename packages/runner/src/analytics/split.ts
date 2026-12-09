@@ -1,5 +1,5 @@
+import { incompletePagesField } from '@clear-a11y/core';
 import { incompleteFamiliesField } from '../incomplete-families.js';
-import { incompletePagesField } from '../incomplete-pages.js';
 import type { RunEventInput } from './event.js';
 
 /** Repo-side pages (lint source files, static Storybook stories) are labelled `repo:...`. */

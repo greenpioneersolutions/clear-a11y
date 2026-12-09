@@ -12,6 +12,7 @@ import {
   type Page,
 } from '@clear-a11y/browser';
 import {
+  incompletePagesField,
   resolveConfig,
   resolveWithPasses,
   type ClearA11yConfigInput,
@@ -22,7 +23,6 @@ import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines } from './engines.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
-import { incompletePagesField } from './incomplete-pages.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
 

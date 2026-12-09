@@ -10,6 +10,7 @@ import {
 import {
   countRetestStatuses,
   decideRetestStatus,
+  engineStoppedOn,
   findingsOnElement,
   matchSourceFindings,
   newFindingIds,
@@ -94,6 +95,22 @@ function engineRan(engine: string, ran: readonly string[]): boolean {
   if (engine.startsWith('ai-')) return ran.some((n) => n === 'ai' || n.startsWith('ai-'));
   if (engine.startsWith('persona-')) return ran.some((n) => n.startsWith('persona'));
   return false;
+}
+
+/**
+ * The engine facts for retesting `f`: its engine ran (`ran`) and finished on `f`'s page, state
+ * and viewport in this scan. An engine that failed there (`errors`) or stopped early on its time
+ * budget (`incompletePages`, ADR 0026) did not really look again, so its finding is
+ * `not-verifiable`, never fixed by its absence.
+ */
+export function retestEngineFacts(
+  f: Finding,
+  ran: readonly string[],
+  scanned: Pick<ScanResult, 'errors' | 'incompletePages'>,
+): Pick<RetestFacts, 'engineRan' | 'engineStopped'> {
+  if (!engineRan(f.engine, ran)) return { engineRan: false };
+  const stopped = engineStoppedOn(scanned, f);
+  return stopped ? { engineRan: false, engineStopped: stopped } : { engineRan: true };
 }
 
 /**
@@ -309,7 +326,7 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
       const selectors = unique([f.target.selector, ...(loc ? [loc.selector] : [])]);
       const on = findingsOnElement(f, findings, selectors, options.previous.findings);
       const facts: RetestFacts = {
-        engineRan: engineRan(f.engine, ran),
+        ...retestEngineFacts(f, ran, collected),
         ...(pageError ? { pageError } : {}),
         stateReached:
           f.page.state === 'default' ||
@@ -496,7 +513,7 @@ async function retestRepo(
     const on = findingsOnElement(f, current, [f.target.selector], options.previous.findings);
     items.push(
       item(f, {
-        engineRan: engineRan(f.engine, ran),
+        ...retestEngineFacts(f, ran, result),
         ...(view?.error
           ? { pageError: view.error }
           : !view
