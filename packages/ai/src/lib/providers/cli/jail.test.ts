@@ -1,4 +1,5 @@
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASE_ENV, jailEnv, unexpectedFiles, withJail } from './jail.js';
@@ -25,6 +26,60 @@ describe('withJail', () => {
       }),
     ).rejects.toThrow('boom');
     await expect(stat(seen)).rejects.toThrow();
+  });
+
+  // Simulates a failed removal: a read-only subfolder makes rm fail with EACCES (not for root, and not on Windows).
+  const cannotLock = process.platform === 'win32' || process.getuid?.() === 0;
+  async function withLockedJail<T>(
+    body: (lock: (dir: string) => Promise<void>, parent: string) => Promise<T>,
+  ): Promise<T> {
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-jailtest-'));
+    const locked: string[] = [];
+    try {
+      return await body(async (dir) => {
+        const sub = path.join(dir, 'locked');
+        await mkdir(sub);
+        await writeFile(path.join(sub, 'f.txt'), 'x');
+        await chmod(sub, 0o500);
+        locked.push(sub);
+      }, parent);
+    } finally {
+      for (const sub of locked) await chmod(sub, 0o700).catch(() => undefined);
+      await rm(parent, { recursive: true, force: true });
+    }
+  }
+
+  it.skipIf(cannotLock)("keeps fn's error when the removal fails, and reports the cleanup error", async () => {
+    await withLockedJail(async (lock, parent) => {
+      const cleanupErrors: unknown[] = [];
+      await expect(
+        withJail(
+          async (dir) => {
+            await lock(dir);
+            throw new Error('fn failed');
+          },
+          () => parent,
+          (err) => cleanupErrors.push(err),
+        ),
+      ).rejects.toThrow('fn failed');
+      expect(cleanupErrors).toHaveLength(1);
+    });
+  });
+
+  it.skipIf(cannotLock)("keeps fn's result when the removal fails, even if the reporter throws", async () => {
+    await withLockedJail(async (lock, parent) => {
+      const result = await withJail(
+        async (dir) => {
+          await lock(dir);
+          return 42;
+        },
+        () => parent,
+        () => {
+          throw new Error('reporter broke');
+        },
+      );
+      expect(result).toBe(42);
+    });
   });
 });
 
@@ -53,6 +108,38 @@ describe('jailEnv', () => {
     expect(env['TMPDIR']).toBe('/jail');
     expect(env['TEMP']).toBe('/jail');
     expect(env['TMP']).toBe('/jail');
+  });
+
+  it('on Windows matches names ignoring case and writes the listed spelling once', () => {
+    const env = jailEnv(
+      {
+        Path: 'C:\\Windows\\system32',
+        SystemRoot: 'C:\\Windows',
+        github_token: 'gh',
+        Temp: 'C:\\Users\\me\\Temp',
+        aws_secret_access_key: 'secret',
+      },
+      ['GITHUB_TOKEN', 'TEMP'],
+      'C:\\jail',
+      'win32',
+    );
+    expect(env['PATH']).toBe('C:\\Windows\\system32');
+    expect(env).not.toHaveProperty('Path');
+    expect(env['GITHUB_TOKEN']).toBe('gh');
+    expect(env).not.toHaveProperty('github_token');
+    expect(Object.keys(env).filter((k) => k.toUpperCase() === 'SYSTEMROOT')).toEqual(['SystemRoot']);
+    expect(env['TEMP']).toBe('C:\\jail');
+    expect(env).not.toHaveProperty('Temp');
+    expect(Object.keys(env).some((k) => k.toUpperCase() === 'AWS_SECRET_ACCESS_KEY')).toBe(false);
+  });
+
+  it('off Windows matches names exactly', () => {
+    const env = jailEnv({ Path: '/usr/bin', github_token: 'gh' }, ['GITHUB_TOKEN'], '/jail', 'linux');
+    expect(env).not.toHaveProperty('PATH');
+    expect(env).not.toHaveProperty('Path');
+    expect(env).not.toHaveProperty('GITHUB_TOKEN');
+    expect(env).not.toHaveProperty('github_token');
+    expect(env['TMPDIR']).toBe('/jail');
   });
 
   it('exposes the base list', () => {
