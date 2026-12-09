@@ -1,4 +1,11 @@
-import { ScanResultSchema, SCAN_RESULT_SCHEMA_VERSION } from './report.js';
+import {
+  incompletePageKey,
+  incompletePagesField,
+  orderIncompletePages,
+  ScanResultSchema,
+  SCAN_RESULT_SCHEMA_VERSION,
+  type IncompletePage,
+} from './report.js';
 
 const base = {
   schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
@@ -64,5 +71,60 @@ describe('ScanResult incompletePages', () => {
     expect(parses([noEngine])).toBe(false);
     expect(parses([entry, { ...entry }])).toBe(false);
     expect(parses(entry)).toBe(false);
+  });
+});
+
+const cut = (url: string, engine: string, state = 'default'): IncompletePage => ({
+  url,
+  state,
+  viewport: 'desktop',
+  engine,
+  reason: 'time-budget',
+});
+
+describe('orderIncompletePages', () => {
+  it('keeps one entry per url, state, viewport and engine, sorted by them', () => {
+    expect(
+      orderIncompletePages([
+        cut('https://a.test/b', 'engine-widgets'),
+        cut('https://a.test/a', 'engine-widgets'),
+        cut('https://a.test/a', 'engine-at'),
+        cut('https://a.test/a', 'engine-at'),
+        cut('https://a.test/a', 'engine-at', 'dialog:open#x'),
+      ]),
+    ).toEqual([
+      cut('https://a.test/a', 'engine-at'),
+      cut('https://a.test/a', 'engine-widgets'),
+      cut('https://a.test/a', 'engine-at', 'dialog:open#x'),
+      cut('https://a.test/b', 'engine-widgets'),
+    ]);
+  });
+});
+
+describe('incompletePagesField', () => {
+  it('gives a field only when there is something to report', () => {
+    expect(incompletePagesField(undefined)).toEqual({});
+    expect(incompletePagesField([])).toEqual({});
+    expect(
+      incompletePagesField([
+        cut('https://a.test/b', 'engine-at'),
+        cut('https://a.test/a', 'engine-at'),
+      ]),
+    ).toEqual({
+      incompletePages: [cut('https://a.test/a', 'engine-at'), cut('https://a.test/b', 'engine-at')],
+    });
+  });
+});
+
+describe('incompletePageKey', () => {
+  it('is what the schema dedupes by, so ordered lists always parse', () => {
+    const first = cut('https://a.test/a', 'engine-at');
+    const again = { ...cut('https://a.test/a', 'engine-at') };
+    const list = [first, again];
+    expect(incompletePageKey(first)).toBe(incompletePageKey(again));
+    expect(ScanResultSchema.safeParse({ ...base, incompletePages: list }).success).toBe(false);
+    expect(ScanResultSchema.safeParse({ ...base, ...incompletePagesField(list) }).success).toBe(
+      true,
+    );
   });
 });

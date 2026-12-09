@@ -43,8 +43,39 @@ export const IncompletePageSchema = z.object({
 });
 export type IncompletePage = z.infer<typeof IncompletePageSchema>;
 
-const incompletePageKey = (p: IncompletePage): string =>
-  JSON.stringify([p.url, p.state, p.viewport, p.engine]);
+const INCOMPLETE_PAGE_KEYS = ['url', 'state', 'viewport', 'engine'] as const;
+
+/** The identity of an `incompletePages` entry: its url, state, viewport and engine. */
+export const incompletePageKey = (p: IncompletePage): string =>
+  JSON.stringify(INCOMPLETE_PAGE_KEYS.map((k) => p[k]));
+
+function compareIncompletePages(a: IncompletePage, b: IncompletePage): number {
+  for (const k of INCOMPLETE_PAGE_KEYS) {
+    if (a[k] < b[k]) return -1;
+    if (a[k] > b[k]) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Page views engines reported as cut short (`ScanResult.incompletePages`, ADR 0026): one entry per
+ * url, state, viewport and engine (the first one wins), sorted by them. Every assembler of a
+ * ScanResult dedupes with this, so the schema's no-duplicates check holds.
+ */
+export function orderIncompletePages(entries: Iterable<IncompletePage>): IncompletePage[] {
+  const byKey = new Map<string, IncompletePage>();
+  for (const entry of entries) {
+    const key = incompletePageKey(entry);
+    if (!byKey.has(key)) byKey.set(key, entry);
+  }
+  return [...byKey.values()].sort(compareIncompletePages);
+}
+
+/** `{ incompletePages }` (deduped and sorted) to spread into a ScanResult, or `{}` when empty. */
+export const incompletePagesField = (
+  entries: readonly IncompletePage[] | undefined,
+): { incompletePages?: IncompletePage[] } =>
+  entries?.length ? { incompletePages: orderIncompletePages(entries) } : {};
 
 export const ScanSummarySchema = z.object({
   total: z.number().int(),
@@ -98,8 +129,9 @@ export const ScanResultSchema = z.object({
     .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
     .optional(),
   /**
-   * Page views where an engine ran out of its per-page time budget (`engines.*.budgetMs`,
-   * `states.budgetMs`) and skipped some of its work. Run analytics makes such a run `partial` and
+   * Page views where an engine ran out of its per-page time budget (`states.budgetMs`,
+   * `widgets.budgetMs`, `at.budgetMs`, or engine-visual's implicit budget derived from
+   * `timeoutMs`) and skipped some of its work. Run analytics makes such a run `partial` and
    * leaves these page views out of its page hashes, so findings missing there never count as fixed
    * (ADR 0026). Count caps (`maxPerKind`, `maxStates`, ...) are not listed. Not an error: no
    * finding, no exit code. At most one entry per url, state, viewport and engine, sorted by them.
