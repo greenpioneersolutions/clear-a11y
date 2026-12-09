@@ -54,4 +54,9 @@ export interface CliAdapter {
   parse(result: CliRunResult): CliParsed;
   /** Args that print the version (default ['--version']). */
   versionArgs?: string[];
+  /**
+   * API key handling. The provider reads the key from `ai.apiKeyEnv`, else from the first of
+   * `sources` that is set, and passes it to the CLI as `target` only. Absent: no key is passed.
+   */
+  apiKey?: { target: string; sources: readonly string[] };
 }
