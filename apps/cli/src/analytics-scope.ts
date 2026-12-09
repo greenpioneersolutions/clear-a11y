@@ -22,7 +22,7 @@ export interface ScopeNarrowingFlags {
   runtimeFailed?: boolean;
   /** A non-empty `repo.storyFilter` chose which Storybook stories the repo scan ran. */
   storyFiltered?: boolean;
-  /** The repo scan's lint layer left source files out (`repo.maxFiles` or `repo.maxFileBytes`). */
+  /** The repo scan's lint layer left source files out (`repo.maxFiles`, `repo.maxFileBytes`, or Angular templates left unlinted). */
   lintTruncated?: boolean;
   /** The config switches off an engine (or check) that runs by default (`enginesNarrowedByConfig`). */
   enginesOff?: boolean;

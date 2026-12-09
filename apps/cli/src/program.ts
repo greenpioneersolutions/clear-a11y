@@ -420,7 +420,7 @@ export function createProgram(io: Io = processIo): Command {
         source: prior ? 'retest' : 'cli',
         scope: coverage.scope,
         ...(coverage.narrowed ? { narrowed: coverage.narrowed } : {}),
-        optIn: optInFromConfig(config),
+        optIn: optInFromConfig(config, kind),
         target: runEventTarget(target.kind),
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
@@ -509,7 +509,7 @@ export function createProgram(io: Io = processIo): Command {
         source: 'retest',
         scope: 'partial',
         ...(narrowed ? { narrowed } : {}),
-        optIn: optInFromConfig(config),
+        optIn: optInFromConfig(config, appReport ? 'app' : repoTarget ? 'repo' : 'url'),
         target: appReport ? 'app' : repoTarget ? 'repo' : 'url',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
@@ -676,7 +676,7 @@ export function createProgram(io: Io = processIo): Command {
                 flags.engines?.length || enginesNarrowedByConfig(resolved, 'url')
                   ? 'engines'
                   : 'pages',
-              optIn: optInFromConfig(resolved),
+              optIn: optInFromConfig(resolved, 'url'),
               target: 'url',
               analytics: resolved.analytics,
               gitDir: root,
