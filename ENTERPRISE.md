@@ -364,7 +364,7 @@ Findings from checks that run only when you turn them on need more. These opt-in
 
 For a finding of one of these families, the first two ways count only for a run whose `coverage.optIn` lists the family, because a run without it could never have found the finding. A retest that proved one fixed still counts. Events from older clients don't list any family, so their runs never fix these findings by absence.
 
-App scans claim only `ai`, and only when `ai.provider` is not `none` and `ai.judges` is empty: the native engine set has no PDF or persona engine, so `engines.pdf` and `personas.tasks` in the config don't count for them.
+App scans claim only `ai`, and only when `ai.provider` is not `none` and `ai.judges` is empty or lists `native-label-quality` (the one native judge): the native engine set has no PDF or persona engine, so `engines.pdf` and `personas.tasks` in the config don't count for them.
 
 A family that is on but doesn't finish is left out of `coverage.optIn` for that run, so its missing findings don't count as fixed. The scan report lists such families in `incompleteFamilies`:
 
