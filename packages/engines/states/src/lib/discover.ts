@@ -200,12 +200,13 @@ export async function discoverStates(
     [f, 'invalid'],
   ]);
   for (const [i, [form, mode]] of formRuns.entries()) {
+    // Forms with nothing to submit are skipped before the budget check, so they can't report a cut.
+    const action = formAction(form, mode);
+    if (!action) continue;
     if (exhausted()) {
       stop('form submissions', formRuns.length - i);
       break;
     }
-    const action = formAction(form, mode);
-    if (!action) continue;
     if (dirty) await reload(page, url, ctx.config.timeoutMs);
     dirty = true;
     const obs = await submitAndObserve(page, url, form, action, opts).catch(() => undefined);
