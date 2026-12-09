@@ -34,6 +34,14 @@ export {
   chatCompletionsBody,
 } from './lib/providers/openai.js';
 export { createOllamaProvider, ollamaBody } from './lib/providers/ollama.js';
+export {
+  createCliProvider,
+  checkCli,
+  judgeLockdown,
+  LOCKDOWN_PROBE,
+  type CliCheckResult,
+  type LockdownResult,
+} from './lib/providers/cli/index.js';
 export { createMockProvider, uncertainResponse, matchesPartial } from './lib/providers/mock.js';
 export type {
   AiProvider,
