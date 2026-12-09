@@ -62,6 +62,10 @@
 36. **Retest honors errors and `incompletePages`.**
     - Retest's `engineRan` fact is false for a finding whose engine has a `ScanError` or an `incompletePages` entry on the finding's page view in the retest scan (site retests and repo runtime findings), so it is `not-verifiable`, not fixed.
     - `RetestFacts.engineStopped?: 'error' | 'time-budget'` says why; the note reads "failed on this page" or "did not finish on this page" instead of "did not run in this retest".
+37. **engine-states budget entries cover the page view's discovered states.**
+    - engine-states runs only in `default`, but tags its findings with derived states (`form-empty#…`, `form-invalid#…`, `accordion:open#…`, `disclosure:open#…`), the ids discovery puts in `pages[].states`.
+    - After the state loop of a page view, `createScanner` (`packages/runner/src/scan.ts`) copies every `engine-states` `incompletePages` entry on `default` onto each state in that page's `states` (`expandStatesIncomplete`, same url, viewport, engine and reason). `incompletePagesField` dedupes. Live page scans run engine-states through the same scanner.
+    - So diffs, retests and `coveredPageKeys` don't treat its findings in those states as checked after a budget cut. `ScanError`s are not copied.
 
 ## Task 1: Time budgets (decisions 28–31)
 
