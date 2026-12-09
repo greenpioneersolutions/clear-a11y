@@ -68,7 +68,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
 }
 ```
 
-`targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review`. Slow checks (contrast, hover) stop early when the runner's per-state time budget is nearly used up.
+`targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review`. Slow checks (contrast, non-text contrast, hover) stop early when the engine's time budget (80% of `timeoutMs`, at least 5 seconds) is nearly used up. The engine then reports the page view as cut short, and the scan result lists it in `incompletePages`, so findings missing there don't count as fixed (ADR 0026).
 
 The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `glyphContrast`, `decodePng` and more.
 

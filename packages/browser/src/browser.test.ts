@@ -89,4 +89,12 @@ describe('createPageContext', () => {
     ctx.recordPass?.({ ruleId: 'visual/x', wcag: ['1.4.3'], selector: 'h2' });
     expect(seen).toEqual([{ ruleId: 'visual/x', wcag: ['1.4.3'], selector: 'h2' }]);
   });
+
+  it('passes reportIncomplete through only when given (ADR 0026)', () => {
+    expect(createPageContext(base)).not.toHaveProperty('reportIncomplete');
+    const seen: string[] = [];
+    const ctx = createPageContext({ ...base, reportIncomplete: (reason) => seen.push(reason) });
+    ctx.reportIncomplete?.('time-budget');
+    expect(seen).toEqual(['time-budget']);
+  });
 });

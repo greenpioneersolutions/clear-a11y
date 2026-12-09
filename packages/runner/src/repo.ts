@@ -10,10 +10,12 @@ import {
 } from '@clear-a11y/browser';
 import {
   findingId,
+  incompletePagesField,
   resolveConfig,
   summarize,
   type ClearA11yConfig,
   type Finding,
+  type IncompletePage,
   type OptInFamily,
   type ResolvedFinding,
   type ScanError,
@@ -125,6 +127,8 @@ interface RuntimeOutput extends PageScanResult {
   targets: string[];
   /** Opt-in families the runtime scanners' engines did not finish (ADR 0026). */
   incompleteFamilies: OptInFamily[];
+  /** Page views the runtime scanners' engines reported as cut short by a time budget. */
+  incompletePages: IncompletePage[];
 }
 
 /** Waits until a Storybook story rendered into #storybook-root (or shows Storybook's error display). */
@@ -315,6 +319,9 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
       out.findings.push(...mapped.map((f) => withPageUrl(f, rebase(f.page.url))));
       out.pages.push(...r.pages.map((p): ScannedPage => ({ ...p, url: rebase(p.url) })));
       out.errors.push(...r.errors.map((e): ScanError => ({ ...e, url: rebase(e.url) })));
+      out.incompletePages.push(
+        ...(r.incompletePages ?? []).map((p): IncompletePage => ({ ...p, url: rebase(p.url) })),
+      );
       out.resolved?.push(
         ...(r.resolved ?? []).map((x): ResolvedFinding => ({
           finding: withPageUrl(x.finding, rebase(x.finding.page.url)),
@@ -382,6 +389,7 @@ async function scanDevServer(ctx: Context): Promise<void> {
       out.pages.push(...r.pages);
       out.errors.push(...r.errors);
       out.resolved?.push(...(r.resolved ?? []));
+      out.incompletePages.push(...(r.incompletePages ?? []));
     });
     if (run.exhausted) {
       summary.budgetExhausted = true;
@@ -425,6 +433,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
     notices: [],
     targets: [],
     incompleteFamilies: [],
+    incompletePages: [],
   };
   const summary: RepoRuntimeSummary = {
     mode: plan.mode,
@@ -502,6 +511,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
       summary: summarize(findings, out.resolved),
       resolved: out.resolved ?? [],
       ...incompleteFamiliesField(incompleteFamilies),
+      ...incompletePagesField(out.incompletePages),
     },
   };
 }

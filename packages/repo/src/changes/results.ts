@@ -1,4 +1,5 @@
 import {
+  incompletePagesField,
   OPT_IN_FAMILIES,
   summarize,
   type Finding,
@@ -17,8 +18,8 @@ export interface LimitResultOptions {
 
 /**
  * Keeps only what concerns `files` in a repo scan result: findings in those files, their page
- * entries and parse errors. Repo-wide notices (errors on the repo target itself) are kept, so a
- * coverage gap is never hidden.
+ * entries, parse errors and page views cut short by a time budget. Repo-wide notices (errors on
+ * the repo target itself) are kept, so a coverage gap is never hidden.
  */
 export function limitResultToFiles(
   result: ScanResult,
@@ -32,13 +33,16 @@ export function limitResultToFiles(
   const kept = (f: Finding) => (f.source && keep.has(f.source.file)) || pageUrls.has(f.page.url);
   const findings = result.findings.filter(kept);
   const resolved = result.resolved?.filter((r) => kept(r.finding));
+  const keptUrl = (url: string) => pageUrls.has(url) || result.targets.includes(url);
+  const { incompletePages, ...rest } = result;
   return {
-    ...result,
+    ...rest,
     pages: result.pages.filter((p) => pageUrls.has(p.url)),
     findings,
-    errors: result.errors.filter((e) => pageUrls.has(e.url) || result.targets.includes(e.url)),
+    errors: result.errors.filter((e) => keptUrl(e.url)),
     summary: summarize(findings, resolved),
     ...(resolved ? { resolved } : {}),
+    ...incompletePagesField(incompletePages?.filter((p) => keptUrl(p.url))),
   };
 }
 
@@ -46,7 +50,8 @@ export function limitResultToFiles(
  * Combines several scan results (site pages, stories, repo lint) into one canonical result:
  * targets, pages, findings (deduplicated by id) and errors are concatenated, the time span covers
  * all of them and the summary is recomputed. An opt-in family incomplete in any input stays
- * incomplete (`incompleteFamilies`, ADR 0026). Throws when given nothing.
+ * incomplete (`incompleteFamilies`, ADR 0026), and so does every page view an engine's time budget
+ * cut short (`incompletePages`). Throws when given nothing.
  */
 export function mergeScanResults(results: readonly ScanResult[]): ScanResult {
   const [first] = results;
@@ -80,5 +85,6 @@ export function mergeScanResults(results: readonly ScanResult[]): ScanResult {
     summary: summarize(findings, resolved),
     ...(resolved ? { resolved } : {}),
     ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
+    ...incompletePagesField(results.flatMap((r) => r.incompletePages ?? [])),
   };
 }

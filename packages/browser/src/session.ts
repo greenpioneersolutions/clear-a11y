@@ -135,6 +135,7 @@ export function createPageContext(input: {
   artifacts?: ArtifactSink;
   log?: Logger;
   recordPass?: (pass: PassInput) => void;
+  reportIncomplete?: PageContext['reportIncomplete'];
   recordObservation?: (observation: Observation) => void;
   observations?: () => readonly Observation[];
 }): PageContext {
@@ -148,6 +149,7 @@ export function createPageContext(input: {
     artifacts: input.artifacts ?? nullArtifactSink,
     log: input.log ?? silentLogger,
     ...(input.recordPass ? { recordPass: input.recordPass } : {}),
+    ...(input.reportIncomplete ? { reportIncomplete: input.reportIncomplete } : {}),
     ...(input.recordObservation ? { recordObservation: input.recordObservation } : {}),
     ...(input.observations ? { observations: input.observations } : {}),
   };

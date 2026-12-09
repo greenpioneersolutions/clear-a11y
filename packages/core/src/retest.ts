@@ -110,8 +110,16 @@ export type RetestSummary = z.infer<typeof RetestSummarySchema>;
 export interface RetestFacts {
   /** A tester logged it by hand and no automated rule covers it. */
   manualOnly?: boolean;
-  /** The engine that produced the finding ran in this retest. */
+  /**
+   * The engine that produced the finding ran in this retest and finished on the finding's page
+   * view: false when it was not run, failed there or stopped early on its time budget.
+   */
   engineRan: boolean;
+  /**
+   * Why `engineRan` is false although the engine was run: it failed on the finding's page view
+   * (`error`) or ran out of its time budget there (`time-budget`, ADR 0026).
+   */
+  engineStopped?: 'error' | 'time-budget';
   /** Why the page (or viewport) could not be re-opened, when it couldn't. */
   pageError?: string;
   /** The finding's state was reached again (always true for the default state). */
@@ -135,6 +143,12 @@ export interface RetestDecision {
 
 const where = (f: Finding) =>
   `${f.target.selector} on ${f.page.url}${f.page.state !== 'default' ? ` (state ${f.page.state})` : ''}`;
+
+const ENGINE_NOT_FINISHED = {
+  'not-run': 'did not run in this retest',
+  error: 'failed on this page in this retest',
+  'time-budget': 'did not finish on this page in this retest (it ran out of its time budget)',
+} as const;
 
 const failedChecks = (v: FixVerification | undefined, passed: boolean | null) =>
   (v?.checks ?? []).filter((c) => c.passed === passed).map((c) => c.label.toLowerCase());
@@ -161,7 +175,7 @@ export function decideRetestStatus(previous: Finding, facts: RetestFacts): Retes
   if (!facts.engineRan)
     return {
       status: 'not-verifiable',
-      note: `${previous.engine} did not run in this retest, so ${previous.ruleId} was not re-checked.`,
+      note: `${previous.engine} ${ENGINE_NOT_FINISHED[facts.engineStopped ?? 'not-run']}, so ${previous.ruleId} was not re-checked.`,
       question: ask(`Is this fixed: "${previous.message}"?`),
     };
   if (facts.sameRule.length)

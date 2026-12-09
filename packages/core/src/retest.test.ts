@@ -135,6 +135,18 @@ describe('decideRetestStatus', () => {
     expect(manual.question).toMatch(/^Is this fixed/);
   });
 
+  it('says why the engine did not re-check: not run, failed or out of time on this page', () => {
+    const notRun = decideRetestStatus(prev, facts({ engineRan: false }));
+    expect(notRun.note).toMatch(/did not run in this retest/);
+    const failed = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'error' }));
+    expect(failed.status).toBe('not-verifiable');
+    expect(failed.note).toMatch(/engine-keyboard failed on this page/);
+    expect(failed.question).toMatch(/^Is this fixed/);
+    const cut = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'time-budget' }));
+    expect(cut.status).toBe('not-verifiable');
+    expect(cut.note).toMatch(/engine-keyboard did not finish on this page/);
+  });
+
   it('is resolved without relocation for repo runtime pages', () => {
     const d = decideRetestStatus(prev, facts({ locatedBy: 'none', relocationUnavailable: true }));
     expect(d.status).toBe('resolved');

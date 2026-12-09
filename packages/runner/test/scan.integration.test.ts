@@ -95,6 +95,52 @@ describe('scan (integration)', () => {
     ]);
   });
 
+  it('lists page views an engine or state discovery ran out of time on (ADR 0026)', async () => {
+    const url = new URL('blank.html', await harness.baseUrl()).href;
+    const slow: Engine = {
+      name: 'engine-slow',
+      mutatesPage: false,
+      async run(ctx) {
+        if (ctx.state !== 'default') ctx.reportIncomplete?.('time-budget');
+        return [];
+      },
+    };
+    const result = await scan({
+      targets: [url],
+      engines: [slow],
+      discoverStates: async (ctx) => {
+        ctx.reportIncomplete?.('time-budget');
+        return [{ id: 'menu:open', meta: { kind: 'menu' } }];
+      },
+    });
+    expect(result.incompletePages).toEqual([
+      {
+        url,
+        state: 'default',
+        viewport: 'desktop',
+        engine: 'engine-states',
+        reason: 'time-budget',
+      },
+      {
+        url,
+        state: 'menu:open',
+        viewport: 'desktop',
+        engine: 'engine-slow',
+        reason: 'time-budget',
+      },
+      // engine-states' entry on default also stands for the states of the page view.
+      {
+        url,
+        state: 'menu:open',
+        viewport: 'desktop',
+        engine: 'engine-states',
+        reason: 'time-budget',
+      },
+    ]);
+    // A record of work not done, not an error.
+    expect(result.errors).toEqual([]);
+  });
+
   it('drops needs-review findings that another engine verified as passes (ADR 0003)', async () => {
     const url = new URL('blank.html', await harness.baseUrl()).href;
     const review = (engine: string, selector: string, tier: 'needs-review' | 'likely') =>

@@ -215,5 +215,20 @@ describe('liveToScanResult', () => {
     const result = liveToScanResult(live, new Date().toISOString());
     expect(() => ScanResultSchema.parse(result)).not.toThrow();
     expect(result.targets).toEqual([live.url]);
+    expect(result).not.toHaveProperty('incompletePages');
+  });
+
+  it('keeps the page views an engine ran out of time on (ADR 0026)', () => {
+    const incompletePages = [
+      {
+        url: live.url,
+        state: 'default',
+        viewport: 'desktop',
+        engine: 'engine-at',
+        reason: 'time-budget' as const,
+      },
+    ];
+    const result = liveToScanResult({ ...live, incompletePages }, new Date().toISOString());
+    expect(ScanResultSchema.parse(result).incompletePages).toEqual(incompletePages);
   });
 });

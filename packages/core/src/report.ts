@@ -24,6 +24,59 @@ export const ScanErrorSchema = z.object({
 });
 export type ScanError = z.infer<typeof ScanErrorSchema>;
 
+/** Why an engine stopped early on a page view. An enum so later reasons can be added. */
+export const INCOMPLETE_PAGE_REASONS = ['time-budget'] as const;
+export const IncompletePageReasonSchema = z.enum(INCOMPLETE_PAGE_REASONS);
+export type IncompletePageReason = z.infer<typeof IncompletePageReasonSchema>;
+
+/**
+ * One page view (url, state, viewport) where an engine stopped before it finished its work:
+ * `time-budget` when its per-page time budget ran out (ADR 0026). A record of work not done, not
+ * an error: it adds no finding and changes no exit code.
+ */
+export const IncompletePageSchema = z.object({
+  url: z.string(),
+  state: z.string(),
+  viewport: z.string(),
+  engine: z.string(),
+  reason: IncompletePageReasonSchema,
+});
+export type IncompletePage = z.infer<typeof IncompletePageSchema>;
+
+const INCOMPLETE_PAGE_KEYS = ['url', 'state', 'viewport', 'engine'] as const;
+
+/** The identity of an `incompletePages` entry: its url, state, viewport and engine. */
+export const incompletePageKey = (p: IncompletePage): string =>
+  JSON.stringify(INCOMPLETE_PAGE_KEYS.map((k) => p[k]));
+
+function compareIncompletePages(a: IncompletePage, b: IncompletePage): number {
+  for (const k of INCOMPLETE_PAGE_KEYS) {
+    if (a[k] < b[k]) return -1;
+    if (a[k] > b[k]) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Page views engines reported as cut short (`ScanResult.incompletePages`, ADR 0026): one entry per
+ * url, state, viewport and engine (the first one wins), sorted by them. Every assembler of a
+ * ScanResult dedupes with this, so the schema's no-duplicates check holds.
+ */
+export function orderIncompletePages(entries: Iterable<IncompletePage>): IncompletePage[] {
+  const byKey = new Map<string, IncompletePage>();
+  for (const entry of entries) {
+    const key = incompletePageKey(entry);
+    if (!byKey.has(key)) byKey.set(key, entry);
+  }
+  return [...byKey.values()].sort(compareIncompletePages);
+}
+
+/** `{ incompletePages }` (deduped and sorted) to spread into a ScanResult, or `{}` when empty. */
+export const incompletePagesField = (
+  entries: readonly IncompletePage[] | undefined,
+): { incompletePages?: IncompletePage[] } =>
+  entries?.length ? { incompletePages: orderIncompletePages(entries) } : {};
+
 export const ScanSummarySchema = z.object({
   total: z.number().int(),
   byTier: z.record(z.string(), z.number().int()),
@@ -74,6 +127,21 @@ export const ScanResultSchema = z.object({
     .array(OptInFamilySchema)
     .max(OPT_IN_FAMILIES.length)
     .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
+    .optional(),
+  /**
+   * Page views where an engine ran out of its per-page time budget (`states.budgetMs`,
+   * `widgets.budgetMs`, `at.budgetMs`, or engine-visual's implicit budget derived from
+   * `timeoutMs`) and skipped some of its work. Run analytics makes such a run `partial` and
+   * leaves these page views out of its page hashes, so findings missing there never count as fixed
+   * (ADR 0026). Count caps (`maxPerKind`, `maxStates`, ...) are not listed. Not an error: no
+   * finding, no exit code. At most one entry per url, state, viewport and engine, sorted by them.
+   * Optional: omitted when no engine was cut short, and in older results.
+   */
+  incompletePages: z
+    .array(IncompletePageSchema)
+    .refine((list) => new Set(list.map(incompletePageKey)).size === list.length, {
+      message: 'duplicate incomplete page',
+    })
     .optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;

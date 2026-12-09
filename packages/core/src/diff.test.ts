@@ -1,4 +1,4 @@
-import { diffScans, RunDiffSchema } from './diff.js';
+import { diffScans, engineStoppedOn, RunDiffSchema } from './diff.js';
 import { createFinding, type Finding, type FindingInput } from './finding.js';
 import { summarize, type ScanResult, type ScannedPage } from './report.js';
 
@@ -117,6 +117,64 @@ describe('diffScans', () => {
     const diff = diffScans(result([kept, other]), result([], undefined, errors));
     expect(diff.unverified.map((f) => f.target.selector)).toEqual(['#kept']);
     expect(diff.fixed.map((f) => f.target.selector)).toEqual(['#img']);
+  });
+
+  it('does not call a finding fixed when its engine ran out of time on that page this time', () => {
+    const other = finding('#img', { engine: 'engine-static', ruleId: 'static/image-alt' });
+    const elsewhere = finding('#cart', { page: { url: URL_B } });
+    const current: ScanResult = {
+      ...result([]),
+      incompletePages: [
+        {
+          url: URL_A,
+          state: 'default',
+          viewport: 'desktop',
+          engine: 'engine-keyboard',
+          reason: 'time-budget',
+        },
+      ],
+    };
+    const diff = diffScans(result([kept, other, elsewhere]), current);
+    expect(diff.unverified.map((f) => f.target.selector)).toEqual(['#kept']);
+    expect(diff.fixed.map((f) => f.target.selector).sort()).toEqual(['#cart', '#img']);
+  });
+
+  it('does not call an engine-states finding in a derived state fixed when its budget ran out', () => {
+    // engine-states runs in default but tags findings with the states it opened; the runner copies
+    // its default entry onto the page view's states.
+    const inForm = finding('#signup input', {
+      engine: 'engine-states',
+      ruleId: 'states/error-not-associated',
+      page: { url: URL_A, state: 'form-empty#signup' },
+    });
+    const pages = [page(URL_A, { states: ['default', 'form-empty#signup'] }), page(URL_B)];
+    const cut = (state: string) => ({
+      url: URL_A,
+      state,
+      viewport: 'desktop',
+      engine: 'engine-states',
+      reason: 'time-budget' as const,
+    });
+    const current: ScanResult = {
+      ...result([], pages),
+      incompletePages: [cut('default'), cut('form-empty#signup')],
+    };
+    const diff = diffScans(result([inForm], pages), current);
+    expect(diff.unverified.map((f) => f.target.selector)).toEqual(['#signup input']);
+    expect(diff.fixed).toEqual([]);
+  });
+
+  it("names why the engine did not finish on the finding's page view", () => {
+    const view = { url: URL_A, state: 'default', viewport: 'desktop', engine: 'engine-keyboard' };
+    const failed = { errors: [{ ...view, message: 'timed out' }] };
+    const cut = { errors: [], incompletePages: [{ ...view, reason: 'time-budget' as const }] };
+    expect(engineStoppedOn(failed, kept)).toBe('error');
+    expect(engineStoppedOn(cut, kept)).toBe('time-budget');
+    expect(engineStoppedOn({ errors: [] }, kept)).toBeUndefined();
+    const inMenu = finding('#menu a', { page: { url: URL_A, state: 'menu:open' } });
+    expect(engineStoppedOn(cut, inMenu)).toBeUndefined();
+    const static_ = finding('#img', { engine: 'engine-static', ruleId: 'static/image-alt' });
+    expect(engineStoppedOn(failed, static_)).toBeUndefined();
   });
 
   it('sorts each list by tier, then page and selector', () => {

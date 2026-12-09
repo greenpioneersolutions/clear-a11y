@@ -71,3 +71,25 @@ describe('coveredPageKeys', () => {
     ]);
   });
 });
+
+describe('coveredPageKeys: time budgets (ADR 0026)', () => {
+  it('leaves out page views an engine reported as cut short', () => {
+    const keys = coveredPageKeys({
+      pages: [
+        { url: 'https://a.test/a', viewport: 'desktop', states: ['default', 'menu'] },
+        { url: 'https://a.test/b', viewport: 'desktop', states: ['default'] },
+      ],
+      errors: [],
+      incompletePages: [
+        {
+          url: 'https://a.test/a',
+          state: 'menu',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          reason: 'time-budget',
+        },
+      ],
+    });
+    expect(keys).toEqual(['desktop default https://a.test/a', 'desktop default https://a.test/b']);
+  });
+});

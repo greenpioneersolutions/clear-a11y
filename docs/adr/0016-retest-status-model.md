@@ -65,7 +65,7 @@ Because each report records the one it was compared against, a chain of retests 
 | `element-removed`      | The element can't be found. A yes/no question asks whether that was intended.                                                                                  | needs a person  |
 | `not-verifiable`       | Page, viewport or state unreachable, the engine did not run, a fix check could not decide, or a manual finding with no automated rule. Asks a yes/no question. | needs a person  |
 
-The decision is a pure function in `@clear-a11y/core` (`decideRetestStatus`), with this precedence: anything that can't be re-checked is `not-verifiable` (never "fixed by default"); the same rule firing again is always `still-open`; an element that can't be found is `element-removed`; a new rule on the element is `changed`; then the fix checks decide between `still-open`, `not-verifiable`, `resolved-differently` and `resolved`.
+The decision is a pure function in `@clear-a11y/core` (`decideRetestStatus`), with this precedence: anything that can't be re-checked is `not-verifiable` (never "fixed by default"); the same rule firing again is always `still-open`; an element that can't be found is `element-removed`; a new rule on the element is `changed`; then the fix checks decide between `still-open`, `not-verifiable`, `resolved-differently` and `resolved`. An engine that ran but failed on the finding's page view, or ran out of its time budget there (`incompletePages`, ADR 0026), counts as not run for that finding, so the finding is `not-verifiable` and the note says the engine failed or did not finish on that page (#54).
 
 ### Finding the element again
 

@@ -315,9 +315,9 @@ The body is a run event, validated against core's strict `RunEventSchema` (versi
 ```
 
 - `source`: `cli`, `action`, `playwright`, `retest`, `fix`, `watch`, `schedule` or `desktop`.
-- `coverage.scope`: `full` when the run checked the whole repo or site, otherwise `partial`.
-- `coverage.pages` (opt-in, `analytics.pageHashes`): salted HMAC-SHA256 hashes of each page, state and viewport scanned cleanly, 32 hex characters each, at most 1000. A finding's `page` is an index into this list. The server never sees the salt or a URL.
-- `coverage.optIn` (optional): the opt-in check families the run had on and finished, each at most once (a family in the scan result's `incompleteFamilies`, or whose engine failed, is left out): `ai` (an AI provider, every judge), `pdf` (`engines.pdf`), `persona` (persona tasks that can all run). Findings of those families (`ai/…`, `pdf/…`, `persona/…`) count as fixed by absence only in a run that lists the family. Stored in the `opt_in` column as a JSON array.
+- `coverage.scope`: `full` when the run checked the whole repo or site, otherwise `partial`. A load error, an engine error or a page where an engine ran out of its time budget (the scan result's `incompletePages`) makes it `partial`.
+- `coverage.pages` (opt-in, `analytics.pageHashes`): salted HMAC-SHA256 hashes of each page, state and viewport scanned cleanly (no load error, engine error or engine out of time), 32 hex characters each, at most 1000. A finding's `page` is an index into this list. The server never sees the salt or a URL.
+- `coverage.optIn` (optional): the opt-in check families the run had on and finished, each at most once (a family in the scan result's `incompleteFamilies`, or whose engine failed, is left out): `ai` (an AI provider, every judge), `pdf` (`engines.pdf`), `persona` (persona tasks that can all run). App scans claim only `ai` (when a provider is on and `ai.judges` is empty or lists `native-label-quality`). Findings of those families (`ai/…`, `pdf/…`, `persona/…`) count as fixed by absence only in a run that lists the family. Stored in the `opt_in` column as a JSON array.
 - `retest` (retest runs): `counts` per retest status and `fixed`, the ids of earlier findings the retest proved fixed.
 - `review` (desktop guided reviews): `confirmed`, `rejected`, `skipped` and `manual` counts.
 - `fix` (`clear-a11y fix`): `drafted`, `kept`, `dropped`, `skipped` and `error` counts.

@@ -12,6 +12,7 @@ import {
   type Page,
 } from '@clear-a11y/browser';
 import {
+  incompletePagesField,
   resolveConfig,
   resolveWithPasses,
   type ClearA11yConfigInput,
@@ -178,7 +179,7 @@ export async function scanLivePage(
   for (const engine of ordered) {
     await runEngine(
       engine,
-      (recordPass) =>
+      (recordPass, reportIncomplete) =>
         createPageContext({
           page,
           url,
@@ -188,6 +189,7 @@ export async function scanLivePage(
           artifacts,
           log,
           recordPass,
+          reportIncomplete,
           recordObservation: (o) => {
             if (observations.length < MAX_OBSERVATIONS) observations.push(o);
           },
@@ -220,6 +222,8 @@ export async function scanLivePage(
       out.passes?.push(...(fresh.passes ?? []));
       out.pages.push(...fresh.pages);
       out.resolved?.push(...(fresh.resolved ?? []));
+      if (fresh.incompletePages?.length)
+        (out.incompletePages ??= []).push(...fresh.incompletePages);
     } finally {
       await scanner.close();
     }
@@ -240,5 +244,6 @@ export async function scanLivePage(
     state,
     viewport,
     ...incompleteFamiliesField(incompleteFamilies),
+    ...incompletePagesField(out.incompletePages),
   };
 }

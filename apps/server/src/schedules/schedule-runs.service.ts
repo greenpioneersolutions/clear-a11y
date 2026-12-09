@@ -65,7 +65,7 @@ export function scheduleCoverage(
     : capped
       ? 'pages'
       : undefined;
-  return { ...(narrowed ? { narrowed } : {}), optIn: optInFromConfig(config) };
+  return { ...(narrowed ? { narrowed } : {}), optIn: optInFromConfig(config, kind) };
 }
 
 /** The most new violations a webhook body lists (the full list is at `links.diff`). */

@@ -219,6 +219,32 @@ describe('buildRunEvent', () => {
     expect(clean.coverage.scope).toBe('full');
   });
 
+  it('downgrades full to partial when an engine ran out of its time budget on a page', () => {
+    const input = { ...result(findings), errors: [] };
+    expect(buildRunEvent(input, { ...context, scope: 'full' }).coverage.scope).toBe('full');
+    expect(
+      buildRunEvent({ ...input, incompletePages: [] }, { ...context, scope: 'full' }).coverage
+        .scope,
+    ).toBe('full');
+    const cut = {
+      ...input,
+      incompletePages: [
+        {
+          url: SECRETS.url,
+          state: 'default',
+          viewport: 'mobile',
+          engine: 'engine-widgets',
+          reason: 'time-budget' as const,
+        },
+      ],
+    };
+    const event = buildRunEvent(cut, { ...context, scope: 'full' });
+    expect(event.coverage.scope).toBe('partial');
+    // A record of work not done: no finding and no count changes.
+    expect(event.counts.total).toBe(findings.length);
+    expect(JSON.stringify(event)).not.toContain('engine-widgets');
+  });
+
   it('downgrades full to partial when a page failed to load', () => {
     const input = result(findings);
     input.errors = [];
@@ -263,6 +289,30 @@ describe('buildRunEvent', () => {
       expect(event.coverage.pages?.[mobile?.page ?? -1]).toBe(mobileHash);
       expect(event.coverage.pages?.[cartFinding?.page ?? -1]).toBe(cartHash);
       expect(RunEventSchema.safeParse(event).success).toBe(true);
+    });
+
+    it('leaves page views an engine ran out of time on out of the hashes (ADR 0026)', () => {
+      const input = scanned();
+      input.errors = [];
+      input.incompletePages = [
+        {
+          url: cart,
+          state: 'default',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          reason: 'time-budget',
+        },
+      ];
+      const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+      expect(event.coverage.scope).toBe('partial');
+      const keys = coveredPageKeys(input);
+      expect(keys).toHaveLength(2);
+      expect(keys.some((k) => k.includes('/cart'))).toBe(false);
+      expect(event.coverage.pages).toEqual(keys.map((k) => hashPage(salt, k)).sort());
+      const [desktop, mobile, cartFinding] = event.findings;
+      expect(desktop?.page).toBeDefined();
+      expect(mobile?.page).toBeDefined();
+      expect(cartFinding?.page).toBeUndefined();
     });
 
     it('sends no hashes and no page indexes without a salt', () => {

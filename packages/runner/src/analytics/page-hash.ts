@@ -36,10 +36,17 @@ export function hashPage(salt: string, key: string): string {
 
 /**
  * Keys of every url x state x viewport that was scanned cleanly: pages that failed to load are
- * out, and so is any key an engine reported an error on. Deduplicated and sorted.
+ * out, and so is any key an engine reported an error on or an engine's time budget cut short
+ * (`incompletePages`, ADR 0026). Deduplicated and sorted.
  */
-export function coveredPageKeys(result: Pick<ScanResult, 'pages' | 'errors'>): string[] {
-  const failed = new Set(result.errors.map((e) => pageKey(e.url, e.state, e.viewport)));
+export function coveredPageKeys(
+  result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
+): string[] {
+  const failed = new Set(
+    [...result.errors, ...(result.incompletePages ?? [])].map((e) =>
+      pageKey(e.url, e.state, e.viewport),
+    ),
+  );
   const keys = new Set<string>();
   for (const page of result.pages) {
     if (page.error) continue;
