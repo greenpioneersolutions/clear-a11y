@@ -83,6 +83,36 @@ describe('claudeAdapter.assertAllowed', () => {
     expect(() => claudeAdapter.assertAllowed({ [name]: '1' })).not.toThrow();
   });
 
+  it('refuses a claude.ai OAuth token passed as the API key, even with cloud credentials on', () => {
+    const token = 'sk-ant-oat01-abcdefghijklmnop';
+    for (const [env, apiKeyEnv] of [
+      [{ ANTHROPIC_API_KEY: token }, undefined],
+      [{ MY_KEY: token }, 'MY_KEY'],
+      [{ ANTHROPIC_API_KEY: token, CLAUDE_CODE_USE_BEDROCK: '1' }, undefined],
+    ] as Array<[Record<string, string>, string | undefined]>) {
+      let err: unknown;
+      try {
+        claudeAdapter.assertAllowed(env, apiKeyEnv);
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(AiConfigError);
+      expect((err as Error).message).toMatch(/claude\.ai login token/);
+      expect((err as Error).message).not.toContain(token);
+    }
+  });
+
+  it('refuses ai.apiKeyEnv CLAUDE_CODE_OAUTH_TOKEN, set or not', () => {
+    for (const env of [{ CLAUDE_CODE_OAUTH_TOKEN: 'anything' }, { ANTHROPIC_API_KEY: 'k' }]) {
+      expect(() => claudeAdapter.assertAllowed(env, 'CLAUDE_CODE_OAUTH_TOKEN')).toThrow(AiConfigError);
+      expect(() => claudeAdapter.assertAllowed(env, 'CLAUDE_CODE_OAUTH_TOKEN')).toThrow(/claude\.ai login/);
+    }
+  });
+
+  it('still allows ordinary API keys that merely contain "oat"', () => {
+    expect(() => claudeAdapter.assertAllowed({ ANTHROPIC_API_KEY: 'sk-ant-api03-oat-xyz' })).not.toThrow();
+  });
+
   it.each(['0', 'false'])('still throws when CLAUDE_CODE_USE_BEDROCK=%s', (value) => {
     expect(() => claudeAdapter.assertAllowed({ CLAUDE_CODE_USE_BEDROCK: value })).toThrow(/claude\.ai/);
   });

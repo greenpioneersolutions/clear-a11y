@@ -27,6 +27,10 @@ const ENV_ALLOWLIST = [
   // Never CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_AUTH_TOKEN: those are subscription logins.
 ] as const;
 
+/** The env var `claude setup-token` fills, and the prefix of the claude.ai OAuth tokens it holds. */
+const OAUTH_TOKEN_ENV = 'CLAUDE_CODE_OAUTH_TOKEN';
+const OAUTH_TOKEN_PREFIX = 'sk-ant-oat';
+
 function isCloudFlagOn(value: string | undefined): boolean {
   if (!value) return false;
   const v = value.trim().toLowerCase();
@@ -41,6 +45,14 @@ export const claudeAdapter: CliAdapter = {
   apiKey: { target: 'ANTHROPIC_API_KEY', sources: ['ANTHROPIC_API_KEY'] },
 
   assertAllowed(env, apiKeyEnv) {
+    // The key the provider would hand over (same order as its apiKeyFor): a claude.ai login token
+    // there is a subscription login in disguise, so it is refused even with cloud credentials on.
+    const key = (apiKeyEnv ? env[apiKeyEnv] : undefined) || env['ANTHROPIC_API_KEY'];
+    if (apiKeyEnv === OAUTH_TOKEN_ENV || key?.startsWith(OAUTH_TOKEN_PREFIX)) {
+      throw new AiConfigError(
+        `The key for Claude Code is a claude.ai login token (${apiKeyEnv === OAUTH_TOKEN_ENV ? OAUTH_TOKEN_ENV : 'it starts with sk-ant-oat'}). Clear A11Y never uses a claude.ai subscription login (Anthropic's terms don't allow it for third-party tools). Use an Anthropic API key from the Anthropic Console, or Bedrock, Vertex or Foundry credentials.`,
+      );
+    }
     if (env[apiKeyEnv ?? 'ANTHROPIC_API_KEY']) return;
     if (CLOUD_FLAGS.some((name) => isCloudFlagOn(env[name]))) return;
     throw new AiConfigError(
