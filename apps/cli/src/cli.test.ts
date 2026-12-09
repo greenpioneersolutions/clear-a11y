@@ -100,13 +100,14 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, connect, watch, diff, issues, fix, bench, explain and analytics commands', () => {
+  it('defines scan, retest, report, review, connect, ai, watch, diff, issues, fix, bench, explain and analytics commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
       'report',
       'review',
       'connect',
+      'ai',
       'watch',
       'diff',
       'issues',
@@ -117,6 +118,8 @@ describe('program', () => {
     ]);
     const bench = createProgram().commands.find((c) => c.name() === 'bench');
     expect(bench?.commands.map((c) => c.name())).toEqual(['import-audit']);
+    const ai = createProgram().commands.find((c) => c.name() === 'ai');
+    expect(ai?.commands.map((c) => c.name())).toEqual(['check']);
   });
 
   it('still requires --site and --expected for bench itself', async () => {
