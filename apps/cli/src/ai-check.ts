@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { CLI_TOOLS, checkCli, type CliCheckResult, type CliTool } from '@clear-a11y/runner';
 import type { ClearA11yConfigInput } from '@clear-a11y/core';
-import { InvalidArgumentError, type Command } from 'commander';
+import { InvalidArgumentError, Option, type Command } from 'commander';
 import { scopeAiSection } from './options.js';
 import type { Io } from './program.js';
 
@@ -76,11 +76,10 @@ export function addAiCommand(program: Command, io: Io, check: CheckFn = checkCli
     .description(
       'Check which AI command-line tools (copilot, claude, codex) can run the AI judges: installed, logged in, and locked down so no tool can run. Exits 0 when at least one is ready.',
     )
-    .option(
-      '--cli <list>',
-      `tools to check, comma-separated (${CLI_TOOLS.join(', ')})`,
-      parseToolList,
-      [...CLI_TOOLS],
+    .addOption(
+      new Option('--cli <list>', `tools to check, comma-separated (${CLI_TOOLS.join(', ')})`)
+        .argParser(parseToolList)
+        .default([...CLI_TOOLS], CLI_TOOLS.join(',')),
     )
     .option('--model <id>', 'model to try')
     .option('-c, --config <file>', 'JSON config file (its ai section is used)')
