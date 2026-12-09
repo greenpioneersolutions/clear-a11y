@@ -216,8 +216,9 @@ describe('RelayCore browser-level handshake', () => {
   it('allows only reading the page: no input, navigation, cookie, storage or target-creation methods', () => {
     for (const method of RELAY_CDP_METHODS) {
       expect(method, method).toMatch(/^(Page|Runtime|DOM|Network|Log|Emulation|Target)\./);
+      expect(method, method).not.toMatch(/^Input\./);
       expect(method, method).not.toMatch(
-        /^Input\.|navigate|reload|close|Cookie|Storage|createTarget|BrowserContext|attachToBrowserTarget|setDeviceMetricsOverride/i,
+        /navigate|reload|close|Cookie|Storage|createTarget|BrowserContext|attachToBrowserTarget|setDeviceMetricsOverride/i,
       );
     }
   });
