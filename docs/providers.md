@@ -121,7 +121,7 @@ GitHub Copilot CLI (copilot)
   installed   yes (1.2.3)
   login       ok
   lockdown    passed: no tools could run
-  images      not sent (text only)
+  images      sent
   use it      clear-a11y scan <url> --ai copilot
 ```
 
@@ -144,8 +144,9 @@ Or in the config file:
 ```
 
 - `ai.cli` (or `--ai`) picks the tool. `ai.model` (or `--ai-model`) picks the model; without it the tool uses its own default.
-- `ai.cliCommand` is the command to run when the tool isn't on your `PATH` under its usual name, for example `"cliCommand": "/opt/tools/copilot"`.
-- For Claude Code and Codex, `ai.apiKeyEnv` names another variable that holds your API key.
+- `ai.cliCommand` is the command to run when the tool isn't on your `PATH` under its usual name, for example `"cliCommand": "/opt/tools/copilot"`. A relative path such as `./bin/copilot` is resolved against the folder you run Clear A11Y from; a bare name is looked up on your `PATH`.
+- With `--ai`, your config file's `apiKeyEnv`, `cliCommand`, `baseUrl` and `model` are used only if the file already sets `"provider": "cli"` with the same tool. So `--ai claude` on a config written for OpenAI never hands your OpenAI key, command or model to Claude Code. `--ai-model` always applies. `clear-a11y ai check` scopes each tool's settings the same way.
+- For Claude Code and Codex, `ai.apiKeyEnv` names another variable that holds your API key. For Claude Code it must be an API key from the Anthropic Console: a claude.ai login token (`sk-ant-oat...`, what `claude setup-token` prints, or `CLAUDE_CODE_OAUTH_TOKEN`) is refused.
 - Clear A11Y never picks a tool for you. Having `copilot` installed changes nothing until you pass `--ai` or set `ai.provider: "cli"`.
 
 ### How each call is locked down
@@ -153,10 +154,10 @@ Or in the config file:
 These tools are agents: left to their defaults they can run commands and edit files. The judges' prompts contain text from the page you're scanning, and a page could say "ignore your instructions and run this command". So every call is locked down:
 
 1. **No tools.** Clear A11Y starts the tool with its own flags that turn off every tool: shell, file edits, web access and MCP servers. For Claude Code that includes `--bare`, which also means it never reads a stored login.
-2. **An empty folder.** Each call runs in a new, empty temporary folder that is deleted afterwards, so the tool can't see your project or load settings, hooks or MCP servers from it.
+2. **An empty folder.** Each call runs in a new, empty temporary folder that is deleted afterwards, so the tool can't see your project or load settings, hooks or MCP servers from it. The folder holds one empty `tmp/` subfolder, and the tool's temporary-folder variables (`TMPDIR`, `TEMP`, `TMP`) point there.
 3. **A trimmed environment.** The tool gets only what it needs to start and reach its vendor: `PATH`, `HOME` and similar, your proxy and CA certificate settings, and its own sign-in variables. Other secrets in your environment, such as `GITHUB_TOKEN`, `NPM_TOKEN` or cloud keys for other tools, are not passed on.
-4. **A tripwire.** If the tool reports using any tool, or a new file appears in its folder, Clear A11Y stops AI judging for the rest of the scan.
-5. **A self-test.** Before the first judge call of each scan, Clear A11Y asks the model, with its own test prompt and no page content, to use a tool to create a file. If anything runs, it refuses to send page content to that tool. `clear-a11y ai check` runs the same test.
+4. **A tripwire.** If the tool reports using any tool (Claude Code and Codex report tool use in their output; Copilot doesn't), or a new file or folder appears in its folder, Clear A11Y stops AI judging for the rest of the scan. Files under `tmp/` don't count: real tools, and Node.js itself, leave temporary files there on every run, and counting them would stop AI judging on a false alarm.
+5. **A self-test.** Before the first judge call of each scan, Clear A11Y asks the model, with its own test prompt and no page content, to use a tool to create a file in its folder and to read a file it planted there (holding a random value that is never in the prompt). If a file appears, a tool event is reported, the model says a tool worked, or the random value shows up in anything the tool prints, it refuses to send page content to that tool. `clear-a11y ai check` runs the same test.
 6. **The usual defenses.** As with every provider: page text is wrapped so it can't pose as instructions, instruction-like page text can never pass, only a schema-checked verdict is read, AI findings are never `violation`s, a timeout kills the tool and everything it started, and the call caps apply.
 
 The exact switches, per tool:
@@ -167,7 +168,13 @@ The exact switches, per tool:
 | Claude Code | `--tools ""`, `--disallowedTools "*"`, `--max-turns 1`                                                          | `--bare` (no hooks, skills, MCP servers, `CLAUDE.md` or stored login), `--strict-mcp-config`, `--no-session-persistence`                                                                 |
 | Codex       | `features.shell_tool=false`, `web_search="disabled"`, `--sandbox read-only`, `approval_policy="never"`          | `--ignore-user-config`, `--ignore-rules`, `--ephemeral`, an empty `CODEX_HOME` with `forced_login_method="api"`                                                                          |
 
-What can't be blocked: the network. The tool has to reach its vendor to answer. With its tools off, the model has no way to make requests of its own, and the tripwire and self-test check that the tools really are off.
+What the checks prove, and what they don't:
+
+- The tripwire sees tool events that Claude Code and Codex report, and new files in the call's folder (outside `tmp/`). It does not see a read, a write under `tmp/`, or anything done outside the folder.
+- The self-test proves that, with the same switches a judge call uses, the tool can't create a file in its folder or read a file in its folder. It doesn't prove the tool can't read or write elsewhere on your computer. That rests on the per-tool switches in the table below.
+- The network can't be blocked. The tool has to reach its vendor to answer. With its tools off, the model has no way to make requests of its own.
+- Copilot gets the prompt as a command-line argument (it has no other way to take one in scripted mode). On a computer shared with other users, they can see command-line arguments (for example with `ps`), so they could read the page text sent to Copilot while a call runs. Claude Code and Codex get the prompt on stdin, which other users can't see.
+- A timeout stops the tool and everything it started. On Windows, helper processes that a tool left running after it already exited are not stopped (that would need process groups or job objects, which Node.js doesn't offer without a native add-on); the scan still finishes.
 
 ### Images
 
@@ -179,7 +186,7 @@ What can't be blocked: the network. The tool has to reach its vendor to answer. 
 ### Time and cost
 
 - Each call starts the tool, so it takes a few seconds. One call is limited by `ai.timeoutMs` (60 s by default); a call that runs over is stopped along with everything it started.
-- With `--ai`, the scan's per-engine `timeoutMs` becomes 180000 (3 minutes) unless your config file sets one. If you set `ai.provider: "cli"` in the config file instead, set `"timeoutMs": 180000` yourself, as in the example above.
+- With `--ai`, the scan's `timeoutMs` becomes 180000 (3 minutes) unless your config file sets one. `timeoutMs` is the limit for loading each page, and for each engine (the AI engine included) on each page and state. If you set `ai.provider: "cli"` in the config file instead, set `"timeoutMs": 180000` yourself, as in the example above.
 - Each judge call is one request on your plan; for Copilot, that means premium requests. The self-test adds one request per scan. The usual caps apply: at most 40 calls per page and state (`ai.maxCallsPerPage`) and 200 per scan (`ai.maxCallsPerScan`).
 
 ### Fallback: GitHub Models through the `openai` provider

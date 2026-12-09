@@ -42,7 +42,7 @@ Setup for every provider: [`docs/providers.md`](../../docs/providers.md).
 | `openai`    | supported       | API key in `OPENAI_API_KEY` (or `ai.apiKeyEnv`)       | `ai.model` required, `https://api.openai.com/v1`          |
 | `azure`     | supported       | API key in `AZURE_OPENAI_API_KEY` (or `ai.apiKeyEnv`) | `ai.baseUrl` = resource endpoint, `ai.model` = deployment |
 | `ollama`    | supported       | none (local)                                          | `ai.model` required, `http://127.0.0.1:11434`             |
-| `cli`       | supported       | the CLI's own sign-in (see below)                     | `ai.cli`: `copilot`, `claude` or `codex`; text only       |
+| `cli`       | supported       | the CLI's own sign-in (see below)                     | `ai.cli`: `copilot`, `claude` or `codex`; images: Copilot and Codex yes, Claude Code no |
 | `bedrock`   | not implemented | AWS credentials (SigV4)                               | config is validated, then a clear error                   |
 | `vertex`    | not implemented | Google ADC                                            | config is validated, then a clear error                   |
 
@@ -70,9 +70,9 @@ Nothing is sent unless you set `ai.provider`. When you do, for each page and sta
 
 **With the `cli` provider** the same page data goes to the command-line tool you chose, which sends it to its vendor (GitHub for Copilot CLI, Anthropic or your Bedrock, Vertex or Foundry account for Claude Code, OpenAI for Codex) under your login or key:
 
-- The prompt goes to the tool on stdin or as an argument, never through a shell. The tool runs in a new, empty temporary folder (deleted afterwards) with no tools enabled and a trimmed environment: only basic system variables, proxy and CA settings, and that tool's own sign-in variables. Other secrets in your environment are not passed on.
+- The prompt goes to the tool on stdin (Claude Code, Codex) or as a command-line argument (Copilot), never through a shell. A command-line argument can be read by other users of the same computer (for example with `ps`), so on a shared machine page text sent to Copilot is visible to them while the call runs. The tool runs in a new, empty temporary folder (deleted afterwards) with no tools enabled and a trimmed environment: only basic system variables, proxy and CA settings, and that tool's own sign-in variables. Other secrets in your environment are not passed on.
 - Images: Copilot and Codex get the same image crops as API providers (unless `ai.images: false`); Claude Code gets text only.
-- Before the first judge call of each scan, one extra request with a fixed test prompt (no page content) checks that the tool can't use tools. If it can, no page content is sent to it.
+- Before the first judge call of each scan, one extra request with a fixed test prompt (no page content) checks that the tool can't create a file in its folder or read a file planted there. If it can, no page content is sent to it.
 - What the vendor keeps and how it uses your prompts is set by your plan with that vendor, not by Clear A11Y.
 
 ## Judges
@@ -189,7 +189,7 @@ All under `ai` in the config (validated by `AiOptionsSchema`):
 | `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                                                                                                                  |
 | `recordingsDir`         | unset                   | `mock` only: directory of recorded responses.                                                                                                                |
 | `cli`                   | unset                   | `cli` only, required: `copilot`, `claude` or `codex`. Same as `--ai`.                                                                                        |
-| `cliCommand`            | the tool name           | `cli` only: the command to run when the tool isn't on your `PATH` under its usual name.                                                                      |
+| `cliCommand`            | the tool name           | `cli` only: the command to run when the tool isn't on your `PATH` under its usual name. A relative path such as `./bin/copilot` is resolved against the folder you run Clear A11Y from. |
 
 The runner limits each engine run to the scan's `timeoutMs` (30 s by default). Raise it (for example `"timeoutMs": 120000`) when you enable a remote provider on large pages.
 
