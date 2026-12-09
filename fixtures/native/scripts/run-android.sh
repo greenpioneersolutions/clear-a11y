@@ -90,20 +90,27 @@ check_keyboard_barrier() {
 #
 # Like check_keyboard_barrier, it runs before Appium starts, because it uses `uiautomator dump`.
 quiet_system_dialogs() {
-  local dump node title button x1 y1 x2 y2
+  local dump node title button x1 y1 x2 y2 error="" checked="" closed=0
   if ! adb shell settings put global hide_error_dialogs 1 > /dev/null 2>&1; then
     echo "::warning::Could not turn off error dialogs on the emulator (hide_error_dialogs)."
   fi
   dump="$(mktemp)"
-  for _ in $(seq 1 5); do
-    if ! adb shell uiautomator dump /sdcard/dialogs.xml > /dev/null 2>&1 \
+  # Right after boot the UI is often not idle yet and `uiautomator dump` fails, so try for up to a
+  # minute, as check_keyboard_barrier does. Close at most 5 dialogs.
+  for _ in $(seq 1 20); do
+    if ! error="$(adb shell uiautomator dump /sdcard/dialogs.xml 2>&1)" \
       || ! adb pull /sdcard/dialogs.xml "$dump" > /dev/null 2>&1; then
-      echo "::warning::uiautomator dump failed, so the screen was not checked for system dialogs."
-      break
+      sleep 3
+      continue
     fi
     # Error and ANR dialogs have "Close app" (aerr_close) and "Wait" (aerr_wait) buttons.
     if ! grep -q 'resource-id="android:id/aerr_' "$dump"; then
-      echo "No system error dialog on screen."
+      checked=yes
+      break
+    fi
+    if [ "$closed" -ge 5 ]; then
+      echo "::warning::A system dialog is still on the emulator's screen after closing 5; the scan may see it instead of the app."
+      checked=still-showing
       break
     fi
     title="$(grep -o '<node [^>]*resource-id="android:id/alertTitle"[^>]*>' "$dump" \
@@ -115,6 +122,7 @@ quiet_system_dialogs() {
       node="$(grep -o "<node [^>]*resource-id=\"android:id/$button\"[^>]*>" "$dump" || true)"
       [ -n "$node" ] && break
     done
+    x2=""
     read -r x1 y1 x2 y2 < <(printf '%s\n' "$node" \
       | sed -n 's/.* bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p') || true
     if [ -n "${x2:-}" ]; then
@@ -122,8 +130,14 @@ quiet_system_dialogs() {
     else
       adb shell input keyevent KEYCODE_BACK > /dev/null 2>&1 || true
     fi
+    closed=$((closed + 1))
     sleep 2
   done
+  case "$checked" in
+    yes) echo "No system error dialog on screen (closed ${closed})." ;;
+    still-showing) ;;
+    *) echo "::warning::uiautomator dump kept failing for a minute, so the screen was not checked for system dialogs: ${error:-no output}" ;;
+  esac
   adb shell rm -f /sdcard/dialogs.xml > /dev/null 2>&1 || true
   rm -f "$dump"
   return 0
