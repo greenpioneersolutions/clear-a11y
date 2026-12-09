@@ -24,6 +24,28 @@ export const ScanErrorSchema = z.object({
 });
 export type ScanError = z.infer<typeof ScanErrorSchema>;
 
+/** Why an engine stopped early on a page view. An enum so later reasons can be added. */
+export const INCOMPLETE_PAGE_REASONS = ['time-budget'] as const;
+export const IncompletePageReasonSchema = z.enum(INCOMPLETE_PAGE_REASONS);
+export type IncompletePageReason = z.infer<typeof IncompletePageReasonSchema>;
+
+/**
+ * One page view (url, state, viewport) where an engine stopped before it finished its work:
+ * `time-budget` when its per-page time budget ran out (ADR 0026). A record of work not done, not
+ * an error: it adds no finding and changes no exit code.
+ */
+export const IncompletePageSchema = z.object({
+  url: z.string(),
+  state: z.string(),
+  viewport: z.string(),
+  engine: z.string(),
+  reason: IncompletePageReasonSchema,
+});
+export type IncompletePage = z.infer<typeof IncompletePageSchema>;
+
+const incompletePageKey = (p: IncompletePage): string =>
+  JSON.stringify([p.url, p.state, p.viewport, p.engine]);
+
 export const ScanSummarySchema = z.object({
   total: z.number().int(),
   byTier: z.record(z.string(), z.number().int()),
@@ -74,6 +96,20 @@ export const ScanResultSchema = z.object({
     .array(OptInFamilySchema)
     .max(OPT_IN_FAMILIES.length)
     .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
+    .optional(),
+  /**
+   * Page views where an engine ran out of its per-page time budget (`engines.*.budgetMs`,
+   * `states.budgetMs`) and skipped some of its work. Run analytics makes such a run `partial` and
+   * leaves these page views out of its page hashes, so findings missing there never count as fixed
+   * (ADR 0026). Count caps (`maxPerKind`, `maxStates`, ...) are not listed. Not an error: no
+   * finding, no exit code. At most one entry per url, state, viewport and engine, sorted by them.
+   * Optional: omitted when no engine was cut short, and in older results.
+   */
+  incompletePages: z
+    .array(IncompletePageSchema)
+    .refine((list) => new Set(list.map(incompletePageKey)).size === list.length, {
+      message: 'duplicate incomplete page',
+    })
     .optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;
