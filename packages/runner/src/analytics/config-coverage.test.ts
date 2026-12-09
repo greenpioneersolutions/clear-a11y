@@ -75,8 +75,18 @@ describe('optInFromConfig by target kind', () => {
     expect(byKind({ ...all, ai: { provider: 'none' } }, 'app')).toEqual([]);
   });
 
-  it('gives an app scan nothing when ai.judges selects a subset', () => {
+  it('gives an app scan nothing when ai.judges leaves out the native judge', () => {
     expect(byKind({ ...all, ai: { provider: 'ollama', judges: ['alt-text'] } }, 'app')).toEqual([]);
+  });
+
+  it('gives an app scan ai when ai.judges lists the native judge', () => {
+    expect(
+      byKind({ ...all, ai: { provider: 'ollama', judges: ['native-label-quality'] } }, 'app'),
+    ).toEqual(['ai']);
+    // The web judges don't all run, so a URL scan still claims no ai.
+    expect(
+      byKind({ ...all, ai: { provider: 'ollama', judges: ['native-label-quality'] } }, 'url'),
+    ).toEqual(['pdf', 'persona']);
   });
 
   it('leaves url and repo kinds unchanged', () => {

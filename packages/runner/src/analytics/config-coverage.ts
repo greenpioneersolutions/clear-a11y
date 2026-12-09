@@ -1,4 +1,5 @@
 import { resolveConfig, type ClearA11yConfig, type OptInFamily } from '@clear-a11y/core';
+import { nativeLabelJudge } from '@clear-a11y/ai';
 import { WIDGET_KINDS } from '@clear-a11y/engine-widgets';
 
 /** Engine toggles that are on unless the config switches them off (every engine but `pdf`). */
@@ -32,15 +33,25 @@ function allPersonaTasksRun(config: Pick<ClearA11yConfig, 'personas' | 'ai'>): b
  * - `persona`: `personas.tasks` lists tasks and all of them can run.
  *
  * App scans run the native engine set, which has no PDF or persona engine: only `ai` can apply
- * (the native AI judges, under the same provider and `ai.judges` rule).
+ * (the native AI judge, when a provider is set and `ai.judges` is empty or lists
+ * `native-label-quality`).
  */
 export function optInFromConfig(
   config: Pick<ClearA11yConfig, 'ai' | 'engines' | 'personas'>,
   kind: ScanTargetKind = 'url',
 ): OptInFamily[] {
   const out: OptInFamily[] = [];
+  if (kind === 'app') {
+    // The native AI engine has one judge, run when `ai.judges` is empty or lists it.
+    const judges: readonly string[] = config.ai.judges;
+    if (
+      config.ai.provider !== 'none' &&
+      (judges.length === 0 || judges.includes(nativeLabelJudge.id))
+    )
+      out.push('ai');
+    return out;
+  }
   if (config.ai.provider !== 'none' && config.ai.judges.length === 0) out.push('ai');
-  if (kind === 'app') return out;
   if (config.engines.pdf) out.push('pdf');
   if (allPersonaTasksRun(config)) out.push('persona');
   return out;
