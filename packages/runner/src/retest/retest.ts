@@ -436,7 +436,9 @@ async function retestApp(
       engineRan: (engine) => engineRan(engine, ran),
       previousAll: options.previous.findings,
     });
-    return item(f, facts, currentSelector ? { currentSelector } : {});
+    // An engine that failed on the screen did not look again: not verifiable, never fixed.
+    const engine = retestEngineFacts(f, ran, result);
+    return item(f, { ...facts, ...engine }, currentSelector ? { currentSelector } : {});
   });
   return { result, items };
 }
