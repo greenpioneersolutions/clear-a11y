@@ -7,6 +7,7 @@ import {
   type StorageLike,
 } from '../shared/settings.js';
 import { BridgeClient, type SocketLike } from './bridge-client.js';
+import { browserInfo, type NavigatorLike } from './browser-info.js';
 import { DebuggerRelay, type DebuggerApi } from './debugger-relay.js';
 import { isScannableUrl, originPattern } from '../shared/urls.js';
 import { failureEvent } from './failure.js';
@@ -99,6 +100,7 @@ const bridge = new BridgeClient({
   relay,
   extensionVersion,
   onEvent: broadcast,
+  browserInfo: () => browserInfo(navigator as unknown as NavigatorLike),
 });
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);

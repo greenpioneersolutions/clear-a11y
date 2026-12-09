@@ -16,7 +16,12 @@ import {
 import { proof, randomNonce, verifyProof } from './auth.js';
 import { assertBindable, isAllowedExtensionOrigin, isLoopbackHost } from './origin.js';
 import { Pairing } from './pairing.js';
-import { parseClientMessage, type ClientMessage, type ServerMessage } from './protocol.js';
+import {
+  parseClientMessage,
+  type BrowserInfo,
+  type ClientMessage,
+  type ServerMessage,
+} from './protocol.js';
 import { RelayCore, type CdpRequest, type ExtensionPort } from './relay-core.js';
 import { runTabScan, type TabScanRequest } from './scan-tab.js';
 import { sweepStaleStorageState } from './storage-state.js';
@@ -131,6 +136,8 @@ interface ExtensionConnection {
   helloSeq: number;
   closed: boolean;
   bad: number;
+  /** The user's browser, from the latest hello (older extensions don't send it). */
+  browser: BrowserInfo | undefined;
   helloTimer: NodeJS.Timeout;
   /** Cleared once the connection is ready; closes it if that never happens. */
   unpairedTimer: NodeJS.Timeout;
@@ -303,6 +310,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       conn.unpairedTimer = unpairedTimer(() => conn);
     }
     conn.greeted = true;
+    conn.browser = message.browser;
     conn.ready = false;
     conn.challenge = undefined;
     const seq = ++conn.helloSeq;
@@ -529,6 +537,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       ready: false,
       challenge: undefined,
       helloSeq: 0,
+      browser: undefined,
       closed: false,
       bad: 0,
       helloTimer: setTimeout(() => {
@@ -588,10 +597,14 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       path,
       tabId,
       socket: undefined,
-      core: new RelayCore(port, (reply) => {
-        const socket = relay.socket;
-        if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(reply));
-      }),
+      core: new RelayCore(
+        port,
+        (reply) => {
+          const socket = relay.socket;
+          if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(reply));
+        },
+        conn.browser,
+      ),
     };
     relays.set(path, relay);
     conn.relay = relay;

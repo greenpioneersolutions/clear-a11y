@@ -84,6 +84,18 @@ describe('RelayCore browser-level handshake', () => {
     expect(calls).toEqual([]);
   });
 
+  it("reports the user's browser in Browser.getVersion when the extension named it", async () => {
+    const sent: object[] = [];
+    const browser = { product: 'Chrome/131.0.6778.86', userAgent: 'Mozilla/5.0 Chrome/131.0.0.0' };
+    const relay = new RelayCore(
+      { attach: () => Promise.resolve({}), command: () => Promise.resolve({}) },
+      (m) => sent.push(m),
+      browser,
+    );
+    await relay.handlePlaywright({ id: 1, method: 'Browser.getVersion' });
+    expect(sent).toEqual([{ id: 1, result: expect.objectContaining(browser) }]);
+  });
+
   it('sends Target.attachedToTarget before the setAutoAttach reply and attaches once', async () => {
     const { relay, sent, attachCount } = setup();
     expect(relay.attached).toBe(false);

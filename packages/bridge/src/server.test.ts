@@ -7,7 +7,7 @@ import { WebSocket } from 'ws';
 import { keyId, proof, randomNonce, verifyProof } from './auth.js';
 import { PINNED_EXTENSION_ID, PROTOCOL_VERSION } from './constants.js';
 import { CODE_TTL_MS, Pairing } from './pairing.js';
-import type { ServerMessage } from './protocol.js';
+import type { BrowserInfo, ServerMessage } from './protocol.js';
 import { TAB_SESSION } from './relay-core.js';
 import {
   liveToScanResult,
@@ -119,14 +119,20 @@ async function connect(bridge: Bridge, origin: string = EXTENSION_ORIGIN): Promi
   return { ws, inbox, send: (message) => ws.send(JSON.stringify(message)), closed };
 }
 
-function hello(auth?: { keyId: string; nonce: string }): object {
+function hello(auth?: { keyId: string; nonce: string }, browser?: BrowserInfo): object {
   return {
     type: 'hello',
     protocol: PROTOCOL_VERSION,
     extensionVersion: '0.1.0',
     ...(auth ? { auth } : {}),
+    ...(browser ? { browser } : {}),
   };
 }
+
+const BROWSER: BrowserInfo = {
+  product: 'Chrome/131.0.6778.86',
+  userAgent: 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+};
 
 type ChallengeMessage = Extract<ServerMessage, { type: 'challenge' }>;
 
@@ -135,8 +141,9 @@ async function helloWithToken(
   client: Client,
   token: string,
   nonce: string = randomNonce(),
+  browser?: BrowserInfo,
 ): Promise<{ nonce: string; reply: ServerMessage }> {
-  client.send(hello({ keyId: await keyId(token), nonce }));
+  client.send(hello({ keyId: await keyId(token), nonce }, browser));
   return { nonce, reply: await client.inbox.next() };
 }
 
@@ -146,8 +153,12 @@ function asChallenge(message: ServerMessage): ChallengeMessage {
 }
 
 /** The extension's side of a reconnect: check the bridge's proof, send ours, return the answer. */
-async function authenticate(client: Client, token: string): Promise<ServerMessage> {
-  const { nonce, reply } = await helloWithToken(client, token);
+async function authenticate(
+  client: Client,
+  token: string,
+  browser?: BrowserInfo,
+): Promise<ServerMessage> {
+  const { nonce, reply } = await helloWithToken(client, token, undefined, browser);
   const challenge = asChallenge(reply);
   expect(await verifyProof(token, 'bridge', nonce, challenge.nonce, challenge.proof)).toBe(true);
   client.send({ type: 'auth', proof: await proof(token, 'extension', nonce, challenge.nonce) });
@@ -157,6 +168,7 @@ async function authenticate(client: Client, token: string): Promise<ServerMessag
 /** Pairs with the fixed code and proves the token; returns a ready client. */
 async function readyClient(
   bridge: Bridge,
+  browser?: BrowserInfo,
 ): Promise<Client & { ready: ServerMessage; token: string }> {
   const client = await connect(bridge);
   client.send(hello());
@@ -164,7 +176,7 @@ async function readyClient(
   client.send({ type: 'pair', code: CODE });
   const paired = await client.inbox.next();
   if (paired.type !== 'paired') throw new Error(`expected paired, got ${paired.type}`);
-  const ready = await authenticate(client, paired.token);
+  const ready = await authenticate(client, paired.token, browser);
   expect(ready).toMatchObject({ type: 'ready' });
   return { ...client, ready, token: paired.token };
 }
@@ -789,7 +801,7 @@ describe('startBridge: scans', () => {
       return { result: scanResult, html: '' };
     });
     const bridge = await start({ runScan });
-    const client = await readyClient(bridge);
+    const client = await readyClient(bridge, BROWSER);
     client.send(scanMessage());
 
     const attach = await client.inbox.next();
@@ -831,7 +843,7 @@ describe('startBridge: scans', () => {
     client.send({ type: 'cdp-response', reqId: cookies.reqId, result: { cookies: [] } });
 
     expect(await playwrightSaw.promise).toEqual([
-      { id: 1, result: expect.objectContaining({ product: 'Chrome/ClearA11yRelay' }) },
+      { id: 1, result: expect.objectContaining(BROWSER) },
       {
         method: 'Target.attachedToTarget',
         params: expect.objectContaining({

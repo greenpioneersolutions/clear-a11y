@@ -125,6 +125,32 @@ describe('protocol 2: the session token never travels after pairing', () => {
   });
 });
 
+describe('hello: the browser the extension runs in', () => {
+  const hello = (browser?: unknown) =>
+    JSON.stringify({
+      type: 'hello',
+      protocol: PROTOCOL_VERSION,
+      extensionVersion: '0.1.0',
+      ...(browser === undefined ? {} : { browser }),
+    });
+  const userAgent = 'Mozilla/5.0 (Macintosh) Chrome/131.0.0.0 Safari/537.36';
+
+  it('accepts a product and user agent, and works without them (older extensions)', () => {
+    const browser = { product: 'Chrome/131.0.6778.86', userAgent };
+    expect(parseClientMessage(hello(browser))).toMatchObject({ browser });
+    expect(parseClientMessage(hello())).not.toHaveProperty('browser');
+  });
+
+  it('rejects a product that is not a name and a dotted version, or an over-long user agent', () => {
+    for (const product of ['', 'Chrome', 'Chrome/', 'Chrome/131.x', '<b>/1', 'Chrome/1 evil']) {
+      expect(parseClientMessage(hello({ product, userAgent })), product).toBeUndefined();
+    }
+    expect(
+      parseClientMessage(hello({ product: 'Chrome/131', userAgent: 'x'.repeat(513) })),
+    ).toBeUndefined();
+  });
+});
+
 describe('client messages', () => {
   it.each(clientMessages)('round-trips $type', (message) => {
     expect(parseClientMessage(JSON.stringify(message))).toEqual(message);

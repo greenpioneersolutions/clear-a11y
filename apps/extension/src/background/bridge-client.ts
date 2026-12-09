@@ -8,6 +8,7 @@ import {
   proof,
   randomNonce,
   verifyProof,
+  type BrowserInfo,
   type ClientMessage,
   type ServerMessage,
 } from '@clear-a11y/bridge/protocol';
@@ -40,6 +41,8 @@ export interface BridgeClientDeps {
   newId?: () => string;
   /** How long a Local scan may run before the extension gives up on it. Defaults to SCAN_TIMEOUT_MS. */
   scanTimeoutMs?: number;
+  /** The browser the extension runs in, sent in the hello (browser-info.ts). Left out when absent. */
+  browserInfo?: () => Promise<BrowserInfo | undefined>;
 }
 
 export type ConnectionEvent = Extract<PanelEvent, { type: 'connection' }>;
@@ -349,6 +352,12 @@ export class BridgeClient {
     } catch {
       token = undefined;
     }
+    let browser: BrowserInfo | undefined;
+    try {
+      browser = await this.deps.browserInfo?.();
+    } catch {
+      browser = undefined;
+    }
     if (this.socket !== socket) return;
     this.challenged = false;
     this.bridgeProven = false;
@@ -361,6 +370,7 @@ export class BridgeClient {
       ...(this.helloAuth && id !== undefined
         ? { auth: { keyId: id, nonce: this.helloAuth.clientNonce } }
         : {}),
+      ...(browser ? { browser } : {}),
     });
   }
 

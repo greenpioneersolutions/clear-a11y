@@ -25,6 +25,12 @@ export const TAB_SESSION = 'clear-a11y-tab';
  */
 export const FALLBACK_BROWSER_CONTEXT_ID = 'clear-a11y-default-context';
 
+/** What the relay answers Browser.getVersion with when the extension did not say which browser it is. */
+export const PLACEHOLDER_BROWSER = {
+  product: 'Chrome/ClearA11yRelay',
+  userAgent: 'ClearA11yRelay',
+};
+
 const RELAY_ERROR_CODE = -32000;
 const NOT_AVAILABLE = 'Not available through the Clear A11Y extension relay';
 const DETACHED = 'The Clear A11Y extension detached from the tab';
@@ -106,6 +112,8 @@ export class RelayCore {
   constructor(
     private readonly port: ExtensionPort,
     private readonly send: (message: object) => void,
+    /** The user's browser, from the extension's hello; Browser.getVersion reports it. */
+    private readonly browser: { product: string; userAgent: string } = PLACEHOLDER_BROWSER,
   ) {}
 
   get attached(): boolean {
@@ -182,9 +190,9 @@ export class RelayCore {
       case 'Browser.getVersion':
         return {
           protocolVersion: '1.3',
-          product: 'Chrome/ClearA11yRelay',
+          product: this.browser.product,
           revision: '',
-          userAgent: 'ClearA11yRelay',
+          userAgent: this.browser.userAgent,
           jsVersion: '',
         };
       case 'Target.setAutoAttach':
