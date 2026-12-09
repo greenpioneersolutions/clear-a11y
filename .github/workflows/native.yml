@@ -10,26 +10,16 @@ name: Native apps (Appium)
 #
 # The device steps live in fixtures/native/scripts/run-android.sh and run-ios.sh, so a contributor
 # can run exactly what CI runs (see fixtures/native/README.md).
+#
+# The workflow runs on every pull request so that the `native-gate` job always reports a result
+# and can be a required status check (issue #45). A path filter under `on:` can't do that: a
+# required check from a workflow that never starts leaves the pull request waiting forever. The
+# `changes` job decides whether native paths changed; the Android and iOS jobs only run when they
+# did, and `native-gate` passes when nothing native changed, or when both device jobs passed.
 on:
   pull_request:
-    paths:
-      - 'packages/device/**'
-      - 'packages/engines/native/**'
-      - 'packages/runner/src/app/**'
-      - 'packages/runner/test/native.integration.test.ts'
-      - 'fixtures/native/**'
-      - 'fixtures/expected-native/**'
-      - '.github/workflows/native.yml'
   push:
     branches: [main]
-    paths:
-      - 'packages/device/**'
-      - 'packages/engines/native/**'
-      - 'packages/runner/src/app/**'
-      - 'packages/runner/test/native.integration.test.ts'
-      - 'fixtures/native/**'
-      - 'fixtures/expected-native/**'
-      - '.github/workflows/native.yml'
   workflow_dispatch:
 
 permissions:
@@ -49,8 +39,55 @@ env:
   APPIUM_VERSION: '3'
 
 jobs:
+  changes:
+    name: Check for native changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      native: ${{ steps.diff.outputs.native }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          # Full history, so both ends of the compared range are present.
+          fetch-depth: 0
+
+      # The one list of native paths. A pull request is compared from where it branched off
+      # (what GitHub shows as its changed files); a push to main from the commit before the push.
+      # Anything that can't be compared, and a manual run, counts as a native change, so the
+      # device jobs run rather than being skipped by mistake.
+      - name: Compare the changed files with the native paths
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          NATIVE_PATHS: '^(packages/device/|packages/engines/native/|packages/runner/src/app/|packages/runner/test/native\.integration\.test\.ts$|fixtures/native/|fixtures/expected-native/|\.github/workflows/native\.yml$)'
+        run: |
+          case "$EVENT" in
+            pull_request) range="${BASE_SHA}...${HEAD_SHA}" ;;
+            push) range="${BEFORE}..${GITHUB_SHA}" ;;
+            *) range="" ;;
+          esac
+          native=true
+          if [ -z "$range" ]; then
+            echo "A ${EVENT} run always runs the device jobs."
+          elif ! changed="$(git diff --name-only "$range")"; then
+            echo "::warning::Could not compare ${range}; running the device jobs to be safe."
+          elif printf '%s\n' "$changed" | grep -Eq "$NATIVE_PATHS"; then
+            echo "Native paths changed:"
+            printf '%s\n' "$changed" | grep -E "$NATIVE_PATHS"
+          else
+            native=false
+            echo "No native paths changed: the device jobs are skipped."
+          fi
+          echo "native=${native}" >> "$GITHUB_OUTPUT"
+
   android:
     name: Android emulator (UiAutomator2)
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -129,6 +166,8 @@ jobs:
 
   ios:
     name: iOS simulator (XCUITest)
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: macos-latest
     timeout-minutes: 120
     steps:
@@ -169,3 +208,39 @@ jobs:
           name: native-results-ios
           path: native-results/
           if-no-files-found: warn
+
+  # The required status check (set in branch protection). It always runs, so a pull request that
+  # changes nothing native gets a passing result instead of waiting for checks that never start.
+  gate:
+    name: native-gate
+    needs: [changes, android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the native results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          NATIVE: ${{ needs.changes.outputs.native }}
+          ANDROID: ${{ needs.android.result }}
+          IOS: ${{ needs.ios.result }}
+        run: |
+          if [ "$CHANGES" != success ]; then
+            echo "::error::The native change check did not finish (${CHANGES})."
+            exit 1
+          fi
+          # Only an explicit "false" skips the device results. An empty or unexpected value fails.
+          if [ "$NATIVE" = false ]; then
+            echo "No native paths changed: nothing to check."
+            exit 0
+          fi
+          if [ "$NATIVE" != true ]; then
+            echo "::error::The native change check gave no clear answer (native='${NATIVE}')."
+            exit 1
+          fi
+          if [ "$ANDROID" = success ] && [ "$IOS" = success ]; then
+            echo "The Android and iOS scans passed."
+            exit 0
+          fi
+          echo "::error::Native paths changed, so both device jobs must pass. Android: ${ANDROID}, iOS: ${IOS}."
+          exit 1
