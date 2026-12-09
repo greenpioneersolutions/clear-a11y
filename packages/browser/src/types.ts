@@ -2,6 +2,7 @@ import type {
   ClearA11yConfig,
   Evidence,
   Finding,
+  IncompletePageReason,
   OptInFamily,
   Rect,
   ScannedPage,
@@ -80,6 +81,15 @@ export interface PageContext {
    * (unit tests, other hosts), so engines call it as `ctx.recordPass?.(...)`.
    */
   recordPass?: (pass: PassInput) => void;
+  /**
+   * Reports that the engine stopped early on this page view: `time-budget` when its per-page time
+   * budget ran out and it skipped work it would otherwise have done (count caps such as
+   * `maxPerKind` don't count). The runner tags it with the engine name and this page view and
+   * lists it in `ScanResult.incompletePages`, so run analytics doesn't count the page view as
+   * covered (ADR 0026). Optional, like `recordPass`: engines call it as
+   * `ctx.reportIncomplete?.('time-budget')`, once per page view is enough.
+   */
+  reportIncomplete?: (reason: IncompletePageReason) => void;
   /**
    * Shares an observation with engines that run later on the same page, state and viewport
    * (ADR 0018). Optional, like `recordPass`; the runner tags it with this page view.
