@@ -1,4 +1,6 @@
-import { PAGE_DATA_TAG } from '../../delimit.js';
+import { dataBlockRegExp } from '../../delimit.js';
+import { AiProviderError } from '../../errors.js';
+import { imageFiles } from './images.js';
 import type { CliAdapter, CliInvocation, CliParsed, CliRequest, CliRunResult } from './types.js';
 import { cliPromptText } from './prompt.js';
 
@@ -30,33 +32,20 @@ const EXCLUDED_TOOLS = [
 
 const DENY_RULES = ['shell', 'write', 'read', 'url', 'memory'];
 
-const BLOCK_RE = new RegExp(`(<${PAGE_DATA_TAG} nonce="[A-Za-z0-9]+">)([\\s\\S]*?)(</${PAGE_DATA_TAG}>)`, 'g');
-
 /**
  * Copilot reads `@path` in a prompt and includes that file. Inside page-data blocks (JSON) every
  * `@` becomes the JSON escape `\u0040`: same value for the model, but no file mention.
  */
 export function neutralizeAtMentions(prompt: string): string {
   return prompt.replace(
-    BLOCK_RE,
+    dataBlockRegExp(),
     (_m, open: string, body: string, close: string) => `${open}${body.replace(/@/g, '\\u0040')}${close}`,
   );
 }
 
-function imageExt(mediaType: string): string {
-  switch (mediaType.toLowerCase()) {
-    case 'image/png':
-      return 'png';
-    case 'image/jpeg':
-    case 'image/jpg':
-      return 'jpg';
-    case 'image/gif':
-      return 'gif';
-    case 'image/webp':
-      return 'webp';
-    default:
-      return 'bin';
-  }
+/** Max prompt length that fits on the command line (Windows is much tighter). */
+export function copilotPromptLimit(platform: string = process.platform): number {
+  return platform === 'win32' ? 30_000 : 120_000;
 }
 
 /** Unwraps a single ```json fenced block if the whole answer is one. */
@@ -82,6 +71,11 @@ export const copilotAdapter: CliAdapter = {
   },
   build(req: CliRequest): CliInvocation {
     const promptText = neutralizeAtMentions(cliPromptText(req));
+    if (promptText.length > copilotPromptLimit()) {
+      throw new AiProviderError(
+        `The prompt is too long for the copilot command line (${promptText.length} characters). Lower ai.maxCandidatesPerJudge or use another provider.`,
+      );
+    }
     const args = [
       '-p',
       promptText,
@@ -95,11 +89,10 @@ export const copilotAdapter: CliAdapter = {
     ];
     if (req.model) args.push(`--model=${req.model}`);
     const files: Record<string, string | Buffer> = {};
-    (req.images ?? []).forEach((img, i) => {
-      const name = `image-${i}.${imageExt(img.mediaType)}`;
-      files[name] = Buffer.from(img.data, 'base64');
+    for (const { name, data } of imageFiles(req.images)) {
+      files[name] = data;
       args.push(`--attachment=${name}`);
-    });
+    }
     return { args, env: {}, ...(Object.keys(files).length ? { files } : {}) };
   },
   parse(result: CliRunResult): CliParsed {

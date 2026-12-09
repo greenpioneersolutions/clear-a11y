@@ -2,24 +2,10 @@ import { join } from 'node:path';
 import { AiConfigError, AiProviderError } from '../../errors.js';
 import type { CliAdapter, CliInvocation, CliParsed, CliRequest, CliRunResult } from './types.js';
 import { cliPromptText } from './prompt.js';
+import { imageFiles } from './images.js';
+import { excerpt } from './text.js';
 
 const TOOL_ITEM_TYPES = new Set(['command_execution', 'file_change', 'mcp_tool_call', 'web_search']);
-
-function imageExtension(mediaType: string): string {
-  switch (mediaType.toLowerCase()) {
-    case 'image/png':
-      return 'png';
-    case 'image/jpeg':
-    case 'image/jpg':
-      return 'jpg';
-    case 'image/gif':
-      return 'gif';
-    case 'image/webp':
-      return 'webp';
-    default:
-      return 'bin';
-  }
-}
 
 function build(req: CliRequest): CliInvocation {
   const files: Record<string, string | Buffer> = { 'codex-home/.keep': '' };
@@ -50,11 +36,10 @@ function build(req: CliRequest): CliInvocation {
     files['schema.json'] = JSON.stringify(req.jsonSchema);
   }
   if (req.model) args.push('-m', req.model);
-  (req.images ?? []).forEach((img, i) => {
-    const name = `image-${i}.${imageExtension(img.mediaType)}`;
-    files[name] = Buffer.from(img.data, 'base64');
+  for (const { name, data } of imageFiles(req.images)) {
+    files[name] = data;
     args.push('-i', name);
-  });
+  }
   args.push('-');
   return {
     args,
@@ -62,6 +47,7 @@ function build(req: CliRequest): CliInvocation {
     stdin: cliPromptText(req),
     files,
     answerFile: 'answer.txt',
+    ignorePaths: ['codex-home/'],
   };
 }
 
@@ -94,8 +80,9 @@ function parse(result: CliRunResult): CliParsed {
     if (typeof ev['model'] === 'string') model = ev['model'];
   }
   const answer = result.answerFileText?.trim() ? result.answerFileText.trim() : lastMessage?.trim();
+  if (toolEvents.length > 0) return { text: answer ?? '', model, toolEvents };
   if (!answer) {
-    throw new AiProviderError(failure ? `codex reported an error: ${failure}` : 'codex returned no answer');
+    throw new AiProviderError(failure ? `codex reported an error: ${excerpt(failure)}` : 'codex returned no answer');
   }
   return { text: answer, model, toolEvents };
 }

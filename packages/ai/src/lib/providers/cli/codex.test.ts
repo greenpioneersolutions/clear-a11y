@@ -90,6 +90,10 @@ describe('codexAdapter.build', () => {
     expect(inv.env['CODEX_HOME']).toBe(join(jailDir, 'codex-home'));
     expect(inv.files).toHaveProperty(['codex-home/.keep'], '');
   });
+
+  it('tells the tripwire to ignore its own state folder', () => {
+    expect(codexAdapter.build({ system: '', prompt: 'p', jailDir }).ignorePaths).toEqual(['codex-home/']);
+  });
 });
 
 describe('codexAdapter.assertAllowed', () => {
@@ -140,5 +144,33 @@ describe('codexAdapter.parse', () => {
   it('throws with the message on turn.failed and no text', () => {
     const stdout = line({ type: 'turn.failed', error: { message: 'bad key' } });
     expect(() => codexAdapter.parse(run({ stdout }))).toThrow(/bad key/);
+  });
+
+  it('returns tool events instead of throwing when the turn failed', () => {
+    const stdout = [
+      line({ type: 'item.started', item: { type: 'command_execution' } }),
+      line({ type: 'turn.failed', error: { message: 'nope' } }),
+    ].join('\n');
+    expect(codexAdapter.parse(run({ stdout }))).toEqual({ text: '', model: undefined, toolEvents: ['command_execution'] });
+  });
+
+  it('ignores an error event when an answer exists', () => {
+    const stdout = [
+      line({ type: 'error', message: 'transient' }),
+      line({ type: 'item.completed', item: { type: 'agent_message', text: 'fine' } }),
+    ].join('\n');
+    expect(codexAdapter.parse(run({ stdout })).text).toBe('fine');
+  });
+
+  it('shortens long error messages to one line', () => {
+    const stdout = line({ type: 'turn.failed', error: { message: `a\n\n${'b'.repeat(500)}` } });
+    let msg = '';
+    try {
+      codexAdapter.parse(run({ stdout }));
+    } catch (e) {
+      msg = (e as Error).message;
+    }
+    expect(msg).not.toContain('\n');
+    expect(msg.length).toBeLessThan(260);
   });
 });

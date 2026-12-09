@@ -118,4 +118,23 @@ describe('claudeAdapter.parse', () => {
     );
     expect(out.toolEvents).toEqual(['Bash', 'Read']);
   });
+
+  it('returns the breach, not an error, when is_error comes with permission denials', () => {
+    const out = claudeAdapter.parse(
+      run(JSON.stringify({ type: 'result', subtype: 'error_max_turns', is_error: true, permission_denials: [{ tool_name: 'Bash' }] })),
+    );
+    expect(out.toolEvents).toEqual(['Bash']);
+    expect(out.text).toBe('');
+  });
+
+  it('rejects a JSON array or scalar', () => {
+    expect(() => claudeAdapter.parse(run('[1]'))).toThrow(AiProviderError);
+    expect(() => claudeAdapter.parse(run('5'))).toThrow(AiProviderError);
+  });
+
+  it('throws when there is no result text and no breach', () => {
+    expect(() => claudeAdapter.parse(run(JSON.stringify({ type: 'result', is_error: false })))).toThrow(
+      'claude returned no result text',
+    );
+  });
 });

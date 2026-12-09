@@ -22,6 +22,8 @@ export interface CliInvocation {
   files?: Record<string, string | Buffer>;
   /** Relative path in the jail that holds the final answer (codex -o). */
   answerFile?: string;
+  /** Relative path prefixes in the jail that the CLI itself writes to (its own state); the file tripwire ignores files under them. */
+  ignorePaths?: string[];
 }
 
 export interface CliRunResult {

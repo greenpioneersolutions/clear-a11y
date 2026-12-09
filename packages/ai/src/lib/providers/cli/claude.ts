@@ -1,6 +1,7 @@
 import { AiConfigError, AiProviderError } from '../../errors.js';
 import type { CliAdapter, CliInvocation, CliParsed, CliRequest, CliRunResult } from './types.js';
 import { cliPromptText } from './prompt.js';
+import { excerpt } from './text.js';
 
 const CLOUD_FLAGS = ['CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'] as const;
 
@@ -25,10 +26,6 @@ const ENV_ALLOWLIST = [
   'ANTHROPIC_FOUNDRY_BASE_URL',
   // Never CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_AUTH_TOKEN: those are subscription logins.
 ] as const;
-
-function excerpt(text: string): string {
-  return text.slice(0, 200);
-}
 
 function isCloudFlagOn(value: string | undefined): boolean {
   if (!value) return false;
@@ -80,8 +77,8 @@ export const claudeAdapter: CliAdapter = {
     } catch {
       throw new AiProviderError(`claude returned output that is not JSON: ${excerpt(result.stdout)}`);
     }
-    if (typeof obj !== 'object' || obj === null) {
-      throw new AiProviderError(`claude returned output that is not JSON: ${excerpt(result.stdout)}`);
+    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+      throw new AiProviderError(`claude returned output that is not a JSON object: ${excerpt(result.stdout)}`);
     }
     const o = obj as {
       subtype?: unknown;
@@ -90,22 +87,23 @@ export const claudeAdapter: CliAdapter = {
       permission_denials?: unknown;
       modelUsage?: unknown;
     };
-    const text = typeof o.result === 'string' ? o.result : '';
-    if (o.is_error === true) {
-      const what = text || (typeof o.subtype === 'string' ? o.subtype : 'unknown error');
-      throw new AiProviderError(`claude reported an error: ${excerpt(what)}`);
-    }
-    const parsed: CliParsed = { text, toolEvents: [] };
-    if (typeof o.modelUsage === 'object' && o.modelUsage !== null) {
-      const first = Object.keys(o.modelUsage)[0];
-      if (first) parsed.model = first;
-    }
+    const toolEvents: string[] = [];
     if (Array.isArray(o.permission_denials)) {
       for (const d of o.permission_denials) {
         const name = (d as { tool_name?: unknown } | null)?.tool_name;
-        parsed.toolEvents.push(typeof name === 'string' ? name : 'unknown');
+        toolEvents.push(typeof name === 'string' ? name : 'unknown');
       }
     }
-    return parsed;
+    let model: string | undefined;
+    if (typeof o.modelUsage === 'object' && o.modelUsage !== null) model = Object.keys(o.modelUsage)[0];
+    const resultText = typeof o.result === 'string' ? o.result : undefined;
+    // A breach wins over any error: the provider turns toolEvents into a lockdown failure.
+    if (toolEvents.length > 0) return { text: resultText ?? '', ...(model ? { model } : {}), toolEvents };
+    if (o.is_error === true) {
+      const what = resultText || (typeof o.subtype === 'string' ? o.subtype : 'unknown error');
+      throw new AiProviderError(`claude reported an error: ${excerpt(what)}`);
+    }
+    if (resultText === undefined) throw new AiProviderError('claude returned no result text');
+    return { text: resultText, ...(model ? { model } : {}), toolEvents };
   },
 };

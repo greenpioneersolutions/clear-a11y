@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { copilotAdapter, neutralizeAtMentions } from './copilot.js';
-import { delimitPageData } from '../../delimit.js';
+import { copilotAdapter, copilotPromptLimit, neutralizeAtMentions } from './copilot.js';
+import { buildPrompt, delimitPageData } from '../../delimit.js';
 
 const base = { system: 'SYS', prompt: 'USER', jailDir: '/tmp/jail' };
 const EXCLUDED =
@@ -68,7 +68,31 @@ describe('copilotAdapter.build', () => {
   });
 });
 
+describe('copilot prompt size guard', () => {
+  it('has per-platform limits', () => {
+    expect(copilotPromptLimit('win32')).toBe(30_000);
+    expect(copilotPromptLimit('darwin')).toBe(120_000);
+    expect(copilotPromptLimit('linux')).toBe(120_000);
+  });
+  it('throws when the prompt is over the limit on this platform', () => {
+    const limit = copilotPromptLimit();
+    const big = 'x'.repeat(limit + 1);
+    expect(() => copilotAdapter.build({ ...base, prompt: big })).toThrow(/too long for the copilot command line/);
+    expect(() => copilotAdapter.build({ ...base, prompt: 'x'.repeat(limit - 100) })).not.toThrow();
+  });
+});
+
 describe('neutralizeAtMentions', () => {
+  it('escapes every @ in nested data from the real buildPrompt, keeping the value', () => {
+    const data = { a: '@x', n: { b: ['@y', { c: 'me@example.com' }], d: 1 }, '@key': true };
+    const prompt = buildPrompt('Judge @this:\n{{page_data}}\nthanks @you', data, 'abc123def');
+    const out = neutralizeAtMentions(prompt);
+    const body = /<page_data[^>]*>([\s\S]*)<\/page_data>/.exec(out)?.[1] ?? '';
+    expect(body).not.toContain('@');
+    expect(JSON.parse(body)).toEqual(data);
+    expect(out.startsWith('Judge @this:')).toBe(true);
+    expect(out.endsWith('thanks @you')).toBe(true);
+  });
   it('replaces @ inside a block and keeps it outside', () => {
     const out = neutralizeAtMentions('hi @a\n<page_data nonce="abcdef">{"x":"@b"}</page_data>\nbye @c');
     expect(out).toBe('hi @a\n<page_data nonce="abcdef">{"x":"\\u0040b"}</page_data>\nbye @c');
