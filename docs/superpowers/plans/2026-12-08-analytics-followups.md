@@ -52,6 +52,16 @@
 33. **Unlinted Angular templates.**
     - When the repo has Angular (`detection.linters` includes `angular`) and the template rules weren't loaded (`trustRepoPlugins` off, or the plugin failed to load), the lint result reports it. `scan-repo.ts` then sets `lintTruncated: true`, so the existing `pages` narrowing applies.
     - Frameworks with no lint rules (`detection.unsupported`) don't count: they are skipped on every run, so the scanned area stays the same.
+34. **engine-visual reports its time budget.**
+    - Its deadline is `max(5s, 0.8 × timeoutMs)`. The contrast, non-text contrast and hover loops stop on it through `VisualRun.outOfTime(needMs)`, which calls `ctx.reportIncomplete?.('time-budget')` once per run (one page view), the first time it stops a loop with work left.
+    - Items a loop would skip anyway (no usable color or box) are checked before the budget, so they never count as cut work. engine-at's form probe does the same (a form with no submit button or with native validation).
+    - The incompletePages helpers (`incompletePageKey`, `orderIncompletePages`, `incompletePagesField`) live in core next to `IncompletePageSchema`, whose refine uses the same key; runner and repo import them.
+35. **Run diffs honor `incompletePages`.**
+    - `coversFinding` (core `diff.ts`) returns false when the current run has an `incompletePages` entry for the finding's engine and page view, as it does for a `ScanError` there. The finding is `unverified`, not `fixed`.
+    - Core `engineStoppedOn(run, finding)` returns `'error' | 'time-budget' | undefined` and backs both `coversFinding` and retest.
+36. **Retest honors errors and `incompletePages`.**
+    - Retest's `engineRan` fact is false for a finding whose engine has a `ScanError` or an `incompletePages` entry on the finding's page view in the retest scan (site retests and repo runtime findings), so it is `not-verifiable`, not fixed.
+    - `RetestFacts.engineStopped?: 'error' | 'time-budget'` says why; the note reads "failed on this page" or "did not finish on this page" instead of "did not run in this retest".
 
 ## Task 1: Time budgets (decisions 28–31)
 
