@@ -157,4 +157,36 @@ describe('unexpectedFiles', () => {
       expect(await unexpectedFiles(dir, ['schema.json'])).toEqual(['sub/evil.sh']);
     });
   });
+
+  it('reports empty folders with a trailing slash, but not folders holding expected files', async () => {
+    await withJail(async (dir) => {
+      await mkdir(path.join(dir, 'home'));
+      await writeFile(path.join(dir, 'home', '.keep'), '');
+      await mkdir(path.join(dir, 'pwned'));
+      await mkdir(path.join(dir, 'a', 'b'), { recursive: true });
+      expect(await unexpectedFiles(dir, ['home/.keep'])).toEqual(['a/b/', 'pwned/']);
+    });
+  });
+
+  const canLockFolders = process.platform !== 'win32' && process.getuid?.() !== 0;
+
+  it.skipIf(!canLockFolders)('reports a folder it cannot list instead of throwing', async () => {
+    await withJail(async (dir) => {
+      const locked = path.join(dir, 'locked');
+      await mkdir(locked);
+      await writeFile(path.join(dir, 'ok.txt'), 'x');
+      await chmod(locked, 0o000);
+      try {
+        expect(await unexpectedFiles(dir, [])).toEqual(['<unreadable: locked>', 'ok.txt']);
+      } finally {
+        await chmod(locked, 0o700);
+      }
+    });
+  });
+
+  it('reports a missing jail as unreadable', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-jail-test-'));
+    await rm(dir, { recursive: true, force: true });
+    expect(await unexpectedFiles(dir, [])).toEqual(['<unreadable: .>']);
+  });
 });

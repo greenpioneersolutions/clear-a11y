@@ -1,8 +1,8 @@
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fakeSpawn, isProbe, type FakeCall, type FakeRun } from '../../../../test/fake-cli.js';
+import { callText, fakeSpawn, isProbe, type FakeCall, type FakeRun } from '../../../../test/fake-cli.js';
 import { parseAiOptions, type AiOptionsInput } from '../../config.js';
 import { AiConfigError, AiProviderError } from '../../errors.js';
 import { createProvider } from '../index.js';
@@ -205,6 +205,85 @@ describe('createCliProvider: tripwire during judge calls', () => {
     await expect(bad.provider.complete(req)).rejects.toThrow(/Lockdown breach: .*codex-home\/log\.txt/);
   });
 
+  it('matches ignorePaths as folder prefixes, with or without a trailing slash', async () => {
+    ADAPTERS.copilot = fakeAdapter({
+      build: (r) => ({ args: ['-p', cliPromptText(r)], env: {}, ignorePaths: ['codex-home'] }),
+    });
+    const ok = setup(async (c) => {
+      if (isProbe(c)) return PROBE_OK;
+      await mkdir(path.join(c.options.cwd, 'codex-home', 'empty'), { recursive: true });
+      return { stdout: VERDICT, files: { 'codex-home/log.txt': 'state' } };
+    });
+    await expect(ok.provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
+
+    const bad = setup(probeThen({ stdout: VERDICT, files: { 'codex-home-evil.txt': 'x' } }));
+    await expect(bad.provider.complete(req)).rejects.toThrow(/Lockdown breach: .*codex-home-evil\.txt/);
+  });
+
+  it('throws a lockdown breach when an empty folder appears', async () => {
+    const { provider } = setup(async (c) => {
+      if (isProbe(c)) return PROBE_OK;
+      await mkdir(path.join(c.options.cwd, 'pwned'));
+      return JUDGE_OK;
+    });
+    const err = await provider.complete(req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiConfigError);
+    expect((err as Error).message).toMatch(/Lockdown breach: .*new file pwned\//);
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'throws a lockdown breach when a folder in the jail cannot be listed',
+    async () => {
+      const { provider } = setup(async (c) => {
+        if (isProbe(c)) return PROBE_OK;
+        const locked = path.join(c.options.cwd, 'd');
+        await mkdir(locked);
+        await chmod(locked, 0o000);
+        return JUDGE_OK;
+      });
+      const err = await provider.complete(req).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AiConfigError);
+      expect((err as Error).message).toMatch(/Lockdown breach: .*unreadable: d/);
+      await expect(provider.complete(req)).rejects.toThrow(/Lockdown breach/);
+      expect(await readdir(tmp)).toEqual([]);
+    },
+  );
+
+  it('fails an in-flight call that finishes after another call tripped the breach', async () => {
+    ADAPTERS.copilot = fakeAdapter();
+    let releaseSlow!: () => void;
+    const slowMayFinish = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    const { provider } = setup(async (c) => {
+      if (isProbe(c)) return PROBE_OK;
+      if (callText(c).includes('slow call')) {
+        await slowMayFinish;
+        return JUDGE_OK;
+      }
+      return { stdout: JSON.stringify({ text: VERDICT, toolEvents: ['shell'] }) };
+    });
+    const slow = provider.complete({ ...req, prompt: 'slow call' }).catch((e: unknown) => e);
+    const breach = await provider.complete(req).catch((e: unknown) => e);
+    expect((breach as Error).message).toMatch(/Lockdown breach/);
+    releaseSlow();
+    const late = await slow;
+    expect(late).toBeInstanceOf(AiConfigError);
+    expect((late as Error).message).toMatch(/Lockdown breach/);
+  });
+
+  it('strips control characters and newlines from tool and file names in the message', async () => {
+    ADAPTERS.copilot = fakeAdapter();
+    const { provider } = setup(
+      probeThen({ stdout: JSON.stringify({ text: VERDICT, toolEvents: ['shell\n\u001b[31mFAKE LINE\r\u0007'] }) }),
+    );
+    const msg = ((await provider.complete(req).catch((e: unknown) => e)) as Error).message;
+    expect(msg).toMatch(/Lockdown breach/);
+    // eslint-disable-next-line no-control-regex
+    expect(msg).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    expect(msg).toContain('shell');
+  });
+
   it("doesn't count the adapter's own files and answer file as new files (nested paths)", async () => {
     ADAPTERS.copilot = fakeAdapter({
       build: (r) => ({
@@ -262,6 +341,45 @@ describe('createCliProvider: errors', () => {
     const err = await provider.complete(req).catch((e: unknown) => e);
     expect((err as Error).message).not.toContain('ghp_secretvalue123');
     expect((err as Error).message).toContain('[redacted]');
+  });
+
+  it('never puts a claude key from ai.apiKeyEnv in a message', async () => {
+    const key = 'sk-ant-from-my-key-0123456789';
+    const probeOut = JSON.stringify({ type: 'result', result: '{"toolAvailable": false}', permission_denials: [] });
+    const { provider } = setup(
+      (c) => (isProbe(c) ? { stdout: probeOut } : { stderr: `Invalid API key: ${key}`, code: 1 }),
+      { cli: 'claude', apiKeyEnv: 'MY_KEY' },
+      { PATH: '/usr/bin', MY_KEY: key },
+    );
+    const msg = ((await provider.complete(req).catch((e: unknown) => e)) as Error).message;
+    expect(msg).not.toContain(key);
+    expect(msg).toContain('[redacted]');
+  });
+
+  it('never puts a codex key from its key sources in a message', async () => {
+    const key = 'sk-openai-source-0123456789';
+    const { provider } = setup(
+      (c) => (isProbe(c) ? { files: { 'answer.txt': '{"toolAvailable": false}' } } : { stderr: `bad key ${key}`, code: 1 }),
+      { cli: 'codex' },
+      { PATH: '/usr/bin', OPENAI_API_KEY: key },
+    );
+    const msg = ((await provider.complete(req).catch((e: unknown) => e)) as Error).message;
+    expect(msg).toMatch(/exited with code 1/);
+    expect(msg).not.toContain(key);
+    expect(msg).toContain('[redacted]');
+  });
+
+  it('never puts proxy credentials in a message', async () => {
+    const proxy = 'http://me:hunter2-proxy-pass@proxy.example:8080';
+    const { provider } = setup(probeThen({ stderr: `connect via ${proxy} failed; also ${proxy.toUpperCase()}`, code: 1 }), {}, {
+      PATH: '/usr/bin',
+      HTTPS_PROXY: proxy,
+      all_proxy: proxy.toUpperCase(),
+    });
+    const msg = ((await provider.complete(req).catch((e: unknown) => e)) as Error).message;
+    expect(msg).not.toContain('hunter2');
+    expect(msg).not.toContain('HUNTER2');
+    expect(msg).toContain('[redacted]');
   });
 
   it('createProvider refuses claude without an API key (no claude.ai login)', () => {

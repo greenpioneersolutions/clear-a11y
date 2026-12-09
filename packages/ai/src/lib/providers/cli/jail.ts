@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -102,12 +103,24 @@ export function jailEnv(
   return env;
 }
 
-/** Files in dir that are not in `expected` (top level and nested), as relative paths. */
+/**
+ * Everything in dir that is not in `expected` (top level and nested), as relative paths: new files,
+ * new EMPTY folders (with a trailing "/", e.g. after `mkdir pwned`) and folders that can't be listed
+ * (as "<unreadable: rel>", "." for dir itself). Never throws: a folder it can't read is reported, so
+ * a CLI can't hide files behind `chmod 000`.
+ */
 export async function unexpectedFiles(dir: string, expected: readonly string[]): Promise<string[]> {
   const known = new Set(expected.map((p) => p.split(path.sep).join('/')));
   const found: string[] = [];
   const walk = async (rel: string): Promise<void> => {
-    const entries = await readdir(path.join(dir, rel), { withFileTypes: true });
+    let entries: Dirent[];
+    try {
+      entries = await readdir(path.join(dir, rel), { withFileTypes: true });
+    } catch {
+      found.push(`<unreadable: ${rel || '.'}>`);
+      return;
+    }
+    if (rel && entries.length === 0) found.push(`${rel}/`);
     for (const entry of entries) {
       const relPath = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) await walk(relPath);

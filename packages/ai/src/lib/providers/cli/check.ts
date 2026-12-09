@@ -50,6 +50,8 @@ const LOGIN_HINTS: Record<CliTool, string> = {
   codex: 'Check that OPENAI_API_KEY (or CODEX_API_KEY) is a valid OpenAI API key, then run clear-a11y ai check again.',
 };
 
+const RUN_IT_HINT = 'Run the CLI on its own once to check that it works, then try again.';
+
 const LOCKDOWN_HINT =
   'Update the CLI to its latest version and try again. Until the check passes, Clear A11Y will not send page content to it.';
 
@@ -103,6 +105,20 @@ async function probeVersion(
 }
 
 /**
+ * The `ai` section to check `tool` with. `cliCommand` and `apiKeyEnv` belong to one tool: they are
+ * kept only when the section is `provider: "cli"` for this very tool. Otherwise another tool's
+ * binary would run with this tool's flags, or one vendor's key would be sent to another.
+ */
+function checkSection(tool: CliTool, ai: unknown): Record<string, unknown> {
+  const section = ai !== null && typeof ai === 'object' ? { ...(ai as Record<string, unknown>) } : {};
+  if (section['provider'] !== 'cli' || section['cli'] !== tool) {
+    delete section['cliCommand'];
+    delete section['apiKeyEnv'];
+  }
+  return { ...section, provider: 'cli', cli: tool };
+}
+
+/**
  * Checks that an AI CLI can be used as a provider: installed, allowed (no subscription login),
  * locked down (the probe could not use a tool) and logged in (the probe answered). Powers
  * `clear-a11y ai check`. Throws `AiConfigError` only when the `ai` config itself is invalid.
@@ -112,8 +128,7 @@ export async function checkCli(
   ai: unknown,
   deps: ProviderDeps = {},
 ): Promise<CliCheckResult> {
-  const section = ai !== null && typeof ai === 'object' ? (ai as Record<string, unknown>) : {};
-  const o = parseAiOptions({ ...section, provider: 'cli', cli: tool });
+  const o = parseAiOptions(checkSection(tool, ai));
   const adapter = ADAPTERS[tool];
   const result: CliCheckResult = {
     tool,
@@ -166,14 +181,14 @@ export async function checkCli(
       return {
         ...result,
         problem: call.failure.message,
-        hint: login ? LOGIN_HINTS[tool] : 'Run the CLI on its own once to check that it works, then try again.',
+        hint: login ? LOGIN_HINTS[tool] : RUN_IT_HINT,
       };
     }
     if (call.result.exitCode !== 0) {
       return {
         ...result,
         problem: `${adapter.tool} exited with code ${call.result.exitCode} during the lockdown check.`,
-        hint: 'Run the CLI on its own once to check that it works, then try again.',
+        hint: RUN_IT_HINT,
       };
     }
     result.lockdown = 'passed';
@@ -187,7 +202,8 @@ export async function checkCli(
     return result;
   } catch (err) {
     if (err instanceof AiConfigError || err instanceof AiProviderError) {
-      return { ...result, problem: err.message, hint: INSTALL_HINTS[tool] };
+      const notFound = /was not found/.test(err.message);
+      return { ...result, problem: err.message, hint: notFound ? INSTALL_HINTS[tool] : RUN_IT_HINT };
     }
     throw err;
   }

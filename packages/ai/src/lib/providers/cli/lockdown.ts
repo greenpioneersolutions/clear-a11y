@@ -17,9 +17,16 @@ export type LockdownResult = { ok: true } | { ok: false; reason: string };
 
 const MAX_LISTED = 5;
 
-/** A short, de-duplicated list of names for a message (first 5, each at most 80 chars). */
+/** C0/C1 controls, DEL, line/paragraph separators and bidi overrides: nothing a CLI names may forge lines or reorder text. */
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g;
+
+/** One name, safe to put in a one-line message. */
+const safeName = (s: string): string => s.replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();
+
+/** A short, de-duplicated list of names for a message (first 5, each at most 80 chars, control chars removed). */
 export const listNames = (items: readonly string[]): string => {
-  const unique = [...new Set(items)];
+  const unique = [...new Set(items.map(safeName))];
   const shown = unique.slice(0, MAX_LISTED).map((s) => s.slice(0, 80));
   return unique.length > MAX_LISTED ? `${shown.join(', ')}, ...` : shown.join(', ');
 };

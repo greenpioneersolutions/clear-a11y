@@ -25,6 +25,19 @@ function parseToolList(value: string | undefined): CliTool[] {
     .map(parseAiTool);
 }
 
+/**
+ * The ai section for one tool. `cliCommand` and `apiKeyEnv` name one tool's binary and key, so only
+ * the tool the section is for (`provider: "cli"`, `cli: <tool>`) gets them; the others are checked
+ * with their defaults.
+ */
+function sectionFor(tool: CliTool, ai: Record<string, unknown>): Record<string, unknown> {
+  if (ai['provider'] === 'cli' && ai['cli'] === tool) return ai;
+  const rest = { ...ai };
+  delete rest['cliCommand'];
+  delete rest['apiKeyEnv'];
+  return rest;
+}
+
 /** A tool that can judge right now: found, allowed, locked down and answering. */
 export const isReady = (r: CliCheckResult): boolean =>
   r.installed && r.allowed && r.lockdown === 'passed' && r.answered;
@@ -64,9 +77,9 @@ export function addAiCommand(program: Command, io: Io, check: CheckFn = checkCli
       const file: ClearA11yConfigInput = flags.config
         ? JSON.parse(await readFile(flags.config, 'utf-8'))
         : {};
-      const aiConfig = { ...file.ai, ...(flags.model ? { model: flags.model } : {}) };
+      const aiConfig: Record<string, unknown> = { ...file.ai, ...(flags.model ? { model: flags.model } : {}) };
       const results: CliCheckResult[] = [];
-      for (const tool of tools) results.push(await check(tool, aiConfig));
+      for (const tool of tools) results.push(await check(tool, sectionFor(tool, aiConfig)));
       if (flags.json) io.out(`${JSON.stringify(results, null, 2)}\n`);
       else io.out(results.map(renderCheck).join('\n'));
       io.setExitCode(results.some(isReady) ? 0 : 1);

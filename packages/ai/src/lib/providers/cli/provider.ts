@@ -80,9 +80,19 @@ function childEnv(
   return out;
 }
 
-/** Env values that must never show up in a message (keys, tokens, cloud credentials). */
+/** Proxy and CA vars passed to every CLI (see BASE_ENV). Proxy URLs often carry `user:pass@`. */
+const NETWORK_ENV = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'].flatMap(
+  (n) => [n, n.toLowerCase()],
+);
+
+/** Env values that must never show up in a message (keys, tokens, cloud credentials, proxy logins). */
 function secretsOf(adapter: CliAdapter, o: Pick<AiOptions, 'apiKeyEnv'>, env: Env): string[] {
-  const names = [...adapter.envAllowlist, ...(adapter.apiKey?.sources ?? []), ...(o.apiKeyEnv ? [o.apiKeyEnv] : [])];
+  const names = [
+    ...adapter.envAllowlist,
+    ...(adapter.apiKey?.sources ?? []),
+    ...(o.apiKeyEnv ? [o.apiKeyEnv] : []),
+    ...NETWORK_ENV,
+  ];
   const values = names.map((n) => env[n]).filter((v): v is string => !!v && v.length >= 6);
   // Longest first, so a value that contains another is redacted whole.
   return [...new Set(values)].sort((a, b) => b.length - a.length);
@@ -186,7 +196,8 @@ export async function callCli(
     }
 
     const expected = [...Object.keys(files), ...(inv.answerFile ? [inv.answerFile] : [])].map(norm);
-    const ignore = (inv.ignorePaths ?? []).map(norm);
+    // Folder prefixes: "codex-home" and "codex-home/" both mean the folder, never "codex-home-evil.txt".
+    const ignore = (inv.ignorePaths ?? []).map((p) => norm(p).replace(/\/*$/, '/'));
     const newFiles = (await unexpectedFiles(jail, expected)).filter(
       (f) => !ignore.some((prefix) => norm(f).startsWith(prefix)),
     );
@@ -323,11 +334,14 @@ export function createCliProvider(o: AiOptions, deps: ProviderDeps = {}): AiProv
       // Tripwire first: a breach outranks every other outcome of the call.
       const used = [...call.parsed.toolEvents, ...call.newFiles.map((f) => `new file ${f}`)];
       if (used.length) {
-        stopped = new AiConfigError(
+        const breach = new AiConfigError(
           `Lockdown breach: ${adapter.label} tried to use a tool (${listNames(used)}) during a judge call. AI judging stopped for this scan.`,
         );
-        throw stopped;
+        stopped ??= breach;
+        throw breach;
       }
+      // Another call tripped the breach while this one ran: its answer is not used either.
+      if (stopped) throw stopped;
       if (call.failure) throw call.failure;
       return {
         text: call.parsed.text,

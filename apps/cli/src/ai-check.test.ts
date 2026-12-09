@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import type { CliCheckResult, CliTool } from '@clear-a11y/runner';
 import { Command } from 'commander';
 import { addAiCommand, renderCheck } from './ai-check.js';
@@ -52,6 +55,26 @@ describe('clear-a11y ai check', () => {
     await s.program.parseAsync(['ai', 'check', '--model', 'gpt-x'], { from: 'user' });
     expect(s.calls.map((c) => c[0])).toEqual(['copilot', 'claude', 'codex']);
     expect(s.calls[0]?.[1]).toEqual({ model: 'gpt-x' });
+  });
+
+  it("passes a config's cliCommand and apiKeyEnv only to the tool they belong to", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-ai-check-'));
+    try {
+      const file = path.join(dir, 'config.json');
+      const ai = { provider: 'cli', cli: 'claude', cliCommand: '/usr/local/bin/claude', apiKeyEnv: 'MY_ANTHROPIC_KEY', model: 'm' };
+      await writeFile(file, JSON.stringify({ ai }));
+      const s = setup(async (t) => ready(t));
+      await s.program.parseAsync(['ai', 'check', '-c', file], { from: 'user' });
+      const byTool = Object.fromEntries(s.calls) as Record<CliTool, Record<string, unknown>>;
+      expect(byTool.claude).toEqual(ai);
+      for (const tool of ['copilot', 'codex'] as const) {
+        expect(byTool[tool]).not.toHaveProperty('cliCommand');
+        expect(byTool[tool]).not.toHaveProperty('apiKeyEnv');
+        expect(byTool[tool]).toMatchObject({ model: 'm' });
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('prints problem and hint for a missing tool and exits 1', async () => {

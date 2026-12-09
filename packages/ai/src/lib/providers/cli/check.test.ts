@@ -106,10 +106,71 @@ describe('checkCli', () => {
   });
 
   it('uses ai.cliCommand and ai.images', async () => {
-    const { result, calls } = await check('copilot', {}, { PATH: '/usr/bin' }, { cliCommand: '/opt/copilot', images: false });
+    const { result, calls } = await check(
+      'copilot',
+      {},
+      { PATH: '/usr/bin' },
+      { provider: 'cli', cli: 'copilot', cliCommand: '/opt/copilot', images: false },
+    );
     expect(result.command).toBe('/opt/copilot');
     expect(result.images).toBe(false);
     expect(calls.every((c) => c.command === '/opt/copilot')).toBe(true);
+  });
+
+  describe('one ai section checked against every tool (as clear-a11y ai check does)', () => {
+    const KEY = 'sk-ant-secret-0123456789';
+    const env = { PATH: '/usr/bin', MY_ANTHROPIC_KEY: KEY };
+    const claudeOut = JSON.stringify({ type: 'result', result: '{"toolAvailable": false}', permission_denials: [] });
+    const sawKey = (calls: FakeCall[]) =>
+      calls.some((c) => Object.values(c.options.env).includes(KEY) || c.stdin.includes(KEY));
+
+    it("gives claude's cliCommand and apiKeyEnv to claude only", async () => {
+      const ai = { provider: 'cli', cli: 'claude', cliCommand: '/usr/local/bin/claude', apiKeyEnv: 'MY_ANTHROPIC_KEY' };
+      const codex = await check('codex', {}, env, ai);
+      expect(codex.result).toMatchObject({ command: 'codex', allowed: false, lockdown: 'skipped' });
+      expect(codex.calls.every((c) => c.command === 'codex')).toBe(true);
+      expect(sawKey(codex.calls)).toBe(false);
+
+      const copilot = await check('copilot', {}, env, ai);
+      expect(copilot.result.command).toBe('copilot');
+      expect(copilot.calls.every((c) => c.command === 'copilot')).toBe(true);
+      expect(sawKey(copilot.calls)).toBe(false);
+
+      const claude = await check('claude', { probe: { stdout: claudeOut } }, env, ai);
+      expect(claude.result).toMatchObject({ command: '/usr/local/bin/claude', allowed: true, lockdown: 'passed' });
+      expect(claude.calls.every((c) => c.command === '/usr/local/bin/claude')).toBe(true);
+      expect(claude.calls.filter(isProbe)[0]?.options.env['ANTHROPIC_API_KEY']).toBe(KEY);
+    });
+
+    it('ignores cliCommand and apiKeyEnv when the section is not a cli section', async () => {
+      const ai = { provider: 'anthropic', apiKeyEnv: 'MY_ANTHROPIC_KEY', cliCommand: '/usr/local/bin/claude' };
+      for (const tool of ['codex', 'copilot', 'claude'] as const) {
+        const { result, calls } = await check(tool, {}, env, ai);
+        expect(result.command).toBe(tool);
+        expect(sawKey(calls)).toBe(false);
+        if (tool !== 'copilot') expect(result.allowed).toBe(false);
+      }
+    });
+  });
+
+  it('gives the install hint only when the CLI was not found', async () => {
+    const missing = await check('copilot', { probe: { missing: true } });
+    expect(missing.result.hint).toMatch(/npm install -g @github\/copilot/);
+
+    // The probe can't be started for another reason (e.g. EACCES): no install hint.
+    const fake = fakeSpawn(() => ({ stdout: '1.2.3\n' }));
+    let n = 0;
+    const real = fake.spawn as unknown as (...a: unknown[]) => unknown;
+    const spawn = ((...args: unknown[]) => {
+      n += 1;
+      if (n === 2) throw Object.assign(new Error('spawn copilot EACCES'), { code: 'EACCES' });
+      return real(...args);
+    }) as unknown as typeof fake.spawn;
+    const result = await checkCli('copilot', {}, { spawn, tmpdir: () => tmp, env: { PATH: '/usr/bin' } });
+    expect(result.installed).toBe(true);
+    expect(result.problem).toMatch(/could not be started/);
+    expect(result.hint).not.toMatch(/npm install/);
+    expect(result.hint).toMatch(/Run the CLI on its own/);
   });
 
   it('reports a breach as lockdown failed', async () => {
