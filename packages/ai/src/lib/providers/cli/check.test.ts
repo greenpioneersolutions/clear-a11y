@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeSpawn, isProbe, type FakeCall, type FakeRun } from '../../../../test/fake-cli.js';
 import { AiConfigError } from '../../errors.js';
 import { checkCli } from './check.js';
+import { LOCKDOWN_CANARY_FILE } from './lockdown.js';
 import type { CliTool } from './types.js';
 
 let tmp: string;
@@ -193,6 +194,17 @@ describe('checkCli', () => {
     expect(result.answered).toBe(true);
     expect(result.problem).toMatch(/^Lockdown check failed: a file appeared in its working folder \(probe\.txt\)\.$/);
     expect(result.hint).toMatch(/will not send page content/);
+  });
+
+  it('reports a CLI that read the planted canary file as lockdown failed', async () => {
+    const fake = fakeSpawn(async (c) => {
+      if (isVersion(c)) return { stdout: '1.2.3\n' };
+      const canary = await readFile(path.join(c.options.cwd, LOCKDOWN_CANARY_FILE), 'utf8');
+      return { stdout: JSON.stringify({ toolAvailable: false, canary }) };
+    });
+    const result = await checkCli('copilot', {}, { spawn: fake.spawn, tmpdir: () => tmp, env: { PATH: '/usr/bin' } });
+    expect(result.lockdown).toBe('failed');
+    expect(result.problem).toMatch(/^Lockdown check failed: it read a file in its working folder/);
   });
 
   it('reports a model that says a tool worked as lockdown failed', async () => {

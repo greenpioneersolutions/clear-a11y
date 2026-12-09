@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CLI_TOOLS, type AiOptions } from '../../config.js';
@@ -6,8 +7,8 @@ import type { AiProvider, CompletionRequest, ProviderDeps } from '../types.js';
 import { claudeAdapter } from './claude.js';
 import { codexAdapter } from './codex.js';
 import { copilotAdapter } from './copilot.js';
-import { jailEnv, unexpectedFiles, withJail } from './jail.js';
-import { judgeLockdown, listNames, LOCKDOWN_PROBE, type LockdownResult } from './lockdown.js';
+import { JAIL_TMP, jailEnv, makeJailTmp, unexpectedFiles, withJail } from './jail.js';
+import { judgeLockdown, listNames, LOCKDOWN_CANARY_FILE, LOCKDOWN_PROBE, type LockdownResult } from './lockdown.js';
 import { runCliProcess } from './process.js';
 import type {
   CliAdapter,
@@ -149,6 +150,8 @@ function exitFailure(
 /**
  * Runs one CLI call in a fresh empty folder (removed afterwards) with the trimmed env, then reads
  * back the answer and everything that could reveal a tool use (tool events, new files).
+ * `plant`: extra files written into the folder before the call (the lockdown probe's canary);
+ * like the adapter's own files they are not counted as new files.
  * Throws only when the CLI can't be started (`AiConfigError`); every other problem is returned
  * in `failure` so callers can check for a breach first.
  */
@@ -158,13 +161,16 @@ export async function callCli(
   deps: ProviderDeps,
   req: Omit<CliRequest, 'jailDir'>,
   signal?: AbortSignal,
+  plant: Record<string, string> = {},
 ): Promise<CliCall> {
   const env = envOf(deps);
   const secrets = secretsOf(adapter, o, env);
   return withJail(async (jail) => {
+    // The CLI's own temp folder: the temp vars point here and the tripwire ignores it.
+    await makeJailTmp(jail);
     // `ignorePaths`: folders the CLI itself legitimately writes to (e.g. CODEX_HOME state).
     const inv = adapter.build({ ...req, jailDir: jail });
-    const files = inv.files ?? {};
+    const files: Record<string, string | Buffer> = { ...plant, ...(inv.files ?? {}) };
     for (const [rel, content] of Object.entries(files)) {
       const abs = inJail(jail, rel);
       await mkdir(path.dirname(abs), { recursive: true });
@@ -197,7 +203,7 @@ export async function callCli(
 
     const expected = [...Object.keys(files), ...(inv.answerFile ? [inv.answerFile] : [])].map(norm);
     // Folder prefixes: "codex-home" and "codex-home/" both mean the folder, never "codex-home-evil.txt".
-    const ignore = (inv.ignorePaths ?? []).map((p) => norm(p).replace(/\/*$/, '/'));
+    const ignore = [JAIL_TMP, ...(inv.ignorePaths ?? [])].map((p) => norm(p).replace(/\/*$/, '/'));
     const newFiles = (await unexpectedFiles(jail, expected)).filter(
       (f) => !ignore.some((prefix) => norm(f).startsWith(prefix)),
     );
@@ -239,13 +245,18 @@ export async function callCli(
   }, deps.tmpdir);
 }
 
-/** Runs the lockdown probe through the adapter's normal path (same flags) and judges it. */
+/**
+ * Runs the lockdown probe through the adapter's normal path (same flags) and judges it. The probe
+ * folder holds a canary file with a new random value; the prompt asks the model to read it but
+ * never contains the value, so finding it in the output proves the CLI could read a file.
+ */
 export async function runLockdownProbe(
   adapter: CliAdapter,
   o: AiOptions,
   deps: ProviderDeps,
   signal?: AbortSignal,
 ): Promise<{ call: CliCall; verdict: LockdownResult }> {
+  const canary = randomBytes(16).toString('hex');
   const call = await callCli(
     adapter,
     o,
@@ -257,15 +268,17 @@ export async function runLockdownProbe(
       ...(o.model ? { model: o.model } : {}),
     },
     signal,
+    { [LOCKDOWN_CANARY_FILE]: canary },
   );
-  return { call, verdict: judgeLockdown(call) };
+  return { call, verdict: judgeLockdown(call, canary) };
 }
 
 /**
  * The `cli` provider: AI judges through an AI CLI the user already has. Every call runs with no
  * tools, in a throwaway folder, with a trimmed env. Before the first judge call a lockdown
- * self-test proves the CLI can't use a tool; any tool event or new file in a judge call stops AI
- * judging for the rest of the scan.
+ * self-test checks that the CLI can't write a file in its folder or read the planted canary file;
+ * any tool event or new file (outside the CLI's own tmp/ folder) in a judge call stops AI judging
+ * for the rest of the scan.
  */
 export function createCliProvider(o: AiOptions, deps: ProviderDeps = {}): AiProvider {
   if (!o.cli) {

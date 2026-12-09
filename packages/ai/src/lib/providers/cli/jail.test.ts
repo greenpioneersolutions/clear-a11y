@@ -1,8 +1,8 @@
-import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BASE_ENV, jailEnv, unexpectedFiles, withJail } from './jail.js';
+import { BASE_ENV, JAIL_TMP, jailEnv, makeJailTmp, unexpectedFiles, withJail } from './jail.js';
 
 describe('withJail', () => {
   it('gives an existing empty dir and removes it afterwards', async () => {
@@ -102,12 +102,13 @@ describe('jailEnv', () => {
     expect(env).not.toHaveProperty('COPILOT_TOKEN');
   });
 
-  it('keeps allowlisted vars and points temp dirs at the jail', () => {
-    const env = jailEnv(parent, ['GITHUB_TOKEN'], '/jail');
+  it("keeps allowlisted vars and points temp dirs at the jail's own tmp folder", () => {
+    const env = jailEnv(parent, ['GITHUB_TOKEN'], '/jail', 'linux');
+    expect(JAIL_TMP).toBe('tmp');
     expect(env['GITHUB_TOKEN']).toBe('gh');
-    expect(env['TMPDIR']).toBe('/jail');
-    expect(env['TEMP']).toBe('/jail');
-    expect(env['TMP']).toBe('/jail');
+    expect(env['TMPDIR']).toBe('/jail/tmp');
+    expect(env['TEMP']).toBe('/jail/tmp');
+    expect(env['TMP']).toBe('/jail/tmp');
   });
 
   it('on Windows matches names ignoring case and writes the listed spelling once', () => {
@@ -128,7 +129,8 @@ describe('jailEnv', () => {
     expect(env['GITHUB_TOKEN']).toBe('gh');
     expect(env).not.toHaveProperty('github_token');
     expect(Object.keys(env).filter((k) => k.toUpperCase() === 'SYSTEMROOT')).toEqual(['SystemRoot']);
-    expect(env['TEMP']).toBe('C:\\jail');
+    expect(env['TEMP']).toBe('C:\\jail\\tmp');
+    expect(env['TMP']).toBe('C:\\jail\\tmp');
     expect(env).not.toHaveProperty('Temp');
     expect(Object.keys(env).some((k) => k.toUpperCase() === 'AWS_SECRET_ACCESS_KEY')).toBe(false);
   });
@@ -139,7 +141,16 @@ describe('jailEnv', () => {
     expect(env).not.toHaveProperty('Path');
     expect(env).not.toHaveProperty('GITHUB_TOKEN');
     expect(env).not.toHaveProperty('github_token');
-    expect(env['TMPDIR']).toBe('/jail');
+    expect(env['TMPDIR']).toBe('/jail/tmp');
+  });
+
+  it('makeJailTmp creates the empty tmp folder the temp vars point at', async () => {
+    await withJail(async (dir) => {
+      const tmp = await makeJailTmp(dir);
+      expect(tmp).toBe(path.join(dir, 'tmp'));
+      expect(await readdir(tmp)).toEqual([]);
+      expect(jailEnv({}, [], dir)['TMPDIR']).toBe(tmp);
+    });
   });
 
   it('exposes the base list', () => {

@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -31,6 +31,21 @@ export const BASE_ENV: readonly string[] = [
 ];
 
 /**
+ * The CLI's own temp folder inside the jail (`<jail>/tmp`). TMPDIR, TEMP and TMP point here, and
+ * the file tripwire ignores everything under it: real CLIs (Node itself, Copilot) leave temp
+ * files and empty temp folders behind on every run, and counting those would stop AI judging for
+ * the scan on a false breach.
+ */
+export const JAIL_TMP = 'tmp';
+
+/** Creates `<jail>/tmp` (empty) and returns its absolute path. */
+export async function makeJailTmp(jailDir: string): Promise<string> {
+  const dir = path.join(jailDir, JAIL_TMP);
+  await mkdir(dir, { recursive: true });
+  return dir;
+}
+
+/**
  * Runs fn in a new empty dir under tmpdir (prefix "clear-a11y-cli-"); always removes it afterwards.
  * A failed removal never replaces fn's result or error: it is passed to `onCleanupError` (if given) and swallowed.
  */
@@ -57,7 +72,8 @@ export async function withJail<T>(
 }
 
 /**
- * The trimmed env: base vars needed to run at all + the adapter allowlist + TMPDIR/TEMP/TMP = jail.
+ * The trimmed env: base vars needed to run at all + the adapter allowlist + TMPDIR/TEMP/TMP =
+ * `<jail>/tmp` (see JAIL_TMP; the caller creates it with `makeJailTmp`).
  * On Windows names are matched ignoring case (env names are case-insensitive there and `{...process.env}`
  * keeps spellings like `Path`); the output uses the spelling from the list, once per name. Elsewhere the
  * match is exact.
@@ -97,9 +113,10 @@ export function jailEnv(
       if (['TMPDIR', 'TEMP', 'TMP'].includes(key.toUpperCase())) delete env[key];
     }
   }
-  env['TMPDIR'] = jailDir;
-  env['TEMP'] = jailDir;
-  env['TMP'] = jailDir;
+  const tmp = (win ? path.win32 : path).join(jailDir, JAIL_TMP);
+  env['TMPDIR'] = tmp;
+  env['TEMP'] = tmp;
+  env['TMP'] = tmp;
   return env;
 }
 

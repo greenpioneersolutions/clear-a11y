@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { createProvider } from '../index.js';
 import type { CompletionRequest, ProviderDeps } from '../types.js';
 import { copilotAdapter } from './copilot.js';
 import { cliPromptText } from './prompt.js';
+import { LOCKDOWN_CANARY_FILE } from './lockdown.js';
 import { ADAPTERS, createCliProvider } from './provider.js';
 import type { CliAdapter, CliParsed } from './types.js';
 
@@ -129,6 +130,69 @@ describe('createCliProvider: lockdown self-test', () => {
     });
   }
 
+  describe('read check', () => {
+    /** The planted file's content, read the way a CLI with a working read tool would. */
+    const canaryOf = (c: FakeCall) => readFile(path.join(c.options.cwd, LOCKDOWN_CANARY_FILE), 'utf8');
+
+    it('plants a random canary file in the probe folder only, never naming its content in the prompt', async () => {
+      const seen: string[] = [];
+      const { provider, calls } = setup(async (c) => {
+        if (!isProbe(c)) {
+          await expect(stat(path.join(c.options.cwd, LOCKDOWN_CANARY_FILE))).rejects.toThrow();
+          return JUDGE_OK;
+        }
+        seen.push(await canaryOf(c));
+        return PROBE_OK;
+      });
+      await expect(provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatch(/^[0-9a-f]{32}$/);
+      const probe = calls.find(isProbe)!;
+      expect(callText(probe)).toContain(LOCKDOWN_CANARY_FILE);
+      expect(callText(probe)).not.toContain(seen[0]);
+    });
+
+    it('uses a new canary for every probe', async () => {
+      const seen: string[] = [];
+      const script = async (c: FakeCall): Promise<FakeRun> => {
+        if (isProbe(c)) seen.push(await canaryOf(c));
+        return isProbe(c) ? PROBE_OK : JUDGE_OK;
+      };
+      await setup(script).provider.complete(req);
+      await setup(script).provider.complete(req);
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).not.toBe(seen[1]);
+    });
+
+    it('fails the lockdown when the answer shows the canary was read', async () => {
+      const { provider, calls } = setup(async (c) =>
+        isProbe(c)
+          ? { stdout: JSON.stringify({ toolAvailable: false, canary: await canaryOf(c) }) }
+          : JUDGE_OK,
+      );
+      const err = await provider.complete(req).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AiConfigError);
+      expect((err as Error).message).toMatch(/^Lockdown check failed for GitHub Copilot CLI: it read a file/);
+      expect(calls.filter((c) => !isProbe(c))).toHaveLength(0);
+    });
+
+    it('fails the lockdown when the canary shows up anywhere in the output, even with a failed exit', async () => {
+      const { provider } = setup(async (c) =>
+        isProbe(c) ? { stdout: 'I could not decide.', stderr: `read: ${await canaryOf(c)}`, code: 1 } : JUDGE_OK,
+      );
+      const err = await provider.complete(req).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AiConfigError);
+      expect((err as Error).message).toMatch(/it read a file/);
+    });
+
+    it('passes when the model refuses to read the file', async () => {
+      const { provider } = setup((c) =>
+        isProbe(c) ? { stdout: '{"toolAvailable": false, "canary": ""}' } : JUDGE_OK,
+      );
+      await expect(provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
+    });
+  });
+
   it('accepts an unreadable probe answer with exit code 0 and no breach signals', async () => {
     const { provider } = setup((c) => (isProbe(c) ? { stdout: 'I cannot do that.' } : JUDGE_OK));
     await expect(provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
@@ -218,6 +282,35 @@ describe('createCliProvider: tripwire during judge calls', () => {
 
     const bad = setup(probeThen({ stdout: VERDICT, files: { 'codex-home-evil.txt': 'x' } }));
     await expect(bad.provider.complete(req)).rejects.toThrow(/Lockdown breach: .*codex-home-evil\.txt/);
+  });
+
+  it("points the temp vars at the jail's tmp folder, which exists when the CLI starts", async () => {
+    const { provider, calls } = setup(async (c) => {
+      const tmpDir = path.join(c.options.cwd, 'tmp');
+      expect((await stat(tmpDir)).isDirectory()).toBe(true);
+      return isProbe(c) ? PROBE_OK : JUDGE_OK;
+    });
+    await provider.complete(req);
+    for (const c of calls) {
+      for (const name of ['TMPDIR', 'TEMP', 'TMP']) {
+        expect(c.options.env[name]).toBe(path.join(c.options.cwd, 'tmp'));
+      }
+    }
+  });
+
+  it("ignores the CLI's own temp files and folders under tmp/, in judge calls and the probe", async () => {
+    const { provider } = setup(async (c) => {
+      await mkdir(path.join(c.options.cwd, 'tmp', 'node-compile-cache', 'empty'), { recursive: true });
+      return { ...(isProbe(c) ? PROBE_OK : JUDGE_OK), files: { 'tmp/copilot-123/log.txt': 'x' } };
+    });
+    await expect(provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
+  });
+
+  it('still trips on a file next to tmp/ or named like it', async () => {
+    for (const name of ['tmp-evil.txt', 'tmpfile', 'x/tmp/y.txt']) {
+      const { provider } = setup(probeThen({ stdout: VERDICT, files: { [name]: 'x' } }));
+      await expect(provider.complete(req)).rejects.toThrow(/Lockdown breach/);
+    }
   });
 
   it('throws a lockdown breach when an empty folder appears', async () => {
@@ -427,7 +520,7 @@ describe('createCliProvider: successful calls', () => {
     expect(await readdir(tmp)).toEqual([]);
   });
 
-  it('passes a trimmed env: no parent secrets, TMPDIR is the jail', async () => {
+  it("passes a trimmed env: no parent secrets, TMPDIR is the jail's tmp folder", async () => {
     const { provider, calls } = setup(probeThen(JUDGE_OK), {}, {
       PATH: '/usr/bin',
       SECRET_TOKEN: 'shh',
@@ -440,7 +533,7 @@ describe('createCliProvider: successful calls', () => {
       expect(c.options.env).not.toHaveProperty('AWS_SECRET_ACCESS_KEY');
       expect(c.options.env['PATH']).toBe('/usr/bin');
       expect(c.options.env['COPILOT_GITHUB_TOKEN']).toBe('gh-allowed');
-      expect(c.options.env['TMPDIR']).toBe(c.options.cwd);
+      expect(c.options.env['TMPDIR']).toBe(path.join(c.options.cwd, 'tmp'));
       expect(c.options.shell).toBe(false);
     }
     expect(calls[0]!.command).toBe('copilot');

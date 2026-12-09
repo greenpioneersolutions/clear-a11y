@@ -1,7 +1,7 @@
 import { parseAiOptions, type AiOptions } from '../../config.js';
 import { AiConfigError, AiProviderError } from '../../errors.js';
 import type { ProviderDeps } from '../types.js';
-import { jailEnv, withJail } from './jail.js';
+import { jailEnv, makeJailTmp, withJail } from './jail.js';
 import { parseProbeAnswer } from './lockdown.js';
 import { ADAPTERS, clip, commandOf, runLockdownProbe } from './provider.js';
 import { runCliProcess } from './process.js';
@@ -69,20 +69,19 @@ async function probeVersion(
 ): Promise<{ installed: true; version?: string } | { installed: false; problem: string }> {
   const command = commandOf(adapter, o);
   const args = adapter.versionArgs ?? ['--version'];
-  const run = await withJail(
-    (jail) =>
-      runCliProcess(
-        {
-          command,
-          args,
-          cwd: jail,
-          env: jailEnv(deps.env ?? process.env, adapter.envAllowlist, jail),
-          timeoutMs: VERSION_TIMEOUT_MS,
-        },
-        deps.spawn,
-      ),
-    deps.tmpdir,
-  );
+  const run = await withJail(async (jail) => {
+    await makeJailTmp(jail);
+    return runCliProcess(
+      {
+        command,
+        args,
+        cwd: jail,
+        env: jailEnv(deps.env ?? process.env, adapter.envAllowlist, jail),
+        timeoutMs: VERSION_TIMEOUT_MS,
+      },
+      deps.spawn,
+    );
+  }, deps.tmpdir);
   if (run.spawnError) {
     return {
       installed: false,
