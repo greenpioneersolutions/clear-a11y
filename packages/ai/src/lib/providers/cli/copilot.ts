@@ -1,0 +1,108 @@
+import { PAGE_DATA_TAG } from '../../delimit.js';
+import type { CliAdapter, CliInvocation, CliParsed, CliRequest, CliRunResult } from './types.js';
+import { cliPromptText } from './prompt.js';
+
+const EXCLUDED_TOOLS = [
+  'bash',
+  'powershell',
+  'list_bash',
+  'read_bash',
+  'stop_bash',
+  'write_bash',
+  'list_powershell',
+  'read_powershell',
+  'stop_powershell',
+  'write_powershell',
+  'apply_patch',
+  'create',
+  'edit',
+  'view',
+  'glob',
+  'grep',
+  'web_fetch',
+  'task',
+  'list_agents',
+  'read_agent',
+  'write_agent',
+  'skill',
+  'ask_user',
+].join(',');
+
+const DENY_RULES = ['shell', 'write', 'read', 'url', 'memory'];
+
+const BLOCK_RE = new RegExp(`(<${PAGE_DATA_TAG} nonce="[A-Za-z0-9]+">)([\\s\\S]*?)(</${PAGE_DATA_TAG}>)`, 'g');
+
+/**
+ * Copilot reads `@path` in a prompt and includes that file. Inside page-data blocks (JSON) every
+ * `@` becomes the JSON escape `\u0040`: same value for the model, but no file mention.
+ */
+export function neutralizeAtMentions(prompt: string): string {
+  return prompt.replace(
+    BLOCK_RE,
+    (_m, open: string, body: string, close: string) => `${open}${body.replace(/@/g, '\\u0040')}${close}`,
+  );
+}
+
+function imageExt(mediaType: string): string {
+  switch (mediaType.toLowerCase()) {
+    case 'image/png':
+      return 'png';
+    case 'image/jpeg':
+    case 'image/jpg':
+      return 'jpg';
+    case 'image/gif':
+      return 'gif';
+    case 'image/webp':
+      return 'webp';
+    default:
+      return 'bin';
+  }
+}
+
+/** Unwraps a single ```json fenced block if the whole answer is one. */
+function unfence(text: string): string {
+  const m = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```$/i.exec(text);
+  return m ? m[1].trim() : text;
+}
+
+export const copilotAdapter: CliAdapter = {
+  tool: 'copilot',
+  label: 'GitHub Copilot CLI',
+  supportsImages: true,
+  envAllowlist: [
+    'COPILOT_GITHUB_TOKEN',
+    'GH_TOKEN',
+    'COPILOT_HOME',
+    'GH_CONFIG_DIR',
+    'XDG_RUNTIME_DIR',
+    'DBUS_SESSION_BUS_ADDRESS',
+  ],
+  assertAllowed() {
+    // Copilot uses the user's own stored login; nothing to refuse.
+  },
+  build(req: CliRequest): CliInvocation {
+    const promptText = neutralizeAtMentions(cliPromptText(req));
+    const args = [
+      '-p',
+      promptText,
+      '-s',
+      '--no-ask-user',
+      '--no-custom-instructions',
+      '--disable-builtin-mcps',
+      '--disable-mcp-server=computer-use',
+      `--excluded-tools=${EXCLUDED_TOOLS}`,
+      ...DENY_RULES.map((r) => `--deny-tool=${r}`),
+    ];
+    if (req.model) args.push(`--model=${req.model}`);
+    const files: Record<string, string | Buffer> = {};
+    (req.images ?? []).forEach((img, i) => {
+      const name = `image-${i}.${imageExt(img.mediaType)}`;
+      files[name] = Buffer.from(img.data, 'base64');
+      args.push(`--attachment=${name}`);
+    });
+    return { args, env: {}, ...(Object.keys(files).length ? { files } : {}) };
+  },
+  parse(result: CliRunResult): CliParsed {
+    return { text: unfence(result.stdout.trim()), model: undefined, toolEvents: [] };
+  },
+};
