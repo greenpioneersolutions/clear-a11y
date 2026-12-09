@@ -229,9 +229,14 @@ jobs:
             echo "::error::The native change check did not finish (${CHANGES})."
             exit 1
           fi
-          if [ "$NATIVE" != true ]; then
+          # Only an explicit "false" skips the device results. An empty or unexpected value fails.
+          if [ "$NATIVE" = false ]; then
             echo "No native paths changed: nothing to check."
             exit 0
+          fi
+          if [ "$NATIVE" != true ]; then
+            echo "::error::The native change check gave no clear answer (native='${NATIVE}')."
+            exit 1
           fi
           if [ "$ANDROID" = success ] && [ "$IOS" = success ]; then
             echo "The Android and iOS scans passed."
