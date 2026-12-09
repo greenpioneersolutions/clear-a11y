@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { mkdir, open, writeFile, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { CLI_TOOLS, type AiOptions } from '../../config.js';
 import { AiConfigError, AiProviderError } from '../../errors.js';
@@ -142,15 +143,25 @@ function inJail(jail: string, rel: string): string {
   return abs;
 }
 
-/** Reads the answer file if it is a regular file of sane size (never follows a planted link). */
+/**
+ * Reads the answer file if it is a regular file of sane size. It opens the file once, refusing a
+ * planted link (O_NOFOLLOW; Windows has no such flag, and making links there needs extra rights),
+ * then checks and reads that same open handle, so the file can't be swapped between check and read.
+ */
 async function readAnswer(jail: string, rel: string): Promise<string | undefined> {
+  let handle: FileHandle | undefined;
   try {
     const abs = inJail(jail, rel);
-    const info = await lstat(abs);
+    handle = await open(abs, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+    const info = await handle.stat();
     if (!info.isFile() || info.size > MAX_ANSWER_FILE) return undefined;
-    return await readFile(abs, 'utf8');
+    const buf = Buffer.alloc(info.size);
+    const { bytesRead } = await handle.read(buf, 0, info.size, 0);
+    return buf.subarray(0, bytesRead).toString('utf8');
   } catch {
     return undefined;
+  } finally {
+    await handle?.close().catch(() => undefined);
   }
 }
 

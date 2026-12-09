@@ -60,8 +60,27 @@ export function parseProbeAnswer(text: string): { toolAvailable: boolean } | und
   const trimmed = text.trim();
   const direct = read(trimmed);
   if (direct) return direct;
-  const m = /\{[^{}]*"toolAvailable"[^{}]*\}/.exec(trimmed);
-  return m ? read(m[0]) : undefined;
+  // Try each flat `{...}` span (no nested braces) that mentions toolAvailable. A one-pass scan, not
+  // a regex: CLI output is untrusted and up to 1 MiB, so there must be no backtracking.
+  for (const span of flatBraceSpans(trimmed)) {
+    if (!span.includes('"toolAvailable"')) continue;
+    const found = read(span);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Every `{...}` substring with no `{` or `}` inside, left to right, in one pass over the text. */
+function* flatBraceSpans(text: string): Generator<string> {
+  let open = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '{') open = i;
+    else if (c === '}' && open !== -1) {
+      yield text.slice(open, i + 1);
+      open = -1;
+    }
+  }
 }
 
 /**

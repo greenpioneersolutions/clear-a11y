@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -430,6 +430,26 @@ describe('createCliProvider: tripwire during judge calls', () => {
     }));
     await expect(provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'never reads the answer file through a planted link',
+    async () => {
+      ADAPTERS.copilot = fakeAdapter({
+        build: (r) => ({ args: ['-p', cliPromptText(r)], env: {}, answerFile: 'answer.txt' }),
+        parse: (result) => ({ text: result.answerFileText ?? '', toolEvents: [] }),
+      });
+      const outside = path.join(tmp, 'outside.txt');
+      await writeFile(outside, VERDICT);
+      const { provider } = setup((c) =>
+        isProbe(c)
+          ? { files: { 'answer.txt': '{"toolAvailable": false}' } }
+          : { links: { 'answer.txt': outside } },
+      );
+      const out = await provider.complete(req).catch((e: unknown) => e);
+      const seen = out instanceof Error ? out.message : (out as { text: string }).text;
+      expect(seen).not.toContain('alt text');
+    },
+  );
 });
 
 describe('createCliProvider: errors', () => {

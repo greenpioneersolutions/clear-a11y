@@ -1,6 +1,6 @@
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { finished } from 'node:stream/promises';
@@ -14,6 +14,8 @@ export interface FakeRun {
   code?: number | null;
   /** Files (relative to the call's cwd) to create before exiting: simulates a tool use. */
   files?: Record<string, string>;
+  /** Symbolic links (relative path in the cwd -> absolute target) to create before exiting. */
+  links?: Record<string, string>;
   /** Spawn fails like a missing binary (ENOENT). */
   missing?: boolean;
   /** Spawn fails with this errno code (e.g. "E2BIG" for an argument list that is too long). */
@@ -88,6 +90,9 @@ export function fakeSpawn(script: (call: FakeCall, index: number) => FakeRun | P
           const abs = path.join(options.cwd, rel);
           await mkdir(path.dirname(abs), { recursive: true });
           await writeFile(abs, content);
+        }
+        for (const [rel, target] of Object.entries(run.links ?? {})) {
+          await symlink(target, path.join(options.cwd, rel));
         }
         if (run.hang) return;
         if (run.stdout) stdout.write(run.stdout);
