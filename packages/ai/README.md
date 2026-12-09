@@ -18,7 +18,7 @@ You rarely use it directly: `@clear-a11y/runner` registers the AI engine when `a
 // clear-a11y.config.json
 {
   "ai": {
-    "provider": "anthropic", // none | mock | anthropic | openai | azure | ollama | bedrock | vertex
+    "provider": "anthropic", // none | mock | anthropic | openai | azure | ollama | cli | bedrock | vertex
     "model": "claude-sonnet-5-5", // optional for anthropic, required for the others
     "apiKeyEnv": "ANTHROPIC_API_KEY", // the NAME of the environment variable, never the key
   },
@@ -42,14 +42,15 @@ Setup for every provider: [`docs/providers.md`](../../docs/providers.md).
 | `openai`    | supported       | API key in `OPENAI_API_KEY` (or `ai.apiKeyEnv`)       | `ai.model` required, `https://api.openai.com/v1`          |
 | `azure`     | supported       | API key in `AZURE_OPENAI_API_KEY` (or `ai.apiKeyEnv`) | `ai.baseUrl` = resource endpoint, `ai.model` = deployment |
 | `ollama`    | supported       | none (local)                                          | `ai.model` required, `http://127.0.0.1:11434`             |
+| `cli`       | supported       | the CLI's own sign-in (see below)                     | `ai.cli`: `copilot`, `claude` or `codex`; text only       |
 | `bedrock`   | not implemented | AWS credentials (SigV4)                               | config is validated, then a clear error                   |
 | `vertex`    | not implemented | Google ADC                                            | config is validated, then a clear error                   |
 
-All adapters call the providers' HTTP APIs with `fetch` (Node 18+), so the package has no SDK dependencies. Requests ask for a JSON answer that matches a schema (structured output where the provider supports it), retry on 429 and 5xx with backoff, and time out per request.
+The HTTP adapters call the providers' APIs with `fetch` (Node 18+), so the package has no SDK dependencies. The `cli` provider instead runs an AI command-line tool you're already logged into (GitHub Copilot CLI, Claude Code or OpenAI Codex), locked down so it can't use any tools; see [`docs/providers.md`](../../docs/providers.md#command-line-tools-youre-already-logged-into-cli) and [ADR 0030](../../docs/adr/0030-cli-providers.md). Requests ask for a JSON answer that matches a schema (structured output where the provider supports it), retry on 429 and 5xx with backoff, and time out per request.
 
-## Bring your own model, never a subscription login
+## Bring your own model, never a claude.ai login
 
-Clear A11Y authenticates only with **API keys, cloud credentials or local models** that you configure. It never signs in with a consumer chat subscription (no claude.ai or ChatGPT login, no reuse of a CLI's session token), and never will: Anthropic's terms don't allow third-party products to use claude.ai login or its rate limits. If you don't want to manage an API key, use the Clear A11Y MCP server from your own agent (for example your own Claude Code): your agent then does the judging under your own account.
+Clear A11Y authenticates with **API keys, cloud credentials or local models** that you configure, or through an **AI command-line tool you're signed into** when its vendor documents scripted use of that tool under your plan (ADR 0030): GitHub Copilot CLI with your Copilot login, Claude Code with an API key or Bedrock, Vertex or Foundry credentials only, and OpenAI Codex with an API key only. It never uses a claude.ai login, and never will: Anthropic's terms don't allow third-party products to route requests through Free, Pro, Max or other claude.ai plans. Claude Code always runs with `--bare` (it never reads a stored login) and the provider refuses to start it without a key or cloud credentials. Codex's ChatGPT sign-in stays off until OpenAI's terms are checked. Clear A11Y never reads or reuses a CLI's session token itself. You can also use the Clear A11Y MCP server from your own agent (for example your own Claude Code): your agent then does the judging under your own account.
 
 API keys are read from the environment variable named in `ai.apiKeyEnv` (or the provider's default) when the scan starts. They are never read from config files (a key-like field such as `ai.apiKey` is rejected), never written to disk, never logged and never included in error messages.
 
@@ -66,6 +67,13 @@ Nothing is sent unless you set `ai.provider`. When you do, for each page and sta
 - Never sent: full-page screenshots, full DOM, cookies, form values, auth state, URLs with query strings, your API key to anyone but its provider.
 
 `mock` and a local `ollama` keep everything on your machine.
+
+**With the `cli` provider** the same page data goes to the command-line tool you chose, which sends it to its vendor (GitHub for Copilot CLI, Anthropic or your Bedrock, Vertex or Foundry account for Claude Code, OpenAI for Codex) under your login or key:
+
+- The prompt goes to the tool on stdin or as an argument, never through a shell. The tool runs in a new, empty temporary folder (deleted afterwards) with no tools enabled and a trimmed environment: only basic system variables, proxy and CA settings, and that tool's own sign-in variables. Other secrets in your environment are not passed on.
+- No images: CLI providers are text only, whatever `ai.images` says.
+- Before the first judge call of each scan, one extra request with a fixed test prompt (no page content) checks that the tool can't use tools. If it can, no page content is sent to it.
+- What the vendor keeps and how it uses your prompts is set by your plan with that vendor, not by Clear A11Y.
 
 ## Judges
 
@@ -180,6 +188,8 @@ All under `ai` in the config (validated by `AiOptionsSchema`):
 | `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).                                                                                                          |
 | `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                                                                                                                  |
 | `recordingsDir`         | unset                   | `mock` only: directory of recorded responses.                                                                                                                |
+| `cli`                   | unset                   | `cli` only, required: `copilot`, `claude` or `codex`. Same as `--ai`.                                                                                        |
+| `cliCommand`            | the tool name           | `cli` only: the command to run when the tool isn't on your `PATH` under its usual name.                                                                      |
 
 The runner limits each engine run to the scan's `timeoutMs` (30 s by default). Raise it (for example `"timeoutMs": 120000`) when you enable a remote provider on large pages.
 
