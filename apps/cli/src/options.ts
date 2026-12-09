@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { CLI_TOOLS, type CliTool } from '@clear-a11y/runner';
 import {
   TIERS,
   ViewportSchema,
@@ -30,6 +31,13 @@ export function parseTier(value: string): Tier {
   return value as Tier;
 }
 
+/** `--ai`: one of the supported AI command-line tools. */
+export function parseAiTool(value: string): CliTool {
+  if (!(CLI_TOOLS as readonly string[]).includes(value))
+    throw new Error(`Use one of ${CLI_TOOLS.join(', ')}.`);
+  return value as CliTool;
+}
+
 export const parseList = (value: string): string[] =>
   value
     .split(',')
@@ -56,6 +64,10 @@ export interface ScanFlags {
   review?: string;
   /** `--recommend`: sets `ai.recommend` (AI-generated suggestions; needs an AI provider). */
   recommend?: boolean;
+  /** `--ai`: run the AI judges through this AI command-line tool (sets `ai.provider` "cli"). */
+  ai?: string;
+  /** `--ai-model`: model for the AI judges (sets `ai.model`). */
+  aiModel?: string;
   // App scans (`scan app://<appId>`): mapped into the `native` config section.
   /** `--app`: app build to install (.apk, .app, .ipa). */
   app?: string;
@@ -78,7 +90,7 @@ export interface ScanFlags {
 /** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
 export interface RetestFlags extends Pick<
   ScanFlags,
-  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json' | 'recommend'
+  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json' | 'recommend' | 'ai' | 'aiModel'
 > {
   review?: string;
   repo?: string;
@@ -202,8 +214,15 @@ export async function buildConfig(
     ...(flags.maxStories ? { maxStories: flags.maxStories } : {}),
   };
   const native = nativeFromFlags(flags, file.native, appId);
+  const aiPatch: Record<string, unknown> = {
+    ...(flags.ai ? { provider: 'cli', cli: flags.ai } : {}),
+    ...(flags.aiModel ? { model: flags.aiModel } : {}),
+    ...(flags.recommend ? { recommend: true } : {}),
+  };
   return {
     ...file,
+    // CLI calls take seconds each; the AI engine budget is 80% of this.
+    ...(flags.ai && file.timeoutMs === undefined ? { timeoutMs: 180_000 } : {}),
     ...(flags.viewport?.length ? { viewports: flags.viewport.map(parseViewport) } : {}),
     crawl: {
       ...file.crawl,
@@ -219,7 +238,7 @@ export async function buildConfig(
     ...(flags.failOn ? { failOn: flags.failOn } : {}),
     ...(Object.keys(repo).length ? { repo: { ...file.repo, ...repo } } : {}),
     ...(Object.keys(native).length ? { native: { ...file.native, ...native } } : {}),
-    ...(flags.recommend ? { ai: { ...file.ai, recommend: true } } : {}),
+    ...(Object.keys(aiPatch).length ? { ai: { ...file.ai, ...aiPatch } } : {}),
   };
 }
 

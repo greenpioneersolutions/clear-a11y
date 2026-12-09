@@ -1,0 +1,108 @@
+import type { CliCheckResult, CliTool } from '@clear-a11y/runner';
+import { Command } from 'commander';
+import { addAiCommand, renderCheck } from './ai-check.js';
+
+const ready = (tool: CliTool): CliCheckResult => ({
+  tool,
+  label: 'GitHub Copilot CLI',
+  command: tool,
+  installed: true,
+  version: '1.2.3',
+  allowed: true,
+  lockdown: 'passed',
+  answered: true,
+  images: false,
+});
+
+function setup(fake: (tool: CliTool, ai: unknown) => Promise<CliCheckResult>) {
+  const out: string[] = [];
+  let code = 0;
+  const calls: Array<[CliTool, unknown]> = [];
+  const io = {
+    out: (t: string) => out.push(t),
+    err: (t: string) => out.push(t),
+    setExitCode: (c: number) => {
+      code = c;
+    },
+  };
+  const program = new Command().exitOverride().configureOutput({ writeOut: io.out, writeErr: io.err });
+  addAiCommand(program, io, async (tool, ai) => {
+    calls.push([tool, ai]);
+    return fake(tool, ai);
+  });
+  return { program, out, calls, code: () => code };
+}
+
+describe('clear-a11y ai check', () => {
+  it('renders a ready tool and exits 0', async () => {
+    const s = setup(async (t) => ready(t));
+    await s.program.parseAsync(['ai', 'check', '--cli', 'copilot'], { from: 'user' });
+    const text = s.out.join('');
+    expect(text).toContain('GitHub Copilot CLI (copilot)');
+    expect(text).toContain('installed   yes (1.2.3)');
+    expect(text).toContain('login       ok');
+    expect(text).toContain('lockdown    passed: no tools could run');
+    expect(text).toContain('images      not sent (text only)');
+    expect(text).toContain('use it      clear-a11y scan <url> --ai copilot');
+    expect(s.code()).toBe(0);
+  });
+
+  it('checks all three tools by default and passes --model and the config ai section', async () => {
+    const s = setup(async (t) => ready(t));
+    await s.program.parseAsync(['ai', 'check', '--model', 'gpt-x'], { from: 'user' });
+    expect(s.calls.map((c) => c[0])).toEqual(['copilot', 'claude', 'codex']);
+    expect(s.calls[0]?.[1]).toEqual({ model: 'gpt-x' });
+  });
+
+  it('prints problem and hint for a missing tool and exits 1', async () => {
+    const s = setup(async (t) => ({
+      ...ready(t),
+      installed: false,
+      version: undefined,
+      allowed: false,
+      lockdown: 'skipped',
+      answered: false,
+      problem: 'copilot was not found.',
+      hint: 'Install it first.',
+    }));
+    await s.program.parseAsync(['ai', 'check', '--cli', 'copilot'], { from: 'user' });
+    const text = s.out.join('');
+    expect(text).toContain('installed   no');
+    expect(text).toContain('copilot was not found.');
+    expect(text).toContain('Install it first.');
+    expect(text).not.toContain('use it');
+    expect(s.code()).toBe(1);
+  });
+
+  it('reports a failed lockdown as not ready', async () => {
+    const s = setup(async (t) => ({ ...ready(t), lockdown: 'failed', problem: 'A tool ran.' }));
+    await s.program.parseAsync(['ai', 'check', '--cli', 'claude'], { from: 'user' });
+    expect(s.out.join('')).toContain('lockdown    FAILED');
+    expect(s.code()).toBe(1);
+  });
+
+  it('exits 0 when at least one tool is ready', async () => {
+    const s = setup(async (t) => (t === 'codex' ? ready(t) : { ...ready(t), installed: false }));
+    await s.program.parseAsync(['ai', 'check'], { from: 'user' });
+    expect(s.code()).toBe(0);
+  });
+
+  it('prints the raw results with --json', async () => {
+    const s = setup(async (t) => ready(t));
+    await s.program.parseAsync(['ai', 'check', '--cli', 'copilot', '--json'], { from: 'user' });
+    const parsed = JSON.parse(s.out.join('')) as CliCheckResult[];
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]?.tool).toBe('copilot');
+  });
+
+  it('rejects an unknown tool', async () => {
+    const s = setup(async (t) => ready(t));
+    await expect(
+      s.program.parseAsync(['ai', 'check', '--cli', 'gemini'], { from: 'user' }),
+    ).rejects.toThrow(/Use one of copilot, claude, codex/);
+  });
+
+  it('renderCheck needs no network', () => {
+    expect(renderCheck(ready('copilot'))).toContain('(copilot)');
+  });
+});

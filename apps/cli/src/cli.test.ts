@@ -7,6 +7,7 @@ import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
   classifyTargets,
+  parseAiTool,
   parseList,
   parsePlatform,
   parseTier,
@@ -1288,5 +1289,44 @@ describe('analytics', () => {
       expect(f.calls).toHaveLength(0);
       expect(h.err.join('')).toMatch(/--server must/);
     }
+  });
+});
+
+describe('--ai and --ai-model', () => {
+  const base = { out: 'r', format: ['json'], screenshots: true };
+
+  it('--ai sets the cli provider and a longer default timeout', async () => {
+    const config = await buildConfig({ ...base, ai: 'copilot' });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'copilot' });
+    expect(config.timeoutMs).toBe(180_000);
+  });
+
+  it('keeps a timeoutMs from the config file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ca11y-ai-'));
+    const file = join(dir, 'c.json');
+    await writeFile(file, JSON.stringify({ timeoutMs: 60_000, ai: { cliCommand: 'x' } }));
+    const config = await buildConfig({ ...base, config: file, ai: 'claude' });
+    expect(config.timeoutMs).toBe(60_000);
+    expect(config.ai).toMatchObject({ provider: 'cli', cli: 'claude', cliCommand: 'x' });
+  });
+
+  it('--ai-model sets the model, alone or with --ai', async () => {
+    expect((await buildConfig({ ...base, aiModel: 'm1' })).ai).toEqual({ model: 'm1' });
+    expect((await buildConfig({ ...base, aiModel: 'm1' })).timeoutMs).toBeUndefined();
+    expect((await buildConfig({ ...base, ai: 'codex', aiModel: 'm2' })).ai).toEqual({
+      provider: 'cli',
+      cli: 'codex',
+      model: 'm2',
+    });
+  });
+
+  it('combines --ai with --recommend', async () => {
+    const config = await buildConfig({ ...base, ai: 'copilot', recommend: true });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'copilot', recommend: true });
+  });
+
+  it('parseAiTool accepts the three tools and rejects others', () => {
+    expect(parseAiTool('codex')).toBe('codex');
+    expect(() => parseAiTool('gemini')).toThrow('Use one of copilot, claude, codex.');
   });
 });
