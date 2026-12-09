@@ -49,7 +49,7 @@ export const RunDiffSchema = z.object({
   /**
    * In the baseline, absent now, but the current run did not check the same place again: the
    * page, state or viewport was not scanned, the page failed to load, or the engine that found it
-   * errored there. These are neither fixed nor recurring.
+   * errored there or ran out of its time budget there. These are neither fixed nor recurring.
    */
   unverified: FindingListSchema,
   summary: RunDiffSummarySchema,
@@ -65,8 +65,26 @@ const runRef = (r: ScanResult): RunRef => ({
 const pageKey = (url: string, state: string, viewport: string) => `${viewport} ${state} ${url}`;
 
 /**
+ * Why the engine that produced `f` did not finish on `f`'s page, state and viewport in `run`:
+ * `error` when it failed there (`errors`), `time-budget` when it stopped early on its time budget
+ * (`incompletePages`, ADR 0026). `undefined` when neither happened.
+ */
+export function engineStoppedOn(
+  run: Pick<ScanResult, 'errors' | 'incompletePages'>,
+  f: Finding,
+): 'error' | 'time-budget' | undefined {
+  const key = pageKey(f.page.url, f.page.state, f.page.viewport);
+  const here = (e: { engine: string; url: string; state: string; viewport: string }) =>
+    e.engine === f.engine && pageKey(e.url, e.state, e.viewport) === key;
+  if (run.errors.some(here)) return 'error';
+  if ((run.incompletePages ?? []).some(here)) return 'time-budget';
+  return undefined;
+}
+
+/**
  * True when `run` looked again at the place `f` was found: the same page, state and viewport
- * loaded without error, and the engine that produced `f` did not fail there.
+ * loaded without error, and the engine that produced `f` neither failed there nor stopped early
+ * on its time budget (`engineStoppedOn`).
  */
 export function coversFinding(run: ScanResult, f: Finding): boolean {
   const scanned = run.pages.some(
@@ -76,11 +94,7 @@ export function coversFinding(run: ScanResult, f: Finding): boolean {
       !p.error &&
       p.states.includes(f.page.state),
   );
-  if (!scanned) return false;
-  const key = pageKey(f.page.url, f.page.state, f.page.viewport);
-  return !run.errors.some(
-    (e) => e.engine === f.engine && pageKey(e.url, e.state, e.viewport) === key,
-  );
+  return scanned && !engineStoppedOn(run, f);
 }
 
 const byId = (findings: readonly Finding[]) => {
@@ -106,8 +120,9 @@ const countTiers = (findings: readonly Finding[]): TierCounts => {
  * Compares two scan results by finding id (a stable hash of rule, target, page, state and
  * viewport): findings are `new`, `fixed` or `recurring`. A baseline finding that is missing now
  * only counts as fixed when the current run checked the same page, state and viewport with the
- * same engine; otherwise it is listed as `unverified`, so a partial re-scan (watch mode, a
- * crawl that found fewer pages, a page that timed out) never claims a fix it did not see.
+ * same engine, and that engine finished there; otherwise it is listed as `unverified`, so a
+ * partial re-scan (watch mode, a crawl that found fewer pages, a page that timed out, an engine
+ * cut short by its time budget) never claims a fix it did not see.
  * Pass `undefined` as the baseline for a first run. Pure; each list is sorted by severity.
  */
 export function diffScans(baseline: ScanResult | undefined, current: ScanResult): RunDiff {
