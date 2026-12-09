@@ -24,6 +24,12 @@ import { sweepStaleStorageState } from './storage-state.js';
 /** Largest WebSocket message accepted on either endpoint (`ws` closes the socket with 1009 above it). */
 export const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 export const HELLO_TIMEOUT_MS = 10_000;
+/**
+ * How long a connection may stay without pairing or proving a token. The bridge has one extension
+ * slot, so a socket that says hello and never pairs (a second browser left on the pairing form, or
+ * a stray local program) would otherwise keep the user's browser out for as long as it stays open.
+ */
+export const UNPAIRED_TIMEOUT_MS = 5 * 60_000;
 export const PING_INTERVAL_MS = 20_000;
 /** One CDP command; axe's Runtime.evaluate on a very large page can legitimately take over 30 s. */
 export const COMMAND_TIMEOUT_MS = 120_000;
@@ -38,6 +44,7 @@ export const CLOSE_CODES = {
   notReady: 4003,
   protocolMismatch: 4004,
   badMessages: 4005,
+  unpairedTimeout: 4006,
   shuttingDown: 1001,
 } as const;
 
@@ -73,6 +80,8 @@ export interface BridgeOptions {
   scanTimeoutMs?: number;
   /** Cap on one CDP command. Defaults to COMMAND_TIMEOUT_MS; tests shorten it. */
   commandTimeoutMs?: number;
+  /** How long a connection may stay unpaired. Defaults to UNPAIRED_TIMEOUT_MS; tests shorten it. */
+  unpairedTimeoutMs?: number;
   env?: NodeJS.ProcessEnv;
   /** Removes session copies a crashed bridge left in the temp dir. Defaults to sweepStaleStorageState. */
   sweepStaleState?: () => Promise<number>;
@@ -123,6 +132,8 @@ interface ExtensionConnection {
   closed: boolean;
   bad: number;
   helloTimer: NodeJS.Timeout;
+  /** Cleared once the connection is ready; closes it if that never happens. */
+  unpairedTimer: NodeJS.Timeout;
   pingTimer: NodeJS.Timeout;
   pending: Map<number, Pending>;
   relay: Relay | undefined;
@@ -211,6 +222,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   const runScan = options.runScan ?? runTabScan;
   const scanTimeoutMs = options.scanTimeoutMs ?? SCAN_TIMEOUT_MS;
   const commandTimeoutMs = options.commandTimeoutMs ?? COMMAND_TIMEOUT_MS;
+  const unpairedTimeoutMs = options.unpairedTimeoutMs ?? UNPAIRED_TIMEOUT_MS;
   const allowedIds = [PINNED_EXTENSION_ID, ...(options.extensionIds ?? [])];
   const aiProvider = resolveConfig(options.config ?? {}).ai.provider;
 
@@ -285,6 +297,11 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       return;
     }
     clearTimeout(conn.helloTimer);
+    // A ready connection that says hello again starts over, so it gets a new pairing deadline.
+    if (conn.ready) {
+      clearTimeout(conn.unpairedTimer);
+      conn.unpairedTimer = unpairedTimer(() => conn);
+    }
     conn.greeted = true;
     conn.ready = false;
     conn.challenge = undefined;
@@ -350,6 +367,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
       return;
     }
     conn.ready = true;
+    clearTimeout(conn.unpairedTimer);
     log.info('Browser extension connected', { extensionVersion: challenge.extensionVersion });
     send(conn, {
       type: 'ready',
@@ -461,11 +479,26 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
     }
   }
 
+  /** Closes the connection unless it is ready by the time this fires. */
+  function unpairedTimer(conn: () => ExtensionConnection): NodeJS.Timeout {
+    return setTimeout(() => {
+      const c = conn();
+      if (c.ready) return;
+      log.warn('Closed a connection that did not pair in time');
+      closeConnection(
+        c,
+        CLOSE_CODES.unpairedTimeout,
+        'Pairing took too long. Connect again and enter the code from your terminal.',
+      );
+    }, unpairedTimeoutMs);
+  }
+
   /** Idempotent: runs on the socket's close event and from Bridge.close(). */
   function onExtensionClosed(conn: ExtensionConnection): void {
     if (conn.closed) return;
     conn.closed = true;
     clearTimeout(conn.helloTimer);
+    clearTimeout(conn.unpairedTimer);
     clearInterval(conn.pingTimer);
     if (active === conn) active = undefined;
     for (const pending of conn.pending.values()) {
@@ -505,6 +538,7 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
           'The extension did not say hello in time. Connect again.',
         );
       }, HELLO_TIMEOUT_MS),
+      unpairedTimer: unpairedTimer(() => conn),
       // The traffic also keeps the extension's MV3 service worker alive.
       pingTimer: setInterval(() => send(conn, { type: 'ping' }), PING_INTERVAL_MS),
       pending: new Map(),

@@ -22,6 +22,7 @@ import {
   parseCdpRequest,
   PING_INTERVAL_MS,
   startBridge,
+  UNPAIRED_TIMEOUT_MS,
   type Bridge,
   type BridgeOptions,
 } from './server.js';
@@ -536,6 +537,48 @@ describe('startBridge: timers', () => {
       code: CLOSE_CODES.helloTimeout,
       reason: 'The extension did not say hello in time. Connect again.',
     });
+  });
+
+  const UNPAIRED = {
+    code: CLOSE_CODES.unpairedTimeout,
+    reason: 'Pairing took too long. Connect again and enter the code from your terminal.',
+  };
+
+  it('closes a connection that never pairs, and frees the slot for the next one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    vi.advanceTimersByTime(UNPAIRED_TIMEOUT_MS);
+    expect(await client.closed).toEqual(UNPAIRED);
+
+    const next = await connect(bridge);
+    next.send(hello());
+    expect(await next.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('keeps a paired connection open past the pairing deadline', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await readyClient(bridge);
+    let closed = false;
+    void client.closed.then(() => {
+      closed = true;
+    });
+    vi.advanceTimersByTime(UNPAIRED_TIMEOUT_MS + 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(closed).toBe(false);
+  });
+
+  it('gives a ready connection that says hello again a new pairing deadline', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await readyClient(bridge);
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    vi.advanceTimersByTime(UNPAIRED_TIMEOUT_MS);
+    expect(await client.closed).toEqual(UNPAIRED);
   });
 
   it('sends ping every 20 seconds', async () => {
