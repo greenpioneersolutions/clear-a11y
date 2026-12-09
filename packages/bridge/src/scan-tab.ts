@@ -170,6 +170,8 @@ export async function runTabScan(
     const live = await scanLive(page, {
       ...(deps.config ? { config: deps.config } : {}),
       interactive,
+      // This is the user's own tab: a screenshot would pause its animations and resize it.
+      screenshotsInPlace: false,
       ...(tmp ? { isolatedStorageState: tmp.path } : {}),
       log: deps.log,
     });
