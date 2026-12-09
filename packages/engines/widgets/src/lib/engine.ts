@@ -72,7 +72,17 @@ export function createWidgetsEngine(): Engine {
       await drv.fresh();
       const detection = await detectWidgets(ctx.page);
       const deadline = Date.now() + config.budgetMs;
-      const outOfTime = () => Date.now() > deadline;
+      // Checked only before work that would otherwise run, so the first true means the budget cut
+      // this page short: tell the runner once (ADR 0026).
+      let cut = false;
+      const outOfTime = () => {
+        if (Date.now() <= deadline) return false;
+        if (!cut) {
+          cut = true;
+          ctx.reportIncomplete?.('time-budget');
+        }
+        return true;
+      };
 
       const problems: Problem[] = [];
       for (const widget of planWidgets(detection, config)) {
