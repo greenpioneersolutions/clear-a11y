@@ -689,12 +689,25 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   relayHost =
     address.address === '0.0.0.0' || address.address === '::' ? '127.0.0.1' : address.address;
 
+  // Issue a new code as soon as the current one expires, so the code in the terminal always works.
+  // (A wrong code, an expired code and a successful pairing issue one too; see Pairing.)
+  let codeTimer: NodeJS.Timeout | undefined;
+  const scheduleCodeRefresh = (): void => {
+    codeTimer = setTimeout(() => {
+      if (pairing.refreshIfExpired()) log.info('The pairing code expired; a new code was issued');
+      scheduleCodeRefresh();
+    }, pairing.msUntilExpiry() + 1);
+    codeTimer.unref();
+  };
+  scheduleCodeRefresh();
+
   let closing: Promise<void> | undefined;
   return {
     url: `ws://${formatHost(host)}:${boundPort}`,
     port: boundPort,
     pairing,
     close() {
+      clearTimeout(codeTimer);
       closing ??= (async () => {
         // Let the extension explain why it lost the engine: wait (briefly) for the close handshake.
         if (active) {

@@ -56,6 +56,27 @@ describe('Pairing', () => {
     expect(pairing.displayCode).not.toBe(before);
   });
 
+  it('refreshes an expired code on request, and tells the listeners', () => {
+    let time = 1_000;
+    const pairing = new Pairing({ code: CODE, now: () => time });
+    const shown: string[] = [];
+    pairing.onNewCode((code) => shown.push(code));
+    expect(pairing.msUntilExpiry()).toBe(CODE_TTL_MS);
+
+    time += CODE_TTL_MS;
+    expect(pairing.msUntilExpiry()).toBe(0);
+    // Still valid at exactly the TTL, as in tryPair.
+    expect(pairing.refreshIfExpired()).toBe(false);
+    expect(shown).toEqual([]);
+
+    time += 1;
+    expect(pairing.refreshIfExpired()).toBe(true);
+    expect(shown).toEqual([pairing.displayCode]);
+    expect(pairing.displayCode).not.toBe('ABCD-2345');
+    expect(pairing.msUntilExpiry()).toBe(CODE_TTL_MS);
+    expect(pairing.refreshIfExpired()).toBe(false);
+  });
+
   it('finds an issued token by its key id, and nothing for an unknown id', async () => {
     const pairing = new Pairing({ code: CODE });
     const result = pairing.tryPair(CODE);

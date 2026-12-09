@@ -43,8 +43,23 @@ export class Pairing {
     this.listeners.push(listener);
   }
 
+  /** Milliseconds until the current code expires; 0 once it has. */
+  msUntilExpiry(): number {
+    return Math.max(0, this.issuedAt + CODE_TTL_MS - this.now());
+  }
+
+  /**
+   * Issues a new code (and tells the listeners) when the current one has expired. The bridge calls it
+   * when the code's time is up, so the terminal always shows a code that works.
+   */
+  refreshIfExpired(): boolean {
+    if (!this.expired()) return false;
+    this.regenerate();
+    return true;
+  }
+
   tryPair(input: string): PairResult {
-    if (this.now() - this.issuedAt > CODE_TTL_MS) {
+    if (this.expired()) {
       this.regenerate();
       return { ok: false, reason: 'expired' };
     }
@@ -75,6 +90,10 @@ export class Pairing {
       if ((await keyId(token)) === id) return token;
     }
     return undefined;
+  }
+
+  private expired(): boolean {
+    return this.now() - this.issuedAt > CODE_TTL_MS;
   }
 
   private regenerate(): void {

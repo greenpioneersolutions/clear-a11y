@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { keyId, proof, randomNonce, verifyProof } from './auth.js';
 import { PINNED_EXTENSION_ID, PROTOCOL_VERSION } from './constants.js';
-import { Pairing } from './pairing.js';
+import { CODE_TTL_MS, Pairing } from './pairing.js';
 import type { ServerMessage } from './protocol.js';
 import { TAB_SESSION } from './relay-core.js';
 import {
@@ -207,6 +207,21 @@ describe('startBridge: HTTP and origins', () => {
     expect(info).toHaveBeenCalledWith(expect.stringMatching(/session copies/), { count: 2 });
   });
 
+  it('issues a new pairing code when the current one expires, without waiting for a pairing try', async () => {
+    let shift = 0;
+    const pairing = new Pairing({ code: CODE, now: () => Date.now() + shift });
+    // The code has 30ms left.
+    shift = CODE_TTL_MS - 30;
+    const info = vi.fn();
+    const log: Logger = { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() };
+    const shown = new Promise<string>((resolve) => pairing.onNewCode(resolve));
+    await start({ pairing, log });
+    const code = await shown;
+    expect(code).not.toBe('ABCD-EFGH');
+    expect(code).toBe(pairing.displayCode);
+    expect(info).toHaveBeenCalledWith('The pairing code expired; a new code was issued');
+  });
+
   it('starts even if the sweep fails', async () => {
     const bridge = await start({ sweepStaleState: () => Promise.reject(new Error('EACCES')) });
     expect(bridge.port).toBeGreaterThan(0);
@@ -404,6 +419,8 @@ describe('startBridge: hello and pairing', () => {
     const stubbed = {
       tryPair: () => ({ ok: false, reason: 'wrong-code' }),
       isValidToken: () => false,
+      msUntilExpiry: () => CODE_TTL_MS,
+      refreshIfExpired: () => false,
     } as unknown as Pairing;
     const bridge = await start({ pairing: stubbed });
     const client = await connect(bridge);
