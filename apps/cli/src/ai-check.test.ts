@@ -54,10 +54,10 @@ describe('clear-a11y ai check', () => {
     const s = setup(async (t) => ready(t));
     await s.program.parseAsync(['ai', 'check', '--model', 'gpt-x'], { from: 'user' });
     expect(s.calls.map((c) => c[0])).toEqual(['copilot', 'claude', 'codex']);
-    expect(s.calls[0]?.[1]).toEqual({ model: 'gpt-x' });
+    expect(s.calls[0]?.[1]).toEqual({ provider: 'cli', cli: 'copilot', model: 'gpt-x' });
   });
 
-  it("passes a config's cliCommand and apiKeyEnv only to the tool they belong to", async () => {
+  it("passes a config's cliCommand, apiKeyEnv and model only to the tool they belong to", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-ai-check-'));
     try {
       const file = path.join(dir, 'config.json');
@@ -68,9 +68,23 @@ describe('clear-a11y ai check', () => {
       const byTool = Object.fromEntries(s.calls) as Record<CliTool, Record<string, unknown>>;
       expect(byTool.claude).toEqual(ai);
       for (const tool of ['copilot', 'codex'] as const) {
-        expect(byTool[tool]).not.toHaveProperty('cliCommand');
-        expect(byTool[tool]).not.toHaveProperty('apiKeyEnv');
-        expect(byTool[tool]).toMatchObject({ model: 'm' });
+        expect(byTool[tool]).toEqual({ provider: 'cli', cli: tool });
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('gives an explicit --model to every tool, over the config model', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-ai-check-'));
+    try {
+      const file = path.join(dir, 'config.json');
+      const ai = { provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'gpt-4.1', baseUrl: 'https://x.test' };
+      await writeFile(file, JSON.stringify({ ai }));
+      const s = setup(async (t) => ready(t));
+      await s.program.parseAsync(['ai', 'check', '-c', file, '--model', 'm2'], { from: 'user' });
+      for (const [tool, section] of s.calls) {
+        expect(section).toEqual({ provider: 'cli', cli: tool, model: 'm2' });
       }
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -118,11 +132,26 @@ describe('clear-a11y ai check', () => {
     expect(parsed[0]?.tool).toBe('copilot');
   });
 
-  it('rejects an unknown tool', async () => {
+  it('rejects an unknown tool as an invalid --cli argument, before checking anything', async () => {
     const s = setup(async (t) => ready(t));
-    await expect(
-      s.program.parseAsync(['ai', 'check', '--cli', 'gemini'], { from: 'user' }),
-    ).rejects.toThrow(/Use one of copilot, claude, codex/);
+    const err = await s.program
+      .parseAsync(['ai', 'check', '--cli', 'copilot,gemini'], { from: 'user' })
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toMatchObject({ code: 'commander.invalidArgument' });
+    expect(String((err as Error).message)).toMatch(/--cli.*Use one of copilot, claude, codex/);
+    expect(s.calls).toEqual([]);
+  });
+
+  it('rejects an empty --cli list', async () => {
+    const s = setup(async (t) => ready(t));
+    for (const value of [',', ' , ', '']) {
+      const err = await s.program
+        .parseAsync(['ai', 'check', '--cli', value], { from: 'user' })
+        .then(() => undefined, (e: unknown) => e);
+      expect(err).toMatchObject({ code: 'commander.invalidArgument' });
+      expect(String((err as Error).message)).toMatch(/copilot, claude, codex/);
+    }
+    expect(s.calls).toEqual([]);
   });
 
   it('renderCheck needs no network', () => {

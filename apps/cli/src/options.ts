@@ -193,9 +193,28 @@ function nativeFromFlags(
   };
 }
 
+/** `ai` keys that name one vendor's key, binary, endpoint or model. */
+const VENDOR_AI_KEYS = ['apiKeyEnv', 'cliCommand', 'baseUrl', 'model'] as const;
+
+/**
+ * The config file's `ai` section as `--ai <tool>` may use it. The key variable, command, endpoint
+ * and model belong to the provider the file was written for: they are kept only when the file
+ * already picks `provider: "cli"` with this very tool. Otherwise `--ai claude` on an OpenAI config
+ * would hand the OpenAI key to Claude Code as ANTHROPIC_API_KEY.
+ */
+export function scopeAiSection<T extends object>(fileAi: T | undefined, tool: string | undefined): T | undefined {
+  if (!fileAi || !tool) return fileAi;
+  const section = fileAi as Record<string, unknown>;
+  if (section['provider'] === 'cli' && section['cli'] === tool) return fileAi;
+  const rest: Record<string, unknown> = { ...section };
+  for (const key of VENDOR_AI_KEYS) delete rest[key];
+  return rest as T;
+}
+
 /**
  * Merges a config file (if any) with command-line flags. Flags win. `appId` comes from an
- * `app://<appId>` target and goes to `native.appId`.
+ * `app://<appId>` target and goes to `native.appId`. With `--ai`, the file's vendor-specific `ai`
+ * settings carry over only when they were written for that same tool (see `scopeAiSection`).
  */
 export async function buildConfig(
   flags: Pick<ScanFlags, 'config' | 'out' | 'format' | 'screenshots' | 'failOn'> &
@@ -238,7 +257,9 @@ export async function buildConfig(
     ...(flags.failOn ? { failOn: flags.failOn } : {}),
     ...(Object.keys(repo).length ? { repo: { ...file.repo, ...repo } } : {}),
     ...(Object.keys(native).length ? { native: { ...file.native, ...native } } : {}),
-    ...(Object.keys(aiPatch).length ? { ai: { ...file.ai, ...aiPatch } } : {}),
+    ...(Object.keys(aiPatch).length
+      ? { ai: { ...scopeAiSection(file.ai, flags.ai), ...aiPatch } }
+      : {}),
   };
 }
 

@@ -1304,13 +1304,69 @@ describe('--ai and --ai-model', () => {
     expect(config.timeoutMs).toBe(180_000);
   });
 
-  it('keeps a timeoutMs from the config file', async () => {
+  async function configFile(content: unknown): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'ca11y-ai-'));
     const file = join(dir, 'c.json');
-    await writeFile(file, JSON.stringify({ timeoutMs: 60_000, ai: { cliCommand: 'x' } }));
+    await writeFile(file, JSON.stringify(content));
+    return file;
+  }
+
+  it('keeps a timeoutMs from the config file', async () => {
+    const file = await configFile({ timeoutMs: 60_000, ai: { provider: 'cli', cli: 'claude' } });
     const config = await buildConfig({ ...base, config: file, ai: 'claude' });
     expect(config.timeoutMs).toBe(60_000);
-    expect(config.ai).toMatchObject({ provider: 'cli', cli: 'claude', cliCommand: 'x' });
+  });
+
+  it("keeps the config's cliCommand, apiKeyEnv and model when --ai names the same tool", async () => {
+    const ai = {
+      provider: 'cli',
+      cli: 'claude',
+      cliCommand: '/opt/claude',
+      apiKeyEnv: 'MY_ANTHROPIC_KEY',
+      model: 'sonnet',
+    };
+    const config = await buildConfig({ ...base, config: await configFile({ ai }), ai: 'claude' });
+    expect(config.ai).toEqual(ai);
+  });
+
+  it("never carries an OpenAI config's key, command or model over to --ai claude", async () => {
+    const file = await configFile({
+      ai: {
+        provider: 'openai',
+        apiKeyEnv: 'OPENAI_API_KEY',
+        model: 'gpt-4.1',
+        baseUrl: 'https://llm.example.test/v1',
+        cliCommand: '/opt/codex',
+        recommend: true,
+      },
+    });
+    const config = await buildConfig({ ...base, config: file, ai: 'claude' });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'claude', recommend: true });
+  });
+
+  it("never carries an Anthropic config's key, command or model over to --ai codex", async () => {
+    const file = await configFile({
+      ai: {
+        provider: 'cli',
+        cli: 'claude',
+        apiKeyEnv: 'ANTHROPIC_API_KEY',
+        cliCommand: '/opt/claude',
+        model: 'sonnet',
+      },
+    });
+    const config = await buildConfig({ ...base, config: file, ai: 'codex' });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'codex' });
+    const anthropic = await configFile({
+      ai: { provider: 'anthropic', apiKeyEnv: 'ANTHROPIC_API_KEY', model: 'claude-x' },
+    });
+    const withModel = await buildConfig({ ...base, config: anthropic, ai: 'codex', aiModel: 'gpt-5' });
+    expect(withModel.ai).toEqual({ provider: 'cli', cli: 'codex', model: 'gpt-5' });
+  });
+
+  it('--ai-model alone keeps the rest of the config ai section', async () => {
+    const file = await configFile({ ai: { provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'a' } });
+    const config = await buildConfig({ ...base, config: file, aiModel: 'b' });
+    expect(config.ai).toEqual({ provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'b' });
   });
 
   it('--ai-model sets the model, alone or with --ai', async () => {

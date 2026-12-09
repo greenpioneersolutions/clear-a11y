@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { CLI_TOOLS, checkCli, type CliCheckResult, type CliTool } from '@clear-a11y/runner';
 import type { ClearA11yConfigInput } from '@clear-a11y/core';
-import type { Command } from 'commander';
-import { parseAiTool } from './options.js';
+import { InvalidArgumentError, type Command } from 'commander';
+import { scopeAiSection } from './options.js';
 import type { Io } from './program.js';
 
 export interface AiCheckFlags {
-  cli?: string;
+  /** Parsed by `parseToolList`; all tools by default. */
+  cli: CliTool[];
   model?: string;
   config?: string;
   json?: boolean;
@@ -15,27 +16,34 @@ export interface AiCheckFlags {
 /** Same shape as `checkCli` in @clear-a11y/runner; injectable so tests need no real tool. */
 export type CheckFn = (tool: CliTool, ai: unknown) => Promise<CliCheckResult>;
 
-/** "copilot,claude" -> tools. Throws on an unknown name. */
-function parseToolList(value: string | undefined): CliTool[] {
-  if (!value) return [...CLI_TOOLS];
-  return value
+/**
+ * `--cli`: "copilot,claude" -> tools. An unknown name or an empty list is a usage error that names
+ * the valid tools.
+ */
+export function parseToolList(value: string): CliTool[] {
+  const valid = `Use one of ${CLI_TOOLS.join(', ')}.`;
+  const names = value
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean)
-    .map(parseAiTool);
+    .filter(Boolean);
+  if (!names.length) throw new InvalidArgumentError(`Name at least one tool. ${valid}`);
+  const unknown = names.find((n) => !(CLI_TOOLS as readonly string[]).includes(n));
+  if (unknown !== undefined) throw new InvalidArgumentError(`"${unknown}" is not a supported tool. ${valid}`);
+  return [...new Set(names)] as CliTool[];
 }
 
 /**
- * The ai section for one tool. `cliCommand` and `apiKeyEnv` name one tool's binary and key, so only
- * the tool the section is for (`provider: "cli"`, `cli: <tool>`) gets them; the others are checked
- * with their defaults.
+ * The ai section to check one tool with. `cliCommand`, `apiKeyEnv`, `baseUrl` and `model` belong
+ * to the provider the config was written for, so only that tool (`provider: "cli"`, `cli: <tool>`)
+ * gets them; the others are checked with their defaults. An explicit `--model` goes to every tool.
  */
-function sectionFor(tool: CliTool, ai: Record<string, unknown>): Record<string, unknown> {
-  if (ai['provider'] === 'cli' && ai['cli'] === tool) return ai;
-  const rest = { ...ai };
-  delete rest['cliCommand'];
-  delete rest['apiKeyEnv'];
-  return rest;
+function sectionFor(tool: CliTool, ai: Record<string, unknown>, model: string | undefined): Record<string, unknown> {
+  return {
+    ...scopeAiSection(ai, tool),
+    provider: 'cli',
+    cli: tool,
+    ...(model ? { model } : {}),
+  };
 }
 
 /** A tool that can judge right now: found, allowed, locked down and answering. */
@@ -68,18 +76,22 @@ export function addAiCommand(program: Command, io: Io, check: CheckFn = checkCli
     .description(
       'Check which AI command-line tools (copilot, claude, codex) can run the AI judges: installed, logged in, and locked down so no tool can run. Exits 0 when at least one is ready.',
     )
-    .option('--cli <list>', 'tools to check, comma-separated', 'copilot,claude,codex')
+    .option(
+      '--cli <list>',
+      `tools to check, comma-separated (${CLI_TOOLS.join(', ')})`,
+      parseToolList,
+      [...CLI_TOOLS],
+    )
     .option('--model <id>', 'model to try')
     .option('-c, --config <file>', 'JSON config file (its ai section is used)')
     .option('--json', 'print the raw results as JSON')
     .action(async (flags: AiCheckFlags) => {
-      const tools = parseToolList(flags.cli);
       const file: ClearA11yConfigInput = flags.config
         ? JSON.parse(await readFile(flags.config, 'utf-8'))
         : {};
-      const aiConfig: Record<string, unknown> = { ...file.ai, ...(flags.model ? { model: flags.model } : {}) };
+      const aiConfig: Record<string, unknown> = { ...file.ai };
       const results: CliCheckResult[] = [];
-      for (const tool of tools) results.push(await check(tool, sectionFor(tool, aiConfig)));
+      for (const tool of flags.cli) results.push(await check(tool, sectionFor(tool, aiConfig, flags.model)));
       if (flags.json) io.out(`${JSON.stringify(results, null, 2)}\n`);
       else io.out(results.map(renderCheck).join('\n'));
       io.setExitCode(results.some(isReady) ? 0 : 1);
