@@ -1359,12 +1359,19 @@ describe('--ai and --ai-model', () => {
     const anthropic = await configFile({
       ai: { provider: 'anthropic', apiKeyEnv: 'ANTHROPIC_API_KEY', model: 'claude-x' },
     });
-    const withModel = await buildConfig({ ...base, config: anthropic, ai: 'codex', aiModel: 'gpt-5' });
+    const withModel = await buildConfig({
+      ...base,
+      config: anthropic,
+      ai: 'codex',
+      aiModel: 'gpt-5',
+    });
     expect(withModel.ai).toEqual({ provider: 'cli', cli: 'codex', model: 'gpt-5' });
   });
 
   it('--ai-model alone keeps the rest of the config ai section', async () => {
-    const file = await configFile({ ai: { provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'a' } });
+    const file = await configFile({
+      ai: { provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'a' },
+    });
     const config = await buildConfig({ ...base, config: file, aiModel: 'b' });
     expect(config.ai).toEqual({ provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'b' });
   });

@@ -3,7 +3,11 @@ import type { CliAdapter, CliInvocation, CliParsed, CliRequest, CliRunResult } f
 import { cliPromptText } from './prompt.js';
 import { excerpt } from './text.js';
 
-const CLOUD_FLAGS = ['CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'] as const;
+const CLOUD_FLAGS = [
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_USE_FOUNDRY',
+] as const;
 
 const ENV_ALLOWLIST = [
   'ANTHROPIC_BASE_URL',
@@ -78,7 +82,11 @@ export const claudeAdapter: CliAdapter = {
       'json',
     ];
     if (req.model) args.push('--model', req.model);
-    const stdin = cliPromptText({ system: '', prompt: req.prompt, jsonSchema: req.jsonSchema }).trim();
+    const stdin = cliPromptText({
+      system: '',
+      prompt: req.prompt,
+      jsonSchema: req.jsonSchema,
+    }).trim();
     return { args, env: {}, stdin };
   },
 
@@ -87,10 +95,14 @@ export const claudeAdapter: CliAdapter = {
     try {
       obj = JSON.parse(result.stdout);
     } catch {
-      throw new AiProviderError(`claude returned output that is not JSON: ${excerpt(result.stdout)}`);
+      throw new AiProviderError(
+        `claude returned output that is not JSON: ${excerpt(result.stdout)}`,
+      );
     }
     if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
-      throw new AiProviderError(`claude returned output that is not a JSON object: ${excerpt(result.stdout)}`);
+      throw new AiProviderError(
+        `claude returned output that is not a JSON object: ${excerpt(result.stdout)}`,
+      );
     }
     const o = obj as {
       subtype?: unknown;
@@ -107,10 +119,12 @@ export const claudeAdapter: CliAdapter = {
       }
     }
     let model: string | undefined;
-    if (typeof o.modelUsage === 'object' && o.modelUsage !== null) model = Object.keys(o.modelUsage)[0];
+    if (typeof o.modelUsage === 'object' && o.modelUsage !== null)
+      model = Object.keys(o.modelUsage)[0];
     const resultText = typeof o.result === 'string' ? o.result : undefined;
     // A breach wins over any error: the provider turns toolEvents into a lockdown failure.
-    if (toolEvents.length > 0) return { text: resultText ?? '', ...(model ? { model } : {}), toolEvents };
+    if (toolEvents.length > 0)
+      return { text: resultText ?? '', ...(model ? { model } : {}), toolEvents };
     if (o.is_error === true) {
       const what = resultText || (typeof o.subtype === 'string' ? o.subtype : 'unknown error');
       throw new AiProviderError(`claude reported an error: ${excerpt(what)}`);

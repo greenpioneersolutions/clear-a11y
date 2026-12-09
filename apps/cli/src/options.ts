@@ -90,7 +90,16 @@ export interface ScanFlags {
 /** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
 export interface RetestFlags extends Pick<
   ScanFlags,
-  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json' | 'recommend' | 'ai' | 'aiModel'
+  | 'config'
+  | 'out'
+  | 'format'
+  | 'engines'
+  | 'failOn'
+  | 'screenshots'
+  | 'json'
+  | 'recommend'
+  | 'ai'
+  | 'aiModel'
 > {
   review?: string;
   repo?: string;
@@ -202,7 +211,10 @@ const VENDOR_AI_KEYS = ['apiKeyEnv', 'cliCommand', 'baseUrl', 'model'] as const;
  * already picks `provider: "cli"` with this very tool. Otherwise `--ai claude` on an OpenAI config
  * would hand the OpenAI key to Claude Code as ANTHROPIC_API_KEY.
  */
-export function scopeAiSection<T extends object>(fileAi: T | undefined, tool: string | undefined): T | undefined {
+export function scopeAiSection<T extends object>(
+  fileAi: T | undefined,
+  tool: string | undefined,
+): T | undefined {
   if (!fileAi || !tool) return fileAi;
   const section = fileAi as Record<string, unknown>;
   if (section['provider'] === 'cli' && section['cli'] === tool) return fileAi;

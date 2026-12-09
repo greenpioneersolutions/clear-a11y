@@ -58,7 +58,9 @@ describe('createScanRequestSchema', () => {
   it('never lets a request run an AI command-line tool on the server', () => {
     const out = issues({
       targets: [target],
-      config: { ai: { provider: 'cli', cli: 'claude', cliCommand: './x', apiKeyEnv: 'ANTHROPIC_API_KEY' } },
+      config: {
+        ai: { provider: 'cli', cli: 'claude', cliCommand: './x', apiKeyEnv: 'ANTHROPIC_API_KEY' },
+      },
     });
     expect(out).toEqual(
       expect.arrayContaining([

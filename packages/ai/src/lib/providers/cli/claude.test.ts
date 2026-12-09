@@ -10,7 +10,12 @@ const base = {
   jailDir: '/tmp/jail',
 };
 
-const run = (stdout: string): CliRunResult => ({ stdout, stderr: '', exitCode: 0, timedOut: false });
+const run = (stdout: string): CliRunResult => ({
+  stdout,
+  stderr: '',
+  exitCode: 0,
+  timedOut: false,
+});
 
 describe('claudeAdapter.build', () => {
   const common = [
@@ -35,7 +40,11 @@ describe('claudeAdapter.build', () => {
   });
 
   it('adds --model when given', () => {
-    expect(claudeAdapter.build({ ...base, model: 'sonnet' }).args).toEqual([...common, '--model', 'sonnet']);
+    expect(claudeAdapter.build({ ...base, model: 'sonnet' }).args).toEqual([
+      ...common,
+      '--model',
+      'sonnet',
+    ]);
   });
 
   it('puts prompt and schema instruction on stdin, without system text or leading blank lines', () => {
@@ -60,7 +69,10 @@ describe('claudeAdapter metadata', () => {
   it('never allowlists subscription tokens', () => {
     expect(claudeAdapter.envAllowlist).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
     expect(claudeAdapter.envAllowlist).not.toContain('ANTHROPIC_AUTH_TOKEN');
-    expect(claudeAdapter.apiKey).toEqual({ target: 'ANTHROPIC_API_KEY', sources: ['ANTHROPIC_API_KEY'] });
+    expect(claudeAdapter.apiKey).toEqual({
+      target: 'ANTHROPIC_API_KEY',
+      sources: ['ANTHROPIC_API_KEY'],
+    });
   });
 });
 
@@ -76,12 +88,17 @@ describe('claudeAdapter.assertAllowed', () => {
 
   it('allows a custom apiKeyEnv', () => {
     expect(() => claudeAdapter.assertAllowed({ MY_KEY: 'k' }, 'MY_KEY')).not.toThrow();
-    expect(() => claudeAdapter.assertAllowed({ ANTHROPIC_API_KEY: 'k' }, 'MY_KEY')).toThrow(/claude\.ai/);
+    expect(() => claudeAdapter.assertAllowed({ ANTHROPIC_API_KEY: 'k' }, 'MY_KEY')).toThrow(
+      /claude\.ai/,
+    );
   });
 
-  it.each(['CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'])('allows %s=1', (name) => {
-    expect(() => claudeAdapter.assertAllowed({ [name]: '1' })).not.toThrow();
-  });
+  it.each(['CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'])(
+    'allows %s=1',
+    (name) => {
+      expect(() => claudeAdapter.assertAllowed({ [name]: '1' })).not.toThrow();
+    },
+  );
 
   it('refuses a claude.ai OAuth token passed as the API key, even with cloud credentials on', () => {
     const token = 'sk-ant-oat01-abcdefghijklmnop';
@@ -104,37 +121,61 @@ describe('claudeAdapter.assertAllowed', () => {
 
   it('refuses ai.apiKeyEnv CLAUDE_CODE_OAUTH_TOKEN, set or not', () => {
     for (const env of [{ CLAUDE_CODE_OAUTH_TOKEN: 'anything' }, { ANTHROPIC_API_KEY: 'k' }]) {
-      expect(() => claudeAdapter.assertAllowed(env, 'CLAUDE_CODE_OAUTH_TOKEN')).toThrow(AiConfigError);
-      expect(() => claudeAdapter.assertAllowed(env, 'CLAUDE_CODE_OAUTH_TOKEN')).toThrow(/claude\.ai login/);
+      expect(() => claudeAdapter.assertAllowed(env, 'CLAUDE_CODE_OAUTH_TOKEN')).toThrow(
+        AiConfigError,
+      );
+      expect(() => claudeAdapter.assertAllowed(env, 'CLAUDE_CODE_OAUTH_TOKEN')).toThrow(
+        /claude\.ai login/,
+      );
     }
   });
 
   it('still allows ordinary API keys that merely contain "oat"', () => {
-    expect(() => claudeAdapter.assertAllowed({ ANTHROPIC_API_KEY: 'sk-ant-api03-oat-xyz' })).not.toThrow();
+    expect(() =>
+      claudeAdapter.assertAllowed({ ANTHROPIC_API_KEY: 'sk-ant-api03-oat-xyz' }),
+    ).not.toThrow();
   });
 
   it.each(['0', 'false'])('still throws when CLAUDE_CODE_USE_BEDROCK=%s', (value) => {
-    expect(() => claudeAdapter.assertAllowed({ CLAUDE_CODE_USE_BEDROCK: value })).toThrow(/claude\.ai/);
+    expect(() => claudeAdapter.assertAllowed({ CLAUDE_CODE_USE_BEDROCK: value })).toThrow(
+      /claude\.ai/,
+    );
   });
 });
 
 describe('claudeAdapter.parse', () => {
   it('returns the result text', () => {
-    const out = claudeAdapter.parse(run(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '{"ok":true}' })));
+    const out = claudeAdapter.parse(
+      run(
+        JSON.stringify({
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          result: '{"ok":true}',
+        }),
+      ),
+    );
     expect(out).toEqual({ text: '{"ok":true}', toolEvents: [] });
   });
 
   it('takes the model from modelUsage', () => {
     const out = claudeAdapter.parse(
-      run(JSON.stringify({ type: 'result', is_error: false, result: 'x', modelUsage: { 'claude-sonnet-4': {} } })),
+      run(
+        JSON.stringify({
+          type: 'result',
+          is_error: false,
+          result: 'x',
+          modelUsage: { 'claude-sonnet-4': {} },
+        }),
+      ),
     );
     expect(out.model).toBe('claude-sonnet-4');
   });
 
   it('throws AiProviderError on is_error', () => {
-    expect(() => claudeAdapter.parse(run(JSON.stringify({ type: 'result', is_error: true, result: 'boom' })))).toThrow(
-      /claude reported an error: boom/,
-    );
+    expect(() =>
+      claudeAdapter.parse(run(JSON.stringify({ type: 'result', is_error: true, result: 'boom' }))),
+    ).toThrow(/claude reported an error: boom/);
   });
 
   it('throws AiProviderError on non-JSON', () => {
@@ -144,14 +185,28 @@ describe('claudeAdapter.parse', () => {
 
   it('reports permission denials as tool events', () => {
     const out = claudeAdapter.parse(
-      run(JSON.stringify({ type: 'result', is_error: false, result: 'x', permission_denials: [{ tool_name: 'Bash' }, { tool_name: 'Read' }] })),
+      run(
+        JSON.stringify({
+          type: 'result',
+          is_error: false,
+          result: 'x',
+          permission_denials: [{ tool_name: 'Bash' }, { tool_name: 'Read' }],
+        }),
+      ),
     );
     expect(out.toolEvents).toEqual(['Bash', 'Read']);
   });
 
   it('returns the breach, not an error, when is_error comes with permission denials', () => {
     const out = claudeAdapter.parse(
-      run(JSON.stringify({ type: 'result', subtype: 'error_max_turns', is_error: true, permission_denials: [{ tool_name: 'Bash' }] })),
+      run(
+        JSON.stringify({
+          type: 'result',
+          subtype: 'error_max_turns',
+          is_error: true,
+          permission_denials: [{ tool_name: 'Bash' }],
+        }),
+      ),
     );
     expect(out.toolEvents).toEqual(['Bash']);
     expect(out.text).toBe('');
@@ -163,8 +218,8 @@ describe('claudeAdapter.parse', () => {
   });
 
   it('throws when there is no result text and no breach', () => {
-    expect(() => claudeAdapter.parse(run(JSON.stringify({ type: 'result', is_error: false })))).toThrow(
-      'claude returned no result text',
-    );
+    expect(() =>
+      claudeAdapter.parse(run(JSON.stringify({ type: 'result', is_error: false }))),
+    ).toThrow('claude returned no result text');
   });
 });

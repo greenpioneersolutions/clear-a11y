@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { copilotAdapter, copilotPromptLimit, copilotPromptSize, neutralizeAtMentions } from './copilot.js';
+import {
+  copilotAdapter,
+  copilotPromptLimit,
+  copilotPromptSize,
+  neutralizeAtMentions,
+} from './copilot.js';
 import { buildPrompt, delimitPageData } from '../../delimit.js';
 
 const base = { system: 'SYS', prompt: 'USER', jailDir: '/tmp/jail' };
@@ -32,7 +37,8 @@ describe('copilotAdapter.build', () => {
   it('omits --model without a model and never allows tools', () => {
     const { args } = copilotAdapter.build(base);
     expect(args.some((a) => a.startsWith('--model'))).toBe(false);
-    for (const bad of ['--allow-all-tools', '--yolo', '--trust-folder']) expect(args).not.toContain(bad);
+    for (const bad of ['--allow-all-tools', '--yolo', '--trust-folder'])
+      expect(args).not.toContain(bad);
     expect(args.some((a) => a.startsWith('--allow-tool'))).toBe(false);
   });
 
@@ -80,18 +86,25 @@ describe('copilot prompt size guard', () => {
     expect(copilotPromptSize('é€', 'win32')).toBe(2);
   });
 
-  it.skipIf(process.platform === 'win32')('counts bytes against the POSIX limit (multi-byte text)', () => {
-    const limit = copilotPromptLimit();
-    // Fewer characters than the limit, but more bytes.
-    const wide = '€'.repeat(Math.ceil(limit / 3) + 10);
-    expect(wide.length).toBeLessThan(limit);
-    expect(() => copilotAdapter.build({ ...base, prompt: wide })).toThrow(/too long for the copilot command line \(\d+ bytes\)/);
-  });
+  it.skipIf(process.platform === 'win32')(
+    'counts bytes against the POSIX limit (multi-byte text)',
+    () => {
+      const limit = copilotPromptLimit();
+      // Fewer characters than the limit, but more bytes.
+      const wide = '€'.repeat(Math.ceil(limit / 3) + 10);
+      expect(wide.length).toBeLessThan(limit);
+      expect(() => copilotAdapter.build({ ...base, prompt: wide })).toThrow(
+        /too long for the copilot command line \(\d+ bytes\)/,
+      );
+    },
+  );
 
   it('throws when the prompt is over the limit on this platform', () => {
     const limit = copilotPromptLimit();
     const big = 'x'.repeat(limit + 1);
-    expect(() => copilotAdapter.build({ ...base, prompt: big })).toThrow(/too long for the copilot command line/);
+    expect(() => copilotAdapter.build({ ...base, prompt: big })).toThrow(
+      /too long for the copilot command line/,
+    );
     expect(() => copilotAdapter.build({ ...base, prompt: 'x'.repeat(limit - 100) })).not.toThrow();
   });
 });
@@ -108,7 +121,9 @@ describe('neutralizeAtMentions', () => {
     expect(out.endsWith('thanks @you')).toBe(true);
   });
   it('replaces @ inside a block and keeps it outside', () => {
-    const out = neutralizeAtMentions('hi @a\n<page_data nonce="abcdef">{"x":"@b"}</page_data>\nbye @c');
+    const out = neutralizeAtMentions(
+      'hi @a\n<page_data nonce="abcdef">{"x":"@b"}</page_data>\nbye @c',
+    );
     expect(out).toBe('hi @a\n<page_data nonce="abcdef">{"x":"\\u0040b"}</page_data>\nbye @c');
   });
   it('handles several blocks', () => {

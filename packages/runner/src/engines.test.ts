@@ -35,7 +35,9 @@ beforeEach(() => {
 
 describe('createEngines: one AI provider per scan', () => {
   it('creates one provider and shares it between the AI judges and the persona engine', () => {
-    const names = createEngines(resolveConfig({ ai: { provider: 'mock' }, personas })).map((e) => e.name);
+    const names = createEngines(resolveConfig({ ai: { provider: 'mock' }, personas })).map(
+      (e) => e.name,
+    );
     expect(names).toEqual(expect.arrayContaining(['ai-judges', 'persona']));
     // A lockdown breach latches inside one provider: two providers would let one engine keep sending page text.
     expect(created).toHaveBeenCalledTimes(1);

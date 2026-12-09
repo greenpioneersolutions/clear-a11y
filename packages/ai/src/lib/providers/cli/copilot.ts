@@ -39,7 +39,8 @@ const DENY_RULES = ['shell', 'write', 'read', 'url', 'memory'];
 export function neutralizeAtMentions(prompt: string): string {
   return prompt.replace(
     dataBlockRegExp(),
-    (_m, open: string, body: string, close: string) => `${open}${body.replace(/@/g, '\\u0040')}${close}`,
+    (_m, open: string, body: string, close: string) =>
+      `${open}${body.replace(/@/g, '\\u0040')}${close}`,
   );
 }
 

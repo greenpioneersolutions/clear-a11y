@@ -47,7 +47,8 @@ const LOGIN_HINTS: Record<CliTool, string> = {
   copilot: 'Run `copilot`, type `/login` and sign in, then run clear-a11y ai check again.',
   claude:
     'Check that ANTHROPIC_API_KEY (or your Bedrock, Vertex or Foundry credentials) is valid, then run clear-a11y ai check again.',
-  codex: 'Check that OPENAI_API_KEY (or CODEX_API_KEY) is a valid OpenAI API key, then run clear-a11y ai check again.',
+  codex:
+    'Check that OPENAI_API_KEY (or CODEX_API_KEY) is a valid OpenAI API key, then run clear-a11y ai check again.',
 };
 
 const RUN_IT_HINT = 'Run the CLI on its own once to check that it works, then try again.';
@@ -91,10 +92,16 @@ async function probeVersion(
     };
   }
   if (run.timedOut) {
-    return { installed: false, problem: `"${command} ${args.join(' ')}" did not finish within 15 seconds.` };
+    return {
+      installed: false,
+      problem: `"${command} ${args.join(' ')}" did not finish within 15 seconds.`,
+    };
   }
   if (run.exitCode !== 0) {
-    return { installed: false, problem: `"${command} ${args.join(' ')}" failed with exit code ${run.exitCode}.` };
+    return {
+      installed: false,
+      problem: `"${command} ${args.join(' ')}" failed with exit code ${run.exitCode}.`,
+    };
   }
   const line = run.stdout
     .split(/\r?\n/)
@@ -111,7 +118,8 @@ async function probeVersion(
  * wants one model for every tool, like `ai check --model`, passes a section for this tool.)
  */
 function checkSection(tool: CliTool, ai: unknown): Record<string, unknown> {
-  const section = ai !== null && typeof ai === 'object' ? { ...(ai as Record<string, unknown>) } : {};
+  const section =
+    ai !== null && typeof ai === 'object' ? { ...(ai as Record<string, unknown>) } : {};
   if (section['provider'] !== 'cli' || section['cli'] !== tool) {
     delete section['cliCommand'];
     delete section['apiKeyEnv'];
@@ -206,7 +214,11 @@ export async function checkCli(
   } catch (err) {
     if (err instanceof AiConfigError || err instanceof AiProviderError) {
       const notFound = /was not found/.test(err.message);
-      return { ...result, problem: err.message, hint: notFound ? INSTALL_HINTS[tool] : RUN_IT_HINT };
+      return {
+        ...result,
+        problem: err.message,
+        hint: notFound ? INSTALL_HINTS[tool] : RUN_IT_HINT,
+      };
     }
     throw err;
   }

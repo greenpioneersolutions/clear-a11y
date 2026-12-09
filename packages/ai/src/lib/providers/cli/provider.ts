@@ -8,15 +8,15 @@ import { claudeAdapter } from './claude.js';
 import { codexAdapter } from './codex.js';
 import { copilotAdapter } from './copilot.js';
 import { JAIL_TMP, jailEnv, makeJailTmp, unexpectedFiles, withJail } from './jail.js';
-import { judgeLockdown, listNames, LOCKDOWN_CANARY_FILE, LOCKDOWN_PROBE, type LockdownResult } from './lockdown.js';
+import {
+  judgeLockdown,
+  listNames,
+  LOCKDOWN_CANARY_FILE,
+  LOCKDOWN_PROBE,
+  type LockdownResult,
+} from './lockdown.js';
 import { runCliProcess } from './process.js';
-import type {
-  CliAdapter,
-  CliParsed,
-  CliRequest,
-  CliRunResult,
-  CliTool,
-} from './types.js';
+import type { CliAdapter, CliParsed, CliRequest, CliRunResult, CliTool } from './types.js';
 
 export const ADAPTERS: Record<CliTool, CliAdapter> = {
   copilot: copilotAdapter,
@@ -68,7 +68,11 @@ export function commandOf(
 }
 
 /** The API key for this CLI: `ai.apiKeyEnv` if set and present, else the first set source. */
-function apiKeyFor(adapter: CliAdapter, env: Env, apiKeyEnv: string | undefined): string | undefined {
+function apiKeyFor(
+  adapter: CliAdapter,
+  env: Env,
+  apiKeyEnv: string | undefined,
+): string | undefined {
   if (!adapter.apiKey) return undefined;
   if (apiKeyEnv && env[apiKeyEnv]) return env[apiKeyEnv];
   for (const name of adapter.apiKey.sources) {
@@ -97,9 +101,14 @@ function childEnv(
 }
 
 /** Proxy and CA vars passed to every CLI (see BASE_ENV). Proxy URLs often carry `user:pass@`. */
-const NETWORK_ENV = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'].flatMap(
-  (n) => [n, n.toLowerCase()],
-);
+const NETWORK_ENV = [
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+].flatMap((n) => [n, n.toLowerCase()]);
 
 /** Env values that must never show up in a message (keys, tokens, cloud credentials, proxy logins). */
 function secretsOf(adapter: CliAdapter, o: Pick<AiOptions, 'apiKeyEnv'>, env: Env): string[] {
@@ -126,7 +135,9 @@ export function clip(text: string, secrets: readonly string[] = []): string {
 function inJail(jail: string, rel: string): string {
   const abs = path.resolve(jail, rel);
   if (abs === jail || !abs.startsWith(jail + path.sep)) {
-    throw new AiConfigError(`A CLI adapter asked for a file outside its working folder (${clip(rel)}).`);
+    throw new AiConfigError(
+      `A CLI adapter asked for a file outside its working folder (${clip(rel)}).`,
+    );
   }
   return abs;
 }
@@ -152,7 +163,8 @@ function exitFailure(
   parseMessage: string,
   secrets: readonly string[],
 ): AiProviderError {
-  const detail = clip([run.stderr, parseMessage].filter(Boolean).join(' '), secrets) || 'no error output';
+  const detail =
+    clip([run.stderr, parseMessage].filter(Boolean).join(' '), secrets) || 'no error output';
   if (AUTH_RE.test(run.stderr) || AUTH_RE.test(parseMessage)) {
     return new AiProviderError(
       `${adapter.label} is not logged in or its credentials were refused: ${detail.replace(/[.\s]+$/, '')}. Run clear-a11y ai check.`,
@@ -252,15 +264,23 @@ export async function callCli(
 
     let failure: AiProviderError | undefined;
     if (run.timedOut) {
-      failure = new AiProviderError(`${adapter.tool} timed out after ${o.timeoutMs}ms`, undefined, true);
+      failure = new AiProviderError(
+        `${adapter.tool} timed out after ${o.timeoutMs}ms`,
+        undefined,
+        true,
+      );
     } else if (run.aborted) {
       failure = new AiProviderError(`${adapter.tool} request aborted`);
     } else if (run.truncated) {
-      failure = new AiProviderError(`${adapter.tool} wrote more than 1 MiB of output; the answer was discarded`);
+      failure = new AiProviderError(
+        `${adapter.tool} wrote more than 1 MiB of output; the answer was discarded`,
+      );
     } else if (run.exitCode !== 0 && (parseFailed || !parsed.text)) {
       failure = exitFailure(adapter, run, parseMessage, secrets);
     } else if (parseFailed) {
-      failure = new AiProviderError(clip(parseMessage, secrets) || `${adapter.tool} returned an unreadable answer`);
+      failure = new AiProviderError(
+        clip(parseMessage, secrets) || `${adapter.tool} returned an unreadable answer`,
+      );
     }
 
     return { parsed, newFiles, result, ...(failure ? { failure } : {}) };

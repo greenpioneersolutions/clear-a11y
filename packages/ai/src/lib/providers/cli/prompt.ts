@@ -4,7 +4,11 @@
  * block) and the answer format are joined in a fixed order. Page data never appears outside the
  * judge prompt's data block.
  */
-export function cliPromptText(req: { system: string; prompt: string; jsonSchema?: object }): string {
+export function cliPromptText(req: {
+  system: string;
+  prompt: string;
+  jsonSchema?: object;
+}): string {
   const parts = [req.system.trim(), req.prompt.trim()];
   if (req.jsonSchema) {
     parts.push(

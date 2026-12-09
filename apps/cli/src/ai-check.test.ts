@@ -28,7 +28,9 @@ function setup(fake: (tool: CliTool, ai: unknown) => Promise<CliCheckResult>) {
       code = c;
     },
   };
-  const program = new Command().exitOverride().configureOutput({ writeOut: io.out, writeErr: io.err });
+  const program = new Command()
+    .exitOverride()
+    .configureOutput({ writeOut: io.out, writeErr: io.err });
   addAiCommand(program, io, async (tool, ai) => {
     calls.push([tool, ai]);
     return fake(tool, ai);
@@ -61,7 +63,13 @@ describe('clear-a11y ai check', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-ai-check-'));
     try {
       const file = path.join(dir, 'config.json');
-      const ai = { provider: 'cli', cli: 'claude', cliCommand: '/usr/local/bin/claude', apiKeyEnv: 'MY_ANTHROPIC_KEY', model: 'm' };
+      const ai = {
+        provider: 'cli',
+        cli: 'claude',
+        cliCommand: '/usr/local/bin/claude',
+        apiKeyEnv: 'MY_ANTHROPIC_KEY',
+        model: 'm',
+      };
       await writeFile(file, JSON.stringify({ ai }));
       const s = setup(async (t) => ready(t));
       await s.program.parseAsync(['ai', 'check', '-c', file], { from: 'user' });
@@ -79,7 +87,12 @@ describe('clear-a11y ai check', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'clear-a11y-ai-check-'));
     try {
       const file = path.join(dir, 'config.json');
-      const ai = { provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'gpt-4.1', baseUrl: 'https://x.test' };
+      const ai = {
+        provider: 'openai',
+        apiKeyEnv: 'OPENAI_API_KEY',
+        model: 'gpt-4.1',
+        baseUrl: 'https://x.test',
+      };
       await writeFile(file, JSON.stringify({ ai }));
       const s = setup(async (t) => ready(t));
       await s.program.parseAsync(['ai', 'check', '-c', file, '--model', 'm2'], { from: 'user' });
@@ -136,7 +149,10 @@ describe('clear-a11y ai check', () => {
     const s = setup(async (t) => ready(t));
     const err = await s.program
       .parseAsync(['ai', 'check', '--cli', 'copilot,gemini'], { from: 'user' })
-      .then(() => undefined, (e: unknown) => e);
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
     expect(err).toMatchObject({ code: 'commander.invalidArgument' });
     expect(String((err as Error).message)).toMatch(/--cli.*Use one of copilot, claude, codex/);
     expect(s.calls).toEqual([]);
@@ -147,7 +163,10 @@ describe('clear-a11y ai check', () => {
     for (const value of [',', ' , ', '']) {
       const err = await s.program
         .parseAsync(['ai', 'check', '--cli', value], { from: 'user' })
-        .then(() => undefined, (e: unknown) => e);
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
       expect(err).toMatchObject({ code: 'commander.invalidArgument' });
       expect(String((err as Error).message)).toMatch(/copilot, claude, codex/);
     }

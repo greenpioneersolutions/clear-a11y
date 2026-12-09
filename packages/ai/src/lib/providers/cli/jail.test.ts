@@ -49,38 +49,44 @@ describe('withJail', () => {
     }
   }
 
-  it.skipIf(cannotLock)("keeps fn's error when the removal fails, and reports the cleanup error", async () => {
-    await withLockedJail(async (lock, parent) => {
-      const cleanupErrors: unknown[] = [];
-      await expect(
-        withJail(
+  it.skipIf(cannotLock)(
+    "keeps fn's error when the removal fails, and reports the cleanup error",
+    async () => {
+      await withLockedJail(async (lock, parent) => {
+        const cleanupErrors: unknown[] = [];
+        await expect(
+          withJail(
+            async (dir) => {
+              await lock(dir);
+              throw new Error('fn failed');
+            },
+            () => parent,
+            (err) => cleanupErrors.push(err),
+          ),
+        ).rejects.toThrow('fn failed');
+        expect(cleanupErrors).toHaveLength(1);
+      });
+    },
+  );
+
+  it.skipIf(cannotLock)(
+    "keeps fn's result when the removal fails, even if the reporter throws",
+    async () => {
+      await withLockedJail(async (lock, parent) => {
+        const result = await withJail(
           async (dir) => {
             await lock(dir);
-            throw new Error('fn failed');
+            return 42;
           },
           () => parent,
-          (err) => cleanupErrors.push(err),
-        ),
-      ).rejects.toThrow('fn failed');
-      expect(cleanupErrors).toHaveLength(1);
-    });
-  });
-
-  it.skipIf(cannotLock)("keeps fn's result when the removal fails, even if the reporter throws", async () => {
-    await withLockedJail(async (lock, parent) => {
-      const result = await withJail(
-        async (dir) => {
-          await lock(dir);
-          return 42;
-        },
-        () => parent,
-        () => {
-          throw new Error('reporter broke');
-        },
-      );
-      expect(result).toBe(42);
-    });
-  });
+          () => {
+            throw new Error('reporter broke');
+          },
+        );
+        expect(result).toBe(42);
+      });
+    },
+  );
 });
 
 describe('jailEnv', () => {
@@ -128,7 +134,9 @@ describe('jailEnv', () => {
     expect(env).not.toHaveProperty('Path');
     expect(env['GITHUB_TOKEN']).toBe('gh');
     expect(env).not.toHaveProperty('github_token');
-    expect(Object.keys(env).filter((k) => k.toUpperCase() === 'SYSTEMROOT')).toEqual(['SystemRoot']);
+    expect(Object.keys(env).filter((k) => k.toUpperCase() === 'SYSTEMROOT')).toEqual([
+      'SystemRoot',
+    ]);
     expect(env['TEMP']).toBe('C:\\jail\\tmp');
     expect(env['TMP']).toBe('C:\\jail\\tmp');
     expect(env).not.toHaveProperty('Temp');
@@ -136,7 +144,12 @@ describe('jailEnv', () => {
   });
 
   it('off Windows matches names exactly', () => {
-    const env = jailEnv({ Path: '/usr/bin', github_token: 'gh' }, ['GITHUB_TOKEN'], '/jail', 'linux');
+    const env = jailEnv(
+      { Path: '/usr/bin', github_token: 'gh' },
+      ['GITHUB_TOKEN'],
+      '/jail',
+      'linux',
+    );
     expect(env).not.toHaveProperty('PATH');
     expect(env).not.toHaveProperty('Path');
     expect(env).not.toHaveProperty('GITHUB_TOKEN');

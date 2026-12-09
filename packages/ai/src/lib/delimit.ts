@@ -22,19 +22,19 @@ export function delimitPageData(data: unknown, nonce: string): string {
 
 /** A fresh global matcher for one data block: groups are (open tag)(body)(close tag). Shared so users can't drift. */
 export function dataBlockRegExp(): RegExp {
-  return new RegExp(`(<${PAGE_DATA_TAG} nonce="[A-Za-z0-9]+">)([\\s\\S]*?)(</${PAGE_DATA_TAG}>)`, 'g');
+  return new RegExp(
+    `(<${PAGE_DATA_TAG} nonce="[A-Za-z0-9]+">)([\\s\\S]*?)(</${PAGE_DATA_TAG}>)`,
+    'g',
+  );
 }
 
 /** Splits a built prompt into the text outside and inside data blocks (used by tests and checks). */
 export function splitDataBlocks(prompt: string): { outside: string; inside: string[] } {
   const inside: string[] = [];
-  const outside = prompt.replace(
-    dataBlockRegExp(),
-    (_m, _open: string, body: string) => {
-      inside.push(body);
-      return `<${PAGE_DATA_TAG}/>`;
-    },
-  );
+  const outside = prompt.replace(dataBlockRegExp(), (_m, _open: string, body: string) => {
+    inside.push(body);
+    return `<${PAGE_DATA_TAG}/>`;
+  });
   return { outside, inside };
 }
 

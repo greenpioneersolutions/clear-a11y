@@ -28,7 +28,8 @@ export function parseToolList(value: string): CliTool[] {
     .filter(Boolean);
   if (!names.length) throw new InvalidArgumentError(`Name at least one tool. ${valid}`);
   const unknown = names.find((n) => !(CLI_TOOLS as readonly string[]).includes(n));
-  if (unknown !== undefined) throw new InvalidArgumentError(`"${unknown}" is not a supported tool. ${valid}`);
+  if (unknown !== undefined)
+    throw new InvalidArgumentError(`"${unknown}" is not a supported tool. ${valid}`);
   return [...new Set(names)] as CliTool[];
 }
 
@@ -37,7 +38,11 @@ export function parseToolList(value: string): CliTool[] {
  * to the provider the config was written for, so only that tool (`provider: "cli"`, `cli: <tool>`)
  * gets them; the others are checked with their defaults. An explicit `--model` goes to every tool.
  */
-function sectionFor(tool: CliTool, ai: Record<string, unknown>, model: string | undefined): Record<string, unknown> {
+function sectionFor(
+  tool: CliTool,
+  ai: Record<string, unknown>,
+  model: string | undefined,
+): Record<string, unknown> {
   return {
     ...scopeAiSection(ai, tool),
     provider: 'cli',
@@ -60,7 +65,9 @@ const LOCKDOWN_TEXT: Record<CliCheckResult['lockdown'], string> = {
 export function renderCheck(r: CliCheckResult): string {
   const lines = [`${r.label} (${r.command})`];
   lines.push(`  installed   ${r.installed ? `yes${r.version ? ` (${r.version})` : ''}` : 'no'}`);
-  lines.push(`  login       ${r.allowed && r.answered ? 'ok' : r.installed ? 'not ready' : 'unknown'}`);
+  lines.push(
+    `  login       ${r.allowed && r.answered ? 'ok' : r.installed ? 'not ready' : 'unknown'}`,
+  );
   lines.push(`  lockdown    ${LOCKDOWN_TEXT[r.lockdown]}`);
   lines.push(`  images      ${r.images ? 'sent' : 'not sent (text only)'}`);
   if (isReady(r)) lines.push(`  use it      clear-a11y scan <url> --ai ${r.tool}`);
@@ -90,7 +97,8 @@ export function addAiCommand(program: Command, io: Io, check: CheckFn = checkCli
         : {};
       const aiConfig: Record<string, unknown> = { ...file.ai };
       const results: CliCheckResult[] = [];
-      for (const tool of flags.cli) results.push(await check(tool, sectionFor(tool, aiConfig, flags.model)));
+      for (const tool of flags.cli)
+        results.push(await check(tool, sectionFor(tool, aiConfig, flags.model)));
       if (flags.json) io.out(`${JSON.stringify(results, null, 2)}\n`);
       else io.out(results.map(renderCheck).join('\n'));
       io.setExitCode(results.some(isReady) ? 0 : 1);

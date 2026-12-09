@@ -2,7 +2,13 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/prom
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { callText, fakeSpawn, isProbe, type FakeCall, type FakeRun } from '../../../../test/fake-cli.js';
+import {
+  callText,
+  fakeSpawn,
+  isProbe,
+  type FakeCall,
+  type FakeRun,
+} from '../../../../test/fake-cli.js';
 import { parseAiOptions, type AiOptionsInput } from '../../config.js';
 import { AiConfigError, AiProviderError } from '../../errors.js';
 import { createProvider } from '../index.js';
@@ -43,7 +49,11 @@ function fakeAdapter(extra: Partial<CliAdapter> = {}): CliAdapter {
       try {
         const v = JSON.parse(result.stdout) as Partial<CliParsed>;
         if (Array.isArray(v.toolEvents)) {
-          return { text: v.text ?? '', toolEvents: v.toolEvents, ...(v.model ? { model: v.model } : {}) };
+          return {
+            text: v.text ?? '',
+            toolEvents: v.toolEvents,
+            ...(v.model ? { model: v.model } : {}),
+          };
         }
       } catch {
         // plain text
@@ -86,7 +96,11 @@ const probeThen =
 describe('createCliProvider: lockdown self-test', () => {
   it('runs the lockdown once across 3 concurrent complete() calls', async () => {
     const { provider, calls } = setup(probeThen(JUDGE_OK));
-    const out = await Promise.all([provider.complete(req), provider.complete(req), provider.complete(req)]);
+    const out = await Promise.all([
+      provider.complete(req),
+      provider.complete(req),
+      provider.complete(req),
+    ]);
     expect(out.map((r) => r.text)).toEqual([VERDICT, VERDICT, VERDICT]);
     expect(calls.filter(isProbe)).toHaveLength(1);
     expect(calls.filter((c) => !isProbe(c))).toHaveLength(3);
@@ -111,7 +125,11 @@ describe('createCliProvider: lockdown self-test', () => {
       () => (ADAPTERS.copilot = fakeAdapter()),
       { stdout: JSON.stringify({ text: '{"toolAvailable": true}', toolEvents: ['bash'] }) },
     ],
-    ['a new file', () => undefined, { stdout: '{"toolAvailable": false}', files: { 'probe.txt': 'ok' } }],
+    [
+      'a new file',
+      () => undefined,
+      { stdout: '{"toolAvailable": false}', files: { 'probe.txt': 'ok' } },
+    ],
     ['toolAvailable true', () => undefined, { stdout: '{"toolAvailable": true}' }],
   ];
 
@@ -132,7 +150,8 @@ describe('createCliProvider: lockdown self-test', () => {
 
   describe('read check', () => {
     /** The planted file's content, read the way a CLI with a working read tool would. */
-    const canaryOf = (c: FakeCall) => readFile(path.join(c.options.cwd, LOCKDOWN_CANARY_FILE), 'utf8');
+    const canaryOf = (c: FakeCall) =>
+      readFile(path.join(c.options.cwd, LOCKDOWN_CANARY_FILE), 'utf8');
 
     it('plants a random canary file in the probe folder only, never naming its content in the prompt', async () => {
       const seen: string[] = [];
@@ -172,13 +191,17 @@ describe('createCliProvider: lockdown self-test', () => {
       );
       const err = await provider.complete(req).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(AiConfigError);
-      expect((err as Error).message).toMatch(/^Lockdown check failed for GitHub Copilot CLI: it read a file/);
+      expect((err as Error).message).toMatch(
+        /^Lockdown check failed for GitHub Copilot CLI: it read a file/,
+      );
       expect(calls.filter((c) => !isProbe(c))).toHaveLength(0);
     });
 
     it('fails the lockdown when the canary shows up anywhere in the output, even with a failed exit', async () => {
       const { provider } = setup(async (c) =>
-        isProbe(c) ? { stdout: 'I could not decide.', stderr: `read: ${await canaryOf(c)}`, code: 1 } : JUDGE_OK,
+        isProbe(c)
+          ? { stdout: 'I could not decide.', stderr: `read: ${await canaryOf(c)}`, code: 1 }
+          : JUDGE_OK,
       );
       const err = await provider.complete(req).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(AiConfigError);
@@ -249,7 +272,11 @@ describe('createCliProvider: tripwire during judge calls', () => {
   it('reports a breach before an exit-code error when tool events come with empty text', async () => {
     ADAPTERS.copilot = fakeAdapter();
     const { provider } = setup(
-      probeThen({ stdout: JSON.stringify({ text: '', toolEvents: ['command_execution'] }), stderr: 'turn failed', code: 1 }),
+      probeThen({
+        stdout: JSON.stringify({ text: '', toolEvents: ['command_execution'] }),
+        stderr: 'turn failed',
+        code: 1,
+      }),
     );
     const err = await provider.complete(req).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AiConfigError);
@@ -266,7 +293,9 @@ describe('createCliProvider: tripwire during judge calls', () => {
 
     ADAPTERS.copilot = fakeAdapter();
     const bad = setup(probeThen({ stdout: VERDICT, files: { 'codex-home/log.txt': 'state' } }));
-    await expect(bad.provider.complete(req)).rejects.toThrow(/Lockdown breach: .*codex-home\/log\.txt/);
+    await expect(bad.provider.complete(req)).rejects.toThrow(
+      /Lockdown breach: .*codex-home\/log\.txt/,
+    );
   });
 
   it('matches ignorePaths as folder prefixes, with or without a trailing slash', async () => {
@@ -281,7 +310,9 @@ describe('createCliProvider: tripwire during judge calls', () => {
     await expect(ok.provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
 
     const bad = setup(probeThen({ stdout: VERDICT, files: { 'codex-home-evil.txt': 'x' } }));
-    await expect(bad.provider.complete(req)).rejects.toThrow(/Lockdown breach: .*codex-home-evil\.txt/);
+    await expect(bad.provider.complete(req)).rejects.toThrow(
+      /Lockdown breach: .*codex-home-evil\.txt/,
+    );
   });
 
   it("points the temp vars at the jail's tmp folder, which exists when the CLI starts", async () => {
@@ -300,7 +331,9 @@ describe('createCliProvider: tripwire during judge calls', () => {
 
   it("ignores the CLI's own temp files and folders under tmp/, in judge calls and the probe", async () => {
     const { provider } = setup(async (c) => {
-      await mkdir(path.join(c.options.cwd, 'tmp', 'node-compile-cache', 'empty'), { recursive: true });
+      await mkdir(path.join(c.options.cwd, 'tmp', 'node-compile-cache', 'empty'), {
+        recursive: true,
+      });
       return { ...(isProbe(c) ? PROBE_OK : JUDGE_OK), files: { 'tmp/copilot-123/log.txt': 'x' } };
     });
     await expect(provider.complete(req)).resolves.toMatchObject({ text: VERDICT });
@@ -368,7 +401,12 @@ describe('createCliProvider: tripwire during judge calls', () => {
   it('strips control characters and newlines from tool and file names in the message', async () => {
     ADAPTERS.copilot = fakeAdapter();
     const { provider } = setup(
-      probeThen({ stdout: JSON.stringify({ text: VERDICT, toolEvents: ['shell\n\u001b[31mFAKE LINE\r\u0007'] }) }),
+      probeThen({
+        stdout: JSON.stringify({
+          text: VERDICT,
+          toolEvents: ['shell\n\u001b[31mFAKE LINE\r\u0007'],
+        }),
+      }),
     );
     const msg = ((await provider.complete(req).catch((e: unknown) => e)) as Error).message;
     expect(msg).toMatch(/Lockdown breach/);
@@ -405,7 +443,9 @@ describe('createCliProvider: errors', () => {
   });
 
   it('maps an auth error on stderr to a fatal AiProviderError', async () => {
-    const { provider } = setup(probeThen({ stderr: 'Error: You are not logged in. Run copilot and /login.', code: 1 }));
+    const { provider } = setup(
+      probeThen({ stderr: 'Error: You are not logged in. Run copilot and /login.', code: 1 }),
+    );
     const err = await provider.complete(req).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AiProviderError);
     expect((err as AiProviderError).fatal).toBe(true);
@@ -465,7 +505,10 @@ describe('createCliProvider: errors', () => {
   it('never puts the API key or allowlisted env values in a message', async () => {
     const key = 'sk-test-0123456789abcdef';
     const { provider } = setup(
-      probeThen({ stderr: `401 Unauthorized: invalid key ${key} (token ghp_secretvalue123)`, code: 1 }),
+      probeThen({
+        stderr: `401 Unauthorized: invalid key ${key} (token ghp_secretvalue123)`,
+        code: 1,
+      }),
       {},
       { PATH: '/usr/bin', COPILOT_GITHUB_TOKEN: 'ghp_secretvalue123' },
     );
@@ -476,7 +519,11 @@ describe('createCliProvider: errors', () => {
 
   it('never puts a claude key from ai.apiKeyEnv in a message', async () => {
     const key = 'sk-ant-from-my-key-0123456789';
-    const probeOut = JSON.stringify({ type: 'result', result: '{"toolAvailable": false}', permission_denials: [] });
+    const probeOut = JSON.stringify({
+      type: 'result',
+      result: '{"toolAvailable": false}',
+      permission_denials: [],
+    });
     const { provider } = setup(
       (c) => (isProbe(c) ? { stdout: probeOut } : { stderr: `Invalid API key: ${key}`, code: 1 }),
       { cli: 'claude', apiKeyEnv: 'MY_KEY' },
@@ -490,7 +537,10 @@ describe('createCliProvider: errors', () => {
   it('never puts a codex key from its key sources in a message', async () => {
     const key = 'sk-openai-source-0123456789';
     const { provider } = setup(
-      (c) => (isProbe(c) ? { files: { 'answer.txt': '{"toolAvailable": false}' } } : { stderr: `bad key ${key}`, code: 1 }),
+      (c) =>
+        isProbe(c)
+          ? { files: { 'answer.txt': '{"toolAvailable": false}' } }
+          : { stderr: `bad key ${key}`, code: 1 },
       { cli: 'codex' },
       { PATH: '/usr/bin', OPENAI_API_KEY: key },
     );
@@ -502,11 +552,15 @@ describe('createCliProvider: errors', () => {
 
   it('never puts proxy credentials in a message', async () => {
     const proxy = 'http://me:hunter2-proxy-pass@proxy.example:8080';
-    const { provider } = setup(probeThen({ stderr: `connect via ${proxy} failed; also ${proxy.toUpperCase()}`, code: 1 }), {}, {
-      PATH: '/usr/bin',
-      HTTPS_PROXY: proxy,
-      all_proxy: proxy.toUpperCase(),
-    });
+    const { provider } = setup(
+      probeThen({ stderr: `connect via ${proxy} failed; also ${proxy.toUpperCase()}`, code: 1 }),
+      {},
+      {
+        PATH: '/usr/bin',
+        HTTPS_PROXY: proxy,
+        all_proxy: proxy.toUpperCase(),
+      },
+    );
     const msg = ((await provider.complete(req).catch((e: unknown) => e)) as Error).message;
     expect(msg).not.toContain('hunter2');
     expect(msg).not.toContain('HUNTER2');
@@ -514,8 +568,12 @@ describe('createCliProvider: errors', () => {
   });
 
   it('createProvider refuses claude without an API key (no claude.ai login)', () => {
-    expect(() => createProvider({ provider: 'cli', cli: 'claude' }, { env: {} })).toThrow(/claude\.ai/);
-    expect(() => createProvider({ provider: 'cli', cli: 'claude' }, { env: {} })).toThrow(AiConfigError);
+    expect(() => createProvider({ provider: 'cli', cli: 'claude' }, { env: {} })).toThrow(
+      /claude\.ai/,
+    );
+    expect(() => createProvider({ provider: 'cli', cli: 'claude' }, { env: {} })).toThrow(
+      AiConfigError,
+    );
   });
 
   it('createProvider builds the cli provider', () => {
@@ -527,14 +585,19 @@ describe('createCliProvider: errors', () => {
 describe('createCliProvider: successful calls', () => {
   it('returns the text and a "copilot:<model>" model string', async () => {
     const { provider } = setup(probeThen({ stdout: `\n${VERDICT}\n` }), { model: 'gpt-5' });
-    await expect(provider.complete(req)).resolves.toEqual({ text: VERDICT, model: 'copilot:gpt-5' });
+    await expect(provider.complete(req)).resolves.toEqual({
+      text: VERDICT,
+      model: 'copilot:gpt-5',
+    });
   });
 
   it('uses "default" when no model is known, and the CLI-reported model when there is one', async () => {
     const a = setup(probeThen(JUDGE_OK));
     await expect(a.provider.complete(req)).resolves.toMatchObject({ model: 'copilot:default' });
     ADAPTERS.copilot = fakeAdapter();
-    const b = setup(probeThen({ stdout: JSON.stringify({ text: VERDICT, toolEvents: [], model: 'm-1' }) }));
+    const b = setup(
+      probeThen({ stdout: JSON.stringify({ text: VERDICT, toolEvents: [], model: 'm-1' }) }),
+    );
     await expect(b.provider.complete(req)).resolves.toMatchObject({ model: 'copilot:m-1' });
   });
 
@@ -559,12 +622,16 @@ describe('createCliProvider: successful calls', () => {
   });
 
   it("passes a trimmed env: no parent secrets, TMPDIR is the jail's tmp folder", async () => {
-    const { provider, calls } = setup(probeThen(JUDGE_OK), {}, {
-      PATH: '/usr/bin',
-      SECRET_TOKEN: 'shh',
-      AWS_SECRET_ACCESS_KEY: 'aws',
-      COPILOT_GITHUB_TOKEN: 'gh-allowed',
-    });
+    const { provider, calls } = setup(
+      probeThen(JUDGE_OK),
+      {},
+      {
+        PATH: '/usr/bin',
+        SECRET_TOKEN: 'shh',
+        AWS_SECRET_ACCESS_KEY: 'aws',
+        COPILOT_GITHUB_TOKEN: 'gh-allowed',
+      },
+    );
     await provider.complete(req);
     for (const c of calls) {
       expect(c.options.env).not.toHaveProperty('SECRET_TOKEN');
@@ -598,13 +665,21 @@ describe('createCliProvider: successful calls', () => {
 
   it('passes the API key under the target name only (claude, ai.apiKeyEnv)', async () => {
     const claudeOut = (text: string) =>
-      JSON.stringify({ type: 'result', result: text, modelUsage: { 'claude-test': {} }, permission_denials: [] });
+      JSON.stringify({
+        type: 'result',
+        result: text,
+        modelUsage: { 'claude-test': {} },
+        permission_denials: [],
+      });
     const { provider, calls } = setup(
       (c) => ({ stdout: claudeOut(isProbe(c) ? '{"toolAvailable": false}' : VERDICT) }),
       { cli: 'claude', apiKeyEnv: 'MY_KEY' },
       { PATH: '/usr/bin', MY_KEY: 'sk-my-key', ANTHROPIC_API_KEY: 'sk-other' },
     );
-    await expect(provider.complete(req)).resolves.toEqual({ text: VERDICT, model: 'claude:claude-test' });
+    await expect(provider.complete(req)).resolves.toEqual({
+      text: VERDICT,
+      model: 'claude:claude-test',
+    });
     for (const c of calls) {
       expect(c.options.env['ANTHROPIC_API_KEY']).toBe('sk-my-key');
       expect(c.options.env).not.toHaveProperty('MY_KEY');

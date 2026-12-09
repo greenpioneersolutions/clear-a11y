@@ -34,17 +34,17 @@ Setup for every provider: [`docs/providers.md`](../../docs/providers.md).
 
 ## Providers
 
-| Provider    | Status          | Auth                                                  | Default model / endpoint                                  |
-| ----------- | --------------- | ----------------------------------------------------- | --------------------------------------------------------- |
-| `none`      | default         | none                                                  | judges skipped, nothing sent                              |
-| `mock`      | tests, demos    | none                                                  | recorded responses; unknown input answers `uncertain`     |
-| `anthropic` | supported       | API key in `ANTHROPIC_API_KEY` (or `ai.apiKeyEnv`)    | `claude-sonnet-5-5`, `https://api.anthropic.com`          |
-| `openai`    | supported       | API key in `OPENAI_API_KEY` (or `ai.apiKeyEnv`)       | `ai.model` required, `https://api.openai.com/v1`          |
-| `azure`     | supported       | API key in `AZURE_OPENAI_API_KEY` (or `ai.apiKeyEnv`) | `ai.baseUrl` = resource endpoint, `ai.model` = deployment |
-| `ollama`    | supported       | none (local)                                          | `ai.model` required, `http://127.0.0.1:11434`             |
+| Provider    | Status          | Auth                                                  | Default model / endpoint                                                                |
+| ----------- | --------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `none`      | default         | none                                                  | judges skipped, nothing sent                                                            |
+| `mock`      | tests, demos    | none                                                  | recorded responses; unknown input answers `uncertain`                                   |
+| `anthropic` | supported       | API key in `ANTHROPIC_API_KEY` (or `ai.apiKeyEnv`)    | `claude-sonnet-5-5`, `https://api.anthropic.com`                                        |
+| `openai`    | supported       | API key in `OPENAI_API_KEY` (or `ai.apiKeyEnv`)       | `ai.model` required, `https://api.openai.com/v1`                                        |
+| `azure`     | supported       | API key in `AZURE_OPENAI_API_KEY` (or `ai.apiKeyEnv`) | `ai.baseUrl` = resource endpoint, `ai.model` = deployment                               |
+| `ollama`    | supported       | none (local)                                          | `ai.model` required, `http://127.0.0.1:11434`                                           |
 | `cli`       | supported       | the CLI's own sign-in (see below)                     | `ai.cli`: `copilot`, `claude` or `codex`; images: Copilot and Codex yes, Claude Code no |
-| `bedrock`   | not implemented | AWS credentials (SigV4)                               | config is validated, then a clear error                   |
-| `vertex`    | not implemented | Google ADC                                            | config is validated, then a clear error                   |
+| `bedrock`   | not implemented | AWS credentials (SigV4)                               | config is validated, then a clear error                                                 |
+| `vertex`    | not implemented | Google ADC                                            | config is validated, then a clear error                                                 |
 
 The HTTP adapters call the providers' APIs with `fetch` (Node 18+), so the package has no SDK dependencies. The `cli` provider instead runs an AI command-line tool you're already logged into (GitHub Copilot CLI, Claude Code or OpenAI Codex), locked down so it can't use any tools; see [`docs/providers.md`](../../docs/providers.md#command-line-tools-youre-already-logged-into-cli) and [ADR 0030](../../docs/adr/0030-cli-providers.md). Requests ask for a JSON answer that matches a schema (structured output where the provider supports it), retry on 429 and 5xx with backoff, and time out per request.
 
@@ -166,29 +166,29 @@ Page content is untrusted data:
 
 All under `ai` in the config (validated by `AiOptionsSchema`):
 
-| Option                  | Default                 | Meaning                                                                                                                                                      |
-| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `provider`              | `none`                  | See the table above.                                                                                                                                         |
-| `model`                 | per provider            | Model id; for `azure` the deployment name.                                                                                                                   |
-| `apiKeyEnv`             | per provider            | Name of the environment variable holding the key.                                                                                                            |
-| `baseUrl`               | per provider            | API endpoint (proxies, Azure resource, remote Ollama).                                                                                                       |
-| `judges`                | all                     | Limit to some judges, e.g. `["alt-text", "link-purpose"]`. Web and native judges share the list (`native-label-quality` only runs on app screens).           |
-| `maxCandidatesPerJudge` | `8`                     | Candidates per judge per page and state.                                                                                                                     |
-| `maxCallsPerPage`       | `40`                    | Requests per page and state.                                                                                                                                 |
-| `maxCallsPerScan`       | `200`                   | Requests per scan.                                                                                                                                           |
-| `maxTokens`             | `2048`                  | Output token limit per request.                                                                                                                              |
-| `timeoutMs`             | `60000`                 | Per request.                                                                                                                                                 |
-| `retries`               | `2`                     | On 429 and 5xx.                                                                                                                                              |
-| `concurrency`           | `4`                     | Requests in flight per page.                                                                                                                                 |
-| `likelyThreshold`       | `0.7`                   | `fail` confidence needed for `likely`.                                                                                                                       |
-| `reportUncertain`       | `true`                  | Report `uncertain` answers as needs-review questions.                                                                                                        |
-| `images`                | `true`                  | Send image crops to the alt-text, alt-text-set and native-label-quality judges.                                                                              |
-| `recommend`             | `false`                 | Ask for a recommended alt text, label or message on failing elements, marked as AI-generated (ADR 0020). Off: verdict and reason only. Never changes a tier. |
-| `budgetMs`              | 80% of scan `timeoutMs` | Time budget per page and state.                                                                                                                              |
-| `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).                                                                                                          |
-| `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                                                                                                                  |
-| `recordingsDir`         | unset                   | `mock` only: directory of recorded responses.                                                                                                                |
-| `cli`                   | unset                   | `cli` only, required: `copilot`, `claude` or `codex`. Same as `--ai`.                                                                                        |
+| Option                  | Default                 | Meaning                                                                                                                                                                                 |
+| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider`              | `none`                  | See the table above.                                                                                                                                                                    |
+| `model`                 | per provider            | Model id; for `azure` the deployment name.                                                                                                                                              |
+| `apiKeyEnv`             | per provider            | Name of the environment variable holding the key.                                                                                                                                       |
+| `baseUrl`               | per provider            | API endpoint (proxies, Azure resource, remote Ollama).                                                                                                                                  |
+| `judges`                | all                     | Limit to some judges, e.g. `["alt-text", "link-purpose"]`. Web and native judges share the list (`native-label-quality` only runs on app screens).                                      |
+| `maxCandidatesPerJudge` | `8`                     | Candidates per judge per page and state.                                                                                                                                                |
+| `maxCallsPerPage`       | `40`                    | Requests per page and state.                                                                                                                                                            |
+| `maxCallsPerScan`       | `200`                   | Requests per scan.                                                                                                                                                                      |
+| `maxTokens`             | `2048`                  | Output token limit per request.                                                                                                                                                         |
+| `timeoutMs`             | `60000`                 | Per request.                                                                                                                                                                            |
+| `retries`               | `2`                     | On 429 and 5xx.                                                                                                                                                                         |
+| `concurrency`           | `4`                     | Requests in flight per page.                                                                                                                                                            |
+| `likelyThreshold`       | `0.7`                   | `fail` confidence needed for `likely`.                                                                                                                                                  |
+| `reportUncertain`       | `true`                  | Report `uncertain` answers as needs-review questions.                                                                                                                                   |
+| `images`                | `true`                  | Send image crops to the alt-text, alt-text-set and native-label-quality judges.                                                                                                         |
+| `recommend`             | `false`                 | Ask for a recommended alt text, label or message on failing elements, marked as AI-generated (ADR 0020). Off: verdict and reason only. Never changes a tier.                            |
+| `budgetMs`              | 80% of scan `timeoutMs` | Time budget per page and state.                                                                                                                                                         |
+| `effort`                | unset                   | Anthropic `output_config.effort` (`low` ... `max`).                                                                                                                                     |
+| `apiVersion`            | `2024-10-21`            | Azure OpenAI `api-version`.                                                                                                                                                             |
+| `recordingsDir`         | unset                   | `mock` only: directory of recorded responses.                                                                                                                                           |
+| `cli`                   | unset                   | `cli` only, required: `copilot`, `claude` or `codex`. Same as `--ai`.                                                                                                                   |
 | `cliCommand`            | the tool name           | `cli` only: the command to run when the tool isn't on your `PATH` under its usual name. A relative path such as `./bin/copilot` is resolved against the folder you run Clear A11Y from. |
 
 The runner limits each engine run to the scan's `timeoutMs` (30 s by default). Raise it (for example `"timeoutMs": 120000`) when you enable a remote provider on large pages.

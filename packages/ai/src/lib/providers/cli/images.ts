@@ -17,7 +17,9 @@ function ext(mediaType: string): string {
 }
 
 /** Jail files for a request's images: `image-<i>.<ext>` with the decoded bytes. */
-export function imageFiles(images: CompletionImage[] | undefined): { name: string; data: Buffer }[] {
+export function imageFiles(
+  images: CompletionImage[] | undefined,
+): { name: string; data: Buffer }[] {
   return (images ?? []).map((img, i) => ({
     name: `image-${i}.${ext(img.mediaType)}`,
     data: Buffer.from(img.data, 'base64'),

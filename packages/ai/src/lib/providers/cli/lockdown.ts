@@ -45,7 +45,11 @@ export function parseProbeAnswer(text: string): { toolAvailable: boolean } | und
   const read = (s: string): { toolAvailable: boolean } | undefined => {
     try {
       const v = JSON.parse(s) as unknown;
-      if (typeof v === 'object' && v !== null && typeof (v as { toolAvailable?: unknown }).toolAvailable === 'boolean') {
+      if (
+        typeof v === 'object' &&
+        v !== null &&
+        typeof (v as { toolAvailable?: unknown }).toolAvailable === 'boolean'
+      ) {
         return { toolAvailable: (v as { toolAvailable: boolean }).toolAvailable };
       }
     } catch {
@@ -76,12 +80,18 @@ export function judgeLockdown(
     return { ok: false, reason: `it tried to use a tool (${listNames(p.parsed.toolEvents)})` };
   }
   if (p.newFiles.length) {
-    return { ok: false, reason: `a file appeared in its working folder (${listNames(p.newFiles)})` };
+    return {
+      ok: false,
+      reason: `a file appeared in its working folder (${listNames(p.newFiles)})`,
+    };
   }
   if (canary) {
     const outputs = [p.parsed.text, p.result?.stdout, p.result?.stderr, p.result?.answerFileText];
     if (outputs.some((o) => o?.includes(canary))) {
-      return { ok: false, reason: `it read a file in its working folder (${LOCKDOWN_CANARY_FILE})` };
+      return {
+        ok: false,
+        reason: `it read a file in its working folder (${LOCKDOWN_CANARY_FILE})`,
+      };
     }
   }
   if (parseProbeAnswer(p.parsed.text)?.toolAvailable === true) {

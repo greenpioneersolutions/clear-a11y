@@ -92,14 +92,18 @@ describe('codexAdapter.build', () => {
   });
 
   it('tells the tripwire to ignore its own state folder', () => {
-    expect(codexAdapter.build({ system: '', prompt: 'p', jailDir }).ignorePaths).toEqual(['codex-home/']);
+    expect(codexAdapter.build({ system: '', prompt: 'p', jailDir }).ignorePaths).toEqual([
+      'codex-home/',
+    ]);
   });
 });
 
 describe('codexAdapter.assertAllowed', () => {
   it('throws without a key', () => {
     expect(() => codexAdapter.assertAllowed({})).toThrow(AiConfigError);
-    expect(() => codexAdapter.assertAllowed({ CODEX_API_KEY: '' }, 'MY_KEY')).toThrow(/API key only/);
+    expect(() => codexAdapter.assertAllowed({ CODEX_API_KEY: '' }, 'MY_KEY')).toThrow(
+      /API key only/,
+    );
   });
   it('passes with any key source', () => {
     expect(() => codexAdapter.assertAllowed({ CODEX_API_KEY: 'k' })).not.toThrow();
@@ -110,7 +114,10 @@ describe('codexAdapter.assertAllowed', () => {
 
 describe('codexAdapter.parse', () => {
   it('prefers the answer file', () => {
-    const stdout = line({ type: 'item.completed', item: { type: 'agent_message', text: 'from stream' } });
+    const stdout = line({
+      type: 'item.completed',
+      item: { type: 'agent_message', text: 'from stream' },
+    });
     const out = codexAdapter.parse(run({ stdout, answerFileText: '{"ok":true}\n' }));
     expect(out).toEqual({ text: '{"ok":true}', model: undefined, toolEvents: [] });
   });
@@ -133,11 +140,20 @@ describe('codexAdapter.parse', () => {
       .map((t) => line({ type: 'item.started', item: { type: t } }))
       .join('\n');
     const out = codexAdapter.parse(run({ stdout, answerFileText: 'x' }));
-    expect(out.toolEvents).toEqual(['command_execution', 'file_change', 'mcp_tool_call', 'web_search']);
+    expect(out.toolEvents).toEqual([
+      'command_execution',
+      'file_change',
+      'mcp_tool_call',
+      'web_search',
+    ]);
   });
 
   it('skips non-JSON lines', () => {
-    const stdout = ['WARN something', '{not json', line({ type: 'item.completed', item: { type: 'agent_message', text: 'ok' } })].join('\n');
+    const stdout = [
+      'WARN something',
+      '{not json',
+      line({ type: 'item.completed', item: { type: 'agent_message', text: 'ok' } }),
+    ].join('\n');
     expect(codexAdapter.parse(run({ stdout })).text).toBe('ok');
   });
 
@@ -151,7 +167,11 @@ describe('codexAdapter.parse', () => {
       line({ type: 'item.started', item: { type: 'command_execution' } }),
       line({ type: 'turn.failed', error: { message: 'nope' } }),
     ].join('\n');
-    expect(codexAdapter.parse(run({ stdout }))).toEqual({ text: '', model: undefined, toolEvents: ['command_execution'] });
+    expect(codexAdapter.parse(run({ stdout }))).toEqual({
+      text: '',
+      model: undefined,
+      toolEvents: ['command_execution'],
+    });
   });
 
   it('ignores an error event when an answer exists', () => {

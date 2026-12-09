@@ -5,7 +5,12 @@ import { cliPromptText } from './prompt.js';
 import { imageFiles } from './images.js';
 import { excerpt } from './text.js';
 
-const TOOL_ITEM_TYPES = new Set(['command_execution', 'file_change', 'mcp_tool_call', 'web_search']);
+const TOOL_ITEM_TYPES = new Set([
+  'command_execution',
+  'file_change',
+  'mcp_tool_call',
+  'web_search',
+]);
 
 function build(req: CliRequest): CliInvocation {
   const files: Record<string, string | Buffer> = { 'codex-home/.keep': '' };
@@ -67,14 +72,27 @@ function parse(result: CliRunResult): CliParsed {
     }
     const type = ev['type'];
     const item = ev['item'] as { type?: unknown; text?: unknown } | undefined;
-    if ((type === 'item.started' || type === 'item.completed') && item && typeof item.type === 'string') {
+    if (
+      (type === 'item.started' || type === 'item.completed') &&
+      item &&
+      typeof item.type === 'string'
+    ) {
       if (TOOL_ITEM_TYPES.has(item.type)) toolEvents.push(item.type);
-      else if (type === 'item.completed' && item.type === 'agent_message' && typeof item.text === 'string') {
+      else if (
+        type === 'item.completed' &&
+        item.type === 'agent_message' &&
+        typeof item.text === 'string'
+      ) {
         lastMessage = item.text;
       }
     } else if (type === 'turn.failed' || type === 'error') {
       const err = ev['error'] as { message?: unknown } | undefined;
-      const msg = typeof err?.message === 'string' ? err.message : typeof ev['message'] === 'string' ? ev['message'] : undefined;
+      const msg =
+        typeof err?.message === 'string'
+          ? err.message
+          : typeof ev['message'] === 'string'
+            ? ev['message']
+            : undefined;
       failure = msg ?? 'unknown error';
     }
     if (typeof ev['model'] === 'string') model = ev['model'];
@@ -82,7 +100,9 @@ function parse(result: CliRunResult): CliParsed {
   const answer = result.answerFileText?.trim() ? result.answerFileText.trim() : lastMessage?.trim();
   if (toolEvents.length > 0) return { text: answer ?? '', model, toolEvents };
   if (!answer) {
-    throw new AiProviderError(failure ? `codex reported an error: ${excerpt(failure)}` : 'codex returned no answer');
+    throw new AiProviderError(
+      failure ? `codex reported an error: ${excerpt(failure)}` : 'codex returned no answer',
+    );
   }
   return { text: answer, model, toolEvents };
 }
