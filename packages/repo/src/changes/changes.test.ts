@@ -336,4 +336,42 @@ describe('results', () => {
     const r = limitResultToFiles(result([], { incompleteFamilies: ['pdf'] }), ['src/a.tsx']);
     expect(r.incompleteFamilies).toEqual(['pdf']);
   });
+
+  describe('page views cut short by a time budget (ADR 0026)', () => {
+    const cut = (url: string, engine = 'engine-at') => ({
+      url,
+      state: 'default',
+      viewport: 'desktop',
+      engine,
+      reason: 'time-budget' as const,
+    });
+    const story = 'repo:storybook-static/iframe.html?id=a--b';
+
+    it('merging keeps every entry once, sorted', () => {
+      const a = result([], { incompletePages: [cut(story), cut('http://localhost/x')] });
+      const b = result([], { incompletePages: [cut(story), cut(story, 'engine-widgets')] });
+      expect(mergeScanResults([a, b]).incompletePages).toEqual([
+        cut('http://localhost/x'),
+        cut(story),
+        cut(story, 'engine-widgets'),
+      ]);
+      expect(mergeScanResults([result([])])).not.toHaveProperty('incompletePages');
+    });
+
+    it('limiting to changed files keeps the entries of the pages it keeps', () => {
+      const input = result([], {
+        pages: [
+          { url: 'repo:src/a.tsx', viewport: 'none', states: ['source'] },
+          { url: story, viewport: 'desktop', states: ['default'] },
+        ],
+        incompletePages: [cut(story)],
+      });
+      expect(
+        limitResultToFiles(input, ['src/a.tsx'], {
+          keepUrl: (u) => u.startsWith('repo:storybook-static/'),
+        }).incompletePages,
+      ).toEqual([cut(story)]);
+      expect(limitResultToFiles(input, ['src/a.tsx'])).not.toHaveProperty('incompletePages');
+    });
+  });
 });
