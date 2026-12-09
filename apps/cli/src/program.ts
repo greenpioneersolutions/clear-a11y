@@ -498,19 +498,20 @@ export function createProgram(io: Io = processIo): Command {
       finish(io, result, written, flags, config.failOn, recommend ? [recommend] : []);
       // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
+      const retestKind = appReport ? 'app' : repoTarget ? 'repo' : 'url';
       // A retest re-checks only the earlier report's findings: narrowed to pages, or to engines.
       const narrowed = cliNarrowing({
         engines: flags.engines,
         previous: reportPath,
-        enginesOff: enginesNarrowedByConfig(config, repoTarget ? 'repo' : 'url'),
+        enginesOff: enginesNarrowedByConfig(config, retestKind),
       });
       await reportRun({
         result,
         source: 'retest',
         scope: 'partial',
         ...(narrowed ? { narrowed } : {}),
-        optIn: optInFromConfig(config, appReport ? 'app' : repoTarget ? 'repo' : 'url'),
-        target: appReport ? 'app' : repoTarget ? 'repo' : 'url',
+        optIn: optInFromConfig(config, retestKind),
+        target: retestKind,
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
         env: io.env ?? process.env,
