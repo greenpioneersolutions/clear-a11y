@@ -65,6 +65,7 @@ interface FieldAnalysis {
  */
 export class Prober implements ProbeDriver {
   private navigated = false;
+  private cut = false;
   private readonly deadline: number;
 
   constructor(
@@ -78,8 +79,18 @@ export class Prober implements ProbeDriver {
     return this.ctx.page;
   }
 
+  /**
+   * True once the probe budget is used up. Every caller checks it before work it would otherwise
+   * do (a phase or the next probe), so the first true means the budget cut this page short: it
+   * tells the runner once (`ctx.reportIncomplete`, ADR 0026).
+   */
   outOfTime(): boolean {
-    return Date.now() > this.deadline;
+    if (Date.now() <= this.deadline) return false;
+    if (!this.cut) {
+      this.cut = true;
+      this.ctx.reportIncomplete?.('time-budget');
+    }
+    return true;
   }
 
   navigatedSinceFresh(): boolean {
