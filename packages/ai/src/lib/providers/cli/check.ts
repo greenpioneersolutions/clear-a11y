@@ -105,15 +105,19 @@ async function probeVersion(
 }
 
 /**
- * The `ai` section to check `tool` with. `cliCommand` and `apiKeyEnv` belong to one tool: they are
- * kept only when the section is `provider: "cli"` for this very tool. Otherwise another tool's
- * binary would run with this tool's flags, or one vendor's key would be sent to another.
+ * The `ai` section to check `tool` with. `cliCommand`, `apiKeyEnv`, `baseUrl` and `model` belong
+ * to one provider: they are kept only when the section is `provider: "cli"` for this very tool.
+ * Otherwise another tool's binary would run with this tool's flags, one vendor's key would be sent
+ * to another, or a model name only another vendor knows would make the check fail. (A caller that
+ * wants one model for every tool, like `ai check --model`, passes a section for this tool.)
  */
 function checkSection(tool: CliTool, ai: unknown): Record<string, unknown> {
   const section = ai !== null && typeof ai === 'object' ? { ...(ai as Record<string, unknown>) } : {};
   if (section['provider'] !== 'cli' || section['cli'] !== tool) {
     delete section['cliCommand'];
     delete section['apiKeyEnv'];
+    delete section['baseUrl'];
+    delete section['model'];
   }
   return { ...section, provider: 'cli', cli: tool };
 }

@@ -142,6 +142,18 @@ describe('checkCli', () => {
       expect(claude.calls.filter(isProbe)[0]?.options.env['ANTHROPIC_API_KEY']).toBe(KEY);
     });
 
+    it("gives a section's model to its own tool only", async () => {
+      const usesModel = (calls: FakeCall[], model: string) =>
+        calls.filter(isProbe).some((c) => c.args.includes(`--model=${model}`));
+      const forClaude = await check('copilot', {}, env, { provider: 'cli', cli: 'claude', model: 'sonnet' });
+      expect(forClaude.calls.filter(isProbe)).toHaveLength(1);
+      expect(forClaude.calls.some((c) => c.args.some((a) => a.includes('sonnet')))).toBe(false);
+      const forOpenai = await check('copilot', {}, env, { provider: 'openai', model: 'gpt-4.1' });
+      expect(forOpenai.calls.some((c) => c.args.some((a) => a.includes('gpt-4.1')))).toBe(false);
+      const own = await check('copilot', {}, env, { provider: 'cli', cli: 'copilot', model: 'gpt-5' });
+      expect(usesModel(own.calls, 'gpt-5')).toBe(true);
+    });
+
     it('ignores cliCommand and apiKeyEnv when the section is not a cli section', async () => {
       const ai = { provider: 'anthropic', apiKeyEnv: 'MY_ANTHROPIC_KEY', cliCommand: '/usr/local/bin/claude' };
       for (const tool of ['codex', 'copilot', 'claude'] as const) {
