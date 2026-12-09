@@ -20,10 +20,28 @@ const detection = (over: Partial<RepoDetection>): RepoDetection => ({
   ...over,
 });
 
-// A plugin with no rules and no templates to lint: only the wiring matters here.
+// A plugin with no rules and a parser that returns an empty program: only the wiring matters here.
 const plugin = {
   plugin: { rules: {} },
-  parser: {},
+  parser: {
+    parseForESLint: (text: string) => {
+      const lines = text.split('\n');
+      return {
+        ast: {
+          type: 'Program',
+          body: [],
+          sourceType: 'module',
+          tokens: [],
+          comments: [],
+          range: [0, text.length],
+          loc: {
+            start: { line: 1, column: 0 },
+            end: { line: lines.length, column: lines[lines.length - 1]?.length ?? 0 },
+          },
+        },
+      };
+    },
+  },
   from: 'test',
 } as unknown as AngularPlugin;
 
@@ -47,6 +65,19 @@ describe('lintRepo angularSkipped', () => {
       angular: plugin,
     });
     expect(r.angularSkipped).toBe(false);
+    expect(r.files).toEqual(['src/a.html']);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('is true when plugins are trusted but the Angular plugin cannot be loaded', async () => {
+    // The temp dir has no node_modules, so @angular-eslint cannot be resolved from it.
+    const r = await lintRepo(
+      root,
+      detection({ linters: ['angular'] }),
+      resolveRepoConfig({ trustRepoPlugins: true }),
+    );
+    expect(r.angularSkipped).toBe(true);
+    expect(r.notices.join(' ')).toContain('Angular templates were not linted');
   });
 
   it('is false for an unsupported framework only', async () => {
