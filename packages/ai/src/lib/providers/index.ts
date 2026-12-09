@@ -57,6 +57,8 @@ export function createProvider(ai: unknown = {}, deps: ProviderDeps = {}): AiPro
       return createAzureProvider(o, deps);
     case 'ollama':
       return createOllamaProvider(o, deps);
+    case 'cli':
+      throw new AiConfigError('ai.provider "cli" is not wired yet.');
     case 'bedrock':
     case 'vertex':
       return notImplemented(o);

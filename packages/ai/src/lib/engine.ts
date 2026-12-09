@@ -165,7 +165,7 @@ export function createAiEngine(
           try {
             candidates = await judge.select(ctx, {
               limit: options.maxCandidatesPerJudge,
-              images: options.images,
+              images: options.images && provider.supportsImages !== false,
             });
           } catch (err) {
             ctx.log.warn(`ai ${judge.id}: candidate selection failed`, { error: String(err) });

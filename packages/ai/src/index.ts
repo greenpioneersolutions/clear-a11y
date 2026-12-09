@@ -14,6 +14,8 @@ export {
   NATIVE_JUDGE_IDS,
   isNativeJudgeId,
   DEFAULT_API_KEY_ENV,
+  CLI_TOOLS,
+  type CliTool,
   type AiOptions,
   type AiOptionsInput,
   type JudgeId,

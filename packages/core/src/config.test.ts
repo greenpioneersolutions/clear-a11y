@@ -60,6 +60,12 @@ describe('config', () => {
     expect(c.ai.provider).toBe('mock');
   });
 
+  it('accepts the cli provider with a tool', () => {
+    const c = resolveConfig({ ai: { provider: 'cli', cli: 'copilot' } });
+    expect(c.ai.provider).toBe('cli');
+    expect(c.ai.cli).toBe('copilot');
+  });
+
   it('rejects unknown providers', () => {
     expect(() => resolveConfig({ ai: { provider: 'claude-subscription' as never } })).toThrow();
   });
