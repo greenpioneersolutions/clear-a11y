@@ -42,8 +42,23 @@ interface Explorer {
   url: string;
   opts: StatesOptions;
   deadline: number;
+  /** Set once the time budget stopped work on this page (reported once, ADR 0026). */
+  cut: boolean;
   dirty: boolean;
   findings: Map<string, Finding>;
+}
+
+/**
+ * True once the time budget is used up. Callers check it only before work they would otherwise
+ * do, so the first true means the budget cut this page short: it tells the runner once.
+ */
+function outOfTime(ex: Explorer): boolean {
+  if (Date.now() <= ex.deadline) return false;
+  if (!ex.cut) {
+    ex.cut = true;
+    ex.ctx.reportIncomplete?.('time-budget');
+  }
+  return true;
 }
 
 async function fresh(ex: Explorer): Promise<void> {
@@ -98,7 +113,7 @@ async function withScreenshot(ex: Explorer, f: Finding): Promise<Finding> {
 /** Opens each collapsed aria-expanded trigger (and closes it again) and compares state vs content. */
 async function checkExpanded(ex: Explorer, candidates: readonly Candidate[]): Promise<void> {
   for (const c of candidates) {
-    if (c.expanded !== 'false' || Date.now() > ex.deadline) continue;
+    if (c.expanded !== 'false' || outOfTime(ex)) continue;
     await fresh(ex);
     const before = await ex.page.evaluate(expandedProbe, c.selector);
     if (before.controlledVisible === true) continue; // already showing: can't judge
@@ -183,7 +198,7 @@ async function checkForms(ex: Explorer): Promise<void> {
   for (const form of forms) {
     for (const mode of ['empty', 'invalid'] as FormMode[]) {
       const action = formAction(form, mode);
-      if (!action || Date.now() > ex.deadline) continue;
+      if (!action || outOfTime(ex)) continue;
       await fresh(ex);
       const obs = await submitAndObserve(ex.page, ex.url, form, action, ex.opts).catch(
         () => undefined,
@@ -281,7 +296,7 @@ async function checkInputs(ex: Explorer): Promise<void> {
     ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
   }
   for (const input of inputs) {
-    if (Date.now() > ex.deadline) {
+    if (outOfTime(ex)) {
       ex.ctx.log.debug('states: input budget used up', { remaining: input.selector });
       break;
     }
@@ -346,6 +361,7 @@ export function createStatesEngine(): Engine {
         url,
         opts,
         deadline: Date.now() + opts.budgetMs,
+        cut: false,
         dirty: false,
         findings: new Map(),
       };

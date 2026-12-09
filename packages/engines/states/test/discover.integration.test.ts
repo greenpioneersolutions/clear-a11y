@@ -15,6 +15,34 @@ const roundTrip = async (path: string, state: StateDescriptor): Promise<boolean>
 };
 
 describe('discoverStates (integration)', () => {
+  describe('time budget (ADR 0026)', () => {
+    const reports = async (overrides: { budgetMs?: number; maxStates?: number }) => {
+      const fx = await harness.open('states/ok.html');
+      const seen: string[] = [];
+      const states = await discoverStates(
+        { ...fx.ctx, reportIncomplete: (r) => seen.push(r) },
+        overrides,
+      );
+      return { seen, ids: states.map((s) => s.id) };
+    };
+
+    it('reports the page once when the deadline ends discovery', async () => {
+      expect((await reports({ budgetMs: 1 })).seen).toEqual(['time-budget']);
+    });
+
+    it('does not report a discovery ended by maxStates (a count cap)', async () => {
+      const { seen, ids } = await reports({ maxStates: 1 });
+      expect(ids).toEqual(['dialog:open#settings-dialog']);
+      expect(seen).toEqual([]);
+    });
+
+    it('does not report a discovery that tried everything', async () => {
+      const { seen, ids } = await reports({});
+      expect(ids).toEqual(['dialog:open#settings-dialog', 'form-empty#signup']);
+      expect(seen).toEqual([]);
+    });
+  });
+
   it.each([
     ['states/modal-focus.html', ['dialog:open#settings-dialog']],
     ['states/ok.html', ['dialog:open#settings-dialog', 'form-empty#signup']],
