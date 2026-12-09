@@ -18,6 +18,7 @@ import {
 } from '@clear-a11y/browser';
 import {
   checkedRecords,
+  IncompletePageReasonSchema,
   resolveConfig,
   resolveWithPasses,
   summarize,
@@ -25,6 +26,7 @@ import {
   type ClearA11yConfig,
   type ClearA11yConfigInput,
   type Finding,
+  type IncompletePage,
   type OptInFamily,
   type PassRecord,
   type ResolvedFinding,
@@ -40,6 +42,7 @@ import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
+import { incompletePagesField } from './incomplete-pages.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { withTimeout } from './timeout.js';
 
@@ -89,6 +92,11 @@ export interface PageScanResult {
   passes?: PassRecord[];
   /** `needs-review` findings dropped because a pass settled them (ADR 0003). */
   resolved?: ResolvedFinding[];
+  /**
+   * Page views an engine (or state discovery, as `engine-states`) reported as cut short by its
+   * time budget (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none.
+   */
+  incompletePages?: IncompletePage[];
 }
 
 export interface Scanner {
@@ -157,7 +165,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     // Observations (ADR 0018) are shared by the engines of one page, state and viewport.
     let observations: Observation[] = [];
     const ctxFor =
-      (p: typeof base.page, state: DiscoveredState) => (recordPass?: PageContext['recordPass']) =>
+      (p: typeof base.page, state: DiscoveredState) =>
+      (
+        recordPass?: PageContext['recordPass'],
+        reportIncomplete?: PageContext['reportIncomplete'],
+      ) =>
         createPageContext({
           page: p,
           url,
@@ -168,6 +180,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
           artifacts,
           log,
           ...(recordPass ? { recordPass } : {}),
+          ...(reportIncomplete ? { reportIncomplete } : {}),
           recordObservation: (o) => {
             if (observations.length < MAX_OBSERVATIONS) observations.push(o);
           },
@@ -180,12 +193,27 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
       // pristine (no leftover hover, focus, route guard or submitted values).
       let explorer: OpenedPage | undefined;
+      // Discovery cut short by its deadline (not `maxStates`) left states unexplored: record it
+      // for the page's base state as engine-states (ADR 0026). Reports after it settled are ignored.
+      let discovering = true;
+      const discoveryCut: NonNullable<PageContext['reportIncomplete']> = (reason) => {
+        // A custom discoverer could pass anything; only known reasons are recorded.
+        if (!discovering || !IncompletePageReasonSchema.safeParse(reason).success) return;
+        discovering = false;
+        (out.incompletePages ??= []).push({
+          url,
+          state: DEFAULT_STATE.id,
+          viewport: viewport.name,
+          engine: STATES_ENGINE,
+          reason,
+        });
+      };
       try {
         explorer = await open(url, viewport);
         states = [
           DEFAULT_STATE,
           ...(await withTimeout(
-            discover(ctxFor(explorer.page, DEFAULT_STATE)()),
+            discover(ctxFor(explorer.page, DEFAULT_STATE)(undefined, discoveryCut)),
             config.timeoutMs,
             'state discovery',
           )),
@@ -199,6 +227,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
           message: err instanceof Error ? err.message : String(err),
         });
       } finally {
+        discovering = false;
         await explorer?.close().catch(() => undefined);
       }
     }
@@ -322,6 +351,8 @@ export interface CollectedScan {
    * `toScanResult` also adds the families of failed engines in `errors`.
    */
   incompleteFamilies?: OptInFamily[];
+  /** Page views cut short by an engine's time budget (`ScanResult.incompletePages`, ADR 0026). */
+  incompletePages?: IncompletePage[];
 }
 
 /**
@@ -334,6 +365,7 @@ export async function collectScan(
   options: Pick<ScanUrlsOptions, 'onProgress' | 'signal' | 'log'> = {},
 ): Promise<CollectedScan> {
   const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [], checked: [] };
+  const incompletePages: IncompletePage[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -351,6 +383,7 @@ export async function collectScan(
     all.errors.push(...r.errors);
     all.resolved.push(...(r.resolved ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
+    incompletePages.push(...(r.incompletePages ?? []));
   }
   progress({ done: urls.length, total: urls.length });
   // Engine hooks are cumulative: read once, after the last page.
@@ -359,6 +392,7 @@ export async function collectScan(
     ...all,
     findings: finalizeFindings(all.findings),
     ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
+    ...incompletePagesField(incompletePages),
   };
 }
 
@@ -382,6 +416,7 @@ export function toScanResult(
     ...incompleteFamiliesField(
       incompleteFamiliesOf([], collected.errors, collected.incompleteFamilies),
     ),
+    ...incompletePagesField(collected.incompletePages),
   };
 }
 

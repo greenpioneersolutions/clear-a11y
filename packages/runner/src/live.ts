@@ -22,6 +22,7 @@ import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { createEngines } from './engines.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
+import { incompletePagesField } from './incomplete-pages.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
 
@@ -178,7 +179,7 @@ export async function scanLivePage(
   for (const engine of ordered) {
     await runEngine(
       engine,
-      (recordPass) =>
+      (recordPass, reportIncomplete) =>
         createPageContext({
           page,
           url,
@@ -188,6 +189,7 @@ export async function scanLivePage(
           artifacts,
           log,
           recordPass,
+          reportIncomplete,
           recordObservation: (o) => {
             if (observations.length < MAX_OBSERVATIONS) observations.push(o);
           },
@@ -220,6 +222,8 @@ export async function scanLivePage(
       out.passes?.push(...(fresh.passes ?? []));
       out.pages.push(...fresh.pages);
       out.resolved?.push(...(fresh.resolved ?? []));
+      if (fresh.incompletePages?.length)
+        (out.incompletePages ??= []).push(...fresh.incompletePages);
     } finally {
       await scanner.close();
     }
@@ -240,5 +244,6 @@ export async function scanLivePage(
     state,
     viewport,
     ...incompleteFamiliesField(incompleteFamilies),
+    ...incompletePagesField(out.incompletePages),
   };
 }

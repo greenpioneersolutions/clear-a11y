@@ -24,7 +24,7 @@ import { coveredPageKeys, hashPage, pageKey } from './page-hash.js';
 /** The parts of a scan the event builder reads. */
 export type RunEventInput = Pick<
   ScanResult,
-  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings' | 'incompleteFamilies'
+  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings' | 'incompleteFamilies' | 'incompletePages'
 > & { retest?: ScanResult['retest'] };
 
 /**
@@ -38,7 +38,10 @@ export interface RunEventContext {
   target: RunEventTargetType;
   /** Which entry point produced the run. */
   source: RunEventSource;
-  /** How much of the target the run covered. Any engine or page load error downgrades `full` to `partial`. */
+  /**
+   * How much of the target the run covered. Any engine or page load error, or a page view an
+   * engine's time budget cut short (`result.incompletePages`), downgrades `full` to `partial`.
+   */
   scope: CoverageScope;
   /**
    * Set when the run checked less than its target. Any narrowing forces `partial`; `engines` also
@@ -103,6 +106,8 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     context.scope === 'full' &&
     !context.narrowed &&
     result.errors.length === 0 &&
+    // An engine that ran out of time on a page didn't check all of it (ADR 0026).
+    !result.incompletePages?.length &&
     result.pages.every((p) => !p.error)
       ? 'full'
       : 'partial';
