@@ -43,9 +43,17 @@ export function neutralizeAtMentions(prompt: string): string {
   );
 }
 
-/** Max prompt length that fits on the command line (Windows is much tighter). */
+/** Max prompt size that fits on the command line (Windows is much tighter). See `copilotPromptSize`. */
 export function copilotPromptLimit(platform: string = process.platform): number {
   return platform === 'win32' ? 30_000 : 120_000;
+}
+
+/**
+ * The prompt's size as the command line limit counts it: UTF-16 units on Windows (the command line
+ * is a UTF-16 string there), bytes elsewhere (argv is UTF-8 bytes, so non-Latin text counts 2-4x).
+ */
+export function copilotPromptSize(text: string, platform: string = process.platform): number {
+  return platform === 'win32' ? text.length : Buffer.byteLength(text, 'utf8');
 }
 
 /** Unwraps a single ```json fenced block if the whole answer is one. */
@@ -71,9 +79,11 @@ export const copilotAdapter: CliAdapter = {
   },
   build(req: CliRequest): CliInvocation {
     const promptText = neutralizeAtMentions(cliPromptText(req));
-    if (promptText.length > copilotPromptLimit()) {
+    const size = copilotPromptSize(promptText);
+    if (size > copilotPromptLimit()) {
+      const unit = process.platform === 'win32' ? 'characters' : 'bytes';
       throw new AiProviderError(
-        `The prompt is too long for the copilot command line (${promptText.length} characters). Lower ai.maxCandidatesPerJudge or use another provider.`,
+        `The prompt is too long for the copilot command line (${size} ${unit}). Lower ai.maxCandidatesPerJudge or use another provider.`,
       );
     }
     const args = [

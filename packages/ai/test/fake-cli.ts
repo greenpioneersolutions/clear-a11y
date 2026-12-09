@@ -16,6 +16,8 @@ export interface FakeRun {
   files?: Record<string, string>;
   /** Spawn fails like a missing binary (ENOENT). */
   missing?: boolean;
+  /** Spawn fails with this errno code (e.g. "E2BIG" for an argument list that is too long). */
+  spawnError?: string;
   /** Never exits on its own (only a kill ends it). */
   hang?: boolean;
 }
@@ -76,8 +78,9 @@ export function fakeSpawn(script: (call: FakeCall, index: number) => FakeRun | P
     stdin.on('end', () => {
       void (async () => {
         const run = await script(call, index);
-        if (run.missing) {
-          const err = Object.assign(new Error(`spawn ${command} ENOENT`), { code: 'ENOENT' });
+        if (run.missing || run.spawnError) {
+          const code = run.spawnError ?? 'ENOENT';
+          const err = Object.assign(new Error(`spawn ${command} ${code}`), { code });
           child.emit('error', err);
           return;
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copilotAdapter, copilotPromptLimit, neutralizeAtMentions } from './copilot.js';
+import { copilotAdapter, copilotPromptLimit, copilotPromptSize, neutralizeAtMentions } from './copilot.js';
 import { buildPrompt, delimitPageData } from '../../delimit.js';
 
 const base = { system: 'SYS', prompt: 'USER', jailDir: '/tmp/jail' };
@@ -74,6 +74,20 @@ describe('copilot prompt size guard', () => {
     expect(copilotPromptLimit('darwin')).toBe(120_000);
     expect(copilotPromptLimit('linux')).toBe(120_000);
   });
+  it('measures bytes on POSIX and UTF-16 units on Windows', () => {
+    expect(copilotPromptSize('abc', 'linux')).toBe(3);
+    expect(copilotPromptSize('é€', 'darwin')).toBe(5);
+    expect(copilotPromptSize('é€', 'win32')).toBe(2);
+  });
+
+  it.skipIf(process.platform === 'win32')('counts bytes against the POSIX limit (multi-byte text)', () => {
+    const limit = copilotPromptLimit();
+    // Fewer characters than the limit, but more bytes.
+    const wide = '€'.repeat(Math.ceil(limit / 3) + 10);
+    expect(wide.length).toBeLessThan(limit);
+    expect(() => copilotAdapter.build({ ...base, prompt: wide })).toThrow(/too long for the copilot command line \(\d+ bytes\)/);
+  });
+
   it('throws when the prompt is over the limit on this platform', () => {
     const limit = copilotPromptLimit();
     const big = 'x'.repeat(limit + 1);

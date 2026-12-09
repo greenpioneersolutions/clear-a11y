@@ -412,6 +412,44 @@ describe('createCliProvider: errors', () => {
     expect((err as AiProviderError).status).toBe(401);
   });
 
+  it('treats a prompt too long for the command line (E2BIG) as a failed call, not a config error', async () => {
+    const { provider, calls } = setup(probeThen({ spawnError: 'E2BIG' }));
+    const err = await provider.complete(req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiProviderError);
+    expect(err).not.toBeInstanceOf(AiConfigError);
+    expect((err as AiProviderError).fatal).toBe(false);
+    expect((err as Error).message).toMatch(/too long for the command line/);
+    // The next (smaller) call still runs.
+    const after = calls.length;
+    await provider.complete(req).catch(() => undefined);
+    expect(calls.length).toBeGreaterThan(after);
+  });
+
+  it.each([
+    'Error: You are not logged in.',
+    'Please log in first',
+    'Login required',
+    'HTTP 401 Unauthorized',
+    'request failed with status 403',
+    'authentication failed',
+  ])('marks "%s" as a login problem (fatal)', async (stderr) => {
+    const { provider } = setup(probeThen({ stderr, code: 1 }));
+    const err = await provider.complete(req).catch((e: unknown) => e);
+    expect((err as AiProviderError).fatal).toBe(true);
+  });
+
+  it.each([
+    'request timed out after 14010ms',
+    'connect ECONNREFUSED 127.0.0.1:4030',
+    'model overloaded (id 84037)',
+    'blogin.example: catalog not found',
+  ])('does not mark "%s" as a login problem', async (stderr) => {
+    const { provider } = setup(probeThen({ stderr, code: 1 }));
+    const err = await provider.complete(req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiProviderError);
+    expect((err as AiProviderError).fatal).toBe(false);
+  });
+
   it('turns a non-zero exit with no answer into a short, whitespace-collapsed stderr excerpt', async () => {
     const noisy = `boom\n\n   ${'x '.repeat(400)}`;
     const { provider } = setup(probeThen({ stderr: noisy, code: 2 }));
@@ -543,6 +581,19 @@ describe('createCliProvider: successful calls', () => {
     const { provider, calls } = setup(probeThen(JUDGE_OK), { cliCommand: '/opt/bin/copilot' });
     await provider.complete(req);
     expect(calls.every((c) => c.command === '/opt/bin/copilot')).toBe(true);
+  });
+
+  it('resolves a relative ai.cliCommand against the current folder, not the jail', async () => {
+    const { provider, calls } = setup(probeThen(JUDGE_OK), { cliCommand: './tools/copilot' });
+    await provider.complete(req);
+    const expected = path.resolve(process.cwd(), './tools/copilot');
+    expect(calls.every((c) => c.command === expected)).toBe(true);
+  });
+
+  it('keeps a bare ai.cliCommand name as a PATH lookup', async () => {
+    const { provider, calls } = setup(probeThen(JUDGE_OK), { cliCommand: 'copilot-beta' });
+    await provider.complete(req);
+    expect(calls.every((c) => c.command === 'copilot-beta')).toBe(true);
   });
 
   it('passes the API key under the target name only (claude, ai.apiKeyEnv)', async () => {

@@ -30,8 +30,11 @@ type Env = Record<string, string | undefined>;
 const EXCERPT_MAX = 300;
 /** Largest answer file read back (same cap as process output). */
 const MAX_ANSWER_FILE = 1_048_576;
-/** stderr (or adapter error) that means the CLI is not logged in or its key was refused. */
-const AUTH_RE = /not (logged|signed) in|login|authenticat|unauthori[sz]ed|401|403/i;
+/**
+ * stderr (or adapter error) that means the CLI is not logged in or its key was refused. Word
+ * boundaries keep timings and ports ("14010ms", "port 4030") from looking like a status code.
+ */
+const AUTH_RE = /not (logged|signed) in|\blog ?in\b|authenticat|unauthori[sz]ed|\b401\b|\b403\b/i;
 
 /** One CLI call, read back. `failure` is set when the run gave no usable answer. */
 export interface CliCall {
@@ -49,8 +52,20 @@ export interface CliCall {
 
 const envOf = (deps: ProviderDeps): Env => deps.env ?? process.env;
 
-export const commandOf = (adapter: CliAdapter, o: Pick<AiOptions, 'cliCommand'>): string =>
-  o.cliCommand ?? adapter.tool;
+/**
+ * The command to run. A relative `ai.cliCommand` with a folder in it (`./bin/copilot`) is resolved
+ * against the folder Clear A11Y was started in, because the CLI itself runs in the jail; a bare
+ * name (`copilot-beta`) stays a PATH lookup.
+ */
+export function commandOf(
+  adapter: CliAdapter,
+  o: Pick<AiOptions, 'cliCommand'>,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const cmd = o.cliCommand ?? adapter.tool;
+  const hasFolder = platform === 'win32' ? /[\\/]/.test(cmd) : cmd.includes('/');
+  return hasFolder && !path.isAbsolute(cmd) ? path.resolve(process.cwd(), cmd) : cmd;
+}
 
 /** The API key for this CLI: `ai.apiKeyEnv` if set and present, else the first set source. */
 function apiKeyFor(adapter: CliAdapter, env: Env, apiKeyEnv: string | undefined): string | undefined {
@@ -152,8 +167,9 @@ function exitFailure(
  * back the answer and everything that could reveal a tool use (tool events, new files).
  * `plant`: extra files written into the folder before the call (the lockdown probe's canary);
  * like the adapter's own files they are not counted as new files.
- * Throws only when the CLI can't be started (`AiConfigError`); every other problem is returned
- * in `failure` so callers can check for a breach first.
+ * Throws only when the CLI can't be started (`AiConfigError`, or a non-fatal `AiProviderError` when
+ * the prompt is too long for the command line); every other problem is returned in `failure` so
+ * callers can check for a breach first.
  */
 export async function callCli(
   adapter: CliAdapter,
@@ -191,6 +207,12 @@ export async function callCli(
     );
 
     if (run.spawnError) {
+      if (/E2BIG/.test(run.spawnError)) {
+        // This call's prompt didn't fit on the command line: a failed call, not a broken setup.
+        throw new AiProviderError(
+          `${adapter.label} could not be started: the prompt is too long for the command line (E2BIG). Lower ai.maxCandidatesPerJudge or use another provider.`,
+        );
+      }
       if (/ENOENT/.test(run.spawnError)) {
         throw new AiConfigError(
           `${adapter.label} was not found. Install it and log in, or set ai.cliCommand. Run clear-a11y ai check.`,
