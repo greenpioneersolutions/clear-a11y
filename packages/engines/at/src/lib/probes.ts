@@ -430,8 +430,9 @@ export class Prober implements ProbeDriver {
     await this.fresh();
     const forms = await this.forms(this.config.probeForms);
     for (const form of forms) {
-      if (this.outOfTime()) break;
+      // A form skipped anyway is not work the budget cut, so check that first.
       if (!form.submitter || form.nativeValidation) continue;
+      if (this.outOfTime()) break;
       await this.fresh();
       const before = await this.fields(form.selector);
       const report = await this.press(form.submitter, 'submit');
