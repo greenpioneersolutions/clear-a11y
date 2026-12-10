@@ -68,6 +68,8 @@ export async function runEngine(
     const key = incompletePageKey(entry.data);
     const previous = reported.get(key);
     if (previous) {
+      // `previous` is the object already in `out.incompletePages`; nothing copies that list before
+      // the engine settles (and late calls are ignored), so updating it in place is safe.
       if (REASON_RANK[entry.data.reason] > REASON_RANK[previous.reason])
         previous.reason = entry.data.reason;
       return;
