@@ -24,6 +24,7 @@ import {
 } from './protocol.js';
 import { RelayCore, type CdpRequest, type ExtensionPort } from './relay-core.js';
 import { reportTabScan } from './run-event.js';
+import { indexTabScan } from './scan-index.js';
 import { runTabScan, type TabScanRequest } from './scan-tab.js';
 import { sweepStaleStorageState } from './storage-state.js';
 
@@ -77,6 +78,11 @@ export interface BridgeOptions {
   config?: ClearA11yConfigInput;
   /** Reports are saved under this directory for each scan when set. */
   outDir?: string;
+  /**
+   * The project folder: `index.path` (scan index, RFC 0002) resolves against it. Saved scans are
+   * added to that index unless `index.enabled` is false. Defaults to process.cwd().
+   */
+  cwd?: string;
   log?: Logger;
   /** Tests inject a Pairing with a fixed code. */
   pairing?: Pairing;
@@ -236,9 +242,18 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   const unpairedTimeoutMs = options.unpairedTimeoutMs ?? UNPAIRED_TIMEOUT_MS;
   const allowedIds = [PINNED_EXTENSION_ID, ...(options.extensionIds ?? [])];
   const resolvedConfig = resolveConfig(options.config ?? {});
+  const projectDir = options.cwd ?? process.cwd();
   const aiProvider = resolvedConfig.ai.provider;
-  /** Run events still being sent; close() waits for them (each gives up after ANALYTICS_TIMEOUT_MS). */
-  const runEvents = new Set<Promise<unknown>>();
+  /**
+   * Work that runs after a scan's reply: run events still being sent (each gives up after
+   * ANALYTICS_TIMEOUT_MS) and scan index entries still being written (each gives up when the index
+   * lock times out). close() waits for them.
+   */
+  const afterScan = new Set<Promise<unknown>>();
+  const track = (work: Promise<unknown>): void => {
+    const tracked = work.finally(() => afterScan.delete(tracked));
+    afterScan.add(tracked);
+  };
 
   const extensionWss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const relayWss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
@@ -648,15 +663,17 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         html: output.html,
         ...(output.savedTo !== undefined ? { savedTo: output.savedTo } : {}),
       });
-      // Opt-in run analytics (ADR 0031), after the reply so the panel and the next scan never wait
-      // on the network. A no-op unless analytics.endpoint is set; never throws.
-      const sending = reportTabScan(output, {
-        config: resolvedConfig,
-        log,
-        env,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
-      }).finally(() => runEvents.delete(sending));
-      runEvents.add(sending);
+      // The scan index entry (RFC 0002) and opt-in run analytics (ADR 0031), after the reply so the
+      // panel and the next scan never wait on the index lock or the network. Neither throws.
+      track(indexTabScan(output, { config: resolvedConfig, cwd: projectDir, log }));
+      track(
+        reportTabScan(output, {
+          config: resolvedConfig,
+          log,
+          env,
+          ...(options.fetch ? { fetch: options.fetch } : {}),
+        }),
+      );
     } catch (error) {
       log.warn('Scan failed', { id, message: errorMessage(error) });
       send(conn, { type: 'scan-error', id, message: errorMessage(error) });
@@ -793,8 +810,9 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         relayWss.close();
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        // A run event sent just before Ctrl+C still gets its (bounded) chance to arrive.
-        await Promise.allSettled([...runEvents]);
+        // A run event sent or an index entry written just before Ctrl+C still gets its (bounded)
+        // chance to finish.
+        await Promise.allSettled([...afterScan]);
       })();
       return closing;
     },
