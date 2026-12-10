@@ -41,8 +41,34 @@ describe('createScanRequestSchema', () => {
     [{ ai: { provider: 'anthropic' } }, 'config.ai.apiKeyEnv'],
     [{ ai: { provider: 'anthropic', apiKeyEnv: 'AWS_SECRET_ACCESS_KEY' } }, 'config.ai.apiKeyEnv'],
     [{ ai: { provider: 'ollama' } }, 'config.ai.provider'],
+    [{ ai: { provider: 'cli', cli: 'copilot' } }, 'config.ai.provider'],
+    [{ ai: { provider: 'cli', cli: 'copilot' } }, 'config.ai.cli'],
+    [
+      { ai: { provider: 'anthropic', apiKeyEnv: 'ANTHROPIC_API_KEY', cliCommand: '/bin/sh' } },
+      'config.ai.cliCommand',
+    ],
+    [
+      { ai: { provider: 'anthropic', apiKeyEnv: 'ANTHROPIC_API_KEY', cli: 'claude' } },
+      'config.ai.cli',
+    ],
   ])('refuses %o', (config, path) => {
     expect(issues({ targets: [target], config }).some((i) => i.startsWith(`${path}:`))).toBe(true);
+  });
+
+  it('never lets a request run an AI command-line tool on the server', () => {
+    const out = issues({
+      targets: [target],
+      config: {
+        ai: { provider: 'cli', cli: 'claude', cliCommand: './x', apiKeyEnv: 'ANTHROPIC_API_KEY' },
+      },
+    });
+    expect(out).toEqual(
+      expect.arrayContaining([
+        'config.ai.cli: is not accepted over the API',
+        'config.ai.cliCommand: is not accepted over the API',
+        'config.ai.provider: "cli" cannot be chosen over the API on this server',
+      ]),
+    );
   });
 
   it('refuses a pasted API key without echoing it', () => {
@@ -128,6 +154,7 @@ describe('createScanRequestSchema', () => {
       ],
       [{ config: { auth: { storageState: '/etc/shadow' } } }, 'config.auth.storageState'],
       [{ config: { ai: { provider: 'ollama' } } }, 'config.ai.provider'],
+      [{ config: { ai: { provider: 'cli', cli: 'codex' } } }, 'config.ai.provider'],
     ])('refuses %o on an app request', (extra, path) => {
       expect(issues({ ...app, ...extra }).some((i) => i.startsWith(`${path}:`))).toBe(true);
     });

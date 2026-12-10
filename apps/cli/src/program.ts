@@ -76,6 +76,7 @@ import {
   buildConfig,
   recommendNote,
   classifyTargets,
+  parseAiTool,
   parseList,
   parseTier,
   type RetestFlags,
@@ -84,6 +85,7 @@ import {
 } from './options.js';
 import { cliNarrowing, cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
+import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
 import { addReviewCommand } from './review.js';
 
@@ -242,6 +244,15 @@ export function createProgram(io: Io = processIo): Command {
     .option(
       '--recommend',
       'AI judges suggest better alt text, labels and messages, marked as AI-generated (sets ai.recommend; needs an AI provider)',
+    )
+    .option(
+      '--ai <cli>',
+      'run the AI judges through an AI command-line tool you are already logged into: copilot, claude (API key or cloud only) or codex (API key only). Sets ai.provider "cli"',
+      wrap(parseAiTool),
+    )
+    .option(
+      '--ai-model <id>',
+      'model for the AI judges (sets ai.model), e.g. a model your Copilot plan offers',
     )
     .option('--json', 'print the JSON report to stdout instead of a summary')
     .option(
@@ -468,6 +479,15 @@ export function createProgram(io: Io = processIo): Command {
       '--recommend',
       'AI judges suggest better alt text, labels and messages, marked as AI-generated (sets ai.recommend; needs an AI provider)',
     )
+    .option(
+      '--ai <cli>',
+      'run the AI judges through an AI command-line tool you are already logged into: copilot, claude (API key or cloud only) or codex (API key only). Sets ai.provider "cli"',
+      wrap(parseAiTool),
+    )
+    .option(
+      '--ai-model <id>',
+      'model for the AI judges (sets ai.model), e.g. a model your Copilot plan offers',
+    )
     .option('--json', 'print the JSON report to stdout instead of a summary')
     .action(async (reportPath: string, flags: RetestFlags) => {
       const prior = await readPrevious(reportPath, flags.review);
@@ -550,6 +570,7 @@ export function createProgram(io: Io = processIo): Command {
 
   addReviewCommand(program, io);
   addConnectCommand(program, io);
+  addAiCommand(program, io);
 
   program
     .command('watch')

@@ -9,7 +9,13 @@ export type {
   PageScanResult,
 } from './scan.js';
 export * from './watch/index.js';
-export { ENGINE_REGISTRY, createEngines, engineKeys, type EngineRegistration } from './engines.js';
+export {
+  ENGINE_REGISTRY,
+  createEngines,
+  engineKeys,
+  type EngineRegistration,
+  type EngineShared,
+} from './engines.js';
 export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
 export {
   dropStateDuplicates,
@@ -36,3 +42,4 @@ export {
 } from './live.js';
 export { runEngine, takeDocuments, type EngineOutput } from './run-engine.js';
 export * from './app/index.js';
+export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';

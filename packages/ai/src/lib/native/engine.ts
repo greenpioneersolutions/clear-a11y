@@ -170,6 +170,7 @@ export function createNativeAiEngine(
         return [];
       }
       const { capture } = ctx;
+      const images = options.images && provider.supportsImages !== false;
       const started = Date.now();
       const budgetMs = options.budgetMs ?? Math.max(5_000, Math.floor(ctx.config.timeoutMs * 0.8));
       const deadline = new AbortController();
@@ -180,7 +181,7 @@ export function createNativeAiEngine(
         let candidates: NativeLabelCandidate[] = [];
         try {
           const crop =
-            options.images || saveScreenshots
+            images || saveScreenshots
               ? snapshotCropper(capture.default, (err) =>
                   ctx.log.debug('ai native-label-quality: screenshot crop failed', {
                     error: String(err),
@@ -198,7 +199,7 @@ export function createNativeAiEngine(
           native: c,
           ...prepareRequest(
             { ...nativeLabelJudge, wcag: nativeLabelWcag(c) },
-            toCandidate(c, options.images),
+            toCandidate(c, images),
             options,
             randomNonce(),
           ),

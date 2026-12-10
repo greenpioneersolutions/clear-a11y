@@ -70,7 +70,7 @@ curl -s -X POST http://127.0.0.1:3000/scans \
 }
 ```
 
-The body is `{ targets: string[], config?: object, label?: string }`. `config` is the same shape as `clear-a11y.config.json` (see the CLI docs) and is validated by core's `ConfigSchema`; unknown keys are refused. The server also refuses settings that would make it touch things beyond the target: `auth.storageState` (a server file), `output.dir`, `crawl.sameOrigin: false`, `ai.baseUrl`, `ai.recordingsDir`, and limits the number of targets, `crawl.maxPages`, `timeoutMs` and viewports. App scans use a different body: see [Native app scans](#native-app-scans).
+The body is `{ targets: string[], config?: object, label?: string }`. `config` is the same shape as `clear-a11y.config.json` (see the CLI docs) and is validated by core's `ConfigSchema`; unknown keys are refused. The server also refuses settings that would make it touch things beyond the target: `auth.storageState` (a server file), `output.dir`, `crawl.sameOrigin: false`, `ai.baseUrl`, `ai.recordingsDir`, `ai.cli` and `ai.cliCommand` (the `cli` provider, which runs a local AI command-line tool, can't be chosen over the API), and limits the number of targets, `crawl.maxPages`, `timeoutMs` and viewports. App scans use a different body: see [Native app scans](#native-app-scans).
 
 ### Poll, then fetch
 

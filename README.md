@@ -194,17 +194,18 @@ AI is optional and **off by default** (`ai.provider: none`): no page content lea
 
 **No telemetry.** Clear A11Y never phones home. Opt-in run analytics (`analytics.endpoint`, empty by default) send one summary per scan only to a server you run, with counts and finding ids and no page content. `DO_NOT_TRACK=1` turns them off. See [ENTERPRISE.md](ENTERPRISE.md#analytics-proving-scans-ran-before-handoff).
 
-| Provider        | Config                                                                         | Key from               |
-| --------------- | ------------------------------------------------------------------------------ | ---------------------- |
-| Anthropic       | `{ "ai": { "provider": "anthropic" } }`                                        | `ANTHROPIC_API_KEY`    |
-| OpenAI          | `{ "ai": { "provider": "openai", "model": "..." } }`                           | `OPENAI_API_KEY`       |
-| Azure OpenAI    | `{ "ai": { "provider": "azure", "baseUrl": "...", "model": "<deployment>" } }` | `AZURE_OPENAI_API_KEY` |
-| Ollama (local)  | `{ "ai": { "provider": "ollama", "model": "..." } }`                           | none                   |
-| Bedrock, Vertex | planned                                                                        |                        |
+| Provider                          | Config                                                                         | Key from                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Anthropic                         | `{ "ai": { "provider": "anthropic" } }`                                        | `ANTHROPIC_API_KEY`                                                                          |
+| OpenAI                            | `{ "ai": { "provider": "openai", "model": "..." } }`                           | `OPENAI_API_KEY`                                                                             |
+| Azure OpenAI                      | `{ "ai": { "provider": "azure", "baseUrl": "...", "model": "<deployment>" } }` | `AZURE_OPENAI_API_KEY`                                                                       |
+| Ollama (local)                    | `{ "ai": { "provider": "ollama", "model": "..." } }`                           | none                                                                                         |
+| Copilot CLI, Claude Code or Codex | `{ "ai": { "provider": "cli", "cli": "copilot" } }` or `--ai copilot`          | [the tool's own sign-in](docs/providers.md#command-line-tools-youre-already-logged-into-cli) |
+| Bedrock, Vertex                   | planned (reachable today through Claude Code with `--ai claude`)               |                                                                                              |
 
 Judges answer with a verdict and a short reason. To also get suggested alt text, labels and messages, turn on `ai.recommend` (or pass `--recommend`): every report marks them as AI-generated, with the provider and model, and they never change a tier.
 
-We don't support consumer chat-subscription logins. If you don't want an API key, use the MCP server from your own agent. Details: [docs/providers.md](docs/providers.md).
+No API key? Run the judges through an AI command-line tool you're already logged into, such as GitHub Copilot CLI (`clear-a11y ai check` tells you which tools are ready). Every call is locked down: no tools, an empty folder, a trimmed environment and a self-test before page content is sent. We only support a tool when its vendor documents scripted use under your plan, and we never use a claude.ai login ([ADR 0030](docs/adr/0030-cli-providers.md)). You can also use the MCP server from your own agent. Details: [docs/providers.md](docs/providers.md).
 
 ## How we measure
 

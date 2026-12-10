@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { CLI_TOOLS, type CliTool } from '@clear-a11y/runner';
 import {
   TIERS,
   ViewportSchema,
@@ -30,6 +31,13 @@ export function parseTier(value: string): Tier {
   return value as Tier;
 }
 
+/** `--ai`: one of the supported AI command-line tools. */
+export function parseAiTool(value: string): CliTool {
+  if (!(CLI_TOOLS as readonly string[]).includes(value))
+    throw new Error(`Use one of ${CLI_TOOLS.join(', ')}.`);
+  return value as CliTool;
+}
+
 export const parseList = (value: string): string[] =>
   value
     .split(',')
@@ -56,6 +64,10 @@ export interface ScanFlags {
   review?: string;
   /** `--recommend`: sets `ai.recommend` (AI-generated suggestions; needs an AI provider). */
   recommend?: boolean;
+  /** `--ai`: run the AI judges through this AI command-line tool (sets `ai.provider` "cli"). */
+  ai?: string;
+  /** `--ai-model`: model for the AI judges (sets `ai.model`). */
+  aiModel?: string;
   // App scans (`scan app://<appId>`): mapped into the `native` config section.
   /** `--app`: app build to install (.apk, .app, .ipa). */
   app?: string;
@@ -78,7 +90,16 @@ export interface ScanFlags {
 /** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
 export interface RetestFlags extends Pick<
   ScanFlags,
-  'config' | 'out' | 'format' | 'engines' | 'failOn' | 'screenshots' | 'json' | 'recommend'
+  | 'config'
+  | 'out'
+  | 'format'
+  | 'engines'
+  | 'failOn'
+  | 'screenshots'
+  | 'json'
+  | 'recommend'
+  | 'ai'
+  | 'aiModel'
 > {
   review?: string;
   repo?: string;
@@ -181,9 +202,31 @@ function nativeFromFlags(
   };
 }
 
+/** `ai` keys that name one vendor's key, binary, endpoint or model. */
+const VENDOR_AI_KEYS = ['apiKeyEnv', 'cliCommand', 'baseUrl', 'model'] as const;
+
+/**
+ * The config file's `ai` section as `--ai <tool>` may use it. The key variable, command, endpoint
+ * and model belong to the provider the file was written for: they are kept only when the file
+ * already picks `provider: "cli"` with this very tool. Otherwise `--ai claude` on an OpenAI config
+ * would hand the OpenAI key to Claude Code as ANTHROPIC_API_KEY.
+ */
+export function scopeAiSection<T extends object>(
+  fileAi: T | undefined,
+  tool: string | undefined,
+): T | undefined {
+  if (!fileAi || !tool) return fileAi;
+  const section = fileAi as Record<string, unknown>;
+  if (section['provider'] === 'cli' && section['cli'] === tool) return fileAi;
+  const rest: Record<string, unknown> = { ...section };
+  for (const key of VENDOR_AI_KEYS) delete rest[key];
+  return rest as T;
+}
+
 /**
  * Merges a config file (if any) with command-line flags. Flags win. `appId` comes from an
- * `app://<appId>` target and goes to `native.appId`.
+ * `app://<appId>` target and goes to `native.appId`. With `--ai`, the file's vendor-specific `ai`
+ * settings carry over only when they were written for that same tool (see `scopeAiSection`).
  */
 export async function buildConfig(
   flags: Pick<ScanFlags, 'config' | 'out' | 'format' | 'screenshots' | 'failOn'> &
@@ -202,8 +245,15 @@ export async function buildConfig(
     ...(flags.maxStories ? { maxStories: flags.maxStories } : {}),
   };
   const native = nativeFromFlags(flags, file.native, appId);
+  const aiPatch: Record<string, unknown> = {
+    ...(flags.ai ? { provider: 'cli', cli: flags.ai } : {}),
+    ...(flags.aiModel ? { model: flags.aiModel } : {}),
+    ...(flags.recommend ? { recommend: true } : {}),
+  };
   return {
     ...file,
+    // CLI calls take seconds each; the AI engine budget is 80% of this.
+    ...(flags.ai && file.timeoutMs === undefined ? { timeoutMs: 180_000 } : {}),
     ...(flags.viewport?.length ? { viewports: flags.viewport.map(parseViewport) } : {}),
     crawl: {
       ...file.crawl,
@@ -219,7 +269,9 @@ export async function buildConfig(
     ...(flags.failOn ? { failOn: flags.failOn } : {}),
     ...(Object.keys(repo).length ? { repo: { ...file.repo, ...repo } } : {}),
     ...(Object.keys(native).length ? { native: { ...file.native, ...native } } : {}),
-    ...(flags.recommend ? { ai: { ...file.ai, recommend: true } } : {}),
+    ...(Object.keys(aiPatch).length
+      ? { ai: { ...scopeAiSection(file.ai, flags.ai), ...aiPatch } }
+      : {}),
   };
 }
 

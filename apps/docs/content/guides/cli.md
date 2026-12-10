@@ -241,6 +241,18 @@ AI is off by default (`ai.provider` is `none`): no page content leaves your mach
 
 Add `--recommend` (or `ai.recommend: true`) to have the judges also suggest better alt text, labels and messages. Suggestions are marked as AI-generated in every report and never change a finding's tier. Without a provider the flag has no effect, and the CLI says so.
 
+### Use the AI you already have (Copilot, Claude Code, Codex)
+
+No API key? If you're signed into GitHub Copilot CLI, or have Claude Code or OpenAI Codex set up with an API key, the judges can run through that tool:
+
+```sh
+clear-a11y ai check                                   # which tools are installed, signed in and locked down
+clear-a11y scan http://localhost:3000/ --ai copilot   # or --ai claude, --ai codex
+clear-a11y scan http://localhost:3000/ --ai copilot --ai-model <model id>
+```
+
+`--ai` works on `scan` and `retest` and sets `ai.provider: "cli"`. Your config file's `apiKeyEnv`, `cliCommand`, `baseUrl` and `model` carry over only when the file already picks that same tool, so one vendor's key never reaches another vendor's tool. Every call is locked down: the tool runs with its tools turned off, in an empty temporary folder, with only the environment variables it needs, and before each scan Clear A11Y checks that the tool can't create a file in that folder or read one planted there. Claude Code never uses a claude.ai login, and Codex never uses a ChatGPT sign-in. Copilot and Codex get the image crops (unless `ai.images: false`); Claude Code gets text only. Each judge call is one request on your plan, and `--ai` raises the scan's `timeoutMs` (the limit for loading each page and for each engine on each page and state) to 180000 unless your config file sets it. See [command-line tools you're already logged into](/guides/providers/#command-line-tools-youre-already-logged-into-cli).
+
 ## Run analytics (opt-in)
 
 The CLI has no telemetry. If your organization runs a [Clear A11Y server](/guides/self-hosting/#run-analytics), it can ask you to send one summary per run of `scan`, `retest`, `watch` (one per session) or `fix` to it, so the accessibility team can see that scans ran before handoff and which findings got fixed:

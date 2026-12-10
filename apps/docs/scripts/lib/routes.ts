@@ -347,6 +347,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0029: Docker and Podman are both supported; one Dockerfile per image, documented and tested for both.',
   },
   {
+    source: 'docs/adr/0030-cli-providers.md',
+    slug: 'architecture/adr/0030-cli-providers',
+    description:
+      'ADR 0030: AI judges can run through a Copilot, Claude Code or Codex CLI you are already logged into, with every call locked down.',
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',

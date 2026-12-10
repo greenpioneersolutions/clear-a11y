@@ -83,6 +83,21 @@ describe('createAiEngine', () => {
     expect(engine.calls()).toBe(2);
   });
 
+  it('never asks judges for images when the provider cannot take them', async () => {
+    const select = vi.fn(async () => [cand('#a', 'IMG_1.jpg')]);
+    const provider = { ...recordingProvider(failAnswer), supportsImages: false };
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', images: true } }),
+      provider,
+      { judges: [{ ...altTextJudge, select }] },
+    );
+    await engine.run(ctxFor());
+    expect(select).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ images: false }),
+    );
+  });
+
   it('caps calls per page and per scan', async () => {
     const provider = recordingProvider(failAnswer);
     const many = Array.from({ length: 5 }, (_, i) => cand(`#i${i}`, `IMG_${i}.jpg`));

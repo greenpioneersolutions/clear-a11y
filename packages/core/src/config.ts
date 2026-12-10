@@ -22,6 +22,7 @@ export const AI_PROVIDERS = [
   'vertex',
   'azure',
   'ollama',
+  'cli',
 ] as const;
 export const AiProviderSchema = z.enum(AI_PROVIDERS);
 export type AiProviderName = z.infer<typeof AiProviderSchema>;
@@ -136,7 +137,7 @@ export const ConfigSchema = z.object({
   ai: z
     .looseObject({
       provider: AiProviderSchema.default('none').describe(
-        'Which model to use. The default `none` means no page content ever leaves your machine. Bring your own API key or a local model; consumer chat-subscription logins are not supported.',
+        'Which model to use. The default `none` means no page content ever leaves your machine. Bring your own API key, cloud credentials or local model, or use an AI command-line tool you are already logged into (`cli`). A claude.ai subscription login is never used.',
       ),
       model: z
         .string()
@@ -149,6 +150,18 @@ export const ConfigSchema = z.object({
         .optional()
         .describe(
           'Name of the environment variable that holds the API key. Keys are never stored in the config file.',
+        ),
+      cli: z
+        .enum(['copilot', 'claude', 'codex'])
+        .optional()
+        .describe(
+          'With provider `cli`: the command-line tool to run: `copilot` (GitHub Copilot CLI), `claude` (Claude Code, API key or cloud credentials only) or `codex` (OpenAI Codex, API key only). Same as `--ai`.',
+        ),
+      cliCommand: z
+        .string()
+        .optional()
+        .describe(
+          "With provider `cli`: the command to run, when it isn't on your PATH under its usual name.",
         ),
       baseUrl: z
         .string()
