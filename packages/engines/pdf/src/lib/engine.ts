@@ -84,9 +84,11 @@ export async function downloadPdf(
  *
  * A PDF it should have checked but didn't (veraPDF missing, the `pdf.maxDocuments` cap, a failed
  * download, a document veraPDF couldn't check) marks the `pdf` family incomplete for the run
- * (ADR 0026), so missing PDF findings never count as fixed. It also reports the linking page
- * view incomplete (`ctx.reportIncomplete`): `cap` for `pdf.maxDocuments`, `incomplete` for the
- * rest. A page with no PDFs is not a gap.
+ * (ADR 0026), so missing PDF findings never count as fixed. A page with no PDFs is not a gap.
+ * It does not call `ctx.reportIncomplete`: its findings sit on the PDF's own URL, not the linking
+ * page view. A PDF that failed to download or validate is listed in `pages` with an `error`, and
+ * one never checked is not listed at all, so diffs and retests already leave its findings
+ * unverified.
  */
 export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
   const seen = new Set<string>();
@@ -117,10 +119,7 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
       }).filter((u) => !seen.has(u));
       const urls = unseen.slice(0, Math.max(0, settings.maxDocuments - seen.size));
       // PDFs past `pdf.maxDocuments` go unchecked: the run didn't look at every PDF.
-      if (urls.length < unseen.length) {
-        incomplete = true;
-        ctx.reportIncomplete?.('cap');
-      }
+      if (urls.length < unseen.length) incomplete = true;
       if (!urls.length) return [];
 
       validator ??= validatorFromConfig(ctx.config);
@@ -129,8 +128,6 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
         if (!warned) ctx.log.warn(`PDF checks skipped: ${status.reason}.`);
         warned = true;
         incomplete = true;
-        // Not tied to this page, but reported here too: that claims less, the safe direction.
-        ctx.reportIncomplete?.('incomplete');
         return [];
       }
       for (const url of urls) seen.add(url);
@@ -149,7 +146,6 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
             ctx.log.info(`${url}: ${got.error}`);
             documents.push(pdfDocument(url, got.error));
             incomplete = true;
-            ctx.reportIncomplete?.('incomplete');
             continue;
           }
           const path = join(dir, `${i + 1}.pdf`);
@@ -158,10 +154,7 @@ export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
         }
         const result = await checkPdfFiles(inputs, validator, ctx.log);
         documents.push(...result.documents);
-        if (result.documents.some((d) => d.error)) {
-          incomplete = true;
-          ctx.reportIncomplete?.('incomplete');
-        }
+        if (result.documents.some((d) => d.error)) incomplete = true;
         return result.findings;
       } finally {
         await rm(dir, { recursive: true, force: true });
