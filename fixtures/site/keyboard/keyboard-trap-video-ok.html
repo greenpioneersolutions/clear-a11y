@@ -17,9 +17,10 @@
       <p><button id="before" type="button">Close tour</button></p>
       <!-- Correct pattern: a non-modal panel keeps Tab and Shift+Tab inside it (a loop), but tells
            users how to leave (Escape, then Tab) and honours it, so focus is never trapped (2.1.2).
-           The video sits in the middle of the loop, so the exit probe has to step through its
-           built-in controls (a closed shadow root where focus stays on the video) before it
-           reaches the end of the group. -->
+           The video and the date-time input sit in the middle of the loop, so the exit probe has
+           to step through their built-in controls (a closed shadow root where focus stays on the
+           element: 2 stops for the player, 7 for the date-time fields) before it reaches the end
+           of the group. Counting those presses against the probe's budget would report a trap. -->
       <div id="panel" role="group" aria-label="Clip player" aria-describedby="panel-help">
         <p id="panel-help">Tab and Shift+Tab loop around this player. Press Escape, then Tab, to leave the player.</p>
         <button id="first" type="button">Previous clip</button>
@@ -28,6 +29,7 @@
           <track kind="captions" src="../_assets/media/product-tour.en.vtt" srclang="en" label="English" default />
           <track kind="descriptions" src="../_assets/media/product-tour.descriptions.vtt" srclang="en" label="Audio descriptions" />
         </video>
+        <p><label for="remind">Remind me to watch at</label> <input id="remind" type="datetime-local" /></p>
         <button id="last" type="button">Next clip</button>
       </div>
       <p><button id="post" type="button">Continue</button></p>
