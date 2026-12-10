@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { silentLogger, type Logger } from '@clear-a11y/browser';
 import { resolveConfig, type ClearA11yConfigInput } from '@clear-a11y/core';
-import { engineKeys, VERSION } from '@clear-a11y/runner';
+import { engineKeys, VERSION, type ReportRunOptions } from '@clear-a11y/runner';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import {
   DEFAULT_HOST,
@@ -23,6 +23,7 @@ import {
   type ServerMessage,
 } from './protocol.js';
 import { RelayCore, type CdpRequest, type ExtensionPort } from './relay-core.js';
+import { reportTabScan } from './run-event.js';
 import { runTabScan, type TabScanRequest } from './scan-tab.js';
 import { sweepStaleStorageState } from './storage-state.js';
 
@@ -87,7 +88,10 @@ export interface BridgeOptions {
   commandTimeoutMs?: number;
   /** How long a connection may stay unpaired. Defaults to UNPAIRED_TIMEOUT_MS; tests shorten it. */
   unpairedTimeoutMs?: number;
+  /** Also read for run analytics (`DO_NOT_TRACK`, the token and salt variables). Defaults to process.env. */
   env?: NodeJS.ProcessEnv;
+  /** Sends the opt-in run event after each scan (ADR 0031). Defaults to the global fetch; tests inject a fake. */
+  fetch?: ReportRunOptions['fetch'];
   /** Removes session copies a crashed bridge left in the temp dir. Defaults to sweepStaleStorageState. */
   sweepStaleState?: () => Promise<number>;
 }
@@ -231,7 +235,10 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
   const commandTimeoutMs = options.commandTimeoutMs ?? COMMAND_TIMEOUT_MS;
   const unpairedTimeoutMs = options.unpairedTimeoutMs ?? UNPAIRED_TIMEOUT_MS;
   const allowedIds = [PINNED_EXTENSION_ID, ...(options.extensionIds ?? [])];
-  const aiProvider = resolveConfig(options.config ?? {}).ai.provider;
+  const resolvedConfig = resolveConfig(options.config ?? {});
+  const aiProvider = resolvedConfig.ai.provider;
+  /** Run events still being sent; close() waits for them (each gives up after ANALYTICS_TIMEOUT_MS). */
+  const runEvents = new Set<Promise<unknown>>();
 
   const extensionWss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const relayWss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
@@ -641,6 +648,15 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         html: output.html,
         ...(output.savedTo !== undefined ? { savedTo: output.savedTo } : {}),
       });
+      // Opt-in run analytics (ADR 0031), after the reply so the panel and the next scan never wait
+      // on the network. A no-op unless analytics.endpoint is set; never throws.
+      const sending = reportTabScan(output, {
+        config: resolvedConfig,
+        log,
+        env,
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      }).finally(() => runEvents.delete(sending));
+      runEvents.add(sending);
     } catch (error) {
       log.warn('Scan failed', { id, message: errorMessage(error) });
       send(conn, { type: 'scan-error', id, message: errorMessage(error) });
@@ -777,6 +793,8 @@ export async function startBridge(options: BridgeOptions = {}): Promise<Bridge> 
         relayWss.close();
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
+        // A run event sent just before Ctrl+C still gets its (bounded) chance to arrive.
+        await Promise.allSettled([...runEvents]);
       })();
       return closing;
     },

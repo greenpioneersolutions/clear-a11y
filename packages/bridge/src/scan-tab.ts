@@ -46,6 +46,12 @@ export interface TabScanOutput {
   result: ScanResult;
   html: string;
   savedTo?: string;
+  /**
+   * Whether the interactive engines ran (the user opted in and the tab was still on that origin).
+   * Run analytics count a scan without them as narrowed to some engines; a missing value counts
+   * the same way.
+   */
+  interactive?: boolean;
 }
 
 /** The canonical ScanResult for one live page scan. */
@@ -194,7 +200,7 @@ export async function runTabScan(
         });
       }
     }
-    return { result, html, ...(savedTo ? { savedTo } : {}) };
+    return { result, html, ...(savedTo ? { savedTo } : {}), interactive };
   } finally {
     await tmp?.cleanup().catch(() => undefined);
     await browser?.close().catch(() => undefined);
