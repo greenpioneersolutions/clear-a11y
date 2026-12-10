@@ -23,10 +23,13 @@ import type { ContrastCandidate, NonTextCandidate } from './probe.js';
 /** Largest region screenshotted per text element (long paragraphs are sampled from the top). */
 const MAX_CLIP = { width: 1200, height: 300 };
 
-async function pageSize(page: Page): Promise<{ width: number; height: number }> {
+async function pageSize(
+  page: Page,
+): Promise<{ width: number; height: number; scroll: readonly [number, number] }> {
   return page.evaluate(() => ({
     width: document.documentElement.scrollWidth,
     height: document.documentElement.scrollHeight,
+    scroll: [window.scrollX, window.scrollY] as const,
   }));
 }
 
@@ -62,10 +65,43 @@ export function isVerifiedPass(
   );
 }
 
+/**
+ * Pure: the box padded by `pad` in viewport coordinates, when the box is fully on screen (the
+ * padding stops at the viewport edges). Undefined when any part of it is off screen.
+ */
+export function viewportClip(
+  box: Box,
+  pad: number,
+  viewport: { width: number; height: number },
+): Box | undefined {
+  const onScreen =
+    box.x >= 0 &&
+    box.y >= 0 &&
+    box.x + box.width <= viewport.width &&
+    box.y + box.height <= viewport.height;
+  return onScreen ? clampClip(box, pad, viewport) : undefined;
+}
+
+/**
+ * A region of the whole page, in page coordinates. Capturing beyond the viewport lays the page
+ * out again at its full height and leaves it scrolled elsewhere, so the scroll position is put
+ * back. Fixed and top-layer content (a modal <dialog>) moves in that layout: measure such content
+ * with `viewportShot` instead.
+ */
 async function shot(page: Page, clip: Box): Promise<RgbaImage> {
-  return decodePng(
-    await page.screenshot({ clip, fullPage: true, animations: 'disabled', caret: 'hide' }),
-  );
+  const scroll = await page.evaluate(() => [window.scrollX, window.scrollY] as const);
+  try {
+    return decodePng(
+      await page.screenshot({ clip, fullPage: true, animations: 'disabled', caret: 'hide' }),
+    );
+  } finally {
+    await page.evaluate(([x, y]) => window.scrollTo(x, y), scroll);
+  }
+}
+
+/** A region of the viewport as it is on screen, in viewport coordinates. */
+async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
+  return decodePng(await page.screenshot({ clip, animations: 'disabled', caret: 'hide' }));
 }
 
 /**
@@ -227,36 +263,75 @@ export async function checkNonTextContrast(run: VisualRun): Promise<void> {
   );
   if (!candidates.length) return;
   const size = await pageSize(page);
-  const PAD = 4;
-  for (const c of candidates) {
-    const clip = clampClip(c.box, PAD, size);
-    if (!clip) continue;
-    if (run.outOfTime(2_000)) break;
-    const img = await shot(page, clip);
-    const scale = img.width / clip.width;
-    if (Math.abs(scale - 1) > 0.01) continue; // Pixel math assumes deviceScaleFactor 1.
-    const local: Box = {
-      x: Math.round(c.box.x - clip.x),
-      y: Math.round(c.box.y - clip.y),
-      width: Math.round(c.box.width),
-      height: Math.round(c.box.height),
-    };
-    const m = measureBoundary(img, local, c);
-    if (!m || !detectNonTextContrast(m)) continue;
-    const what = c.kind === 'input' ? 'form field' : 'icon-only button';
-    await run.emit(nonTextContrastRule, {
-      selector: c.selector,
-      message: `This ${what} has no visual cue with 3:1 contrast: its border reaches ${round(Math.max(...m.sideRatios))}:1 and its fill ${round(m.fillRatio)}:1 against the page${m.iconRatio !== undefined ? `, its icon ${round(m.iconRatio)}:1` : ''}. People with low vision may not see the control.`,
-      evidence: {
-        data: {
-          method: 'real-pixel',
-          threshold: 3,
-          borderRatios: m.sideRatios.map((r) => round(r)),
-          fillRatio: round(m.fillRatio),
-          ...(m.iconRatio !== undefined ? { iconRatio: round(m.iconRatio) } : {}),
-        },
-      },
-      screenshot: true,
-    });
+  let measured = false;
+  try {
+    for (const c of candidates) {
+      if (run.outOfTime(2_000)) break;
+      measured = true;
+      await measureNonText(run, c, size);
+    }
+  } finally {
+    // Each control was scrolled into view: put the page back where it was.
+    if (measured) await page.evaluate(([x, y]) => window.scrollTo(x, y), size.scroll);
   }
+}
+
+/** Padding around a control's border box: room for the samples just outside it. */
+const NON_TEXT_PAD = 4;
+
+/**
+ * Measures one control where people see it: scrolled into view (an earlier check may have left it
+ * scrolled out of its dialog or list) and captured from the viewport, so a modal <dialog> or other
+ * fixed content is where the pixels are. A control that doesn't fit on screen is captured from
+ * the whole page, as before.
+ */
+async function measureNonText(
+  run: VisualRun,
+  c: NonTextCandidate,
+  size: { width: number; height: number },
+): Promise<void> {
+  const { page } = run.ctx;
+  const at = await page.evaluate(
+    (id) => ({
+      box: window.__ca11yVisual.viewportBox(id),
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    }),
+    c.id,
+  );
+  if (!at.box) return;
+  const inView = viewportClip(at.box, NON_TEXT_PAD, at);
+  const box: Box = inView
+    ? at.box
+    : { ...at.box, x: at.box.x + at.scrollX, y: at.box.y + at.scrollY };
+  const clip = inView ?? clampClip(box, NON_TEXT_PAD, size);
+  if (!clip) return;
+  const img = inView ? await viewportShot(page, clip) : await shot(page, clip);
+  const scale = img.width / clip.width;
+  if (Math.abs(scale - 1) > 0.01) return; // Pixel math assumes deviceScaleFactor 1.
+  const local: Box = {
+    x: Math.round(box.x - clip.x),
+    y: Math.round(box.y - clip.y),
+    width: Math.round(box.width),
+    height: Math.round(box.height),
+  };
+  const m = measureBoundary(img, local, c);
+  if (!m || !detectNonTextContrast(m)) return;
+  const what = c.kind === 'input' ? 'form field' : 'icon-only button';
+  await run.emit(nonTextContrastRule, {
+    selector: c.selector,
+    message: `This ${what} has no visual cue with 3:1 contrast: its border reaches ${round(Math.max(...m.sideRatios))}:1 and its fill ${round(m.fillRatio)}:1 against the page${m.iconRatio !== undefined ? `, its icon ${round(m.iconRatio)}:1` : ''}. People with low vision may not see the control.`,
+    evidence: {
+      data: {
+        method: 'real-pixel',
+        threshold: 3,
+        borderRatios: m.sideRatios.map((r) => round(r)),
+        fillRatio: round(m.fillRatio),
+        ...(m.iconRatio !== undefined ? { iconRatio: round(m.iconRatio) } : {}),
+      },
+    },
+    screenshot: true,
+  });
 }

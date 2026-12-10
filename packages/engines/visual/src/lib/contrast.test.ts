@@ -1,4 +1,4 @@
-import { isVerifiedPass, measureBoundary as measureOrUndefined } from './contrast.js';
+import { isVerifiedPass, measureBoundary as measureOrUndefined, viewportClip } from './contrast.js';
 import type { RgbaImage } from './pixels.js';
 import type { NonTextCandidate } from './probe.js';
 
@@ -100,5 +100,34 @@ describe('isVerifiedPass (ADR 0003)', () => {
       isVerifiedPass({ ...good, samples: 12 }, { x: 8, y: 8, width: 204, height: 44 }, text),
     ).toBe(false);
     expect(isVerifiedPass(undefined, { x: 8, y: 8, width: 204, height: 44 }, text)).toBe(false);
+  });
+});
+
+describe('viewportClip', () => {
+  const viewport = { width: 320, height: 256 };
+
+  it('pads a box that is fully on screen, in viewport coordinates', () => {
+    expect(viewportClip({ x: 37, y: 140.6, width: 246, height: 44 }, 4, viewport)).toEqual({
+      x: 33,
+      y: 136,
+      width: 254,
+      height: 53,
+    });
+  });
+
+  it('stops the padding at the viewport edges', () => {
+    expect(viewportClip({ x: 0, y: 250, width: 320, height: 6 }, 4, viewport)).toEqual({
+      x: 0,
+      y: 246,
+      width: 320,
+      height: 10,
+    });
+  });
+
+  it('returns undefined when part of the box is off screen', () => {
+    // Scrolled out of its dialog, or taller than the viewport: capture the whole page instead.
+    expect(viewportClip({ x: 37, y: -158, width: 246, height: 44 }, 4, viewport)).toBeUndefined();
+    expect(viewportClip({ x: 37, y: 230, width: 246, height: 44 }, 4, viewport)).toBeUndefined();
+    expect(viewportClip({ x: 300, y: 10, width: 40, height: 20 }, 4, viewport)).toBeUndefined();
   });
 });

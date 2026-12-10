@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter dialog on a scrolled page: visible field border</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      article p { margin: 0 0 48px; }
+      dialog { width: min(24rem, calc(100vw - 4rem)); max-height: 16rem; overflow: auto; padding: 16px; color: #1a1a1a; background: #ffffff; border: 2px solid #1a1a1a; }
+      dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+      label { display: block; margin-bottom: 4px; }
+      button { font: inherit; min-height: 44px; padding: 0 16px; }
+      /* Correct pattern: a #767676 border on the dialog's white is 4.5:1. The page is scrolled and the
+         dialog scrolls inside itself, so the field must be measured where it is on screen, not at
+         page coordinates on a capture of the whole page (where only the white page shows). Focus
+         starts on the dialog's heading, so the field is measured without a focus ring. */
+      #newsletter-email { font: inherit; padding: 8px; box-sizing: border-box; width: 100%; border: 1px solid #767676; background: #ffffff; color: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Newsletter dialog on a scrolled page: visible field border</h1>
+      <article>
+        <p>Article paragraph 1. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 2. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 3. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 4. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 5. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 6. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 7. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 8. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 9. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 10. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 11. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 12. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 13. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 14. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 15. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 16. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 17. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 18. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 19. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 20. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 21. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 22. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 23. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 24. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 25. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 26. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 27. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 28. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 29. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 30. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 31. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 32. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 33. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 34. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 35. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 36. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 37. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 38. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 39. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 40. Plain text on a white page, far below the top.</p>
+      </article>
+      <dialog id="newsletter" aria-labelledby="newsletter-title">
+        <h2 id="newsletter-title" tabindex="-1" autofocus>Get the newsletter</h2>
+        <form method="dialog">
+          <label for="newsletter-email">Email address</label>
+          <input id="newsletter-email" type="email" autocomplete="email" />
+          <p>Terms 1: we send one email a week and you can leave at any time.</p>
+          <p>Terms 2: we send one email a week and you can leave at any time.</p>
+          <p>Terms 3: we send one email a week and you can leave at any time.</p>
+          <p>Terms 4: we send one email a week and you can leave at any time.</p>
+          <p>Terms 5: we send one email a week and you can leave at any time.</p>
+          <p>Terms 6: we send one email a week and you can leave at any time.</p>
+          <p>Terms 7: we send one email a week and you can leave at any time.</p>
+          <p>Terms 8: we send one email a week and you can leave at any time.</p>
+          <button type="submit">Close</button>
+        </form>
+      </dialog>
+    </main>
+    <script>
+      // Scrolled down the page, then the dialog opens (as a "subscribe" prompt would).
+      window.scrollTo(0, 1200);
+      document.getElementById('newsletter').showModal();
+    </script>
+  </body>
+</html>

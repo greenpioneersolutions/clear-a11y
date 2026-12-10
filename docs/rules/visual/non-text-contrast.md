@@ -20,7 +20,7 @@ People with low vision, and anyone using a dim or glare-affected screen. If they
 
 ## How it's measured
 
-The engine takes one screenshot around the control (4px padding) and, for each side, samples the middle 60% of:
+The engine scrolls the control into view (inside any scrolling dialog or list too) and takes one screenshot of it as it is on screen, with 4px padding. Fixed content such as an open modal `<dialog>` is measured where people see it. A control that doesn't fit in the viewport is captured from the whole page instead. For each side, the engine samples the middle 60% of:
 
 - a line 2px **outside** the border box (the page behind the control),
 - every pixel row or column **within** the border (inset, outset and native painting differ),
@@ -30,7 +30,7 @@ It computes the contrast of the border against the outside per side, and of the 
 
 It's `likely`, not `violation`, because SC 1.4.11 accepts other ways to identify a control (a visible label next to an unbordered field can be enough in some designs), which the engine can't judge.
 
-**Limits.** Disabled controls are skipped (inactive components are exempt). Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
+**Limits.** Disabled controls are skipped (inactive components are exempt). A field that has focus is measured with its focus indicator, which can be the cue that reaches 3:1. Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
 
 ## How to fix
 
@@ -55,3 +55,5 @@ For icon-only buttons, make the icon (or the button's border or fill) at least 3
 
 - Barrier: [`fixtures/site/visual/non-text-contrast.html`](../../../fixtures/site/visual/non-text-contrast.html)
 - Correct pattern: [`fixtures/site/visual/non-text-contrast-ok.html`](../../../fixtures/site/visual/non-text-contrast-ok.html)
+- Barrier in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-dialog.html`](../../../fixtures/site/visual/non-text-contrast-dialog.html)
+- Correct pattern in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-dialog-ok.html`](../../../fixtures/site/visual/non-text-contrast-dialog-ok.html)

@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-dialog-ok.html",
+  "title": "Newsletter dialog on a scrolled page: visible field border",
+  "correctPattern": true,
+  "issues": []
+}

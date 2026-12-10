@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-dialog.html",
+  "title": "Newsletter dialog on a scrolled page: faint field border",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-dialog#1",
+      "wcag": ["1.4.11"],
+      "selector": "#newsletter-email",
+      "layer": "visual",
+      "description": "The email field in the open newsletter dialog has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}
