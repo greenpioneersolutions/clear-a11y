@@ -10,6 +10,7 @@ import {
   type OpenFixtureOptions,
 } from '@clear-a11y/test-utils';
 import { createAtEngine } from '../src/index.js';
+import { readWithVirtualScreenReader } from '../src/lib/virtual-reader.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -400,6 +401,58 @@ describe('engine-at (integration)', () => {
         </head><body><nav></nav><nav></nav><main><h1>Shop</h1></main></body></html>`);
       const findings = await createAtEngine().run(fx.ctx);
       expect(findings.map((f) => f.ruleId)).toContain('at/landmark-navigation');
+    });
+
+    // #88: the reader's cursor stops moving on a page with nothing to read, and wraps inside
+    // an open modal dialog; neither ever says "end of document", so both used to hit the cap.
+    describe('ends the reading when the cursor stops moving or wraps (#88)', () => {
+      const NOTHING_TO_READ = `<!doctype html><html lang="en"><head><title>Empty</title></head>
+        <body><title></title></body></html>`;
+      const OPEN_MODAL = `<!doctype html><html lang="en"><head><title>Modal</title></head><body>
+        <div role="dialog" aria-modal="true" aria-label="Sign in">
+          <label>Email <input></label><button>Close</button>
+        </div>
+        <p>Behind the dialog.</p></body></html>`;
+
+      const read = async (html: string) => {
+        const fx = await harness.open('blank.html');
+        await fx.page.setContent(html);
+        return { fx, reading: await readWithVirtualScreenReader(fx.page, { maxStops: 1_500 }) };
+      };
+
+      it('reads a page with nothing to read once and stops', async () => {
+        const { reading } = await read(NOTHING_TO_READ);
+        expect(reading.truncated).toBe(false);
+        expect(reading.items.map((i) => i.phrase)).toEqual(['document']);
+      });
+
+      it('reads an open modal dialog once and stops at its end', async () => {
+        const { reading } = await read(OPEN_MODAL);
+        expect(reading.truncated).toBe(false);
+        const phrases = reading.items.map((i) => i.phrase);
+        expect(phrases.filter((p) => p.startsWith('dialog, Sign in'))).toHaveLength(1);
+        expect(phrases.at(-1)).toMatch(/^end of dialog, Sign in/);
+      });
+
+      it.each([
+        ['nothing to read', NOTHING_TO_READ],
+        ['an open modal dialog', OPEN_MODAL],
+      ])('reports no cap on a page with %s', async (_, html) => {
+        const fx = await harness.open('blank.html');
+        await fx.page.setContent(html);
+        const seen: string[] = [];
+        await createAtEngine().run({ ...fx.ctx, reportIncomplete: (r) => seen.push(r) });
+        expect(seen).toEqual([]);
+      });
+
+      it('still reports cap when a page really is longer than the limit', async () => {
+        const fx = await harness.open('blank.html', { config: { at: { virtualMaxStops: 5 } } });
+        await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Long</title></head>
+          <body><main>${'<p>Line</p>'.repeat(20)}</main></body></html>`);
+        const seen: string[] = [];
+        await createAtEngine().run({ ...fx.ctx, reportIncomplete: (r) => seen.push(r) });
+        expect(seen).toContain('cap');
+      });
     });
   });
 
