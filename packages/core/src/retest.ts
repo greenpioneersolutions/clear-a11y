@@ -150,7 +150,7 @@ const ENGINE_NOT_FINISHED: Record<'not-run' | 'error' | IncompletePageReason, st
   'not-run': 'did not run in this retest',
   error: 'failed on this page in this retest',
   'time-budget': 'did not finish on this page in this retest (it ran out of its time budget)',
-  cap: 'stopped at its cap on this page in this retest, so this finding may not have been checked',
+  cap: 'stopped at its cap on this page in this retest',
   incomplete: 'did not finish on this page in this retest',
 };
 
