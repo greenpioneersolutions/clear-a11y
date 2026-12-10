@@ -114,6 +114,39 @@ describe('retest of an app report', () => {
     expect(result.retest?.newFindingIds).toEqual([brandNew.id]);
   });
 
+  it('does not call a finding fixed when the engine reported a gap covering it (ADR 0026)', async () => {
+    const covered = finding('cart', 'id=checkout');
+    const otherRule = finding('cart', 'id=coupon', 'native/target-size');
+    mocks.scanApp.mockImplementation(async (options: AppScanOptions) => {
+      options.onCapture?.(capture('cart', ['checkout', 'coupon']), 'default');
+      return {
+        ...report([], ['cart']),
+        incompletePages: [
+          {
+            url: url('cart'),
+            state: 'default',
+            viewport: DEVICE,
+            engine: 'engine-native',
+            reason: 'cap',
+            ruleId: 'native/missing-label',
+          },
+        ],
+      };
+    });
+
+    const result = await retest({
+      previous: report([covered, otherRule], ['cart']),
+      previousFile: 'report.json',
+      config: {},
+      app: appOptions(),
+    });
+
+    const items = new Map(result.retest?.items.map((i) => [i.previous.id, i]));
+    expect(items.get(covered.id)?.status).toBe('not-verifiable');
+    // The entry names another rule: the engine really looked for this one.
+    expect(items.get(otherRule.id)?.status).toBe('resolved');
+  });
+
   it('passes each capture on to the caller too', async () => {
     const seen: string[] = [];
     mocks.scanApp.mockImplementation(async (options: AppScanOptions) => {
