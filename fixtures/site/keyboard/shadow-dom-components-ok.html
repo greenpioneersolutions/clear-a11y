@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cart: two web component steppers, then a link with a visible focus indicator</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      ul { list-style: none; padding: 0; }
+      li { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; }
+      .checkout { display: inline-block; padding: 8px 16px; background: #0b4dbd; color: #fff; text-decoration: none; }
+      /* Correct pattern: the default outline is replaced with a clearly visible one. */
+      .checkout:focus { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+    </style>
+    <script>
+      customElements.define(
+        'qty-stepper',
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot) return;
+            const root = this.attachShadow({ mode: 'open' });
+            const label = this.getAttribute('label') ?? 'item';
+            root.innerHTML = `
+              <style>
+                :host { display: inline-flex; align-items: center; gap: 8px; }
+                button { min-width: 32px; min-height: 32px; font: inherit; }
+                button:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+              </style>
+              <button type="button" aria-label="Fewer ${label}">Fewer</button>
+              <output aria-label="Quantity of ${label}">1</output>
+              <button type="button" aria-label="More ${label}">More</button>`;
+            const out = root.querySelector('output');
+            const [less, more] = root.querySelectorAll('button');
+            less.addEventListener('click', () => (out.value = String(Math.max(0, Number(out.value) - 1))));
+            more.addEventListener('click', () => (out.value = String(Number(out.value) + 1)));
+          }
+        },
+      );
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Your cart</h1>
+      <!-- Correct pattern for keyboard/shadow-dom-components.html: same components, visible focus on Checkout. -->
+      <ul>
+        <li><span>Notebook</span> <qty-stepper label="notebooks"></qty-stepper></li>
+        <li><span>Pencils</span> <qty-stepper label="pencils"></qty-stepper></li>
+      </ul>
+      <a id="checkout" class="checkout" href="#checkout-form">Checkout</a>
+      <h2 id="checkout-form">Delivery</h2>
+      <p>Delivery details come next.</p>
+    </main>
+  </body>
+</html>
