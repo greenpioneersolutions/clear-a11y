@@ -241,6 +241,11 @@ export function countTabbable(): number {
 export interface TabbableList {
   /** Selectors (`h.selector`, as `describeActive` builds them) of the light-DOM tabbable elements. */
   selectors: string[];
+  /**
+   * Named radio groups (same name, same form), one list of selectors each. Tab stops on one radio
+   * per group, so a group counts as seen when any of its radios was a stop.
+   */
+  radioGroups: string[][];
   /** True when any open shadow root in the document holds a tabbable element. */
   inShadow: boolean;
 }
@@ -261,9 +266,18 @@ export function listTabbable(): TabbableList {
     if (el.closest('[inert]')) return false;
     return h.isVisible(el);
   };
-  const selectors = Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))
-    .filter(tabbable)
-    .map((el) => h.selector(el));
+  const selectors: string[] = [];
+  const groups = new Map<string, string[]>();
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))) {
+    if (!tabbable(el)) continue;
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name) {
+      const formKey = el.form ? h.selector(el.form) : '';
+      const key = JSON.stringify([formKey, el.name]);
+      groups.set(key, [...(groups.get(key) ?? []), h.selector(el)]);
+      continue;
+    }
+    selectors.push(h.selector(el));
+  }
   const shadowHasTabbable = (root: Document | ShadowRoot): boolean => {
     for (const el of Array.from(root.querySelectorAll('*'))) {
       const shadow = el.shadowRoot;
@@ -273,7 +287,7 @@ export function listTabbable(): TabbableList {
     }
     return false;
   };
-  return { selectors, inShadow: shadowHasTabbable(document) };
+  return { selectors, radioGroups: [...groups.values()], inShadow: shadowHasTabbable(document) };
 }
 
 /** True when `selector` is inside an open modal dialog that has a button-like control. */

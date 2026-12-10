@@ -109,6 +109,19 @@ describe('walkGap', () => {
       expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
     });
 
+    it('counts a named radio group as seen when any one of its radios was a stop', () => {
+      // Tab stops on one radio per group: `b` stands for the group, `r2` and `r3` are skipped.
+      const radioGroups = [['b', 'r2', 'r3']];
+      const tabbable = { selectors: ['a', 'c'], radioGroups, inShadow: false };
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBeNull();
+    });
+
+    it('gives incomplete when no radio of a named group was a stop', () => {
+      const radioGroups = [['r1', 'r2']];
+      const tabbable = { selectors: ['a', 'b', 'c'], radioGroups, inShadow: false };
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
+    });
+
     it('gives incomplete when the tabbable list is unknown', () => {
       expect(walkGap(walk, noDialog)).toBe('incomplete');
     });
