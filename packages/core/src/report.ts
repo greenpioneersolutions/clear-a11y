@@ -28,8 +28,8 @@ export type ScanError = z.infer<typeof ScanErrorSchema>;
  * Why an engine did not finish its work on a page view (ADR 0026):
  * - `time-budget`: its per-page time budget ran out.
  * - `cap`: a count cap dropped findings or AI candidates in page order.
- * - `incomplete`: any other gap of an opt-in engine, such as a failed request, a missing
- *   validator, a skipped task or a call cap.
+ * - `incomplete`: any other gap of an opt-in engine, such as a failed request, a skipped
+ *   task or a call cap.
  * An enum so later reasons can be added.
  */
 export const INCOMPLETE_PAGE_REASONS = ['time-budget', 'cap', 'incomplete'] as const;
@@ -83,6 +83,8 @@ function compareIncompletePages(a: IncompletePage, b: IncompletePage): number {
  * ScanResult dedupes with this, so the schema's no-duplicates check holds.
  */
 export function orderIncompletePages(entries: Iterable<IncompletePage>): IncompletePage[] {
+  // First entry per key wins, so a merged report can show a less informative reason than
+  // `runEngine` would; only the retest note wording is affected, not coverage.
   const byKey = new Map<string, IncompletePage>();
   for (const entry of entries) {
     const key = incompletePageKey(entry);
@@ -154,7 +156,8 @@ export const ScanResultSchema = z.object({
    * implicit budget derived from `timeoutMs`), a count cap dropped findings or AI candidates
    * (`cap`, optionally for one `ruleId`), or an opt-in engine had another gap there
    * (`incomplete`). Run analytics makes such a run `partial` and leaves these page views out of
-   * its page hashes, and diffs and retests don't count the findings they cover as fixed
+   * its page hashes, except for entries of opt-in engines (ai, persona), which drop their family
+   * from `coverage.optIn` instead (decision 46), and diffs and retests don't count the findings they cover as fixed
    * (`stopCoversFinding`, ADR 0026). Exploration caps (`maxPerKind`, `maxStates`, ...) are not
    * listed. Not an error: no finding, no exit code. At most one entry per url, state, viewport,
    * engine and rule id, sorted by them. Optional: omitted when every engine finished, and in older

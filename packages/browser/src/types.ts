@@ -87,8 +87,8 @@ export interface PageContext {
    *   done.
    * - `cap`: a count cap dropped findings or AI candidates in page order. Exploration caps such as
    *   `maxPerKind` or `maxStates` don't count.
-   * - `incomplete`: any other gap of an opt-in engine (a failed request, a missing validator, a
-   *   skipped task, a call cap).
+   * - `incomplete`: any other gap of an opt-in engine (a failed request, a skipped task, a call
+   *   cap).
    * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
    * every finding of the engine on this page view. The runner tags it with the engine name and
    * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run

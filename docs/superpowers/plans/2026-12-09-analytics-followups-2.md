@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Follows ADR 0026 and the plans `2026-12-06-run-analytics-v2.md` (decisions 1–19), `2026-12-07-analytics-coverage-truth.md` (20–27) and `2026-12-08-analytics-followups.md` (28–37). These are decisions 38–45.
+- Follows ADR 0026 and the plans `2026-12-06-run-analytics-v2.md` (decisions 1–19), `2026-12-07-analytics-coverage-truth.md` (20–27) and `2026-12-08-analytics-followups.md` (28–37). These are decisions 38–46.
 - Principle: a run may only mark a finding fixed by its absence if it really looked for it. When in doubt, claim less.
 - Reports written before this change must still parse: new fields are optional, and enums only gain values.
 - No change to `RunEventSchema` or the server database.
@@ -29,7 +29,7 @@
 38. **`IncompletePage` gains reasons and an optional `ruleId`** (core `report.ts`).
     - `reason` becomes `z.enum(['time-budget', 'cap', 'incomplete'])`:
       - `cap`: a count cap dropped findings or candidates in page order.
-      - `incomplete`: any other gap of an opt-in engine, such as a failed request, a missing validator, a skipped task or a call cap.
+      - `incomplete`: any other gap of an opt-in engine, such as a failed request, a skipped task or a call cap.
     - `ruleId?: string`: the entry covers only findings with that rule id. When absent, it covers every finding of the engine.
     - The key (`incompletePageKey`) adds `ruleId` (absent counts as `''`). The refine, `orderIncompletePages` and `incompletePagesField` follow it.
     - `PageContext.reportIncomplete` becomes `(reason, options?: { ruleId?: string }) => void`.
