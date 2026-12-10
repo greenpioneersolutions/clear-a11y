@@ -123,6 +123,47 @@ describe('retestEngineFacts', () => {
     expect(d.status).toBe('not-verifiable');
     expect(d.note).toMatch(/did not finish on this page/);
   });
+
+  it.each([
+    ['time-budget', /did not finish on this page in this retest \(it ran out/],
+    ['cap', /dropped findings over its cap on this page/],
+    ['incomplete', /did not finish on this page in this retest, so/],
+  ] as const)('is not-verifiable when a %s entry covers the finding', (reason, note) => {
+    const facts = retestEngineFacts(f, ran, { errors: [], incompletePages: [{ ...view, reason }] });
+    expect(facts).toEqual({ engineRan: false, engineStopped: reason });
+    const d = decideRetestStatus(f, { ...base, ...facts });
+    expect(d.status).toBe('not-verifiable');
+    expect(d.note).toMatch(note);
+  });
+
+  it('honors the rule id of a cap entry', () => {
+    const capped = (ruleId: string) => ({ ...view, reason: 'cap' as const, ruleId });
+    expect(
+      retestEngineFacts(f, ran, { errors: [], incompletePages: [capped('widgets/menu-keys')] }),
+    ).toEqual({ engineRan: true });
+    expect(retestEngineFacts(f, ran, { errors: [], incompletePages: [capped(f.ruleId)] })).toEqual({
+      engineRan: false,
+      engineStopped: 'cap',
+    });
+  });
+
+  it('counts an ai-judges error against an ai-<judge> finding', () => {
+    const alt = createFinding({
+      ruleId: 'ai/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'likely',
+      confidence: 0.8,
+      engine: 'ai-alt-text',
+      page: { url: view.url },
+      target: { selector: '#hero img' },
+      message: 'The alt text does not describe the image.',
+    });
+    const failed = { errors: [{ ...view, engine: 'ai-judges', message: 'request failed' }] };
+    expect(retestEngineFacts(alt, ['ai-judges'], failed)).toEqual({
+      engineRan: false,
+      engineStopped: 'error',
+    });
+  });
 });
 
 describe('viewportByName', () => {

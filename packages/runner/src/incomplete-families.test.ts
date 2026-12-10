@@ -1,10 +1,6 @@
 import type { Engine } from '@clear-a11y/browser';
 import type { OptInFamily, ScanError } from '@clear-a11y/core';
-import {
-  familyOfEngine,
-  incompleteFamiliesField,
-  incompleteFamiliesOf,
-} from './incomplete-families.js';
+import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { collectScan, toScanResult, type Scanner } from './scan.js';
 
 const engine = (name: string, families?: readonly OptInFamily[]): Engine => ({
@@ -19,21 +15,6 @@ const error = (engineName: string): ScanError => ({
   viewport: 'desktop',
   engine: engineName,
   message: 'failed',
-});
-
-describe('familyOfEngine', () => {
-  it('maps opt-in engine names to their family', () => {
-    expect(familyOfEngine('engine-pdf')).toBe('pdf');
-    expect(familyOfEngine('ai-judges')).toBe('ai');
-    expect(familyOfEngine('ai-native-label-quality')).toBe('ai');
-    expect(familyOfEngine('persona')).toBe('persona');
-    expect(familyOfEngine('persona-keyboard-only')).toBe('persona');
-  });
-
-  it('maps every other engine to nothing', () => {
-    for (const name of ['engine-static', 'engine-visual', 'engine-native', 'repo-runtime', 'e'])
-      expect(familyOfEngine(name)).toBeUndefined();
-  });
 });
 
 describe('incompleteFamiliesOf', () => {

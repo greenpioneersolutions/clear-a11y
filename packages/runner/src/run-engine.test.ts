@@ -39,6 +39,52 @@ describe('runEngine: reportIncomplete (ADR 0026)', () => {
     expect(out.errors).toEqual([]);
   });
 
+  it('keeps one entry per rule id, ignoring a repeat of the same key', async () => {
+    const engine: Engine = {
+      name: 'engine-keyboard',
+      run: async (ctx) => {
+        ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/trap' });
+        ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/focus-not-visible' });
+        // Same key, another reason: ignored, the first reason wins.
+        ctx.reportIncomplete?.('incomplete', { ruleId: 'keyboard/trap' });
+        ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/trap' });
+        return [];
+      },
+    };
+    const out: EngineOutput = { findings: [], errors: [] };
+    await runEngine(engine, ctxWith, out, options);
+    const view = {
+      url: 'https://a.test/cart',
+      state: 'menu:open#nav',
+      viewport: 'mobile',
+      engine: 'engine-keyboard',
+    };
+    expect(out.incompletePages).toEqual([
+      { ...view, reason: 'cap', ruleId: 'keyboard/trap' },
+      { ...view, reason: 'cap', ruleId: 'keyboard/focus-not-visible' },
+    ]);
+  });
+
+  it('keeps an entry without a rule id apart from ones with a rule id', async () => {
+    const engine: Engine = {
+      name: 'ai-judges',
+      run: async (ctx) => {
+        ctx.reportIncomplete?.('cap', { ruleId: 'ai/alt-text' });
+        ctx.reportIncomplete?.('incomplete');
+        ctx.reportIncomplete?.('time-budget');
+        ctx.reportIncomplete?.('incomplete', {});
+        return [];
+      },
+    };
+    const out: EngineOutput = { findings: [], errors: [] };
+    await runEngine(engine, ctxWith, out, options);
+    expect(out.incompletePages?.map((e) => [e.reason, e.ruleId])).toEqual([
+      ['cap', 'ai/alt-text'],
+      ['incomplete', undefined],
+    ]);
+    expect(out.incompletePages?.[1]).not.toHaveProperty('ruleId');
+  });
+
   it('leaves the list out when the engine reports nothing', async () => {
     const out: EngineOutput = { findings: [], errors: [] };
     await runEngine({ name: 'engine-at', run: async () => [] }, ctxWith, out, options);
@@ -51,6 +97,19 @@ describe('runEngine: reportIncomplete (ADR 0026)', () => {
       run: async (ctx) => {
         // An engine written in plain JavaScript could pass anything.
         (ctx.reportIncomplete as ((reason: string) => void) | undefined)?.('max-states');
+        return [];
+      },
+    };
+    const out: EngineOutput = { findings: [], errors: [] };
+    await runEngine(engine, ctxWith, out, options);
+    expect(out).not.toHaveProperty('incompletePages');
+  });
+
+  it('ignores reports with an empty rule id', async () => {
+    const engine: Engine = {
+      name: 'engine-keyboard',
+      run: async (ctx) => {
+        ctx.reportIncomplete?.('cap', { ruleId: '' });
         return [];
       },
     };

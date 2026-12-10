@@ -93,3 +93,55 @@ describe('coveredPageKeys: time budgets (ADR 0026)', () => {
     expect(keys).toEqual(['desktop default https://a.test/a', 'desktop default https://a.test/b']);
   });
 });
+
+describe('coveredPageKeys: engine-states on default (ADR 0026)', () => {
+  const pages = [
+    { url: 'https://a.test/a', viewport: 'desktop', states: ['default', 'form-empty#x', 'menu'] },
+    { url: 'https://a.test/a', viewport: 'mobile', states: ['default', 'form-empty#x'] },
+    { url: 'https://a.test/b', viewport: 'desktop', states: ['default'] },
+  ];
+  const at = (engine: string, state = 'default') => ({
+    url: 'https://a.test/a',
+    state,
+    viewport: 'desktop',
+    engine,
+  });
+
+  it('leaves out every state of the page view when engine-states failed on default', () => {
+    const keys = coveredPageKeys({
+      pages,
+      errors: [{ ...at('engine-states'), message: 'x' }],
+    });
+    expect(keys).toEqual([
+      'desktop default https://a.test/b',
+      'mobile default https://a.test/a',
+      'mobile form-empty#x https://a.test/a',
+    ]);
+  });
+
+  it('does the same for an engine-states incompletePages entry on default', () => {
+    const keys = coveredPageKeys({
+      pages,
+      errors: [],
+      incompletePages: [{ ...at('engine-states'), reason: 'incomplete' }],
+    });
+    expect(keys).not.toContain('desktop menu https://a.test/a');
+    expect(keys).not.toContain('desktop form-empty#x https://a.test/a');
+  });
+
+  it('leaves out only the matching state for other engines or other states', () => {
+    const keys = coveredPageKeys({
+      pages,
+      errors: [
+        { ...at('engine-keyboard'), message: 'x' },
+        { ...at('engine-states', 'menu'), message: 'x' },
+      ],
+    });
+    expect(keys).toEqual([
+      'desktop default https://a.test/b',
+      'desktop form-empty#x https://a.test/a',
+      'mobile default https://a.test/a',
+      'mobile form-empty#x https://a.test/a',
+    ]);
+  });
+});

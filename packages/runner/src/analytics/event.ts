@@ -40,7 +40,7 @@ export interface RunEventContext {
   source: RunEventSource;
   /**
    * How much of the target the run covered. Any engine or page load error, or a page view an
-   * engine's time budget cut short (`result.incompletePages`), downgrades `full` to `partial`.
+   * engine did not finish (`result.incompletePages`), downgrades `full` to `partial`.
    */
   scope: CoverageScope;
   /**

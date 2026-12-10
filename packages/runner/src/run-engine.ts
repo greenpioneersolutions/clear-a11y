@@ -1,5 +1,6 @@
 import type { Engine, Logger, PageContext } from '@clear-a11y/browser';
 import {
+  incompletePageKey,
   IncompletePageSchema,
   PassRecordSchema,
   type ClearA11yConfig,
@@ -13,13 +14,13 @@ export interface EngineOutput {
   findings: Finding[];
   errors: ScanError[];
   passes?: PassRecord[];
-  /** Page views the engine reported as cut short by its time budget (ADR 0026). */
+  /** Page views (and rules) the engine reported as not finished: budget, cap or gap (ADR 0026). */
   incompletePages?: IncompletePage[];
 }
 
 /**
  * Runs one engine on one page context with the page time limit. Its findings, verified passes and
- * time-budget reports go into `out`; a failure becomes a ScanError instead of failing the scan.
+ * incomplete reports go into `out`; a failure becomes a ScanError instead of failing the scan.
  */
 export async function runEngine(
   engine: Engine,
@@ -33,22 +34,26 @@ export async function runEngine(
   // Passes and reports are tagged with the engine the runner called, so an engine can't speak for
   // another. Calls arriving after the engine settled (it timed out and kept running) are ignored.
   let open = true;
-  let reported = false;
-  const reportIncomplete: NonNullable<PageContext['reportIncomplete']> = (reason) => {
-    if (!open || reported) return;
+  const reported = new Set<string>();
+  const reportIncomplete: NonNullable<PageContext['reportIncomplete']> = (reason, opts) => {
+    if (!open) return;
     const entry = IncompletePageSchema.safeParse({
       url: ctx.url,
       state: ctx.state,
       viewport: ctx.viewport.name,
       engine: engine.name,
       reason,
+      ...(opts?.ruleId !== undefined ? { ruleId: opts.ruleId } : {}),
     });
     if (!entry.success) {
-      options.log.debug(`${engine.name}: invalid incomplete report ignored`, { reason });
+      options.log.debug(`${engine.name}: invalid incomplete report ignored`, { reason, ...opts });
       return;
     }
-    // One entry per page view, however many loops the budget cut.
-    reported = true;
+    // One entry per key (this page view and the rule id), however many loops the budget or a cap
+    // cut: a repeat is ignored and the first reason wins.
+    const key = incompletePageKey(entry.data);
+    if (reported.has(key)) return;
+    reported.add(key);
     (out.incompletePages ??= []).push(entry.data);
   };
   const ctx = makeCtx((pass) => {

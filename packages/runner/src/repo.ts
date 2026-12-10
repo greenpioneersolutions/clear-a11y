@@ -127,7 +127,7 @@ interface RuntimeOutput extends PageScanResult {
   targets: string[];
   /** Opt-in families the runtime scanners' engines did not finish (ADR 0026). */
   incompleteFamilies: OptInFamily[];
-  /** Page views the runtime scanners' engines reported as cut short by a time budget. */
+  /** Page views the runtime scanners' engines reported as not finished (ADR 0026). */
   incompletePages: IncompletePage[];
 }
 

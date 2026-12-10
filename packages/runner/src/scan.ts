@@ -94,8 +94,8 @@ export interface PageScanResult {
   /** `needs-review` findings dropped because a pass settled them (ADR 0003). */
   resolved?: ResolvedFinding[];
   /**
-   * Page views an engine (or state discovery, as `engine-states`) reported as cut short by its
-   * time budget (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none. Not
+   * Page views an engine (or state discovery, as `engine-states`) reported as not finished: its
+   * time budget, a cap or another gap (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none. Not
    * deduped: the same page view can appear twice (state discovery and the states engine both
    * report as `engine-states`), so anything that assembles a ScanResult from this must dedupe with
    * core's `incompletePagesField` / `orderIncompletePages`.
@@ -358,7 +358,7 @@ export interface CollectedScan {
    * `toScanResult` also adds the families of failed engines in `errors`.
    */
   incompleteFamilies?: OptInFamily[];
-  /** Page views cut short by an engine's time budget (`ScanResult.incompletePages`, ADR 0026). */
+  /** Page views an engine did not finish (`ScanResult.incompletePages`, ADR 0026). */
   incompletePages?: IncompletePage[];
 }
 
