@@ -2,7 +2,10 @@ import { z } from 'zod';
 
 /** `config.keyboard`: options for engine-keyboard. Unknown keys are ignored. */
 export const KeyboardOptionsSchema = z.object({
-  /** Most Tab presses in one walk. */
+  /**
+   * Most Tab presses in one walk. A read cap: a walk that reaches it is reported (reason `cap`),
+   * so the page view becomes partial and loses its page hash. Raising it trades that back.
+   */
   maxStops: z.number().int().positive().default(150),
   /** Stops whose focus indicator is checked with screenshots (two crops each). */
   focusVisibleMaxStops: z.number().int().nonnegative().default(40),
@@ -10,7 +13,12 @@ export const KeyboardOptionsSchema = z.object({
   maxFindingsPerRule: z.number().int().positive().default(10),
   /** Padding in CSS px around the element for focus-indicator crops (outlines sit outside the box). */
   focusCropPadding: z.number().int().nonnegative().default(8),
-  /** Most elements whose event listeners are inspected for click-not-focusable. */
+  /**
+   * Most elements inspected for click-not-focusable. Only elements that could be findings count
+   * (not links, buttons or `tabindex` elements, or anything inside or around them). A read cap:
+   * a page with more is reported (reason `cap`, for `keyboard/click-not-focusable` only), so the
+   * page view becomes partial and loses its page hash. Raising it trades that back.
+   */
   maxClickCandidates: z.number().int().positive().default(300),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;

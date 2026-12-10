@@ -69,6 +69,30 @@ export function takeUpTo<T>(items: readonly T[], limit: number, capped?: () => v
   return items.slice(0, limit);
 }
 
+/** `capped` wrapped so it reaches the engine at most once per `select` call. */
+export function callOnce(capped?: () => void): (() => void) | undefined {
+  if (!capped) return undefined;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    capped();
+  };
+}
+
+/**
+ * Calls `capped` when a page read filled its limit (`length >= readLimit`): the read may have
+ * stopped before the end of the page, so what it left out was not judged. A full read counts,
+ * as in `pickSetImages`. Compare the raw read, before any filtering.
+ */
+export function cappedIfFull(
+  read: readonly unknown[],
+  readLimit: number,
+  capped?: () => void,
+): void {
+  if (read.length >= readLimit) capped?.();
+}
+
 export interface Judge {
   id: JudgeId;
   wcag: string[];

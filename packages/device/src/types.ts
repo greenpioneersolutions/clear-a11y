@@ -1,4 +1,11 @@
-import type { ClearA11yConfig, Evidence, Finding, OptInFamily, Rect } from '@clear-a11y/core';
+import type {
+  ClearA11yConfig,
+  Evidence,
+  Finding,
+  IncompletePageReason,
+  OptInFamily,
+  Rect,
+} from '@clear-a11y/core';
 
 /**
  * The native app contract (ADR 0028). Everything an engine sees about a native screen is plain
@@ -100,6 +107,11 @@ export interface KeyboardWalk {
   stops: KeyboardStop[];
   /** True when the walk ended because focus returned to the first stop (a full cycle). */
   cycled: boolean;
+  /**
+   * True when the walk used all `native.maxTabStops` presses without cycling back to the first
+   * stop or getting stuck, so controls past the last stop were never visited. Absent otherwise.
+   */
+  truncated?: true;
 }
 
 /** An issue from the platform's own audit (iOS `performAccessibilityAudit`). */
@@ -165,6 +177,26 @@ export interface ScreenContext {
   log: Logger;
   artifacts: ArtifactSink;
   recordPass?: (pass: NativePassInput) => void;
+  /**
+   * Reports that the engine did not finish its work on this screen and state (ADR 0026). Same
+   * contract as the web `PageContext.reportIncomplete`:
+   * - `time-budget`: its time budget ran out and it skipped work it would otherwise have done.
+   * - `cap`: a count or read cap left items unchecked: findings, AI candidates, or screen items
+   *   such as tab stops and controls.
+   * - `incomplete`: any other gap, such as a failed request or read, a skipped task, or a call
+   *   cap. Default engines may report it too (engine-native does for a stuck keyboard walk).
+   * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
+   * every finding of the engine on this screen and state. The runner tags it with the engine
+   * name, the screen URL, the state and the device (the viewport), and lists it in
+   * `ScanResult.incompletePages`, so diffs, retests and run analytics don't count findings
+   * missing there as fixed. An opt-in engine's report (`ai-native-label-quality`) also marks its
+   * family in `ScanResult.incompleteFamilies`. Optional, like `recordPass`: engines call it as
+   * `ctx.reportIncomplete?.('cap', { ruleId })`. One entry per screen view and rule id is kept: a
+   * repeat call with a more informative reason replaces the stored one (`incomplete` >
+   * `time-budget` > `cap`), any other repeat is ignored. Calls after the engine settled are
+   * ignored.
+   */
+  reportIncomplete?: (reason: IncompletePageReason, options?: { ruleId?: string }) => void;
 }
 
 export interface NativeEngine {

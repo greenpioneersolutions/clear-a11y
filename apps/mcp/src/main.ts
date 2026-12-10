@@ -7,8 +7,19 @@ for (const method of ['log', 'info', 'debug', 'trace', 'dir'] as const) {
 
 const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
 const { createServer, optionsFromEnv } = await import('@clear-a11y/mcp-tools');
+const { argsOptions, USAGE } = await import('./args.js');
 
-const mcp = createServer(optionsFromEnv());
+let mcp: ReturnType<typeof createServer>;
+try {
+  // `--config <file>`: its `analytics` section turns on opt-in run events (ADR 0031). An invalid
+  // file stops the server here, with the reason on stderr.
+  mcp = createServer({ ...optionsFromEnv(), ...(await argsOptions(process.argv.slice(2))) });
+} catch (err) {
+  process.stderr.write(
+    `[clear-a11y] failed to start: ${err instanceof Error ? err.message : String(err)}\n${USAGE}\n`,
+  );
+  process.exit(2);
+}
 let closing = false;
 const shutdown = async (code = 0) => {
   if (closing) return;

@@ -7,6 +7,8 @@ import {
   type EgressOptions,
   type Logger,
 } from '@clear-a11y/browser';
+import { resolveConfig, type AnalyticsConfig, type ClearA11yConfigInput } from '@clear-a11y/core';
+import type { ReportRunOptions } from '@clear-a11y/runner';
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type { ServerNotification, ServerRequest } from '@modelcontextprotocol/sdk/types.js';
 import { InputError, parseAllowedOrigins } from './safety.js';
@@ -49,6 +51,18 @@ export interface ServerOptions {
   launch?: () => Promise<BrowserSession>;
   /** Serve remote clients (see RemoteOptions). Absent: the local (stdio) tool set. */
   remote?: RemoteOptions;
+  /**
+   * A Clear A11Y config (the stdio server's `--config <file>`), validated when the context is
+   * created. Only its `analytics` section is used: with `analytics.endpoint` set, scan_url,
+   * scan_repo, scan_app and retest each send one opt-in run event (ADR 0004, ADR 0031). The tools
+   * still scan with their own arguments, not with this config. Absent: no event is ever sent.
+   * Ignored with `remote`: the remote endpoint never sends run events.
+   */
+  config?: ClearA11yConfigInput;
+  /** Environment for run events (`DO_NOT_TRACK`, the token and salt variables). Default `process.env`. */
+  env?: NodeJS.ProcessEnv;
+  /** fetch for sending run events (tests). */
+  fetch?: ReportRunOptions['fetch'];
 }
 
 export interface ServerContext {
@@ -59,6 +73,12 @@ export interface ServerContext {
   log: Logger;
   /** Set when serving remote clients. */
   remote?: RemoteOptions & { maxConcurrent: number };
+  /** The `analytics` section of `ServerOptions.config`. Unset: run events are off (always when remote). */
+  analytics?: AnalyticsConfig;
+  /** Environment for run events. */
+  env: NodeJS.ProcessEnv;
+  /** fetch for run events (tests). */
+  fetch?: ReportRunOptions['fetch'];
   /**
    * Runs browser work within the concurrency limit (remote: `maxConcurrent`, refusing more;
    * local: no limit).
@@ -112,6 +132,8 @@ function buildContext(options: ServerOptions): ServerContext {
   let browser: Promise<BrowserSession> | undefined;
   const remote = options.remote ? { maxConcurrent: 1, ...options.remote } : undefined;
   let running = 0;
+  // Run analytics come from the config file only, and never from a remote endpoint (ADR 0031).
+  const analytics = !remote && options.config ? resolveConfig(options.config).analytics : undefined;
   return {
     store: new ScanStore(options.maxScans ?? 20),
     outDir,
@@ -119,6 +141,9 @@ function buildContext(options: ServerOptions): ServerContext {
     allowed: parseAllowedOrigins(options.allowedOrigins),
     log: options.log ?? consoleLogger('warn'),
     ...(remote ? { remote } : {}),
+    ...(analytics ? { analytics } : {}),
+    env: options.env ?? process.env,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
     async limit(work) {
       if (remote && running >= remote.maxConcurrent)
         throw new InputError(

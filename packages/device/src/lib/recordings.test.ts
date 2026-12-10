@@ -213,6 +213,32 @@ describe('saveCapture / loadCapture', () => {
     await expect(loadCapture(root)).rejects.toThrow(/invalid/);
   });
 
+  it('round-trips a truncated keyboard walk, and leaves an uncut walk without the flag', async () => {
+    const walk = { cycled: false, stops: [{ index: 1 }] };
+    await saveCapture(root, capture({ keyboard: { ...walk, truncated: true } }));
+    const file = JSON.parse(await readFile(join(root, 'capture.json'), 'utf8')) as {
+      keyboard: { truncated?: boolean };
+    };
+    expect(file.keyboard.truncated).toBe(true);
+    expect((await loadCapture(root)).keyboard).toEqual({ ...walk, truncated: true });
+
+    await saveCapture(root, capture({ keyboard: walk }));
+    const loaded = await loadCapture(root);
+    expect(loaded.keyboard).toEqual(walk);
+    expect(loaded.keyboard).not.toHaveProperty('truncated');
+  });
+
+  it('loads a v1 keyboard walk saved without truncated, and rejects truncated: false', async () => {
+    await edit((file) => {
+      file['keyboard'] = { cycled: true, stops: [{ index: 0 }] };
+    });
+    expect((await loadCapture(root)).keyboard).toEqual({ cycled: true, stops: [{ index: 0 }] });
+    await edit((file) => {
+      file['keyboard'] = { cycled: false, truncated: false, stops: [] };
+    });
+    await expect(loadCapture(root)).rejects.toThrow(/invalid/);
+  });
+
   it('rejects a keyboard crop name that leaves the folder', async () => {
     await saveCapture(
       root,

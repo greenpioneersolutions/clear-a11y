@@ -25,6 +25,8 @@ The engine is on by default. Turn it off with `"engines": { "voice": false }`, o
 { "voice": { "maxControls": 300, "maxClickables": 60 } }
 ```
 
+`maxControls` (default 300) is a read cap: the engine is meant to read every visible control on the page. When the collection reaches it with more actionable controls left in the accessibility tree (a page with exactly `maxControls` controls doesn't count), the controls after the limit went unread, so the engine lists that page view in `incompletePages` with reason `cap`, once for each rule that reads the controls (`voice/no-match`, `voice/ambiguous-name`, `voice/no-visible-label`). Diffs and retests then don't call those rules' findings fixed on that page view, and in run analytics the run becomes `partial` and the page view leaves the page hashes. Raise `maxControls` to trade that back. `maxClickables` (default 60) is a sampling cap: reaching it is not reported, so `voice/non-actionable-match` and `voice/hidden-from-numbers` findings beyond it can look fixed (ADR 0026, decision 51).
+
 ## How it works
 
 Voice software looks for an **actionable** node of the accessibility tree whose **accessible name** matches the spoken words. An exact name beats a name that starts with the words, which beats one that contains them. One match is clicked; several are numbered; no match does nothing. "Show numbers" numbers every visible actionable node.

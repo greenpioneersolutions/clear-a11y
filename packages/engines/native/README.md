@@ -53,6 +53,10 @@ for (const capture of await loadCaptures('fixtures/native/recorded', 'android'))
 | `native/focus-visible`        | 2.4.7                             | `likely`       | Keyboard focus that is not visible (Android).                           |
 | `native/platform-audit`       | 1.1.1, 1.4.3, 1.4.4, 2.5.8, 4.1.2 | `likely`       | Issues from Xcode's own accessibility audit (iOS).                      |
 
+The keyboard rules read a Tab walk of at most `native.maxTabStops` presses. When the walk used them all without cycling back or getting stuck, it was cut: the engine reports `cap` for each keyboard rule on that screen. The run is then `partial` and the screen loses its page hash, so findings there are not marked fixed by their absence. Raising `native.maxTabStops` (more presses, so a longer scan) trades that back.
+
+A walk that gets stuck (focus stays on one control, or on nothing, for 6 presses in a row) ends early without reaching the rest of the screen. The engine then reports `incomplete` for `native/keyboard-unreachable` on that screen, so an unreachable finding there is not marked fixed either; raising `native.maxTabStops` doesn't help, because the walk stopped where focus got stuck, not at the limit (focus stuck on a control while the screen has others is a `native/keyboard-trap` finding).
+
 The structure rules (labels, roles and reading order) run on the screen as it opens: portrait, default text size. Each rule has a page in [`docs/rules/native/`](../../../docs/rules/native/); the code is in [`src/rules/`](src/rules/). How native scanning works, and its limits: [Native app scanning](../../../docs/native.md).
 
 ## Documentation

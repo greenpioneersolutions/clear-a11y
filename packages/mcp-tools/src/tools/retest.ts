@@ -12,6 +12,7 @@ import { parseScanResult, RETEST_LABEL, retestHeadline } from '@clear-a11y/repor
 import { parseReviewExport, repoPathOf, retest } from '@clear-a11y/runner';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { reportToolRun } from '../analytics.js';
 import { progressReporter, type ServerContext, type ToolExtra } from '../context.js';
 import { LIMITS, truncate, untrustedBlock } from '../format.js';
 import { checkRepoPath, checkUrl, InputError, MAX_PATH_LENGTH } from '../safety.js';
@@ -319,20 +320,23 @@ export async function runRetest(
     ai: { provider: 'none' },
   };
   const appNative = plan.appNative;
+  // The same app, platform and screens as the scan_app call (validated then).
+  const appConfig: ClearA11yConfigInput | undefined = appNative
+    ? {
+        native: appNative,
+        output: { dir, formats: ['json'], screenshots: args.screenshots !== false },
+        ai: { provider: 'none' },
+      }
+    : undefined;
   const result = await ctx.limit(async () =>
-    appNative
+    appConfig
       ? retest({
           previous: plan.previous,
           previousFile: plan.previousFile,
           ...(plan.review ? { review: plan.review } : {}),
           config,
-          // The same app, platform and screens as the scan_app call (validated then).
           app: {
-            config: resolveConfig({
-              native: appNative,
-              output: { dir, formats: ['json'], screenshots: args.screenshots !== false },
-              ai: { provider: 'none' },
-            }),
+            config: resolveConfig(appConfig),
             outDir: dir,
             log: ctx.log,
             onScreen: (screen, findings) =>
@@ -369,6 +373,20 @@ export async function runRetest(
     ...(plan.repoPath ? { repoRoot: plan.repoPath } : {}),
     // A retest of an app scan can be retested again (chained), like any other scan.
     ...(appNative ? { app: { native: appNative } } : {}),
+  });
+  // A retest is a scan too: one opt-in run event with source `retest`, narrowed like
+  // `clear-a11y retest` (ADR 0031). A no-op unless the server has analytics.endpoint.
+  await reportToolRun(ctx, {
+    source: 'retest',
+    result,
+    kind: plan.kind,
+    config: appConfig ?? config,
+    flags: {
+      engines: appConfig ? undefined : args.engines,
+      noStates: !appConfig && args.states === false,
+      previous: plan.previousFile,
+    },
+    gitDir: plan.repoPath ?? ctx.cwd,
   });
   return retestOutputOf(scanOutput(stored), result.retest as RetestSummary, plan.previousScanId);
 }
