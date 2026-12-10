@@ -14,6 +14,21 @@ export {
   type WriteOptions,
 } from './write.js';
 export { appendIndexEntry, readIndex, type ReadIndexResult } from './scan-index.js';
+export {
+  entryUrls,
+  filterHistory,
+  formatWhen,
+  historyToText,
+  indexReportPath,
+  pruneIndex,
+  pruneReason,
+  type HistoryFilter,
+  type HistoryTextOptions,
+  type PruneIndexOptions,
+  type PruneIndexResult,
+  type PruneKeepOptions,
+  type PruneReason,
+} from './scan-history.js';
 export { FileLockTimeoutError, type FileLockOptions } from './index-file.js';
 export {
   toSarif,

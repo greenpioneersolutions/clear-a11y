@@ -101,6 +101,39 @@ clear-a11y scan http://localhost:3000/ --previous reports/report.json   # scan a
 
 `retest` re-opens the pages of a previous report, finds each element again, re-runs the rule and the checks that prove the recommended fix, and gives every earlier finding a status: resolved, resolved differently, still open, changed, element removed or not verifiable. The new report starts with a "Since your last report" section. Add `--review <file>` to retest a guided review's manual findings too. No AI and no database are needed. See [Retest](/guides/retest/).
 
+## Scan history
+
+Every scan you save is listed in the project's scan index, so you can see what you scanned, when, and where its report is:
+
+```sh
+clear-a11y history
+clear-a11y history --url http://localhost:3000/checkout --since 2026-12-01
+clear-a11y history --source retest --json
+```
+
+```text
+2 scans in .clear-a11y/index.jsonl, newest first.
+
+2026-12-10 14:03 UTC  retest  url  narrowed to pages
+  http://localhost:3000/checkout
+  0 violation, 1 likely, 0 needs review
+  Report: .clear-a11y/retest/report.json
+
+2026-12-09 09:41 UTC  cli  url
+  http://localhost:3000/ and 4 more
+  3 violation, 2 likely, 1 needs review
+  Report: .clear-a11y/report.json
+```
+
+- **What is recorded.** `scan`, `retest` and `watch` add one line to `.clear-a11y/index.jsonl` (in the folder you run the command from) each time they save a `report.json`: when the scan finished, which entry point ran it (`cli`, `retest`, `watch`...), whether it was a URL, repo or app scan, the page views (URL, state and viewport) every engine finished, findings by tier, and the path of the report relative to the index. `scan --previous` is recorded as a retest. A `watch` session adds an entry for each re-scan, listing only the routes that run scanned. The [GitHub Action](/guides/github-action/) writes no index.
+- **Filters.** `--source` (an entry point), `--target` (`url`, `repo` or `app`), `--url <prefix>` (any page view whose URL starts with it) and `--since <date>` (`YYYY-MM-DD`, read as UTC midnight, or an ISO date-time). `--json` prints the matching entries as a JSON array, newest first.
+- **Another index.** `--index <file>` reads a different index file. Otherwise `history` uses `index.path` from `--config`, or `.clear-a11y/index.jsonl`.
+- **Pruning.** `clear-a11y history prune` removes entries whose `report.json` no longer exists, for example after you deleted an old report folder. `--before <date>` also removes entries of scans that finished before that date. Reports themselves are never deleted. Pruning rewrites the file under the same lock scans use, so a scan finishing at the same time is not lost.
+
+The index is plain JSON lines. Several scans can add to it at once (a `watch` session and a `scan`, say): each one waits briefly for a lock file, `index.jsonl.lock`. If the entry can't be added, the scan prints a warning and still writes its report. A line left half-written by a crash is skipped and reported on stderr by `history`.
+
+The index lists the URLs you scanned, like the reports next to it, and never leaves your machine. Keep `.clear-a11y/` out of version control by adding it to `.gitignore`. To keep no index, set `"index": { "enabled": false }` in the config file; to keep it elsewhere, set `index.path` (relative to the folder the command runs in).
+
 ## Explain a finding's rule or a WCAG criterion
 
 ```sh
@@ -139,7 +172,7 @@ Put options you use every time in a JSON file and pass it with `--config`:
 clear-a11y scan --config clear-a11y.json http://localhost:3000/about
 ```
 
-Flags override the file. Every option is listed in the [configuration reference](/reference/configuration/).
+Flags override the file. Every option is listed in the [configuration reference](/reference/configuration/), including `index.enabled` and `index.path` for the [scan history](#scan-history).
 
 ## Pages behind a login
 
