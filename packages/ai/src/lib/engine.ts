@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
-import type { ClearA11yConfig, Finding, OptInFamily } from '@clear-a11y/core';
+import type { ClearA11yConfig, Finding, IncompletePageReason, OptInFamily } from '@clear-a11y/core';
 import { isNativeJudgeId, parseAiOptions, type AiOptions, type JudgeId } from './config.js';
 import { buildPrompt } from './delimit.js';
 import { AiConfigError, AiProviderError } from './errors.js';
 import { findInstructionLikeText } from './injection-guard.js';
-import { JUDGES, judgeById } from './judges/index.js';
+import { JUDGES, judgeById, ruleIdOf } from './judges/index.js';
 import type { Candidate, Judge } from './judges/types.js';
 import { loadPrompt } from './prompts.js';
 import type { AiProvider, CompletionRequest } from './providers/types.js';
@@ -120,6 +120,12 @@ async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promi
  * page), each candidate becomes one schema-constrained question to the configured model, and
  * the answer maps to a `likely` or `needs-review` finding whose engine is `ai-<judge>`.
  * Nothing runs, and nothing is sent, when the provider is `none`.
+ *
+ * Gaps are also reported per page view through `ctx.reportIncomplete` (ADR 0026): `cap` with the
+ * judge's rule id when `maxCandidatesPerJudge` dropped candidates, `time-budget` when the page's
+ * time budget left a candidate unsent, and `incomplete` for any other gap (a failed request,
+ * selection throwing, the call cap, the engine disabled), with the judge's rule id when the gap
+ * belongs to one judge.
  */
 export function createAiEngine(
   config: Pick<ClearA11yConfig, 'ai'>,
@@ -148,9 +154,12 @@ export function createAiEngine(
     async run(ctx: PageContext): Promise<Finding[]> {
       // The `none` provider: the run has no AI family at all, so nothing is incomplete.
       if (!provider.available) return [];
+      const report = (reason: IncompletePageReason, judge?: Judge) =>
+        ctx.reportIncomplete?.(reason, judge ? { ruleId: ruleIdOf(judge) } : undefined);
       if (disabledReason) {
         ctx.log.debug('ai judges disabled for this scan', { reason: disabledReason });
         incomplete = true;
+        report('incomplete');
         return [];
       }
       const started = Date.now();
@@ -163,13 +172,21 @@ export function createAiEngine(
         for (const judge of judges.filter((j) => j.runsIn(ctx))) {
           let candidates: Candidate[] = [];
           try {
+            // One over the cap, so a full judge shows whether the cap dropped candidates.
             candidates = await judge.select(ctx, {
-              limit: options.maxCandidatesPerJudge,
+              limit: options.maxCandidatesPerJudge + 1,
               images: options.images && provider.supportsImages !== false,
             });
           } catch (err) {
             ctx.log.warn(`ai ${judge.id}: candidate selection failed`, { error: String(err) });
             incomplete = true;
+            report('incomplete', judge);
+          }
+          if (candidates.length > options.maxCandidatesPerJudge) {
+            // The cap dropped candidates in page order: the per-page entry covers them, so the
+            // family is not marked incomplete for this.
+            candidates = candidates.slice(0, options.maxCandidatesPerJudge);
+            report('cap', judge);
           }
           for (const c of candidates) prepared.push(prepareRequest(judge, c, options, nonce()));
         }
@@ -177,6 +194,8 @@ export function createAiEngine(
         const toSend = prepared.slice(0, Math.max(0, pageCap));
         if (prepared.length > toSend.length) {
           incomplete = true;
+          // The call cap is per page and per scan, not per judge.
+          report('incomplete');
           ctx.log.info('ai judges: candidate cap reached', {
             candidates: prepared.length,
             sent: toSend.length,
@@ -195,6 +214,7 @@ export function createAiEngine(
           if (deadline.signal.aborted || disabledReason) {
             outcomes.set(p, { kind: 'error', error: 'not sent: time budget used' });
             incomplete = true;
+            report(deadline.signal.aborted ? 'time-budget' : 'incomplete', p.judge);
             return;
           }
           try {
@@ -210,6 +230,7 @@ export function createAiEngine(
             const message = err instanceof Error ? err.message : String(err);
             outcomes.set(p, { kind: 'error', error: message });
             incomplete = true;
+            report(deadline.signal.aborted ? 'time-budget' : 'incomplete', p.judge);
             if (err instanceof AiConfigError || (err instanceof AiProviderError && err.fatal)) {
               disabledReason = message;
             }

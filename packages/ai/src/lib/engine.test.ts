@@ -1,5 +1,9 @@
 import { silentLogger, type PageContext } from '@clear-a11y/browser';
-import { resolveConfig, type ClearA11yConfigInput } from '@clear-a11y/core';
+import {
+  resolveConfig,
+  type ClearA11yConfigInput,
+  type IncompletePageReason,
+} from '@clear-a11y/core';
 import { isNativeJudgeId, JUDGE_IDS, NATIVE_JUDGE_IDS } from './config.js';
 import { splitDataBlocks } from './delimit.js';
 import { createAiEngine, prepareRequest } from './engine.js';
@@ -301,6 +305,143 @@ describe('createAiEngine: incomplete families', () => {
     });
     await engine.run(ctxFor());
     expect(engine.incompleteFamilies()).toEqual([]);
+  });
+});
+
+describe('createAiEngine: per-page gaps', () => {
+  /** A page context that records `reportIncomplete` calls. */
+  const recordingCtx = (config: ClearA11yConfigInput = {}) => {
+    const reports: { reason: IncompletePageReason; ruleId?: string }[] = [];
+    const ctx: PageContext = {
+      ...ctxFor(config),
+      reportIncomplete: (reason, options) => reports.push({ reason, ...options }),
+    };
+    return { ctx, reports };
+  };
+  const failing: AiProvider = {
+    name: 'ollama',
+    available: true,
+    remote: false,
+    async complete() {
+      throw new AiProviderError('ollama request failed: ECONNREFUSED');
+    },
+  };
+
+  it('reports cap with the judge rule id and judges only the cap when a judge has more', async () => {
+    const provider = recordingProvider(failAnswer);
+    const select = vi.fn(async () => [cand('#a', 'a'), cand('#b', 'b'), cand('#c', 'c')]);
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', maxCandidatesPerJudge: 2 } }),
+      provider,
+      { judges: [{ ...altTextJudge, select }, fakeJudge([cand('#l', 'l')], 'link-purpose')] },
+    );
+    const { ctx, reports } = recordingCtx();
+    const findings = await engine.run(ctx);
+    expect(select).toHaveBeenCalledWith(ctx, expect.objectContaining({ limit: 3 }));
+    expect(findings.map((f) => f.target.selector)).toEqual(['#a', '#b', '#l']);
+    expect(provider.requests).toHaveLength(3);
+    expect(reports).toEqual([{ reason: 'cap', ruleId: 'ai/alt-text' }]);
+    // The per-page entry covers the dropped candidates; the family stays complete.
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+
+  it('reports nothing when a judge has exactly the cap', async () => {
+    const provider = recordingProvider(failAnswer);
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', maxCandidatesPerJudge: 2 } }),
+      provider,
+      { judges: [fakeJudge([cand('#a', 'a'), cand('#b', 'b')])] },
+    );
+    const { ctx, reports } = recordingCtx();
+    expect(await engine.run(ctx)).toHaveLength(2);
+    expect(reports).toEqual([]);
+  });
+
+  it('reports incomplete with the judge rule id when a model request fails', async () => {
+    const engine = createAiEngine(resolveConfig(), failing, {
+      judges: [fakeJudge([cand('#a', 'IMG_1.jpg')], 'link-purpose')],
+    });
+    const { ctx, reports } = recordingCtx();
+    await engine.run(ctx);
+    expect(reports).toEqual([{ reason: 'incomplete', ruleId: 'ai/link-purpose' }]);
+  });
+
+  it('reports incomplete with the judge rule id when candidate selection throws', async () => {
+    const broken: Judge = {
+      ...altTextJudge,
+      select: async () => {
+        throw new Error('page closed');
+      },
+    };
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock' } }),
+      recordingProvider(failAnswer),
+      { judges: [broken] },
+    );
+    const { ctx, reports } = recordingCtx();
+    await engine.run(ctx);
+    expect(reports).toEqual([{ reason: 'incomplete', ruleId: 'ai/alt-text' }]);
+  });
+
+  it('reports incomplete without a rule id when the call cap leaves candidates unsent', async () => {
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', maxCallsPerPage: 1 } }),
+      recordingProvider(failAnswer),
+      { judges: [fakeJudge([cand('#a', 'IMG_1.jpg'), cand('#b', 'IMG_2.jpg')])] },
+    );
+    const { ctx, reports } = recordingCtx();
+    await engine.run(ctx);
+    expect(reports).toEqual([{ reason: 'incomplete' }]);
+  });
+
+  it('reports time-budget when the time budget leaves a candidate unsent', async () => {
+    const provider: AiProvider = {
+      name: 'mock',
+      available: true,
+      remote: false,
+      // Answers only once the page's time budget has run out, so the next candidate is never sent.
+      complete: (req) =>
+        new Promise((resolve) => {
+          const done = () => resolve({ text: failAnswer(), model: 'test-model' });
+          if (req.signal?.aborted) done();
+          else req.signal?.addEventListener('abort', done, { once: true });
+        }),
+    };
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock', concurrency: 1, budgetMs: 1 } }),
+      provider,
+      { judges: [fakeJudge([cand('#a', 'IMG_1.jpg'), cand('#b', 'IMG_2.jpg')])] },
+    );
+    const { ctx, reports } = recordingCtx();
+    await engine.run(ctx);
+    expect(reports).toEqual([{ reason: 'time-budget', ruleId: 'ai/alt-text' }]);
+  });
+
+  it('reports the whole engine incomplete on later pages once it disabled itself', async () => {
+    const provider: AiProvider = {
+      ...failing,
+      async complete() {
+        throw new AiProviderError('anthropic returned HTTP 401: invalid key', 401);
+      },
+    };
+    const engine = createAiEngine(resolveConfig({ ai: { concurrency: 1 } }), provider, {
+      judges: [fakeJudge([cand('#a', 'x')])],
+    });
+    await engine.run(ctxFor());
+    const { ctx, reports } = recordingCtx();
+    await engine.run(ctx);
+    expect(reports).toEqual([{ reason: 'incomplete' }]);
+  });
+
+  it('reports nothing when every candidate got an answer', async () => {
+    const engine = createAiEngine(
+      resolveConfig({ ai: { provider: 'mock' } }),
+      recordingProvider(() => 'not json'),
+      { judges: [fakeJudge([cand('#a', 'IMG_1.jpg')])] },
+    );
+    const { ctx, reports } = recordingCtx();
+    await engine.run(ctx);
+    expect(reports).toEqual([]);
   });
 });
 

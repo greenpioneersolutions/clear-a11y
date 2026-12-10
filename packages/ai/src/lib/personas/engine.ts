@@ -39,7 +39,9 @@ export function tasksFor(tasks: readonly PersonaTask[], url: string): PersonaTas
  * it runs every task whose `match` fits the URL, each on a fresh load: the deterministic planner
  * by default, the AI planner only when the task asks for it and a provider is configured.
  * Blocked tasks become `persona/task-blocked` findings from `persona-<constraint>`; successful
- * tasks produce nothing.
+ * tasks produce nothing. A task that didn't finish also reports this page view incomplete
+ * (`ctx.reportIncomplete`, ADR 0026); every persona finding shares one rule id, so the entry
+ * covers the whole engine.
  */
 export function createPersonaEngine(
   config: Pick<ClearA11yConfig, 'personas' | 'ai'>,
@@ -91,6 +93,7 @@ export function createPersonaEngine(
           if (kind === 'ai' && !provider?.available) {
             ctx.log.warn(`persona ${task.id}: the AI planner needs ai.provider; task skipped`);
             incomplete = true;
+            ctx.reportIncomplete?.('incomplete');
             continue;
           }
           if (i > 0) await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
@@ -106,6 +109,7 @@ export function createPersonaEngine(
           } catch (err) {
             ctx.log.warn(`persona ${task.id} failed`, { error: String(err) });
             incomplete = true;
+            ctx.reportIncomplete?.('incomplete');
             continue;
           }
           if (kind === 'ai' && provider) {
