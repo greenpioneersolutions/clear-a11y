@@ -45,7 +45,7 @@ interface ScanIndexEntry {
   report: string; // report.json, relative to the index's folder
   narrowed?: 'engines' | 'pages'; // the same narrowing rules as run events (scanNarrowing, ADR 0031)
   pages: PageViewKey[]; // page views every engine finished cleanly (the coveredPageKeys rule)
-  incomplete?: PageViewKey[]; // page views with an engine error or an incompletePages entry
+  incomplete?: PageViewKey[]; // the other page views: load errors, engine errors, analyticsGaps entries
   pagesTruncated?: true; // more than 5000 page views: read the report for the rest
   optIn: OptInFamily[]; // opt-in families the scan finished (optInFromConfig minus incompleteFamilies)
   counts: { violation: number; likely: number; needsReview: number };
@@ -71,11 +71,13 @@ Config gains `index.enabled` (default `true`) and `index.path` (default `.clear-
 
 ### Writing
 
-`@clear-a11y/reporter` gains `appendIndexEntry(indexPath, entry)` and `readIndex(indexPath)`.
+Building the entry and writing it are split between two packages, because `@clear-a11y/reporter` depends only on `@clear-a11y/core` and the covered-page-view rule lives in `@clear-a11y/runner`:
 
-- `writeReports` takes an optional `index` option (`{ path, source, narrowed, optIn }`). When it is set, `writeReports` builds the entry from the result and appends it after `report.json` is written.
-- The CLI (`scan`, `retest`, `watch`), the bridge, the MCP tools and the Playwright reporter pass it.
-- The desktop app calls `appendIndexEntry` directly.
+- `@clear-a11y/runner` gains `buildIndexEntry(result, { source, target, narrowed, optIn, scanId })`. It returns the entry without `report` (`ScanIndexEntryDraft` in core). `pages` and `incomplete` come from `pageViewCoverage(result)`, the structured form of the `coveredPageKeys` rule, so run events and the index can't disagree about which page views were covered. Each view keeps its URL as scanned. Covered views are kept first when the 5000 cap cuts the list.
+- `@clear-a11y/reporter` gains `appendIndexEntry(indexPath, entry)` and `readIndex(indexPath)`.
+- `writeReports` takes an optional `index` option (`{ path, entry, onWarning }`). When it is set, `writeReports` writes the reports, sets the entry's `report` to the path of `report.json` relative to the index's folder, and appends it. It needs the `json` format; without it, the entry is skipped with a warning. A lock timeout or write error is passed to `onWarning` and never fails the report write.
+- The CLI (`scan`, `retest`, `watch`), the bridge, the MCP tools and the Playwright reporter call `buildIndexEntry` and pass the result to `writeReports`.
+- The desktop app calls `buildIndexEntry` and `appendIndexEntry` directly.
 
 Several processes can write at once: a `watch` session, the bridge and an agent's MCP server in the same project. Each append is one `appendFile` call made while holding an exclusive lock file, `index.jsonl.lock`, created with `wx`. A lock older than 30 seconds is treated as stale. `readIndex` skips a line that doesn't parse (a crash mid-write) and reports how many it skipped.
 
@@ -106,16 +108,16 @@ Coverage covers URL targets only in this RFC. Repo and app coverage are listed u
 
 No new projects.
 
-| Project                                                                 | Tags           | Change                                                                                  |
-| ----------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------- |
-| `@clear-a11y/core`                                                      | `type:util`    | `ScanIndexEntrySchema`, `PageViewKey`, the coverage result types                        |
-| `@clear-a11y/reporter`                                                  | `type:feature` | `appendIndexEntry`, `readIndex`, the `index` option on `writeReports`, `toCoverageHtml` |
-| `@clear-a11y/runner`                                                    | `type:feature` | `discoverPages`, `computeCoverage`                                                      |
-| `@clear-a11y/bridge`, `@clear-a11y/mcp-tools`, `@clear-a11y/playwright` | `type:feature` | pass the `index` option                                                                 |
-| `cli`                                                                   | `type:app`     | `history` and `coverage` commands; the `index` option on `scan`, `retest` and `watch`   |
-| `desktop`                                                               | `type:app`     | append an entry when a scan finishes                                                    |
+| Project                                                                 | Tags           | Change                                                                                                      |
+| ----------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@clear-a11y/core`                                                      | `type:util`    | `ScanIndexEntrySchema`, `PageViewKey`, `ScanIndexEntryDraft`, the `index` config, the coverage result types |
+| `@clear-a11y/reporter`                                                  | `type:feature` | `appendIndexEntry`, `readIndex`, the `index` option on `writeReports`, `toCoverageHtml`                     |
+| `@clear-a11y/runner`                                                    | `type:feature` | `buildIndexEntry`, `pageViewCoverage`, `discoverPages`, `computeCoverage`                                   |
+| `@clear-a11y/bridge`, `@clear-a11y/mcp-tools`, `@clear-a11y/playwright` | `type:feature` | pass the `index` option                                                                                     |
+| `cli`                                                                   | `type:app`     | `history` and `coverage` commands; the `index` option on `scan`, `retest` and `watch`                       |
+| `desktop`                                                               | `type:app`     | append an entry when a scan finishes                                                                        |
 
-Apps only parse flags and call `reporter` and `runner`. No engine changes, and no finding tiers change.
+Apps only parse flags and call `reporter` and `runner`. The reporter never depends on the runner. No engine changes, and no finding tiers change.
 
 ## Measurement
 

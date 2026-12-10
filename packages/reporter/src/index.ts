@@ -10,8 +10,11 @@ export {
   REPORT_FILES,
   type ReportFormat,
   type WrittenReport,
+  type WriteIndexOptions,
   type WriteOptions,
 } from './write.js';
+export { appendIndexEntry, readIndex, type ReadIndexResult } from './scan-index.js';
+export { FileLockTimeoutError, type FileLockOptions } from './index-file.js';
 export {
   toSarif,
   sarifToString,

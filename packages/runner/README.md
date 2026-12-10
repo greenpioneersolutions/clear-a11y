@@ -85,6 +85,10 @@ When `config.personas.tasks` is non-empty, the registry adds the `persona` engin
 
 `runFixtureBenchmark({ personas })` passes persona tasks to the scan; `bench:run` loads `fixtures/personas.json`.
 
+## Scan index entries
+
+`buildIndexEntry(result, { source, target, narrowed?, optIn, scanId? })` builds the scan index entry ([RFC 0002](../../docs/rfcs/0002-scan-index-and-coverage.md)) for a scan, without its report path: pass it to `writeReports` in `@clear-a11y/reporter` (option `index`), which fills that in and appends it. `pages` lists the page views every engine finished cleanly, by the same rule as run analytics (`pageViewCoverage`, `coveredPageKeys`); `incomplete` lists the rest. At most 5000 page views are kept (`pagesTruncated`).
+
 ## Documentation
 
 - Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (architecture, configuration reference, rules)
