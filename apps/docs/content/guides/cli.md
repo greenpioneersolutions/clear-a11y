@@ -268,6 +268,8 @@ clear-a11y connect
 
 Runs the engine for the [Chrome extension](/guides/extension/)'s Local mode on `127.0.0.1:7341` (`--port`) and prints a one-time pairing code. Each scan is saved to `.clear-a11y/extension` (`-o`; `--no-save` to keep nothing), where `review`, `retest`, `issues` and `fix` can use it. `-c` applies a config file, and `--extension-id` allows another build of the extension to connect.
 
+When that config file sets `analytics.endpoint`, each Local scan sends one [run analytics](#run-analytics-opt-in) event with the source `extension`, after the extension has its result and whether or not the scan was saved. Extension events always count as `partial` and never mark a finding fixed, because the tab may be in any state. A scan without interactive checks is narrowed to engines and sends no page hashes. The extension's Solo mode never sends an event.
+
 ## AI judges
 
 AI is off by default (`ai.provider` is `none`): no page content leaves your machine. To turn on the AI judges for judgment calls such as "is this alt text meaningful?", configure your own provider. See [AI providers](/guides/providers/).
@@ -324,3 +326,41 @@ It reads `GET /runs/summary` and `GET /runs/lifecycle` and writes `analytics.jso
 - The token is read from the variable named by `--token-env` (default `CLEAR_A11Y_ANALYTICS_TOKEN`) and is never printed or written to the files.
 - `--json` prints `analytics.json` to stdout instead of the one-line summary.
 - If the server can't be reached or answers with an error, the command says so and exits with code 1.
+
+## Coverage map
+
+`clear-a11y coverage` shows which pages of a site your saved scans have checked and which are left:
+
+```sh
+clear-a11y coverage https://example.com/
+```
+
+It lists the site's pages, compares each page view (a page at one viewport, in one state) with the local scan index (`.clear-a11y/index.jsonl`), and writes `coverage.json` and `coverage.html` to `.clear-a11y/coverage` (change it with `--out`). The HTML page is self-contained, has no scripts and is built to be accessible. Each page view gets one status:
+
+| Status      | What it means                                                                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Covered     | A scan with every engine finished this page view in the last 30 days (`--max-age`). A scan limited to some pages still counts; one limited to some engines doesn't.                                   |
+| Partial     | Only scans limited to some engines (for example `scan --engines`) listed it, or the newest scan that reached it couldn't finish it (the page failed to load, or an engine failed or ran out of time). |
+| Stale       | A scan with every engine finished it, but longer ago than `--max-age` days.                                                                                                                           |
+| Not scanned | No saved scan lists it.                                                                                                                                                                               |
+
+Scans from every entry point count: the CLI, `watch`, the Chrome extension, the MCP server and the Playwright reporter, as long as they wrote to the same index. Each page view also shows which entry points checked it, the opt-in checks that ran on it (AI, PDF, persona), when it was last scanned and that scan's report.
+
+**Covered doesn't mean accessible.** It means someone checked that page view with Clear A11Y recently, not that it passes WCAG. Automated checks find only part of what a human audit finds, and a covered page view can still have findings: they're in its scan's report.
+
+Where the pages come from:
+
+- **By default**, from the site's sitemap (the `Sitemap:` lines of `robots.txt`, else `/sitemap.xml`) and its links, within your config's `crawl.include`, `crawl.exclude`, `crawl.robots` and `crawl.maxPages` (20 by default; the command says when it stopped there). It reads only the site you name: sitemap entries and links on other sites are dropped.
+- **`--urls <file>`** reads the pages from a file instead, one URL per line (blank lines and lines starting with `#` are skipped). URLs on other sites are left out.
+- **`--no-discover`** uses only the pages already in the scan index. With `--urls` or `--no-discover`, the command fetches nothing.
+
+Page views are each page at each viewport in your config (`viewports`, `desktop` by default), in its `default` state plus every state a scan recorded on that page, such as an open menu. Pages are matched by origin and path, so `?utm=...` and `#section` don't make a different page.
+
+Other options:
+
+- `--max-age <days>`: how old a scan can be and still count as covered (default 30).
+- `--index <file>`: the scan index to read (default `index.path` from the config). Use it for the desktop app's index.
+- `-c, --config <file>`: the config file with your viewports, crawl settings and index path.
+- `-f, --format json,html`: which files to write.
+
+Coverage works for URL scans only. Repo and app scans in the index are ignored.

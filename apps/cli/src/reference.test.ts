@@ -57,6 +57,7 @@ describe('describeProgram', () => {
       'ai check',
       'history',
       'history prune',
+      'coverage',
       'watch',
       'diff',
       'issues',

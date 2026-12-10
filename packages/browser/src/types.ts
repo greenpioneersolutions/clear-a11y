@@ -144,7 +144,18 @@ export interface Engine {
 
 /** Helpers installed in the page as `window.__clearA11y` by `ensureHelpers(page)`. */
 export interface PageHelpers {
+  /** `#id` when unique, otherwise a short CSS path. Stops at the top of a shadow root. */
   selector(el: Element): string;
+  /**
+   * Like `selector`, but unique across shadow roots: the host's selector, then ` >>> ` and the path
+   * inside each shadow root (the notation engine-static uses for axe targets). Equal to `selector`
+   * for light-DOM elements.
+   */
+  deepSelector(el: Element): string;
+  /** Finds the element a `selector` or `deepSelector` result names (open shadow roots only). Never throws. */
+  query(selector: string): Element | null;
+  /** The deepest focused element, through open shadow roots; null when focus is on body or outside. */
+  deepActive(): Element | null;
   isVisible(el: Element): boolean;
   isFocusable(el: Element): boolean;
   rect(el: Element): Rect;

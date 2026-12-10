@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/shadow-dom-components-ok.html",
+  "title": "Cart: two web component steppers, then a link with a visible focus indicator",
+  "correctPattern": true,
+  "issues": []
+}

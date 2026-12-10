@@ -123,7 +123,7 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, connect, ai, history, watch, diff, issues, fix, bench, explain and analytics commands', () => {
+  it('defines scan, retest, report, review, connect, ai, history, coverage, watch, diff, issues, fix, bench, explain and analytics commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
@@ -132,6 +132,7 @@ describe('program', () => {
       'connect',
       'ai',
       'history',
+      'coverage',
       'watch',
       'diff',
       'issues',

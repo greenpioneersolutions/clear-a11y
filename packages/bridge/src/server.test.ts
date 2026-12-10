@@ -1,20 +1,17 @@
 import { once } from 'node:events';
-import type { Logger } from '@clear-a11y/browser';
+import { silentLogger, type Logger } from '@clear-a11y/browser';
+import type { RunEvent } from '@clear-a11y/core';
 import type { LivePageScanResult } from '@clear-a11y/runner';
 import { engineKeys } from '@clear-a11y/runner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Browser } from 'playwright';
 import { WebSocket } from 'ws';
 import { keyId, proof, randomNonce, verifyProof } from './auth.js';
 import { PINNED_EXTENSION_ID, PROTOCOL_VERSION } from './constants.js';
 import { CODE_TTL_MS, Pairing } from './pairing.js';
 import type { BrowserInfo, ServerMessage } from './protocol.js';
 import { TAB_SESSION } from './relay-core.js';
-import {
-  liveToScanResult,
-  type runTabScan,
-  type TabScanDeps,
-  type TabScanRequest,
-} from './scan-tab.js';
+import { liveToScanResult, runTabScan, type TabScanDeps, type TabScanRequest } from './scan-tab.js';
 import {
   CLOSE_CODES,
   HELLO_TIMEOUT_MS,
@@ -918,6 +915,120 @@ describe('startBridge: scans', () => {
       params: { sessionId: TAB_SESSION, targetId: 'T1' },
     });
     expect(tabCommand).toBe('Your browser disconnected from the local engine');
+  });
+});
+
+describe('startBridge: run analytics (ADR 0031)', () => {
+  const ENDPOINT = 'https://a11y.internal.test/runs';
+  const analyticsConfig = { analytics: { endpoint: ENDPOINT } };
+  type FakeFetch = NonNullable<BridgeOptions['fetch']>;
+
+  /** Records each event; answers 201 unless `answer` holds the reply back. */
+  function spyFetch(answer?: Promise<void>) {
+    const events: RunEvent[] = [];
+    const fetch = vi.fn<FakeFetch>(async (_url, init) => {
+      events.push(JSON.parse(String(init.body)) as RunEvent);
+      await answer;
+      return { ok: true, status: 201 };
+    });
+    return { events, fetch };
+  }
+
+  async function nextResult(client: Client): Promise<ServerMessage> {
+    for (;;) {
+      const message = await client.inbox.next();
+      if (message.type === 'scan-result' || message.type === 'scan-error') return message;
+    }
+  }
+
+  it('sends one extension event after a Local scan, even when its report could not be saved', async () => {
+    const spy = spyFetch();
+    const page = { url: () => 'https://example.com/' };
+    const browser = {
+      contexts: () => [{ pages: () => [page] }],
+      close: async () => undefined,
+    } as unknown as Browser;
+    const warnings: string[] = [];
+    // The real tab scan, with the browser, the engines and the disk faked: saving fails.
+    const runScan: typeof runTabScan = (request, deps) =>
+      runTabScan(request, {
+        ...deps,
+        connect: async () => browser,
+        scanLive: async () => live,
+        writeReports: async () => {
+          throw new Error('EACCES: permission denied');
+        },
+      });
+    const bridge = await start({
+      runScan,
+      outDir: '/nonexistent/out',
+      config: analyticsConfig,
+      fetch: spy.fetch,
+      log: { ...silentLogger, warn: (message: string) => warnings.push(message) },
+    });
+    const client = await readyClient(bridge);
+    client.send(scanMessage('s1'));
+
+    const reply = await nextResult(client);
+    expect(reply).toMatchObject({ type: 'scan-result', id: 's1' });
+    expect(reply).not.toHaveProperty('savedTo');
+    expect(warnings).toContain(
+      'Could not save the scan report; the result is still sent to the extension',
+    );
+    await vi.waitFor(() => expect(spy.events).toHaveLength(1), { interval: 5 });
+    expect(spy.fetch.mock.calls[0]?.[0]).toBe(ENDPOINT);
+    expect(spy.events[0]).toMatchObject({
+      source: 'extension',
+      target: { type: 'url', pages: 1 },
+      coverage: { scope: 'partial' },
+    });
+  });
+
+  it('does not hold the reply or the next scan while the event is being sent', async () => {
+    const answer = deferred<void>();
+    const spy = spyFetch(answer.promise);
+    const runScan = vi.fn<FakeScan>(async () => ({
+      result: scanResult,
+      html: '',
+      interactive: true,
+    }));
+    const bridge = await start({ runScan, config: analyticsConfig, fetch: spy.fetch });
+    const client = await readyClient(bridge);
+
+    client.send(scanMessage('a'));
+    expect(await nextResult(client)).toMatchObject({ type: 'scan-result', id: 'a' });
+    await vi.waitFor(() => expect(spy.fetch).toHaveBeenCalledTimes(1), { interval: 5 });
+
+    // The first event is still in flight: the next scan runs and answers anyway.
+    client.send(scanMessage('b'));
+    expect(await nextResult(client)).toMatchObject({ type: 'scan-result', id: 'b' });
+    await vi.waitFor(() => expect(spy.fetch).toHaveBeenCalledTimes(2), { interval: 5 });
+
+    answer.resolve();
+    // close() lets in-flight events finish.
+    await bridge.close();
+    expect(spy.events.map((e) => e.source)).toEqual(['extension', 'extension']);
+  });
+
+  it('sends nothing without analytics.endpoint, and nothing for a failed scan', async () => {
+    const spy = spyFetch();
+    const runScan = vi.fn<FakeScan>(async (request) => {
+      if (request.id === 'broken') throw new Error('The tab is not available.');
+      return { result: scanResult, html: '', interactive: true };
+    });
+    const quiet = await start({ runScan, fetch: spy.fetch });
+    const quietClient = await readyClient(quiet);
+    quietClient.send(scanMessage('s1'));
+    expect(await nextResult(quietClient)).toMatchObject({ type: 'scan-result' });
+    await quiet.close();
+
+    const configured = await start({ runScan, config: analyticsConfig, fetch: spy.fetch });
+    const client = await readyClient(configured);
+    client.send(scanMessage('broken'));
+    expect(await nextResult(client)).toMatchObject({ type: 'scan-error', id: 'broken' });
+    await configured.close();
+
+    expect(spy.fetch).not.toHaveBeenCalled();
   });
 });
 

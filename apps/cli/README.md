@@ -214,6 +214,14 @@ CLEAR_A11Y_ANALYTICS_TOKEN=... clear-a11y analytics --server https://a11y.intern
 
 Reads `GET /runs/summary` and `GET /runs/lifecycle` from that server and writes `analytics.json` and a self-contained, accessible `analytics.html` dashboard to `.clear-a11y/analytics` (`--out` to change): open findings by tier, new and fixed findings, median time to fix, a weekly trend, runs by repo and source, top recurring rules, and retest, review and fix outcomes. `--repo`, `--since` and `--until` narrow it; `--token-env` names the token variable (default `CLEAR_A11Y_ANALYTICS_TOKEN`).
 
+## Coverage map
+
+```sh
+clear-a11y coverage https://example.com/
+```
+
+Lists the site's pages (its sitemap and links within your `crawl` settings, a `--urls <file>`, or with `--no-discover` the pages already in the scan index), compares each page view with the local scan index, and writes `coverage.json` and a self-contained, accessible `coverage.html` to `.clear-a11y/coverage` (`--out` to change). Each page view is covered, partial, stale (older than `--max-age` days, default 30) or not scanned. Covered means someone checked it recently, not that it passes WCAG. Only fetches the site you name. Details: [CLI guide](https://greenpioneersolutions.github.io/clear-a11y/guides/cli/#coverage-map).
+
 Exit codes: `0` success, `1` findings at or above `--fail-on` (for `diff`: a new finding; for `issues`: a ticket action failed; for `fix`: a location failed with an error), `2` usage or runtime error.
 
 ## Documentation
