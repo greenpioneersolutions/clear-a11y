@@ -235,6 +235,8 @@ clear-a11y connect
 
 Runs the engine for the [Chrome extension](/guides/extension/)'s Local mode on `127.0.0.1:7341` (`--port`) and prints a one-time pairing code. Each scan is saved to `.clear-a11y/extension` (`-o`; `--no-save` to keep nothing), where `review`, `retest`, `issues` and `fix` can use it. `-c` applies a config file, and `--extension-id` allows another build of the extension to connect.
 
+When that config file sets `analytics.endpoint`, each Local scan sends one [run analytics](#run-analytics-opt-in) event with the source `extension`, after the extension has its result and whether or not the scan was saved. Extension events always count as `partial` and never mark a finding fixed, because the tab may be in any state. A scan without interactive checks is narrowed to engines and sends no page hashes. The extension's Solo mode never sends an event.
+
 ## AI judges
 
 AI is off by default (`ai.provider` is `none`): no page content leaves your machine. To turn on the AI judges for judgment calls such as "is this alt text meaningful?", configure your own provider. See [AI providers](/guides/providers/).

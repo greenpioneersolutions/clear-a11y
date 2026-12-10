@@ -316,6 +316,7 @@ Every event names its source. Each source sends one event per run, except a GitH
 | `playwright` | The [Playwright reporter](docs/playwright.md), with its `analytics` option                 | When the test run ends                        | `partial` |
 | `schedule`   | [Scheduled scans](docs/self-hosting.md#scheduled-scans) on the self-hosted server          | After each successful scheduled run           | `full`    |
 | `desktop`    | The [desktop app](docs/desktop.md), in **Settings → Run analytics**                        | When a guided review (**Review live**) ends   | `partial` |
+| `extension`  | `clear-a11y connect`, for the [Chrome extension](docs/extension.md)'s Local mode           | After each Local scan                         | `partial` |
 
 - A `clear-a11y scan` of a whole repo counts as `full`. A URL scan counts as `partial`.
 - MCP scans (`scan_url`, `scan_repo`, `scan_app`) follow the CLI's scope rules: a `scan_repo` of a whole repo counts as `full` unless narrowed, `scan_url` and `scan_app` count as `partial`, and the `engines` argument narrows a run like `--engines`. Like CLI scans, they can mark findings fixed. The MCP `retest` tool sends `retest`. `keyboard_walk` and the self-hosted server's remote `/mcp` endpoint send nothing.
@@ -327,9 +328,10 @@ Every event names its source. Each source sends one event per run, except a GitH
 - A retest also sends its status counts and the ids of earlier findings it proved fixed (`resolved` or `resolved-differently`).
 - A fix run sends only counts: patches drafted, kept, dropped, skipped and errored. It lists no findings.
 - A desktop review sends only counts: findings confirmed, rejected and skipped, and issues logged by hand. It lists no findings or pages, and the app never reads git information from its working folder, so the repo name comes only from the repo field in its settings.
+- An extension event comes from a Local-mode scan of the [Chrome extension](docs/extension.md), sent by `clear-a11y connect` when the file passed to `--config` sets `analytics.endpoint`. It always counts as `partial` and never marks a finding fixed (below). Its scope, opt-in families and page hashes follow the rules for a CLI URL scan; a scan without interactive checks runs only some engines, so it is narrowed to engines and sends no page hashes. A scan that failed sends nothing. Solo mode never sends an event: it runs only axe-core inside the browser, and the extension makes no network calls of its own.
 - Scheduled scans are stored straight into the server's own database (nothing goes over the network) under the repo name `schedules/<schedule id>`. They need no client config.
 - A page that failed to load, any engine error, or a page a default engine didn't finish (`incompletePages`: a time budget, a cap that dropped findings, a read cap the page reached, or the virtual screen reader failing to read the page) makes a `full` run `partial`. An opt-in engine's gap drops its family from `optIn` instead.
-- Each scan, retest, watch, Action and scheduled event lists the opt-in check families the run had on and finished (`coverage.optIn`), described below. Fix and desktop events list no findings, so they don't carry it. Playwright reporter events don't either: they are narrowed to engines and never fix a finding by absence.
+- Each scan, retest, watch, Action, scheduled and extension event lists the opt-in check families the run had on and finished (`coverage.optIn`), described below. Fix and desktop events list no findings, so they don't carry it. Playwright reporter events don't either: they are narrowed to engines and never fix a finding by absence.
 
 **What each event holds:**
 

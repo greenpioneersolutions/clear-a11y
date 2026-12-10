@@ -87,6 +87,7 @@ describe('runTabScan', () => {
     expect(tabCommand).not.toHaveBeenCalled();
     expect(calls[0]?.isolatedStorageState).toBeUndefined();
     expect(out.html).toContain('<html');
+    expect(out.interactive).toBe(false);
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -99,8 +100,10 @@ describe('runTabScan', () => {
 
   it('copies the session into a temp file for interactive scans and removes it afterwards', async () => {
     const { deps, calls, tabCommand } = setup();
-    await runTabScan(interactiveRequest, deps);
+    const out = await runTabScan(interactiveRequest, deps);
     expect(calls[0]?.interactive).toBe(true);
+    // Run analytics read this to tell a full Local scan from one narrowed to some engines.
+    expect(out.interactive).toBe(true);
     expect(tabCommand).toHaveBeenCalledWith('Network.getCookies', {
       urls: ['https://example.com/current'],
     });
@@ -139,6 +142,7 @@ describe('runTabScan', () => {
     });
     const out = await runTabScan(interactiveRequest, deps);
     expect(calls[0]?.interactive).toBe(false);
+    expect(out.interactive).toBe(false);
     expect(calls[0]?.isolatedStorageState).toBeUndefined();
     // No cookies are read for a site the user did not opt in to.
     expect(tabCommand).not.toHaveBeenCalled();

@@ -71,7 +71,7 @@ Flags:
 | `--port`                | `7341`                  | Port to listen on.                                                                      |
 | `--host`                | `127.0.0.1`             | Address to listen on. Only loopback addresses are accepted outside the container image. |
 | `--extension-id <list>` | the pinned ID           | Extra extension IDs to trust, for example a Chrome Web Store build.                     |
-| `-c, --config <file>`   |                         | A Clear A11Y config file (engines, AI provider).                                        |
+| `-c, --config <file>`   |                         | A Clear A11Y config file (engines, AI provider, run analytics).                         |
 | `-o, --out <dir>`       | `.clear-a11y/extension` | Where saved scans go.                                                                   |
 | `--no-save`             |                         | Don't save scans to disk.                                                               |
 
@@ -126,6 +126,8 @@ The hidden browser loads the page's URL fresh. It does not see data that only ex
 - Nothing leaves your computer by default. The extension talks only to the bridge on `127.0.0.1`, and the bridge runs the engines locally.
 - Page content goes to an AI model only if you configured a provider in the bridge config, and then only to that provider. See [AI providers](providers.md). The default is none.
 - The bridge listens on loopback only, requires a pairing code, and accepts connections only from the extension. The full list of protections is in [ADR 0027](adr/0027-chrome-extension.md).
+- Run analytics are off by default. If the file passed to `connect --config` sets `analytics.endpoint` (your team's own server), the bridge sends one summary event per Local scan, with the source `extension`: counts and finding ids, never URLs, page text, selectors or screenshots. It is sent after the panel gets its result, whether or not the report was saved, and `DO_NOT_TRACK=1` turns it off. These events count as `partial` and never mark a finding fixed. See [run analytics](../ENTERPRISE.md#analytics-proving-scans-ran-before-handoff).
+- Solo mode never sends a run event. It has no bridge, and the extension makes no network calls of its own.
 - Saved scans are written to your disk and contain page text and selectors. Don't commit `.clear-a11y/` to a public repo if you scanned a signed-in page.
 
 ## Saved reports
