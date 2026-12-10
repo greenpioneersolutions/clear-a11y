@@ -43,8 +43,9 @@ export interface AiEngine extends Engine {
   /** Model requests made so far by this engine instance (the per-scan cap counts these). */
   calls(): number;
   /**
-   * `['ai']` once a candidate went unjudged (a failed request, a call cap or the time budget
-   * left it unsent, candidate selection threw, or the engine disabled itself), else `[]`.
+   * `['ai']` once a candidate went unjudged (a failed request, the candidate cap dropped it, a
+   * call cap or the time budget left it unsent, candidate selection threw, or the engine disabled
+   * itself), else `[]`.
    * Cumulative for the instance. An invalid model answer is not a gap (ADR 0026).
    */
   incompleteFamilies(): readonly OptInFamily[];
@@ -170,22 +171,30 @@ export function createAiEngine(
         // 1. Deterministic candidate selection (sequential: it reads the live page).
         const prepared: PreparedRequest[] = [];
         for (const judge of judges.filter((j) => j.runsIn(ctx))) {
+          const limit = options.maxCandidatesPerJudge;
           let candidates: Candidate[] = [];
+          let capped = false;
           try {
-            // One over the cap, so a full judge shows whether the cap dropped candidates.
             candidates = await judge.select(ctx, {
-              limit: options.maxCandidatesPerJudge + 1,
+              limit,
               images: options.images && provider.supportsImages !== false,
+              capped: () => {
+                capped = true;
+              },
             });
           } catch (err) {
             ctx.log.warn(`ai ${judge.id}: candidate selection failed`, { error: String(err) });
             incomplete = true;
             report('incomplete', judge);
           }
-          if (candidates.length > options.maxCandidatesPerJudge) {
-            // The cap dropped candidates in page order: the per-page entry covers them, so the
-            // family is not marked incomplete for this.
-            candidates = candidates.slice(0, options.maxCandidatesPerJudge);
+          // A custom judge that ignores `limit` is cut here, so no more than the cap is ever sent.
+          if (candidates.length > limit) {
+            candidates = candidates.slice(0, limit);
+            capped = true;
+          }
+          if (capped) {
+            // Candidates the judge would have sent stay unjudged on this page (ADR 0026).
+            incomplete = true;
             report('cap', judge);
           }
           for (const c of candidates) prepared.push(prepareRequest(judge, c, options, nonce()));
@@ -212,9 +221,13 @@ export function createAiEngine(
         let warned = false;
         await pool(toSend, options.concurrency, async (p) => {
           if (deadline.signal.aborted || disabledReason) {
-            outcomes.set(p, { kind: 'error', error: 'not sent: time budget used' });
+            const budget = deadline.signal.aborted;
+            outcomes.set(p, {
+              kind: 'error',
+              error: budget ? 'not sent: time budget used' : 'not sent: AI judges disabled',
+            });
             incomplete = true;
-            report(deadline.signal.aborted ? 'time-budget' : 'incomplete', p.judge);
+            report(budget ? 'time-budget' : 'incomplete', p.judge);
             return;
           }
           try {

@@ -1,5 +1,5 @@
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, type Judge } from './types.js';
+import { isDefaultState, quote, takeUpTo, type Judge } from './types.js';
 
 /** Parses `rgb(r, g, b)` / `rgba(r, g, b, a)` (the computed-style format). */
 export function parseRgb(color: string): [number, number, number] | undefined {
@@ -41,12 +41,19 @@ export interface RawColorItem {
 }
 
 /** Keeps items with no non-color cue. Inline links also need a visible color difference. */
-export function pickColorOnlyCandidates(items: readonly RawColorItem[], limit: number) {
-  return items
-    .filter((i) => i.cues.length === 0)
-    .filter((i) => i.kind !== 'inline-link' || i.color !== i.compareColor)
-    .filter((i) => i.kind !== 'required-label' || i.color !== i.compareColor)
-    .slice(0, limit);
+export function pickColorOnlyCandidates(
+  items: readonly RawColorItem[],
+  limit: number,
+  capped?: () => void,
+) {
+  return takeUpTo(
+    items
+      .filter((i) => i.cues.length === 0)
+      .filter((i) => i.kind !== 'inline-link' || i.color !== i.compareColor)
+      .filter((i) => i.kind !== 'required-label' || i.color !== i.compareColor),
+    limit,
+    capped,
+  );
 }
 
 export const colorOnlyJudge: Judge = {
@@ -56,7 +63,7 @@ export const colorOnlyJudge: Judge = {
   promptVersion: 1,
   fix: 'Add a cue that does not depend on color: underline links in text, add "(required)" or an asterisk explained in the form, put a text label or icon on status indicators.',
   runsIn: isDefaultState,
-  async select(ctx, { limit }) {
+  async select(ctx, { limit, capped }) {
     await ensureToolkit(ctx.page);
     const items = await ctx.page.evaluate((): RawColorItem[] => {
       const h = window.__clearA11y!;
@@ -155,7 +162,7 @@ export const colorOnlyJudge: Judge = {
       }
       return out;
     });
-    return pickColorOnlyCandidates(items, limit).map((i) => ({
+    return pickColorOnlyCandidates(items, limit, capped).map((i) => ({
       selector: i.selector,
       name: i.text,
       html: i.html,

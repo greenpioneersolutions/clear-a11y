@@ -11,7 +11,7 @@ import {
   pickLinkCandidates,
   type RawLink,
 } from './link-purpose.js';
-import { isDefaultState } from './types.js';
+import { isDefaultState, takeUpTo } from './types.js';
 
 describe('judge registry', () => {
   it('has the nine judges with unique ids, WCAG and likely rule metadata', () => {
@@ -152,6 +152,35 @@ describe('error-clarity', () => {
     expect(
       dedupeErrors([e('#a', 'Error 42'), e('#a', 'Error 42'), e('#b', ''), e('#c', 'x')], 5),
     ).toHaveLength(2);
+  });
+
+  it('calls capped only when the limit leaves a distinct error out', () => {
+    const e = (selector: string, errorText = 'Invalid'): RawError => ({
+      selector,
+      errorText,
+      fieldLabel: '',
+      fieldType: '',
+      required: false,
+      constraints: {},
+      formHeading: '',
+      html: '',
+    });
+    const capped = vi.fn();
+    // A duplicate and an empty message past the limit are not candidates.
+    expect(dedupeErrors([e('#a'), e('#b'), e('#a'), e('#c', '')], 2, capped)).toHaveLength(2);
+    expect(capped).not.toHaveBeenCalled();
+    expect(dedupeErrors([e('#a'), e('#b'), e('#c')], 2, capped)).toHaveLength(2);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('takeUpTo', () => {
+  it('keeps the first limit items and calls capped only when it drops some', () => {
+    const capped = vi.fn();
+    expect(takeUpTo([1, 2], 2, capped)).toEqual([1, 2]);
+    expect(capped).not.toHaveBeenCalled();
+    expect(takeUpTo([1, 2, 3], 2, capped)).toEqual([1, 2]);
+    expect(capped).toHaveBeenCalledTimes(1);
   });
 });
 

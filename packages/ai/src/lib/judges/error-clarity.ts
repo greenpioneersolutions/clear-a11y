@@ -18,15 +18,25 @@ export interface RawError {
   html: string;
 }
 
-/** One candidate per distinct error element; empty texts dropped. */
-export function dedupeErrors(errors: readonly RawError[], limit: number): RawError[] {
+/**
+ * One candidate per distinct error element; empty texts dropped. Calls `capped` when `limit`
+ * left a distinct error out.
+ */
+export function dedupeErrors(
+  errors: readonly RawError[],
+  limit: number,
+  capped?: () => void,
+): RawError[] {
   const seen = new Set<string>();
   const out: RawError[] = [];
   for (const e of errors) {
     if (!e.errorText || seen.has(e.selector)) continue;
+    if (out.length >= limit) {
+      capped?.();
+      break;
+    }
     seen.add(e.selector);
     out.push(e);
-    if (out.length >= limit) break;
   }
   return out;
 }
@@ -38,7 +48,7 @@ export const errorClarityJudge: Judge = {
   promptVersion: 1,
   fix: 'Say what is wrong and how to fix it, in words: "Enter a date in the format DD/MM/YYYY", not "Invalid input" or "Error 42".',
   runsIn: isFormInvalidState,
-  async select(ctx, { limit }) {
+  async select(ctx, { limit, capped }) {
     await ensureToolkit(ctx.page);
     const raw = await ctx.page.evaluate((): RawError[] => {
       const h = window.__clearA11y!;
@@ -101,7 +111,7 @@ export const errorClarityJudge: Judge = {
       }
       return out;
     });
-    return dedupeErrors(raw, limit).map((e) => ({
+    return dedupeErrors(raw, limit, capped).map((e) => ({
       selector: e.selector,
       name: e.errorText,
       html: e.html,

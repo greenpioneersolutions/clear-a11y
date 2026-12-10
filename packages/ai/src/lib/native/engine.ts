@@ -225,7 +225,12 @@ export function createNativeAiEngine(
         let warned = false;
         await pool(toSend, options.concurrency, async (p) => {
           if (deadline.signal.aborted || disabledReason) {
-            outcomes.set(p, { kind: 'error', error: 'not sent: time budget used' });
+            outcomes.set(p, {
+              kind: 'error',
+              error: deadline.signal.aborted
+                ? 'not sent: time budget used'
+                : 'not sent: AI judges disabled',
+            });
             incomplete = true;
             return;
           }

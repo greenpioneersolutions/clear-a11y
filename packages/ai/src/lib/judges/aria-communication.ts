@@ -2,7 +2,14 @@ import type { Observation, PageContext } from '@clear-a11y/browser';
 import { isFormInvalidState } from './error-clarity.js';
 import { isAmbiguousLabelInName } from './label-in-name.js';
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, type Candidate, type Judge, type SetMember } from './types.js';
+import {
+  isDefaultState,
+  quote,
+  takeUpTo,
+  type Candidate,
+  type Judge,
+  type SetMember,
+} from './types.js';
 
 /** The issue kinds the prompt asks for, one per question it answers. */
 export const ARIA_COMMUNICATION_ISSUES = [
@@ -150,13 +157,17 @@ export function communicationScore(item: RawCommunication): number {
   return 0;
 }
 
-/** Highest score first, then page order; drops duplicates and zero scores. Pure. */
+/**
+ * Highest score first, then page order; drops duplicates and zero scores. Calls `capped` when
+ * `limit` dropped a suspicious item. Pure.
+ */
 export function pickCommunicationCandidates(
   items: readonly RawCommunication[],
   limit: number,
+  capped?: () => void,
 ): RawCommunication[] {
   const seen = new Set<string>();
-  return items
+  const suspicious = items
     .map((item, i) => ({ item, i, score: communicationScore(item) }))
     .filter(({ item, score }) => {
       const key = `${item.kind}|${item.selector}|${norm(item.text)}`;
@@ -164,8 +175,9 @@ export function pickCommunicationCandidates(
       seen.add(key);
       return true;
     })
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, limit)
+    .sort((a, b) => b.score - a.score || a.i - b.i);
+  // The limit counts members: the one request carries at most `limit` of them.
+  return takeUpTo(suspicious, limit, capped)
     .sort((a, b) => a.i - b.i)
     .map(({ item }) => item);
 }
@@ -384,7 +396,7 @@ export const ariaCommunicationJudge: Judge = {
   promptVersion: 1,
   fix: 'Say what the control does or what happened, in words that fit this control and state: name the thing ("Remove Waxed jacket from basket", not "Button"), say what was saved or what failed and how to fix it, and give the step and what comes next ("Step 2 of 4: Delivery").',
   runsIn: (ctx) => isDefaultState(ctx) || isFormInvalidState(ctx),
-  async select(ctx: PageContext, { limit }) {
+  async select(ctx: PageContext, { limit, capped }) {
     await ensureToolkit(ctx.page);
     const observed = (ctx.observations?.() ?? [])
       .filter((o) => o.kind === 'announcement')
@@ -396,7 +408,7 @@ export const ariaCommunicationJudge: Judge = {
         ...(o.trigger ? { trigger: o.trigger } : {}),
       }));
     const read = await ctx.page.evaluate(readPage, observed);
-    const picked = pickCommunicationCandidates(read.items, limit);
+    const picked = pickCommunicationCandidates(read.items, limit, capped);
     if (!picked.length) return [];
     const members: SetMember[] = picked.map((p) => ({
       selector: p.selector,

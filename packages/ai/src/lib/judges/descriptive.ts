@@ -1,5 +1,5 @@
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, type Judge } from './types.js';
+import { isDefaultState, quote, takeUpTo, type Judge } from './types.js';
 
 /** Words that describe nothing when they are the whole heading or label. */
 const VAGUE = new Set([
@@ -68,13 +68,16 @@ export function descriptiveScore(
 }
 
 /** Most suspicious first; ties keep document order. Items with no signal are not sent. */
-export function pickDescriptiveCandidates(items: readonly RawHeadingOrLabel[], limit: number) {
-  return items
+export function pickDescriptiveCandidates(
+  items: readonly RawHeadingOrLabel[],
+  limit: number,
+  capped?: () => void,
+) {
+  const suspicious = items
     .map((item, i) => ({ item, i, score: descriptiveScore(item, items) }))
     .filter((x) => x.score >= 2)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, limit)
-    .map((x) => x.item);
+    .sort((a, b) => b.score - a.score || a.i - b.i);
+  return takeUpTo(suspicious, limit, capped).map((x) => x.item);
 }
 
 export const descriptiveJudge: Judge = {
@@ -84,7 +87,7 @@ export const descriptiveJudge: Judge = {
   promptVersion: 1,
   fix: 'Rewrite the heading or label so it says what the section is about or what to enter ("Delivery address", not "Section 2" or "Info").',
   runsIn: isDefaultState,
-  async select(ctx, { limit }) {
+  async select(ctx, { limit, capped }) {
     await ensureToolkit(ctx.page);
     const items = await ctx.page.evaluate((): RawHeadingOrLabel[] => {
       const h = window.__clearA11y!;
@@ -131,7 +134,7 @@ export const descriptiveJudge: Judge = {
       return [...headings, ...labels].slice(0, 300);
     });
     const pageTitle = items.length ? await ctx.page.title().catch(() => '') : '';
-    return pickDescriptiveCandidates(items, limit).map((item) => ({
+    return pickDescriptiveCandidates(items, limit, capped).map((item) => ({
       selector: item.selector,
       role: item.kind === 'heading' ? 'heading' : item.kind,
       name: item.text,

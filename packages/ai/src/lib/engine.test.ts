@@ -10,6 +10,8 @@ import { createAiEngine, prepareRequest } from './engine.js';
 import { AiProviderError } from './errors.js';
 import { altTextJudge } from './judges/alt-text.js';
 import { JUDGES } from './judges/index.js';
+import type { RawCommunication } from './judges/aria-communication.js';
+import type { RawLink } from './judges/link-purpose.js';
 import type { Candidate, Judge } from './judges/types.js';
 import { createProvider, noneProvider } from './providers/index.js';
 import type { AiProvider, CompletionRequest } from './providers/types.js';
@@ -327,22 +329,84 @@ describe('createAiEngine: per-page gaps', () => {
     },
   };
 
-  it('reports cap with the judge rule id and judges only the cap when a judge has more', async () => {
+  /** A page that answers every `evaluate` with `read` (the toolkit installs ignore it). */
+  const fakePage = (read: unknown) =>
+    ({ evaluate: async () => read, title: async () => 'Shop' }) as unknown as PageContext['page'];
+  const link = (n: number): RawLink => ({
+    selector: `#l${n}`,
+    text: 'Click here',
+    href: `http://127.0.0.1/p${n}`,
+    context: '',
+    heading: '',
+    describedBy: '',
+    title: '',
+    html: '',
+  });
+  const label = (n: number): RawCommunication => ({
+    selector: `#b${n}`,
+    kind: 'label',
+    text: 'Button',
+    role: 'button',
+    visibleText: '',
+    source: 'aria-label',
+    context: '',
+    heading: '',
+    html: '',
+  });
+  const capConfig = resolveConfig({ ai: { provider: 'mock', maxCandidatesPerJudge: 2 } });
+
+  it('reports cap for a per-item judge with more than the limit and sends only the limit', async () => {
+    const provider = recordingProvider(failAnswer);
+    const engine = createAiEngine(capConfig, provider, { judges: ['link-purpose'] });
+    const { ctx, reports } = recordingCtx();
+    const findings = await engine.run({ ...ctx, page: fakePage([1, 2, 3].map(link)) });
+    expect(provider.requests).toHaveLength(2);
+    expect(findings.map((f) => f.target.selector)).toEqual(['#l1', '#l2']);
+    expect(reports).toEqual([{ reason: 'cap', ruleId: 'ai/link-purpose' }]);
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports cap for a set judge with limit + 1 members and sends only limit members', async () => {
+    const provider = recordingProvider(
+      () => '{"items":[{"item":1,"verdict":"pass","confidence":0.9,"reason":"Fine."}]}',
+    );
+    const engine = createAiEngine(capConfig, provider, { judges: ['aria-communication'] });
+    const { ctx, reports } = recordingCtx();
+    const read = { items: [1, 2, 3].map(label), pageTitle: '', mainHeading: '', progress: [] };
+    await engine.run({ ...ctx, page: fakePage(read) });
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0]?.meta?.input['items']).toHaveLength(2);
+    expect(reports).toEqual([{ reason: 'cap', ruleId: 'ai/aria-communication' }]);
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
+  it('reports nothing for a set judge with exactly the limit of members', async () => {
+    const provider = recordingProvider(
+      () => '{"items":[{"item":1,"verdict":"pass","confidence":0.9,"reason":"Fine."}]}',
+    );
+    const engine = createAiEngine(capConfig, provider, { judges: ['aria-communication'] });
+    const { ctx, reports } = recordingCtx();
+    const read = { items: [1, 2].map(label), pageTitle: '', mainHeading: '', progress: [] };
+    await engine.run({ ...ctx, page: fakePage(read) });
+    expect(provider.requests[0]?.meta?.input['items']).toHaveLength(2);
+    expect(reports).toEqual([]);
+    expect(engine.incompleteFamilies()).toEqual([]);
+  });
+
+  it('cuts a custom judge that returns more than the limit and reports cap', async () => {
     const provider = recordingProvider(failAnswer);
     const select = vi.fn(async () => [cand('#a', 'a'), cand('#b', 'b'), cand('#c', 'c')]);
-    const engine = createAiEngine(
-      resolveConfig({ ai: { provider: 'mock', maxCandidatesPerJudge: 2 } }),
-      provider,
-      { judges: [{ ...altTextJudge, select }, fakeJudge([cand('#l', 'l')], 'link-purpose')] },
-    );
+    const engine = createAiEngine(capConfig, provider, {
+      judges: [{ ...altTextJudge, select }, fakeJudge([cand('#l', 'l')], 'link-purpose')],
+    });
     const { ctx, reports } = recordingCtx();
     const findings = await engine.run(ctx);
-    expect(select).toHaveBeenCalledWith(ctx, expect.objectContaining({ limit: 3 }));
+    expect(select).toHaveBeenCalledWith(ctx, expect.objectContaining({ limit: 2 }));
     expect(findings.map((f) => f.target.selector)).toEqual(['#a', '#b', '#l']);
     expect(provider.requests).toHaveLength(3);
+    // Reported once, for the judge that went over; the other judge is under its cap.
     expect(reports).toEqual([{ reason: 'cap', ruleId: 'ai/alt-text' }]);
-    // The per-page entry covers the dropped candidates; the family stays complete.
-    expect(engine.incompleteFamilies()).toEqual([]);
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
   });
 
   it('reports nothing when a judge has exactly the cap', async () => {

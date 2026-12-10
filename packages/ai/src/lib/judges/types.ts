@@ -44,10 +44,29 @@ export interface SetMember {
 }
 
 export interface SelectOptions {
-  /** Max candidates to return. */
+  /**
+   * Max candidates to return (`ai.maxCandidatesPerJudge`). A set judge applies it to the members
+   * of its one candidate.
+   */
   limit: number;
   /** Whether screenshot crops may be captured. */
   images: boolean;
+  /**
+   * Call when `limit` dropped candidates (or set members) the judge would otherwise have sent.
+   * The engine reports the page view incomplete for the judge's rule (`cap`, ADR 0026), so
+   * findings missing there don't count as fixed. Optional: a judge that returns more than
+   * `limit` candidates is cut to `limit` and reported the same way.
+   */
+  capped?: () => void;
+}
+
+/**
+ * The first `limit` items, calling `capped` when that drops any. For judges' candidate
+ * selection: every item past the cap is one the judge would have sent.
+ */
+export function takeUpTo<T>(items: readonly T[], limit: number, capped?: () => void): T[] {
+  if (items.length > limit) capped?.();
+  return items.slice(0, limit);
 }
 
 export interface Judge {

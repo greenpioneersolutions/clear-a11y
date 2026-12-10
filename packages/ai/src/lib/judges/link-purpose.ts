@@ -1,5 +1,5 @@
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, type Judge } from './types.js';
+import { isDefaultState, quote, takeUpTo, type Judge } from './types.js';
 
 /** Link texts that say nothing about the destination on their own. */
 export const GENERIC_LINK_TEXT = new Set([
@@ -54,7 +54,7 @@ export interface RawLink {
  * Links worth asking about: generic text, URL text, one- or two-character text, or the same
  * text as another link that goes somewhere else. Sorted with the most suspicious first.
  */
-export function pickLinkCandidates(links: readonly RawLink[], limit: number) {
+export function pickLinkCandidates(links: readonly RawLink[], limit: number, capped?: () => void) {
   const hrefsByText = new Map<string, Set<string>>();
   for (const l of links) {
     const key = normalizeLinkText(l.text);
@@ -73,7 +73,11 @@ export function pickLinkCandidates(links: readonly RawLink[], limit: number) {
       return { link: l, score, sameTextOtherHrefs };
     })
     .filter((x) => x.score > 0);
-  return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+  return takeUpTo(
+    scored.sort((a, b) => b.score - a.score),
+    limit,
+    capped,
+  );
 }
 
 /** Path + hash of a link, relative to the page origin. Query strings are dropped (may hold tokens). */
@@ -94,7 +98,7 @@ export const linkPurposeJudge: Judge = {
   promptVersion: 1,
   fix: 'Make the link text say where it goes ("Download the 2025 annual report"), or add the missing context to the same sentence, list item or an aria-describedby description.',
   runsIn: isDefaultState,
-  async select(ctx, { limit }) {
+  async select(ctx, { limit, capped }) {
     await ensureToolkit(ctx.page);
     const links = await ctx.page.evaluate((): RawLink[] => {
       const h = window.__clearA11y!;
@@ -114,7 +118,7 @@ export const linkPurposeJudge: Judge = {
         }));
     });
     const pageTitle = links.length ? await ctx.page.title().catch(() => '') : '';
-    return pickLinkCandidates(links, limit).map(({ link, sameTextOtherHrefs }) => ({
+    return pickLinkCandidates(links, limit, capped).map(({ link, sameTextOtherHrefs }) => ({
       selector: link.selector,
       role: 'link',
       name: link.text,
