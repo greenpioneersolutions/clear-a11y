@@ -1,3 +1,4 @@
+import { mkdtempSync } from 'node:fs';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -5,6 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fixturesReposDir, startFixtureServer } from '@clear-a11y/test-utils';
 import { run } from '../src/index.js';
+
+// The project folder the scan index goes in (RFC 0002): a temp folder, never the repo.
+const project = mkdtempSync(join(tmpdir(), 'clear-a11y-cli-project-'));
 
 describe('clear-a11y scan (integration)', () => {
   it('scans a fixture, writes report.json and fails on violations', async () => {
@@ -18,6 +22,7 @@ describe('clear-a11y scan (integration)', () => {
           out: (t) => stdout.push(t),
           err: () => undefined,
           setExitCode: () => undefined,
+          cwd: project,
         },
       );
       expect(code).toBe(1);
@@ -43,6 +48,7 @@ describe('clear-a11y scan (integration)', () => {
       out: (t: string) => stdout.push(t),
       err: () => undefined,
       setExitCode: () => undefined,
+      cwd: project,
     };
     const code = await run(
       ['scan', repo, '--format', 'json,sarif', '--out', out, '--fail-on', 'likely'],
@@ -73,7 +79,12 @@ describe('clear-a11y scan (integration)', () => {
     const stdout: string[] = [];
     const code = await run(
       ['scan', repo, '--out', out, '--engines', 'static', '--max-stories', '2', '--no-screenshots'],
-      { out: (t) => stdout.push(t), err: () => undefined, setExitCode: () => undefined },
+      {
+        out: (t) => stdout.push(t),
+        err: () => undefined,
+        setExitCode: () => undefined,
+        cwd: project,
+      },
     );
     // The icon-only story has a real violation (button without a name): default --fail-on fails.
     expect(code).toBe(1);
@@ -101,11 +112,65 @@ describe('clear-a11y scan (integration)', () => {
           out: () => undefined,
           err: () => undefined,
           setExitCode: () => undefined,
+          cwd: project,
         }),
       ).toBe(0);
     } finally {
       await server.close();
     }
+  });
+});
+
+describe('clear-a11y history (integration)', () => {
+  it('lists two scans of the fixture site from the scan index', async () => {
+    const server = await startFixtureServer();
+    const cwd = await mkdtemp(join(tmpdir(), 'clear-a11y-cli-history-'));
+    const io = { out: () => undefined, err: () => undefined, setExitCode: () => undefined, cwd };
+    const pages = ['static/img-missing-alt.html', 'static/ok.html'];
+    try {
+      for (const [i, page] of pages.entries()) {
+        await run(
+          [
+            'scan',
+            server.url(page),
+            '--engines',
+            'static',
+            '--no-screenshots',
+            '--out',
+            join(cwd, '.clear-a11y', `scan-${i}`),
+          ],
+          io,
+        );
+      }
+    } finally {
+      await server.close();
+    }
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    expect(
+      await run(['history', '--json'], {
+        ...io,
+        out: (t) => stdout.push(t),
+        err: (t) => stderr.push(t),
+      }),
+    ).toBe(0);
+    expect(stderr).toEqual([]);
+    const entries = JSON.parse(stdout.join('')) as Array<{
+      source: string;
+      target: string;
+      narrowed?: string;
+      report: string;
+      pages: Array<{ url: string }>;
+      counts: { violation: number };
+    }>;
+    // Newest first.
+    expect(entries.map((e) => e.report)).toEqual(['scan-1/report.json', 'scan-0/report.json']);
+    expect(entries.map((e) => e.pages[0]?.url)).toEqual(
+      [...pages].reverse().map((p) => server.url(p)),
+    );
+    for (const entry of entries)
+      expect(entry).toMatchObject({ source: 'cli', target: 'url', narrowed: 'engines' });
+    expect(entries[1]?.counts.violation).toBeGreaterThan(0);
   });
 });
 
@@ -150,7 +215,13 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
           'static',
           '--no-screenshots',
         ],
-        { out: () => undefined, err: (t) => stderr.push(t), setExitCode: () => undefined, env },
+        {
+          out: () => undefined,
+          err: (t) => stderr.push(t),
+          setExitCode: () => undefined,
+          cwd: project,
+          env,
+        },
       );
       return { code, stderr: stderr.join('') };
     } finally {
@@ -220,6 +291,7 @@ describe('clear-a11y scan: opt-in run analytics (integration)', () => {
       out: () => undefined,
       err: () => undefined,
       setExitCode: () => undefined,
+      cwd: project,
       env: {},
     };
     const common = ['--engines', 'static', '--no-screenshots', '-c', config];
@@ -273,7 +345,12 @@ describe('clear-a11y review (integration)', () => {
           'Demo Tester',
           '--no-browser',
         ],
-        { out: (t) => stdout.push(t), err: (t) => stdout.push(t), setExitCode: () => undefined },
+        {
+          out: (t) => stdout.push(t),
+          err: (t) => stdout.push(t),
+          setExitCode: () => undefined,
+          cwd: project,
+        },
       );
       const text = stdout.join('');
       expect(code).toBe(0);

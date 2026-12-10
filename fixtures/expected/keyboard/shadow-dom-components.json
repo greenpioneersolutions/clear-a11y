@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/shadow-dom-components.html",
+  "title": "Cart: two web component steppers, then a link with no focus indicator",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/shadow-dom-components#1",
+      "wcag": ["2.4.7"],
+      "selector": "#checkout",
+      "layer": "keyboard",
+      "description": "The Checkout link after two quantity-stepper web components has outline: none and no replacement, so keyboard focus is invisible on it.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

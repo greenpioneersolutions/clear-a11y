@@ -11,8 +11,17 @@ export function padRect(rect: Rect, pad: number, page: { width: number; height: 
 }
 
 /**
- * Screenshot crop around the first element matching `selector`. Returns the artifact path,
- * or undefined when screenshots are off or the element isn't visible.
+ * `deepSelector` notation (`host >>> inner`) as a Playwright selector: Playwright's CSS engine
+ * pierces open shadow roots, and `>>` searches the next part inside each match of the previous one.
+ */
+export function toPlaywrightSelector(selector: string): string {
+  return selector.split(' >>> ').join(' >> ');
+}
+
+/**
+ * Screenshot crop around the first element matching `selector` (CSS, or `deepSelector`
+ * notation). Returns the artifact path, or undefined when screenshots are off or the element
+ * isn't visible.
  */
 export async function captureElement(
   ctx: PageContext,
@@ -22,7 +31,10 @@ export async function captureElement(
 ): Promise<string | undefined> {
   if (!ctx.config.output.screenshots) return undefined;
   try {
-    const box = await ctx.page.locator(selector).first().boundingBox({ timeout: 1_000 });
+    const box = await ctx.page
+      .locator(toPlaywrightSelector(selector))
+      .first()
+      .boundingBox({ timeout: 1_000 });
     if (!box || box.width === 0 || box.height === 0) return undefined;
     const size = await ctx.page.evaluate(() => ({
       width: document.documentElement.scrollWidth,

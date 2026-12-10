@@ -1,8 +1,17 @@
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtempSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
-import { scanRepo, VERSION, type AppScanOptions, type RetestOptions } from '@clear-a11y/runner';
+import { createFinding, diffScans, summarize, type ScanResult } from '@clear-a11y/core';
+import {
+  scanRepo,
+  VERSION,
+  type AppScanOptions,
+  type RetestOptions,
+  type ScanOptions,
+  type WatchHandle,
+  type WatchOptions,
+} from '@clear-a11y/runner';
 import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
@@ -27,27 +36,41 @@ import {
 type AppScanCall = AppScanOptions & { recordDir?: string };
 
 // Only `scanApp` is replaced (app scans need Appium and a device); every other runner export is
-// real. `retest` is the real one behind a spy, so app retests can be checked without a device.
-const { scanAppMock, retestSpy } = vi.hoisted(() => ({
+// real. `retest`, `scan` and `watchRepo` are the real ones behind spies, so tests can stand in a
+// result without a device or a browser.
+const { scanAppMock, retestSpy, scanSpy, watchRepoSpy } = vi.hoisted(() => ({
   scanAppMock: vi.fn<(options: AppScanCall) => Promise<ScanResult>>(),
   retestSpy: vi.fn<(options: RetestOptions) => Promise<ScanResult>>(),
+  scanSpy: vi.fn<(options: ScanOptions) => Promise<ScanResult>>(),
+  watchRepoSpy: vi.fn<(options: WatchOptions) => Promise<WatchHandle>>(),
 }));
 vi.mock('@clear-a11y/runner', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@clear-a11y/runner')>();
   retestSpy.mockImplementation(actual.retest);
-  return { ...actual, scanApp: scanAppMock, retest: retestSpy };
+  scanSpy.mockImplementation(actual.scan);
+  watchRepoSpy.mockImplementation(actual.watchRepo);
+  return {
+    ...actual,
+    scanApp: scanAppMock,
+    retest: retestSpy,
+    scan: scanSpy,
+    watchRepo: watchRepoSpy,
+  };
 });
 
-const io = () => {
+/** Each run gets its own project folder, so the scan index never lands in the repo. */
+const io = (cwd = mkdtempSync(join(tmpdir(), 'clear-a11y-cwd-'))) => {
   const out: string[] = [];
   const err: string[] = [];
   return {
     out,
     err,
+    cwd,
     io: {
       out: (t: string) => out.push(t),
       err: (t: string) => err.push(t),
       setExitCode: () => undefined,
+      cwd,
     },
   };
 };
@@ -100,7 +123,7 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, connect, ai, watch, diff, issues, fix, bench, explain and analytics commands', () => {
+  it('defines scan, retest, report, review, connect, ai, history, coverage, watch, diff, issues, fix, bench, explain and analytics commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
@@ -108,6 +131,8 @@ describe('program', () => {
       'review',
       'connect',
       'ai',
+      'history',
+      'coverage',
       'watch',
       'diff',
       'issues',
@@ -120,6 +145,8 @@ describe('program', () => {
     expect(bench?.commands.map((c) => c.name())).toEqual(['import-audit']);
     const ai = createProgram().commands.find((c) => c.name() === 'ai');
     expect(ai?.commands.map((c) => c.name())).toEqual(['check']);
+    const history = createProgram().commands.find((c) => c.name() === 'history');
+    expect(history?.commands.map((c) => c.name())).toEqual(['prune']);
   });
 
   it('still requires --site and --expected for bench itself', async () => {
@@ -1394,5 +1421,265 @@ describe('--ai and --ai-model', () => {
   it('parseAiTool accepts the three tools and rejects others', () => {
     expect(parseAiTool('codex')).toBe('codex');
     expect(() => parseAiTool('gemini')).toThrow('Use one of copilot, claude, codex.');
+  });
+});
+
+describe('scan index and history (RFC 0002)', () => {
+  const webResult = (url: string, finishedAt: string): ScanResult => {
+    const finding = createFinding({
+      ruleId: 'static/image-alt',
+      wcag: ['1.1.1'],
+      tier: 'likely',
+      confidence: 1,
+      engine: 'engine-static',
+      page: { url },
+      target: { selector: 'img' },
+      message: 'The image has no text alternative.',
+    });
+    return {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: finishedAt,
+      finishedAt,
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings: [finding],
+      errors: [],
+      summary: summarize([finding]),
+    };
+  };
+  const readEntries = async (indexPath: string) =>
+    (await readFile(indexPath, 'utf-8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+  const defaultIndex = (cwd: string) => join(cwd, '.clear-a11y', 'index.jsonl');
+
+  it('scan adds one entry with its source, target, narrowing and a report path relative to the index', async () => {
+    const h = io();
+    scanSpy.mockResolvedValueOnce(webResult('https://a.test/', '2026-12-01T10:00:00.000Z'));
+    const out = join(h.cwd, 'reports');
+    expect(
+      await run(['scan', 'https://a.test/', '--out', out, '--engines', 'static'], {
+        ...h.io,
+        env: {},
+      }),
+    ).toBe(0);
+    const entries = await readEntries(defaultIndex(h.cwd));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      v: 1,
+      source: 'cli',
+      target: 'url',
+      narrowed: 'engines',
+      report: '../reports/report.json',
+      finishedAt: '2026-12-01T10:00:00.000Z',
+      pages: [{ url: 'https://a.test/', state: 'default', viewport: 'desktop' }],
+      optIn: [],
+      counts: { violation: 0, likely: 1, needsReview: 0 },
+    });
+    expect(h.err.join('')).toBe('');
+  });
+
+  it('writes no entry when index.enabled is false, and honours index.path', async () => {
+    const h = io();
+    const config = join(h.cwd, 'c.json');
+    await writeFile(config, JSON.stringify({ index: { enabled: false } }));
+    scanSpy.mockResolvedValueOnce(webResult('https://a.test/', '2026-12-01T10:00:00.000Z'));
+    const out = join(h.cwd, 'out');
+    await run(['scan', 'https://a.test/', '-c', config, '--out', out], { ...h.io, env: {} });
+    await expect(readdir(join(h.cwd, '.clear-a11y'))).rejects.toThrow();
+    expect(await readdir(out)).toContain('report.json');
+
+    await writeFile(config, JSON.stringify({ index: { path: 'scans.jsonl' } }));
+    scanSpy.mockResolvedValueOnce(webResult('https://a.test/', '2026-12-01T10:00:00.000Z'));
+    await run(['scan', 'https://a.test/', '-c', config, '--out', out], { ...h.io, env: {} });
+    expect(await readEntries(join(h.cwd, 'scans.jsonl'))).toMatchObject([
+      { report: 'out/report.json' },
+    ]);
+  });
+
+  it('warns on stderr and still writes the report when the entry cannot be added', async () => {
+    const h = io();
+    scanSpy.mockResolvedValueOnce(webResult('https://a.test/', '2026-12-01T10:00:00.000Z'));
+    const out = join(h.cwd, 'out');
+    expect(
+      await run(['scan', 'https://a.test/', '--out', out, '--format', 'sarif'], {
+        ...h.io,
+        env: {},
+      }),
+    ).toBe(0);
+    expect(h.err.join('')).toMatch(/^clear-a11y: Not added to the scan index .*json format/);
+    expect(await readdir(out)).toEqual(['report.sarif']);
+  });
+
+  it('retest and scan --previous add retest entries; history --json lists them newest first', async () => {
+    const h = io();
+    const previous = join(h.cwd, 'old.json');
+    await writeFile(previous, JSON.stringify(webResult('https://a.test/', '2026-11-01T00:00:00Z')));
+    retestSpy.mockResolvedValueOnce(webResult('https://a.test/', '2026-12-02T10:00:00.000Z'));
+    expect(
+      await run(['retest', previous, '--out', join(h.cwd, '.clear-a11y', 'retest')], {
+        ...h.io,
+        env: {},
+      }),
+    ).toBe(0);
+    retestSpy.mockResolvedValueOnce(webResult('https://b.test/', '2026-12-03T10:00:00.000Z'));
+    await run(['scan', 'https://b.test/', '--previous', previous, '--out', join(h.cwd, 'b')], {
+      ...h.io,
+      env: {},
+    });
+    expect(
+      (await readEntries(defaultIndex(h.cwd))).map((e) => [
+        e['source'],
+        e['narrowed'],
+        e['report'],
+      ]),
+    ).toEqual([
+      ['retest', 'pages', 'retest/report.json'],
+      ['retest', 'pages', '../b/report.json'],
+    ]);
+
+    const listed = io(h.cwd);
+    expect(await run(['history', '--json'], listed.io)).toBe(0);
+    const entries = JSON.parse(listed.out.join('')) as Array<{ report: string }>;
+    expect(entries.map((e) => e.report)).toEqual(['../b/report.json', 'retest/report.json']);
+
+    const filtered = io(h.cwd);
+    await run(
+      ['history', '--json', '--url', 'https://a.test', '--since', '2026-12-02'],
+      filtered.io,
+    );
+    expect(JSON.parse(filtered.out.join(''))).toHaveLength(1);
+
+    const text = io(h.cwd);
+    expect(await run(['history', '--source', 'retest'], text.io)).toBe(0);
+    expect(text.out.join('')).toContain(`2 scans in ${join('.clear-a11y', 'index.jsonl')}`);
+    expect(text.out.join('')).toContain('2026-12-03 10:00 UTC  retest  url  narrowed to pages');
+    expect(text.out.join('')).toContain(`Report: ${join('b', 'report.json')}`);
+  });
+
+  it('history prune drops entries whose report was deleted; --before drops older ones', async () => {
+    const h = io();
+    for (const [url, at, dir] of [
+      ['https://a.test/', '2026-12-01T10:00:00.000Z', 'one'],
+      ['https://b.test/', '2026-12-02T10:00:00.000Z', 'two'],
+      ['https://c.test/', '2026-12-03T10:00:00.000Z', 'three'],
+    ] as const) {
+      scanSpy.mockResolvedValueOnce(webResult(url, at));
+      await run(['scan', url, '--out', join(h.cwd, '.clear-a11y', dir)], { ...h.io, env: {} });
+    }
+    await rm(join(h.cwd, '.clear-a11y', 'two'), { recursive: true });
+
+    const pruned = io(h.cwd);
+    expect(await run(['history', 'prune'], pruned.io)).toBe(0);
+    expect(pruned.out.join('')).toMatch(
+      /^Removed 1 entry \(1 with a missing report\), kept 2, in /,
+    );
+    expect((await readEntries(defaultIndex(h.cwd))).map((e) => e['report'])).toEqual([
+      'one/report.json',
+      'three/report.json',
+    ]);
+
+    const older = io(h.cwd);
+    expect(await run(['history', 'prune', '--before', '2026-12-02'], older.io)).toBe(0);
+    expect(older.out.join('')).toMatch(
+      /^Removed 1 entry \(1 older than 2026-12-02T00:00:00.000Z\), kept 1, in /,
+    );
+    expect((await readEntries(defaultIndex(h.cwd))).map((e) => e['report'])).toEqual([
+      'three/report.json',
+    ]);
+  });
+
+  it('reads another index with --index, reports unreadable lines and handles a missing index', async () => {
+    const h = io();
+    expect(await run(['history'], h.io)).toBe(0);
+    expect(h.out.join('')).toBe(`No scans in ${join('.clear-a11y', 'index.jsonl')}.\n`);
+    const nothing = io(h.cwd);
+    expect(await run(['history', 'prune'], nothing.io)).toBe(0);
+    expect(nothing.out.join('')).toBe(`Nothing to prune in ${defaultIndex(h.cwd)}.\n`);
+    // Neither command creates the index folder.
+    await expect(readdir(join(h.cwd, '.clear-a11y'))).rejects.toThrow();
+
+    const other = join(h.cwd, 'other.jsonl');
+    await writeFile(other, '{"torn');
+    const listed = io(h.cwd);
+    expect(await run(['history', '--index', other, '--json'], listed.io)).toBe(0);
+    expect(listed.out.join('')).toBe('[]\n');
+    expect(listed.err.join('')).toBe(`clear-a11y: skipped 1 unreadable line in ${other}.\n`);
+
+    // --config on the prune subcommand points it at index.path.
+    const config = join(h.cwd, 'c.json');
+    await writeFile(config, JSON.stringify({ index: { path: 'other.jsonl' } }));
+    const pruned = io(h.cwd);
+    expect(await run(['history', 'prune', '--config', config], pruned.io)).toBe(0);
+    expect(pruned.out.join('')).toBe(`Removed 0 entries, kept 0, in ${other}.\n`);
+    expect(pruned.err.join('')).toBe(`clear-a11y: dropped 1 unreadable line from ${other}.\n`);
+    expect(await readFile(other, 'utf-8')).toBe('');
+  });
+
+  it('rejects unknown sources, targets and dates', async () => {
+    for (const argv of [
+      ['history', '--source', 'nope'],
+      ['history', '--target', 'site'],
+      ['history', '--since', 'yesterday'],
+      ['history', 'prune', '--before', '12/01/2026'],
+    ]) {
+      const h = io();
+      expect(await run(argv, h.io)).toBeGreaterThan(0);
+      expect(h.err.join('')).toMatch(/expected (one of|a date)/);
+    }
+  });
+
+  it('watch adds one entry per saved report, listing only the routes that run scanned', async () => {
+    const h = io();
+    const url = 'http://localhost:3000/checkout';
+    const result = webResult(url, '2026-12-04T10:00:00.000Z');
+    const state: ScanResult = {
+      ...result,
+      targets: ['http://localhost:3000/', url],
+      pages: [
+        { url: 'http://localhost:3000/', viewport: 'desktop', states: ['default'] },
+        ...result.pages,
+      ],
+    };
+    watchRepoSpy.mockImplementationOnce(async (options) => {
+      options.onEvent?.({
+        type: 'scanned',
+        files: ['src/checkout.tsx'],
+        urls: [url],
+        firstScan: [url],
+        result,
+        diff: diffScans(undefined, result),
+        state,
+        durationMs: 1,
+      });
+      return {
+        baseUrl: 'http://localhost:3000/',
+        done: Promise.resolve(),
+        trigger: async () => undefined,
+        idle: async () => undefined,
+        stop: async () => undefined,
+      };
+    });
+    const out = join(h.cwd, '.clear-a11y', 'watch');
+    expect(
+      await run(['watch', h.cwd, '--url', 'http://localhost:3000/', '--out', out, '--json'], {
+        ...h.io,
+        env: {},
+      }),
+    ).toBe(0);
+    // The report is saved in the background: wait for its index entry.
+    await vi.waitFor(async () =>
+      expect(await readEntries(defaultIndex(h.cwd))).toMatchObject([
+        {
+          source: 'watch',
+          target: 'url',
+          narrowed: 'pages',
+          report: 'watch/report.json',
+          pages: [{ url, state: 'default', viewport: 'desktop' }],
+        },
+      ]),
+    );
   });
 });

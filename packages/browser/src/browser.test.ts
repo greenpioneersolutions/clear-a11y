@@ -2,10 +2,20 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileArtifactSink, memoryArtifactSink } from './artifacts.js';
-import { captureElement, padRect } from './screenshot.js';
+import { captureElement, padRect, toPlaywrightSelector } from './screenshot.js';
 import type { PageContext } from './types.js';
 import { resolveInside } from './server.js';
 import { createPageContext, isSameDocument } from './session.js';
+
+describe('toPlaywrightSelector', () => {
+  it('chains shadow-root parts and leaves plain CSS alone', () => {
+    expect(toPlaywrightSelector('body > x-a:nth-of-type(2) >>> div > button')).toBe(
+      'body > x-a:nth-of-type(2) >> div > button',
+    );
+    expect(toPlaywrightSelector('x-a >>> x-b >>> button')).toBe('x-a >> x-b >> button');
+    expect(toPlaywrightSelector('#nav > a:nth-of-type(2)')).toBe('#nav > a:nth-of-type(2)');
+  });
+});
 
 describe('padRect', () => {
   it('pads and clamps to the page', () => {
