@@ -1,5 +1,6 @@
 import { resolveConfig } from '@clear-a11y/core';
-import type { NativeNode, ScreenContext } from '@clear-a11y/device';
+import type { KeyboardWalk, NativeNode, ScreenContext } from '@clear-a11y/device';
+import { keyboardRules } from '../rules/keyboard.js';
 import { createNativeEngine, ENGINE_NAME } from './engine.js';
 
 const noop = (): void => undefined;
@@ -44,6 +45,38 @@ const ctx: ScreenContext = {
   log: { debug: noop, info: noop, warn: (m) => warnings.push(m), error: noop },
   artifacts: { save: async () => 'x.png' },
 };
+
+describe('keyboard walk cap', () => {
+  const walkCtx = (keyboard: KeyboardWalk | undefined) => {
+    const calls: [string, { ruleId?: string } | undefined][] = [];
+    const withWalk: ScreenContext = {
+      ...ctx,
+      capture: { ...ctx.capture, ...(keyboard ? { keyboard } : {}) },
+      reportIncomplete: (reason, options) => calls.push([reason, options]),
+    };
+    return { withWalk, calls };
+  };
+
+  it('reports cap once for each keyboard rule when the walk was truncated', async () => {
+    const { withWalk, calls } = walkCtx({ stops: [], cycled: false, truncated: true });
+    await createNativeEngine().run(withWalk);
+    expect(calls).toEqual(keyboardRules.map((r) => ['cap', { ruleId: r.id }]));
+    expect(calls.map((c) => c[1]?.ruleId)).toEqual([
+      'native/keyboard-unreachable',
+      'native/keyboard-trap',
+      'native/focus-order',
+      'native/focus-visible',
+    ]);
+  });
+
+  it('reports nothing for a complete or missing walk', async () => {
+    for (const keyboard of [{ stops: [], cycled: true }, { stops: [], cycled: false }, undefined]) {
+      const { withWalk, calls } = walkCtx(keyboard);
+      await createNativeEngine().run(withWalk);
+      expect(calls).toEqual([]);
+    }
+  });
+});
 
 describe('createNativeEngine', () => {
   it('exposes the engine name', () => {

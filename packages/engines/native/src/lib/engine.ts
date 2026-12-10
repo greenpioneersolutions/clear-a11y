@@ -1,6 +1,6 @@
 import type { Finding } from '@clear-a11y/core';
 import type { NativeEngine, ScreenContext } from '@clear-a11y/device';
-import { keyboardChecks } from '../rules/keyboard.js';
+import { keyboardChecks, keyboardRules } from '../rules/keyboard.js';
 import { platformChecks } from '../rules/platform.js';
 import { structureChecks } from '../rules/structure.js';
 import { visualChecks } from '../rules/visual.js';
@@ -25,6 +25,11 @@ export function createNativeEngine(checks: readonly NativeCheck[] = NATIVE_CHECK
     name: ENGINE_NAME,
     async run(ctx: ScreenContext): Promise<Finding[]> {
       const out: Finding[] = [];
+      // A Tab walk cut by `native.maxTabStops` never visited the rest of the screen, so a
+      // missing keyboard finding proves nothing (ADR 0026, decision 50).
+      if (ctx.capture.keyboard?.truncated) {
+        for (const rule of keyboardRules) ctx.reportIncomplete?.('cap', { ruleId: rule.id });
+      }
       for (const check of checks) {
         try {
           out.push(...(await check(ctx)));
