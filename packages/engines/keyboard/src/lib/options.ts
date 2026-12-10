@@ -13,7 +13,11 @@ export const KeyboardOptionsSchema = z.object({
   maxFindingsPerRule: z.number().int().positive().default(10),
   /** Padding in CSS px around the element for focus-indicator crops (outlines sit outside the box). */
   focusCropPadding: z.number().int().nonnegative().default(8),
-  /** Most elements whose event listeners are inspected for click-not-focusable. */
+  /**
+   * Most elements whose event listeners are inspected for click-not-focusable. A read cap: a
+   * page that fills it is reported (reason `cap`, for `keyboard/click-not-focusable` only), so
+   * the page view becomes partial and loses its page hash. Raising it trades that back.
+   */
   maxClickCandidates: z.number().int().positive().default(300),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;

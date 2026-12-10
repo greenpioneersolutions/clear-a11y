@@ -19,27 +19,28 @@ declare global {
 /**
  * Marks every element that has a click-like listener attached directly to it, using the
  * DevTools protocol (`DOMDebugger.getEventListeners` over the whole tree). Listeners on
- * `window`, `document` and `<body>` are delegation and are ignored.
+ * `window`, `document` and `<body>` are delegation and are ignored. Marks at most `max` and
+ * returns how many listener targets there were.
  */
-async function markListenerTargets(page: Page, max: number): Promise<void> {
+async function markListenerTargets(page: Page, max: number): Promise<number> {
   const cdp = await getCdpSession(page);
   try {
     await cdp.send('DOM.getDocument', { depth: 0 });
     const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' });
-    if (!result.objectId) return;
+    if (!result.objectId) return 0;
     const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
       objectId: result.objectId,
       depth: -1,
       pierce: true,
     });
-    const nodes = [
+    const all = [
       ...new Set(
         listeners
           .filter((l) => CLICK_EVENTS.includes(l.type) && l.backendNodeId !== undefined)
           .map((l) => l.backendNodeId as number),
       ),
-    ].slice(0, max);
-    for (const backendNodeId of nodes) {
+    ];
+    for (const backendNodeId of all.slice(0, max)) {
       const { object } = await cdp
         .send('DOM.resolveNode', { backendNodeId })
         .catch(() => ({ object: undefined }));
@@ -50,13 +51,20 @@ async function markListenerTargets(page: Page, max: number): Promise<void> {
           'function () { if (this instanceof Element) { (window.__clearA11yClickTargets ||= new Set()).add(this); } }',
       });
     }
+    return all.length;
   } finally {
     await cdp.detach().catch(() => undefined);
   }
 }
 
-/** Runs in the page: turns marked listeners, onclick and pointer cursors into candidates. */
-function analyzeClickCandidates(max: number): ClickCandidateInfo[] {
+/**
+ * Runs in the page: turns marked listeners, onclick and pointer cursors into candidates.
+ * `poolFull` says the element sweep stopped at its limit with elements left unswept.
+ */
+function analyzeClickCandidates(max: number): {
+  candidates: ClickCandidateInfo[];
+  poolFull: boolean;
+} {
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
   const listened = window.__clearA11yClickTargets ?? new Set<Element>();
@@ -67,8 +75,12 @@ function analyzeClickCandidates(max: number): ClickCandidateInfo[] {
   const pointer = (el: Element) => getComputedStyle(el).cursor === 'pointer';
 
   const pool = new Set<Element>(listened);
+  let poolFull = false;
   for (const el of Array.from(document.body.querySelectorAll('*'))) {
-    if (pool.size >= max * 4) break;
+    if (pool.size >= max * 4) {
+      poolFull = true;
+      break;
+    }
     if (el.hasAttribute('onclick') || typeof (el as HTMLElement).onclick === 'function') {
       pool.add(el);
     } else if (pointer(el) && !(el.parentElement && pointer(el.parentElement))) {
@@ -101,14 +113,40 @@ function analyzeClickCandidates(max: number): ClickCandidateInfo[] {
       visible: h.isVisible(el) && r.width > 0 && r.height > 0,
     });
   }
-  return out;
+  return { candidates: out, poolFull };
 }
 
-/** Collects elements that act like mouse controls, with the facts the rule needs. */
+/** What one click-candidate read saw, for `clickReadCapped`. */
+export interface ClickRead {
+  /** Elements with a click-like listener of their own (before the `max` limit). */
+  listenerTargets: number;
+  /** The in-page element sweep stopped at its limit. */
+  poolFull: boolean;
+  /** Candidates returned. */
+  candidates: number;
+}
+
+/**
+ * Pure: did `keyboard.maxClickCandidates` (`max`) cut the read? True when listener targets
+ * past `max` went unmarked, the element sweep stopped at its limit, or the read filled `max`
+ * (a full read counts: the code can't tell whether more candidates were left).
+ */
+export function clickReadCapped(read: ClickRead, max: number): boolean {
+  return read.listenerTargets > max || read.poolFull || read.candidates >= max;
+}
+
+/**
+ * Collects elements that act like mouse controls, with the facts the rule needs. `truncated`
+ * says `max` cut the read (`clickReadCapped`).
+ */
 export async function collectClickCandidates(
   page: Page,
   max: number,
-): Promise<ClickCandidateInfo[]> {
-  await markListenerTargets(page, max).catch(() => undefined);
-  return page.evaluate(analyzeClickCandidates, max);
+): Promise<{ candidates: ClickCandidateInfo[]; truncated: boolean }> {
+  const listenerTargets = await markListenerTargets(page, max).catch(() => 0);
+  const { candidates, poolFull } = await page.evaluate(analyzeClickCandidates, max);
+  return {
+    candidates,
+    truncated: clickReadCapped({ listenerTargets, poolFull, candidates: candidates.length }, max),
+  };
 }

@@ -631,18 +631,25 @@ async function checkTrap(ctx: PageContext, walk: WalkResult, out: Findings): Pro
   });
 }
 
-async function checkClickable(
+/**
+ * SC 2.1.1: elements that act like mouse controls but can't be reached with Tab.
+ * `keyboard.maxClickCandidates` is a read cap: when it cut the read, this rule (only) is
+ * reported `cap` on the page view. Exported for tests.
+ */
+export async function checkClickable(
   ctx: PageContext,
   walk: WalkResult,
   options: KeyboardOptions,
   out: Findings,
 ): Promise<void> {
-  const candidates = await collectClickCandidates(ctx.page, options.maxClickCandidates).catch(
-    (err) => {
-      ctx.log.debug('click candidates failed', { error: String(err) });
-      return [];
-    },
-  );
+  const { candidates, truncated } = await collectClickCandidates(
+    ctx.page,
+    options.maxClickCandidates,
+  ).catch((err) => {
+    ctx.log.debug('click candidates failed', { error: String(err) });
+    return { candidates: [], truncated: false };
+  });
+  if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });
   const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
   for (const c of candidates) {
     const tier = classifyClickCandidate(c);
