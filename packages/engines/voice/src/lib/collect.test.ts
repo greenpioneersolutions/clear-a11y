@@ -20,8 +20,22 @@ describe('readControls', () => {
     expect(truncated).toBe(true);
   });
 
-  it('counts a read that exactly fills the limit as truncated', async () => {
-    expect((await readControls(ax(3), 3, read)).truncated).toBe(true);
+  it('does not count a read that exactly fills the limit as truncated', async () => {
+    expect((await readControls(ax(3), 3, read)).truncated).toBe(false);
+  });
+
+  it('is not truncated when only non-actionable or ignored entries follow a full read', async () => {
+    const map = ax(3);
+    map.set(3, { role: 'StaticText', name: 'x', ignored: false });
+    map.set(4, { ...button('hidden'), ignored: true });
+    expect((await readControls(map, 3, read)).truncated).toBe(false);
+  });
+
+  it('is truncated when an actionable entry follows a full read, without reading its facts', async () => {
+    const read4 = vi.fn(read);
+    const { truncated } = await readControls(ax(4), 3, read4);
+    expect(truncated).toBe(true);
+    expect(read4).toHaveBeenCalledTimes(3);
   });
 
   it('is not truncated under the limit', async () => {

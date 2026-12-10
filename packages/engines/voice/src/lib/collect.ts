@@ -293,15 +293,17 @@ export interface VoiceView {
   controls: VoiceControl[];
   /** Elements that act like controls but may not be exposed as one. */
   clickables: ClickableInfo[];
-  /** `maxControls` stopped the control read: controls after the limit went unread. */
+  /** `maxControls` stopped the control read: actionable entries after the limit went unread. */
   truncated: boolean;
 }
 
 /**
  * Reads the visible actionable controls among `ax` in order, up to `maxControls`. `factsOf`
  * returns the in-page facts of one DOM node (undefined or null when it can't be read).
- * `truncated` is true when the read filled the limit; a read of exactly `maxControls` controls
- * counts, as with the other read caps (ADR 0026, decision 51). Exported for tests.
+ * `truncated` is true when the limit left an actionable, exposed entry unread (it may be a
+ * visible control; reading its facts to find out would cost a round trip, so it counts). A read
+ * that exactly fills `maxControls` with nothing actionable after it is not truncated (ADR 0026,
+ * decision 51). Exported for tests.
  */
 export async function readControls(
   ax: ReadonlyMap<number, AxEntry>,
@@ -309,9 +311,13 @@ export async function readControls(
   factsOf: (backendNodeId: number) => Promise<ControlFacts | null | undefined>,
 ): Promise<{ controls: VoiceControl[]; truncated: boolean }> {
   const controls: VoiceControl[] = [];
+  let truncated = false;
   for (const [backendNodeId, node] of ax) {
-    if (controls.length >= maxControls) break;
     if (node.ignored || !isActionableRole(node.role)) continue;
+    if (controls.length >= maxControls) {
+      truncated = true;
+      break;
+    }
     const f = await factsOf(backendNodeId);
     if (!f || !f.visible || !f.selector) continue;
     controls.push({
@@ -324,7 +330,7 @@ export async function readControls(
       tag: f.tag,
     });
   }
-  return { controls, truncated: controls.length >= maxControls };
+  return { controls, truncated };
 }
 
 /**
