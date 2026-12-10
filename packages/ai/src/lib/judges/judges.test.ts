@@ -1,4 +1,5 @@
 import { fileNameOf } from './alt-text.js';
+import { MAX_SET_IMAGES, pickSetImages } from './alt-text-set.js';
 import { contrastRatio, pickColorOnlyCandidates, type RawColorItem } from './color-only.js';
 import { pickDescriptiveCandidates, type RawHeadingOrLabel } from './descriptive.js';
 import { dedupeErrors, isFormInvalidState, type RawError } from './error-clarity.js';
@@ -252,5 +253,29 @@ describe('focus-order', () => {
       { domIndex: 4, tabIndex: 0 },
     ]);
     expect(order.map((o) => o.domIndex)).toEqual([3, 1, 0, 4]);
+  });
+});
+
+describe('pickSetImages', () => {
+  const img = (side: number) => ({ width: side, height: side });
+
+  it('keeps the first MAX_SET_IMAGES content images and calls capped when more were found', () => {
+    const capped = vi.fn();
+    const raw = Array.from({ length: MAX_SET_IMAGES + 1 }, () => img(200));
+    expect(pickSetImages(raw, capped)).toHaveLength(MAX_SET_IMAGES);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls capped when the page read was full, even if few were content images', () => {
+    const capped = vi.fn();
+    const raw = Array.from({ length: MAX_SET_IMAGES * 2 }, (_, i) => img(i < 3 ? 200 : 1));
+    expect(pickSetImages(raw, capped)).toHaveLength(3);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call capped when every content image fits', () => {
+    const capped = vi.fn();
+    expect(pickSetImages([img(200), img(1), img(200)], capped)).toHaveLength(2);
+    expect(capped).not.toHaveBeenCalled();
   });
 });

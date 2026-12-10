@@ -78,6 +78,20 @@ export function isContentImage(img: Pick<RawSetImage, 'width' | 'height'>): bool
 }
 
 /**
+ * The content images a set review judges: the first `MAX_SET_IMAGES` in page order. Calls
+ * `capped` when more were found (the page reads at most `MAX_SET_IMAGES * 2`, so a full read
+ * counts too): the images left out were not judged, so their findings can't look fixed.
+ */
+export function pickSetImages<T extends Pick<RawSetImage, 'width' | 'height'>>(
+  raw: readonly T[],
+  capped?: () => void,
+): T[] {
+  const content = raw.filter(isContentImage);
+  if (raw.length >= MAX_SET_IMAGES * 2 || content.length > MAX_SET_IMAGES) capped?.();
+  return content.slice(0, MAX_SET_IMAGES);
+}
+
+/**
  * Whether a page's images get a set review: at least two content images, at least one with
  * text. A single image is the per-image `alt-text` judge's job; a page of only decorative
  * images has nothing to compare.
@@ -175,7 +189,7 @@ export const altTextSetJudge: Judge = {
   promptVersion: 1,
   fix: 'Read the alt texts in order with the page text: give each image the information only it adds, say what sets similar images apart (step, angle, before or after), and use alt="" when nearby text already says it.',
   runsIn: isDefaultState,
-  async select(ctx, { images }) {
+  async select(ctx, { images, capped }) {
     await ensureToolkit(ctx.page);
     const raw = await ctx.page.evaluate((max: number): RawSetImage[] => {
       const h = window.__clearA11y!;
@@ -228,7 +242,7 @@ export const altTextSetJudge: Judge = {
         };
       });
     }, MAX_SET_IMAGES * 2);
-    const content = raw.filter(isContentImage).slice(0, MAX_SET_IMAGES);
+    const content = pickSetImages(raw, capped);
     if (!shouldReviewSet(content)) return [];
 
     for (const img of content) {
