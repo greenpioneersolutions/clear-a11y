@@ -983,6 +983,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      '@clear-a11y/ui':
+        specifier: workspace:*
+        version: link:../ui
       tslib:
         specifier: 'catalog:'
         version: 2.9.1
@@ -1097,6 +1100,19 @@ importers:
       tslib:
         specifier: 'catalog:'
         version: 2.9.1
+
+  packages/ui:
+    dependencies:
+      preact:
+        specifier: 'catalog:'
+        version: 10.29.8
+      tslib:
+        specifier: 'catalog:'
+        version: 2.9.1
+    devDependencies:
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
 
   tools/bench:
     dependencies:

@@ -1,0 +1,58 @@
+{
+  "name": "@clear-a11y/ui",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "name": "ui",
+    "tags": ["type:util", "scope:ui", "publish:public"],
+    "targets": {
+      "bundle-report-app": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "node scripts/bundle-report-app.mjs",
+          "cwd": "{projectRoot}"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "preact": "catalog:",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "esbuild": "catalog:"
+  },
+  "description": "Clear A11Y UI: Preact components, design tokens, search and the report app shared by the HTML report and Atlas.",
+  "keywords": ["accessibility", "a11y", "wcag", "preact", "report"],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/greenpioneersolutions/clear-a11y.git",
+    "directory": "packages/ui"
+  },
+  "homepage": "https://greenpioneersolutions.github.io/clear-a11y/",
+  "bugs": {
+    "url": "https://github.com/greenpioneersolutions/clear-a11y/issues"
+  },
+  "files": ["dist", "!**/*.tsbuildinfo", "README.md"],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}

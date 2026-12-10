@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/ui": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-import { COLORS } from './styles.js';
+import { COLORS } from './colors.js';
 
 /** WCAG relative luminance contrast ratio of two #rrggbb colors. */
 function contrast(a: string, b: string): number {
@@ -35,6 +35,7 @@ describe.each(['light', 'dark'] as const)('%s palette', (scheme) => {
 
   it.each([
     ['focus ring', c.focus, c.bg],
+    ['focus ring on surface', c.focus, c.surface],
     ['borders', c.border, c.bg],
     ['diagram lines', c.line, c.surface],
     ['backward lines', c.back, c.surface],
