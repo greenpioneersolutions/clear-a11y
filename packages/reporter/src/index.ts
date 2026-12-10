@@ -47,3 +47,4 @@ export {
   type AnalyticsQuery,
   type AnalyticsRunsSummary,
 } from './analytics-html.js';
+export { appendReportToIndex } from './index-report.js';
