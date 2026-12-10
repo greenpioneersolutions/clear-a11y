@@ -82,14 +82,21 @@ export interface PageContext {
    */
   recordPass?: (pass: PassInput) => void;
   /**
-   * Reports that the engine stopped early on this page view: `time-budget` when its per-page time
-   * budget ran out and it skipped work it would otherwise have done (count caps such as
-   * `maxPerKind` don't count). The runner tags it with the engine name and this page view and
-   * lists it in `ScanResult.incompletePages`, so run analytics doesn't count the page view as
-   * covered (ADR 0026). Optional, like `recordPass`: engines call it as
-   * `ctx.reportIncomplete?.('time-budget')`, once per page view is enough.
+   * Reports that the engine did not finish its work on this page view (ADR 0026):
+   * - `time-budget`: its per-page time budget ran out and it skipped work it would otherwise have
+   *   done.
+   * - `cap`: a count cap dropped findings or AI candidates in page order. Exploration caps such as
+   *   `maxPerKind` or `maxStates` don't count.
+   * - `incomplete`: any other gap of an opt-in engine (a failed request, a missing validator, a
+   *   skipped task, a call cap).
+   * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
+   * every finding of the engine on this page view. The runner tags it with the engine name and
+   * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run
+   * analytics don't count findings missing there as fixed. Optional, like `recordPass`: engines
+   * call it as `ctx.reportIncomplete?.('cap', { ruleId })`. One entry per page view and rule id is
+   * kept; repeat calls are ignored and the first reason wins.
    */
-  reportIncomplete?: (reason: IncompletePageReason) => void;
+  reportIncomplete?: (reason: IncompletePageReason, options?: { ruleId?: string }) => void;
   /**
    * Shares an observation with engines that run later on the same page, state and viewport
    * (ADR 0018). Optional, like `recordPass`; the runner tags it with this page view.
