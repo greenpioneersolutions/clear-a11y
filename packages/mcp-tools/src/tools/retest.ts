@@ -12,7 +12,7 @@ import { parseScanResult, RETEST_LABEL, retestHeadline } from '@clear-a11y/repor
 import { parseReviewExport, repoPathOf, retest } from '@clear-a11y/runner';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { reportToolRun } from '../analytics.js';
+import { reportToolRun, type ToolRun } from '../analytics.js';
 import { progressReporter, type ServerContext, type ToolExtra } from '../context.js';
 import { LIMITS, truncate, untrustedBlock } from '../format.js';
 import { checkRepoPath, checkUrl, InputError, MAX_PATH_LENGTH } from '../safety.js';
@@ -364,19 +364,9 @@ export async function runRetest(
         ? 'Some screens could not be captured; their findings are not verifiable.'
         : 'Some pages could not be loaded; their findings are not verifiable.',
     );
-  const stored = await storeScan(ctx, {
-    id,
-    kind: plan.kind,
-    result,
-    dir,
-    notices,
-    ...(plan.repoPath ? { repoRoot: plan.repoPath } : {}),
-    // A retest of an app scan can be retested again (chained), like any other scan.
-    ...(appNative ? { app: { native: appNative } } : {}),
-  });
-  // A retest is a scan too: one opt-in run event with source `retest`, narrowed like
-  // `clear-a11y retest` (ADR 0031). A no-op unless the server has analytics.endpoint.
-  await reportToolRun(ctx, {
+  // A retest is a scan too: source `retest`, narrowed like `clear-a11y retest` (ADR 0031), for
+  // both its run event and its scan index entry.
+  const run: ToolRun = {
     source: 'retest',
     result,
     kind: plan.kind,
@@ -387,7 +377,23 @@ export async function runRetest(
       previous: plan.previousFile,
     },
     gitDir: plan.repoPath ?? ctx.cwd,
-  });
+  };
+  const stored = await storeScan(
+    ctx,
+    {
+      id,
+      kind: plan.kind,
+      result,
+      dir,
+      notices,
+      ...(plan.repoPath ? { repoRoot: plan.repoPath } : {}),
+      // A retest of an app scan can be retested again (chained), like any other scan.
+      ...(appNative ? { app: { native: appNative } } : {}),
+    },
+    run,
+  );
+  // A no-op unless the server has analytics.endpoint.
+  await reportToolRun(ctx, run);
   return retestOutputOf(scanOutput(stored), result.retest as RetestSummary, plan.previousScanId);
 }
 
