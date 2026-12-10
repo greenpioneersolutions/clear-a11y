@@ -1,6 +1,6 @@
 {
   "page": "keyboard/keyboard-trap-video-ok.html",
-  "title": "Comment form: editor and video player with a documented exit",
+  "title": "Clip player: a looping Tab group with a documented exit",
   "correctPattern": true,
   "issues": []
 }

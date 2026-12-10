@@ -136,10 +136,12 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
 }
 
 /**
- * Presses `key` until `presses` presses have moved focus, and reports whether focus ever left
- * `members` (including leaving the document). A press that leaves focus on the same element as
- * the one before (a media player or date input stepping through its built-in controls) is not
- * counted, for up to `MAX_INNER_PRESSES` in a row per element; past that it counts as usual.
+ * Presses `key` until `presses` presses have been counted, and reports whether focus ever left
+ * `members` (including leaving the document). Every press counts except a repeat: a press that
+ * leaves focus on the same element as the one before (a media player or date input stepping
+ * through its built-in controls) is skipped, for up to `MAX_INNER_PRESSES` repeats in a row per
+ * element. The first press always counts (nothing came before it), and repeats past the limit
+ * count as usual.
  */
 export async function escapesSet(
   page: Page,

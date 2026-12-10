@@ -101,7 +101,7 @@ function viewsCell(views: BenchmarkGapView[]): string {
   const names = views.slice(0, MAX_VIEWS).map((v) => {
     const state = v.state === 'default' ? '' : ` (${v.state})`;
     const viewport = manyViewports ? ` @${v.viewport}` : '';
-    return `\`${mdEscape(v.page)}\`${mdEscape(state)}${mdEscape(viewport)}`;
+    return `\`${mdEscape(v.page.replaceAll('`', '%60'))}\`${mdEscape(state)}${mdEscape(viewport)}`;
   });
   const more = views.length - names.length;
   return names.join(', ') + (more > 0 ? ` +${more} more` : '');

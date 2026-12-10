@@ -3,44 +3,57 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Comment form: editor and video player with a documented exit</title>
+    <title>Clip player: a looping Tab group with a documented exit</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      #panel { border: 1px solid #555; padding: 8px 16px; max-width: 480px; }
       video { display: block; margin: 16px 0; background: #222; max-width: 100%; height: auto; }
-      #editor { border: 1px solid #555; min-height: 120px; padding: 8px; max-width: 480px; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>
   </head>
   <body>
     <main>
-      <h1>Leave a comment</h1>
-      <p><a id="before" href="#guidelines">Read the guidelines</a></p>
-      <!-- Correct pattern: the editor uses Tab to indent, but tells users how to leave
-           (Escape, then Tab) and honours it, so focus is never trapped (2.1.2). -->
-      <p id="editor-help">Tab inserts spaces. Press Escape, then Tab, to leave the editor.</p>
-      <div id="editor" role="textbox" aria-multiline="true" aria-label="Comment" aria-describedby="editor-help" contenteditable="true" tabindex="0"></div>
-      <video id="demo" controls preload="none" width="320" height="180">
-        <source src="../_assets/media/product-tour.mp4" type="video/mp4" />
-        <track kind="captions" src="../_assets/media/product-tour.en.vtt" srclang="en" label="English" default />
-        <track kind="descriptions" src="../_assets/media/product-tour.descriptions.vtt" srclang="en" label="Audio descriptions" />
-      </video>
-      <p><button id="post" type="button">Post comment</button></p>
+      <h1>Product tour</h1>
+      <p><button id="before" type="button">Close tour</button></p>
+      <!-- Correct pattern: a non-modal panel keeps Tab and Shift+Tab inside it (a loop), but tells
+           users how to leave (Escape, then Tab) and honours it, so focus is never trapped (2.1.2).
+           The video sits in the middle of the loop, so the exit probe has to step through its
+           built-in controls (a closed shadow root where focus stays on the video) before it
+           reaches the end of the group. -->
+      <div id="panel" role="group" aria-label="Clip player" aria-describedby="panel-help">
+        <p id="panel-help">Tab and Shift+Tab loop around this player. Press Escape, then Tab, to leave the player.</p>
+        <button id="first" type="button">Previous clip</button>
+        <video id="demo" controls preload="none" width="320" height="180">
+          <source src="../_assets/media/product-tour.mp4" type="video/mp4" />
+          <track kind="captions" src="../_assets/media/product-tour.en.vtt" srclang="en" label="English" default />
+          <track kind="descriptions" src="../_assets/media/product-tour.descriptions.vtt" srclang="en" label="Audio descriptions" />
+        </video>
+        <button id="last" type="button">Next clip</button>
+      </div>
+      <p><button id="post" type="button">Continue</button></p>
     </main>
     <script>
-      const editor = document.getElementById('editor');
+      const panel = document.getElementById('panel');
+      const first = document.getElementById('first');
+      const last = document.getElementById('last');
       let leaving = false;
-      editor.addEventListener('keydown', (event) => {
+      panel.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
           leaving = true;
           return;
         }
-        if (event.key === 'Tab' && !leaving) {
+        if (event.key !== 'Tab' || leaving) return;
+        if (!event.shiftKey && event.target === last) {
           event.preventDefault();
-          document.execCommand('insertText', false, '    ');
+          first.focus();
+        } else if (event.shiftKey && event.target === first) {
+          event.preventDefault();
+          last.focus();
         }
       });
-      editor.addEventListener('blur', () => { leaving = false; });
-      editor.addEventListener('input', () => { leaving = false; });
+      panel.addEventListener('focusout', (event) => {
+        if (event.relatedTarget && !panel.contains(event.relatedTarget)) leaving = false;
+      });
     </script>
   </body>
 </html>

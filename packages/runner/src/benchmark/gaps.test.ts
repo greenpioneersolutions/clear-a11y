@@ -235,4 +235,8 @@ describe('the Examples column', () => {
   it('escapes pipes in page names', () => {
     expect(row([{ page: 'a|b' }])).toContain('`a\\|b`');
   });
+
+  it('encodes backticks in page names so the code span stays closed', () => {
+    expect(row([{ page: 'a`b' }])).toContain('`a%60b`');
+  });
 });
