@@ -78,15 +78,20 @@ export const LISTENER_EXAMINE_FACTOR = 4;
  * Marks elements that have a click-like listener attached directly to them, using the DevTools
  * protocol (`DOMDebugger.getEventListeners` over the whole tree). Listeners on `window`,
  * `document` and `<body>` are delegation and are ignored. Only targets that could be findings
- * are marked, at most `max`. Returns true when targets were left unexamined or unmarked: a
- * further target that could be a finding, or targets past `max * LISTENER_EXAMINE_FACTOR`.
+ * are marked, at most `max`. Returns `'left'` when targets were left unexamined or unmarked (a
+ * further target that could be a finding, or targets past `max * LISTENER_EXAMINE_FACTOR`),
+ * `'failed'` when the DevTools read gave no document object (nothing was examined), else `'done'`.
+ * A thrown DevTools error propagates; `collectClickCandidates` turns it into `'failed'`.
  */
-async function markListenerTargets(page: Page, max: number): Promise<boolean> {
+export async function markListenerTargets(
+  page: Page,
+  max: number,
+): Promise<'left' | 'done' | 'failed'> {
   const cdp = await getCdpSession(page);
   try {
     await cdp.send('DOM.getDocument', { depth: 0 });
     const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' });
-    if (!result.objectId) return false;
+    if (!result.objectId) return 'failed';
     const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
       objectId: result.objectId,
       depth: -1,
@@ -101,7 +106,7 @@ async function markListenerTargets(page: Page, max: number): Promise<boolean> {
     ];
     let marked = 0;
     for (const [i, backendNodeId] of all.entries()) {
-      if (i >= max * LISTENER_EXAMINE_FACTOR) return true;
+      if (i >= max * LISTENER_EXAMINE_FACTOR) return 'left';
       const { object } = await cdp
         .send('DOM.resolveNode', { backendNodeId })
         .catch(() => ({ object: undefined }));
@@ -115,10 +120,10 @@ async function markListenerTargets(page: Page, max: number): Promise<boolean> {
       });
       if (counted.value !== true) continue;
       // One more target that could be a finding than the limit allows: it was left out.
-      if (full) return true;
+      if (full) return 'left';
       marked += 1;
     }
-    return false;
+    return 'done';
   } finally {
     await cdp.detach().catch(() => undefined);
   }
@@ -201,13 +206,19 @@ export function clickReadCapped(read: ClickRead): boolean {
 /**
  * Collects elements that act like mouse controls and could be click-not-focusable findings, with
  * the facts the rule needs. `truncated` says `max` cut the read (`clickReadCapped`).
+ * `listenersFailed` says the DevTools listener read failed, so listener-only targets (no `onclick`,
+ * no pointer cursor) were never examined; the in-page sweep still ran.
  */
 export async function collectClickCandidates(
   page: Page,
   max: number,
-): Promise<{ candidates: ClickCandidateInfo[]; truncated: boolean }> {
+): Promise<{ candidates: ClickCandidateInfo[]; truncated: boolean; listenersFailed: boolean }> {
   await page.evaluate(installClickFacts);
-  const listenersLeft = await markListenerTargets(page, max).catch(() => false);
+  const listeners = await markListenerTargets(page, max).catch(() => 'failed' as const);
   const { candidates, poolFull } = await page.evaluate(analyzeClickCandidates, max);
-  return { candidates, truncated: clickReadCapped({ listenersLeft, poolFull }) };
+  return {
+    candidates,
+    truncated: clickReadCapped({ listenersLeft: listeners === 'left', poolFull }),
+    listenersFailed: listeners === 'failed',
+  };
 }

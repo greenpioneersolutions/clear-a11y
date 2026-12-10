@@ -687,7 +687,8 @@ async function checkTrap(
 /**
  * SC 2.1.1: elements that act like mouse controls but can't be reached with Tab.
  * `keyboard.maxClickCandidates` is a read cap: when it cut the read, this rule (only) is
- * reported `cap` on the page view; a read that failed is reported `incomplete` for this rule.
+ * reported `cap` on the page view; a read that failed, or a failed DevTools listener read, is
+ * reported `incomplete` for this rule.
  * Exported for tests.
  */
 export async function checkClickable(
@@ -696,15 +697,20 @@ export async function checkClickable(
   options: KeyboardOptions,
   out: Findings,
 ): Promise<void> {
-  const { candidates, truncated } = await collectClickCandidates(
+  const { candidates, truncated, listenersFailed } = await collectClickCandidates(
     ctx.page,
     options.maxClickCandidates,
   ).catch((err) => {
     // A failed read checked nothing: missing click-not-focusable findings prove nothing here.
     ctx.log.debug('click candidates failed', { error: String(err) });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
-    return { candidates: [], truncated: false };
+    return { candidates: [], truncated: false, listenersFailed: false };
   });
+  if (listenersFailed) {
+    // Listener-only targets were never examined: their findings missing proves nothing.
+    ctx.log.debug('click listener read failed');
+    ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
+  }
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });
   const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
   for (const c of candidates) {
