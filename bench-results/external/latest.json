@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-08T03:06:12.584Z",
+  "generatedAt": "2026-12-10T20:02:23.877Z",
   "overall": {
-    "generatedAt": "2026-12-08T03:06:12.584Z",
+    "generatedAt": "2026-12-10T20:02:23.877Z",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
@@ -15,10 +15,10 @@
       "precision": 0.978
     },
     "findings": {
-      "total": 742,
+      "total": 733,
       "byTier": {
         "violation": 454,
-        "likely": 115,
+        "likely": 106,
         "needs-review": 173
       }
     },
@@ -2500,7 +2500,51 @@
       }
     ],
     "correctPatternPagesWithNoise": 57,
-    "outsideScope": 656
+    "outsideScope": 657,
+    "gaps": {
+      "scans": 695,
+      "scansPartial": 74,
+      "pageViews": 702,
+      "pageViewsWithGap": 75,
+      "pageViewsPartial": 75,
+      "entries": [
+        {
+          "engine": "engine-at",
+          "reason": "cap",
+          "ruleId": "at/announcement-order",
+          "pageViews": 64
+        },
+        {
+          "engine": "engine-at",
+          "reason": "cap",
+          "ruleId": "at/announcement-redundant",
+          "pageViews": 64
+        },
+        {
+          "engine": "engine-at",
+          "reason": "cap",
+          "ruleId": "at/heading-outline",
+          "pageViews": 64
+        },
+        {
+          "engine": "engine-at",
+          "reason": "cap",
+          "ruleId": "at/landmark-navigation",
+          "pageViews": 64
+        },
+        {
+          "engine": "engine-at",
+          "reason": "cap",
+          "ruleId": "at/reading-order",
+          "pageViews": 64
+        },
+        {
+          "engine": "engine-keyboard",
+          "reason": "incomplete",
+          "pageViews": 12
+        }
+      ]
+    }
   },
   "sources": [
     {
@@ -2518,7 +2562,7 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-08T03:06:12.584Z",
+        "generatedAt": "2026-12-10T20:02:23.877Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
@@ -3812,7 +3856,51 @@
           }
         ],
         "correctPatternPagesWithNoise": 53,
-        "outsideScope": 577
+        "outsideScope": 578,
+        "gaps": {
+          "scans": 608,
+          "scansPartial": 73,
+          "pageViews": 615,
+          "pageViewsWithGap": 74,
+          "pageViewsPartial": 74,
+          "entries": [
+            {
+              "engine": "engine-at",
+              "reason": "cap",
+              "ruleId": "at/announcement-order",
+              "pageViews": 64
+            },
+            {
+              "engine": "engine-at",
+              "reason": "cap",
+              "ruleId": "at/announcement-redundant",
+              "pageViews": 64
+            },
+            {
+              "engine": "engine-at",
+              "reason": "cap",
+              "ruleId": "at/heading-outline",
+              "pageViews": 64
+            },
+            {
+              "engine": "engine-at",
+              "reason": "cap",
+              "ruleId": "at/landmark-navigation",
+              "pageViews": 64
+            },
+            {
+              "engine": "engine-at",
+              "reason": "cap",
+              "ruleId": "at/reading-order",
+              "pageViews": 64
+            },
+            {
+              "engine": "engine-keyboard",
+              "reason": "incomplete",
+              "pageViews": 11
+            }
+          ]
+        }
       }
     },
     {
@@ -3830,7 +3918,7 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-08T03:06:12.584Z",
+        "generatedAt": "2026-12-10T20:02:23.877Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
@@ -4429,7 +4517,21 @@
           }
         ],
         "correctPatternNoise": [],
-        "correctPatternPagesWithNoise": 0
+        "correctPatternPagesWithNoise": 0,
+        "gaps": {
+          "scans": 79,
+          "scansPartial": 1,
+          "pageViews": 79,
+          "pageViewsWithGap": 1,
+          "pageViewsPartial": 1,
+          "entries": [
+            {
+              "engine": "engine-keyboard",
+              "reason": "incomplete",
+              "pageViews": 1
+            }
+          ]
+        }
       }
     },
     {
@@ -4447,7 +4549,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-08T03:06:12.584Z",
+        "generatedAt": "2026-12-10T20:02:23.877Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -4460,10 +4562,10 @@
           "precision": 1
         },
         "findings": {
-          "total": 289,
+          "total": 280,
           "byTier": {
             "violation": 171,
-            "likely": 61,
+            "likely": 52,
             "needs-review": 57
           }
         },
@@ -5363,7 +5465,15 @@
           }
         ],
         "correctPatternPagesWithNoise": 4,
-        "outsideScope": 79
+        "outsideScope": 79,
+        "gaps": {
+          "scans": 8,
+          "scansPartial": 0,
+          "pageViews": 8,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "entries": []
+        }
       }
     }
   ]

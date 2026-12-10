@@ -1,15 +1,15 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-08T03:06:12.584Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-10T20:02:23.877Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 608 (336) | 72.8% (198/272) | 97.9% (188/192) | 53 of 336 pages (63 findings) | 577 | 30 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 608 (336) | 72.8% (198/272) | 97.9% (188/192) | 53 of 336 pages (63 findings) | 578 | 30 |
 | [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 79 (0) | 52.4% (43/82) | 93.4% (85/91) | n/a (no passing pages) | 0 | 60 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 37.0% (27/73) | 100.0% (171/171) | 4 of 4 pages (56 findings) | 79 | 37 |
-| **All external sources** | 695 (340) | 62.8% (268/427) | 97.8% (444/454) | 57 of 340 pages (119 findings) | 656 | 127 |
+| **All external sources** | 695 (340) | 62.8% (268/427) | 97.8% (444/454) | 57 of 340 pages (119 findings) | 657 | 127 |
 
-Findings: 742 counted (violation 454, likely 115, needs-review 173).
+Findings: 733 counted (violation 454, likely 106, needs-review 173).
 
 ## Recall by expected layer
 
@@ -154,3 +154,16 @@ Findings: 742 counted (violation 454, likely 115, needs-review 173).
 | 29 | 2.2.1 | Timing Adjustable | 1/5 | alphagov 1 | alphagov: Keyboard Access: Alert shows for a short time |
 | 30 | 2.2.2 | Pause, Stop, Hide | 1/4 | alphagov 1 | alphagov: Images: A distraction is present, an animated gif |
 | 31 | 3.3.3 | Error Suggestion | 1/1 | alphagov 1 | alphagov: Forms: Error messages - no suggestion for corrections given, e.g. required format |
+
+## Gaps (ADR 0026)
+
+75 of 702 page views (10.7%) had a gap; 75 page views in 74 of 695 scans would make a run partial.
+
+| Engine | Reason | Rule | Page views |
+|---|---|---|---|
+| engine-at | cap | at/announcement-order | 64 |
+| engine-at | cap | at/announcement-redundant | 64 |
+| engine-at | cap | at/heading-outline | 64 |
+| engine-at | cap | at/landmark-navigation | 64 |
+| engine-at | cap | at/reading-order | 64 |
+| engine-keyboard | incomplete | (engine-wide) | 12 |
