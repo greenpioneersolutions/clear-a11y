@@ -1,6 +1,6 @@
-import { readFile, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { CLI_TOOLS, type CliTool } from '@clear-a11y/runner';
+import { CLI_TOOLS, readConfigFile, type CliTool } from '@clear-a11y/runner';
 import {
   TIERS,
   ViewportSchema,
@@ -233,9 +233,7 @@ export async function buildConfig(
     Partial<ScanFlags>,
   appId?: string,
 ): Promise<ClearA11yConfigInput> {
-  const file: ClearA11yConfigInput = flags.config
-    ? JSON.parse(await readFile(flags.config, 'utf-8'))
-    : {};
+  const file: ClearA11yConfigInput = flags.config ? await readConfigFile(flags.config) : {};
   // Repo-scan flags go to the `repo` section (validated by @clear-a11y/repo).
   const repo: Record<string, unknown> = {
     ...(flags.trustRepoPlugins ? { trustRepoPlugins: true } : {}),

@@ -3,6 +3,7 @@ import { resolveConfig, type ClearA11yConfigInput, type ScanResult } from '@clea
 import { scanApp, type AppScanOptions } from '@clear-a11y/runner';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { reportToolRun } from '../analytics.js';
 import { progressReporter, type ServerContext, type ToolExtra } from '../context.js';
 import { checkAppId, checkAppiumUrl, checkAppPath, checkDeepLink, InputError } from '../safety.js';
 import { scanAppInput, scanOutput as scanOutputSchema } from '../schemas.js';
@@ -129,6 +130,15 @@ export async function runScanApp(
     dir,
     notices: [...plan.notices, APP_RESCAN_NOTICE],
     app: { native: plan.native },
+  });
+  // Opt-in run analytics (ADR 0031): app scans are `partial` (only the listed screens).
+  await reportToolRun(ctx, {
+    source: 'mcp',
+    result,
+    kind: 'app',
+    config,
+    flags: {},
+    gitDir: ctx.cwd,
   });
   return scanOutput(stored);
 }

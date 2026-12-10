@@ -21,6 +21,7 @@ export class McpService implements OnApplicationShutdown {
     @Inject(DNS_LOOKUP) lookup: Lookup,
     @Inject(MCP_LAUNCH) launch: BrowserLauncher | undefined,
   ) {
+    // No `config`: the remote endpoint never sends run analytics events (ADR 0031, decision 6).
     this.context = createContext({
       outDir: join(config.dataDir, 'mcp'),
       log: consoleLogger('warn'),

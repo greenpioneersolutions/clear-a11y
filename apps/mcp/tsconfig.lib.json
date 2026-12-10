@@ -12,6 +12,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../packages/runner/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/mcp-tools/tsconfig.lib.json"
     },
     {

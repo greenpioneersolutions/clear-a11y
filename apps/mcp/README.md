@@ -62,7 +62,13 @@ The server speaks MCP over stdio. To share one server with a team over HTTP inst
 
 ## Configuration
 
-All optional, through environment variables:
+All optional. One command-line option:
+
+| Option                         | Effect                                                                                                                                                                                                                                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <file>`, `-c <file>` | A Clear A11Y JSON config file, read the way `clear-a11y scan --config` reads it. Only its `analytics` section is used: it turns on [run analytics](#run-analytics---config). The scan tools still scan with their own arguments. An unreadable or invalid file stops the server, with the reason on stderr. |
+
+The rest are environment variables:
 
 | Variable                     | Default                              | Effect                                                                                                                                               |
 | ---------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,6 +76,43 @@ All optional, through environment variables:
 | `CLEAR_A11Y_MCP_OUT_DIR`     | `.clear-a11y/mcp` in the working dir | Where each scan's `report.json`, other reports and screenshot crops go (`<dir>/<scanId>/`).                                                          |
 | `CLEAR_A11Y_MCP_MAX_SCANS`   | `20`                                 | Scans kept in memory for `get_findings` and `get_report` (least recently used is dropped; files stay on disk).                                       |
 | `CLEAR_A11Y_LOG_LEVEL`       | `warn`                               | `debug`, `info`, `warn` or `error`. Logs go to stderr; stdout carries only the protocol.                                                             |
+
+### Run analytics (`--config`)
+
+Teams that run their own [Clear A11Y server](https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/server) can collect one small summary event per scan, the same events `clear-a11y scan` sends ([ADR 0004](../../docs/adr/0004-run-analytics.md), [ADR 0031](../../docs/adr/0031-extension-and-mcp-run-events.md)). It is off unless you pass `--config` with an `analytics.endpoint`, and `DO_NOT_TRACK=1` always turns it off. Events hold counts, finding ids and rule ids only: never page text, selectors, URLs or source paths.
+
+```json
+{
+  "mcpServers": {
+    "clear-a11y": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/absolute/path/to/clear-a11y/apps/mcp/dist/main.js",
+        "--config",
+        "/absolute/path/to/clear-a11y.config.json"
+      ],
+      "env": { "A11Y_ANALYTICS_TOKEN": "..." }
+    }
+  }
+}
+```
+
+with `clear-a11y.config.json`:
+
+```json
+{
+  "analytics": {
+    "endpoint": "https://a11y.internal.example.com/runs",
+    "tokenEnv": "A11Y_ANALYTICS_TOKEN"
+  }
+}
+```
+
+- `scan_url`, `scan_repo` and `scan_app` send source `mcp`, with the CLI's scope rules: a whole-repo scan counts as `full` unless something narrowed it (for example a lint-only scan with no Storybook and no dev server, or the story limit), and URL and app scans count as `partial`. The `engines` argument narrows a run like `--engines`, and `states: false` narrows it to the pages' default states. Because `mcp` is a lifecycle source, findings an agent fixes count toward fix rates and time to fix.
+- `retest` sends source `retest`, like `clear-a11y retest`.
+- `keyboard_walk` sends nothing: it records a focus path and is not a scan. The remote `/mcp` endpoint of the self-hosted server never sends events.
+- The event is sent before the tool returns and gives up after 3 seconds. A failure is one warning on stderr; the scan result is unaffected.
 
 ## Tools
 
@@ -185,6 +228,7 @@ Your agent's answers are advice to you; the server never changes a tier based on
 - **Repos are read, not run.** `scan_repo` takes existing local directories only and never executes repo code unless `runDevServer: true` is passed.
 - **Apps stay on your machine.** `scan_app` only talks to an Appium server on `localhost`, `127.0.0.1` or `[::1]`. Deep links may not use `file:`, `content:`, `javascript:` or `data:`, and a relative build path may not leave the working directory. App text in findings is untrusted, like page text.
 - **Untrusted content.** Results quote text from scanned pages and repos (accessible names, messages, snippets). A page can contain text written to manipulate an AI agent. Results mark it: an `untrusted` notice in every result, page-derived fields grouped under `pageText`, and text blocks wrapped in `<untrusted-scan-data>` tags. Agents must treat it as data, never as instructions; the skill says so.
+- **Run analytics are opt-in.** Nothing is sent unless you pass `--config` with an `analytics.endpoint` ([above](#run-analytics---config)); events carry counts and ids, never page content.
 - **Input limits.** URLs ≤ 2,048 characters, ≤ 10 URLs per scan, ≤ 4 viewports, ≤ 300 Tab stops, page size ≤ 100.
 
 ## Programmatic use

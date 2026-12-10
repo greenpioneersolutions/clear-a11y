@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanNarrowing, scanScope } from './scope.js';
+import { crawlCapped, repoRuntimeGaps, scanNarrowing, scanScope } from './scope.js';
 
 describe('scanScope', () => {
   it('is full and not narrowed for a plain repo scan', () => {
@@ -62,6 +62,14 @@ describe('scanScope', () => {
     expect(scanScope({ kind: 'repo' }, flags)).toEqual({ scope: 'partial', narrowed: 'pages' });
   });
 
+  it('is page-narrowed when hidden states were not opened (MCP states: false)', () => {
+    expect(scanScope({ kind: 'url' }, { noStates: true })).toEqual({
+      scope: 'partial',
+      narrowed: 'pages',
+    });
+    expect(scanScope({ kind: 'repo' }, { noStates: false })).toEqual({ scope: 'full' });
+  });
+
   it('is full when the repo scan had a runtime layer that finished', () => {
     expect(
       scanScope(
@@ -113,5 +121,55 @@ describe('scanNarrowing', () => {
     expect(scanNarrowing({ previous: 'r.json' })).toBe('pages');
     expect(scanNarrowing({})).toBeUndefined();
     expect(scanNarrowing({ enginesOff: true, previous: 'r.json' })).toBe('engines');
+  });
+});
+
+describe('repoRuntimeGaps', () => {
+  it('reports nothing for a runtime layer that scanned pages and finished', () => {
+    const gaps = repoRuntimeGaps({ pages: 3 });
+    expect(gaps).toEqual({
+      storiesCapped: false,
+      lintOnly: false,
+      budgetExhausted: false,
+      bootCrawlCapped: false,
+      runtimeFailed: false,
+      storyFiltered: false,
+      lintTruncated: false,
+    });
+    expect(scanScope({ kind: 'repo' }, gaps)).toEqual({ scope: 'full' });
+  });
+
+  it('is lint only when the runtime layer scanned no pages', () => {
+    expect(repoRuntimeGaps({ pages: 0 }).lintOnly).toBe(true);
+    expect(scanScope({ kind: 'repo' }, repoRuntimeGaps({ pages: 0 }))).toEqual({
+      scope: 'partial',
+      narrowed: 'pages',
+    });
+  });
+
+  it.each([
+    'storiesCapped',
+    'budgetExhausted',
+    'bootCrawlCapped',
+    'runtimeFailed',
+    'storyFiltered',
+    'lintTruncated',
+  ] as const)('carries %s over from the runtime summary', (key) => {
+    const gaps = repoRuntimeGaps({ pages: 2, [key]: true });
+    expect(gaps[key]).toBe(true);
+    expect(scanNarrowing(gaps)).toBe('pages');
+  });
+});
+
+describe('crawlCapped', () => {
+  const pages = (...urls: string[]) => ({ pages: urls.map((url) => ({ url })) }) as never;
+
+  it('is true when a crawl reached its page limit (distinct URLs)', () => {
+    expect(crawlCapped(pages('a', 'b'), { enabled: true, maxPages: 2 })).toBe(true);
+    expect(crawlCapped(pages('a', 'a', 'b'), { enabled: true, maxPages: 3 })).toBe(false);
+  });
+
+  it('is false without a crawl', () => {
+    expect(crawlCapped(pages('a', 'b'), { enabled: false, maxPages: 1 })).toBe(false);
   });
 });
