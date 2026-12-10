@@ -42,8 +42,8 @@ Modal dialogs may keep focus inside, as long as Escape or a close button inside 
 
 ## How it's detected
 
-1. The Tab walk stops when a stop repeats. `detectCycle(sequence)` finds the loop.
-2. If the loop covers fewer elements than the page has tabbable elements (`isStrictSubset`), the engine presses Shift+Tab up to loop size + 2 times, then Escape followed by Tab, and checks whether focus ever leaves the loop.
+1. The Tab walk stops when a stop repeats. A repeat of the same element is followed for up to 20 presses first (media players and date inputs step through their own controls). `detectCycle(sequence)` finds the loop.
+2. If the loop covers fewer elements than the page has tabbable elements (`isStrictSubset`), the engine presses Shift+Tab up to loop size + 2 times, then Escape followed by Tab, and checks whether focus ever leaves the loop. Presses that leave focus on the same element (up to 20 in a row per element) are not counted against that limit.
 3. If it never leaves, and the loop is not inside an open modal dialog (`dialog[open]`, `[aria-modal=true]`) that has a button, the engine looks for an exit the page tells users about. `parseAdvisedExitKeys` reads the page's visible text for key combinations with a modifier, such as "Press Ctrl+M to exit" (at most three; browser shortcuts such as Ctrl+W are never sent). It presses each one inside the loop, then Tab, and checks whether focus leaves. SC 2.1.2 allows a non-standard exit when users are advised of it, so an advised exit that works is not a trap. This matches W3C ACT rule [80af7b](https://www.w3.org/WAI/standards-guidelines/act/rules/80af7b/): instructions that name no key, or a key that does nothing, still fail.
 4. If nothing gets focus out, it is a trap. The finding lists any advised keys that were tried.
 

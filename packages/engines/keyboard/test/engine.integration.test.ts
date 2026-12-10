@@ -37,6 +37,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-not-visible-ok.html',
       'keyboard/focus-obscured-ok.html',
       'keyboard/keyboard-trap-ok.html',
+      'keyboard/keyboard-trap-video-ok.html',
       'keyboard/keyboard-trap-advised-exit-ok.html',
       'keyboard/modal-contained-ok.html',
       'keyboard/click-not-focusable-ok.html',
