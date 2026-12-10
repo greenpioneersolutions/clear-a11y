@@ -2,7 +2,10 @@ import { z } from 'zod';
 
 /** `config.keyboard`: options for engine-keyboard. Unknown keys are ignored. */
 export const KeyboardOptionsSchema = z.object({
-  /** Most Tab presses in one walk. */
+  /**
+   * Most Tab presses in one walk. A read cap: a walk that reaches it is reported (reason `cap`),
+   * so the page view becomes partial and loses its page hash. Raising it trades that back.
+   */
   maxStops: z.number().int().positive().default(150),
   /** Stops whose focus indicator is checked with screenshots (two crops each). */
   focusVisibleMaxStops: z.number().int().nonnegative().default(40),

@@ -52,13 +52,15 @@ Overlay rules run only when the runner hands over an overlay state from the stat
 
 | Option                 | Default | Meaning                                                  |
 | ---------------------- | ------- | -------------------------------------------------------- |
-| `maxStops`             | 150     | Most Tab presses in one walk.                            |
+| `maxStops`             | 150     | Most Tab presses in one walk. Reaching it is reported.   |
 | `focusVisibleMaxStops` | 40      | Stops whose focus indicator is checked with screenshots. |
 | `maxFindingsPerRule`   | 10      | Findings per rule per page state.                        |
 | `focusCropPadding`     | 8       | CSS px around the element in focus-indicator crops.      |
 | `maxClickCandidates`   | 300     | Elements whose event listeners are inspected.            |
 
 When `maxFindingsPerRule` drops a finding, the scan report lists the page view and rule in `incompletePages` (reason `cap`), so diffs and retests don't call the dropped finding fixed.
+
+`maxStops` is a read cap: the walk is meant to see the whole Tab order. When a walk uses all `maxStops` presses without focus leaving the page or a stop repeating, the stops after the limit go unchecked, so the engine lists that page view in `incompletePages` with reason `cap` and no rule id. That entry covers every keyboard finding on the page view. In run analytics it makes the run `partial` and leaves the page view out of the page hashes. Raise `maxStops` to trade that back. `focusVisibleMaxStops` is a sampling cap: reaching it is not reported (ADR 0026, decision 51).
 
 ## Development
 

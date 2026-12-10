@@ -2,7 +2,13 @@ import type { PageContext } from '@clear-a11y/browser';
 import type { IncompletePageReason } from '@clear-a11y/core';
 import { focusOrderBackwardRule } from '../rules/focus-order-backward.js';
 import { keyboardTrapRule } from '../rules/keyboard-trap.js';
-import { createKeyboardEngine, ENGINE_NAME, Findings, type Draft } from './engine.js';
+import {
+  createKeyboardEngine,
+  ENGINE_NAME,
+  Findings,
+  reportWalkCap,
+  type Draft,
+} from './engine.js';
 import { parseKeyboardOptions } from './options.js';
 import { clipAround } from './screenshot.js';
 import { toFocusStop } from './walker.js';
@@ -51,6 +57,33 @@ describe('Findings cap', () => {
     await out.add(draft(focusOrderBackwardRule, '#b'), undefined);
     expect(out.list).toHaveLength(2);
     expect(reports).toEqual([]);
+  });
+});
+
+describe('reportWalkCap', () => {
+  function setup() {
+    const reports: { reason: IncompletePageReason; ruleId?: string }[] = [];
+    const ctx = {
+      reportIncomplete: (reason: IncompletePageReason, options?: { ruleId?: string }) =>
+        reports.push({ reason, ...options }),
+    };
+    return { ctx, reports };
+  }
+
+  it('reports one engine-wide cap when the walk used every press', () => {
+    const { ctx, reports } = setup();
+    reportWalkCap(ctx, 'max');
+    expect(reports).toEqual([{ reason: 'cap' }]);
+  });
+
+  it.each(['wrapped', 'cycle', 'frame'] as const)('reports nothing when the walk %s', (end) => {
+    const { ctx, reports } = setup();
+    reportWalkCap(ctx, end);
+    expect(reports).toEqual([]);
+  });
+
+  it('tolerates a context without reportIncomplete', () => {
+    expect(() => reportWalkCap({}, 'max')).not.toThrow();
   });
 });
 

@@ -69,7 +69,14 @@ import {
 } from './page-scripts.js';
 import { measureFocusIndicator, preparePage, type FocusMeasure } from './screenshot.js';
 import { detectCycle, isStrictSubset } from './trap.js';
-import { escapesSet, toFocusStop, walkFocus, type WalkResult, type WalkStop } from './walker.js';
+import {
+  escapesSet,
+  toFocusStop,
+  walkFocus,
+  type WalkEnd,
+  type WalkResult,
+  type WalkStop,
+} from './walker.js';
 
 export const ENGINE_NAME = 'engine-keyboard';
 
@@ -158,6 +165,16 @@ export class Findings {
   }
 }
 
+/**
+ * `keyboard.maxStops` is a read cap: the walk is meant to cover the whole Tab order. When it ran
+ * out of presses (`end === 'max'`), stops after the limit went unchecked, so the engine reports
+ * this page view incomplete. The entry has no rule id: every walk-based check reads the walk.
+ * Exported for tests.
+ */
+export function reportWalkCap(ctx: Pick<PageContext, 'reportIncomplete'>, end: WalkEnd): void {
+  if (end === 'max') ctx.reportIncomplete?.('cap');
+}
+
 /** A window of the focus path around one stop. */
 function pathAround(stops: readonly WalkStop[], index: number, backward = new Set<number>()) {
   const from = Math.max(0, index - PATH_WINDOW);
@@ -225,6 +242,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     },
   });
   ctx.log.debug('focus walk', { stops: walk.stops.length, end: walk.end, fromTop: walk.fromTop });
+  reportWalkCap(ctx, walk.end);
 
   await reportContextChanges(walk, contextChanges, out);
   await reportFocusOrder(walk, out);
