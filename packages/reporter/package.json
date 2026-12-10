@@ -20,6 +20,7 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
+    "@clear-a11y/browser": "workspace:*",
     "zod": "catalog:"
   },
   "license": "Apache-2.0",
@@ -58,6 +59,9 @@
       "type:feature",
       "scope:reporter",
       "publish:public"
-    ]
+    ],
+    "targets": {
+      "test-integration": {}
+    }
   }
 }

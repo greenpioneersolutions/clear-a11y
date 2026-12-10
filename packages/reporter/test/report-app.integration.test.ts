@@ -1,0 +1,259 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  launchBrowser,
+  startStaticServer,
+  type BrowserSession,
+  type Page,
+  type StaticServer,
+} from '@clear-a11y/browser';
+import { createFinding, type Finding, type Tier } from '@clear-a11y/core';
+import { toHtml } from '../src/index.js';
+import { hostileFinding, sampleFindings, sampleResult } from './sample.js';
+
+/** 25 rules x 2 pages + the 3 sample findings: 28 problems, so the list has 2 pages of 20. */
+function manyFindings(): Finding[] {
+  const tiers: Tier[] = ['violation', 'likely', 'needs-review'];
+  const out: Finding[] = [];
+  for (let i = 0; i < 25; i++) {
+    const tier = tiers[i % 3] as Tier;
+    for (const url of ['http://127.0.0.1:4173/a.html', 'http://127.0.0.1:4173/b.html'])
+      out.push(
+        createFinding({
+          ruleId: `test/rule-${String(i).padStart(2, '0')}`,
+          wcag: ['1.4.3'],
+          tier,
+          confidence: 0.9,
+          engine: 'engine-static',
+          page: { url },
+          target: { selector: `#el-${i}` },
+          message: `Problem number ${i} on ${url}`,
+          ...(tier === 'needs-review' ? { question: `Is element ${i} fine?` } : {}),
+        }),
+      );
+  }
+  return [...out, ...sampleFindings()];
+}
+
+const TOTAL = 53;
+
+async function expectText(page: Page, selector: string, text: string): Promise<void> {
+  await page.waitForFunction(
+    ([sel, t]) => document.querySelector(sel as string)?.textContent?.includes(t as string),
+    [selector, text],
+    { timeout: 5_000 },
+  );
+}
+
+const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? '');
+
+describe('report app (integration)', () => {
+  let server: StaticServer;
+  let session: BrowserSession;
+  let url: string;
+  let hostileUrl: string;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-report-app-'));
+    await writeFile(join(dir, 'report.html'), toHtml(sampleResult(manyFindings())));
+    await writeFile(join(dir, 'hostile.html'), toHtml(sampleResult([hostileFinding()])));
+    server = await startStaticServer({ root: dir });
+    url = server.url('report.html');
+    hostileUrl = server.url('hostile.html');
+    session = await launchBrowser();
+  }, 120_000);
+
+  afterAll(async () => {
+    await session?.close();
+    await server?.close();
+  });
+
+  async function open(hash = '', width = 1280, target = url) {
+    const opened = await session.newPage({
+      name: width < 600 ? 'reflow' : 'desktop',
+      width,
+      height: 800,
+    });
+    const errors: string[] = [];
+    opened.page.on('pageerror', (e) => errors.push(e.message));
+    opened.page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await opened.page.goto(target + hash);
+    await opened.page.waitForSelector('html.ca-js');
+    return { page: opened.page, close: () => opened.close(), errors };
+  }
+
+  it('turns the report into a sidebar app that opens on the summary', async () => {
+    const { page, close, errors } = await open();
+    try {
+      expect(await page.locator('nav.toc').isVisible()).toBe(false);
+      expect(await page.locator('.ca-store').isVisible()).toBe(false);
+      expect(await page.getByRole('navigation', { name: 'Report sections' }).count()).toBe(1);
+      expect(await page.locator('nav.ca-side [aria-current="page"]').textContent()).toBe('Summary');
+      expect(await page.locator('#summary').isVisible()).toBe(true);
+      expect(await page.locator('article.finding:visible').count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('pages through problems, keeps focus on the pager, and opens a problem', async () => {
+    const { page, close, errors } = await open();
+    try {
+      await page.getByRole('link', { name: /^Findings \(/ }).click();
+      await page.waitForFunction(() => document.activeElement?.id === 'ca-findings-h');
+      expect(await page.locator('.ca-list .ca-row').count()).toBe(20);
+      await expectText(page, '.ca-list [role="status"]', 'Showing 1–20 of 28 problems');
+      await page.getByRole('button', { name: 'Next page' }).click();
+      await expectText(page, '.ca-list [role="status"]', 'Showing 21–28 of 28 problems');
+      expect(await page.locator('.ca-list .ca-row').count()).toBe(8);
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Next page');
+      expect(
+        await page.getByRole('button', { name: 'Next page' }).getAttribute('aria-disabled'),
+      ).toBe('true');
+      await page.locator('.ca-list .ca-row a').first().click();
+      await page.waitForFunction(() => document.activeElement?.id === 'ca-detail-h');
+      expect(await page.locator('.ca-detail article.finding').count()).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('steps through instances without moving focus', async () => {
+    const { page, close } = await open(`#findings/problem/${encodeURIComponent('test/rule-00')}`);
+    try {
+      expect(await activeId(page)).toBe('ca-detail-h');
+      await expectText(page, '.ca-stepper [role="status"]', 'Instance 1 of 2');
+      const first = await page.locator('.ca-detail article.finding').getAttribute('id');
+      await page.getByRole('button', { name: 'Next instance' }).click();
+      await expectText(page, '.ca-stepper [role="status"]', 'Instance 2 of 2');
+      expect(await page.locator('.ca-detail article.finding').getAttribute('id')).not.toBe(first);
+      expect(new URL(page.url()).hash).toMatch(/^#findings\/problem\/test%2Frule-00\/\d+$/);
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Next instance');
+    } finally {
+      await close();
+    }
+  });
+
+  it('opens old #finding-N and #question-N links in the right view', async () => {
+    const { page, close } = await open('#finding-1');
+    try {
+      expect(await page.locator('.ca-detail #finding-1').isVisible()).toBe(true);
+      expect(await activeId(page)).toBe('ca-detail-h');
+      const question = await page.evaluate(
+        () => document.querySelector('fieldset.question')?.id ?? '',
+      );
+      await page.evaluate((id) => {
+        location.hash = id;
+      }, `#${question}`);
+      await page.waitForFunction((id) => document.activeElement?.id === id, question);
+      expect(await page.locator(`.ca-view #${question}`).isVisible()).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('filters by tier from the summary tier links', async () => {
+    const { page, close } = await open('#tier-violation');
+    try {
+      expect(await page.locator('#ca-tier').inputValue()).toBe('violation');
+      await expectText(page, '#ca-list-h', 'Problems (10)');
+    } finally {
+      await close();
+    }
+  });
+
+  it('saves review answers after the app moves the review form', async () => {
+    const { page, close } = await open('#review-queue');
+    try {
+      const first = page.locator('.ca-view fieldset.question').first();
+      const findingId = await first.getAttribute('data-finding-id');
+      await first.getByLabel('No').check();
+      await expectText(page, '#review-status', 'Saved in this browser.');
+      expect(await page.getByRole('button', { name: 'Download answers (JSON)' }).isVisible()).toBe(
+        true,
+      );
+      await page.reload();
+      await page.waitForSelector('html.ca-js');
+      const again = page.locator(`fieldset[data-finding-id="${findingId}"]`);
+      expect(await again.getByLabel('No').isChecked()).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('prints the whole plain report, then restores the app', async () => {
+    const { page, close } = await open(`#findings/problem/${encodeURIComponent('test/rule-00')}`);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+      await page.emulateMedia({ media: 'print' });
+      expect(await page.locator('article.finding:visible').count()).toBe(TOTAL);
+      expect(await page.locator('.ca-host').isVisible()).toBe(false);
+      await page.emulateMedia({ media: 'screen' });
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      expect(await page.locator('.ca-detail article.finding').count()).toBe(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it('shows the list or the detail at 320 px, with a way back', async () => {
+    const { page, close } = await open(
+      `#findings/problem/${encodeURIComponent('test/rule-00')}`,
+      320,
+    );
+    try {
+      expect(await page.locator('.ca-list').isVisible()).toBe(false);
+      expect(await page.locator('.ca-detail').isVisible()).toBe(true);
+      await page.getByRole('button', { name: 'Back to the list' }).click();
+      await page.waitForFunction(() => document.activeElement?.id === 'ca-findings-h');
+      expect(await page.locator('.ca-list').isVisible()).toBe(true);
+      expect(await page.locator('.ca-detail').isVisible()).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        320,
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it('remembers the Group choice in this browser', async () => {
+    const { page, close } = await open('#findings');
+    try {
+      await page.getByLabel('Page', { exact: true }).check();
+      await expectText(page, '#ca-list-h', 'Pages (3)');
+      expect(await page.evaluate(() => document.activeElement?.getAttribute('value'))).toBe('page');
+      await page.goto(url + '#summary');
+      await page.reload();
+      await page.waitForSelector('html.ca-js');
+      await page.getByRole('link', { name: /^Findings \(/ }).click();
+      expect(await page.getByLabel('Page', { exact: true }).isChecked()).toBe(true);
+      await page.getByLabel('Problem', { exact: true }).check(); // leave the default for other tests
+    } finally {
+      await close();
+    }
+  });
+
+  it('keeps hostile page text as text', async () => {
+    const { page, close, errors } = await open('#findings', 1280, hostileUrl);
+    let dialogs = 0;
+    page.on('dialog', async (d) => {
+      dialogs++;
+      await d.dismiss();
+    });
+    try {
+      await page.locator('.ca-list .ca-row a').first().click();
+      await page.waitForSelector('.ca-detail article.finding');
+      expect(await page.locator('.ca-host img').count()).toBe(0);
+      expect(await page.locator('.ca-host script').count()).toBe(0);
+      expect(dialogs).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+});

@@ -78,7 +78,6 @@ thead th { overflow-wrap: normal; }
 @media (max-width: 34rem) { #pages thead th { overflow-wrap: anywhere; } }
 td.num, th.num { text-align: right; white-space: nowrap; }
 .grid-2 { display: grid; gap: 0 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
-.filters form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
 label { font-weight: 600; }
 select, button {
@@ -165,7 +164,7 @@ footer.site p { margin: 0.25rem 0; }
 @media print {
   :root {${vars(COLORS.light)} }
   body { font-size: 11pt; }
-  .skip-link, nav.toc, #filters, .actions, #review-status { display: none !important; }
+  .skip-link, nav.toc, .actions, #review-status { display: none !important; }
   .finding, .question, figure { break-inside: avoid; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; }
   h2 { break-after: avoid; }

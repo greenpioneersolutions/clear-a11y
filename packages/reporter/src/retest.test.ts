@@ -41,8 +41,9 @@ describe('retest in reports', () => {
   });
 
   it('HTML: no section without a retest', () => {
-    const html = toHtml(sampleResult());
-    expect(html).not.toContain('since-last');
+    // The report app's code names every view, so check the markup only.
+    const markup = toHtml(sampleResult()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    expect(markup).not.toContain('since-last');
   });
 
   it('text: starts with the retest block', () => {

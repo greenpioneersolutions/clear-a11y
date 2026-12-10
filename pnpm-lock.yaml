@@ -990,6 +990,9 @@ importers:
         specifier: 'catalog:'
         version: 2.9.1
     devDependencies:
+      '@clear-a11y/browser':
+        specifier: workspace:*
+        version: link:../browser
       zod:
         specifier: 'catalog:'
         version: 4.6.7

@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REPORT_APP_JS } from '@clear-a11y/ui';
+import { reportData } from '../../test/report-data.js';
 import { hostileFinding, sampleFindings, sampleResult } from '../../test/sample.js';
 import { screenshotDataUri } from './screenshot.js';
 import { sortFindings, toHtml } from './to-html.js';
@@ -111,13 +113,16 @@ describe('toHtml', () => {
     expect(html).toContain('new Blob(');
   });
 
-  it('hides filters until the script enables them', () => {
-    expect(html).toContain(
-      '<section id="filters" class="filters" aria-labelledby="filters-h" hidden>',
-    );
-    expect(html).toContain(
-      '<p id="filter-status" class="status" role="status">Showing all 3 findings.</p>',
-    );
+  it('embeds the report data and the report app after the review script', () => {
+    expect(html).not.toContain('id="filters"');
+    expect(html.match(/<script[ >]/g)).toHaveLength(2);
+    expect(html.match(/<\/style>/g)).toHaveLength(1);
+    expect(html).toContain('<script type="application/json" id="ca-report-data">');
+    expect(html).toContain('.ca-store');
+    const script = html.slice(html.lastIndexOf('<script>'));
+    expect(script.indexOf('clear-a11y:answers:')).toBeGreaterThan(-1);
+    expect(script.indexOf(REPORT_APP_JS)).toBeGreaterThan(script.indexOf('clear-a11y:answers:'));
+    expect(reportData(html).findings).toHaveLength(3);
   });
 
   it('is deterministic and independent of finding order', () => {
@@ -134,7 +139,7 @@ describe('toHtml', () => {
     const empty = toHtml(sampleResult([]));
     expect(empty).toContain('No findings in this tier.');
     expect(empty).toContain('No questions to answer in this scan.');
-    expect(empty).not.toContain('id="filters"');
+    expect(reportData(empty).findings).toEqual([]);
   });
 });
 
@@ -145,14 +150,15 @@ describe('toHtml with hostile page content', () => {
     expect(html).not.toContain('<script>alert');
     expect(html).not.toContain('<img src=x');
     expect(html).not.toMatch(/<\/style><script>/);
-    expect(html.match(/<script[ >]/g)).toHaveLength(1);
+    expect(html.match(/<script[ >]/g)).toHaveLength(2);
     expect(html.match(/<\/style>/g)).toHaveLength(1);
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;');
   });
 
   it('produces no event-handler attributes, javascript: links or injected images', () => {
-    expect(tagsWithoutValues(html)).not.toMatch(/\son[a-z]+=/i);
+    const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    expect(tagsWithoutValues(markup)).not.toMatch(/\son[a-z]+=/i);
     expect(html).not.toMatch(/href="javascript:/i);
     expect(html).not.toContain('<img');
     expect(html).toContain('javascript:alert(3)'); // shown as text, not linked
