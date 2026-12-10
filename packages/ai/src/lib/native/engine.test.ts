@@ -624,6 +624,29 @@ describe('createNativeAiEngine: per-screen gaps (ADR 0026, decision 49)', () => 
     expect(reports).toEqual([`time-budget ${RULE}`]);
   });
 
+  it('reports nothing for a screen at or below the candidate limit', async () => {
+    for (const n of [19, 20]) {
+      const engine = createNativeAiEngine(
+        mockConfig({ maxCallsPerPage: 100 }),
+        scriptedProvider(() => answer('pass', 0.9)),
+      );
+      const { ctx, reports } = reportingCtx(manyButtons(n));
+      await engine.run(ctx);
+      expect(reports).toEqual([]);
+      expect(engine.incompleteFamilies()).toEqual([]);
+    }
+  });
+
+  it('reports cap for the rule when the screen has more labels than the candidate limit', async () => {
+    const provider = scriptedProvider(() => answer('pass', 0.9));
+    const engine = createNativeAiEngine(mockConfig({ maxCallsPerPage: 100 }), provider);
+    const { ctx, reports } = reportingCtx(manyButtons(21));
+    await engine.run(ctx);
+    expect(provider.requests).toHaveLength(20);
+    expect(reports).toEqual([`cap ${RULE}`]);
+    expect(engine.incompleteFamilies()).toEqual(['ai']);
+  });
+
   it('reports cap for the rule when ai.maxCallsPerPage alone cuts the candidates', async () => {
     const { ctx, reports } = reportingCtx(manyButtons(3));
     await createNativeAiEngine(

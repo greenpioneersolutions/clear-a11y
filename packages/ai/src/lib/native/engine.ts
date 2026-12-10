@@ -135,8 +135,8 @@ async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promi
 /** The native AI engine: a NativeEngine that also reports whether it left candidates unjudged. */
 export interface NativeAiEngine extends NativeEngine {
   /**
-   * `['ai']` once a candidate went unjudged (a failed request, a call cap or the time budget
-   * left it unsent, candidate selection threw, or the engine disabled itself), else `[]`.
+   * `['ai']` once a candidate went unjudged (a failed request, the candidate cap, a call cap or
+   * the time budget left it unsent, candidate selection threw, or the engine disabled itself), else `[]`.
    * Cumulative for the instance. An invalid model answer is not a gap (ADR 0026).
    */
   incompleteFamilies(): readonly OptInFamily[];
@@ -153,7 +153,8 @@ export interface NativeAiEngine extends NativeEngine {
  *
  * Gaps are also reported per screen through `ctx.reportIncomplete` (ADR 0026, decision 49):
  * `time-budget` when the time budget left a candidate unsent or cut its request; `cap` with the
- * judge's rule id when `ai.maxCallsPerPage` alone cut the screen's candidates; `incomplete`
+ * judge's rule id when the screen had more than `MAX_NATIVE_LABEL_CANDIDATES` labels or
+ * `ai.maxCallsPerPage` alone cut the screen's candidates; `incomplete`
  * otherwise. A failed request or candidate selection throwing carries the judge's rule id;
  * `ai.maxCallsPerScan` (also when it cut together with the per-screen cap) and the engine
  * disabled after a fatal provider error carry none, so they cover every finding of the engine
@@ -198,6 +199,7 @@ export function createNativeAiEngine(
         // 1. Deterministic candidate selection from the default snapshot.
         const saveScreenshots = ctx.config.output.screenshots;
         let candidates: NativeLabelCandidate[] = [];
+        let capped = false;
         try {
           const crop =
             images || saveScreenshots
@@ -207,13 +209,23 @@ export function createNativeAiEngine(
                   }),
                 )
               : undefined;
-          candidates = selectNativeLabelCandidates(capture, crop ? { crop } : {});
+          candidates = selectNativeLabelCandidates(capture, {
+            ...(crop ? { crop } : {}),
+            capped: () => {
+              capped = true;
+            },
+          });
         } catch (err) {
           ctx.log.warn('ai native-label-quality: candidate selection failed', {
             error: String(err),
           });
           incomplete = true;
           report('incomplete');
+        }
+        if (capped) {
+          // More labels than MAX_NATIVE_LABEL_CANDIDATES: the rest stay unjudged on this screen.
+          incomplete = true;
+          report('cap');
         }
         const prepared: NativeRequest[] = candidates.map((c) => ({
           native: c,

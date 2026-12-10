@@ -52,6 +52,11 @@ export interface NativeLabelSelectOptions {
   limit?: number;
   /** Adds a PNG crop of each candidate (see `snapshotCropper`). */
   crop?: NodeCropper;
+  /**
+   * Called once when the limit dropped a candidate: the screen has more labeled controls and
+   * images than were returned (ADR 0026). Not called when the screen has exactly `limit`.
+   */
+  capped?: () => void;
 }
 
 const clip = (s: string, max = MAX_TEXT): string => {
@@ -84,6 +89,7 @@ function nearbyLabels(stops: readonly NativeNode[], index: number): string[] {
  * The labels worth asking a model about (pure): accessible, visible nodes of the default
  * snapshot that are actionable or images and have a non-empty label, in screen reader order,
  * at most `MAX_NATIVE_LABEL_CANDIDATES`. Unlabeled controls are left to `native/missing-label`.
+ * Calls `options.capped` when the limit dropped one.
  */
 export function selectNativeLabelCandidates(
   capture: Pick<ScreenCapture, 'default'>,
@@ -95,9 +101,14 @@ export function selectNativeLabelCandidates(
   );
   const stops = screenReaderStops(capture.default.root);
   const out: NativeLabelCandidate[] = [];
-  for (let i = 0; i < stops.length && out.length < limit; i++) {
+  for (let i = 0; i < stops.length; i++) {
     const node = stops[i]!;
     if (!(node.actionable || node.role === 'image') || node.label.trim() === '') continue;
+    if (out.length >= limit) {
+      // One more candidate than the limit: the rest of the screen goes unjudged.
+      options.capped?.();
+      break;
+    }
     const crop = options.crop?.(node.bounds);
     out.push({
       node,
