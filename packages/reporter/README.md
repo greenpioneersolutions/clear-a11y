@@ -84,6 +84,14 @@ Page content is untrusted. Every page-derived string (messages, names, selectors
 
 See [docs/reports.md](../../docs/reports.md) for the reasoning behind these choices.
 
+## Scan index
+
+The scan index (`.clear-a11y/index.jsonl`, [RFC 0002](../../docs/rfcs/0002-scan-index-and-coverage.md)) lists every saved scan of a project, one JSON line each. It stays on your machine.
+
+- `writeReports(result, dir, formats, { index: { path, entry, onWarning? } })` adds the scan once `report.json` is written. Build `entry` with `buildIndexEntry` from `@clear-a11y/runner`; the reporter fills in `report`, the path of `report.json` relative to the index's folder. It needs the `json` format. Adding the entry never fails the report write: a lock timeout or write error goes to `onWarning` (default `process.emitWarning`).
+- `appendIndexEntry(path, entry)` appends one entry while holding a lock file, so several processes can write to the same index. It throws on an entry that doesn't match `ScanIndexEntrySchema` (`@clear-a11y/core`).
+- `readIndex(path)` returns `{ entries, skipped }`: lines that don't parse (a crash mid-write) or don't match the schema are skipped and counted. A missing file reads as empty.
+
 ## Documentation
 
 - Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (report formats guide)

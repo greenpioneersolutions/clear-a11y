@@ -43,5 +43,6 @@ export {
 } from './live.js';
 export { incompleteFamiliesField, orderFamilies } from './incomplete-families.js';
 export { runEngine, takeDocuments, type EngineOutput } from './run-engine.js';
+export { buildIndexEntry, type IndexEntryContext, type IndexEntryResult } from './scan-index.js';
 export * from './app/index.js';
 export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';

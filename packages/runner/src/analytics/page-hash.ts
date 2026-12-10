@@ -3,6 +3,7 @@ import {
   DEFAULT_STATE_ONLY_ENGINES,
   familyOfEngine,
   type IncompletePage,
+  type PageViewKey,
   type ScanResult,
 } from '@clear-a11y/core';
 
@@ -52,17 +53,32 @@ export function analyticsGaps(
   return (incompletePages ?? []).filter((entry) => !familyOfEngine(entry.engine));
 }
 
+/** Every page view of a result, split into the ones scanned cleanly and the rest. */
+export interface PageViewCoverage {
+  /** Page views every engine finished cleanly. */
+  covered: PageViewKey[];
+  /** Page views that failed to load, or that an engine failed on or did not finish. */
+  incomplete: PageViewKey[];
+}
+
+const byKey = (views: Map<string, PageViewKey>): PageViewKey[] =>
+  [...views.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, view]) => view);
+
 /**
- * Keys of every url x state x viewport that was scanned cleanly: pages that failed to load are
- * out, and so is any key an engine reported an error on, or that an engine outside the opt-in
- * families did not finish (`incompletePages`, any reason or rule id, ADR 0026; see
- * `analyticsGaps`). An error or entry of a `DEFAULT_STATE_ONLY_ENGINES` engine (engine-states) on
- * `default` leaves out every state of that page view, since its findings are tagged with the
- * states it opened there. Deduplicated and sorted.
+ * Every url x state x viewport of the result, split into those scanned cleanly and the rest:
+ * pages that failed to load are out, and so is any page view an engine reported an error on, or
+ * that an engine outside the opt-in families did not finish (`incompletePages`, any reason or rule
+ * id, ADR 0026; see `analyticsGaps`). An error or entry of a `DEFAULT_STATE_ONLY_ENGINES` engine
+ * (engine-states) on `default` leaves out every state of that page view, since its findings are
+ * tagged with the states it opened there.
+ *
+ * Page views are deduplicated by `pageKey` (the first URL as scanned is kept) and sorted by it. A
+ * key that is covered anywhere is not also listed as incomplete. A page that failed to load with no
+ * states listed counts as its `default` state.
  */
-export function coveredPageKeys(
+export function pageViewCoverage(
   result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
-): string[] {
+): PageViewCoverage {
   const stops = [...result.errors, ...analyticsGaps(result.incompletePages)];
   const failed = new Set(stops.map((e) => pageKey(e.url, e.state, e.viewport)));
   // Page views (keyed by their default state) where every state is out.
@@ -71,13 +87,34 @@ export function coveredPageKeys(
       .filter((e) => e.state === 'default' && DEFAULT_STATE_ONLY_ENGINES.includes(e.engine))
       .map((e) => pageKey(e.url, 'default', e.viewport)),
   );
-  const keys = new Set<string>();
+  const covered = new Map<string, PageViewKey>();
+  const incomplete = new Map<string, PageViewKey>();
   for (const page of result.pages) {
-    if (page.error || wholeView.has(pageKey(page.url, 'default', page.viewport))) continue;
-    for (const state of page.states) {
+    const out = !!page.error || wholeView.has(pageKey(page.url, 'default', page.viewport));
+    const states = page.error && page.states.length === 0 ? ['default'] : page.states;
+    for (const state of states) {
       const key = pageKey(page.url, state, page.viewport);
-      if (!failed.has(key)) keys.add(key);
+      const into = out || failed.has(key) ? incomplete : covered;
+      if (!into.has(key)) into.set(key, { url: page.url, state, viewport: page.viewport });
     }
   }
-  return [...keys].sort();
+  for (const key of covered.keys()) incomplete.delete(key);
+  return { covered: byKey(covered), incomplete: byKey(incomplete) };
+}
+
+/** The page views of `pageViewCoverage` that were scanned cleanly. */
+export function coveredPageViews(
+  result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
+): PageViewKey[] {
+  return pageViewCoverage(result).covered;
+}
+
+/**
+ * Keys of every url x state x viewport that was scanned cleanly (`coveredPageViews`, by
+ * `pageKey`). Deduplicated and sorted.
+ */
+export function coveredPageKeys(
+  result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
+): string[] {
+  return coveredPageViews(result).map((v) => pageKey(v.url, v.state, v.viewport));
 }
