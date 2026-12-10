@@ -85,10 +85,11 @@ export interface PageContext {
    * Reports that the engine did not finish its work on this page view (ADR 0026):
    * - `time-budget`: its per-page time budget ran out and it skipped work it would otherwise have
    *   done.
-   * - `cap`: a count cap dropped findings or AI candidates in page order. Exploration caps such as
-   *   `maxPerKind` or `maxStates` don't count.
-   * - `incomplete`: any other gap of an opt-in engine (a failed request, a skipped task, a call
-   *   cap).
+   * - `cap`: a count or read cap left items unchecked: findings, AI candidates, or page items
+   *   such as tab stops and controls. Sampling caps such as `maxPerKind` or `maxStates` don't
+   *   count.
+   * - `incomplete`: any other gap, such as a failed request or read, a skipped task, or a call
+   *   cap. Default engines may report it too.
    * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
    * every finding of the engine on this page view. The runner tags it with the engine name and
    * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run
