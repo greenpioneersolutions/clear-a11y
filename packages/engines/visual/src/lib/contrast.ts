@@ -88,6 +88,10 @@ export function viewportClip(
  * back. Fixed and top-layer content (a modal <dialog>) moves in that layout: measure such content
  * with `viewportShot` instead.
  */
+/** Runs in the page: back to a scroll position at once, whatever `scroll-behavior` says. */
+const restoreScroll = ([x, y]: readonly [number, number]) =>
+  window.scrollTo({ left: x, top: y, behavior: 'instant' });
+
 async function shot(page: Page, clip: Box): Promise<RgbaImage> {
   const scroll = await page.evaluate(() => [window.scrollX, window.scrollY] as const);
   try {
@@ -95,7 +99,8 @@ async function shot(page: Page, clip: Box): Promise<RgbaImage> {
       await page.screenshot({ clip, fullPage: true, animations: 'disabled', caret: 'hide' }),
     );
   } finally {
-    await page.evaluate(([x, y]) => window.scrollTo(x, y), scroll);
+    // A failed restore must not hide the screenshot's own error.
+    await page.evaluate(restoreScroll, scroll).catch(() => undefined);
   }
 }
 
@@ -272,7 +277,7 @@ export async function checkNonTextContrast(run: VisualRun): Promise<void> {
     }
   } finally {
     // Each control was scrolled into view: put the page back where it was.
-    if (measured) await page.evaluate(([x, y]) => window.scrollTo(x, y), size.scroll);
+    if (measured) await page.evaluate(restoreScroll, size.scroll).catch(() => undefined);
   }
 }
 

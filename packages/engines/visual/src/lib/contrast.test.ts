@@ -1,4 +1,12 @@
-import { isVerifiedPass, measureBoundary as measureOrUndefined, viewportClip } from './contrast.js';
+import type { PageContext } from '@clear-a11y/browser';
+import { parseVisualConfig } from './config.js';
+import { VisualRun } from './context.js';
+import {
+  checkNonTextContrast,
+  isVerifiedPass,
+  measureBoundary as measureOrUndefined,
+  viewportClip,
+} from './contrast.js';
 import type { RgbaImage } from './pixels.js';
 import type { NonTextCandidate } from './probe.js';
 
@@ -129,5 +137,50 @@ describe('viewportClip', () => {
     expect(viewportClip({ x: 37, y: -158, width: 246, height: 44 }, 4, viewport)).toBeUndefined();
     expect(viewportClip({ x: 37, y: 230, width: 246, height: 44 }, 4, viewport)).toBeUndefined();
     expect(viewportClip({ x: 300, y: 10, width: 40, height: 20 }, 4, viewport)).toBeUndefined();
+  });
+});
+
+describe('checkNonTextContrast scroll restore', () => {
+  it('reports the screenshot error, not a failed scroll restore after it', async () => {
+    // page.evaluate answers in call order; once they run out, every call fails like a restore
+    // on a page that has gone away.
+    const answers: unknown[] = [
+      [
+        {
+          id: 1,
+          selector: '#bio',
+          box: { x: 10, y: 10, width: 40, height: 900 },
+          kind: 'input',
+          borders: { top: 1, right: 1, bottom: 1, left: 1 },
+        } satisfies NonTextCandidate,
+      ],
+      { width: 800, height: 3000, scroll: [0, 100] },
+      // Taller than the viewport, so it is captured from the whole page.
+      {
+        box: { x: 10, y: -200, width: 40, height: 900 },
+        width: 800,
+        height: 600,
+        scrollX: 0,
+        scrollY: 100,
+      },
+      [0, 100],
+    ];
+    const ctx = {
+      url: 'https://a.test/',
+      state: 'default',
+      viewport: { name: 'desktop' },
+      log: { debug: () => undefined, warn: () => undefined },
+      page: {
+        evaluate: async () => {
+          if (answers.length) return answers.shift();
+          throw new Error('restore failed');
+        },
+        screenshot: async () => {
+          throw new Error('screenshot failed');
+        },
+      },
+    } as unknown as PageContext;
+    const run = new VisualRun(ctx, parseVisualConfig(undefined), Date.now() + 60_000);
+    await expect(checkNonTextContrast(run)).rejects.toThrow('screenshot failed');
   });
 });

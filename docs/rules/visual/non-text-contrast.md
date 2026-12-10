@@ -30,7 +30,7 @@ It computes the contrast of the border against the outside per side, and of the 
 
 It's `likely`, not `violation`, because SC 1.4.11 accepts other ways to identify a control (a visible label next to an unbordered field can be enough in some designs), which the engine can't judge.
 
-**Limits.** Disabled controls are skipped (inactive components are exempt). A field that has focus is measured with its focus indicator, which can be the cue that reaches 3:1. Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
+**Limits.** Disabled controls are skipped (inactive components are exempt). A field that has focus is measured with its focus indicator, and the indicator can be the cue that reaches 3:1. So a faint resting border can be missed while the field has focus. Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
 
 ## How to fix
 
