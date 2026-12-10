@@ -31,7 +31,7 @@ function setup() {
   return { ctx, reports };
 }
 
-describe('virtual screen reader cap', () => {
+describe('virtual screen reader gaps', () => {
   it('lists exactly the virtual-screen-reader rules', () => {
     expect([...VIRTUAL_RULE_IDS].sort()).toEqual([
       'at/announcement-order',
@@ -56,6 +56,13 @@ describe('virtual screen reader cap', () => {
     const { ctx, reports } = setup();
     await runVirtualChecks(ctx, parseAtConfig({}));
     expect(reports).toEqual([]);
+  });
+
+  it('reports incomplete for each virtual rule when the read fails', async () => {
+    read.mockRejectedValueOnce(new Error('bundle failed'));
+    const { ctx, reports } = setup();
+    expect(await runVirtualChecks(ctx, parseAtConfig({}))).toEqual([]);
+    expect(reports).toEqual(VIRTUAL_RULE_IDS.map((ruleId) => ({ reason: 'incomplete', ruleId })));
   });
 
   it('reads nothing and reports nothing when the virtual screen reader is off', async () => {

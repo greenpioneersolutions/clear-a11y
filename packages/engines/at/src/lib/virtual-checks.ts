@@ -227,6 +227,9 @@ export async function runVirtualChecks(ctx: PageContext, config: AtConfig): Prom
     reading = await readWithVirtualScreenReader(ctx.page, { maxStops: config.virtualMaxStops });
   } catch (e) {
     ctx.log.warn(`engine-at: the virtual screen reader could not read ${ctx.url}: ${String(e)}`);
+    // The read didn't finish, so the virtual rules didn't look at this page view: their
+    // findings can't be called fixed by their absence here.
+    for (const ruleId of VIRTUAL_RULE_IDS) ctx.reportIncomplete?.('incomplete', { ruleId });
     return [];
   }
   if (!reading) return [];
