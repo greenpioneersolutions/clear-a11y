@@ -27,3 +27,4 @@ You don't need one for a new rule (agree on it in a "Rule proposal" issue), a bu
 | --------------------------------------- | --------------------------------- | -------- |
 | [0001](0001-native-app-scanning.md)     | Native app scanning               | Accepted |
 | [0002](0002-scan-index-and-coverage.md) | Local scan index and coverage map | Draft    |
+| [0003](0003-atlas.md)                   | Atlas, and a redesigned report    | Draft    |
