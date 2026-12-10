@@ -71,6 +71,18 @@ export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
     : undefined;
 }
 
+/**
+ * The opt-in family of an engine, from its name: `engine-pdf` (or `pdf`) for PDF checks, `ai*`
+ * (`ai-judges`, `ai-alt-text`, `ai-native-label-quality`) for AI judges, `persona*` (`persona`,
+ * `persona-keyboard-only`) for persona agents. Undefined for every other engine.
+ */
+export function familyOfEngine(engine: string): OptInFamily | undefined {
+  if (engine === 'engine-pdf' || engine === 'pdf') return 'pdf';
+  if (engine.startsWith('ai')) return 'ai';
+  if (engine.startsWith('persona')) return 'persona';
+  return undefined;
+}
+
 /** A salted page hash: 32 hex characters (HMAC-SHA256, truncated). Never a URL. */
 export const PAGE_HASH_PATTERN = /^[0-9a-f]{32}$/;
 
