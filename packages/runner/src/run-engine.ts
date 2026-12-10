@@ -6,8 +6,21 @@ import {
   type ClearA11yConfig,
   type Finding,
 } from '@clear-a11y/core';
-import type { IncompletePage, ScanError, ScannedPage, PassRecord } from '@clear-a11y/core';
+import type {
+  IncompletePage,
+  IncompletePageReason,
+  ScanError,
+  ScannedPage,
+  PassRecord,
+} from '@clear-a11y/core';
 import { withTimeout } from './timeout.js';
+
+/** How much a reason says about the gap: a more informative later report replaces the entry. */
+const REASON_RANK: Record<IncompletePageReason, number> = {
+  cap: 0,
+  'time-budget': 1,
+  incomplete: 2,
+};
 
 /** Where `runEngine` collects an engine's output. */
 export interface EngineOutput {
@@ -34,7 +47,7 @@ export async function runEngine(
   // Passes and reports are tagged with the engine the runner called, so an engine can't speak for
   // another. Calls arriving after the engine settled (it timed out and kept running) are ignored.
   let open = true;
-  const reported = new Set<string>();
+  const reported = new Map<string, IncompletePage>();
   const reportIncomplete: NonNullable<PageContext['reportIncomplete']> = (reason, opts) => {
     if (!open) return;
     const entry = IncompletePageSchema.safeParse({
@@ -51,10 +64,15 @@ export async function runEngine(
       return;
     }
     // One entry per key (this page view and the rule id), however many loops the budget or a cap
-    // cut: a repeat is ignored and the first reason wins.
+    // cut. A repeat keeps the more informative reason: incomplete > time-budget > cap.
     const key = incompletePageKey(entry.data);
-    if (reported.has(key)) return;
-    reported.add(key);
+    const previous = reported.get(key);
+    if (previous) {
+      if (REASON_RANK[entry.data.reason] > REASON_RANK[previous.reason])
+        previous.reason = entry.data.reason;
+      return;
+    }
+    reported.set(key, entry.data);
     (out.incompletePages ??= []).push(entry.data);
   };
   const ctx = makeCtx((pass) => {

@@ -39,15 +39,18 @@ describe('runEngine: reportIncomplete (ADR 0026)', () => {
     expect(out.errors).toEqual([]);
   });
 
-  it('keeps one entry per rule id, ignoring a repeat of the same key', async () => {
+  it('keeps one entry per rule id, with the most informative reason for each key', async () => {
     const engine: Engine = {
       name: 'engine-keyboard',
       run: async (ctx) => {
         ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/trap' });
-        ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/focus-not-visible' });
-        // Same key, another reason: ignored, the first reason wins.
+        ctx.reportIncomplete?.('time-budget', { ruleId: 'keyboard/focus-not-visible' });
+        // Same key, a more informative reason: it replaces the stored one, in place.
+        ctx.reportIncomplete?.('time-budget', { ruleId: 'keyboard/trap' });
         ctx.reportIncomplete?.('incomplete', { ruleId: 'keyboard/trap' });
+        // Same key, a less informative reason: ignored.
         ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/trap' });
+        ctx.reportIncomplete?.('cap', { ruleId: 'keyboard/focus-not-visible' });
         return [];
       },
     };
@@ -60,8 +63,8 @@ describe('runEngine: reportIncomplete (ADR 0026)', () => {
       engine: 'engine-keyboard',
     };
     expect(out.incompletePages).toEqual([
-      { ...view, reason: 'cap', ruleId: 'keyboard/trap' },
-      { ...view, reason: 'cap', ruleId: 'keyboard/focus-not-visible' },
+      { ...view, reason: 'incomplete', ruleId: 'keyboard/trap' },
+      { ...view, reason: 'time-budget', ruleId: 'keyboard/focus-not-visible' },
     ]);
   });
 
