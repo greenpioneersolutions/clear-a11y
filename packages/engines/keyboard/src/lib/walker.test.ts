@@ -38,6 +38,22 @@ function fakePage(order: readonly (string | null)[]) {
 }
 
 describe('walkFocus end', () => {
+  it('walks on through an element that keeps focus for a few presses (built-in controls)', async () => {
+    const { page } = fakePage(['#a', '#video', '#video', '#video', '#b', null]);
+    const walk = await walkFocus(page, { maxStops: 10 });
+    expect(walk.end).toBe('wrapped');
+    expect(walk.stops.map((s) => s.selector)).toEqual(['#a', '#video', '#b']);
+    expect(walk.sequence).toEqual(['#a', '#video', '#b', null]);
+  });
+
+  it("still ends 'cycle' when one element keeps focus past the inner-press limit", async () => {
+    const { page, presses } = fakePage(['#a', ...Array<string>(40).fill('#trap')]);
+    const walk = await walkFocus(page, { maxStops: 10 });
+    expect(walk.end).toBe('cycle');
+    expect(walk.stops.map((s) => s.selector)).toEqual(['#a', '#trap']);
+    expect(presses()).toBe(23); // #a, #trap, the repeat, then 20 inner presses
+  });
+
   it("ends 'max' only after using every press", async () => {
     const { page, presses } = fakePage(['#a', '#b', '#c', '#d', '#e']);
     const walk = await walkFocus(page, { maxStops: 3 });

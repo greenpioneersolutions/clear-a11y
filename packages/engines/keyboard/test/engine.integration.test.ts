@@ -47,6 +47,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-missing-ok.html',
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/shadow-dom-components-ok.html',
+      'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
       expect(summary(await scan(path))).toEqual([]);
     });
@@ -231,6 +232,10 @@ describe('engine-keyboard (integration)', () => {
 
     it('reports nothing when the walk wraps out of the page', async () => {
       expect(await reports('keyboard/ok.html')).toEqual([]);
+    });
+
+    it('reports nothing when Tab steps through a video player’s own controls', async () => {
+      expect(await reports('wcag/1-2-2-captions-ok.html')).toEqual([]);
     });
 
     it('reports nothing for two instances of one web component (#82)', async () => {

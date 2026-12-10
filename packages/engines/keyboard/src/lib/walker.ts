@@ -44,6 +44,8 @@ export interface WalkOptions {
 
 /** Most Tab presses spent inside one iframe before giving up on it. */
 const MAX_FRAME_PRESSES = 50;
+/** Most extra Tab presses spent inside one element's own controls (a media player, a date input) before calling it a cycle. */
+const MAX_INNER_PRESSES = 20;
 
 export function toWalkStop(info: ActiveInfo, index: number): WalkStop {
   return { ...info, index };
@@ -94,6 +96,23 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
       if (inside >= MAX_FRAME_PRESSES) {
         end = 'frame';
         break;
+      }
+    }
+    if (info && !info.frame && info.selector === sequence.at(-1)) {
+      // Tab moved inside the element's own controls: a <video controls> or <audio controls> player,
+      // or a date or time input, keeps the element focused while Tab steps through its parts (a
+      // closed user-agent shadow root). Keep pressing until focus moves on. An element that keeps
+      // focus past MAX_INNER_PRESSES is treated as a cycle below, as before.
+      let inside = 0;
+      while (
+        info &&
+        !info.frame &&
+        info.selector === sequence.at(-1) &&
+        inside < MAX_INNER_PRESSES
+      ) {
+        await page.keyboard.press(key);
+        info = await page.evaluate(describeActive, overlay);
+        inside++;
       }
     }
     if (options.onPress) await options.onPress(info, presses);
