@@ -634,7 +634,8 @@ async function checkTrap(ctx: PageContext, walk: WalkResult, out: Findings): Pro
 /**
  * SC 2.1.1: elements that act like mouse controls but can't be reached with Tab.
  * `keyboard.maxClickCandidates` is a read cap: when it cut the read, this rule (only) is
- * reported `cap` on the page view. Exported for tests.
+ * reported `cap` on the page view; a read that failed is reported `incomplete` for this rule.
+ * Exported for tests.
  */
 export async function checkClickable(
   ctx: PageContext,
@@ -646,7 +647,9 @@ export async function checkClickable(
     ctx.page,
     options.maxClickCandidates,
   ).catch((err) => {
+    // A failed read checked nothing: missing click-not-focusable findings prove nothing here.
     ctx.log.debug('click candidates failed', { error: String(err) });
+    ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
     return { candidates: [], truncated: false };
   });
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });

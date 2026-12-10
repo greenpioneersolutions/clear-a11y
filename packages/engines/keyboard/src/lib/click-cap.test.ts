@@ -48,6 +48,13 @@ describe('checkClickable cap', () => {
     expect(reports).toEqual([{ reason: 'cap', ruleId: clickNotFocusableRule.id }]);
   });
 
+  it('reports click-not-focusable incomplete when the candidate read fails', async () => {
+    collect.mockRejectedValueOnce(new Error('page crashed'));
+    const { ctx, out, reports } = setup();
+    await checkClickable(ctx, walk, parseKeyboardOptions({}), out);
+    expect(reports).toEqual([{ reason: 'incomplete', ruleId: clickNotFocusableRule.id }]);
+  });
+
   it('reports nothing for a complete read', async () => {
     collect.mockResolvedValueOnce({ candidates: [], truncated: false });
     const { ctx, out, reports } = setup();
