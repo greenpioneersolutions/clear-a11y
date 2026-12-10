@@ -32,7 +32,7 @@ The first time you scan a website, the app needs Playwright's Chromium. Settings
 
    **Run analytics** is off by default. If your organization runs a [Clear A11Y server](self-hosting.md#run-analytics), enter its `/runs` URL and, if needed, a repo name and the **name** of the environment variable that holds the server token (set the variable before you start the app). When a live review ends, the app then sends one summary: how many findings you confirmed, rejected and skipped, and how many issues you logged yourself. It sends no findings, page text or URLs, and it never reads git information from its working folder, so the repo name is only what you type here. `DO_NOT_TRACK=1` turns it off.
 
-   **Record scans in the project index** (under Scan options) is on by default. It adds each finished scan to the app's scan index (see [Your data](#your-data)), which `clear-a11y history` and `clear-a11y coverage` read. A change applies to scans you start afterwards, like the other scan options. Turning it off doesn't delete existing entries, and the app's own list of scans is unaffected.
+   **Record scans in the scan index** (under Scan options) is on by default. It adds each finished scan to the app's scan index (see [Your data](#your-data)), which `clear-a11y history` and `clear-a11y coverage` read. A change applies to scans you start afterwards, like the other scan options. Turning it off doesn't delete existing entries, and the app's own list of scans is unaffected.
 
 Ctrl+1 to Ctrl+6 (Cmd on macOS) open the six pages from anywhere.
 
@@ -42,7 +42,7 @@ Everything stays in the app's data folder (on macOS `~/Library/Application Suppo
 
 Each finished scan also adds one line to the app's scan index, `.clear-a11y/index.jsonl` in the data folder ([RFC 0002](rfcs/0002-scan-index-and-coverage.md)): source `desktop`, the scan's id, the page views it checked, finding counts and the path of its `report.json`. It is the same format the CLI, the extension and the MCP server write to a project's index, so `clear-a11y history --index <file>` and `clear-a11y coverage --index <file>` can read it. The app's own scan list is unchanged.
 
-To stop adding entries, turn off **Record scans in the project index** in Settings. The setting is saved with each scan when you start it, so a scan is indexed only if the setting was on at that moment. Existing entries stay until you remove them (with `clear-a11y history prune`, or by deleting the file).
+To stop adding entries, turn off **Record scans in the scan index** in Settings. The setting is saved with each scan when you start it, so a scan is indexed only if the setting was on at that moment. Existing entries stay until you remove them (with `clear-a11y history prune`, or by deleting the file).
 
 ## Accessibility
 
