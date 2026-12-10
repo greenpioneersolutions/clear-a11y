@@ -28,7 +28,9 @@ export async function bundleReportApp() {
   });
   const code = result.outputFiles[0].text.trim();
   if (/<\/script|<script|<!--/i.test(code)) {
-    throw new Error('The report app bundle contains "<script", "</script" or "<!--", which would break its inline <script>.');
+    throw new Error(
+      'The report app bundle contains "<script", "</script" or "<!--", which would break its inline <script>.',
+    );
   }
   return code;
 }

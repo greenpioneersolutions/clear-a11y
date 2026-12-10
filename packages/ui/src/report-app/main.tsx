@@ -44,7 +44,11 @@ function start(): void {
       host,
     );
   } catch (error) {
-    render(null, host);
+    try {
+      render(null, host);
+    } catch {
+      // Unmounting a half-rendered app can fail too; the restore below must still run.
+    }
     host.remove();
     while (store.firstChild) wrap.appendChild(store.firstChild);
     store.remove();

@@ -26,7 +26,12 @@ export function FocusPathsView({ findings }: { findings: readonly AppFinding[] }
           </li>
         ))}
       </ol>
-      <Pager slice={slice} noun="focus paths" onPage={setPage} />
+      <Pager
+        slice={slice}
+        noun="focus paths"
+        empty="No findings in this report have a focus path."
+        onPage={setPage}
+      />
     </div>
   );
 }

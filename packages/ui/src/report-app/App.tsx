@@ -53,7 +53,8 @@ function focusTarget(route: Route): HTMLElement | null {
 }
 
 function moveFocus(el: HTMLElement): void {
-  if (!el.matches('a[href], button, input, select, textarea, [tabindex]')) el.setAttribute('tabindex', '-1');
+  if (!el.matches('a[href], button, input, select, textarea, [tabindex]'))
+    el.setAttribute('tabindex', '-1');
   el.focus();
 }
 
@@ -129,8 +130,12 @@ export function App({ data, sections, articles }: AppProps) {
     ...(sections.summary ? [{ id: 'summary', label: 'Summary', href: '#summary' }] : []),
     { id: 'findings', label: `Findings (${data.findings.length})`, href: '#findings' },
     { id: 'wcag', label: 'WCAG', href: '#wcag' },
-    ...(sections.pages ? [{ id: 'pages', label: `Pages (${data.pageViews})`, href: '#pages' }] : []),
-    ...(sections.review ? [{ id: 'review', label: `Review (${questions})`, href: '#review-queue' }] : []),
+    ...(sections.pages
+      ? [{ id: 'pages', label: `Pages (${data.pageViews})`, href: '#pages' }]
+      : []),
+    ...(sections.review
+      ? [{ id: 'review', label: `Review (${questions})`, href: '#review-queue' }]
+      : []),
     ...(withPaths.length
       ? [{ id: 'focus-paths', label: `Focus paths (${withPaths.length})`, href: '#focus-paths' }]
       : []),

@@ -14,7 +14,7 @@ html.ca-js #main > .wrap { max-width: 96rem; }
 .ca-host [aria-disabled="true"]:hover { background: var(--bg); }
 .ca-bar { display: flex; justify-content: flex-end; padding: 0.75rem 0 0; }
 .ca-search-btn { display: inline-flex; align-items: center; gap: 0.75rem; }
-kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; padding: 0 0.35rem; border: 1px solid var(--border); border-radius: 4px; }
+.ca-host kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; padding: 0 0.35rem; border: 1px solid var(--border); border-radius: 4px; }
 .ca-app { display: grid; gap: 1rem 2rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 64rem) { .ca-app { grid-template-columns: 13rem minmax(0, 1fr); } }
 .ca-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }

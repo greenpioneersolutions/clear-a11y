@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const APP_DIRS = ['components', 'report-app'];
-const RAW_HTML = /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write/;
+const APP_DIRS = ['components', 'findings', 'report-app'];
+const APP_FILES = ['types.ts'];
+const RAW_HTML =
+  /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|setHTMLUnsafe|createContextualFragment|DOMParser|srcdoc/;
 
 describe('report app source', () => {
   const files = APP_DIRS.flatMap((dir) =>
@@ -10,7 +12,7 @@ describe('report app source', () => {
       .map(String)
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
       .map((f) => join(import.meta.dirname, dir, f)),
-  );
+  ).concat(APP_FILES.map((f) => join(import.meta.dirname, f)));
 
   it('has files to check', () => {
     expect(files.length).toBeGreaterThan(5);

@@ -11,7 +11,14 @@ import {
   type FindingGroup,
 } from '../findings/group.js';
 import { pageOf, paginate } from '../findings/paging.js';
-import { TIER_LABEL, TIERS, type AppFinding, type GroupBy, type ReportAppData, type Tier } from '../types.js';
+import {
+  TIER_LABEL,
+  TIERS,
+  type AppFinding,
+  type GroupBy,
+  type ReportAppData,
+  type Tier,
+} from '../types.js';
 import { formatRoute, type Route } from './route.js';
 
 const PAGE_SIZE = 20;
@@ -46,7 +53,9 @@ export function FindingsView(props: FindingsViewProps) {
         ? groups.find((g) => g.items.includes(route.n as number))
         : undefined;
   const selectedIndex = selected ? groups.indexOf(selected) : -1;
-  const [page, setPage] = useState(() => (selectedIndex >= 0 ? pageOf(selectedIndex, PAGE_SIZE) : 1));
+  const [page, setPage] = useState(() =>
+    selectedIndex >= 0 ? pageOf(selectedIndex, PAGE_SIZE) : 1,
+  );
   useEffect(() => {
     setPage(selectedIndex >= 0 ? pageOf(selectedIndex, PAGE_SIZE) : 1);
   }, [group, tier, selected?.key]);
@@ -94,9 +103,7 @@ export function FindingsView(props: FindingsViewProps) {
           <h3 id="ca-list-h">
             {GROUP_PLURAL[group]} ({groups.length})
           </h3>
-          {groups.length === 0 ? (
-            <p>No findings in this tier.</p>
-          ) : (
+          {groups.length === 0 ? null : (
             <ol class="ca-rows">
               {slice.items.map((g) => (
                 <li key={g.key} class="ca-row">
@@ -111,7 +118,12 @@ export function FindingsView(props: FindingsViewProps) {
               ))}
             </ol>
           )}
-          <Pager slice={slice} noun={GROUP_NOUN[group]} onPage={setPage} />
+          <Pager
+            slice={slice}
+            noun={GROUP_NOUN[group]}
+            empty="No findings in this tier."
+            onPage={setPage}
+          />
         </section>
         <section class="ca-detail" aria-labelledby={selected ? 'ca-detail-h' : 'ca-detail-empty-h'}>
           {selected ? (
@@ -147,7 +159,7 @@ interface GroupDetailProps {
 function GroupDetail({ group: g, by, findings, articles, n, go }: GroupDetailProps) {
   const current = n !== undefined && g.items.includes(n) ? n : (g.items[0] as number);
   const index = g.items.indexOf(current);
-  const first = findings[current - 1] as AppFinding;
+  const finding = findings[current - 1] as AppFinding;
   const sources = g.items.map((i) => findings[i - 1]?.source);
   const shared = sources.every((s) => s && s === sources[0]) ? sources[0] : undefined;
   const article = articles.get(current);
@@ -158,15 +170,19 @@ function GroupDetail({ group: g, by, findings, articles, n, go }: GroupDetailPro
 
   return (
     <>
-      <button type="button" class="ca-back" onClick={() => go(formatRoute({ view: 'findings', group: by }))}>
+      <button
+        type="button"
+        class="ca-back"
+        onClick={() => go(formatRoute({ view: 'findings', group: by }))}
+      >
         Back to the list
       </button>
       <h3 id="ca-detail-h">{g.label}</h3>
       <p class="ca-meta">{meta(g, by)}</p>
-      {by === 'problem' && first.fix ? (
+      {by === 'problem' && finding.fix ? (
         <div class="ca-fix">
           <h4>How to fix</h4>
-          <p>{first.fix}</p>
+          <p>{finding.fix}</p>
           {shared ? (
             <p>
               Every instance comes from <code>{shared}</code>, so one change there may fix them all.
