@@ -92,9 +92,11 @@ export interface PageContext {
    * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
    * every finding of the engine on this page view. The runner tags it with the engine name and
    * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run
-   * analytics don't count findings missing there as fixed. Optional, like `recordPass`: engines
-   * call it as `ctx.reportIncomplete?.('cap', { ruleId })`. One entry per page view and rule id is
-   * kept; repeat calls are ignored and the first reason wins.
+   * analytics don't count findings missing there as fixed. An opt-in engine's report (ai, pdf,
+   * persona) also marks its family in `ScanResult.incompleteFamilies`. Optional, like
+   * `recordPass`: engines call it as `ctx.reportIncomplete?.('cap', { ruleId })`. One entry per
+   * page view and rule id is kept: a repeat call with a more informative reason replaces the
+   * stored one (`incomplete` > `time-budget` > `cap`), any other repeat is ignored.
    */
   reportIncomplete?: (reason: IncompletePageReason, options?: { ruleId?: string }) => void;
   /**
