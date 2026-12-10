@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   createFinding,
   resolveConfig,
+  ScanResultSchema,
   summarize,
   type Finding,
   type FindingInput,
@@ -452,8 +453,32 @@ describe('mergeScanResults', () => {
     expect(merged.summary).toEqual(summarize([f], []));
   });
 
+  it('carries incompletePages (deduped) and the union of incompleteFamilies in family order', () => {
+    const view = { url: url('home'), state: 'default', viewport: 'Pixel 8' };
+    const cap = {
+      ...view,
+      engine: 'engine-native',
+      reason: 'cap' as const,
+      ruleId: 'native/focus-order',
+    };
+    const ai = { ...view, engine: 'ai-native-label-quality', reason: 'incomplete' as const };
+    const merged = mergeScanResults(
+      [
+        resultOf([], { incompletePages: [cap], incompleteFamilies: ['persona'] }),
+        resultOf([], { incompletePages: [ai, cap], incompleteFamilies: ['persona', 'ai'] }),
+        resultOf([]),
+      ],
+      { startedAt: 's', finishedAt: 'e' },
+    );
+    expect(merged.incompletePages).toEqual([ai, cap]);
+    expect(merged.incompleteFamilies).toEqual(['ai', 'persona']);
+    expect(ScanResultSchema.safeParse(merged).success).toBe(true);
+  });
+
   it('omits checked records when there are none', () => {
     const merged = mergeScanResults([resultOf([])], { startedAt: 's', finishedAt: 'e' });
+    expect(merged).not.toHaveProperty('incompletePages');
+    expect(merged).not.toHaveProperty('incompleteFamilies');
     expect(merged).not.toHaveProperty('checked');
     expect(merged.summary.total).toBe(0);
   });

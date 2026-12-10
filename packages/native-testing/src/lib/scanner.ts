@@ -1,4 +1,5 @@
 import {
+  incompletePagesField,
   resolveConfig,
   SCAN_RESULT_SCHEMA_VERSION,
   summarize,
@@ -19,7 +20,12 @@ import {
   type ScreenCapture,
 } from '@clear-a11y/device';
 import { writeReports as writeReportFiles, type ReportFormat } from '@clear-a11y/reporter';
-import { finalizeFindings, scanCaptures, VERSION } from '@clear-a11y/runner';
+import {
+  finalizeFindings,
+  incompleteFamiliesField,
+  scanCaptures,
+  VERSION,
+} from '@clear-a11y/runner';
 import { readBaseline } from './baseline.js';
 
 export interface NativeA11yOptions {
@@ -212,7 +218,10 @@ function mergePages(pages: readonly ScannedPage[]): ScannedPage[] {
 /**
  * Merges the results of scanning screens one at a time into one `ScanResult`: findings
  * deduplicated by id (the most confident copy wins, as in a CLI scan), pages merged by URL and
- * viewport, errors and pass records deduplicated, the summary recomputed.
+ * viewport, errors and pass records deduplicated, the summary recomputed. Incomplete page views
+ * (`incompletePages`, one per key) and incomplete opt-in families (`incompleteFamilies`, the union
+ * in `OPT_IN_FAMILIES` order) are carried, so a gap in one screen's scan still keeps its findings
+ * from counting as fixed (ADR 0026).
  */
 export function mergeScanResults(
   results: readonly ScanResult[],
@@ -242,6 +251,8 @@ export function mergeScanResults(
     summary: summarize(findings, resolved),
     resolved,
     ...(checked.length ? { checked } : {}),
+    ...incompletePagesField(results.flatMap((r) => r.incompletePages ?? [])),
+    ...incompleteFamiliesField(results.flatMap((r) => r.incompleteFamilies ?? [])),
   };
 }
 
