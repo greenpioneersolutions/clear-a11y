@@ -2,7 +2,13 @@ import { buildSearchIndex, searchIndex, tokenize, type SearchDoc } from './searc
 
 describe('tokenize', () => {
   it('lowercases and splits on anything but letters, digits and dots', () => {
-    expect(tokenize('Images must have ALT text')).toEqual(['images', 'must', 'have', 'alt', 'text']);
+    expect(tokenize('Images must have ALT text')).toEqual([
+      'images',
+      'must',
+      'have',
+      'alt',
+      'text',
+    ]);
   });
 
   it('keeps dotted tokens (criteria, hosts) and their parts', () => {
@@ -71,7 +77,8 @@ describe('search index', () => {
     },
   ];
   const index = buildSearchIndex(docs);
-  const hrefs = (query: string, limit?: number) => searchIndex(index, query, limit).map((h) => h.href);
+  const hrefs = (query: string, limit?: number) =>
+    searchIndex(index, query, limit).map((h) => h.href);
 
   it('stores sorted terms, postings and docs without their text', () => {
     expect(index.v).toBe(1);

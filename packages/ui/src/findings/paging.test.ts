@@ -12,7 +12,11 @@ describe('paginate', () => {
       end: 20,
       total: 45,
     });
-    expect(paginate(list, 3, 20)).toMatchObject({ items: [41, 42, 43, 44, 45], start: 41, end: 45 });
+    expect(paginate(list, 3, 20)).toMatchObject({
+      items: [41, 42, 43, 44, 45],
+      start: 41,
+      end: 45,
+    });
   });
 
   it('clamps the page into range', () => {
@@ -22,7 +26,14 @@ describe('paginate', () => {
   });
 
   it('handles an empty list', () => {
-    expect(paginate([], 1, 20)).toEqual({ items: [], page: 1, pageCount: 1, start: 0, end: 0, total: 0 });
+    expect(paginate([], 1, 20)).toEqual({
+      items: [],
+      page: 1,
+      pageCount: 1,
+      start: 0,
+      end: 0,
+      total: 0,
+    });
   });
 });
 

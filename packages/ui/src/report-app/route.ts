@@ -68,7 +68,8 @@ export function parseRoute(hash: string): Route {
   if (finding) return { view: 'findings', n: Number(finding[1]) };
   if (/^question-\d+$/.test(id)) return { view: 'review', anchor: id };
   const tier = /^tier-(.+)$/.exec(id);
-  if (tier && TIER_IDS.includes(tier[1] as string)) return { view: 'findings', tier: tier[1] as Tier };
+  if (tier && TIER_IDS.includes(tier[1] as string))
+    return { view: 'findings', tier: tier[1] as Tier };
   return { view: 'anchor', anchor: id };
 }
 

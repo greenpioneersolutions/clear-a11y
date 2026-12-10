@@ -66,7 +66,14 @@ export function groupFindings(
     const key = groupKey(f, by);
     let group = map.get(key);
     if (!group) {
-      group = { key, label: groupLabel(f, by, sc), tier: f.tier, items: [], pages: 0, urls: new Set() };
+      group = {
+        key,
+        label: groupLabel(f, by, sc),
+        tier: f.tier,
+        items: [],
+        pages: 0,
+        urls: new Set(),
+      };
       map.set(key, group);
     }
     group.items.push(f.n);

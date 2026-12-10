@@ -16,7 +16,11 @@
   },
   "nx": {
     "name": "ui",
-    "tags": ["type:util", "scope:ui", "publish:public"],
+    "tags": [
+      "type:util",
+      "scope:ui",
+      "publish:public"
+    ],
     "targets": {
       "bundle-report-app": {
         "executor": "nx:run-commands",
@@ -36,7 +40,13 @@
     "esbuild": "catalog:"
   },
   "description": "Clear A11Y UI: Preact components, design tokens, search and the report app shared by the HTML report and Atlas.",
-  "keywords": ["accessibility", "a11y", "wcag", "preact", "report"],
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "preact",
+    "report"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -47,7 +57,11 @@
   "bugs": {
     "url": "https://github.com/greenpioneersolutions/clear-a11y/issues"
   },
-  "files": ["dist", "!**/*.tsbuildinfo", "README.md"],
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "README.md"
+  ],
   "engines": {
     "node": ">=22.13.0"
   },

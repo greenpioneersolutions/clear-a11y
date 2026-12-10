@@ -38,7 +38,13 @@ describe('groupFindings', () => {
 
   it('groups by page with the worst tier on the page', () => {
     expect(groupFindings(list, 'page')).toEqual([
-      { key: 'https://x.test/a', label: 'x.test/a', tier: 'violation', items: [1, 2, 4, 5], pages: 1 },
+      {
+        key: 'https://x.test/a',
+        label: 'x.test/a',
+        tier: 'violation',
+        items: [1, 2, 4, 5],
+        pages: 1,
+      },
       { key: 'https://x.test/b', label: 'x.test/b', tier: 'likely', items: [3], pages: 1 },
     ]);
   });

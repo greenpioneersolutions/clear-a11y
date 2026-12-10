@@ -17,7 +17,10 @@ describe('parseRoute', () => {
       '#findings/problem/static%2Fimage-alt/4',
       { view: 'findings', group: 'problem', key: 'static/image-alt', n: 4 },
     ],
-    ['#findings/problem/static%2Fimage-alt/x', { view: 'findings', group: 'problem', key: 'static/image-alt' }],
+    [
+      '#findings/problem/static%2Fimage-alt/x',
+      { view: 'findings', group: 'problem', key: 'static/image-alt' },
+    ],
     ['#findings/bogus/x', { view: 'findings' }],
     ['#findings/problem/%E0%A4%A', { view: 'findings', group: 'problem' }],
     ['#finding-12', { view: 'findings', n: 12 }],
