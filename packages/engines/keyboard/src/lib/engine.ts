@@ -697,18 +697,18 @@ export async function checkClickable(
   options: KeyboardOptions,
   out: Findings,
 ): Promise<void> {
-  const { candidates, truncated, listenersFailed } = await collectClickCandidates(
+  const { candidates, truncated, listenersFailed, listenerError } = await collectClickCandidates(
     ctx.page,
     options.maxClickCandidates,
   ).catch((err) => {
     // A failed read checked nothing: missing click-not-focusable findings prove nothing here.
     ctx.log.debug('click candidates failed', { error: String(err) });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
-    return { candidates: [], truncated: false, listenersFailed: false };
+    return { candidates: [], truncated: false, listenersFailed: false, listenerError: undefined };
   });
   if (listenersFailed) {
     // Listener-only targets were never examined: their findings missing proves nothing.
-    ctx.log.debug('click listener read failed');
+    ctx.log.debug('click listener read failed', { error: listenerError });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
   }
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });

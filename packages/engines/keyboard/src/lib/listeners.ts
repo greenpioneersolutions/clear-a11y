@@ -207,18 +207,29 @@ export function clickReadCapped(read: ClickRead): boolean {
  * Collects elements that act like mouse controls and could be click-not-focusable findings, with
  * the facts the rule needs. `truncated` says `max` cut the read (`clickReadCapped`).
  * `listenersFailed` says the DevTools listener read failed, so listener-only targets (no `onclick`,
- * no pointer cursor) were never examined; the in-page sweep still ran.
+ * no pointer cursor) were never examined; the in-page sweep still ran. `listenerError` says why.
  */
 export async function collectClickCandidates(
   page: Page,
   max: number,
-): Promise<{ candidates: ClickCandidateInfo[]; truncated: boolean; listenersFailed: boolean }> {
+): Promise<{
+  candidates: ClickCandidateInfo[];
+  truncated: boolean;
+  listenersFailed: boolean;
+  listenerError?: string;
+}> {
   await page.evaluate(installClickFacts);
-  const listeners = await markListenerTargets(page, max).catch(() => 'failed' as const);
+  let listenerError: string | undefined;
+  const listeners = await markListenerTargets(page, max).catch((err: unknown) => {
+    listenerError = String(err);
+    return 'failed' as const;
+  });
+  if (listeners === 'failed') listenerError ??= 'no document object';
   const { candidates, poolFull } = await page.evaluate(analyzeClickCandidates, max);
   return {
     candidates,
     truncated: clickReadCapped({ listenersLeft: listeners === 'left', poolFull }),
     listenersFailed: listeners === 'failed',
+    ...(listenerError ? { listenerError } : {}),
   };
 }
