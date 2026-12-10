@@ -1,5 +1,5 @@
 import { capVirtualTier, virtualFindings } from './virtual-checks.js';
-import { toClassicScript, virtualReaderScript } from './virtual-reader.js';
+import { toClassicScript, virtualReaderScript, walkInPage } from './virtual-reader.js';
 import type { VirtualReading } from './spoken.js';
 
 const ctx = {
@@ -32,6 +32,21 @@ describe('virtual screen reader', () => {
       /identifier/,
     );
     expect(() => toClassicScript('var a=1;export{a as x};', 'window.x')).toThrow(/identifier/);
+  });
+
+  describe('reading a page whose globals are missing', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const helpers = { selector: () => '', isVisible: () => true };
+
+    it('throws when the bundle global is missing, instead of an empty reading', async () => {
+      vi.stubGlobal('window', { __clearA11y: helpers });
+      await expect(walkInPage({ maxStops: 10 })).rejects.toThrow(/bundle is not loaded/);
+    });
+
+    it('throws when the page helpers are missing', async () => {
+      vi.stubGlobal('window', { __clearA11yVsr: { virtual: {} } });
+      await expect(walkInPage({ maxStops: 10 })).rejects.toThrow(/helpers are not installed/);
+    });
   });
 
   it('loads the installed bundle', () => {

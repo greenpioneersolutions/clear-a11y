@@ -222,7 +222,7 @@ export function virtualFindings(
 /** Reads the page with the virtual screen reader and turns what it hears into findings. */
 export async function runVirtualChecks(ctx: PageContext, config: AtConfig): Promise<Finding[]> {
   if (!config.virtualScreenReader) return [];
-  let reading: VirtualReading | undefined;
+  let reading: VirtualReading;
   try {
     reading = await readWithVirtualScreenReader(ctx.page, { maxStops: config.virtualMaxStops });
   } catch (e) {
@@ -232,7 +232,6 @@ export async function runVirtualChecks(ctx: PageContext, config: AtConfig): Prom
     for (const ruleId of VIRTUAL_RULE_IDS) ctx.reportIncomplete?.('incomplete', { ruleId });
     return [];
   }
-  if (!reading) return [];
   if (reading.truncated) {
     ctx.log.info(
       `engine-at: the virtual screen reader stopped after ${config.virtualMaxStops} stops on ${ctx.url}`,
