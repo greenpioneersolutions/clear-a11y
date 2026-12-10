@@ -615,6 +615,36 @@ describe('captureScreen', () => {
       expect(calls.filter((c) => c === 'pressTab')).toHaveLength(3);
       expect(capture.keyboard?.cycled).toBe(false);
       expect(capture.keyboard?.stops.map((s) => s.node?.id)).toEqual(['a', 'b', 'c']);
+      expect(capture.keyboard?.truncated).toBe(true);
+    });
+
+    it('does not set truncated when the walk cycles or gets stuck', async () => {
+      const cycle = fakeSession({ tree: focusSequence(['a', 'b', 'a']) });
+      const cycled = await captureScreen(
+        cycle.session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 10 },
+      );
+      expect(cycled.keyboard?.cycled).toBe(true);
+      expect(cycled.keyboard).not.toHaveProperty('truncated');
+
+      const stuck = fakeSession({ tree: focusSequence(['a']) });
+      const stuckWalk = await captureScreen(
+        stuck.session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: 60 },
+      );
+      expect(stuckWalk.keyboard).not.toHaveProperty('truncated');
+    });
+
+    it('does not set truncated when the last allowed press is the one that gets stuck', async () => {
+      const { session } = fakeSession({ tree: focusSequence(['a']) });
+      const capture = await captureScreen(
+        session,
+        { name: 'keyboard' },
+        { ...off, keyboard: true, maxTabStops: STUCK_TAB_STOPS },
+      );
+      expect(capture.keyboard).not.toHaveProperty('truncated');
     });
 
     it('records stops without a node or crops when nothing has keyboard focus', async () => {
@@ -629,6 +659,7 @@ describe('captureScreen', () => {
       expect(capture.keyboard).toEqual({
         stops: [{ index: 1 }, { index: 2 }, { index: 3 }],
         cycled: false,
+        truncated: true,
       });
       expect(cropImage).not.toHaveBeenCalled();
     });

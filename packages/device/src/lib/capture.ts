@@ -146,7 +146,8 @@ export async function captureScreen(
  * Ends after `STUCK_TAB_STOPS` presses in a row that leave focus on the same node, or on none.
  * Ends early with `cycled: true` when focus, having moved off the first focused node, returns to
  * it; that repeat press is not recorded as a stop. Focus that never leaves the first node (a trap)
- * is not a cycle.
+ * is not a cycle. Sets `truncated: true` only when all `maxTabStops` presses were used with
+ * neither ending; a stuck walk is complete even when its last stuck press was the last allowed.
  */
 async function walkKeyboard(
   session: DeviceSession,
@@ -190,7 +191,7 @@ async function walkKeyboard(
     if (!node) {
       if (first) leftFirst = true;
       stops.push({ index });
-      if (repeats >= STUCK_TAB_STOPS) break;
+      if (repeats >= STUCK_TAB_STOPS) return { stops, cycled: false };
       continue;
     }
     if (!first) {
@@ -213,9 +214,11 @@ async function walkKeyboard(
       }
     }
     stops.push(stop);
-    if (repeats >= STUCK_TAB_STOPS) break;
+    if (repeats >= STUCK_TAB_STOPS) return { stops, cycled: false };
   }
-  return { stops, cycled: false };
+  // The loop used all `maxTabStops` presses without cycling or getting stuck: the walk was cut.
+  // `maxTabStops: 0` asks for no presses, so nothing was cut.
+  return maxTabStops > 0 ? { stops, cycled: false, truncated: true } : { stops, cycled: false };
 }
 
 /** The deepest node with keyboard focus (the first in document order on a tie), if any. */

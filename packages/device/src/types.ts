@@ -107,6 +107,11 @@ export interface KeyboardWalk {
   stops: KeyboardStop[];
   /** True when the walk ended because focus returned to the first stop (a full cycle). */
   cycled: boolean;
+  /**
+   * True when the walk used all `native.maxTabStops` presses without cycling back to the first
+   * stop or getting stuck, so controls past the last stop were never visited. Absent otherwise.
+   */
+  truncated?: true;
 }
 
 /** An issue from the platform's own audit (iOS `performAccessibilityAudit`). */
