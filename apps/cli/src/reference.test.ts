@@ -55,6 +55,7 @@ describe('describeProgram', () => {
       'connect',
       'ai',
       'ai check',
+      'coverage',
       'watch',
       'diff',
       'issues',

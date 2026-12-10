@@ -11,6 +11,7 @@ export * from './diff.js';
 export * from './analytics.js';
 export * from './analytics-lifecycle.js';
 export * from './scan-index.js';
+export * from './coverage.js';
 export * from './retest.js';
 export * from './recommendation.js';
 export * from './tickets.js';

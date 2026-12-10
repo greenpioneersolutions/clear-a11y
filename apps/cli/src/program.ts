@@ -91,6 +91,7 @@ import {
 import { renderWatchEvent } from './watch-output.js';
 import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
+import { addCoverageCommand } from './coverage.js';
 import { addReviewCommand } from './review.js';
 
 export interface Io {
@@ -552,6 +553,7 @@ export function createProgram(io: Io = processIo): Command {
   addReviewCommand(program, io);
   addConnectCommand(program, io);
   addAiCommand(program, io);
+  addCoverageCommand(program, io);
 
   program
     .command('watch')

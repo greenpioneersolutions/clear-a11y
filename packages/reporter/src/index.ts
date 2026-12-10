@@ -47,3 +47,4 @@ export {
   type AnalyticsQuery,
   type AnalyticsRunsSummary,
 } from './analytics-html.js';
+export { toCoverageHtml, COVERAGE_STATUS_LABEL } from './coverage-html.js';
