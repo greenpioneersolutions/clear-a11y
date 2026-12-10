@@ -19,16 +19,15 @@ import {
 // Images with alt text: the AI alt-text judges take element screenshots of them on the live tab,
 // the widest use of the relay (DOM.scrollIntoViewIfNeeded, Page.captureScreenshot, ...).
 const FIXTURE = 'ai/image-set-ok.html';
+// A clickable icon with no role: voice finds it through its own CDP session (the accessibility tree
+// and DOMDebugger.getEventListeners), which the relay serves as a client session on the tab.
+const VOICE_FIXTURE = 'voice/hidden-from-numbers.html';
 
 /**
- * The relay forwards only allow-listed CDP methods (RELAY_CDP_METHODS, ADR 0027). The engines that
- * run in place on the user's tab (static, and AI judges with a provider) must still work through it.
- * When a Playwright upgrade starts sending a new method, this test fails with
+ * The relay forwards only allow-listed CDP methods (RELAY_CDP_METHODS, ADR 0027). Every engine that
+ * runs in place on the user's tab (static, voice, and AI judges with a provider) must still work
+ * through it. When a Playwright upgrade starts sending a new method, this test fails with
  * "Not available through the Clear A11Y extension relay: <method>".
- *
- * Voice is off: it opens its own CDP session, which needs Target.attachToBrowserTarget, and
- * chrome.debugger refuses that ("Not allowed") with or without the allow-list, so voice has never run
- * in Local mode. Turn it on here when the relay supports it.
  */
 describe('relay allow-list (integration)', () => {
   let ext: LaunchedExtension;
@@ -49,7 +48,7 @@ describe('relay allow-list (integration)', () => {
       config: {
         engines: {
           static: true,
-          voice: false,
+          voice: true,
           keyboard: false,
           states: false,
           visual: false,
@@ -79,7 +78,7 @@ describe('relay allow-list (integration)', () => {
     if (outDir) await rm(outDir, { recursive: true, force: true });
   });
 
-  it('runs static and AI judges on the live tab through the allow-listed relay', async () => {
+  it('runs static, voice and AI judges on the live tab through the allow-listed relay', async () => {
     const url = fixtures.url(FIXTURE);
     await openTab(ext.context, url);
     const tabId = await tabIdFor(await ext.serviceWorker(), url);
@@ -95,6 +94,26 @@ describe('relay allow-list (integration)', () => {
       [...engines].some((e) => e.startsWith('ai-')),
       [...engines].join(', '),
     ).toBe(true);
+    expect(warnings.filter((w) => w.includes('Not available through'))).toEqual([]);
+  });
+
+  it("finds voice barriers through the voice engine's own CDP session", async () => {
+    const url = fixtures.url(VOICE_FIXTURE);
+    await openTab(ext.context, url);
+    const tabId = await tabIdFor(await ext.serviceWorker(), url);
+    const panel = await openPanel(ext.context, ext.id, tabId, url);
+    // Already paired: the service worker's bridge connection is shared by every panel.
+    await panel.getByText(/^Local engine connected/).waitFor({ timeout: 30_000 });
+
+    await scanFromPanel(panel);
+
+    const result = await readSavedReport(await savedToFromPanel(panel));
+    expect(result.errors).toEqual([]);
+    expect(
+      result.findings
+        .filter((f) => f.engine === 'engine-voice')
+        .map((f) => [f.ruleId, f.target.selector]),
+    ).toContainEqual(['voice/hidden-from-numbers', '#favourite']);
     expect(warnings.filter((w) => w.includes('Not available through'))).toEqual([]);
   });
 });

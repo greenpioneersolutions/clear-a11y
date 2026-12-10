@@ -111,8 +111,6 @@ When you start a scan, the bridge connects to your tab through the extension and
 
 - **On your real tab, read-only:** the static (axe-core), voice-control and, if you configured an AI provider, AI checks. They read the page as it is, with your login and your data, and change nothing. They take no screenshots of your tab, so these findings have no image. The exception is the AI checks: they need a picture of each image or control they judge, so they scroll to it and capture it. The bridge can only send your tab a short list of read-only commands, and the extension checks that list again.
 
-  The voice-control check does not run in Local mode yet: it needs a browser-level debugging session that Chrome does not give an extension, so the saved report lists it under errors. Run it with `clear-a11y scan <url>` instead.
-
 - **In a separate, hidden browser, only if you allow it:** the interactive engines: keyboard, states, visual, accessibility tree and widgets. They press keys, open menus, resize the window and submit forms. They would disturb the page you are working in, so they run in their own browser instead.
 
 ### Interactive checks
