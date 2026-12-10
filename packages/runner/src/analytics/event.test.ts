@@ -315,6 +315,48 @@ describe('buildRunEvent', () => {
       expect(cartFinding?.page).toBeUndefined();
     });
 
+    describe('cap entries: opt-in engines vs the rest (decision 46)', () => {
+      const capOn = (engine: string, ruleId: string) => {
+        const input = scanned();
+        input.errors = [];
+        input.incompletePages = [
+          { url: cart, state: 'default', viewport: 'desktop', engine, reason: 'cap', ruleId },
+        ];
+        return {
+          input,
+          event: buildRunEvent(input, {
+            ...context,
+            scope: 'full',
+            pageHashSalt: salt,
+            optIn: ['ai', 'pdf'],
+          }),
+        };
+      };
+      const cartHash = (input: ScanResult) =>
+        hashPage(
+          salt,
+          coveredPageKeys({ ...input, incompletePages: [] }).find((k) => k.includes('/cart'))!,
+        );
+
+      it('an ai-judges cap keeps the run full and the page hash, and drops ai from optIn', () => {
+        const { input, event } = capOn('ai-judges', 'ai/alt-text');
+        expect(event.coverage.scope).toBe('full');
+        expect(event.coverage.pages).toHaveLength(3);
+        expect(event.coverage.pages).toContain(cartHash(input));
+        expect(event.findings[2]?.page).toBeDefined();
+        expect(event.coverage.optIn).toEqual(['pdf']);
+      });
+
+      it('an engine-keyboard cap makes the run partial and drops the page hash', () => {
+        const { input, event } = capOn('engine-keyboard', 'keyboard/focus-order-backward');
+        expect(event.coverage.scope).toBe('partial');
+        expect(event.coverage.pages).toHaveLength(2);
+        expect(event.coverage.pages).not.toContain(cartHash(input));
+        expect(event.findings[2]?.page).toBeUndefined();
+        expect(event.coverage.optIn).toEqual(['ai', 'pdf']);
+      });
+    });
+
     it('sends no hashes and no page indexes without a salt', () => {
       const event = buildRunEvent(scanned(), context);
       expect(event.coverage.pages).toBeUndefined();

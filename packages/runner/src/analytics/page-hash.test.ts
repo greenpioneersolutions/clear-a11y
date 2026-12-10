@@ -92,6 +92,29 @@ describe('coveredPageKeys: time budgets (ADR 0026)', () => {
     });
     expect(keys).toEqual(['desktop default https://a.test/a', 'desktop default https://a.test/b']);
   });
+
+  it('keeps page views only an opt-in engine left unfinished: its family flag covers them', () => {
+    const entry = (engine: string) => ({
+      url: 'https://a.test/b',
+      state: 'default',
+      viewport: 'desktop',
+      engine,
+      reason: 'cap' as const,
+      ruleId: 'x/y',
+    });
+    const pages = [{ url: 'https://a.test/b', viewport: 'desktop', states: ['default'] }];
+    for (const engine of ['ai-judges', 'engine-pdf', 'persona'])
+      expect(coveredPageKeys({ pages, errors: [], incompletePages: [entry(engine)] })).toEqual([
+        'desktop default https://a.test/b',
+      ]);
+    expect(
+      coveredPageKeys({ pages, errors: [], incompletePages: [entry('engine-keyboard')] }),
+    ).toEqual([]);
+    // A ScanError still leaves the page view out, opt-in engine or not.
+    expect(coveredPageKeys({ pages, errors: [{ ...entry('ai-judges'), message: 'x' }] })).toEqual(
+      [],
+    );
+  });
 });
 
 describe('coveredPageKeys: engine-states on default (ADR 0026)', () => {

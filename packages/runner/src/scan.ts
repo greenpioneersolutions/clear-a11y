@@ -394,7 +394,10 @@ export async function collectScan(
   }
   progress({ done: urls.length, total: urls.length });
   // Engine hooks are cumulative: read once, after the last page.
-  const incompleteFamilies = incompleteFamiliesOf(scanner.engines, all.errors);
+  const incompleteFamilies = incompleteFamiliesOf(scanner.engines, {
+    errors: all.errors,
+    incompletePages,
+  });
   return {
     ...all,
     findings: finalizeFindings(all.findings),
@@ -420,9 +423,7 @@ export function toScanResult(
     summary: summarize(collected.findings, collected.resolved),
     resolved: collected.resolved,
     ...(collected.checked?.length ? { checked: collected.checked } : {}),
-    ...incompleteFamiliesField(
-      incompleteFamiliesOf([], collected.errors, collected.incompleteFamilies),
-    ),
+    ...incompleteFamiliesField(incompleteFamiliesOf([], collected, collected.incompleteFamilies)),
     ...incompletePagesField(collected.incompletePages),
   };
 }

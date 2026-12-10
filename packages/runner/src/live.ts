@@ -245,7 +245,7 @@ export async function scanLivePage(
     mergeOverlappingRules(dropStateDuplicates(out.findings)),
     passes,
   );
-  const incompleteFamilies = incompleteFamiliesOf(engines, out.errors);
+  const incompleteFamilies = incompleteFamiliesOf(engines, out);
   return {
     ...out,
     passes,
