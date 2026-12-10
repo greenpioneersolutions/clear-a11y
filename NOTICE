@@ -157,7 +157,7 @@ Electron (desktop app)
   Licensed under the MIT License.
   Source: https://github.com/electron/electron
 
-Preact (desktop app renderer and Chrome extension side panel)
+Preact (desktop app renderer, Chrome extension side panel, and the HTML report's app through @clear-a11y/ui)
   Copyright (c) 2015-present Jason Miller.
   Licensed under the MIT License.
   Source: https://github.com/preactjs/preact

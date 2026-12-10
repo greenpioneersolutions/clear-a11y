@@ -1845,3 +1845,9 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 - **Decision:** `visual/reflow-horizontal-scroll` on the GDS background-image page is not changed: its `.warning-icon` box is `30em` wide plus padding (520px), so the page really does scroll at 320px. It stays counted as a false positive because the source doesn't list it, and the gap report says so.
 - **Why:** These are our own `violation` rules, so their false positives can fail a user's CI build. The ACT examples give exact passing and failing cases.
 - **Alternatives:** Treating a link to the full text as the clipping exception (ACT says the link isn't required); skipping clipping checks for all ellipsis text (would drop a real barrier); dropping iframe stops from the focus check (would hide same-origin frames).
+
+## 2026-12-09: The report app bundle is committed
+
+- **Decision:** The HTML report's app (`packages/ui/src/report-app/`) is bundled with esbuild into `packages/ui/src/report-app.generated.ts` (`REPORT_APP_JS`), and that file is committed. `pnpm nx run ui:bundle-report-app` regenerates it. A unit test fails when it differs from a fresh build, contains `<script`, `</script` or `<!--`, holds non-ASCII characters, or passes 60 kB.
+- **Why:** The reporter imports `@clear-a11y/ui` through the `@clear-a11y/source` condition in tests and dev, and through `dist` when published. A committed string works in both, with no build step at import time. The reporter stays a pure function of `report.json`.
+- **Alternatives:** Bundling in `ui:build` only. Rejected: source-condition imports would miss the bundle, and `nx affected` couldn't see the app change. Reading the bundle from disk at runtime: rejected, because it adds file I/O and path lookups to a pure function.
