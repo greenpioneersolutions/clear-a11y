@@ -186,6 +186,17 @@ describe('renderAnalyticsHtml', () => {
     expect(html).toContain('<th scope="row">Kept (proven by a retest)</th><td class="num">2</td>');
   });
 
+  it('labels the extension and MCP sources', () => {
+    const data = sample();
+    data.summary.bySource = [
+      { source: 'mcp', runs: 4 },
+      { source: 'extension', runs: 2 },
+    ];
+    const out = renderAnalyticsHtml(data);
+    expect(out).toContain('<th scope="row">MCP server</th><td class="num">4</td>');
+    expect(out).toContain('<th scope="row">Chrome extension</th><td class="num">2</td>');
+  });
+
   it('labels the tier columns honestly and counts only named repos', () => {
     expect(html).toContain('<th scope="col" class="num">Open at end of window</th>');
     expect(html).toContain('<th scope="col" class="num">Fixes timed</th>');

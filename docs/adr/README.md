@@ -52,5 +52,5 @@ Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) 
 | [0027](0027-chrome-extension.md)                | Chrome extension and local bridge                                | Accepted |
 | [0028](0028-native-app-scanning.md)             | Native app scanning with Appium, captures and pure checks        | Accepted |
 | [0029](0029-container-runtimes.md)              | Docker and Podman are both supported container runtimes          | Accepted |
-| [0030](0030-cli-providers.md)                   | AI judges through a command-line tool you're already logged into | Proposed |
+| [0030](0030-cli-providers.md)                   | AI judges through a command-line tool you're already logged into | Accepted |
 | [0031](0031-extension-and-mcp-run-events.md)    | Run events from the Chrome extension and the MCP server          | Proposed |

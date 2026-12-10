@@ -1,6 +1,6 @@
 # ADR 0030: AI judges through a command-line tool you're already logged into
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-08
 - Tracking issue: #60
 

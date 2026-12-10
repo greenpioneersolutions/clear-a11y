@@ -35,10 +35,16 @@ export const RUN_EVENT_SOURCES = [
   'watch',
   'schedule',
   'desktop',
+  'extension',
+  'mcp',
 ] as const;
 export const RunEventSourceSchema = z.enum(RUN_EVENT_SOURCES);
 export type RunEventSource = z.infer<typeof RunEventSourceSchema>;
-/** Sources whose findings move the finding lifecycle. `fix` and `desktop` describe an earlier scan. */
+/**
+ * Sources whose findings move the finding lifecycle. `fix` and `desktop` describe an earlier scan;
+ * `extension` scans a tab in whatever state the user left it, so a missing finding proves nothing
+ * about the page's usual state (ADR 0031).
+ */
 export const LIFECYCLE_SOURCES: readonly RunEventSource[] = [
   'cli',
   'action',
@@ -46,6 +52,7 @@ export const LIFECYCLE_SOURCES: readonly RunEventSource[] = [
   'retest',
   'watch',
   'schedule',
+  'mcp',
 ];
 
 export const COVERAGE_SCOPES = ['full', 'partial'] as const;

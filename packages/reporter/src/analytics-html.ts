@@ -1,4 +1,10 @@
-import { RETEST_STATUSES, TIERS, type LifecycleReport, type Tier } from '@clear-a11y/core';
+import {
+  RETEST_STATUSES,
+  TIERS,
+  type LifecycleReport,
+  type RunEventSource,
+  type Tier,
+} from '@clear-a11y/core';
 import { escapeHtml } from './html/escape.js';
 import { TIER_PLURAL } from './html/finding.js';
 import { STYLES } from './html/styles.js';
@@ -247,7 +253,8 @@ function reposSection(data: AnalyticsDashboardData): string {
 const labelOf = (labels: Record<string, string>, key: string): string =>
   Object.hasOwn(labels, key) ? (labels[key] as string) : key;
 
-const SOURCE_LABEL: Record<string, string> = {
+/** Typed by `RunEventSource`, so a new source without a label fails typecheck. */
+const SOURCE_LABEL: Record<RunEventSource, string> = {
   cli: 'CLI',
   action: 'GitHub Action',
   playwright: 'Playwright',
@@ -256,6 +263,8 @@ const SOURCE_LABEL: Record<string, string> = {
   watch: 'Watch mode',
   schedule: 'Scheduled scan',
   desktop: 'Desktop app',
+  extension: 'Chrome extension',
+  mcp: 'MCP server',
 };
 
 function sourcesSection(data: AnalyticsDashboardData): string {
