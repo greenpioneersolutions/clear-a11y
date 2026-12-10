@@ -16,3 +16,16 @@ export {
   type SearchIndex,
   type SearchKind,
 } from './search/search.js';
+export {
+  filterByTier,
+  groupFindings,
+  groupKey,
+  GROUP_CHOOSE,
+  GROUP_LABEL,
+  GROUP_NOUN,
+  GROUP_PLURAL,
+  NO_WCAG,
+  type FindingGroup,
+} from './findings/group.js';
+export { pageOf, paginate, type PageSlice } from './findings/paging.js';
+export { formatRoute, parseRoute, type Route, type ViewId } from './report-app/route.js';
