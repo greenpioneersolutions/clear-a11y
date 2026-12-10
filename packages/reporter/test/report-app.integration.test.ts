@@ -256,4 +256,81 @@ describe('report app (integration)', () => {
       await close();
     }
   });
+
+  it('opens search with ControlOrMeta+K, moves with arrows and opens with Enter', async () => {
+    const { page, close, errors } = await open();
+    try {
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      expect(await activeId(page)).toBe('ca-q');
+      expect(await page.getAttribute('#ca-q', 'aria-expanded')).toBe('false');
+      await page.keyboard.type('rule-07');
+      await expectText(page, '.ca-palette [role="status"]', 'result');
+      expect(await page.getAttribute('#ca-q', 'aria-expanded')).toBe('true');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-0');
+      await page.keyboard.press('ArrowDown');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-1');
+      expect(await page.getAttribute('#ca-opt-1', 'aria-selected')).toBe('true');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('dialog.ca-palette:not([open])', { state: 'attached' });
+      expect(decodeURIComponent(new URL(page.url()).hash)).toBe('#findings/problem/test/rule-07');
+      await page.waitForFunction(() => document.activeElement?.id === 'ca-detail-h');
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('closes search with Escape and returns focus to the button', async () => {
+    const { page, close } = await open();
+    try {
+      await page.getByRole('button', { name: /^Search the report/ }).click();
+      await page.waitForSelector('dialog.ca-palette[open]');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog.ca-palette:not([open])', { state: 'attached' });
+      expect(
+        await page.evaluate(() => document.activeElement?.classList.contains('ca-search-btn')),
+      ).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('opens a result with the pointer and shows "No matches." for nothing', async () => {
+    const { page, close } = await open();
+    try {
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.keyboard.type('zzzz');
+      await expectText(page, '.ca-palette [role="status"]', 'No matches.');
+      expect(await page.locator('#ca-options').isVisible()).toBe(false);
+      await page.fill('#ca-q', 'image');
+      await page.locator('#ca-opt-0').click();
+      await page.waitForSelector('dialog.ca-palette:not([open])', { state: 'attached' });
+      expect(decodeURIComponent(new URL(page.url()).hash)).toBe(
+        '#findings/problem/static/image-alt',
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it('shows hostile page text in search results as text', async () => {
+    const { page, close, errors } = await open('', 1280, hostileUrl);
+    let dialogs = 0;
+    page.on('dialog', async (d) => {
+      dialogs++;
+      await d.dismiss();
+    });
+    try {
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.keyboard.type('alert');
+      await expectText(page, '.ca-palette [role="status"]', 'result');
+      expect(await page.locator('#ca-options img, #ca-options script').count()).toBe(0);
+      expect(dialogs).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
 });

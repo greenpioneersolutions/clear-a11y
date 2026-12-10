@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { CommandPalette } from '../components/CommandPalette.js';
 import { detachAllForPrint, Mount, reattachAfterPrint } from '../components/Mount.js';
 import type { GroupBy, ReportAppData, Tier } from '../types.js';
 import { FindingsView } from './FindingsView.js';
@@ -64,6 +65,30 @@ export function App({ data, sections, articles }: AppProps) {
   const [tier, setTier] = useState<Tier | 'all'>(() => parseRoute(location.hash).tier ?? 'all');
   // Like a browser with fragments: move focus on first load only when the URL points somewhere.
   const skipFocus = useRef(location.hash.length <= 1 || location.hash === '#main');
+  const [palette, setPalette] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const closePalette = useCallback((picked: boolean) => {
+    setPalette(false);
+    if (!picked) opener.current?.focus();
+  }, []);
+
+  // A layout effect, so the shortcut works as soon as the app is on screen (a passive effect
+  // waits for the next frame, and a press before then would be lost).
+  useLayoutEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k')
+        return;
+      e.preventDefault();
+      if (document.querySelector('dialog.ca-palette[open]')) return;
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPalette(true);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
   const show = useCallback(
     (next: Route) => {
@@ -195,10 +220,24 @@ export function App({ data, sections, articles }: AppProps) {
 
   return (
     <div class="ca-root">
+      <div class="ca-bar">
+        <button
+          type="button"
+          class="ca-search-btn"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={(e) => {
+            opener.current = e.currentTarget as HTMLElement;
+            setPalette(true);
+          }}
+        >
+          Search the report <kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+        </button>
+      </div>
       <div class="ca-app">
         <SideNav items={items} current={current} />
         <div class="ca-view">{view}</div>
       </div>
+      <CommandPalette index={data.search} open={palette} onPick={go} onClose={closePalette} />
     </div>
   );
 }
