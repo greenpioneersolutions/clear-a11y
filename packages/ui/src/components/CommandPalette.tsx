@@ -119,6 +119,8 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
           aria-describedby="ca-q-hint"
           value={query}
           onInput={(e) => {
+            // Typing never reveals: drop an arrow press that didn't move the active option.
+            reveal.current = false;
             setQuery((e.currentTarget as HTMLInputElement).value);
             setActive(0);
           }}
