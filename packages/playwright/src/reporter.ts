@@ -54,15 +54,22 @@ export async function readPayload(
   if (!text) return undefined;
   const payload = JSON.parse(text) as ScanPayload;
   if (payload.version !== PAYLOAD_VERSION) return undefined;
-  // The gap fields are optional (older fixtures never wrote them). Keep them only when valid, so a
-  // malformed attachment costs its gap record, not the scan.
-  const pages = z.array(IncompletePageSchema).safeParse(payload.incompletePages);
-  const families = z.array(OptInFamilySchema).safeParse(payload.incompleteFamilies);
+  // The gap fields are optional (older fixtures never wrote them). Each entry is kept when valid, so
+  // one malformed entry costs only itself, not the other gaps or the scan.
+  const valid = <T>(schema: z.ZodType<T>, items: unknown): T[] =>
+    Array.isArray(items)
+      ? items.flatMap((item) => {
+          const parsed = schema.safeParse(item);
+          return parsed.success ? [parsed.data] : [];
+        })
+      : [];
+  const pages = valid(IncompletePageSchema, payload.incompletePages);
+  const families = valid(OptInFamilySchema, payload.incompleteFamilies);
   const { incompletePages: _p, incompleteFamilies: _f, ...rest } = payload;
   return {
     ...rest,
-    ...(pages.success && pages.data.length ? { incompletePages: pages.data } : {}),
-    ...(families.success && families.data.length ? { incompleteFamilies: families.data } : {}),
+    ...(pages.length ? { incompletePages: pages } : {}),
+    ...(families.length ? { incompleteFamilies: families } : {}),
   };
 }
 

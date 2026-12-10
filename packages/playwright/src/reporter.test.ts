@@ -79,7 +79,7 @@ describe('gap fields', () => {
     expect(result).not.toHaveProperty('incompleteFamilies');
   });
 
-  it('reads valid gap fields and drops malformed ones', async () => {
+  it('reads valid gap entries and drops only the malformed ones', async () => {
     const read = (p: object) =>
       readPayload({
         name: 'clear-a11y-scan',
@@ -99,6 +99,13 @@ describe('gap fields', () => {
       incompleteFamilies: ['x'],
     });
     expect(bad).toEqual(emptyPayload());
+    const mixed = await read({
+      ...emptyPayload(),
+      incompletePages: [{ nope: 1 }, entry],
+      incompleteFamilies: ['x', 'ai'],
+    });
+    expect(mixed?.incompletePages).toEqual([entry]);
+    expect(mixed?.incompleteFamilies).toEqual(['ai']);
   });
 });
 
