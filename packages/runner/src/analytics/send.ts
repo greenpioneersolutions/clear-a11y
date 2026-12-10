@@ -81,7 +81,7 @@ export async function sendRunEvent(
 }
 
 /** Sources whose coverage the user can know, so `analytics.scope` may override the caller's scope. */
-const SCOPE_OVERRIDE_SOURCES: ReadonlySet<RunEventSource> = new Set(['cli', 'action']);
+const SCOPE_OVERRIDE_SOURCES: ReadonlySet<RunEventSource> = new Set(['cli', 'action', 'mcp']);
 
 export interface ReportRunOptions {
   result: RunEventInput;
@@ -89,7 +89,7 @@ export interface ReportRunOptions {
   /** Which entry point produced the run. */
   source: RunEventSource;
   /**
-   * Default `partial`. For `cli` and `action` runs that are not `narrowed`, `analytics.scope` in
+   * Default `partial`. For `cli`, `action` and `mcp` runs that are not `narrowed`, `analytics.scope` in
    * the config wins over it; other sources ignore that setting because their coverage is not what
    * the config describes.
    */

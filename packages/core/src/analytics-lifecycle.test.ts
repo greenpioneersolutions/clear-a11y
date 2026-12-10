@@ -106,6 +106,27 @@ describe('computeLifecycle', () => {
     expect(r.trend[0]?.runs).toBe(1);
   });
 
+  it('lets mcp runs move the lifecycle but not extension runs (ADR 0031)', () => {
+    const r = computeLifecycle([
+      run({ timestamp: T1, findings: [f('a'), f('b')] }),
+      run({ timestamp: T2, source: 'extension', findings: [f('b')] }),
+      run({ timestamp: '2026-11-05T10:00:00.000Z', source: 'extension', findings: [f('z')] }),
+    ]);
+    // A full extension run without `a` doesn't fix it, and `z` it reported isn't tracked.
+    expect(r.findings.map((x) => [x.id, x.status])).toEqual([
+      ['a', 'open'],
+      ['b', 'open'],
+    ]);
+    const mcp = computeLifecycle([
+      run({ timestamp: T1, findings: [f('a'), f('b')] }),
+      run({ timestamp: T2, source: 'mcp', findings: [f('b')] }),
+    ]);
+    expect(Object.fromEntries(mcp.findings.map((x) => [x.id, x.status]))).toEqual({
+      a: 'fixed',
+      b: 'open',
+    });
+  });
+
   it('treats repos, including null, as separate streams', () => {
     const r = computeLifecycle([
       run({ timestamp: T1, repo: 'acme/a', findings: [f('x')] }),
