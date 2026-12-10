@@ -216,7 +216,10 @@ export function focusInView(selector: string): boolean {
   return document.activeElement === el;
 }
 
-/** Number of elements Tab can reach (visible, enabled, tabIndex >= 0, not inert). */
+/**
+ * Number of elements Tab can reach (visible, enabled, tabIndex >= 0, not inert). Light DOM only.
+ * `listTabbable` uses the same filter; keep them in step.
+ */
 export function countTabbable(): number {
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
@@ -232,6 +235,45 @@ export function countTabbable(): number {
     n++;
   }
   return n;
+}
+
+/** What `listTabbable` found: the light-DOM tabbable elements, and whether shadow roots hold more. */
+export interface TabbableList {
+  /** Selectors (`h.selector`, as `describeActive` builds them) of the light-DOM tabbable elements. */
+  selectors: string[];
+  /** True when any open shadow root in the document holds a tabbable element. */
+  inShadow: boolean;
+}
+
+/**
+ * The elements `countTabbable` counts, as selectors that compare with walk stop selectors, plus
+ * whether any open shadow root (searched recursively) holds a tabbable element. Keep the filter
+ * identical to `countTabbable`'s.
+ */
+export function listTabbable(): TabbableList {
+  const h = window.__clearA11y;
+  if (!h) throw new Error('helpers not installed');
+  const TABBABLE =
+    'a[href], area[href], button, input, select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+  const tabbable = (el: HTMLElement): boolean => {
+    if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) return false;
+    if (el instanceof HTMLInputElement && el.type === 'hidden') return false;
+    if (el.closest('[inert]')) return false;
+    return h.isVisible(el);
+  };
+  const selectors = Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))
+    .filter(tabbable)
+    .map((el) => h.selector(el));
+  const shadowHasTabbable = (root: Document | ShadowRoot): boolean => {
+    for (const el of Array.from(root.querySelectorAll('*'))) {
+      const shadow = el.shadowRoot;
+      if (!shadow) continue;
+      if (Array.from(shadow.querySelectorAll<HTMLElement>(TABBABLE)).some(tabbable)) return true;
+      if (shadowHasTabbable(shadow)) return true;
+    }
+    return false;
+  };
+  return { selectors, inShadow: shadowHasTabbable(document) };
 }
 
 /** True when `selector` is inside an open modal dialog that has a button-like control. */

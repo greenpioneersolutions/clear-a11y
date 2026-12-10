@@ -179,6 +179,26 @@ describe('engine-keyboard (integration)', () => {
     expect(f.evidence.data).toMatchObject({ cycle: ['#editor'], escapedAfterEscape: false });
   });
 
+  describe('walk gaps (ADR 0026, decision 52)', () => {
+    const reports = async (path: string) => {
+      const fx = await harness.open(path);
+      const seen: { reason: string; ruleId?: string }[] = [];
+      await createKeyboardEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+      });
+      return seen;
+    };
+
+    it('reports one engine-wide gap when a trap ends the walk in a cycle', async () => {
+      expect(await reports('keyboard/keyboard-trap.html')).toEqual([{ reason: 'incomplete' }]);
+    });
+
+    it('reports nothing when the walk wraps out of the page', async () => {
+      expect(await reports('keyboard/ok.html')).toEqual([]);
+    });
+  });
+
   it('still finds the trap when the exit key the page advises does nothing', async () => {
     const findings = await scan('keyboard/keyboard-trap-advised-exit-broken.html');
     const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#editor' });

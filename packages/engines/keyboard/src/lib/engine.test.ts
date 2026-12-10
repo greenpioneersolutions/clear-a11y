@@ -66,7 +66,9 @@ describe('walkGap', () => {
     ({ selector, index, inOverlay }) as WalkStop;
   const stopsOf = (names: string[], inOverlay = false) =>
     names.map((n, i) => stop(n, i, inOverlay));
-  const noDialog = { tabbableCount: null, dialogOverlay: false };
+  const noDialog = { tabbable: null, dialogOverlay: false };
+  const listed = (selectors: string[], inShadow = false) => ({ selectors, inShadow });
+  const othersUnvisited = listed(['x', 'y', 'z', 'w', 'v', 'u', 't', 's', 'r']);
 
   it('gives no gap when the walk wrapped', () => {
     const walk = { end: 'wrapped' as const, stops: stopsOf(['a']), sequence: ['a', null] };
@@ -84,32 +86,46 @@ describe('walkGap', () => {
       sequence: ['a', 'b', 'c', 'a'],
     };
 
-    it('gives no gap when the cycle covered every tabbable element', () => {
-      expect(walkGap(walk, { tabbableCount: 3, dialogOverlay: false })).toBeNull();
-      expect(walkGap(walk, { tabbableCount: 2, dialogOverlay: false })).toBeNull();
+    it('gives no gap when the walk visited every listed tabbable element', () => {
+      expect(walkGap(walk, { tabbable: listed(['a', 'b', 'c']), dialogOverlay: false })).toBeNull();
+      expect(walkGap(walk, { tabbable: listed(['c', 'a']), dialogOverlay: false })).toBeNull();
+      expect(walkGap(walk, { tabbable: listed([]), dialogOverlay: false })).toBeNull();
     });
 
-    it('gives incomplete when tabbable elements were left unvisited', () => {
-      expect(walkGap(walk, { tabbableCount: 5, dialogOverlay: false })).toBe('incomplete');
+    it('gives incomplete when listed tabbable elements were left unvisited', () => {
+      const tabbable = listed(['a', 'b', 'c', 'd', 'e']);
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
     });
 
-    it('gives incomplete when the tabbable count is unknown', () => {
+    it('gives incomplete when one listed element is unvisited, even with more stops than listed', () => {
+      // Extra stops (an opacity-0 input, a scroller) must not make up for an unvisited one.
+      expect(walkGap(walk, { tabbable: listed(['a', 'd']), dialogOverlay: false })).toBe(
+        'incomplete',
+      );
+    });
+
+    it('gives incomplete when an open shadow root holds a tabbable element', () => {
+      const tabbable = listed(['a', 'b', 'c'], true);
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
+    });
+
+    it('gives incomplete when the tabbable list is unknown', () => {
       expect(walkGap(walk, noDialog)).toBe('incomplete');
     });
 
     it('gives no gap in a dialog when every cycle member is inside the overlay', () => {
       const w = { ...walk, stops: stopsOf(['a', 'b', 'c'], true) };
-      expect(walkGap(w, { tabbableCount: 9, dialogOverlay: true })).toBeNull();
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBeNull();
     });
 
     it('gives incomplete in a dialog when one cycle member is outside the overlay', () => {
       const w = { ...walk, stops: [stop('a', 0, true), stop('b', 1, true), stop('c', 2, false)] };
-      expect(walkGap(w, { tabbableCount: 9, dialogOverlay: true })).toBe('incomplete');
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBe('incomplete');
     });
 
     it('gives incomplete without a dialog overlay, even when all members are inside', () => {
       const w = { ...walk, stops: stopsOf(['a', 'b', 'c'], true) };
-      expect(walkGap(w, { tabbableCount: 9, dialogOverlay: false })).toBe('incomplete');
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: false })).toBe('incomplete');
     });
 
     it('only checks the members of the cycle, not stops before it', () => {
@@ -118,12 +134,12 @@ describe('walkGap', () => {
         stops: [stop('a', 0), stop('b', 1), stop('c', 2, true), stop('d', 3, true)],
         sequence: ['a', 'b', 'c', 'd', 'c'],
       };
-      expect(walkGap(w, { tabbableCount: 9, dialogOverlay: true })).toBeNull();
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBeNull();
     });
 
     it('gives incomplete when the sequence has no cycle', () => {
       const w = { end: 'cycle' as const, stops: stopsOf(['a']), sequence: ['a', 'b'] };
-      expect(walkGap(w, { tabbableCount: 9, dialogOverlay: true })).toBe('incomplete');
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBe('incomplete');
     });
   });
 });

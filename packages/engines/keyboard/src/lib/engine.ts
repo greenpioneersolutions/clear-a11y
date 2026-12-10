@@ -62,6 +62,7 @@ import {
   landedAfter,
   leadingNavStops,
   linkInfo,
+  listTabbable,
   nextFrames,
   pageStructure,
   refocus,
@@ -161,8 +162,11 @@ export class Findings {
 
 /** What `walkGap` needs to know about the page besides the walk itself. */
 export interface WalkGapFacts {
-  /** `countTabbable()` result; null when it failed or wasn't needed. */
-  tabbableCount: number | null;
+  /**
+   * `listTabbable()` result: the light-DOM tabbable selectors, and whether an open shadow root
+   * holds a tabbable element. Null when it failed or wasn't needed.
+   */
+  tabbable: { selectors: readonly string[]; inShadow: boolean } | null;
   /** The state is a dialog (isDialogKind) and an overlay selector was found. */
   dialogOverlay: boolean;
 }
@@ -172,9 +176,12 @@ export interface WalkGapFacts {
  * - `wrapped`: focus left the document, so the whole Tab order was seen: no gap.
  * - `max` and `frame`: a read limit (`keyboard.maxStops`, or 50 presses inside one iframe) cut
  *   the walk: `cap`.
- * - `cycle`: no gap when the walk already visited every tabbable element, or when a dialog keeps
- *   focus inside on purpose and every stop of the cycle is in the dialog. Otherwise `incomplete`,
- *   including when the tabbable count could not be read (claim less).
+ * - `cycle`: no gap when every light-DOM tabbable element is among the walk's stops and no open
+ *   shadow root holds a tabbable element (the walk saw the whole Tab order), or when a dialog
+ *   keeps focus inside on purpose and every stop of the cycle is in the dialog. Otherwise
+ *   `incomplete`, including when the tabbable list could not be read (claim less). Sets, not
+ *   counts: extra stops the list doesn't hold (opacity-0 inputs, scrollers) can't make up for
+ *   unvisited ones.
  * Pure; exported for tests.
  */
 export function walkGap(
@@ -188,7 +195,10 @@ export function walkGap(
     case 'frame':
       return 'cap';
     case 'cycle': {
-      if (facts.tabbableCount !== null && walk.stops.length >= facts.tabbableCount) return null;
+      if (facts.tabbable && !facts.tabbable.inShadow) {
+        const visited = new Set(walk.stops.map((s) => s.selector));
+        if (facts.tabbable.selectors.every((s) => visited.has(s))) return null;
+      }
       if (facts.dialogOverlay) {
         const cycle = detectCycle(walk.sequence);
         if (cycle && cycle.members.length > 0) {
@@ -281,13 +291,16 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     },
   });
   ctx.log.debug('focus walk', { stops: walk.stops.length, end: walk.end, fromTop: walk.fromTop });
-  // Before any check presses keys: the count reads the page as the walk left it.
+  // Before any check presses keys: both reads see the page as the walk left it. `checkTrap` keeps
+  // its own count; `walkGap` compares the tabbable set with the visited stops.
   const tabbableCount =
     walk.end === 'cycle' ? await page.evaluate(countTabbable).catch(() => null) : null;
+  const tabbable =
+    walk.end === 'cycle' ? await page.evaluate(listTabbable).catch(() => null) : null;
   reportWalkGap(
     ctx,
     walkGap(walk, {
-      tabbableCount,
+      tabbable,
       dialogOverlay: isDialogKind(meta?.kind) && overlaySelector !== null,
     }),
   );
