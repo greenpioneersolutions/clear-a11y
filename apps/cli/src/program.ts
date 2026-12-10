@@ -43,7 +43,9 @@ import {
   runFixtureBenchmark,
   scan,
   scanApp,
+  scanNarrowing,
   scanRepo,
+  scanScope,
   VERSION,
   watchRepo,
   type AppScanOptions,
@@ -83,7 +85,6 @@ import {
   type ScanFlags,
   type ScanTarget,
 } from './options.js';
-import { cliNarrowing, cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
 import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
@@ -419,7 +420,7 @@ export function createProgram(io: Io = processIo): Command {
         config.crawl.enabled &&
         new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
       const kind = target.kind === 'site' ? 'url' : target.kind;
-      const coverage = cliScanScope(
+      const coverage = scanScope(
         { kind },
         // App scans read native.* options, not engines.* (enginesNarrowedByConfig).
         { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config, kind) },
@@ -520,7 +521,7 @@ export function createProgram(io: Io = processIo): Command {
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
       const retestKind = appReport ? 'app' : repoTarget ? 'repo' : 'url';
       // A retest re-checks only the earlier report's findings: narrowed to pages, or to engines.
-      const narrowed = cliNarrowing({
+      const narrowed = scanNarrowing({
         engines: flags.engines,
         previous: reportPath,
         enginesOff: enginesNarrowedByConfig(config, retestKind),
