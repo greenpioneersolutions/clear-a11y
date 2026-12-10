@@ -33,7 +33,7 @@
     - `ruleId?: string`: the entry covers only findings with that rule id. When absent, it covers every finding of the engine.
     - The key (`incompletePageKey`) adds `ruleId` (absent counts as `''`). The refine, `orderIncompletePages` and `incompletePagesField` follow it.
     - `PageContext.reportIncomplete` becomes `(reason, options?: { ruleId?: string }) => void`.
-    - In `runEngine`, the "one report per page view" guard becomes "one entry per key": a second call with the same key is ignored, and the first reason wins.
+    - In `runEngine`, the "one report per page view" guard becomes "one entry per key": a second call with the same key adds no entry, and replaces the stored reason only when it is more informative (`incomplete` > `time-budget` > `cap`; review fix).
 39. **One matching rule in core.**
     - `stopCoversFinding(entry, finding)` (core, next to `engineStoppedOn`) is true when all of these hold:
       - **Page view:** the url and viewport are equal, and so is the state. As the one exception (decision 40), an engine-states entry on `default` matches any state.
@@ -49,22 +49,29 @@
 41. **Retest notes.** `RetestFacts.engineStopped` takes the new reasons. The note says "dropped findings over its cap on this page" for `cap` and "did not finish on this page" for `incomplete` and `time-budget`. An `error` keeps "failed on this page".
 42. **The keyboard cap.** When `keyboard.maxFindingsPerRule` drops a finding (the `Findings` class in `packages/engines/keyboard/src/lib/engine.ts`), the engine calls `ctx.reportIncomplete?.('cap', { ruleId })` once per rule per page view.
 43. **The AI candidate cap and other per-page AI gaps** (web engine `packages/ai/src/lib/engine.ts`).
-    - The engine asks each judge's `select` for `maxCandidatesPerJudge + 1`. Every judge slices to `limit`. When more than the cap come back, it drops the extra and calls `reportIncomplete('cap', { ruleId: ruleIdOf(judge) })`.
+    - Each judge's `select` gets the real `limit` (`maxCandidatesPerJudge`) and an optional `capped()` callback in `SelectOptions`. A judge whose own selection drops items past `limit` calls it; set judges (aria-communication) apply `limit` to their members, so one request carries at most `limit` members. The engine turns a call into `reportIncomplete('cap', { ruleId: ruleIdOf(judge) })`.
+    - Safety net for custom judges: when `select` returns more than `limit`, the engine slices to `limit` and reports `cap` the same way.
+    - (Review fix: an earlier version asked for `limit + 1`, which sent `limit + 1` members in aria-communication's one request, breaking the README privacy contract, and never saw its cap.)
     - Wherever the engine marks the `ai` family incomplete on a page (a failed request, a call cap or the time budget leaving candidates unsent, selection throwing), it also calls `reportIncomplete`:
       - `time-budget` for the budget
       - `incomplete` otherwise
       - with the judge's `ruleId` when the gap belongs to one judge
-    - The family flag stays as it is.
-    - Candidate cap hits don't mark the family incomplete: the per-page entry covers them.
+    - The family flag stays as it is for those gaps, and a candidate cap hit now marks the family incomplete too (decision 46).
     - Native AI is unchanged (no `PageContext`).
-44. **PDF and persona per-page gaps.**
-    - Wherever `engine-pdf` and the persona engine mark their family incomplete for a page, they also call `ctx.reportIncomplete?.('incomplete')` (`cap` for `pdf.maxDocuments`).
-    - A page-independent gap (validator or Java missing) is still reported on the page being scanned. That claims less, which is the safe direction.
+44. **Persona per-page gaps; PDF gaps stay family-only** (revised in review).
+    - Wherever the persona engine marks its family incomplete for a page, it also calls `ctx.reportIncomplete?.('incomplete')`.
+    - `engine-pdf` does not call `ctx.reportIncomplete`. Its findings sit on the PDF's own URL with `PDF_STATE`/`PDF_VIEWPORT`, so an entry on the linking page view never matches them, and would only cost that page view its hash. PDF findings are already protected: a PDF that failed to download or validate is in `pages` with an `error` (`pdfDocument(url, error)` via `takeDocuments`), and a PDF never checked (`maxDocuments`, validator missing) is not in `pages` at all, so `coversFinding` leaves its findings `unverified` and retest's page lookup leaves them not verifiable. The `pdf` family flag stays for run analytics.
 45. **Playwright carries both gap fields.**
     - `ScanPayload` gains optional `incompletePages?` and `incompleteFamilies?`, so attachments without them still parse and `PAYLOAD_VERSION` stays 1.
     - The fixture session fills them from the live scan result.
     - `mergePayloads` merges them with core `incompletePagesField` and the families union, and the reporter writes them into the JSON `ScanResult`.
     - The extension's solo scan runs only axe in the page, so it has nothing to report. A one-line comment in `apps/extension/src/background/solo.ts` says so.
+46. **Opt-in entries flag their family and don't cost coverage** (added in review).
+    - Invariant: the family of every `incompletePages` entry's engine is in `incompleteFamilies`. `incompleteFamiliesOf(engines, { errors, incompletePages }, also)` adds it, so it holds for every engine and every caller (collect/toScanResult, live, repo, app scans, and `buildRunEvent`, which recomputes it from the result).
+    - `buildRunEvent`: only `incompletePages` entries of engines outside the opt-in families (`familyOfEngine` undefined) downgrade `scope` to `partial`.
+    - `coveredPageKeys`: only those entries exclude page views (`analyticsGaps` in `page-hash.ts`). `ScanError`s are unchanged: any error still excludes and downgrades.
+    - Why: for opt-in engines the family flag already makes the server ignore the family's missing findings (it drops the family from `coverage.optIn`), so excluding the page view and making the run partial cost every other engine's coverage for nothing (for example an alt-text or link-purpose cap on any busy page).
+    - Diffs and retests are unchanged: `stopCoversFinding` uses every entry.
 
 ## Task 1: Schema, matching and retest (decisions 38–41)
 
