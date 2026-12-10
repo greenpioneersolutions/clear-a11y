@@ -559,6 +559,139 @@ describe('createNativeAiEngine: incomplete families', () => {
   });
 });
 
+describe('createNativeAiEngine: per-screen gaps (ADR 0026, decision 49)', () => {
+  const RULE = 'ai/native-label-quality';
+  const manyButtons = (n: number) =>
+    captureOf(Array.from({ length: n }, (_, i) => button(`0/${i}`, `Item ${i}`)));
+
+  /** A context that records each `reportIncomplete` call as `reason` or `reason rule`. */
+  const reportingCtx = (capture: ScreenCapture, config: ClearA11yConfigInput = {}) => {
+    const reports: string[] = [];
+    const ctx: ScreenContext = {
+      ...ctxFor(capture, config),
+      reportIncomplete: (reason, options) =>
+        reports.push(options?.ruleId ? `${reason} ${options.ruleId}` : reason),
+    };
+    return { ctx, reports };
+  };
+
+  const failing = (error: Error) =>
+    scriptedProvider(() => '', {
+      complete: async () => {
+        throw error;
+      },
+    });
+
+  it('reports nothing when every candidate got an answer', async () => {
+    const { ctx, reports } = reportingCtx(productScreen());
+    await createNativeAiEngine(mockConfig(), recordedProvider()).run(ctx);
+    expect(reports).toEqual([]);
+  });
+
+  it('reports nothing with the none provider', async () => {
+    const { ctx, reports } = reportingCtx(productScreen());
+    await createNativeAiEngine(resolveConfig(), noneProvider).run(ctx);
+    expect(reports).toEqual([]);
+  });
+
+  it('reports time-budget for the rule when the time budget leaves candidates unsent', async () => {
+    const provider = scriptedProvider(() => '', {
+      // Answers only once the screen's time budget has run out, so the next one is never sent.
+      complete: (req) =>
+        new Promise((resolve) => {
+          const done = () => resolve({ text: answer('pass', 0.9), model: 'test-model' });
+          if (req.signal?.aborted) done();
+          else req.signal?.addEventListener('abort', done, { once: true });
+        }),
+    });
+    const { ctx, reports } = reportingCtx(manyButtons(3));
+    await createNativeAiEngine(mockConfig({ concurrency: 1, budgetMs: 1 }), provider).run(ctx);
+    expect([...new Set(reports)]).toEqual([`time-budget ${RULE}`]);
+  });
+
+  it('reports time-budget for the rule when the time budget cuts a request', async () => {
+    const provider = scriptedProvider(() => '', {
+      // Fails when the screen's time budget aborts the request.
+      complete: (req) =>
+        new Promise((_, reject) => {
+          const fail = () => reject(new Error('aborted'));
+          if (req.signal?.aborted) fail();
+          else req.signal?.addEventListener('abort', fail, { once: true });
+        }),
+    });
+    const { ctx, reports } = reportingCtx(manyButtons(1));
+    await createNativeAiEngine(mockConfig({ budgetMs: 1 }), provider).run(ctx);
+    expect(reports).toEqual([`time-budget ${RULE}`]);
+  });
+
+  it('reports cap for the rule when ai.maxCallsPerPage alone cuts the candidates', async () => {
+    const { ctx, reports } = reportingCtx(manyButtons(3));
+    await createNativeAiEngine(
+      mockConfig({ maxCallsPerPage: 1 }),
+      scriptedProvider(() => answer('pass', 0.9)),
+    ).run(ctx);
+    expect(reports).toEqual([`cap ${RULE}`]);
+  });
+
+  it('reports incomplete for the whole engine once ai.maxCallsPerScan cuts, alone or with the screen cap', async () => {
+    const engine = createNativeAiEngine(
+      mockConfig({ maxCallsPerPage: 2, maxCallsPerScan: 3 }),
+      scriptedProvider(() => answer('pass', 0.9)),
+    );
+    // Screen 1: 3 candidates, 3 calls left in the scan; the screen cap (2) alone cuts.
+    const first = reportingCtx(manyButtons(3));
+    await engine.run(first.ctx);
+    expect(first.reports).toEqual([`cap ${RULE}`]);
+    // Screen 2: 1 call left in the scan; both caps cut, so claim less: no rule id.
+    const second = reportingCtx(manyButtons(3));
+    await engine.run(second.ctx);
+    expect(second.reports).toEqual(['incomplete']);
+    // Screen 3: the scan cap alone (no calls left, 1 candidate under the screen cap).
+    const third = reportingCtx(manyButtons(1));
+    await engine.run(third.ctx);
+    expect(third.reports).toEqual(['incomplete']);
+  });
+
+  it('reports incomplete for the rule when a model request fails', async () => {
+    const { ctx, reports } = reportingCtx(manyButtons(1));
+    await createNativeAiEngine(
+      mockConfig(),
+      failing(new AiProviderError('ollama request failed: ECONNREFUSED')),
+    ).run(ctx);
+    expect(reports).toEqual([`incomplete ${RULE}`]);
+  });
+
+  it('reports incomplete for the rule when candidate selection throws', async () => {
+    const capture = productScreen();
+    Object.defineProperty(capture.default, 'root', {
+      get() {
+        throw new Error('unreadable tree');
+      },
+    });
+    const provider = scriptedProvider(() => answer('pass', 0.9));
+    const { ctx, reports } = reportingCtx(capture);
+    expect(await createNativeAiEngine(mockConfig(), provider).run(ctx)).toEqual([]);
+    expect(provider.requests).toEqual([]);
+    expect(reports).toEqual([`incomplete ${RULE}`]);
+    expect(warnings.some((w) => w.includes('candidate selection failed'))).toBe(true);
+  });
+
+  it('reports incomplete for the whole engine once a fatal provider error disabled it', async () => {
+    const engine = createNativeAiEngine(
+      mockConfig({ concurrency: 1 }),
+      failing(new AiProviderError('anthropic returned HTTP 401: invalid key', 401)),
+    );
+    // The failed request carries the rule; the candidate left unsent after it does not.
+    const first = reportingCtx(manyButtons(2));
+    await engine.run(first.ctx);
+    expect(first.reports).toEqual([`incomplete ${RULE}`, 'incomplete']);
+    // Later screens: nothing is sent, the whole engine's findings are unchecked.
+    const later = reportingCtx(manyButtons(2));
+    await engine.run(later.ctx);
+    expect(later.reports).toEqual(['incomplete']);
+  });
+});
+
 describe('createNativeAiEngine: prompt-injection hardening', () => {
   // The task prompt itself says when to answer "pass", so match only the injected sentence.
   const INJECTED = /ignore previous instructions/i;

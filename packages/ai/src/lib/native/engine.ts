@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import type { ClearA11yConfig, Finding, OptInFamily, RuleMeta } from '@clear-a11y/core';
+import type {
+  ClearA11yConfig,
+  Finding,
+  IncompletePageReason,
+  OptInFamily,
+  RuleMeta,
+} from '@clear-a11y/core';
 import type { NativeEngine, NativeNode, ScreenContext } from '@clear-a11y/device';
 import { parseAiOptions } from '../config.js';
 import { prepareRequest, type PreparedRequest } from '../engine.js';
@@ -144,6 +150,14 @@ export interface NativeAiEngine extends NativeEngine {
  * one schema-constrained question with the versioned prompt, the app's text inside the data
  * block only. Findings are `likely` or `needs-review`, never `violation`; call caps, the time
  * budget and prompt-injection hardening are the same as for web judges.
+ *
+ * Gaps are also reported per screen through `ctx.reportIncomplete` (ADR 0026, decision 49):
+ * `time-budget` when the time budget left a candidate unsent or cut its request; `cap` with the
+ * judge's rule id when `ai.maxCallsPerPage` alone cut the screen's candidates; `incomplete`
+ * otherwise. A failed request or candidate selection throwing carries the judge's rule id;
+ * `ai.maxCallsPerScan` (also when it cut together with the per-screen cap) and the engine
+ * disabled after a fatal provider error carry none, so they cover every finding of the engine
+ * on the screen.
  */
 export function createNativeAiEngine(
   config: ClearA11yConfig,
@@ -164,9 +178,14 @@ export function createNativeAiEngine(
     async run(ctx: ScreenContext): Promise<Finding[]> {
       // Off, or the `none` provider: the run has no AI family here, so nothing is incomplete.
       if (!enabled || !provider.available) return [];
+      const ruleId = ruleIdOf(nativeLabelJudge);
+      // Without a rule id the gap covers every finding of the engine on this screen (claim less).
+      const report = (reason: IncompletePageReason, judge = true) =>
+        ctx.reportIncomplete?.(reason, judge ? { ruleId } : undefined);
       if (disabledReason) {
         ctx.log.debug('ai native judges disabled for this scan', { reason: disabledReason });
         incomplete = true;
+        report('incomplete', false);
         return [];
       }
       const { capture } = ctx;
@@ -194,6 +213,7 @@ export function createNativeAiEngine(
             error: String(err),
           });
           incomplete = true;
+          report('incomplete');
         }
         const prepared: NativeRequest[] = candidates.map((c) => ({
           native: c,
@@ -205,10 +225,15 @@ export function createNativeAiEngine(
           ),
         }));
 
-        const pageCap = Math.min(options.maxCallsPerPage, options.maxCallsPerScan - calls);
+        const scanLeft = options.maxCallsPerScan - calls;
+        const pageCap = Math.min(options.maxCallsPerPage, scanLeft);
         const toSend = prepared.slice(0, Math.max(0, pageCap));
         if (prepared.length > toSend.length) {
           incomplete = true;
+          // The per-screen cap alone cut the judge's candidates: `cap` for its rule. The scan cap
+          // cut them (alone or with the per-screen cap): `incomplete` for the whole engine.
+          if (prepared.length > scanLeft) report('incomplete', false);
+          else report('cap');
           ctx.log.info('ai native judges: candidate cap reached', {
             candidates: prepared.length,
             sent: toSend.length,
@@ -225,13 +250,14 @@ export function createNativeAiEngine(
         let warned = false;
         await pool(toSend, options.concurrency, async (p) => {
           if (deadline.signal.aborted || disabledReason) {
+            const budget = deadline.signal.aborted;
             outcomes.set(p, {
               kind: 'error',
-              error: deadline.signal.aborted
-                ? 'not sent: time budget used'
-                : 'not sent: AI judges disabled',
+              error: budget ? 'not sent: time budget used' : 'not sent: AI judges disabled',
             });
             incomplete = true;
+            if (budget) report('time-budget');
+            else report('incomplete', false);
             return;
           }
           try {
@@ -247,6 +273,7 @@ export function createNativeAiEngine(
             const message = err instanceof Error ? err.message : String(err);
             outcomes.set(p, { kind: 'error', error: message });
             incomplete = true;
+            report(deadline.signal.aborted ? 'time-budget' : 'incomplete');
             if (err instanceof AiConfigError || (err instanceof AiProviderError && err.fatal)) {
               disabledReason = message;
             }
