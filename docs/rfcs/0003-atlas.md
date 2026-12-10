@@ -3,7 +3,7 @@
 - Status: Draft
 - Author(s): Clear A11Y maintainers
 - Date: 2026-12-09
-- Issue: none yet. One will be opened with the pull request.
+- Issue: #75
 
 ## Summary
 
