@@ -111,7 +111,21 @@ export function App({ data, sections, articles }: AppProps) {
       return;
     }
     const target = focusTarget(route);
-    if (target) moveFocus(target);
+    if (!target) return;
+    moveFocus(target);
+    // When the URL's fragment names an element that can't take focus (`#finding-3`), the browser
+    // clears focus after DOMContentLoaded, so after this first render. Put it back on load, unless
+    // focus has gone somewhere else.
+    if (document.readyState !== 'complete') {
+      window.addEventListener(
+        'load',
+        () => {
+          const active = document.activeElement;
+          if ((!active || active === document.body) && target.isConnected) moveFocus(target);
+        },
+        { once: true },
+      );
+    }
   }, [route]);
 
   const group: GroupBy = route.view === 'findings' && route.group ? route.group : savedGroup;
