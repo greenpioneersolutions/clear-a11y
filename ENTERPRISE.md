@@ -299,7 +299,7 @@ Accessibility teams often can't tell whether developers checked their work befor
 
 Developers and CI jobs set `CLEAR_A11Y_ANALYTICS_TOKEN` to the server's `CLEAR_A11Y_TOKEN`. The token is never written to the config file. Each repo's name is read from its git `origin` remote (`acme/checkout-web`, with host and credentials stripped), or set it with `analytics.repo`.
 
-**Upgrade the server first.** Current clients send version 2 events, which older servers refuse. A current server still accepts version 1 events from older clients.
+**Upgrade the server first.** Current clients send version 2 events, which older servers refuse. Servers from before the `extension` and `mcp` sources were added ([ADR 0031](docs/adr/0031-extension-and-mcp-run-events.md)) also refuse events from those two sources. A current server still accepts version 1 events from older clients.
 
 ### Where events come from
 
@@ -373,7 +373,7 @@ A family that is on but doesn't finish is left out of `coverage.optIn` for that 
 - `persona`: a persona task was skipped or crashed. A task that got blocked is a result, not a gap.
 - Any of the three when its engine failed outright on a page, or listed a page in `incompletePages`.
 
-`fix` and `desktop` events are counted in the summary but never change a finding's status, because they describe an earlier scan. A fixed finding that shows up again counts as reopened. Scheduled scans have their own repo name, so they never fix findings that developers' runs reported, and the other way round.
+`fix` and `desktop` events are counted in the summary but never change a finding's status, because they describe an earlier scan. `extension` events are counted the same way and don't change a status either: the extension scans a tab in whatever state the user left it, so a finding missing from that scan says nothing about the page's usual state. `mcp` events change statuses like `cli` events. A fixed finding that shows up again counts as reopened. Scheduled scans have their own repo name, so they never fix findings that developers' runs reported, and the other way round.
 
 **Known limitation: id churn.** A finding's id is a hash of its rule, the element's selector, the page URL, the state and the viewport. If a change gives an element a new selector without fixing it, or the page moves to a new URL, or the viewport's name changes, the old id counts as fixed and the new one as new. Expect fix counts to run a little high across large refactors, URL changes and viewport changes.
 

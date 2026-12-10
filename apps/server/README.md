@@ -314,7 +314,7 @@ The body is a run event, validated against core's strict `RunEventSchema` (versi
 }
 ```
 
-- `source`: `cli`, `action`, `playwright`, `retest`, `fix`, `watch`, `schedule` or `desktop`.
+- `source`: `cli`, `action`, `playwright`, `retest`, `fix`, `watch`, `schedule`, `desktop`, `extension` (the Chrome extension in Local mode) or `mcp` (the MCP server's scan tools).
 - `coverage.scope`: `full` when the run checked the whole repo or site, otherwise `partial`. A load error or an engine error makes it `partial`, and so does a page where a default engine did not finish (the scan result's `incompletePages`: a time budget of states, widgets, at or visual, or the `keyboard.maxFindingsPerRule` cap). Entries of the opt-in engines (AI judges, persona tasks) don't: they drop their family from `coverage.optIn` instead.
 - `coverage.pages` (opt-in, `analytics.pageHashes`): salted HMAC-SHA256 hashes of each page, state and viewport scanned cleanly (no load error, engine error or default engine that did not finish), 32 hex characters each, at most 1000. A finding's `page` is an index into this list. The server never sees the salt or a URL.
 - `coverage.optIn` (optional): the opt-in check families the run had on and finished, each at most once (a family in the scan result's `incompleteFamilies`, whose engine failed, or that has an `incompletePages` entry is left out): `ai` (an AI provider, every judge), `pdf` (`engines.pdf`), `persona` (persona tasks that can all run). App scans claim only `ai` (when a provider is on and `ai.judges` is empty or lists `native-label-quality`). Findings of those families (`ai/…`, `pdf/…`, `persona/…`) count as fixed by absence only in a run that lists the family. Stored in the `opt_in` column as a JSON array.
@@ -371,7 +371,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:3000/runs/summary?si
 
 ### `GET /runs/lifecycle`
 
-Each finding's history, worked out from the stored runs per repo and target type (URL runs and repo runs are separate streams): when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch` or `schedule` in the same repo, of the same target type, shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. For a finding of an opt-in check family (rule id starting `ai/`, `pdf/` or `persona/`), the first two count only when the run's `coverage.optIn` lists that family (`ai`, `pdf` or `persona`). `fix` and `desktop` runs never change a finding's status. Each listed finding carries its `target` (`url` or `repo`).
+Each finding's history, worked out from the stored runs per repo and target type (URL runs and repo runs are separate streams): when it was first and last seen, whether it is open or fixed, and how often it came back. A finding counts as fixed only when a later run from `cli`, `action`, `playwright`, `retest`, `watch`, `schedule` or `mcp` in the same repo, of the same target type, shows it is gone: a `full` run that was not truncated, a run whose page hashes include the finding's page, or a retest that lists its id. For a finding of an opt-in check family (rule id starting `ai/`, `pdf/` or `persona/`), the first two count only when the run's `coverage.optIn` lists that family (`ai`, `pdf` or `persona`). `fix`, `desktop` and `extension` runs never change a finding's status. Each listed finding carries its `target` (`url` or `repo`).
 
 Filters (all optional): `repo`, `since`, `until`. `source` does not apply: the history spans every source. `findings=open`, `fixed` or `all` also lists the findings (at most 5000, then `"findingsTruncated": true`); the default, `none`, leaves the list empty.
 
@@ -462,7 +462,7 @@ curl -s -H "Authorization: Bearer $TOKEN" -o runs.csv \
 
 - `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` (default `0`, keep everything): the server deletes runs older than this many days at start-up and then every 24 hours. Age comes from the event's `timestamp`, so runs loaded with an old timestamp are deleted at the next start-up or daily check.
 - Finding histories are computed from the stored runs on every request, so deleting runs also removes them from the lifecycle.
-- A new server migrates an existing `analytics.db` on its first start (new columns, timestamps rewritten to UTC). Back the file up before upgrading. Upgrade the server before the clients: older servers refuse version 2 events.
+- A new server migrates an existing `analytics.db` on its first start (new columns, timestamps rewritten to UTC). Back the file up before upgrading. Upgrade the server before the clients: older servers refuse version 2 events, and servers older than the `extension` and `mcp` sources refuse events from them.
 
 ## Remote MCP endpoint
 

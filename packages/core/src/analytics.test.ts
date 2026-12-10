@@ -139,6 +139,12 @@ describe('run event v2', () => {
     expect(RunEventV2Schema.safeParse(e).success).toBe(true);
   });
 
+  it('accepts the extension and mcp sources without a new schema version (ADR 0031)', () => {
+    for (const source of ['extension', 'mcp'] as const) {
+      expect(RunEventSchema.safeParse({ ...v2Event(), source }).success).toBe(true);
+    }
+  });
+
   it('refuses unknown fields, unknown sources and non-hex page hashes', () => {
     expect(RunEventSchema.safeParse({ ...v2Event(), url: 'https://x' }).success).toBe(false);
     expect(RunEventSchema.safeParse({ ...v2Event(), source: 'browser-extension' }).success).toBe(
