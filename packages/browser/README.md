@@ -26,7 +26,7 @@ await session.close();
 
 Engines implement `{ name, mutatesPage?, run(ctx) }`. Set `mutatesPage: false` for read-only engines so the runner can share one page load between them. Engines can share **observations** (for now, live region announcements with the control that triggered them): a producer calls `ctx.recordObservation?.(o)`, and an engine that sets `readsObservations: true` reads `ctx.observations?.()`. The runner runs readers last in each state ([ADR 0018](../../docs/adr/0018-engine-observations.md)).
 
-`ensureHelpers(page)` installs `window.__clearA11y` for code that runs in the page: `selector(el)` (the same selector `selectorFor` returns: `#id` when unique, otherwise a short CSS path), `deepSelector(el)` (unique across open shadow roots: the host's selector, then ` >>> ` and the path inside each shadow root), `query(selector)` (the element either one names, or null; it never throws), `deepActive()` (the focused element through open shadow roots), `isVisible`, `isFocusable`, `rect` and `snippet`. `captureElement` accepts both kinds of selector.
+`ensureHelpers(page)` installs `window.__clearA11y` for code that runs in the page: `selector(el)` (the same selector `selectorFor` returns: `#id` when unique, otherwise a short CSS path), `deepSelector(el)` (unique across open shadow roots: the host's selector, then `>>>` and the path inside each shadow root), `query(selector)` (the element either one names, or null; it never throws), `deepActive()` (the focused element through open shadow roots), `isVisible`, `isFocusable`, `rect` and `snippet`. `captureElement` accepts both kinds of selector.
 
 ## Egress guard (for servers)
 

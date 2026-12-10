@@ -28,7 +28,7 @@ const walk = await walkFocus(page, { maxStops: 150 });
 const focusPath = walk.stops.map((s) => toFocusStop(s)); // FocusStop[] for evidence.focusPath
 ```
 
-The walk follows focus into open shadow roots (web components). A stop inside one is named from the host down, with ` >>> ` between the host's selector and the path inside its shadow root, for example `body > main > qty-stepper:nth-of-type(2) >>> button:nth-of-type(1)`. This is the notation engine-static uses for axe targets. Each instance of a component therefore has its own stops, and the walk only ends as a cycle when the same element really comes round again. Stops in the light DOM keep their usual selectors. In-page code can turn a stop selector back into its element with `window.__clearA11y.query(selector)` (`@clear-a11y/browser`); evidence screenshots resolve them through Playwright, which reads open shadow roots.
+The walk follows focus into open shadow roots (web components). A stop inside one is named from the host down, with `>>>` between the host's selector and the path inside its shadow root, for example `body > main > qty-stepper:nth-of-type(2) >>> button:nth-of-type(1)`. This is the notation engine-static uses for axe targets. Each instance of a component therefore has its own stops, and the walk only ends as a cycle when the same element really comes round again. Stops in the light DOM keep their usual selectors. In-page code can turn a stop selector back into its element with `window.__clearA11y.query(selector)` (`@clear-a11y/browser`); evidence screenshots resolve them through Playwright, which reads open shadow roots.
 
 ## Rules
 
