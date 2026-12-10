@@ -96,9 +96,66 @@ describe('createGapTally', () => {
       ),
     );
     expect(t.summary().entries).toEqual([
-      { engine: 'engine-keyboard', reason: 'cap', pageViews: 2 },
-      { engine: 'engine-at', reason: 'incomplete', pageViews: 1 },
-      { engine: 'engine-keyboard', reason: 'cap', ruleId: 'keyboard/a', pageViews: 1 },
+      {
+        engine: 'engine-keyboard',
+        reason: 'cap',
+        pageViews: 2,
+        views: [
+          { page: 'http://x/a', state: 'default', viewport: 'desktop' },
+          { page: 'http://x/a', state: 'default', viewport: 'desktop' },
+        ],
+      },
+      {
+        engine: 'engine-at',
+        reason: 'incomplete',
+        pageViews: 1,
+        views: [{ page: 'http://x/a', state: 'b', viewport: 'desktop' }],
+      },
+      {
+        engine: 'engine-keyboard',
+        reason: 'cap',
+        ruleId: 'keyboard/a',
+        pageViews: 1,
+        views: [{ page: 'http://x/a', state: 'default', viewport: 'desktop' }],
+      },
+    ]);
+  });
+
+  it('lists a page view once even when the same entry repeats in one scan', () => {
+    const t = createGapTally();
+    t.add(scan(['default'], [entry('default', 'engine-at'), entry('default', 'engine-at')]));
+    const [row] = t.summary().entries;
+    expect(row?.pageViews).toBe(1);
+    expect(row?.views).toHaveLength(1);
+  });
+
+  it('applies pageOf, and names the URL without it', () => {
+    const named = createGapTally({ pageOf: (u) => u.replace('http://x/', '') });
+    named.add(scan(['default'], [entry('default', 'engine-at')]));
+    expect(named.summary().entries[0]?.views).toEqual([
+      { page: 'a', state: 'default', viewport: 'desktop' },
+    ]);
+    const raw = createGapTally();
+    raw.add(scan(['default'], [entry('default', 'engine-at')]));
+    expect(raw.summary().entries[0]?.views?.[0]?.page).toBe('http://x/a');
+  });
+
+  it('sorts views by page, then state', () => {
+    const t = createGapTally();
+    t.add(
+      scan(
+        ['menu', 'default'],
+        [
+          { ...entry('menu', 'engine-at'), url: 'http://x/a' },
+          { ...entry('default', 'engine-at'), url: 'http://x/b' },
+          { ...entry('default', 'engine-at'), url: 'http://x/a' },
+        ],
+      ),
+    );
+    expect(t.summary().entries[0]?.views?.map((v) => `${v.page}:${v.state}`)).toEqual([
+      'http://x/a:default',
+      'http://x/a:menu',
+      'http://x/b:default',
     ]);
   });
 
@@ -130,5 +187,52 @@ describe('gaps in the markdown reports', () => {
     const md = externalBenchmarkToMarkdown({ ...r, overall: { ...r.overall, gaps } });
     expect(md).toContain('## Gaps (ADR 0026)');
     expect(externalBenchmarkToMarkdown(r)).not.toContain('Gaps (ADR 0026)');
+  });
+});
+
+describe('the Examples column', () => {
+  const base = scoreBenchmark([], new Map());
+  const row = (views: { page: string; state?: string; viewport?: string }[]) => {
+    const gaps = {
+      scans: 1,
+      scansPartial: 1,
+      pageViews: views.length,
+      pageViewsWithGap: views.length,
+      pageViewsPartial: views.length,
+      entries: [
+        {
+          engine: 'engine-at',
+          reason: 'cap' as const,
+          pageViews: views.length,
+          views: views.map((v) => ({ state: 'default', viewport: 'desktop', ...v })),
+        },
+      ],
+    };
+    return benchmarkToMarkdown({ ...base, gaps })
+      .split('\n')
+      .find((l) => l.startsWith('| engine-at'));
+  };
+
+  it('prints one view', () => {
+    expect(row([{ page: 'a' }])).toBe('| engine-at | cap | (engine-wide) | 1 | `a` |');
+  });
+
+  it('adds a non-default state', () => {
+    expect(row([{ page: 'a', state: 'menu' }])).toContain('| `a` (menu) |');
+  });
+
+  it('prints 3 names and the rest as "+N more"', () => {
+    const r = row(['a', 'b', 'c', 'd', 'e'].map((page) => ({ page })));
+    expect(r).toContain('| `a`, `b`, `c` +2 more |');
+  });
+
+  it('adds the viewport only when views use more than one', () => {
+    expect(row([{ page: 'a' }, { page: 'b', viewport: 'mobile' }])).toContain(
+      '`a` @desktop, `b` @mobile',
+    );
+  });
+
+  it('escapes pipes in page names', () => {
+    expect(row([{ page: 'a|b' }])).toContain('`a\\|b`');
   });
 });
