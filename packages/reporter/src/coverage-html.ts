@@ -142,9 +142,10 @@ const COVERAGE_STYLES = `
 .caveat { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; }
 .empty { border: 1px solid var(--border); border-left: 6px solid var(--review-bg); border-radius: 6px; padding: 0.75rem; }
 section.page h3 { overflow-wrap: anywhere; }
+/* Break between words, not inside them: only URLs and paths (in <code>) break anywhere. */
+main th, main td, main th code { overflow-wrap: break-word; }
 @media (max-width: 34rem) {
   main th, main td { padding: 0.35rem 0.25rem; }
-  main thead th { overflow-wrap: anywhere; }
   main td.num, main th.num { white-space: normal; }
 }
 `;
