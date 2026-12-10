@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { detachAllForPrint, Mount, reattachAfterPrint } from '../components/Mount.js';
+import type { GroupBy, ReportAppData, Tier } from '../types.js';
+import { FindingsView } from './FindingsView.js';
+import { FocusPathsView } from './FocusPathsView.js';
+import { formatRoute, parseRoute, type Route } from './route.js';
+import { SideNav, type NavItem } from './SideNav.js';
+import { loadGroup, saveGroup } from './storage.js';
+
+export interface Sections {
+  summary?: Element;
+  pages?: Element;
+  review?: Element;
+  sinceLast?: Element;
+}
+
+export interface AppProps {
+  data: ReportAppData;
+  sections: Sections;
+  articles: ReadonlyMap<number, Element>;
+}
+
+/** A fragment that names an element (not a view) opens the view that shows it. */
+function resolve(route: Route): Route {
+  if (route.view !== 'anchor' || !route.anchor) return route;
+  const el = document.getElementById(route.anchor);
+  if (!el) return { view: 'summary' };
+  const article = el.closest('article.finding');
+  if (article) return { view: 'findings', n: Number(article.id.slice('finding-'.length)) };
+  if (el.closest('#review-queue')) return { view: 'review', anchor: route.anchor };
+  if (el.closest('#pages')) return { view: 'pages', anchor: route.anchor };
+  if (el.closest('#since-last')) return { view: 'since-last', anchor: route.anchor };
+  return { view: 'summary', anchor: route.anchor };
+}
+
+const HEADING: Partial<Record<Route['view'], string>> = {
+  summary: 'summary-h',
+  pages: 'pages-h',
+  review: 'review-queue-h',
+  'since-last': 'since-last-h',
+  'focus-paths': 'ca-fp-h',
+};
+
+function focusTarget(route: Route): HTMLElement | null {
+  const byId = (id: string) => document.getElementById(id);
+  if (route.anchor) {
+    const el = byId(route.anchor);
+    if (el && !el.closest('.ca-store')) return el;
+  }
+  if (route.view === 'findings') return byId('ca-detail-h') ?? byId('ca-findings-h');
+  const id = HEADING[route.view];
+  return id ? byId(id) : null;
+}
+
+function moveFocus(el: HTMLElement): void {
+  if (!el.matches('a[href], button, input, select, textarea, [tabindex]')) el.setAttribute('tabindex', '-1');
+  el.focus();
+}
+
+export function App({ data, sections, articles }: AppProps) {
+  const [route, setRoute] = useState<Route>(() => resolve(parseRoute(location.hash)));
+  const [savedGroup, setSavedGroup] = useState<GroupBy>(loadGroup);
+  const [tier, setTier] = useState<Tier | 'all'>(() => parseRoute(location.hash).tier ?? 'all');
+  // Like a browser with fragments: move focus on first load only when the URL points somewhere.
+  const skipFocus = useRef(location.hash.length <= 1 || location.hash === '#main');
+
+  const show = useCallback(
+    (next: Route) => {
+      if (next.tier) setTier(next.tier);
+      else if (next.n !== undefined) {
+        const target = data.findings[next.n - 1]?.tier;
+        setTier((t) => (t !== 'all' && target && target !== t ? 'all' : t));
+      }
+      setRoute(next);
+    },
+    [data],
+  );
+
+  /** Navigate. `focus: false` keeps focus where it is (steppers, the Group switch). */
+  const go = useCallback(
+    (href: string, focus = true) => {
+      skipFocus.current = !focus;
+      if (location.hash === href) show(resolve(parseRoute(href)));
+      else location.hash = href;
+    },
+    [show],
+  );
+
+  useEffect(() => {
+    const onHash = () => {
+      if (location.hash !== '#main') show(resolve(parseRoute(location.hash)));
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [show]);
+
+  useEffect(() => {
+    window.addEventListener('beforeprint', detachAllForPrint);
+    window.addEventListener('afterprint', reattachAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', detachAllForPrint);
+      window.removeEventListener('afterprint', reattachAfterPrint);
+    };
+  }, []);
+
+  // Runs after children's layout effects, so borrowed nodes are already in place.
+  useLayoutEffect(() => {
+    if (skipFocus.current) {
+      skipFocus.current = false;
+      return;
+    }
+    const target = focusTarget(route);
+    if (target) moveFocus(target);
+  }, [route]);
+
+  const group: GroupBy = route.view === 'findings' && route.group ? route.group : savedGroup;
+  const chooseGroup = useCallback(
+    (g: GroupBy) => {
+      saveGroup(g);
+      setSavedGroup(g);
+      go(formatRoute({ view: 'findings', group: g }), false);
+    },
+    [go],
+  );
+
+  const questions = data.findings.filter((f) => f.question).length;
+  const withPaths = data.findings.filter((f) => f.focusPath);
+  const items: NavItem[] = [
+    ...(sections.summary ? [{ id: 'summary', label: 'Summary', href: '#summary' }] : []),
+    { id: 'findings', label: `Findings (${data.findings.length})`, href: '#findings' },
+    { id: 'wcag', label: 'WCAG', href: '#wcag' },
+    ...(sections.pages ? [{ id: 'pages', label: `Pages (${data.pageViews})`, href: '#pages' }] : []),
+    ...(sections.review ? [{ id: 'review', label: `Review (${questions})`, href: '#review-queue' }] : []),
+    ...(withPaths.length
+      ? [{ id: 'focus-paths', label: `Focus paths (${withPaths.length})`, href: '#focus-paths' }]
+      : []),
+    ...(sections.sinceLast
+      ? [{ id: 'since-last', label: 'Since your last report', href: '#since-last' }]
+      : []),
+  ];
+  const current = route.view === 'findings' ? (group === 'wcag' ? 'wcag' : 'findings') : route.view;
+
+  const hosted = (node: Element | undefined) =>
+    node ? <Mount node={node} /> : <p>This section is not in this report.</p>;
+  let view;
+  switch (route.view) {
+    case 'findings':
+      view = (
+        <FindingsView
+          data={data}
+          articles={articles}
+          route={route}
+          group={group}
+          tier={tier}
+          onGroup={chooseGroup}
+          onTier={setTier}
+          go={go}
+        />
+      );
+      break;
+    case 'focus-paths':
+      view = <FocusPathsView findings={withPaths} />;
+      break;
+    case 'pages':
+      view = hosted(sections.pages);
+      break;
+    case 'review':
+      view = hosted(sections.review);
+      break;
+    case 'since-last':
+      view = hosted(sections.sinceLast);
+      break;
+    default:
+      view = hosted(sections.summary);
+  }
+
+  return (
+    <div class="ca-root">
+      <div class="ca-app">
+        <SideNav items={items} current={current} />
+        <div class="ca-view">{view}</div>
+      </div>
+    </div>
+  );
+}

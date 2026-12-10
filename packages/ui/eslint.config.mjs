@@ -8,8 +8,6 @@ export default [
       '@nx/dependency-checks': [
         'error',
         {
-          // Preact is used by the report app added in later tasks of the redesign; remove then.
-          ignoredDependencies: ['preact'],
           ignoredFiles: [
             '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
             '{projectRoot}/vitest*.config.{js,ts,mjs,mts}',

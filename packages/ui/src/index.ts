@@ -29,3 +29,5 @@ export {
 } from './findings/group.js';
 export { pageOf, paginate, type PageSlice } from './findings/paging.js';
 export { formatRoute, parseRoute, type Route, type ViewId } from './report-app/route.js';
+export { SHELL_CSS } from './report-app/shell-css.js';
+export { REPORT_APP_JS } from './report-app.generated.js';
