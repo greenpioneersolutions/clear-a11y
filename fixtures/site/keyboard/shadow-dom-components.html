@@ -28,9 +28,9 @@
                 button { min-width: 32px; min-height: 32px; font: inherit; }
                 button:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
               </style>
-              <button type="button" aria-label="Fewer ${label}">−</button>
+              <button type="button" aria-label="Fewer ${label}">Fewer</button>
               <output aria-label="Quantity of ${label}">1</output>
-              <button type="button" aria-label="More ${label}">+</button>`;
+              <button type="button" aria-label="More ${label}">More</button>`;
             const out = root.querySelector('output');
             const [less, more] = root.querySelectorAll('button');
             less.addEventListener('click', () => (out.value = String(Math.max(0, Number(out.value) - 1))));
