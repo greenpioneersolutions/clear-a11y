@@ -13,21 +13,80 @@ export interface ClickCandidateInfo extends ClickCandidate {
 declare global {
   interface Window {
     __clearA11yClickTargets?: Set<Element>;
+    __clearA11yClickFacts?: (el: Element) => ClickFacts;
   }
 }
 
+/** What the rule needs to know about an element besides why it is clickable. */
+interface ClickFacts {
+  /** The element, an ancestor or a descendant can receive focus (or a `<label>` has a control). */
+  focusableNearby: boolean;
+  visible: boolean;
+  /** Could be a click-not-focusable finding: connected, not body/html, visible, nothing focusable nearby. */
+  candidate: boolean;
+}
+
 /**
- * Marks every element that has a click-like listener attached directly to it, using the
- * DevTools protocol (`DOMDebugger.getEventListeners` over the whole tree). Listeners on
- * `window`, `document` and `<body>` are delegation and are ignored. Marks at most `max` and
- * returns how many listener targets there were.
+ * Runs in the page: installs `window.__clearA11yClickFacts`, the one test that both the listener
+ * marking and the element sweep use, so only elements that could become click-not-focusable
+ * findings count toward `keyboard.maxClickCandidates`. An `<a href>`, a `<button>` or anything
+ * with `tabindex` (or inside or around one) is never a finding, so it no longer fills the limit.
+ * The facts are the ones `classifyClickCandidate` reads, so the rule's results don't change.
  */
-async function markListenerTargets(page: Page, max: number): Promise<number> {
+function installClickFacts(): void {
+  const h = window.__clearA11y;
+  if (!h) throw new Error('helpers not installed');
+  const FOCUSABLE =
+    'a[href], area[href], button, input:not([type=hidden]), select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+  const focusable = (el: Element) =>
+    el.matches(FOCUSABLE) && !(el as HTMLButtonElement).disabled && h.isVisible(el);
+  window.__clearA11yClickFacts = (el: Element): ClickFacts => {
+    const label = el.closest('label') as HTMLLabelElement | null;
+    // Cheap tests first: most elements on a busy page are links or buttons themselves.
+    const focusableNearby =
+      el.matches(FOCUSABLE) ||
+      !!el.closest(FOCUSABLE) ||
+      !!(label && label.control) ||
+      Array.from(el.querySelectorAll(FOCUSABLE)).some(focusable);
+    const r = el.getBoundingClientRect();
+    const visible = h.isVisible(el) && r.width > 0 && r.height > 0;
+    const candidate =
+      el !== document.body &&
+      el !== document.documentElement &&
+      el.isConnected &&
+      visible &&
+      !focusableNearby;
+    return { focusableNearby, visible, candidate };
+  };
+}
+
+/**
+ * Called on each listener target (as `this`, through the DevTools protocol): marks it when it
+ * could be a finding and `full` is false. Returns whether it could be a finding.
+ */
+const MARK_TARGET = `function (full) {
+  if (!(this instanceof Element) || !window.__clearA11yClickFacts) return false;
+  if (!window.__clearA11yClickFacts(this).candidate) return false;
+  if (!full) (window.__clearA11yClickTargets ||= new Set()).add(this);
+  return true;
+}`;
+
+/** Listener targets examined at most, per `max`: bounds the DevTools round trips on huge pages. */
+export const LISTENER_EXAMINE_FACTOR = 4;
+
+/**
+ * Marks elements that have a click-like listener attached directly to them, using the DevTools
+ * protocol (`DOMDebugger.getEventListeners` over the whole tree). Listeners on `window`,
+ * `document` and `<body>` are delegation and are ignored. Only targets that could be findings
+ * are marked, at most `max`. Returns true when targets were left unexamined or unmarked: a
+ * further target that could be a finding, or targets past `max * LISTENER_EXAMINE_FACTOR`.
+ */
+async function markListenerTargets(page: Page, max: number): Promise<boolean> {
   const cdp = await getCdpSession(page);
   try {
     await cdp.send('DOM.getDocument', { depth: 0 });
     const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' });
-    if (!result.objectId) return 0;
+    if (!result.objectId) return false;
     const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
       objectId: result.objectId,
       depth: -1,
@@ -40,113 +99,115 @@ async function markListenerTargets(page: Page, max: number): Promise<number> {
           .map((l) => l.backendNodeId as number),
       ),
     ];
-    for (const backendNodeId of all.slice(0, max)) {
+    let marked = 0;
+    for (const [i, backendNodeId] of all.entries()) {
+      if (i >= max * LISTENER_EXAMINE_FACTOR) return true;
       const { object } = await cdp
         .send('DOM.resolveNode', { backendNodeId })
         .catch(() => ({ object: undefined }));
       if (!object?.objectId) continue;
-      await cdp.send('Runtime.callFunctionOn', {
+      const full = marked >= max;
+      const { result: counted } = await cdp.send('Runtime.callFunctionOn', {
         objectId: object.objectId,
-        functionDeclaration:
-          'function () { if (this instanceof Element) { (window.__clearA11yClickTargets ||= new Set()).add(this); } }',
+        functionDeclaration: MARK_TARGET,
+        arguments: [{ value: full }],
+        returnByValue: true,
       });
+      if (counted.value !== true) continue;
+      // One more target that could be a finding than the limit allows: it was left out.
+      if (full) return true;
+      marked += 1;
     }
-    return all.length;
+    return false;
   } finally {
     await cdp.detach().catch(() => undefined);
   }
 }
 
 /**
- * Runs in the page: turns marked listeners, onclick and pointer cursors into candidates.
- * `poolFull` says the element sweep stopped at its limit with elements left unswept.
+ * Runs in the page: turns marked listeners, onclick and pointer cursors into candidates. Only
+ * elements that could be findings (`__clearA11yClickFacts`) are kept, at most `max` in all.
+ * `poolFull` says the element sweep found one more such element than the limit allows.
  */
 function analyzeClickCandidates(max: number): {
   candidates: ClickCandidateInfo[];
   poolFull: boolean;
 } {
   const h = window.__clearA11y;
-  if (!h) throw new Error('helpers not installed');
+  const facts = window.__clearA11yClickFacts;
+  if (!h || !facts) throw new Error('helpers not installed');
   const listened = window.__clearA11yClickTargets ?? new Set<Element>();
-  const FOCUSABLE =
-    'a[href], area[href], button, input:not([type=hidden]), select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
-  const focusable = (el: Element) =>
-    el.matches(FOCUSABLE) && !(el as HTMLButtonElement).disabled && h.isVisible(el);
   const pointer = (el: Element) => getComputedStyle(el).cursor === 'pointer';
+  const onclick = (el: Element) =>
+    el.hasAttribute('onclick') || typeof (el as HTMLElement).onclick === 'function';
 
-  const pool = new Set<Element>(listened);
+  const pool: Element[] = [];
+  for (const el of listened) {
+    if (pool.length >= max) break;
+    if (facts(el).candidate) pool.push(el);
+  }
   let poolFull = false;
   for (const el of Array.from(document.body.querySelectorAll('*'))) {
-    if (pool.size >= max * 4) {
+    if (listened.has(el)) continue;
+    // The topmost element of a pointer-cursor region, or an element with an onclick handler.
+    const clickable =
+      onclick(el) || (pointer(el) && !(el.parentElement && pointer(el.parentElement)));
+    if (!clickable || !facts(el).candidate) continue;
+    if (pool.length >= max) {
       poolFull = true;
       break;
     }
-    if (el.hasAttribute('onclick') || typeof (el as HTMLElement).onclick === 'function') {
-      pool.add(el);
-    } else if (pointer(el) && !(el.parentElement && pointer(el.parentElement))) {
-      pool.add(el); // topmost element of a pointer-cursor region
-    }
+    pool.push(el);
   }
 
-  const out: ClickCandidateInfo[] = [];
-  for (const el of pool) {
-    if (out.length >= max) break;
-    if (el === document.body || el === document.documentElement || !el.isConnected) continue;
-    const label = el.closest('label') as HTMLLabelElement | null;
-    const focusableNearby =
-      el.matches(FOCUSABLE) ||
-      !!el.closest(FOCUSABLE) ||
-      Array.from(el.querySelectorAll(FOCUSABLE)).some(focusable) ||
-      !!(label && label.control);
-    const r = el.getBoundingClientRect();
-    out.push({
-      selector: h.selector(el),
-      name: ((el as HTMLElement).innerText ?? el.textContent ?? '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 80),
-      html: h.snippet(el),
-      hasListener: listened.has(el),
-      hasOnclick: el.hasAttribute('onclick') || typeof (el as HTMLElement).onclick === 'function',
-      pointerCursor: pointer(el),
-      focusableNearby,
-      visible: h.isVisible(el) && r.width > 0 && r.height > 0,
-    });
-  }
-  return { candidates: out, poolFull };
+  return {
+    candidates: pool.map((el) => {
+      const { focusableNearby, visible } = facts(el);
+      return {
+        selector: h.selector(el),
+        name: ((el as HTMLElement).innerText ?? el.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80),
+        html: h.snippet(el),
+        hasListener: listened.has(el),
+        hasOnclick: onclick(el),
+        pointerCursor: pointer(el),
+        focusableNearby,
+        visible,
+      };
+    }),
+    poolFull,
+  };
 }
 
 /** What one click-candidate read saw, for `clickReadCapped`. */
 export interface ClickRead {
-  /** Elements with a click-like listener of their own (before the `max` limit). */
-  listenerTargets: number;
-  /** The in-page element sweep stopped at its limit. */
+  /** Listener targets were left unexamined or unmarked (`markListenerTargets`). */
+  listenersLeft: boolean;
+  /** The in-page element sweep found more candidates than the limit allows. */
   poolFull: boolean;
-  /** Candidates returned. */
-  candidates: number;
 }
 
 /**
- * Pure: did `keyboard.maxClickCandidates` (`max`) cut the read? True when listener targets
- * past `max` went unmarked, the element sweep stopped at its limit, or the read filled `max`
- * (a full read counts: the code can't tell whether more candidates were left).
+ * Pure: did `keyboard.maxClickCandidates` cut the read? Only elements that could be
+ * click-not-focusable findings count toward the limit, and a read that exactly fills it is not
+ * cut: true only when such elements were really left unexamined.
  */
-export function clickReadCapped(read: ClickRead, max: number): boolean {
-  return read.listenerTargets > max || read.poolFull || read.candidates >= max;
+export function clickReadCapped(read: ClickRead): boolean {
+  return read.listenersLeft || read.poolFull;
 }
 
 /**
- * Collects elements that act like mouse controls, with the facts the rule needs. `truncated`
- * says `max` cut the read (`clickReadCapped`).
+ * Collects elements that act like mouse controls and could be click-not-focusable findings, with
+ * the facts the rule needs. `truncated` says `max` cut the read (`clickReadCapped`).
  */
 export async function collectClickCandidates(
   page: Page,
   max: number,
 ): Promise<{ candidates: ClickCandidateInfo[]; truncated: boolean }> {
-  const listenerTargets = await markListenerTargets(page, max).catch(() => 0);
+  await page.evaluate(installClickFacts);
+  const listenersLeft = await markListenerTargets(page, max).catch(() => false);
   const { candidates, poolFull } = await page.evaluate(analyzeClickCandidates, max);
-  return {
-    candidates,
-    truncated: clickReadCapped({ listenerTargets, poolFull, candidates: candidates.length }, max),
-  };
+  return { candidates, truncated: clickReadCapped({ listenersLeft, poolFull }) };
 }

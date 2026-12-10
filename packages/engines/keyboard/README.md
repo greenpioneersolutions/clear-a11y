@@ -56,11 +56,11 @@ Overlay rules run only when the runner hands over an overlay state from the stat
 | `focusVisibleMaxStops` | 40      | Stops whose focus indicator is checked with screenshots. |
 | `maxFindingsPerRule`   | 10      | Findings per rule per page state.                        |
 | `focusCropPadding`     | 8       | CSS px around the element in focus-indicator crops.      |
-| `maxClickCandidates`   | 300     | Elements inspected. Reaching it is reported.             |
+| `maxClickCandidates`   | 300     | Mouse-only candidates inspected. Passing it is reported. |
 
 When `maxFindingsPerRule` drops a finding, the scan report lists the page view and rule in `incompletePages` (reason `cap`), so diffs and retests don't call the dropped finding fixed.
 
-`maxStops` is a read cap: the walk is meant to see the whole Tab order. When a walk uses all `maxStops` presses without focus leaving the page or a stop repeating, the stops after the limit go unchecked, so the engine lists that page view in `incompletePages` with reason `cap` and no rule id. That entry covers every keyboard finding on the page view. In run analytics it makes the run `partial` and leaves the page view out of the page hashes. Raise `maxStops` to trade that back. `maxClickCandidates` is a read cap too: when the click-not-focusable read fills it (a full read counts, as do listener targets or swept elements left past the limit), the page view is listed with reason `cap` for `keyboard/click-not-focusable` only, at the same cost. `focusVisibleMaxStops` is a sampling cap: reaching it is not reported (ADR 0026, decision 51).
+`maxStops` is a read cap: the walk is meant to see the whole Tab order. When a walk uses all `maxStops` presses without focus leaving the page or a stop repeating, the stops after the limit go unchecked, so the engine lists that page view in `incompletePages` with reason `cap` and no rule id. That entry covers every keyboard finding on the page view. In run analytics it makes the run `partial` and leaves the page view out of the page hashes. Raise `maxStops` to trade that back. `maxClickCandidates` is a read cap too. Only elements that could be click-not-focusable findings count toward it (links, buttons, `tabindex` elements and anything inside or around them never do). When such elements were left unread past the limit, the page view is listed with reason `cap` for `keyboard/click-not-focusable` only, at the same cost; a page that exactly fills it is not. `focusVisibleMaxStops` is a sampling cap: reaching it is not reported (ADR 0026, decision 51).
 
 ## Development
 

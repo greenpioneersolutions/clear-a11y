@@ -13,18 +13,15 @@ vi.mock('./listeners.js', async (importOriginal) => ({
 const collect = vi.mocked(collectClickCandidates);
 
 describe('clickReadCapped', () => {
-  const read = { listenerTargets: 0, poolFull: false, candidates: 0 };
-  it('is false for a read under the limit', () => {
-    expect(clickReadCapped({ ...read, listenerTargets: 3, candidates: 5 }, 300)).toBe(false);
+  const read = { listenersLeft: false, poolFull: false };
+  it('is false when nothing that could be a finding was left (an exact fill included)', () => {
+    expect(clickReadCapped(read)).toBe(false);
   });
-  it('counts a read that fills the limit', () => {
-    expect(clickReadCapped({ ...read, candidates: 300 }, 300)).toBe(true);
+  it('is true when listener targets that could be findings were left unmarked', () => {
+    expect(clickReadCapped({ ...read, listenersLeft: true })).toBe(true);
   });
-  it('is true when listener targets past the limit went unmarked', () => {
-    expect(clickReadCapped({ ...read, listenerTargets: 301, candidates: 10 }, 300)).toBe(true);
-  });
-  it('is true when the element sweep stopped at its limit', () => {
-    expect(clickReadCapped({ ...read, poolFull: true, candidates: 10 }, 300)).toBe(true);
+  it('is true when the element sweep found more candidates than the limit', () => {
+    expect(clickReadCapped({ ...read, poolFull: true })).toBe(true);
   });
 });
 
