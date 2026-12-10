@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { readIndex } from '@clear-a11y/reporter';
 import type { AppScanOptions } from '@clear-a11y/runner';
 import { createHarness, stubFns, until } from '../../test/support/services.js';
 import type { ScanRecord, Target } from '../shared/api-types.js';
@@ -134,6 +135,58 @@ describe('ScanService', () => {
       'com.example.shop',
     );
     expect(() => appScanConfig('https://example.com/', undefined)).toThrow();
+  });
+
+  it("adds each finished scan to the app's scan index under its job id", async () => {
+    const h = await createHarness();
+    try {
+      const url = await h.services.targets.add({ kind: 'url', value: 'http://127.0.0.1:9/' });
+      const repo = await h.services.targets.add({ kind: 'repo', value: h.dir });
+      const [a, b] = await h.services.scans.start([url, repo]);
+      await until(async () => (await h.services.scans.get(b?.id as string)).status === 'succeeded');
+      expect(h.services.paths.index).toBe(
+        join(h.services.paths.dataDir, '.clear-a11y', 'index.jsonl'),
+      );
+      const { entries, skipped } = await readIndex(h.services.paths.index);
+      expect(skipped).toBe(0);
+      expect(entries.map((e) => [e.scanId, e.source, e.target, e.report])).toEqual([
+        [a?.id, 'desktop', 'url', `../scans/${a?.id}/report.json`],
+        [b?.id, 'desktop', 'repo', `../scans/${b?.id}/report.json`],
+      ]);
+      expect(entries[0]?.counts).toEqual({ violation: 1, likely: 1, needsReview: 2 });
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('writes no index entry when the scan config sets index.enabled to false', async () => {
+    const h = await createHarness({ startWorker: false });
+    try {
+      const job: DesktopJob = {
+        id: '00000000-0000-4000-8000-000000000002',
+        status: 'running',
+        payload: {
+          targetId: 't',
+          kind: 'url',
+          target: 'http://127.0.0.1:9/',
+          label: 'off',
+          config: { index: { enabled: false } },
+        },
+        attempts: 1,
+        maxAttempts: 1,
+        createdAt: '2026-12-06T10:00:00.000Z',
+        updatedAt: '2026-12-06T10:00:00.000Z',
+      };
+      const ctx = {
+        report: async () => undefined,
+        signal: new AbortController().signal,
+        workerId: 'test',
+      };
+      await h.services.scans.run(job, ctx);
+      expect((await readIndex(h.services.paths.index)).entries).toEqual([]);
+    } finally {
+      await h.close();
+    }
   });
 
   it('keeps scan history across restarts with SQLite', async () => {

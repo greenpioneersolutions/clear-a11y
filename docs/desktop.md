@@ -38,6 +38,8 @@ Ctrl+1 to Ctrl+6 (Cmd on macOS) open the six pages from anywhere.
 
 Everything stays in the app's data folder (on macOS `~/Library/Application Support/Clear A11Y`): your targets, settings, scan results, review answers and live review sessions with their audit reports. Scanned pages open in a separate Playwright browser, never inside the app window.
 
+Each finished scan also adds one line to the app's scan index, `.clear-a11y/index.jsonl` in the data folder ([RFC 0002](rfcs/0002-scan-index-and-coverage.md)): source `desktop`, the scan's id, the page views it checked, finding counts and the path of its `report.json`. It is the same format the CLI, the extension and the MCP server write to a project's index, so `clear-a11y history --index <file>` can read it. The app's own scan history is unchanged.
+
 ## Accessibility
 
 The app's own interface is scanned with Clear A11Y in CI and must have zero findings: landmarks, one heading per page, focus moved to the page heading on navigation and announced, visible focus, AA contrast in light and dark, reduced motion, and a layout that works at 320 CSS px.
