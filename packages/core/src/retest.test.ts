@@ -147,7 +147,9 @@ describe('decideRetestStatus', () => {
     expect(cut.note).toMatch(/engine-keyboard did not finish on this page/);
     const capped = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'cap' }));
     expect(capped.status).toBe('not-verifiable');
-    expect(capped.note).toMatch(/engine-keyboard dropped findings over its cap on this page/);
+    expect(capped.note).toMatch(
+      /engine-keyboard stopped at its cap on this page in this retest, so this finding may not have been checked/,
+    );
     expect(capped.question).toMatch(/^Is this fixed/);
     const gap = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'incomplete' }));
     expect(gap.status).toBe('not-verifiable');

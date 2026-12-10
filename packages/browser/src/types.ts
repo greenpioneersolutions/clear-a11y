@@ -86,10 +86,11 @@ export interface PageContext {
    * - `time-budget`: its per-page time budget ran out and it skipped work it would otherwise have
    *   done.
    * - `cap`: a count or read cap left items unchecked: findings, AI candidates, or page items
-   *   such as tab stops and controls. Sampling caps such as `maxPerKind` or `maxStates` don't
-   *   count.
+   *   such as tab stops, controls, click candidates and virtual reader stops, and the iframe limit
+   *   of a keyboard walk. Sampling caps such as `maxPerKind` or `maxStates` don't count.
    * - `incomplete`: any other gap, such as a failed request or read, a skipped task, or a call
-   *   cap. Default engines may report it too.
+   *   cap. Default engines may report it too (engine-keyboard does for a failed click-candidate
+   *   or listener read and for a Tab cycle that left the page unvisited).
    * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
    * every finding of the engine on this page view. The runner tags it with the engine name and
    * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run

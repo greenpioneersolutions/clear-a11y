@@ -126,7 +126,7 @@ describe('retestEngineFacts', () => {
 
   it.each([
     ['time-budget', /did not finish on this page in this retest \(it ran out/],
-    ['cap', /dropped findings over its cap on this page/],
+    ['cap', /stopped at its cap on this page/],
     ['incomplete', /did not finish on this page in this retest, so/],
   ] as const)('is not-verifiable when a %s entry covers the finding', (reason, note) => {
     const facts = retestEngineFacts(f, ran, { errors: [], incompletePages: [{ ...view, reason }] });

@@ -311,7 +311,9 @@ export const ConfigSchema = z.object({
         .int()
         .positive()
         .default(60)
-        .describe('Upper limit on Tab presses per screen for `native.keyboard`.'),
+        .describe(
+          'Upper limit on Tab presses per screen for `native.keyboard`. A walk that uses every press is reported as a cap for the keyboard rules: the app run becomes partial and the screen loses its page hash. Raise it to trade that back, at one device round trip per press.',
+        ),
       audit: z
         .boolean()
         .default(true)
