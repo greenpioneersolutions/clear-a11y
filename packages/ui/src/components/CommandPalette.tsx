@@ -30,6 +30,8 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
   const picked = useRef(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  /** Set by the arrow keys only: typing must not scroll the field the user is typing in away. */
+  const reveal = useRef(false);
   const hits = useMemo(() => searchIndex(index, query, LIMIT), [index, query]);
   const expanded = hits.length > 0;
 
@@ -55,7 +57,11 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
     return () => d.removeEventListener('close', closed);
   }, [onClose]);
 
+  // Only arrow keys reveal the active option. Revealing the first result on every keystroke scrolls
+  // a short dialog (320 by 256 px) so far that the focused field and its label leave the view.
   useLayoutEffect(() => {
+    if (!reveal.current) return;
+    reveal.current = false;
     if (expanded) document.getElementById(`ca-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
   }, [active, expanded]);
 
@@ -71,9 +77,11 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
     if (!hits.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      reveal.current = true;
       setActive((a) => (a + 1) % hits.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      reveal.current = true;
       setActive((a) => (a - 1 + hits.length) % hits.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();

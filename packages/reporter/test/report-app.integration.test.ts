@@ -315,6 +315,34 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('keeps the search field in view while typing at 320 by 256 px; arrows reveal results', async () => {
+    const opened = await session.newPage({ name: 'reflow', width: 320, height: 256 });
+    const page = opened.page;
+    // Fully inside the dialog's visible box, so neither clipped nor scrolled out.
+    const inDialog = (selector: string) =>
+      page.evaluate((sel) => {
+        const d = document.querySelector('dialog.ca-palette')!.getBoundingClientRect();
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        return r.top >= d.top && r.bottom <= d.bottom;
+      }, selector);
+    try {
+      await page.goto(url);
+      await page.waitForSelector('html.ca-js');
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      await page.keyboard.type('rule');
+      await expectText(page, '.ca-palette [role="status"]', 'result');
+      expect(await inDialog('#ca-palette-h')).toBe(true);
+      expect(await inDialog('#ca-q')).toBe(true);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-2');
+      expect(await inDialog('#ca-opt-2')).toBe(true);
+    } finally {
+      await opened.close();
+    }
+  });
+
   it('shows hostile page text in search results as text', async () => {
     const { page, close, errors } = await open('', 1280, hostileUrl);
     let dialogs = 0;
