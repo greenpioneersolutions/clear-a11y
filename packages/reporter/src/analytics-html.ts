@@ -253,8 +253,8 @@ function reposSection(data: AnalyticsDashboardData): string {
 const labelOf = (labels: Record<string, string>, key: string): string =>
   Object.hasOwn(labels, key) ? (labels[key] as string) : key;
 
-/** Typed by `RunEventSource`, so a new source without a label fails typecheck. */
-const SOURCE_LABEL: Record<RunEventSource, string> = {
+/** Entry point names as shown. Typed by `RunEventSource`, so a new source without a label fails typecheck. */
+export const SOURCE_LABEL: Record<RunEventSource, string> = {
   cli: 'CLI',
   action: 'GitHub Action',
   playwright: 'Playwright',
