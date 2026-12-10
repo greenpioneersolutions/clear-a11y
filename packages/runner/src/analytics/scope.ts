@@ -33,6 +33,11 @@ export interface ScanNarrowingFlags {
   storyFiltered?: boolean;
   /** The repo scan's lint layer left source files out (`repo.maxFiles`, `repo.maxFileBytes`, or Angular templates left unlinted). */
   lintTruncated?: boolean;
+  /**
+   * Hidden states (menus, dialogs, form errors) were not opened, so only each page's default state
+   * was scanned (the MCP tools' `states: false`; the CLI has no such option).
+   */
+  noStates?: boolean;
   /** The config switches off an engine (or check) that runs by default (`enginesNarrowedByConfig`). */
   enginesOff?: boolean;
   /** A retest (CLI `--previous`) only re-checks what the earlier report held. */
@@ -63,6 +68,7 @@ export function scanNarrowing(flags: ScanNarrowingFlags): RunNarrowing | undefin
     flags.runtimeFailed,
     flags.storyFiltered,
     flags.lintTruncated,
+    flags.noStates,
     flags.previous,
   ].some(isSet);
   return pages ? 'pages' : undefined;

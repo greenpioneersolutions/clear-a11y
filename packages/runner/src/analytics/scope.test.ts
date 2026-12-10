@@ -62,6 +62,14 @@ describe('scanScope', () => {
     expect(scanScope({ kind: 'repo' }, flags)).toEqual({ scope: 'partial', narrowed: 'pages' });
   });
 
+  it('is page-narrowed when hidden states were not opened (MCP states: false)', () => {
+    expect(scanScope({ kind: 'url' }, { noStates: true })).toEqual({
+      scope: 'partial',
+      narrowed: 'pages',
+    });
+    expect(scanScope({ kind: 'repo' }, { noStates: false })).toEqual({ scope: 'full' });
+  });
+
   it('is full when the repo scan had a runtime layer that finished', () => {
     expect(
       scanScope(

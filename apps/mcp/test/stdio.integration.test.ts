@@ -1,4 +1,7 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -336,5 +339,93 @@ describe('clear-a11y MCP server over stdio', () => {
   it('kept stdout clean: no protocol errors, logs went to stderr', () => {
     expect(protocolErrors).toEqual([]);
     expect(stderr).toContain('[clear-a11y]');
+  });
+});
+
+describe('--config: opt-in run analytics (ADR 0031)', () => {
+  let dir: string;
+  let endpoint: Server;
+  let configured: Client;
+  let configuredStderr = '';
+  const events: Record<string, unknown>[] = [];
+  const errors: Error[] = [];
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'clear-a11y-mcp-config-'));
+    // A local stand-in for the team's analytics server: records each event it receives.
+    endpoint = createHttpServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      req.on('end', () => {
+        events.push(JSON.parse(body) as Record<string, unknown>);
+        res.writeHead(202).end();
+      });
+    });
+    await new Promise<void>((done) => endpoint.listen(0, '127.0.0.1', done));
+    const port = (endpoint.address() as AddressInfo).port;
+    const config = join(dir, 'clear-a11y.config.json');
+    writeFileSync(
+      config,
+      JSON.stringify({ analytics: { endpoint: `http://127.0.0.1:${port}/runs` } }),
+    );
+    const env: Record<string, string> = {
+      ...getDefaultEnvironment(),
+      CLEAR_A11Y_MCP_OUT_DIR: join(dir, 'out'),
+    };
+    if (process.env['PLAYWRIGHT_BROWSERS_PATH'])
+      env['PLAYWRIGHT_BROWSERS_PATH'] = process.env['PLAYWRIGHT_BROWSERS_PATH'];
+    const t = new StdioClientTransport({
+      command: process.execPath,
+      args: [MAIN, '--config', config],
+      env,
+      cwd: dir,
+      stderr: 'pipe',
+    });
+    t.stderr?.on('data', (chunk: Buffer) => (configuredStderr += chunk.toString()));
+    configured = new Client({ name: 'clear-a11y-test', version: '0.0.0' });
+    configured.onerror = (err) => errors.push(err);
+    await configured.connect(t);
+  });
+
+  afterAll(async () => {
+    await configured?.close();
+    await new Promise((done) => endpoint?.close(done));
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('sends one mcp event per scan and none for keyboard_walk, with stdout kept clean', async () => {
+    const opts = { timeout: 110_000 };
+    await configured.callTool(
+      { name: 'scan_url', arguments: { url: server.url('static/img-missing-alt.html') } },
+      undefined,
+      opts,
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      source: 'mcp',
+      target: { type: 'url', pages: 1 },
+      coverage: { scope: 'partial' },
+    });
+    await configured.callTool(
+      {
+        name: 'keyboard_walk',
+        arguments: { url: server.url('keyboard/focus-order-backward.html') },
+      },
+      undefined,
+      opts,
+    );
+    expect(events).toHaveLength(1);
+    expect(errors).toEqual([]);
+    expect(configuredStderr).not.toMatch(/analytics event not sent/);
+  });
+
+  it('refuses a --config it cannot read, on stderr, before speaking the protocol', () => {
+    const run = spawnSync(process.execPath, [MAIN, '--config', join(dir, 'missing.json')], {
+      encoding: 'utf-8',
+      input: '',
+    });
+    expect(run.status).toBe(2);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toMatch(/cannot read --config .*missing\.json/);
   });
 });

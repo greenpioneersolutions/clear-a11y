@@ -11,6 +11,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import request from 'supertest';
 import { createApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
+import { McpService } from './mcp.service.js';
 
 const TOKEN = 'test-token-0123456789';
 const lookup = async (host: string) => (host === 'public.test' ? ['93.184.216.34'] : ['10.0.0.9']);
@@ -88,6 +89,11 @@ describe('/mcp (no browser)', () => {
       .send(INIT)
       .expect(200);
     await http().post('/mcp').set(auth).send(INIT).expect(200);
+  });
+
+  it('sends no run analytics events: the remote context has no analytics settings', () => {
+    // ADR 0031: scans on the remote endpoint run on the server that stores the events.
+    expect(app.get(McpService).context.analytics).toBeUndefined();
   });
 
   it('is stateless: GET and DELETE are 405', async () => {
