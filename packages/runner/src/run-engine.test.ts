@@ -105,7 +105,7 @@ describe('runEngine: reportIncomplete (ADR 0026)', () => {
     expect(out).not.toHaveProperty('incompletePages');
   });
 
-  it('ignores reports with an empty rule id', async () => {
+  it('records a report with an empty rule id for the whole engine', async () => {
     const engine: Engine = {
       name: 'engine-keyboard',
       run: async (ctx) => {
@@ -115,7 +115,9 @@ describe('runEngine: reportIncomplete (ADR 0026)', () => {
     };
     const out: EngineOutput = { findings: [], errors: [] };
     await runEngine(engine, ctxWith, out, options);
-    expect(out).not.toHaveProperty('incompletePages');
+    expect(out.incompletePages).toHaveLength(1);
+    expect(out.incompletePages?.[0]).toMatchObject({ engine: 'engine-keyboard', reason: 'cap' });
+    expect(out.incompletePages?.[0]).not.toHaveProperty('ruleId');
   });
 
   it('ignores reports after the engine settled', async () => {

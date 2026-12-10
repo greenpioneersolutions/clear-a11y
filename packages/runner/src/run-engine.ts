@@ -43,7 +43,8 @@ export async function runEngine(
       viewport: ctx.viewport.name,
       engine: engine.name,
       reason,
-      ...(opts?.ruleId !== undefined ? { ruleId: opts.ruleId } : {}),
+      // An empty rule id can't narrow the entry, so it covers the whole engine (claim less).
+      ...(opts?.ruleId ? { ruleId: opts.ruleId } : {}),
     });
     if (!entry.success) {
       options.log.debug(`${engine.name}: invalid incomplete report ignored`, { reason, ...opts });
