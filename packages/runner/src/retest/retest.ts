@@ -99,9 +99,9 @@ function engineRan(engine: string, ran: readonly string[]): boolean {
 
 /**
  * The engine facts for retesting `f`: its engine ran (`ran`) and finished on `f`'s page, state
- * and viewport in this scan. An engine that failed there (`errors`) or stopped early on its time
- * budget (`incompletePages`, ADR 0026) did not really look again, so its finding is
- * `not-verifiable`, never fixed by its absence.
+ * and viewport in this scan. When an engine error or an `incompletePages` entry (time budget, cap
+ * or other gap) covers `f` (core `engineStoppedOn`, ADR 0026), the engine did not really look
+ * again, so the finding is `not-verifiable`, never fixed by its absence.
  */
 export function retestEngineFacts(
   f: Finding,

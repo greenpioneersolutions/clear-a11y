@@ -85,6 +85,10 @@ export async function downloadPdf(
  * A PDF it should have checked but didn't (veraPDF missing, the `pdf.maxDocuments` cap, a failed
  * download, a document veraPDF couldn't check) marks the `pdf` family incomplete for the run
  * (ADR 0026), so missing PDF findings never count as fixed. A page with no PDFs is not a gap.
+ * It does not call `ctx.reportIncomplete`: its findings sit on the PDF's own URL, not the linking
+ * page view. A PDF that failed to download or validate is listed in `pages` with an `error`, and
+ * one never checked is not listed at all, so diffs and retests already leave its findings
+ * unverified.
  */
 export function createPdfEngine(options: PdfEngineOptions = {}): PdfEngine {
   const seen = new Set<string>();

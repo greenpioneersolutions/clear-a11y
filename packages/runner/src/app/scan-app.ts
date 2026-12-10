@@ -217,7 +217,7 @@ function createCollector(options: {
           resolved,
           checked: checkedRecords(passes),
           // The native AI engine's hook, read once; failed engines are added by toScanResult.
-          incompleteFamilies: incompleteFamiliesOf(engines, []),
+          incompleteFamilies: incompleteFamiliesOf(engines, { errors: [] }),
         },
         meta,
       );

@@ -41,7 +41,10 @@ export interface SoloOptions {
   now?: () => Date;
 }
 
-/** Solo mode: runs the static (axe-core) engine in the tab and wraps its findings in a ScanResult. */
+/**
+ * Solo mode: runs the static (axe-core) engine in the tab and wraps its findings in a ScanResult.
+ * Only axe runs here, so there are no page gaps to report (`incompletePages`, `incompleteFamilies`).
+ */
 export async function runSoloScan(
   tab: TabInfo,
   scripting: ScriptingLike,

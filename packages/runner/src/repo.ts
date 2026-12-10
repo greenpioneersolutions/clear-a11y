@@ -127,7 +127,7 @@ interface RuntimeOutput extends PageScanResult {
   targets: string[];
   /** Opt-in families the runtime scanners' engines did not finish (ADR 0026). */
   incompleteFamilies: OptInFamily[];
-  /** Page views the runtime scanners' engines reported as cut short by a time budget. */
+  /** Page views the runtime scanners' engines reported as not finished (ADR 0026). */
   incompletePages: IncompletePage[];
 }
 
@@ -349,7 +349,8 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
     summary.stories = run.done;
   } finally {
     // Engine hooks are cumulative for the scanner: read them once, also after a failure.
-    if (scanner) out.incompleteFamilies.push(...incompleteFamiliesOf(scanner.engines, []));
+    if (scanner)
+      out.incompleteFamilies.push(...incompleteFamiliesOf(scanner.engines, { errors: [] }));
     await scanner?.close();
     await server?.close();
   }
@@ -399,7 +400,8 @@ async function scanDevServer(ctx: Context): Promise<void> {
     }
   } finally {
     // Engine hooks are cumulative for the scanner: read them once, also after a failure.
-    if (scanner) out.incompleteFamilies.push(...incompleteFamiliesOf(scanner.engines, []));
+    if (scanner)
+      out.incompleteFamilies.push(...incompleteFamiliesOf(scanner.engines, { errors: [] }));
     await scanner?.close().catch(() => undefined);
     // Always end the dev server's whole process tree, also after errors and timeouts.
     await server.stop();
@@ -491,11 +493,13 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
       message,
     })),
   ];
-  // Runtime engines' gaps, the PDF layer's unchecked PDFs and failed opt-in engines (ADR 0026).
-  const incompleteFamilies = incompleteFamiliesOf([], errors, [
-    ...out.incompleteFamilies,
-    ...(pdf?.incomplete ? (['pdf'] as const) : []),
-  ]);
+  // Runtime engines' gaps, the PDF layer's unchecked PDFs and failed or unfinished opt-in engines
+  // (ADR 0026).
+  const incompleteFamilies = incompleteFamiliesOf(
+    [],
+    { errors, incompletePages: out.incompletePages },
+    [...out.incompleteFamilies, ...(pdf?.incomplete ? (['pdf'] as const) : [])],
+  );
   return {
     detection: staticScan.detection,
     notices: [...staticScan.notices, ...out.notices, ...(pdf?.notices ?? [])],

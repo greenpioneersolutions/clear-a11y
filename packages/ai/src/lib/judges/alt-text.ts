@@ -1,7 +1,7 @@
 import type { PageContext } from '@clear-a11y/browser';
 import type { CompletionImage } from '../providers/types.js';
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, type Candidate, type Judge } from './types.js';
+import { isDefaultState, quote, takeUpTo, type Candidate, type Judge } from './types.js';
 
 /** Last path segment of an image URL, without query or hash. Data URIs give "". */
 export function fileNameOf(src: string): string {
@@ -53,9 +53,10 @@ export const altTextJudge: Judge = {
   promptVersion: 1,
   fix: 'Write alt text that says what the image shows or does in this context. Use alt="" for purely decorative images.',
   runsIn: isDefaultState,
-  async select(ctx, { limit, images }) {
+  async select(ctx, { limit, images, capped }) {
     await ensureToolkit(ctx.page);
-    const raw = await ctx.page.evaluate((max: number): RawImage[] => {
+    // One past the limit, so the judge can tell whether the cap dropped an image.
+    const found = await ctx.page.evaluate((max: number): RawImage[] => {
       const h = window.__clearA11y!;
       const t = window.__clearA11yAi!;
       const els = Array.from(
@@ -83,7 +84,8 @@ export const altTextJudge: Judge = {
           html: h.snippet(el),
         };
       });
-    }, limit);
+    }, limit + 1);
+    const raw = takeUpTo(found, limit, capped);
     const pageTitle = raw.length ? await ctx.page.title().catch(() => '') : '';
     const out: Candidate[] = [];
     for (const r of raw) {

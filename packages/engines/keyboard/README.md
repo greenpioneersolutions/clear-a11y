@@ -58,6 +58,8 @@ Overlay rules run only when the runner hands over an overlay state from the stat
 | `focusCropPadding`     | 8       | CSS px around the element in focus-indicator crops.      |
 | `maxClickCandidates`   | 300     | Elements whose event listeners are inspected.            |
 
+When `maxFindingsPerRule` drops a finding, the scan report lists the page view and rule in `incompletePages` (reason `cap`), so diffs and retests don't call the dropped finding fixed.
+
 ## Development
 
 ```sh

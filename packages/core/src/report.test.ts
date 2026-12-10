@@ -72,6 +72,35 @@ describe('ScanResult incompletePages', () => {
     expect(parses([entry, { ...entry }])).toBe(false);
     expect(parses(entry)).toBe(false);
   });
+
+  it('accepts cap and incomplete reasons and a rule id', () => {
+    const capped = { ...entry, engine: 'engine-keyboard', reason: 'cap', ruleId: 'keyboard/trap' };
+    const gap = { ...entry, engine: 'ai-judges', reason: 'incomplete' };
+    expect(
+      ScanResultSchema.parse({ ...base, incompletePages: [capped, gap] }).incompletePages,
+    ).toEqual([capped, gap]);
+    const parses = (incompletePages: unknown) =>
+      ScanResultSchema.safeParse({ ...base, incompletePages }).success;
+    expect(parses([{ ...entry, ruleId: '' }])).toBe(false);
+    expect(parses([{ ...entry, ruleId: 3 }])).toBe(false);
+  });
+
+  it('dedupes by rule id too: the same entry with and without a rule id is not a duplicate', () => {
+    const parses = (incompletePages: unknown) =>
+      ScanResultSchema.safeParse({ ...base, incompletePages }).success;
+    const ruled = { ...entry, ruleId: 'widgets/menu-arrow-keys' };
+    expect(parses([entry, ruled])).toBe(true);
+    expect(parses([ruled, { ...entry, ruleId: 'widgets/tabs-arrow-keys' }])).toBe(true);
+    expect(parses([ruled, { ...ruled }])).toBe(false);
+    // The reason is not part of the key.
+    expect(parses([entry, { ...entry, reason: 'cap' }])).toBe(false);
+  });
+
+  it('still parses a report written before rule ids and the new reasons', () => {
+    const old = ScanResultSchema.parse({ ...base, incompletePages: [entry] });
+    expect(old.incompletePages).toEqual([entry]);
+    expect(old.incompletePages?.[0]?.ruleId).toBeUndefined();
+  });
 });
 
 const cut = (url: string, engine: string, state = 'default'): IncompletePage => ({
@@ -116,6 +145,19 @@ describe('incompletePagesField', () => {
   });
 });
 
+describe('orderIncompletePages: rule ids', () => {
+  it('keeps one entry per rule id, the first one winning, and sorts no rule id first', () => {
+    const plain = cut('https://a.test/a', 'engine-keyboard');
+    const b = { ...plain, reason: 'cap' as const, ruleId: 'keyboard/b' };
+    const a = { ...plain, reason: 'cap' as const, ruleId: 'keyboard/a' };
+    expect(orderIncompletePages([b, a, plain, { ...a, reason: 'incomplete' as const }])).toEqual([
+      plain,
+      a,
+      b,
+    ]);
+  });
+});
+
 describe('incompletePageKey', () => {
   it('is what the schema dedupes by, so ordered lists always parse', () => {
     const first = cut('https://a.test/a', 'engine-at');
@@ -125,6 +167,14 @@ describe('incompletePageKey', () => {
     expect(ScanResultSchema.safeParse({ ...base, incompletePages: list }).success).toBe(false);
     expect(ScanResultSchema.safeParse({ ...base, ...incompletePagesField(list) }).success).toBe(
       true,
+    );
+  });
+
+  it('counts an absent rule id as empty and a present one as part of the key', () => {
+    const plain = cut('https://a.test/a', 'engine-keyboard');
+    expect(incompletePageKey(plain)).not.toBe(incompletePageKey({ ...plain, ruleId: 'x/y' }));
+    expect(incompletePageKey({ ...plain, ruleId: 'x/y' })).toBe(
+      incompletePageKey({ ...plain, reason: 'cap', ruleId: 'x/y' }),
     );
   });
 });

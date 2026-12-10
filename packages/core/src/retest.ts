@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FindingSchema, type Finding } from './finding.js';
+import type { IncompletePageReason } from './report.js';
 
 /**
  * Retest (ADR 0016): a new scan checks every finding of a previous report and gives each one a
@@ -112,14 +113,15 @@ export interface RetestFacts {
   manualOnly?: boolean;
   /**
    * The engine that produced the finding ran in this retest and finished on the finding's page
-   * view: false when it was not run, failed there or stopped early on its time budget.
+   * view: false when it was not run, failed there or did not finish there (`engineStopped`).
    */
   engineRan: boolean;
   /**
    * Why `engineRan` is false although the engine was run: it failed on the finding's page view
-   * (`error`) or ran out of its time budget there (`time-budget`, ADR 0026).
+   * (`error`), or an `incompletePages` entry covers the finding there (`time-budget`, `cap` or
+   * `incomplete`, ADR 0026).
    */
-  engineStopped?: 'error' | 'time-budget';
+  engineStopped?: 'error' | IncompletePageReason;
   /** Why the page (or viewport) could not be re-opened, when it couldn't. */
   pageError?: string;
   /** The finding's state was reached again (always true for the default state). */
@@ -144,11 +146,13 @@ export interface RetestDecision {
 const where = (f: Finding) =>
   `${f.target.selector} on ${f.page.url}${f.page.state !== 'default' ? ` (state ${f.page.state})` : ''}`;
 
-const ENGINE_NOT_FINISHED = {
+const ENGINE_NOT_FINISHED: Record<'not-run' | 'error' | IncompletePageReason, string> = {
   'not-run': 'did not run in this retest',
   error: 'failed on this page in this retest',
   'time-budget': 'did not finish on this page in this retest (it ran out of its time budget)',
-} as const;
+  cap: 'dropped findings over its cap on this page in this retest',
+  incomplete: 'did not finish on this page in this retest',
+};
 
 const failedChecks = (v: FixVerification | undefined, passed: boolean | null) =>
   (v?.checks ?? []).filter((c) => c.passed === passed).map((c) => c.label.toLowerCase());

@@ -40,6 +40,7 @@ export {
   type LivePageScanOptions,
   type LivePageScanResult,
 } from './live.js';
+export { incompleteFamiliesField, orderFamilies } from './incomplete-families.js';
 export { runEngine, takeDocuments, type EngineOutput } from './run-engine.js';
 export * from './app/index.js';
 export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';

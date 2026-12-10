@@ -1,5 +1,8 @@
 import {
+  incompletePagesField,
   tierAtLeast,
+  type IncompletePage,
+  type OptInFamily,
   type Finding,
   type PassRecord,
   type ResolvedFinding,
@@ -7,7 +10,7 @@ import {
   type ScannedPage,
   type Tier,
 } from '@clear-a11y/core';
-import { finalizeFindings } from '@clear-a11y/runner';
+import { finalizeFindings, incompleteFamiliesField } from '@clear-a11y/runner';
 
 /** Attachment name that carries a test's scans from the worker to the reporter. */
 export const ATTACHMENT_NAME = 'clear-a11y-scan';
@@ -24,6 +27,10 @@ export interface ScanPayload {
   checked: PassRecord[];
   /** Ids of findings the baseline already had (reported, but they do not fail tests). */
   known: string[];
+  /** Page views an engine did not finish (`ScanResult.incompletePages`). Absent in older attachments. */
+  incompletePages?: IncompletePage[];
+  /** Opt-in families that were on but did not finish (`ScanResult.incompleteFamilies`). Absent in older attachments. */
+  incompleteFamilies?: OptInFamily[];
   /** Screenshot crops by report-relative path (`artifacts/<name>.png`), base64. */
   artifacts: Record<string, string>;
 }
@@ -75,6 +82,8 @@ const uniqueBy = <T>(items: readonly T[], key: (item: T) => string): T[] => {
  */
 export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
   const all = emptyPayload();
+  const incompletePages: IncompletePage[] = [];
+  const incompleteFamilies: OptInFamily[] = [];
   for (const p of payloads) {
     all.findings.push(...p.findings);
     all.pages.push(...p.pages);
@@ -82,6 +91,8 @@ export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
     all.resolved.push(...p.resolved);
     all.checked.push(...p.checked);
     all.known.push(...p.known);
+    incompletePages.push(...(p.incompletePages ?? []));
+    incompleteFamilies.push(...(p.incompleteFamilies ?? []));
     Object.assign(all.artifacts, p.artifacts);
   }
   return {
@@ -92,6 +103,8 @@ export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
     resolved: uniqueBy(all.resolved, (r) => r.finding.id),
     checked: uniqueBy(all.checked, (c) => JSON.stringify(c)),
     known: [...new Set(all.known)],
+    ...incompletePagesField(incompletePages),
+    ...incompleteFamiliesField(incompleteFamilies),
   };
 }
 

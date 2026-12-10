@@ -94,8 +94,8 @@ export interface PageScanResult {
   /** `needs-review` findings dropped because a pass settled them (ADR 0003). */
   resolved?: ResolvedFinding[];
   /**
-   * Page views an engine (or state discovery, as `engine-states`) reported as cut short by its
-   * time budget (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none. Not
+   * Page views an engine (or state discovery, as `engine-states`) reported as not finished: its
+   * time budget, a cap or another gap (`ScanResult.incompletePages`, ADR 0026). Omitted when there are none. Not
    * deduped: the same page view can appear twice (state discovery and the states engine both
    * report as `engine-states`), so anything that assembles a ScanResult from this must dedupe with
    * core's `incompletePagesField` / `orderIncompletePages`.
@@ -358,7 +358,7 @@ export interface CollectedScan {
    * `toScanResult` also adds the families of failed engines in `errors`.
    */
   incompleteFamilies?: OptInFamily[];
-  /** Page views cut short by an engine's time budget (`ScanResult.incompletePages`, ADR 0026). */
+  /** Page views an engine did not finish (`ScanResult.incompletePages`, ADR 0026). */
   incompletePages?: IncompletePage[];
 }
 
@@ -394,7 +394,10 @@ export async function collectScan(
   }
   progress({ done: urls.length, total: urls.length });
   // Engine hooks are cumulative: read once, after the last page.
-  const incompleteFamilies = incompleteFamiliesOf(scanner.engines, all.errors);
+  const incompleteFamilies = incompleteFamiliesOf(scanner.engines, {
+    errors: all.errors,
+    incompletePages,
+  });
   return {
     ...all,
     findings: finalizeFindings(all.findings),
@@ -420,9 +423,7 @@ export function toScanResult(
     summary: summarize(collected.findings, collected.resolved),
     resolved: collected.resolved,
     ...(collected.checked?.length ? { checked: collected.checked } : {}),
-    ...incompleteFamiliesField(
-      incompleteFamiliesOf([], collected.errors, collected.incompleteFamilies),
-    ),
+    ...incompleteFamiliesField(incompleteFamiliesOf([], collected, collected.incompleteFamilies)),
     ...incompletePagesField(collected.incompletePages),
   };
 }

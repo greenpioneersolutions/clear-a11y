@@ -81,7 +81,7 @@ const PATH_WINDOW = 5;
 const WHO = 'Keyboard-only and switch users';
 const WHO_LOWER = 'keyboard-only and switch users';
 
-interface Draft {
+export interface Draft {
   rule: RuleMeta;
   selector: string;
   message: string;
@@ -94,10 +94,15 @@ interface Draft {
   question?: string;
 }
 
-/** Builds findings with per-rule caps and a screenshot budget. */
-class Findings {
+/**
+ * Builds findings with per-rule caps and a screenshot budget. When the cap drops a finding, the
+ * engine reports that rule incomplete on this page view (once per rule), so diffs, retests and run
+ * analytics don't call its dropped findings fixed. Exported for tests.
+ */
+export class Findings {
   readonly list: Finding[] = [];
   private readonly perRule = new Map<string, number>();
+  private readonly capped = new Set<string>();
   private shots = 0;
 
   constructor(
@@ -111,7 +116,13 @@ class Findings {
   }
 
   async add(d: Draft, screenshot: Buffer | 'capture' | undefined = 'capture'): Promise<void> {
-    if (this.full(d.rule.id)) return;
+    if (this.full(d.rule.id)) {
+      if (!this.capped.has(d.rule.id)) {
+        this.capped.add(d.rule.id);
+        this.ctx.reportIncomplete?.('cap', { ruleId: d.rule.id });
+      }
+      return;
+    }
     this.perRule.set(d.rule.id, (this.perRule.get(d.rule.id) ?? 0) + 1);
     const evidence: Evidence = { ...d.evidence };
     if (screenshot && this.shots < MAX_SCREENSHOTS && this.ctx.config.output.screenshots) {

@@ -1,4 +1,8 @@
-import { createKeyboardEngine, ENGINE_NAME } from './engine.js';
+import type { PageContext } from '@clear-a11y/browser';
+import type { IncompletePageReason } from '@clear-a11y/core';
+import { focusOrderBackwardRule } from '../rules/focus-order-backward.js';
+import { keyboardTrapRule } from '../rules/keyboard-trap.js';
+import { createKeyboardEngine, ENGINE_NAME, Findings, type Draft } from './engine.js';
 import { parseKeyboardOptions } from './options.js';
 import { clipAround } from './screenshot.js';
 import { toFocusStop } from './walker.js';
@@ -8,6 +12,45 @@ describe('createKeyboardEngine', () => {
     const engine = createKeyboardEngine();
     expect(engine.name).toBe(ENGINE_NAME);
     expect(engine.mutatesPage).toBe(true);
+  });
+});
+
+describe('Findings cap', () => {
+  const page = { url: 'http://localhost/', state: 'default', viewport: 'desktop' };
+  function setup(maxPerRule: number) {
+    const reports: { reason: IncompletePageReason; ruleId?: string }[] = [];
+    // Only the fields Findings reads; a full PageContext needs a browser.
+    const ctx = {
+      config: { output: { screenshots: false } },
+      reportIncomplete: (reason: IncompletePageReason, options?: { ruleId?: string }) =>
+        reports.push({ reason, ...options }),
+    } as unknown as PageContext;
+    return { out: new Findings(ctx, page, maxPerRule), reports };
+  }
+  const draft = (rule: Draft['rule'], selector: string): Draft => ({
+    rule,
+    selector,
+    message: 'm',
+    confidence: 1,
+    evidence: {},
+  });
+
+  it('reports the rule once when the cap drops a finding', async () => {
+    const { out, reports } = setup(1);
+    await out.add(draft(focusOrderBackwardRule, '#a'), undefined);
+    await out.add(draft(focusOrderBackwardRule, '#b'), undefined);
+    await out.add(draft(focusOrderBackwardRule, '#c'), undefined);
+    await out.add(draft(keyboardTrapRule, 'body'), undefined);
+    expect(out.list.map((f) => f.target.selector)).toEqual(['#a', 'body']);
+    expect(reports).toEqual([{ reason: 'cap', ruleId: focusOrderBackwardRule.id }]);
+  });
+
+  it('reports nothing under the cap', async () => {
+    const { out, reports } = setup(2);
+    await out.add(draft(focusOrderBackwardRule, '#a'), undefined);
+    await out.add(draft(focusOrderBackwardRule, '#b'), undefined);
+    expect(out.list).toHaveLength(2);
+    expect(reports).toEqual([]);
   });
 });
 

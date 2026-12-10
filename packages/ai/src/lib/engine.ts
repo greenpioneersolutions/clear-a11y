@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
-import type { ClearA11yConfig, Finding, OptInFamily } from '@clear-a11y/core';
+import type { ClearA11yConfig, Finding, IncompletePageReason, OptInFamily } from '@clear-a11y/core';
 import { isNativeJudgeId, parseAiOptions, type AiOptions, type JudgeId } from './config.js';
 import { buildPrompt } from './delimit.js';
 import { AiConfigError, AiProviderError } from './errors.js';
 import { findInstructionLikeText } from './injection-guard.js';
-import { JUDGES, judgeById } from './judges/index.js';
+import { JUDGES, judgeById, ruleIdOf } from './judges/index.js';
 import type { Candidate, Judge } from './judges/types.js';
 import { loadPrompt } from './prompts.js';
 import type { AiProvider, CompletionRequest } from './providers/types.js';
@@ -43,8 +43,9 @@ export interface AiEngine extends Engine {
   /** Model requests made so far by this engine instance (the per-scan cap counts these). */
   calls(): number;
   /**
-   * `['ai']` once a candidate went unjudged (a failed request, a call cap or the time budget
-   * left it unsent, candidate selection threw, or the engine disabled itself), else `[]`.
+   * `['ai']` once a candidate went unjudged (a failed request, the candidate cap dropped it, a
+   * call cap or the time budget left it unsent, candidate selection threw, or the engine disabled
+   * itself), else `[]`.
    * Cumulative for the instance. An invalid model answer is not a gap (ADR 0026).
    */
   incompleteFamilies(): readonly OptInFamily[];
@@ -120,6 +121,12 @@ async function pool<T>(items: readonly T[], size: number, fn: (item: T) => Promi
  * page), each candidate becomes one schema-constrained question to the configured model, and
  * the answer maps to a `likely` or `needs-review` finding whose engine is `ai-<judge>`.
  * Nothing runs, and nothing is sent, when the provider is `none`.
+ *
+ * Gaps are also reported per page view through `ctx.reportIncomplete` (ADR 0026): `cap` with the
+ * judge's rule id when `maxCandidatesPerJudge` dropped candidates, `time-budget` when the page's
+ * time budget left a candidate unsent, and `incomplete` for any other gap (a failed request,
+ * selection throwing, the call cap, the engine disabled), with the judge's rule id when the gap
+ * belongs to one judge.
  */
 export function createAiEngine(
   config: Pick<ClearA11yConfig, 'ai'>,
@@ -148,9 +155,12 @@ export function createAiEngine(
     async run(ctx: PageContext): Promise<Finding[]> {
       // The `none` provider: the run has no AI family at all, so nothing is incomplete.
       if (!provider.available) return [];
+      const report = (reason: IncompletePageReason, judge?: Judge) =>
+        ctx.reportIncomplete?.(reason, judge ? { ruleId: ruleIdOf(judge) } : undefined);
       if (disabledReason) {
         ctx.log.debug('ai judges disabled for this scan', { reason: disabledReason });
         incomplete = true;
+        report('incomplete');
         return [];
       }
       const started = Date.now();
@@ -161,15 +171,31 @@ export function createAiEngine(
         // 1. Deterministic candidate selection (sequential: it reads the live page).
         const prepared: PreparedRequest[] = [];
         for (const judge of judges.filter((j) => j.runsIn(ctx))) {
+          const limit = options.maxCandidatesPerJudge;
           let candidates: Candidate[] = [];
+          let capped = false;
           try {
             candidates = await judge.select(ctx, {
-              limit: options.maxCandidatesPerJudge,
+              limit,
               images: options.images && provider.supportsImages !== false,
+              capped: () => {
+                capped = true;
+              },
             });
           } catch (err) {
             ctx.log.warn(`ai ${judge.id}: candidate selection failed`, { error: String(err) });
             incomplete = true;
+            report('incomplete', judge);
+          }
+          // A custom judge that ignores `limit` is cut here, so no more than the cap is ever sent.
+          if (candidates.length > limit) {
+            candidates = candidates.slice(0, limit);
+            capped = true;
+          }
+          if (capped) {
+            // Candidates the judge would have sent stay unjudged on this page (ADR 0026).
+            incomplete = true;
+            report('cap', judge);
           }
           for (const c of candidates) prepared.push(prepareRequest(judge, c, options, nonce()));
         }
@@ -177,6 +203,8 @@ export function createAiEngine(
         const toSend = prepared.slice(0, Math.max(0, pageCap));
         if (prepared.length > toSend.length) {
           incomplete = true;
+          // The call cap is per page and per scan, not per judge.
+          report('incomplete');
           ctx.log.info('ai judges: candidate cap reached', {
             candidates: prepared.length,
             sent: toSend.length,
@@ -193,8 +221,13 @@ export function createAiEngine(
         let warned = false;
         await pool(toSend, options.concurrency, async (p) => {
           if (deadline.signal.aborted || disabledReason) {
-            outcomes.set(p, { kind: 'error', error: 'not sent: time budget used' });
+            const budget = deadline.signal.aborted;
+            outcomes.set(p, {
+              kind: 'error',
+              error: budget ? 'not sent: time budget used' : 'not sent: AI judges disabled',
+            });
             incomplete = true;
+            report(budget ? 'time-budget' : 'incomplete', p.judge);
             return;
           }
           try {
@@ -210,6 +243,7 @@ export function createAiEngine(
             const message = err instanceof Error ? err.message : String(err);
             outcomes.set(p, { kind: 'error', error: message });
             incomplete = true;
+            report(deadline.signal.aborted ? 'time-budget' : 'incomplete', p.judge);
             if (err instanceof AiConfigError || (err instanceof AiProviderError && err.fatal)) {
               disabledReason = message;
             }

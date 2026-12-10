@@ -145,6 +145,13 @@ describe('decideRetestStatus', () => {
     const cut = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'time-budget' }));
     expect(cut.status).toBe('not-verifiable');
     expect(cut.note).toMatch(/engine-keyboard did not finish on this page/);
+    const capped = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'cap' }));
+    expect(capped.status).toBe('not-verifiable');
+    expect(capped.note).toMatch(/engine-keyboard dropped findings over its cap on this page/);
+    expect(capped.question).toMatch(/^Is this fixed/);
+    const gap = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'incomplete' }));
+    expect(gap.status).toBe('not-verifiable');
+    expect(gap.note).toMatch(/engine-keyboard did not finish on this page in this retest, so/);
   });
 
   it('is resolved without relocation for repo runtime pages', () => {

@@ -1,4 +1,5 @@
 import { fileNameOf } from './alt-text.js';
+import { MAX_SET_IMAGES, pickSetImages } from './alt-text-set.js';
 import { contrastRatio, pickColorOnlyCandidates, type RawColorItem } from './color-only.js';
 import { pickDescriptiveCandidates, type RawHeadingOrLabel } from './descriptive.js';
 import { dedupeErrors, isFormInvalidState, type RawError } from './error-clarity.js';
@@ -11,7 +12,7 @@ import {
   pickLinkCandidates,
   type RawLink,
 } from './link-purpose.js';
-import { isDefaultState } from './types.js';
+import { isDefaultState, takeUpTo } from './types.js';
 
 describe('judge registry', () => {
   it('has the nine judges with unique ids, WCAG and likely rule metadata', () => {
@@ -153,6 +154,35 @@ describe('error-clarity', () => {
       dedupeErrors([e('#a', 'Error 42'), e('#a', 'Error 42'), e('#b', ''), e('#c', 'x')], 5),
     ).toHaveLength(2);
   });
+
+  it('calls capped only when the limit leaves a distinct error out', () => {
+    const e = (selector: string, errorText = 'Invalid'): RawError => ({
+      selector,
+      errorText,
+      fieldLabel: '',
+      fieldType: '',
+      required: false,
+      constraints: {},
+      formHeading: '',
+      html: '',
+    });
+    const capped = vi.fn();
+    // A duplicate and an empty message past the limit are not candidates.
+    expect(dedupeErrors([e('#a'), e('#b'), e('#a'), e('#c', '')], 2, capped)).toHaveLength(2);
+    expect(capped).not.toHaveBeenCalled();
+    expect(dedupeErrors([e('#a'), e('#b'), e('#c')], 2, capped)).toHaveLength(2);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('takeUpTo', () => {
+  it('keeps the first limit items and calls capped only when it drops some', () => {
+    const capped = vi.fn();
+    expect(takeUpTo([1, 2], 2, capped)).toEqual([1, 2]);
+    expect(capped).not.toHaveBeenCalled();
+    expect(takeUpTo([1, 2, 3], 2, capped)).toEqual([1, 2]);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('color-only', () => {
@@ -223,5 +253,29 @@ describe('focus-order', () => {
       { domIndex: 4, tabIndex: 0 },
     ]);
     expect(order.map((o) => o.domIndex)).toEqual([3, 1, 0, 4]);
+  });
+});
+
+describe('pickSetImages', () => {
+  const img = (side: number) => ({ width: side, height: side });
+
+  it('keeps the first MAX_SET_IMAGES content images and calls capped when more were found', () => {
+    const capped = vi.fn();
+    const raw = Array.from({ length: MAX_SET_IMAGES + 1 }, () => img(200));
+    expect(pickSetImages(raw, capped)).toHaveLength(MAX_SET_IMAGES);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls capped when the page read was full, even if few were content images', () => {
+    const capped = vi.fn();
+    const raw = Array.from({ length: MAX_SET_IMAGES * 2 }, (_, i) => img(i < 3 ? 200 : 1));
+    expect(pickSetImages(raw, capped)).toHaveLength(3);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call capped when every content image fits', () => {
+    const capped = vi.fn();
+    expect(pickSetImages([img(200), img(1), img(200)], capped)).toHaveLength(2);
+    expect(capped).not.toHaveBeenCalled();
   });
 });

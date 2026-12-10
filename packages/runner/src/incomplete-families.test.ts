@@ -1,10 +1,6 @@
 import type { Engine } from '@clear-a11y/browser';
-import type { OptInFamily, ScanError } from '@clear-a11y/core';
-import {
-  familyOfEngine,
-  incompleteFamiliesField,
-  incompleteFamiliesOf,
-} from './incomplete-families.js';
+import type { IncompletePage, OptInFamily, ScanError } from '@clear-a11y/core';
+import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { collectScan, toScanResult, type Scanner } from './scan.js';
 
 const engine = (name: string, families?: readonly OptInFamily[]): Engine => ({
@@ -21,19 +17,13 @@ const error = (engineName: string): ScanError => ({
   message: 'failed',
 });
 
-describe('familyOfEngine', () => {
-  it('maps opt-in engine names to their family', () => {
-    expect(familyOfEngine('engine-pdf')).toBe('pdf');
-    expect(familyOfEngine('ai-judges')).toBe('ai');
-    expect(familyOfEngine('ai-native-label-quality')).toBe('ai');
-    expect(familyOfEngine('persona')).toBe('persona');
-    expect(familyOfEngine('persona-keyboard-only')).toBe('persona');
-  });
-
-  it('maps every other engine to nothing', () => {
-    for (const name of ['engine-static', 'engine-visual', 'engine-native', 'repo-runtime', 'e'])
-      expect(familyOfEngine(name)).toBeUndefined();
-  });
+const gap = (engineName: string, reason: IncompletePage['reason'] = 'cap'): IncompletePage => ({
+  url: 'https://a.test/',
+  state: 'default',
+  viewport: 'desktop',
+  engine: engineName,
+  reason,
+  ruleId: 'x/y',
 });
 
 describe('incompleteFamiliesOf', () => {
@@ -44,16 +34,31 @@ describe('incompleteFamiliesOf', () => {
       engine('ai-judges', []),
       engine('engine-pdf', ['pdf']),
     ];
-    expect(incompleteFamiliesOf(engines, [error('ai-judges'), error('engine-pdf')])).toEqual([
-      'ai',
+    expect(
+      incompleteFamiliesOf(engines, { errors: [error('ai-judges'), error('engine-pdf')] }),
+    ).toEqual(['ai', 'pdf', 'persona']);
+    expect(incompleteFamiliesOf([], { errors: [error('engine-visual')] }, ['pdf', 'pdf'])).toEqual([
       'pdf',
-      'persona',
     ]);
-    expect(incompleteFamiliesOf([], [error('engine-visual')], ['pdf', 'pdf'])).toEqual(['pdf']);
   });
 
-  it('is empty when every family finished and no opt-in engine failed', () => {
-    expect(incompleteFamiliesOf([engine('ai-judges', [])], [error('engine-keyboard')])).toEqual([]);
+  it('adds the family of every opt-in engine that left a page view unfinished', () => {
+    // The engine's own hook says nothing: the entry alone flags the family (decision 46).
+    expect(
+      incompleteFamiliesOf([engine('ai-judges', [])], {
+        errors: [],
+        incompletePages: [gap('ai-judges'), gap('persona', 'incomplete')],
+      }),
+    ).toEqual(['ai', 'persona']);
+  });
+
+  it('is empty when every family finished and no opt-in engine failed or stopped', () => {
+    expect(
+      incompleteFamiliesOf([engine('ai-judges', [])], {
+        errors: [error('engine-keyboard')],
+        incompletePages: [gap('engine-keyboard')],
+      }),
+    ).toEqual([]);
   });
 
   it('gives a field only when there is something to report', () => {
@@ -95,6 +100,25 @@ describe('collectScan and toScanResult', () => {
     expect(toScanResult(collected, { startedAt: 'now', targets: [] })).not.toHaveProperty(
       'incompleteFamilies',
     );
+  });
+
+  it('collectScan and toScanResult add the family of an opt-in engine with a page gap', async () => {
+    const scanner = {
+      engines: [engine('ai-judges', [])],
+      scanUrl: async () => ({
+        findings: [],
+        pages: [],
+        errors: [],
+        passes: [],
+        incompletePages: [gap('ai-judges')],
+      }),
+    } as unknown as Scanner;
+    const collected = await collectScan(scanner, ['https://a.test/']);
+    expect(collected.incompleteFamilies).toEqual(['ai']);
+    const { incompleteFamilies: _, ...withoutFamilies } = collected;
+    expect(
+      toScanResult(withoutFamilies, { startedAt: 'now', targets: [] }).incompleteFamilies,
+    ).toEqual(['ai']);
   });
 
   it('toScanResult adds the families of failed opt-in engines', () => {

@@ -56,6 +56,59 @@ describe('toScanResult', () => {
   });
 });
 
+describe('gap fields', () => {
+  const entry = {
+    url: 'http://a/x',
+    state: 'default',
+    viewport: 'd',
+    engine: 'engine-keyboard',
+    reason: 'time-budget' as const,
+  };
+  it('writes incompletePages and incompleteFamilies into the ScanResult when present', () => {
+    const merged = mergePayloads([
+      { ...emptyPayload(), incompletePages: [entry], incompleteFamilies: ['ai'] },
+    ]);
+    const result = toScanResult(merged, { startedAt: '2026-12-05T00:00:00.000Z' });
+    expect(result.incompletePages).toEqual([entry]);
+    expect(result.incompleteFamilies).toEqual(['ai']);
+  });
+
+  it('leaves them out when empty', () => {
+    const result = toScanResult(mergePayloads([emptyPayload()]), { startedAt: 'x' });
+    expect(result).not.toHaveProperty('incompletePages');
+    expect(result).not.toHaveProperty('incompleteFamilies');
+  });
+
+  it('reads valid gap entries and drops only the malformed ones', async () => {
+    const read = (p: object) =>
+      readPayload({
+        name: 'clear-a11y-scan',
+        contentType: 'application/json',
+        body: Buffer.from(JSON.stringify(p)),
+      });
+    const ok = await read({
+      ...emptyPayload(),
+      incompletePages: [entry],
+      incompleteFamilies: ['pdf'],
+    });
+    expect(ok?.incompletePages).toEqual([entry]);
+    expect(ok?.incompleteFamilies).toEqual(['pdf']);
+    const bad = await read({
+      ...emptyPayload(),
+      incompletePages: [{ nope: 1 }],
+      incompleteFamilies: ['x'],
+    });
+    expect(bad).toEqual(emptyPayload());
+    const mixed = await read({
+      ...emptyPayload(),
+      incompletePages: [{ nope: 1 }, entry],
+      incompleteFamilies: ['x', 'ai'],
+    });
+    expect(mixed?.incompletePages).toEqual([entry]);
+    expect(mixed?.incompleteFamilies).toEqual(['ai']);
+  });
+});
+
 describe('ClearA11yReporter analytics', () => {
   const attachment = () => ({
     name: 'clear-a11y-scan',

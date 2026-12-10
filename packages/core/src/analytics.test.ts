@@ -1,6 +1,7 @@
 import {
   normalizeRunEvent,
   OPT_IN_FAMILIES,
+  familyOfEngine,
   optInFamilyOf,
   RunEventSchema,
   RunEventTargetTypeSchema,
@@ -191,6 +192,18 @@ describe('run event v2', () => {
     expect(optInFamilyOf('ai')).toBeUndefined();
     expect(optInFamilyOf('/ai')).toBeUndefined();
     expect(optInFamilyOf('aim/x')).toBeUndefined();
+  });
+
+  it('maps opt-in engine names to their family', () => {
+    expect(familyOfEngine('engine-pdf')).toBe('pdf');
+    expect(familyOfEngine('pdf')).toBe('pdf');
+    expect(familyOfEngine('ai-judges')).toBe('ai');
+    expect(familyOfEngine('ai-alt-text')).toBe('ai');
+    expect(familyOfEngine('ai-native-label-quality')).toBe('ai');
+    expect(familyOfEngine('persona')).toBe('persona');
+    expect(familyOfEngine('persona-keyboard-only')).toBe('persona');
+    for (const name of ['engine-static', 'engine-visual', 'engine-native', 'repo-runtime', 'e'])
+      expect(familyOfEngine(name)).toBeUndefined();
   });
 
   it('caps coverage pages', () => {
