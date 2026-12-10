@@ -16,7 +16,7 @@ function locateOverlay(triggerSelector: string | null): OverlayInfo | null {
   if (!h) throw new Error('helpers not installed');
   const visible = (el: Element | null): el is Element => !!el && h.isVisible(el);
   let overlay: Element | null = null;
-  const trigger = triggerSelector ? document.querySelector(triggerSelector) : null;
+  const trigger = triggerSelector ? h.query(triggerSelector) : null;
   for (const id of (trigger?.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean)) {
     const el = document.getElementById(id);
     if (visible(el)) {
@@ -37,15 +37,11 @@ function locateOverlay(triggerSelector: string | null): OverlayInfo | null {
       null;
   }
   if (!overlay) return null;
-  let active: Element | null = document.activeElement;
-  while (active && active.shadowRoot && active.shadowRoot.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
-  const onBody = !active || active === document.body || active === document.documentElement;
+  const active = h.deepActive();
   return {
-    selector: h.selector(overlay),
-    focusInside: !onBody && (overlay === active || overlay.contains(active)),
-    activeSelector: onBody ? null : h.selector(active as Element),
+    selector: h.deepSelector(overlay),
+    focusInside: !!active && (overlay === active || overlay.contains(active)),
+    activeSelector: active ? h.deepSelector(active) : null,
   };
 }
 
@@ -55,13 +51,13 @@ export function findOverlay(page: Page, triggerSelector: string | undefined) {
 
 /** Runs in the page: is the element still on the page and visible? */
 function isOpen(selector: string): boolean {
-  const el = document.querySelector(selector);
+  const el = window.__clearA11y?.query(selector) ?? null;
   return !!el && !!window.__clearA11y?.isVisible(el);
 }
 
 /** Runs in the page: focus the first focusable element inside the overlay (or the overlay). */
 function focusInto(selector: string): boolean {
-  const overlay = document.querySelector(selector) as HTMLElement | null;
+  const overlay = (window.__clearA11y?.query(selector) ?? null) as HTMLElement | null;
   if (!overlay) return false;
   const first = Array.from(
     overlay.querySelectorAll<HTMLElement>(
@@ -74,7 +70,7 @@ function focusInto(selector: string): boolean {
 
 /** Runs in the page: selector of a control inside the overlay that looks like it closes it. */
 function findCloseControl(selector: string): string | null {
-  const overlay = document.querySelector(selector);
+  const overlay = window.__clearA11y?.query(selector) ?? null;
   if (!overlay) return null;
   const controls = Array.from(
     overlay.querySelectorAll<HTMLElement>(
@@ -92,11 +88,15 @@ function focusOnTrigger(triggerSelector: string): {
   triggerAvailable: boolean;
   focusOnTrigger: boolean;
 } {
-  const trigger = document.querySelector(triggerSelector);
-  const active = document.activeElement;
+  const trigger = window.__clearA11y?.query(triggerSelector) ?? null;
+  // The deepest focused element (a trigger inside a shadow root) and the light-DOM one (focus inside
+  // a component nested in a light-DOM trigger; `contains` doesn't cross shadow roots).
+  const active = [window.__clearA11y?.deepActive() ?? null, document.activeElement];
   return {
     triggerAvailable: !!trigger && !!window.__clearA11y?.isVisible(trigger),
-    focusOnTrigger: !!trigger && !!active && (trigger === active || trigger.contains(active)),
+    focusOnTrigger:
+      !!trigger &&
+      active.some((a) => !!a && a !== document.body && (trigger === a || trigger.contains(a))),
   };
 }
 
