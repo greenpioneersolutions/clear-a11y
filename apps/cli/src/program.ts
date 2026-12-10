@@ -92,6 +92,7 @@ import { renderWatchEvent } from './watch-output.js';
 import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
 import { addReviewCommand } from './review.js';
+import { addHistoryCommand, scanIndexOption } from './history.js';
 
 export interface Io {
   out(text: string): void;
@@ -106,6 +107,8 @@ export interface Io {
    * `fetch`. Tests pass a fake.
    */
   fetch?: AnalyticsFetch;
+  /** The project folder: the scan index path (`index.path`) is relative to it. Default: `process.cwd()`. */
+  cwd?: string;
 }
 
 /** The part of `fetch` that `clear-a11y analytics` uses. */
@@ -392,11 +395,6 @@ export function createProgram(io: Io = processIo): Command {
           log,
         });
       }
-      const written = await writeReports(result, outDir, config.output.formats as ReportFormat[], {
-        rules: allRules(),
-        ...(target.kind === 'repo' ? { repoRoot: target.path } : {}),
-      });
-      finish(io, result, written, flags, config.failOn, notes);
       // A crawl that stopped at its page limit left linked pages unchecked.
       const pagesCapped = !prior && target.kind !== 'repo' && crawlCapped(result, config.crawl);
       const kind = target.kind === 'site' ? 'url' : target.kind;
@@ -405,15 +403,25 @@ export function createProgram(io: Io = processIo): Command {
         // App scans read native.* options, not engines.* (enginesNarrowedByConfig).
         { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config, kind) },
       );
-      // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
-      await reportRun({
-        result,
+      // The scan index entry and the run analytics event describe the scan the same way.
+      const facts = {
         // `scan --previous` is a retest: it re-checks the earlier report's findings.
-        source: prior ? 'retest' : 'cli',
-        scope: coverage.scope,
+        source: prior ? ('retest' as const) : ('cli' as const),
         ...(coverage.narrowed ? { narrowed: coverage.narrowed } : {}),
         optIn: optInFromConfig(config, kind),
         target: runEventTarget(target.kind),
+      };
+      const written = await writeReports(result, outDir, config.output.formats as ReportFormat[], {
+        rules: allRules(),
+        ...(target.kind === 'repo' ? { repoRoot: target.path } : {}),
+        ...scanIndexOption(io, config, result, facts),
+      });
+      finish(io, result, written, flags, config.failOn, notes);
+      // Opt-in run analytics (ADR 0004): a no-op unless analytics.endpoint is set. Never throws.
+      await reportRun({
+        result,
+        ...facts,
+        scope: coverage.scope,
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
         env: io.env ?? process.env,
@@ -491,28 +499,33 @@ export function createProgram(io: Io = processIo): Command {
           ? { app: { config: appRetestConfig(config, prior.previous), outDir, log } }
           : {}),
       });
-      const written = await writeReports(result, outDir, config.output.formats as ReportFormat[], {
-        rules: allRules(),
-        ...(repoTarget ? { repoRoot: repoPath ?? repoTarget.slice('repo:'.length) } : {}),
-      });
-      const recommend = recommendNote(flags, config.ai.provider);
-      finish(io, result, written, flags, config.failOn, recommend ? [recommend] : []);
-      // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
-      const retestKind = appReport ? 'app' : repoTarget ? 'repo' : 'url';
+      const retestKind: RunEventTargetType = appReport ? 'app' : repoTarget ? 'repo' : 'url';
       // A retest re-checks only the earlier report's findings: narrowed to pages, or to engines.
       const narrowed = scanNarrowing({
         engines: flags.engines,
         previous: reportPath,
         enginesOff: enginesNarrowedByConfig(config, retestKind),
       });
-      await reportRun({
-        result,
-        source: 'retest',
-        scope: 'partial',
+      // The scan index entry and the run analytics event describe the retest the same way.
+      const facts = {
+        source: 'retest' as const,
         ...(narrowed ? { narrowed } : {}),
         optIn: optInFromConfig(config, retestKind),
         target: retestKind,
+      };
+      const written = await writeReports(result, outDir, config.output.formats as ReportFormat[], {
+        rules: allRules(),
+        ...(repoTarget ? { repoRoot: repoPath ?? repoTarget.slice('repo:'.length) } : {}),
+        ...scanIndexOption(io, config, result, facts),
+      });
+      const recommend = recommendNote(flags, config.ai.provider);
+      finish(io, result, written, flags, config.failOn, recommend ? [recommend] : []);
+      // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
+      await reportRun({
+        result,
+        ...facts,
+        scope: 'partial',
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
         env: io.env ?? process.env,
@@ -552,6 +565,7 @@ export function createProgram(io: Io = processIo): Command {
   addReviewCommand(program, io);
   addConnectCommand(program, io);
   addAiCommand(program, io);
+  addHistoryCommand(program, io);
 
   program
     .command('watch')
@@ -629,6 +643,17 @@ export function createProgram(io: Io = processIo): Command {
           screenshots: flags.screenshots === true,
         });
         const outDir = resolve(flags.out);
+        const resolved = resolveConfig(input);
+        // Watch scans pages of a local dev server (a URL target), only the routes a change affects.
+        const facts = {
+          source: 'watch' as const,
+          narrowed:
+            flags.engines?.length || enginesNarrowedByConfig(resolved, 'url')
+              ? ('engines' as const)
+              : ('pages' as const),
+          optIn: optInFromConfig(resolved, 'url'),
+          target: 'url' as const,
+        };
         const stop = new AbortController();
         const onSignal = () => stop.abort();
         process.once('SIGINT', onSignal);
@@ -660,27 +685,26 @@ export function createProgram(io: Io = processIo): Command {
                 io.out(JSON.stringify(body) + '\n');
               } else io.out(renderWatchEvent(event, baseUrl, { color: io.color === true }));
               if (event.type === 'scanned') latest = event.state;
+              // report.json holds every route's latest state; the index entry lists only the
+              // routes this run scanned, so it never makes earlier scans look fresh.
               if (event.type === 'scanned')
-                void writeReports(event.state, outDir, ['json']).catch((err: unknown) =>
+                void writeReports(
+                  event.state,
+                  outDir,
+                  ['json'],
+                  scanIndexOption(io, resolved, event.result, facts),
+                ).catch((err: unknown) =>
                   io.err(`clear-a11y: could not write report.json: ${String(err)}\n`),
                 );
             },
           });
           await handle.done;
-          // One run analytics event per watch session (ADR 0004), when a scan happened. Watch
-          // scans pages of a local dev server (a URL target), only the routes a change affects.
+          // One run analytics event per watch session (ADR 0004), when a scan happened.
           if (latest) {
-            const resolved = resolveConfig(input);
             await reportRun({
               result: latest,
-              source: 'watch',
+              ...facts,
               scope: 'partial',
-              narrowed:
-                flags.engines?.length || enginesNarrowedByConfig(resolved, 'url')
-                  ? 'engines'
-                  : 'pages',
-              optIn: optInFromConfig(resolved, 'url'),
-              target: 'url',
               analytics: resolved.analytics,
               gitDir: root,
               env: io.env ?? process.env,

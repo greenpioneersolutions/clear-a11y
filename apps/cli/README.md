@@ -132,6 +132,17 @@ clear-a11y diff old/report.json new/report.json --fail-on violation --json
 
 Lists the findings that are new, fixed or recurring, matched by stable finding id. A finding only counts as fixed when the newer scan checked the same page, state and viewport again; the rest are reported as not re-checked. `--fail-on` exits with code 1 when a new finding at or above that tier appears.
 
+## Scan history
+
+```sh
+clear-a11y history                          # every saved scan in this project, newest first
+clear-a11y history --source retest --since 2026-12-01 --json
+clear-a11y history prune                    # drop entries whose report.json is gone
+clear-a11y history prune --before 2026-06-01
+```
+
+`scan`, `retest` and `watch` add one line per saved report to the project's scan index, `.clear-a11y/index.jsonl` in the folder you run them from: when the scan finished, which command ran it, the page views it covered, findings by tier and the path of its `report.json`. `history` lists them (filters: `--source`, `--target`, `--url <prefix>`, `--since <date>`; `--json`; `--index <file>` for another index). `history prune` removes entries whose report no longer exists and, with `--before`, older ones. The index lists scanned URLs and stays on your machine: add `.clear-a11y/` to `.gitignore`. Turn it off with `"index": { "enabled": false }` or move it with `index.path`.
+
 ## Benchmark
 
 ```sh
