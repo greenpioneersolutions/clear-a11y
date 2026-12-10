@@ -12,6 +12,7 @@ import {
   runNativeBenchmark,
   runPdfBenchmark,
   runRepoBenchmark,
+  type BenchmarkGaps,
 } from '@clear-a11y/runner';
 import {
   findWorkspaceRoot,
@@ -27,6 +28,11 @@ import {
   recordingsDir,
 } from '@clear-a11y/test-utils';
 import { parseArgs, type BenchArgs } from './args.js';
+
+/** One console line for the gap tally (ADR 0026, decision 54). */
+const gapsLine = (g: BenchmarkGaps) =>
+  `Gaps: ${g.pageViewsWithGap}/${g.pageViews} page views had a gap · ` +
+  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial`;
 
 const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
 
@@ -70,6 +76,7 @@ async function external(args: BenchArgs, outDir: string) {
         `noise on passing pages ${s.r.correctPatternPagesWithNoise ?? 0}/${s.r.correctPatternPages}`,
     );
   }
+  if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));
   console.log(`Report: ${join(dir, 'latest.md')}`);
 }
 
@@ -159,6 +166,7 @@ async function main() {
       `violation precision ${p === null ? 'n/a' : (p * 100).toFixed(1) + '%'} (${result.violation.truePositive}/${result.violation.total}) · ` +
       `noise on correct pages ${result.correctPatternNoise.length}`,
   );
+  if (result.gaps) console.log(gapsLine(result.gaps));
   if (repo) {
     const rp = repo.violation.precision;
     console.log(
