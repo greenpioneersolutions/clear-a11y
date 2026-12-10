@@ -20,6 +20,9 @@ const PAGES = [
   'visual/low-contrast.html',
 ];
 
+/** A problem group the scanned fixtures produce (static/img-missing-alt.html), for a drill-in. */
+const IMAGE_ALT = 'static/image-alt';
+
 const DESKTOP_AND_REFLOW = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'reflow', width: 320, height: 256 },
@@ -61,6 +64,7 @@ describe('HTML report dogfood (integration)', () => {
     const html = await readFile(join(out, 'report.html'), 'utf-8');
     expect(source.findings.some((f) => f.evidence.focusPath?.some((s) => s.backward))).toBe(true);
     expect(source.findings.some((f) => f.tier === 'needs-review')).toBe(true);
+    expect(source.findings.some((f) => f.ruleId === IMAGE_ALT)).toBe(true);
     expect(html).toContain('backward jump</strong>');
     expect(html).toContain('<fieldset class="question"');
     expect(html).toContain('src="data:image/png;base64,');
@@ -130,7 +134,18 @@ describe('HTML report dogfood (integration)', () => {
     }
   });
 
-  it.each(['#findings', '#finding-1', '#review-queue', '#focus-paths'])(
+  // Every view the sidebar and the Group switch reach (routes as formatRoute writes them), plus a
+  // drill-in to a real problem group.
+  it.each([
+    '#findings',
+    '#finding-1',
+    '#review-queue',
+    '#focus-paths',
+    '#pages',
+    '#findings/wcag',
+    '#findings/page',
+    `#findings/problem/${encodeURIComponent(IMAGE_ALT)}`,
+  ])(
     'passes a full Clear A11Y scan of the %s view at desktop and 320 px',
     async (hash) => {
       const result = await scan({
@@ -152,7 +167,7 @@ describe('HTML report dogfood (integration)', () => {
     // `prepare` runs after every navigation (each viewport, state and engine page). Its errors
     // are swallowed by the runner, so record them: a palette that never opened scans nothing new.
     const failures: string[] = [];
-    let opened = 0;
+    const openedAt = new Set<number>();
     const result = await scan({
       targets: [reportUrl],
       session,
@@ -163,14 +178,17 @@ describe('HTML report dogfood (integration)', () => {
           await page.locator('button.ca-search-btn').click();
           await page.locator('#ca-q').fill('image');
           await page.locator('#ca-opt-0').waitFor();
-          opened++;
+          openedAt.add(page.viewportSize()?.width ?? 0);
         } catch (err) {
           failures.push(err instanceof Error ? err.message : String(err));
         }
       },
     });
     expect(failures).toEqual([]);
-    expect(opened).toBeGreaterThan(0);
+    // Open at every viewport, not just one.
+    expect([...openedAt].sort((a, b) => a - b)).toEqual(
+      DESKTOP_AND_REFLOW.map((v) => v.width).sort((a, b) => a - b),
+    );
     const summary = result.findings.map(
       (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
     );
@@ -276,18 +294,23 @@ describe('HTML retest report dogfood (integration)', () => {
       expect(html).toContain(`</span>${status}</span>`);
   });
 
-  it('passes a full Clear A11Y scan at desktop and 320 px: zero findings', async () => {
-    const result = await scan({
-      targets: [reportUrl],
-      session,
-      config: { viewports: DESKTOP_AND_REFLOW },
-    });
-    const summary = result.findings.map(
-      (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
-    );
-    expect(result.errors).toEqual([]);
-    expect(summary).toEqual([]);
-  }, 600_000);
+  it.each(['', '#since-last'])(
+    'passes a full Clear A11Y scan of "%s" at desktop and 320 px: zero findings',
+    async (hash) => {
+      const result = await scan({
+        targets: [`${reportUrl}${hash}`],
+        session,
+        config: { viewports: DESKTOP_AND_REFLOW },
+      });
+      expect(result.pages[0]?.url).toBe(`${reportUrl}${hash}`);
+      const summary = result.findings.map(
+        (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+      );
+      expect(result.errors).toEqual([]);
+      expect(summary).toEqual([]);
+    },
+    600_000,
+  );
 });
 
 /** An empty report (no findings) still gets the app frame; it must pass too. */
@@ -330,6 +353,7 @@ describe('HTML empty report dogfood (integration)', () => {
         session,
         config: { viewports: DESKTOP_AND_REFLOW },
       });
+      expect(result.pages[0]?.url).toBe(`${reportUrl}${hash}`);
       const summary = result.findings.map(
         (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
       );
