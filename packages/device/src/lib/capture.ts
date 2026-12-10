@@ -147,7 +147,8 @@ export async function captureScreen(
  * Ends early with `cycled: true` when focus, having moved off the first focused node, returns to
  * it; that repeat press is not recorded as a stop. Focus that never leaves the first node (a trap)
  * is not a cycle. Sets `truncated: true` only when all `maxTabStops` presses were used with
- * neither ending; a stuck walk is complete even when its last stuck press was the last allowed.
+ * neither ending; a stuck walk is not `truncated` even when its last stuck press was the last
+ * allowed (engine-native reports a stuck walk as its own gap).
  */
 async function walkKeyboard(
   session: DeviceSession,

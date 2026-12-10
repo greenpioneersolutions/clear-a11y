@@ -1,6 +1,6 @@
 import type { Finding } from '@clear-a11y/core';
 import type { NativeEngine, ScreenContext } from '@clear-a11y/device';
-import { keyboardChecks, keyboardRules } from '../rules/keyboard.js';
+import { keyboardChecks, keyboardRules, keyboardUnreachable } from '../rules/keyboard.js';
 import { platformChecks } from '../rules/platform.js';
 import { structureChecks } from '../rules/structure.js';
 import { visualChecks } from '../rules/visual.js';
@@ -29,6 +29,12 @@ export function createNativeEngine(checks: readonly NativeCheck[] = NATIVE_CHECK
       // missing keyboard finding proves nothing (ADR 0026, decision 50).
       if (ctx.capture.keyboard?.truncated) {
         for (const rule of keyboardRules) ctx.reportIncomplete?.('cap', { ruleId: rule.id });
+      }
+      // A walk that got stuck (neither cycled nor cut by the cap) never reached the controls after
+      // the stuck one, so native/keyboard-unreachable can't say which controls are unreachable.
+      const w = ctx.capture.keyboard;
+      if (w && w.stops.length > 0 && !w.cycled && !w.truncated) {
+        ctx.reportIncomplete?.('incomplete', { ruleId: keyboardUnreachable.id });
       }
       for (const check of checks) {
         try {

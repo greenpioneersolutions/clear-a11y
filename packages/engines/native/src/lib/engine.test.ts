@@ -69,8 +69,34 @@ describe('keyboard walk cap', () => {
     ]);
   });
 
+  it('reports native/keyboard-unreachable incomplete when the walk got stuck', async () => {
+    const stuck: KeyboardWalk = {
+      stops: [1, 2, 3].map((index) => ({ index, node: root })),
+      cycled: false,
+    };
+    const { withWalk, calls } = walkCtx(stuck);
+    await createNativeEngine().run(withWalk);
+    expect(calls).toEqual([['incomplete', { ruleId: 'native/keyboard-unreachable' }]]);
+  });
+
+  it('reports only the cap, not the stuck gap, for a truncated walk with stops', async () => {
+    const { withWalk, calls } = walkCtx({
+      stops: [{ index: 1, node: root }],
+      cycled: false,
+      truncated: true,
+    });
+    await createNativeEngine().run(withWalk);
+    expect(calls.every(([reason]) => reason === 'cap')).toBe(true);
+  });
+
   it('reports nothing for a complete or missing walk', async () => {
-    for (const keyboard of [{ stops: [], cycled: true }, { stops: [], cycled: false }, undefined]) {
+    const cycled: KeyboardWalk = { stops: [{ index: 1, node: root }], cycled: true };
+    for (const keyboard of [
+      { stops: [], cycled: true },
+      { stops: [], cycled: false },
+      cycled,
+      undefined,
+    ]) {
       const { withWalk, calls } = walkCtx(keyboard);
       await createNativeEngine().run(withWalk);
       expect(calls).toEqual([]);
