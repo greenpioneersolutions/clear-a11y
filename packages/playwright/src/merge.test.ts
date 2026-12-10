@@ -42,6 +42,27 @@ describe('mergePayloads', () => {
     expect(merged.findings.find((f) => f.id === a.id)?.confidence).toBe(1);
   });
 
+  it('dedupes incompletePages, unions families and accepts payloads without them', () => {
+    const cap = {
+      url: 'http://a/',
+      state: 'default',
+      viewport: 'd',
+      engine: 'engine-keyboard',
+      reason: 'cap' as const,
+      ruleId: 'keyboard/x',
+    };
+    const merged = mergePayloads([
+      payload({ incompletePages: [cap], incompleteFamilies: ['persona'] }),
+      payload({ incompletePages: [cap], incompleteFamilies: ['ai', 'persona'] }),
+      payload({}),
+    ]);
+    expect(merged.incompletePages).toEqual([cap]);
+    expect(merged.incompleteFamilies).toEqual(['ai', 'persona']);
+    const none = mergePayloads([payload({})]);
+    expect(none).not.toHaveProperty('incompletePages');
+    expect(none).not.toHaveProperty('incompleteFamilies');
+  });
+
   it('merges pages by URL and viewport and keeps every state', () => {
     expect(
       mergePages([

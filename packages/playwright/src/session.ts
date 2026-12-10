@@ -3,7 +3,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import type { ArtifactSink, Page } from '@clear-a11y/browser';
 import { checkedRecords, stableHash, type Finding, type Tier } from '@clear-a11y/core';
 import { parseScanResult } from '@clear-a11y/reporter';
-import { scanLivePage, type LivePageScanResult } from '@clear-a11y/runner';
+import { incompleteFamiliesField, scanLivePage, type LivePageScanResult } from '@clear-a11y/runner';
 import {
   ATTACHMENT_CONTENT_TYPE,
   ATTACHMENT_NAME,
@@ -217,6 +217,13 @@ export class A11ySession {
     if (!overtaken) this.payload.errors.push(...result.errors);
     this.payload.resolved.push(...(result.resolved ?? []));
     this.payload.checked.push(...checkedRecords(result.passes ?? []));
+    if (result.incompletePages?.length)
+      (this.payload.incompletePages ??= []).push(...result.incompletePages);
+    if (result.incompleteFamilies?.length)
+      this.payload.incompleteFamilies = incompleteFamiliesField([
+        ...(this.payload.incompleteFamilies ?? []),
+        ...result.incompleteFamilies,
+      ]).incompleteFamilies;
     this.payload.known.push(
       ...result.findings.filter((f) => this.baseline.has(f.id)).map((f) => f.id),
     );

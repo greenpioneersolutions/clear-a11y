@@ -6,7 +6,7 @@ Run [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) inside the
 - Automatic scans after each navigation or at the end of each test.
 - `await expect(page).toHaveNoA11yViolations()`.
 - Tests fail on new `violation`s by default; pick another tier with `failOn`, or keep known findings from failing with a `baseline` report.
-- A reporter that merges every test's findings (deduplicated by id) into `report.json`, `report.sarif` and `report.html`.
+- A reporter that merges every test's findings (deduplicated by id) into `report.json`, `report.sarif` and `report.html`. When an engine did not finish a page, `report.json` also lists it in `incompletePages` (and `incompleteFamilies` for opt-in families).
 
 ## Install
 
