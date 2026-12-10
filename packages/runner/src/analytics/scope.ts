@@ -1,4 +1,5 @@
-import type { CoverageScope } from '@clear-a11y/core';
+import type { CoverageScope, ScanResult } from '@clear-a11y/core';
+import type { RepoRuntimeSummary } from '../repo.js';
 import type { RunNarrowing } from './event.js';
 
 /**
@@ -81,4 +82,58 @@ export function scanScope(
   const narrowed = scanNarrowing(flags);
   const scope: CoverageScope = target.kind === 'repo' && !narrowed ? 'full' : 'partial';
   return { scope, ...(narrowed ? { narrowed } : {}) };
+}
+
+/** The narrowing fields a repo scan's runtime summary sets (see `repoRuntimeGaps`). */
+export type RepoRuntimeGaps = Required<
+  Pick<
+    ScanNarrowingFlags,
+    | 'storiesCapped'
+    | 'lintOnly'
+    | 'budgetExhausted'
+    | 'bootCrawlCapped'
+    | 'runtimeFailed'
+    | 'storyFiltered'
+    | 'lintTruncated'
+  >
+>;
+
+/**
+ * What a repo scan's runtime layer (and its lint layer) left unchecked, read from `scanRepo`'s
+ * `runtime` summary, as narrowing flags for `scanScope`.
+ */
+export function repoRuntimeGaps(
+  runtime: Pick<
+    RepoRuntimeSummary,
+    | 'pages'
+    | 'storiesCapped'
+    | 'budgetExhausted'
+    | 'bootCrawlCapped'
+    | 'runtimeFailed'
+    | 'storyFiltered'
+    | 'lintTruncated'
+  >,
+): RepoRuntimeGaps {
+  return {
+    storiesCapped: runtime.storiesCapped === true,
+    // No stories and no dev-server pages: only the static lint ran.
+    lintOnly: runtime.pages === 0,
+    budgetExhausted: runtime.budgetExhausted === true,
+    bootCrawlCapped: runtime.bootCrawlCapped === true,
+    runtimeFailed: runtime.runtimeFailed === true,
+    // repo.storyFilter chose the stories; repo.maxFiles/maxFileBytes left files unlinted.
+    storyFiltered: runtime.storyFiltered === true,
+    lintTruncated: runtime.lintTruncated === true,
+  };
+}
+
+/**
+ * True when a crawl stopped at its page limit (`crawl.maxPages`), so linked pages were left
+ * unchecked: crawling was on and the scan reached that many distinct page URLs.
+ */
+export function crawlCapped(
+  result: Pick<ScanResult, 'pages'>,
+  crawl: { enabled: boolean; maxPages: number },
+): boolean {
+  return crawl.enabled && new Set(result.pages.map((p) => p.url)).size >= crawl.maxPages;
 }

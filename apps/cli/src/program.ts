@@ -31,12 +31,14 @@ import {
   appRetestConfig,
   auditScoreToMarkdown,
   benchmarkToMarkdown,
+  crawlCapped,
   engineKeys,
   enginesNarrowedByConfig,
   isAppScanResult,
   optInFromConfig,
   parseReviewExport,
   parseRouteMap,
+  repoRuntimeGaps,
   reportRun,
   retest,
   runAuditBenchmark,
@@ -49,6 +51,7 @@ import {
   VERSION,
   watchRepo,
   type AppScanOptions,
+  type RepoRuntimeGaps,
   type RepoRuntimeSummary,
 } from '@clear-a11y/runner';
 import {
@@ -332,15 +335,7 @@ export function createProgram(io: Io = processIo): Command {
       if (recommend) notes.push(recommend);
       let result: ScanResult;
       // What a repo scan's runtime layer left unchecked (run analytics narrowing).
-      let repoGaps = {
-        storiesCapped: false,
-        lintOnly: false,
-        budgetExhausted: false,
-        bootCrawlCapped: false,
-        runtimeFailed: false,
-        storyFiltered: false,
-        lintTruncated: false,
-      };
+      let repoGaps: Partial<RepoRuntimeGaps> = {};
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
       const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
@@ -386,18 +381,7 @@ export function createProgram(io: Io = processIo): Command {
           log,
         });
         result = scanned.result;
-        const runtime = scanned.runtime;
-        repoGaps = {
-          storiesCapped: runtime.storiesCapped === true,
-          // No stories and no --boot pages: only the static lint ran.
-          lintOnly: runtime.pages === 0,
-          budgetExhausted: runtime.budgetExhausted === true,
-          bootCrawlCapped: runtime.bootCrawlCapped === true,
-          runtimeFailed: runtime.runtimeFailed === true,
-          // repo.storyFilter chose the stories; repo.maxFiles/maxFileBytes left files unlinted.
-          storyFiltered: runtime.storyFiltered === true,
-          lintTruncated: runtime.lintTruncated === true,
-        };
+        repoGaps = repoRuntimeGaps(scanned.runtime);
         notes.push(runtimeNote(scanned.runtime), ...scanned.runtime.notes);
       } else {
         result = await scan({
@@ -414,11 +398,7 @@ export function createProgram(io: Io = processIo): Command {
       });
       finish(io, result, written, flags, config.failOn, notes);
       // A crawl that stopped at its page limit left linked pages unchecked.
-      const pagesCapped =
-        !prior &&
-        target.kind !== 'repo' &&
-        config.crawl.enabled &&
-        new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
+      const pagesCapped = !prior && target.kind !== 'repo' && crawlCapped(result, config.crawl);
       const kind = target.kind === 'site' ? 'url' : target.kind;
       const coverage = scanScope(
         { kind },
