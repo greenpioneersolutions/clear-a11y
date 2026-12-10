@@ -26,6 +26,23 @@ describe('engine-at (integration)', () => {
     expect(await scan('blank.html')).toEqual([]);
   });
 
+  describe('time budget (ADR 0026)', () => {
+    const reports = async (config?: { budgetMs: number }): Promise<string[]> => {
+      const fx = await harness.open('blank.html', config ? { config: { at: config } } : {});
+      const seen: string[] = [];
+      await createAtEngine().run({ ...fx.ctx, reportIncomplete: (r) => seen.push(r) });
+      return seen;
+    };
+
+    it('reports the page once when the budget skips probes', async () => {
+      expect(await reports({ budgetMs: 1 })).toEqual(['time-budget']);
+    });
+
+    it('reports nothing when every probe ran', async () => {
+      expect(await reports()).toEqual([]);
+    });
+  });
+
   describe('names, roles and states', () => {
     it('finds the disclosure that never exposes aria-expanded', async () => {
       const f = expectFinding(await scan('at/disclosure-no-state.html'), {

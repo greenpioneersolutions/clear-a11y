@@ -72,12 +72,14 @@ All options live under `at` in `clear-a11y` config:
 | `guidepup`            | `false` | Use a real screen reader through Guidepup (see below). Never in CI.               |
 | `guidepupMaxStops`    | `300`   | With `guidepup`: press the real reader's "next item" key at most this many times. |
 | `virtualScreenReader` | `true`  | Read each page with the virtual screen reader (the last five rules above).        |
-| `virtualMaxStops`     | `1500`  | Stop the virtual screen reader after this many items on very long pages.          |
+| `virtualMaxStops`     | `1500`  | Stop the virtual screen reader after this many items. Reaching it is reported.    |
 | `probeButtons`        | `20`    | Press up to this many buttons per page. `0` turns the probe off.                  |
 | `probeForms`          | `3`     | Submit up to this many forms empty per page. `0` turns it off.                    |
 | `settleMs`            | `250`   | A probe ends when the DOM has been quiet this long (ms)...                        |
 | `maxSettleMs`         | `1500`  | ...or after this long at most.                                                    |
 | `budgetMs`            | `20000` | Stop starting new probes after this long, to stay inside the timeout.             |
+
+`virtualMaxStops` is a read cap: the virtual screen reader is meant to read the whole page. When a reading reaches the limit (a reading of exactly `virtualMaxStops` items counts), the rest of the page went unread, so the engine lists that page view in `incompletePages` with reason `cap`, once for each of the five virtual-screen-reader rules (`at/reading-order`, `at/heading-outline`, `at/landmark-navigation`, `at/announcement-redundant`, `at/announcement-order`; exported as `VIRTUAL_RULE_IDS` in `src/lib/virtual-checks.ts`). The other checks don't read the virtual reading, so their findings stay covered. Diffs and retests then don't call those rules' findings fixed on that page view, and in run analytics the run becomes `partial` and the page view leaves the page hashes. Raise `virtualMaxStops` to trade that back. When the virtual screen reader can't read the page at all (it throws, including on a page that replaced the `window` globals the reader or the page helpers need), the same five rules are listed with reason `incomplete` instead, at the same cost. `probeButtons` is a sampling cap: reaching it is not reported (ADR 0026, decision 51).
 
 ## Real screen reader (Guidepup, opt-in)
 

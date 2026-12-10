@@ -7,6 +7,7 @@ import { fixturesReposDir, recordingsDir } from '@clear-a11y/test-utils';
 import {
   buildConfig,
   classifyTargets,
+  parseAiTool,
   parseList,
   parsePlatform,
   parseTier,
@@ -99,13 +100,14 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, connect, watch, diff, issues, fix, bench, explain and analytics commands', () => {
+  it('defines scan, retest, report, review, connect, ai, watch, diff, issues, fix, bench, explain and analytics commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
       'report',
       'review',
       'connect',
+      'ai',
       'watch',
       'diff',
       'issues',
@@ -116,6 +118,8 @@ describe('program', () => {
     ]);
     const bench = createProgram().commands.find((c) => c.name() === 'bench');
     expect(bench?.commands.map((c) => c.name())).toEqual(['import-audit']);
+    const ai = createProgram().commands.find((c) => c.name() === 'ai');
+    expect(ai?.commands.map((c) => c.name())).toEqual(['check']);
   });
 
   it('still requires --site and --expected for bench itself', async () => {
@@ -1288,5 +1292,107 @@ describe('analytics', () => {
       expect(f.calls).toHaveLength(0);
       expect(h.err.join('')).toMatch(/--server must/);
     }
+  });
+});
+
+describe('--ai and --ai-model', () => {
+  const base = { out: 'r', format: ['json'], screenshots: true };
+
+  it('--ai sets the cli provider and a longer default timeout', async () => {
+    const config = await buildConfig({ ...base, ai: 'copilot' });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'copilot' });
+    expect(config.timeoutMs).toBe(180_000);
+  });
+
+  async function configFile(content: unknown): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'ca11y-ai-'));
+    const file = join(dir, 'c.json');
+    await writeFile(file, JSON.stringify(content));
+    return file;
+  }
+
+  it('keeps a timeoutMs from the config file', async () => {
+    const file = await configFile({ timeoutMs: 60_000, ai: { provider: 'cli', cli: 'claude' } });
+    const config = await buildConfig({ ...base, config: file, ai: 'claude' });
+    expect(config.timeoutMs).toBe(60_000);
+  });
+
+  it("keeps the config's cliCommand, apiKeyEnv and model when --ai names the same tool", async () => {
+    const ai = {
+      provider: 'cli',
+      cli: 'claude',
+      cliCommand: '/opt/claude',
+      apiKeyEnv: 'MY_ANTHROPIC_KEY',
+      model: 'sonnet',
+    };
+    const config = await buildConfig({ ...base, config: await configFile({ ai }), ai: 'claude' });
+    expect(config.ai).toEqual(ai);
+  });
+
+  it("never carries an OpenAI config's key, command or model over to --ai claude", async () => {
+    const file = await configFile({
+      ai: {
+        provider: 'openai',
+        apiKeyEnv: 'OPENAI_API_KEY',
+        model: 'gpt-4.1',
+        baseUrl: 'https://llm.example.test/v1',
+        cliCommand: '/opt/codex',
+        recommend: true,
+      },
+    });
+    const config = await buildConfig({ ...base, config: file, ai: 'claude' });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'claude', recommend: true });
+  });
+
+  it("never carries an Anthropic config's key, command or model over to --ai codex", async () => {
+    const file = await configFile({
+      ai: {
+        provider: 'cli',
+        cli: 'claude',
+        apiKeyEnv: 'ANTHROPIC_API_KEY',
+        cliCommand: '/opt/claude',
+        model: 'sonnet',
+      },
+    });
+    const config = await buildConfig({ ...base, config: file, ai: 'codex' });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'codex' });
+    const anthropic = await configFile({
+      ai: { provider: 'anthropic', apiKeyEnv: 'ANTHROPIC_API_KEY', model: 'claude-x' },
+    });
+    const withModel = await buildConfig({
+      ...base,
+      config: anthropic,
+      ai: 'codex',
+      aiModel: 'gpt-5',
+    });
+    expect(withModel.ai).toEqual({ provider: 'cli', cli: 'codex', model: 'gpt-5' });
+  });
+
+  it('--ai-model alone keeps the rest of the config ai section', async () => {
+    const file = await configFile({
+      ai: { provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'a' },
+    });
+    const config = await buildConfig({ ...base, config: file, aiModel: 'b' });
+    expect(config.ai).toEqual({ provider: 'openai', apiKeyEnv: 'OPENAI_API_KEY', model: 'b' });
+  });
+
+  it('--ai-model sets the model, alone or with --ai', async () => {
+    expect((await buildConfig({ ...base, aiModel: 'm1' })).ai).toEqual({ model: 'm1' });
+    expect((await buildConfig({ ...base, aiModel: 'm1' })).timeoutMs).toBeUndefined();
+    expect((await buildConfig({ ...base, ai: 'codex', aiModel: 'm2' })).ai).toEqual({
+      provider: 'cli',
+      cli: 'codex',
+      model: 'm2',
+    });
+  });
+
+  it('combines --ai with --recommend', async () => {
+    const config = await buildConfig({ ...base, ai: 'copilot', recommend: true });
+    expect(config.ai).toEqual({ provider: 'cli', cli: 'copilot', recommend: true });
+  });
+
+  it('parseAiTool accepts the three tools and rejects others', () => {
+    expect(parseAiTool('codex')).toBe('codex');
+    expect(() => parseAiTool('gemini')).toThrow('Use one of copilot, claude, codex.');
   });
 });

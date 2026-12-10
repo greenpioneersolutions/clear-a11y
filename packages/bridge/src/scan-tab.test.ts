@@ -90,6 +90,13 @@ describe('runTabScan', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('takes no screenshots on the user tab, interactive or not', async () => {
+    const { deps, calls } = setup();
+    await runTabScan(request, deps);
+    await runTabScan(interactiveRequest, deps);
+    expect(calls.map((c) => c?.screenshotsInPlace)).toEqual([false, false]);
+  });
+
   it('copies the session into a temp file for interactive scans and removes it afterwards', async () => {
     const { deps, calls, tabCommand } = setup();
     await runTabScan(interactiveRequest, deps);
@@ -215,5 +222,20 @@ describe('liveToScanResult', () => {
     const result = liveToScanResult(live, new Date().toISOString());
     expect(() => ScanResultSchema.parse(result)).not.toThrow();
     expect(result.targets).toEqual([live.url]);
+    expect(result).not.toHaveProperty('incompletePages');
+  });
+
+  it('keeps the page views an engine ran out of time on (ADR 0026)', () => {
+    const incompletePages = [
+      {
+        url: live.url,
+        state: 'default',
+        viewport: 'desktop',
+        engine: 'engine-at',
+        reason: 'time-budget' as const,
+      },
+    ];
+    const result = liveToScanResult({ ...live, incompletePages }, new Date().toISOString());
+    expect(ScanResultSchema.parse(result).incompletePages).toEqual(incompletePages);
   });
 });

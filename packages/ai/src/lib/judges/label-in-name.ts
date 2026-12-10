@@ -1,5 +1,8 @@
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, type Judge } from './types.js';
+import { callOnce, cappedIfFull, isDefaultState, quote, takeUpTo, type Judge } from './types.js';
+
+/** Most controls one page read returns, in page order. */
+export const MAX_CONTROLS_READ = 200;
 
 const words = (s: string): string[] =>
   s
@@ -45,9 +48,10 @@ export const labelInNameJudge: Judge = {
   promptVersion: 1,
   fix: 'Start the accessible name with the exact visible label text (or remove aria-label so the visible text is the name).',
   runsIn: isDefaultState,
-  async select(ctx, { limit }) {
+  async select(ctx, { limit, capped: report }) {
+    const capped = callOnce(report);
     await ensureToolkit(ctx.page);
-    const raw = await ctx.page.evaluate((): RawControl[] => {
+    const raw = await ctx.page.evaluate((max: number): RawControl[] => {
       const h = window.__clearA11y!;
       const t = window.__clearA11yAi!;
       const sel =
@@ -55,7 +59,7 @@ export const labelInNameJudge: Judge = {
       return Array.from(document.querySelectorAll(sel))
         .filter((el) => el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby'))
         .filter((el) => h.isVisible(el) && !t.hidden(el))
-        .slice(0, 200)
+        .slice(0, max)
         .map((el) => {
           const visible =
             el instanceof HTMLInputElement ? el.value : ((el as HTMLElement).innerText ?? '');
@@ -68,22 +72,24 @@ export const labelInNameJudge: Judge = {
             html: h.snippet(el),
           };
         });
-    });
-    return raw
-      .filter((r) => isAmbiguousLabelInName(r.visible, r.name))
-      .slice(0, limit)
-      .map((r) => ({
-        selector: r.selector,
+    }, MAX_CONTROLS_READ);
+    cappedIfFull(raw, MAX_CONTROLS_READ, capped);
+    return takeUpTo(
+      raw.filter((r) => isAmbiguousLabelInName(r.visible, r.name)),
+      limit,
+      capped,
+    ).map((r) => ({
+      selector: r.selector,
+      role: r.role,
+      name: r.name,
+      html: r.html,
+      input: {
         role: r.role,
-        name: r.name,
-        html: r.html,
-        input: {
-          role: r.role,
-          visibleLabel: r.visible,
-          accessibleName: r.name,
-          nameSource: r.source,
-        },
-      }));
+        visibleLabel: r.visible,
+        accessibleName: r.name,
+        nameSource: r.source,
+      },
+    }));
   },
   subject: () => 'This control',
   failMessage: (c, v) =>

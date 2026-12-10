@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { RELAY_CDP_METHODS } from './cdp-methods.js';
 import {
   FALLBACK_BROWSER_CONTEXT_ID,
+  NOT_AVAILABLE,
   RelayCore,
   TAB_SESSION,
   type ExtensionPort,
@@ -82,6 +84,18 @@ describe('RelayCore browser-level handshake', () => {
       },
     ]);
     expect(calls).toEqual([]);
+  });
+
+  it("reports the user's browser in Browser.getVersion when the extension named it", async () => {
+    const sent: object[] = [];
+    const browser = { product: 'Chrome/131.0.6778.86', userAgent: 'Mozilla/5.0 Chrome/131.0.0.0' };
+    const relay = new RelayCore(
+      { attach: () => Promise.resolve({}), command: () => Promise.resolve({}) },
+      (m) => sent.push(m),
+      browser,
+    );
+    await relay.handlePlaywright({ id: 1, method: 'Browser.getVersion' });
+    expect(sent).toEqual([{ id: 1, result: expect.objectContaining(browser) }]);
   });
 
   it('sends Target.attachedToTarget before the setAutoAttach reply and attaches once', async () => {
@@ -171,27 +185,45 @@ describe('RelayCore browser-level handshake', () => {
   });
 
   it.each([
+    // Would create, close or dispose targets and contexts in the user's own browser.
     'Target.createTarget',
     'Target.createBrowserContext',
     'Target.disposeBrowserContext',
     'Target.closeTarget',
-  ])('refuses %s with an error reply', async (method) => {
+    // Would reach past the tab: other sites' cookies, the whole browser, or navigating the user's tab.
+    'Storage.getCookies',
+    'Network.getAllCookies',
+    'Network.getCookies',
+    // Attaching to a target goes only through the virtual browser session, and only to the tab.
+    'Target.attachToTarget',
+    'Page.navigate',
+    'Input.dispatchKeyEvent',
+  ])('refuses %s with an error reply that names it', async (method) => {
     const { relay, sent, calls } = setup();
     await relay.handlePlaywright({ id: 4, method, params: { url: 'about:blank' } });
     expect(sent).toEqual([
-      {
-        id: 4,
-        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
-      },
+      { id: 4, error: { code: -32000, message: `${NOT_AVAILABLE}: ${method}` } },
     ]);
     expect(calls).toEqual([]);
   });
 
-  it('forwards other root methods to the tab', async () => {
+  it('forwards allowed root methods to the tab', async () => {
     const { relay, sent, calls } = setup();
-    await relay.handlePlaywright({ id: 5, method: 'Storage.getCookies', params: {} });
-    expect(calls).toEqual([{ method: 'Storage.getCookies', params: {}, sessionId: undefined }]);
-    expect(sent).toEqual([{ id: 5, result: { ok: 'Storage.getCookies' } }]);
+    await relay.handlePlaywright({ id: 5, method: 'Runtime.evaluate', params: {} });
+    expect(calls).toEqual([{ method: 'Runtime.evaluate', params: {}, sessionId: undefined }]);
+    expect(sent).toEqual([{ id: 5, result: { ok: 'Runtime.evaluate' } }]);
+  });
+
+  it('allows only reading the page: no input, navigation, cookie, storage or target-creation methods', () => {
+    for (const method of RELAY_CDP_METHODS) {
+      expect(method, method).toMatch(
+        /^(Page|Runtime|DOM|DOMDebugger|Accessibility|Network|Log|Emulation|Target)\./,
+      );
+      expect(method, method).not.toMatch(/^Input\./);
+      expect(method, method).not.toMatch(
+        /navigate|reload|close|Cookie|Storage|createTarget|BrowserContext|attachToBrowserTarget|setDeviceMetricsOverride/i,
+      );
+    }
   });
 
   it('acknowledges a root detach of the tab session without forwarding it', async () => {
@@ -285,7 +317,7 @@ describe('RelayCore sessions', () => {
       {
         id: 14,
         sessionId: TAB_SESSION,
-        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
+        error: { code: -32000, message: `${NOT_AVAILABLE}: Page.close` },
       },
     ]);
     expect(calls).toEqual([]);
@@ -297,7 +329,7 @@ describe('RelayCore sessions', () => {
     expect(sent).toEqual([
       {
         id: 15,
-        error: { code: -32000, message: 'Not available through the Clear A11Y extension relay' },
+        error: { code: -32000, message: `${NOT_AVAILABLE}: Page.close` },
       },
     ]);
     expect(calls).toEqual([]);
@@ -308,8 +340,8 @@ describe('RelayCore sessions', () => {
     await relay.handlePlaywright({ id: 16, sessionId: TAB_SESSION, method: 'Target.createTarget' });
     await relay.handlePlaywright({ id: 17, sessionId: 'child', method: 'Target.closeTarget' });
     expect(sent.map((m) => (m as { error?: { message: string } }).error?.message)).toEqual([
-      'Not available through the Clear A11Y extension relay',
-      'Not available through the Clear A11Y extension relay',
+      `${NOT_AVAILABLE}: Target.createTarget`,
+      `${NOT_AVAILABLE}: Target.closeTarget`,
     ]);
     expect(calls).toEqual([]);
   });
@@ -465,7 +497,11 @@ describe('RelayCore events', () => {
         });
       },
     });
-    const pending = relay.handlePlaywright({ id: 5, sessionId: TAB_SESSION, method: 'DOM.bogus' });
+    const pending = relay.handlePlaywright({
+      id: 5,
+      sessionId: TAB_SESSION,
+      method: 'DOM.describeNode',
+    });
     await Promise.resolve();
     // onCdpResponse calls `arrived`, then rejects, in the same tick.
     arrived?.();
@@ -533,5 +569,134 @@ describe('RelayCore events', () => {
         error: { code: -32000, message: 'The Clear A11Y extension detached from the tab' },
       },
     ]);
+  });
+});
+
+describe('RelayCore client CDP sessions (context.newCDPSession)', () => {
+  // Playwright 1.61 CRBrowserContext.newCDPSession: Target.attachToBrowserTarget on the root, then
+  // Target.attachToTarget on that browser session. Detaching sends Runtime.runIfWaitingForDebugger on
+  // the client session and Target.detachFromTarget on the browser session.
+  async function attachedClient() {
+    const ctx = setup();
+    await ctx.relay.handlePlaywright({ id: 1, method: 'Target.setAutoAttach' });
+    await ctx.relay.handlePlaywright({ id: 2, method: 'Target.attachToBrowserTarget' });
+    const browser = (ctx.sent.at(-1) as { result: { sessionId: string } }).result.sessionId;
+    await ctx.relay.handlePlaywright({
+      id: 3,
+      sessionId: browser,
+      method: 'Target.attachToTarget',
+      params: { targetId: 'T1', flatten: true },
+    });
+    const client = (ctx.sent.at(-1) as { result: { sessionId: string } }).result.sessionId;
+    ctx.sent.length = 0;
+    return { ...ctx, browser, client };
+  }
+
+  const errorOf = (m: object | undefined) => (m as { error?: { message: string } }).error?.message;
+
+  it('opens a virtual browser session and a client session on the scanned tab without asking the extension', async () => {
+    const { calls, browser, client } = await attachedClient();
+    expect(browser).toEqual(expect.any(String));
+    expect(client).toEqual(expect.any(String));
+    expect(new Set([browser, client, TAB_SESSION]).size).toBe(3);
+    expect(calls).toEqual([]);
+  });
+
+  it('forwards allow-listed commands on the client session to the tab itself', async () => {
+    const { relay, sent, calls, client } = await attachedClient();
+    await relay.handlePlaywright({
+      id: 4,
+      sessionId: client,
+      method: 'Accessibility.getFullAXTree',
+    });
+    expect(calls).toEqual([
+      { method: 'Accessibility.getFullAXTree', params: undefined, sessionId: undefined },
+    ]);
+    expect(sent).toEqual([
+      { id: 4, sessionId: client, result: { ok: 'Accessibility.getFullAXTree' } },
+    ]);
+  });
+
+  it('refuses commands off the allow-list on the client session', async () => {
+    const { relay, sent, calls, client } = await attachedClient();
+    await relay.handlePlaywright({ id: 5, sessionId: client, method: 'Page.navigate' });
+    expect(calls).toEqual([]);
+    expect(sent).toEqual([
+      {
+        id: 5,
+        sessionId: client,
+        error: { code: -32000, message: `${NOT_AVAILABLE}: Page.navigate` },
+      },
+    ]);
+  });
+
+  it('attaches only to the scanned tab, and allows nothing else on the browser session', async () => {
+    const { relay, sent, calls, browser } = await attachedClient();
+    await relay.handlePlaywright({
+      id: 6,
+      sessionId: browser,
+      method: 'Target.attachToTarget',
+      params: { targetId: 'OTHER', flatten: true },
+    });
+    await relay.handlePlaywright({
+      id: 7,
+      sessionId: browser,
+      method: 'Target.attachToTarget',
+      params: { targetId: 'T1' },
+    });
+    await relay.handlePlaywright({ id: 8, sessionId: browser, method: 'Target.createTarget' });
+    await relay.handlePlaywright({ id: 9, sessionId: browser, method: 'Runtime.evaluate' });
+    expect(calls).toEqual([]);
+    expect(sent.map(errorOf)).toEqual([
+      `${NOT_AVAILABLE}: Target.attachToTarget (only the scanned tab)`,
+      `${NOT_AVAILABLE}: Target.attachToTarget (only the scanned tab)`,
+      `${NOT_AVAILABLE}: Target.createTarget`,
+      `${NOT_AVAILABLE}: Runtime.evaluate`,
+    ]);
+  });
+
+  it('detaches a client session without forwarding; the session is then closed', async () => {
+    const { relay, sent, calls, browser, client } = await attachedClient();
+    await relay.handlePlaywright({
+      id: 10,
+      sessionId: browser,
+      method: 'Target.detachFromTarget',
+      params: { sessionId: client },
+    });
+    await relay.handlePlaywright({ id: 11, sessionId: client, method: 'Runtime.evaluate' });
+    await relay.handlePlaywright({
+      id: 12,
+      sessionId: browser,
+      method: 'Target.detachFromTarget',
+      params: { sessionId: TAB_SESSION },
+    });
+    expect(calls).toEqual([]);
+    expect(sent[0]).toEqual({ id: 10, sessionId: browser, result: {} });
+    expect(errorOf(sent[1])).toBe(`${NOT_AVAILABLE}: session ${client} is closed`);
+    expect(errorOf(sent[2])).toBe(`${NOT_AVAILABLE}: Target.detachFromTarget`);
+  });
+
+  it('tells the client session when the tab is detached', async () => {
+    const { relay, sent, browser, client } = await attachedClient();
+    relay.handleDetached();
+    expect(sent).toContainEqual({
+      method: 'Target.detachedFromTarget',
+      sessionId: browser,
+      params: { sessionId: client, targetId: 'T1' },
+    });
+  });
+
+  it('opens no client session when the tab cannot be attached', async () => {
+    const { relay, sent, calls } = setup({ attach: () => Promise.reject(new Error('no tab')) });
+    await relay.handlePlaywright({ id: 1, method: 'Target.attachToBrowserTarget' });
+    const browser = (sent.at(-1) as { result: { sessionId: string } }).result.sessionId;
+    await relay.handlePlaywright({
+      id: 2,
+      sessionId: browser,
+      method: 'Target.attachToTarget',
+      params: { targetId: 'T1', flatten: true },
+    });
+    expect(calls).toEqual([]);
+    expect(errorOf(sent.at(-1))).toBe('no tab');
   });
 });

@@ -24,6 +24,81 @@ export const ScanErrorSchema = z.object({
 });
 export type ScanError = z.infer<typeof ScanErrorSchema>;
 
+/**
+ * Why an engine did not finish its work on a page view (ADR 0026):
+ * - `time-budget`: its per-page time budget ran out.
+ * - `cap`: a count cap dropped findings or AI candidates in page order.
+ * - `incomplete`: any other gap of an opt-in engine, such as a failed request, a skipped
+ *   task or a call cap.
+ * An enum so later reasons can be added.
+ */
+export const INCOMPLETE_PAGE_REASONS = ['time-budget', 'cap', 'incomplete'] as const;
+export const IncompletePageReasonSchema = z.enum(INCOMPLETE_PAGE_REASONS);
+export type IncompletePageReason = z.infer<typeof IncompletePageReasonSchema>;
+
+/**
+ * One page view (url, state, viewport) where an engine did not finish its work, and why
+ * (`IncompletePageReason`, ADR 0026). With `ruleId`, only that rule's findings went unchecked;
+ * without it, every finding of the engine did. A record of work not done, not an error: it adds no
+ * finding and changes no exit code.
+ */
+export const IncompletePageSchema = z.object({
+  url: z.string(),
+  state: z.string(),
+  viewport: z.string(),
+  engine: z.string(),
+  reason: IncompletePageReasonSchema,
+  /** The entry covers only findings with this rule id. Absent: every finding of the engine. */
+  ruleId: z.string().min(1).optional(),
+});
+export type IncompletePage = z.infer<typeof IncompletePageSchema>;
+
+/** What identifies an entry, in sort order: url, state, viewport, engine, rule id (`''` if absent). */
+const keyParts = (p: IncompletePage): string[] => [
+  p.url,
+  p.state,
+  p.viewport,
+  p.engine,
+  p.ruleId ?? '',
+];
+
+/** The identity of an `incompletePages` entry: its url, state, viewport, engine and rule id. */
+export const incompletePageKey = (p: IncompletePage): string => JSON.stringify(keyParts(p));
+
+function compareIncompletePages(a: IncompletePage, b: IncompletePage): number {
+  const ka = keyParts(a);
+  const kb = keyParts(b);
+  for (let i = 0; i < ka.length; i++) {
+    const x = ka[i] as string;
+    const y = kb[i] as string;
+    if (x < y) return -1;
+    if (x > y) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Page views engines reported as cut short (`ScanResult.incompletePages`, ADR 0026): one entry per
+ * url, state, viewport, engine and rule id (the first one wins), sorted by them. Every assembler of a
+ * ScanResult dedupes with this, so the schema's no-duplicates check holds.
+ */
+export function orderIncompletePages(entries: Iterable<IncompletePage>): IncompletePage[] {
+  // First entry per key wins, so a merged report can show a less informative reason than
+  // `runEngine` would; only the retest note wording is affected, not coverage.
+  const byKey = new Map<string, IncompletePage>();
+  for (const entry of entries) {
+    const key = incompletePageKey(entry);
+    if (!byKey.has(key)) byKey.set(key, entry);
+  }
+  return [...byKey.values()].sort(compareIncompletePages);
+}
+
+/** `{ incompletePages }` (deduped and sorted) to spread into a ScanResult, or `{}` when empty. */
+export const incompletePagesField = (
+  entries: readonly IncompletePage[] | undefined,
+): { incompletePages?: IncompletePage[] } =>
+  entries?.length ? { incompletePages: orderIncompletePages(entries) } : {};
+
 export const ScanSummarySchema = z.object({
   total: z.number().int(),
   byTier: z.record(z.string(), z.number().int()),
@@ -74,6 +149,25 @@ export const ScanResultSchema = z.object({
     .array(OptInFamilySchema)
     .max(OPT_IN_FAMILIES.length)
     .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
+    .optional(),
+  /**
+   * Page views where an engine did not finish its work: it ran out of its per-page time budget
+   * (`time-budget`: `states.budgetMs`, `widgets.budgetMs`, `at.budgetMs`, or engine-visual's
+   * implicit budget derived from `timeoutMs`), a count cap dropped findings or AI candidates
+   * (`cap`, optionally for one `ruleId`), or an opt-in engine had another gap there
+   * (`incomplete`). Run analytics makes such a run `partial` and leaves these page views out of
+   * its page hashes, except for entries of opt-in engines (ai, persona), which drop their family
+   * from `coverage.optIn` instead (decision 46), and diffs and retests don't count the findings they cover as fixed
+   * (`stopCoversFinding`, ADR 0026). Exploration caps (`maxPerKind`, `maxStates`, ...) are not
+   * listed. Not an error: no finding, no exit code. At most one entry per url, state, viewport,
+   * engine and rule id, sorted by them. Optional: omitted when every engine finished, and in older
+   * results.
+   */
+  incompletePages: z
+    .array(IncompletePageSchema)
+    .refine((list) => new Set(list.map(incompletePageKey)).size === list.length, {
+      message: 'duplicate incomplete page',
+    })
     .optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;

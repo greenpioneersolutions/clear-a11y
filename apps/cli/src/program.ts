@@ -31,22 +31,27 @@ import {
   appRetestConfig,
   auditScoreToMarkdown,
   benchmarkToMarkdown,
+  crawlCapped,
   engineKeys,
   enginesNarrowedByConfig,
   isAppScanResult,
   optInFromConfig,
   parseReviewExport,
   parseRouteMap,
+  repoRuntimeGaps,
   reportRun,
   retest,
   runAuditBenchmark,
   runFixtureBenchmark,
   scan,
   scanApp,
+  scanNarrowing,
   scanRepo,
+  scanScope,
   VERSION,
   watchRepo,
   type AppScanOptions,
+  type RepoRuntimeGaps,
   type RepoRuntimeSummary,
 } from '@clear-a11y/runner';
 import {
@@ -76,14 +81,15 @@ import {
   buildConfig,
   recommendNote,
   classifyTargets,
+  parseAiTool,
   parseList,
   parseTier,
   type RetestFlags,
   type ScanFlags,
   type ScanTarget,
 } from './options.js';
-import { cliNarrowing, cliScanScope } from './analytics-scope.js';
 import { renderWatchEvent } from './watch-output.js';
+import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
 import { addReviewCommand } from './review.js';
 
@@ -243,6 +249,15 @@ export function createProgram(io: Io = processIo): Command {
       '--recommend',
       'AI judges suggest better alt text, labels and messages, marked as AI-generated (sets ai.recommend; needs an AI provider)',
     )
+    .option(
+      '--ai <cli>',
+      'run the AI judges through an AI command-line tool you are already logged into: copilot, claude (API key or cloud only) or codex (API key only). Sets ai.provider "cli"',
+      wrap(parseAiTool),
+    )
+    .option(
+      '--ai-model <id>',
+      'model for the AI judges (sets ai.model), e.g. a model your Copilot plan offers',
+    )
     .option('--json', 'print the JSON report to stdout instead of a summary')
     .option(
       '--trust-repo-plugins',
@@ -320,15 +335,7 @@ export function createProgram(io: Io = processIo): Command {
       if (recommend) notes.push(recommend);
       let result: ScanResult;
       // What a repo scan's runtime layer left unchecked (run analytics narrowing).
-      let repoGaps = {
-        storiesCapped: false,
-        lintOnly: false,
-        budgetExhausted: false,
-        bootCrawlCapped: false,
-        runtimeFailed: false,
-        storyFiltered: false,
-        lintTruncated: false,
-      };
+      let repoGaps: Partial<RepoRuntimeGaps> = {};
       if (flags.review && !flags.previous)
         throw new InvalidArgumentError('--review needs --previous <report.json>.');
       const prior = flags.previous ? await readPrevious(flags.previous, flags.review) : undefined;
@@ -374,18 +381,7 @@ export function createProgram(io: Io = processIo): Command {
           log,
         });
         result = scanned.result;
-        const runtime = scanned.runtime;
-        repoGaps = {
-          storiesCapped: runtime.storiesCapped === true,
-          // No stories and no --boot pages: only the static lint ran.
-          lintOnly: runtime.pages === 0,
-          budgetExhausted: runtime.budgetExhausted === true,
-          bootCrawlCapped: runtime.bootCrawlCapped === true,
-          runtimeFailed: runtime.runtimeFailed === true,
-          // repo.storyFilter chose the stories; repo.maxFiles/maxFileBytes left files unlinted.
-          storyFiltered: runtime.storyFiltered === true,
-          lintTruncated: runtime.lintTruncated === true,
-        };
+        repoGaps = repoRuntimeGaps(scanned.runtime);
         notes.push(runtimeNote(scanned.runtime), ...scanned.runtime.notes);
       } else {
         result = await scan({
@@ -402,13 +398,9 @@ export function createProgram(io: Io = processIo): Command {
       });
       finish(io, result, written, flags, config.failOn, notes);
       // A crawl that stopped at its page limit left linked pages unchecked.
-      const pagesCapped =
-        !prior &&
-        target.kind !== 'repo' &&
-        config.crawl.enabled &&
-        new Set(result.pages.map((p) => p.url)).size >= config.crawl.maxPages;
+      const pagesCapped = !prior && target.kind !== 'repo' && crawlCapped(result, config.crawl);
       const kind = target.kind === 'site' ? 'url' : target.kind;
-      const coverage = cliScanScope(
+      const coverage = scanScope(
         { kind },
         // App scans read native.* options, not engines.* (enginesNarrowedByConfig).
         { ...flags, ...repoGaps, pagesCapped, enginesOff: enginesNarrowedByConfig(config, kind) },
@@ -420,7 +412,7 @@ export function createProgram(io: Io = processIo): Command {
         source: prior ? 'retest' : 'cli',
         scope: coverage.scope,
         ...(coverage.narrowed ? { narrowed: coverage.narrowed } : {}),
-        optIn: optInFromConfig(config),
+        optIn: optInFromConfig(config, kind),
         target: runEventTarget(target.kind),
         analytics: config.analytics,
         gitDir: target.kind === 'repo' ? target.path : process.cwd(),
@@ -468,6 +460,15 @@ export function createProgram(io: Io = processIo): Command {
       '--recommend',
       'AI judges suggest better alt text, labels and messages, marked as AI-generated (sets ai.recommend; needs an AI provider)',
     )
+    .option(
+      '--ai <cli>',
+      'run the AI judges through an AI command-line tool you are already logged into: copilot, claude (API key or cloud only) or codex (API key only). Sets ai.provider "cli"',
+      wrap(parseAiTool),
+    )
+    .option(
+      '--ai-model <id>',
+      'model for the AI judges (sets ai.model), e.g. a model your Copilot plan offers',
+    )
     .option('--json', 'print the JSON report to stdout instead of a summary')
     .action(async (reportPath: string, flags: RetestFlags) => {
       const prior = await readPrevious(reportPath, flags.review);
@@ -498,19 +499,20 @@ export function createProgram(io: Io = processIo): Command {
       finish(io, result, written, flags, config.failOn, recommend ? [recommend] : []);
       // A retest is a scan too: one run analytics event (ADR 0004) when analytics.endpoint is set.
       const repoDir = repoPath ?? repoTarget?.slice('repo:'.length);
+      const retestKind = appReport ? 'app' : repoTarget ? 'repo' : 'url';
       // A retest re-checks only the earlier report's findings: narrowed to pages, or to engines.
-      const narrowed = cliNarrowing({
+      const narrowed = scanNarrowing({
         engines: flags.engines,
         previous: reportPath,
-        enginesOff: enginesNarrowedByConfig(config, repoTarget ? 'repo' : 'url'),
+        enginesOff: enginesNarrowedByConfig(config, retestKind),
       });
       await reportRun({
         result,
         source: 'retest',
         scope: 'partial',
         ...(narrowed ? { narrowed } : {}),
-        optIn: optInFromConfig(config),
-        target: appReport ? 'app' : repoTarget ? 'repo' : 'url',
+        optIn: optInFromConfig(config, retestKind),
+        target: retestKind,
         analytics: config.analytics,
         gitDir: repoDir ?? process.cwd(),
         env: io.env ?? process.env,
@@ -549,6 +551,7 @@ export function createProgram(io: Io = processIo): Command {
 
   addReviewCommand(program, io);
   addConnectCommand(program, io);
+  addAiCommand(program, io);
 
   program
     .command('watch')
@@ -676,7 +679,7 @@ export function createProgram(io: Io = processIo): Command {
                 flags.engines?.length || enginesNarrowedByConfig(resolved, 'url')
                   ? 'engines'
                   : 'pages',
-              optIn: optInFromConfig(resolved),
+              optIn: optInFromConfig(resolved, 'url'),
               target: 'url',
               analytics: resolved.analytics,
               gitDir: root,

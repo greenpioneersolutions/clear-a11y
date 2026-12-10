@@ -1,6 +1,7 @@
 import {
   normalizeRunEvent,
   OPT_IN_FAMILIES,
+  familyOfEngine,
   optInFamilyOf,
   RunEventSchema,
   RunEventTargetTypeSchema,
@@ -138,6 +139,12 @@ describe('run event v2', () => {
     expect(RunEventV2Schema.safeParse(e).success).toBe(true);
   });
 
+  it('accepts the extension and mcp sources without a new schema version (ADR 0031)', () => {
+    for (const source of ['extension', 'mcp'] as const) {
+      expect(RunEventSchema.safeParse({ ...v2Event(), source }).success).toBe(true);
+    }
+  });
+
   it('refuses unknown fields, unknown sources and non-hex page hashes', () => {
     expect(RunEventSchema.safeParse({ ...v2Event(), url: 'https://x' }).success).toBe(false);
     expect(RunEventSchema.safeParse({ ...v2Event(), source: 'browser-extension' }).success).toBe(
@@ -191,6 +198,18 @@ describe('run event v2', () => {
     expect(optInFamilyOf('ai')).toBeUndefined();
     expect(optInFamilyOf('/ai')).toBeUndefined();
     expect(optInFamilyOf('aim/x')).toBeUndefined();
+  });
+
+  it('maps opt-in engine names to their family', () => {
+    expect(familyOfEngine('engine-pdf')).toBe('pdf');
+    expect(familyOfEngine('pdf')).toBe('pdf');
+    expect(familyOfEngine('ai-judges')).toBe('ai');
+    expect(familyOfEngine('ai-alt-text')).toBe('ai');
+    expect(familyOfEngine('ai-native-label-quality')).toBe('ai');
+    expect(familyOfEngine('persona')).toBe('persona');
+    expect(familyOfEngine('persona-keyboard-only')).toBe('persona');
+    for (const name of ['engine-static', 'engine-visual', 'engine-native', 'repo-runtime', 'e'])
+      expect(familyOfEngine(name)).toBeUndefined();
   });
 
   it('caps coverage pages', () => {

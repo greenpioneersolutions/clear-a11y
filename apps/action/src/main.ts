@@ -127,12 +127,12 @@ export async function sendRunAnalytics(options: {
   try {
     const config = resolveConfig(options.config);
     const repo = options.env['GITHUB_REPOSITORY']?.trim();
-    const optIn = optInFromConfig(config);
     const send = (
       result: RunEventInput,
       target: 'repo' | 'url',
       pagesNarrowed: RunNarrowing | undefined,
     ) => {
+      const optIn = optInFromConfig(config, target);
       const narrowed = enginesNarrowedByConfig(config, target) ? 'engines' : pagesNarrowed;
       return reportRun({
         result,

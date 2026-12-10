@@ -1,3 +1,4 @@
+import { parseAiOptions } from '../config.js';
 import { AiConfigError, AiProviderError } from '../errors.js';
 import { recordingKey } from '../recording-key.js';
 import { backoffMs, trimSlash } from './http.js';
@@ -51,6 +52,22 @@ const req: CompletionRequest = {
 };
 
 const verdictText = '{"verdict":"fail","confidence":0.9,"reason":"File name."}';
+
+describe('parseAiOptions cli provider', () => {
+  it('needs ai.cli when the provider is cli', () => {
+    expect(() => parseAiOptions({ provider: 'cli' })).toThrow(/needs ai\.cli/);
+  });
+
+  it('accepts a known tool and a command override', () => {
+    const o = parseAiOptions({ provider: 'cli', cli: 'copilot', cliCommand: '/opt/bin/copilot' });
+    expect(o.cli).toBe('copilot');
+    expect(o.cliCommand).toBe('/opt/bin/copilot');
+  });
+
+  it('rejects an unknown tool', () => {
+    expect(() => parseAiOptions({ provider: 'cli', cli: 'gemini' })).toThrow(AiConfigError);
+  });
+});
 
 describe('createProvider', () => {
   it('defaults to none: unavailable, and complete() refuses to send anything', async () => {

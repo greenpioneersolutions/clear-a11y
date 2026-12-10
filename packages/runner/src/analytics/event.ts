@@ -19,12 +19,12 @@ import {
   type ScanResult,
 } from '@clear-a11y/core';
 import { incompleteFamiliesOf } from '../incomplete-families.js';
-import { coveredPageKeys, hashPage, pageKey } from './page-hash.js';
+import { analyticsGaps, coveredPageKeys, hashPage, pageKey } from './page-hash.js';
 
 /** The parts of a scan the event builder reads. */
 export type RunEventInput = Pick<
   ScanResult,
-  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings' | 'incompleteFamilies'
+  'tool' | 'finishedAt' | 'pages' | 'errors' | 'findings' | 'incompleteFamilies' | 'incompletePages'
 > & { retest?: ScanResult['retest'] };
 
 /**
@@ -38,7 +38,12 @@ export interface RunEventContext {
   target: RunEventTargetType;
   /** Which entry point produced the run. */
   source: RunEventSource;
-  /** How much of the target the run covered. Any engine or page load error downgrades `full` to `partial`. */
+  /**
+   * How much of the target the run covered. Any engine or page load error, or a page view an
+   * engine outside the opt-in families did not finish (`result.incompletePages`), downgrades
+   * `full` to `partial`. An opt-in engine's unfinished page view drops its family from `optIn`
+   * instead (decision 46).
+   */
   scope: CoverageScope;
   /**
    * Set when the run checked less than its target. Any narrowing forces `partial`; `engines` also
@@ -48,7 +53,7 @@ export interface RunEventContext {
   /**
    * Opt-in rule families the run had on (`optInFromConfig`). Sent as `coverage.optIn`, deduped,
    * without the families that did not finish (`result.incompleteFamilies` and the families of
-   * failed engines in `result.errors`, ADR 0026); omitted when unknown.
+   * engines in `result.errors` or `result.incompletePages`, ADR 0026); omitted when unknown.
    */
   optIn?: readonly OptInFamily[];
   /** Salt for page hashes; when absent, no hashes are sent. */
@@ -103,12 +108,15 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
     context.scope === 'full' &&
     !context.narrowed &&
     result.errors.length === 0 &&
+    // An engine that ran out of time or hit a cap on a page didn't check all of it (ADR 0026).
+    // An opt-in engine's gap is covered by its family leaving `optIn` instead (decision 46).
+    analyticsGaps(result.incompletePages).length === 0 &&
     result.pages.every((p) => !p.error)
       ? 'full'
       : 'partial';
   // A family only counts when it ran in full: a missing finding of a family that failed, was
   // capped or skipped on some page proves nothing (ADR 0026, decision 22).
-  const incomplete = incompleteFamiliesOf([], result.errors, result.incompleteFamilies);
+  const incomplete = incompleteFamiliesOf([], result, result.incompleteFamilies);
   const optIn = context.optIn
     ? OPT_IN_FAMILIES.filter(
         (family) => context.optIn?.includes(family) && !incomplete.includes(family),

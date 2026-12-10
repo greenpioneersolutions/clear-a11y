@@ -12,6 +12,7 @@ import {
   type Page,
 } from '@clear-a11y/browser';
 import {
+  incompletePagesField,
   resolveConfig,
   resolveWithPasses,
   type ClearA11yConfigInput,
@@ -46,6 +47,13 @@ export interface LivePageScanOptions {
    * bridge, ADR 0027). The caller owns and deletes the file.
    */
   isolatedStorageState?: string;
+  /**
+   * Set to false to take no screenshots on the live page itself. A screenshot pauses the page's CSS
+   * animations (looping ones restart) and briefly resizes the page to its full height, which a host
+   * scanning the user's own tab must not do (the Chrome extension bridge, ADR 0027). Interactive
+   * engines run elsewhere and are not affected. Default true.
+   */
+  screenshotsInPlace?: boolean;
   artifacts?: ArtifactSink;
   log?: Logger;
 }
@@ -152,6 +160,10 @@ export async function scanLivePage(
   const config = resolveConfig(configInput);
   const engines = options.engines ?? createEngines(config, options.only);
   const { inPlace, interactive } = splitEngines(engines);
+  const inPlaceConfig =
+    options.screenshotsInPlace === false
+      ? { ...config, output: { ...config.output, screenshots: false } }
+      : config;
   const url = page.url();
   const state = options.state ?? 'default';
 
@@ -178,16 +190,17 @@ export async function scanLivePage(
   for (const engine of ordered) {
     await runEngine(
       engine,
-      (recordPass) =>
+      (recordPass, reportIncomplete) =>
         createPageContext({
           page,
           url,
           viewport,
-          config,
+          config: inPlaceConfig,
           state,
           artifacts,
           log,
           recordPass,
+          reportIncomplete,
           recordObservation: (o) => {
             if (observations.length < MAX_OBSERVATIONS) observations.push(o);
           },
@@ -220,6 +233,8 @@ export async function scanLivePage(
       out.passes?.push(...(fresh.passes ?? []));
       out.pages.push(...fresh.pages);
       out.resolved?.push(...(fresh.resolved ?? []));
+      if (fresh.incompletePages?.length)
+        (out.incompletePages ??= []).push(...fresh.incompletePages);
     } finally {
       await scanner.close();
     }
@@ -230,7 +245,7 @@ export async function scanLivePage(
     mergeOverlappingRules(dropStateDuplicates(out.findings)),
     passes,
   );
-  const incompleteFamilies = incompleteFamiliesOf(engines, out.errors);
+  const incompleteFamilies = incompleteFamiliesOf(engines, out);
   return {
     ...out,
     passes,
@@ -240,5 +255,6 @@ export async function scanLivePage(
     state,
     viewport,
     ...incompleteFamiliesField(incompleteFamilies),
+    ...incompletePagesField(out.incompletePages),
   };
 }

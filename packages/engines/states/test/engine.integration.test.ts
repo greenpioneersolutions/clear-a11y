@@ -25,6 +25,26 @@ describe('engine-states (integration)', () => {
     expect(await run('blank.html')).toEqual([]);
   });
 
+  describe('time budget (ADR 0026)', () => {
+    const reports = async (config?: { budgetMs: number }): Promise<string[]> => {
+      const fx = await harness.open(
+        'states/form-errors.html',
+        config ? { config: { states: config } } : {},
+      );
+      const seen: string[] = [];
+      await createStatesEngine().run({ ...fx.ctx, reportIncomplete: (r) => seen.push(r) });
+      return seen;
+    };
+
+    it('reports the page once when the budget stops the form checks', async () => {
+      expect(await reports({ budgetMs: 1 })).toEqual(['time-budget']);
+    });
+
+    it('reports nothing when every check ran', async () => {
+      expect(await reports()).toEqual([]);
+    });
+  });
+
   it('does nothing in replayed states', async () => {
     const fx = await harness.open('states/form-errors.html', { state: 'form-empty#signup' });
     expect(await createStatesEngine().run(fx.ctx)).toEqual([]);

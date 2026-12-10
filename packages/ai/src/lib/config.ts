@@ -28,6 +28,10 @@ export const NATIVE_JUDGE_IDS: ReadonlySet<JudgeId> = new Set<JudgeId>(['native-
 /** True for a judge that runs only on native app screens (see `NATIVE_JUDGE_IDS`). */
 export const isNativeJudgeId = (id: JudgeId): boolean => NATIVE_JUDGE_IDS.has(id);
 
+/** AI command-line tools the `cli` provider can run. */
+export const CLI_TOOLS = ['copilot', 'claude', 'codex'] as const;
+export type CliTool = (typeof CLI_TOOLS)[number];
+
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 /** Default environment variable per provider. Keys are only ever read from the environment. */
@@ -54,6 +58,10 @@ export const AiOptionsSchema = z.looseObject({
     .string()
     .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'ai.apiKeyEnv must be an environment variable name')
     .optional(),
+  /** Which AI CLI to run (required when provider is `cli`). */
+  cli: z.enum(CLI_TOOLS).optional(),
+  /** Binary name or path of the CLI; default is the tool name. */
+  cliCommand: z.string().min(1).optional(),
   baseUrl: z.url().optional(),
   /** Judges to run; empty = all built-in judges. */
   judges: z.array(z.enum(JUDGE_IDS)).default([]),
@@ -107,6 +115,9 @@ export function parseAiOptions(section: unknown = {}): AiOptions {
       .map((i) => `ai.${i.path.join('.')}: ${i.message}`)
       .join('; ');
     throw new AiConfigError(`Invalid ai config: ${issues}`);
+  }
+  if (parsed.data.provider === 'cli' && !parsed.data.cli) {
+    throw new AiConfigError(`ai.provider "cli" needs ai.cli: one of ${CLI_TOOLS.join(', ')}.`);
   }
   return parsed.data;
 }

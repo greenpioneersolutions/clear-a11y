@@ -191,6 +191,16 @@ describe('scheduleCoverage', () => {
     });
   });
 
+  it('gives an app job only the ai opt-in family', () => {
+    const config = {
+      ai: { provider: 'ollama' as const },
+      engines: { pdf: true },
+      personas: { tasks: [] },
+    };
+    expect(scheduleCoverage({ kind: 'app' as const, config }, pages(1)).optIn).toEqual(['ai']);
+    expect(scheduleCoverage({ config }, pages(1)).optIn).toEqual(['ai', 'pdf']);
+  });
+
   it('judges an app job by its native options, not engines.*', () => {
     const app = { kind: 'app' as const };
     expect(scheduleCoverage({ ...app, config: { engines: { static: false } } }, pages(1))).toEqual({

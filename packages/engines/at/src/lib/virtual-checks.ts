@@ -27,6 +27,18 @@ import { readWithVirtualScreenReader } from './virtual-reader.js';
 export const VIRTUAL_SOURCE = 'virtual-screen-reader';
 
 /**
+ * Every rule `virtualFindings` can produce. These are the only checks that read the virtual
+ * reading, so a truncated reading reports `cap` for each of them and not for the whole engine.
+ */
+export const VIRTUAL_RULE_IDS: readonly string[] = [
+  readingOrderRule.id,
+  headingOutlineRule.id,
+  landmarkNavigationRule.id,
+  announcementRedundantRule.id,
+  announcementOrderRule.id,
+];
+
+/**
  * The virtual screen reader is a model of a screen reader, so what it finds is never more than
  * `likely`: a person or a real screen reader confirms it.
  */
@@ -210,18 +222,23 @@ export function virtualFindings(
 /** Reads the page with the virtual screen reader and turns what it hears into findings. */
 export async function runVirtualChecks(ctx: PageContext, config: AtConfig): Promise<Finding[]> {
   if (!config.virtualScreenReader) return [];
-  let reading: VirtualReading | undefined;
+  let reading: VirtualReading;
   try {
     reading = await readWithVirtualScreenReader(ctx.page, { maxStops: config.virtualMaxStops });
   } catch (e) {
     ctx.log.warn(`engine-at: the virtual screen reader could not read ${ctx.url}: ${String(e)}`);
+    // The read didn't finish, so the virtual rules didn't look at this page view: their
+    // findings can't be called fixed by their absence here.
+    for (const ruleId of VIRTUAL_RULE_IDS) ctx.reportIncomplete?.('incomplete', { ruleId });
     return [];
   }
-  if (!reading) return [];
   if (reading.truncated) {
     ctx.log.info(
       `engine-at: the virtual screen reader stopped after ${config.virtualMaxStops} stops on ${ctx.url}`,
     );
+    // `at.virtualMaxStops` is a read cap: the rest of the page went unread, so its findings
+    // can't be called fixed by their absence on this page view.
+    for (const ruleId of VIRTUAL_RULE_IDS) ctx.reportIncomplete?.('cap', { ruleId });
   }
   return virtualFindings(ctx, reading);
 }

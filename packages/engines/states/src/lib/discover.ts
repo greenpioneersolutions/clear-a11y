@@ -104,7 +104,9 @@ function descriptor(input: {
 
 /**
  * Finds the hidden states of the page in `ctx` (menus, dialogs, accordions, tabs, tooltips,
- * disclosures, popovers, form error states) and returns them as replayable descriptors.
+ * disclosures, popovers, form error states) and returns them as replayable descriptors. When the
+ * time budget (`budgetMs`), not `maxStates`, ends discovery with controls or forms left untried,
+ * it calls `ctx.reportIncomplete?.('time-budget')` once.
  *
  * Discovery interacts with `ctx.page` and reloads it between candidates; reload the page before
  * analyzing its default state again. A route guard blocks non-GET requests and navigations away
@@ -155,7 +157,18 @@ export async function discoverStates(
       });
     }
   };
-  const exhausted = () => states.length >= opts.maxStates || Date.now() > deadline;
+  // Only the deadline is a gap (ADR 0026): `maxStates` is a count cap the config chose. The
+  // runner tags the report with engine-states and the page's base state.
+  let cut = false;
+  const exhausted = () => {
+    if (states.length >= opts.maxStates) return true;
+    if (Date.now() <= deadline) return false;
+    if (!cut) {
+      cut = true;
+      ctx.reportIncomplete?.('time-budget');
+    }
+    return true;
+  };
 
   let dirty = false;
   for (const [i, candidate] of candidates.entries()) {
@@ -187,12 +200,13 @@ export async function discoverStates(
     [f, 'invalid'],
   ]);
   for (const [i, [form, mode]] of formRuns.entries()) {
+    // Forms with nothing to submit are skipped before the budget check, so they can't report a cut.
+    const action = formAction(form, mode);
+    if (!action) continue;
     if (exhausted()) {
       stop('form submissions', formRuns.length - i);
       break;
     }
-    const action = formAction(form, mode);
-    if (!action) continue;
     if (dirty) await reload(page, url, ctx.config.timeoutMs);
     dirty = true;
     const obs = await submitAndObserve(page, url, form, action, opts).catch(() => undefined);

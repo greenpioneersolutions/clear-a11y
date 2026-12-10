@@ -1,10 +1,11 @@
-import { createFinding } from '@clear-a11y/core';
+import { createFinding, decideRetestStatus } from '@clear-a11y/core';
 import { isIdSelector, normalizeName } from './locate.js';
 import {
   APP_RETEST_MESSAGE,
   isAppScanResult,
   pageViewsToReopen,
   retest,
+  retestEngineFacts,
   splitManual,
   viewportByName,
   type RetestOptions,
@@ -56,6 +57,112 @@ describe('decideClickFix', () => {
     const v = decideClickFix(probe({ role: 'link', space: false }));
     expect(v.outcome).toBe('recommended');
     expect(v.checks.some((c) => c.id === 'space')).toBe(false);
+  });
+});
+
+describe('retestEngineFacts', () => {
+  const f = createFinding({
+    ruleId: 'widgets/tabs-arrow-keys',
+    wcag: ['2.1.1'],
+    tier: 'violation',
+    confidence: 0.95,
+    engine: 'engine-widgets',
+    page: { url: 'http://localhost/tabs.html' },
+    target: { selector: '#tabs' },
+    message: 'Arrow keys do not move between tabs.',
+  });
+  const view = {
+    url: 'http://localhost/tabs.html',
+    state: 'default',
+    viewport: 'desktop',
+    engine: 'engine-widgets',
+  };
+  const ran = ['engine-static', 'engine-widgets'];
+  // Nothing else stands in the way: the rule no longer fires and the element can't be looked up.
+  const base = {
+    stateReached: true,
+    locatedBy: 'none' as const,
+    relocationUnavailable: true,
+    sameRule: [],
+    otherRules: [],
+  };
+
+  it('ran when the engine ran and finished on the page view', () => {
+    expect(retestEngineFacts(f, ran, { errors: [] })).toEqual({ engineRan: true });
+    // A gap on another page view or for another engine does not count.
+    const elsewhere = {
+      ...view,
+      url: 'http://localhost/other.html',
+      reason: 'time-budget' as const,
+    };
+    const other = { ...view, engine: 'engine-at', reason: 'time-budget' as const };
+    expect(retestEngineFacts(f, ran, { errors: [], incompletePages: [elsewhere, other] })).toEqual({
+      engineRan: true,
+    });
+  });
+
+  it('did not run when the engine was not part of the retest', () => {
+    expect(retestEngineFacts(f, ['engine-static'], { errors: [] })).toEqual({ engineRan: false });
+  });
+
+  it('is not-verifiable, not fixed, when the engine failed on the page view', () => {
+    const facts = retestEngineFacts(f, ran, { errors: [{ ...view, message: 'timed out' }] });
+    expect(facts).toEqual({ engineRan: false, engineStopped: 'error' });
+    const d = decideRetestStatus(f, { ...base, ...facts });
+    expect(d.status).toBe('not-verifiable');
+    expect(d.note).toMatch(/failed on this page/);
+  });
+
+  it('is not-verifiable, not fixed, when the engine ran out of its time budget there', () => {
+    const facts = retestEngineFacts(f, ran, {
+      errors: [],
+      incompletePages: [{ ...view, reason: 'time-budget' }],
+    });
+    expect(facts).toEqual({ engineRan: false, engineStopped: 'time-budget' });
+    const d = decideRetestStatus(f, { ...base, ...facts });
+    expect(d.status).toBe('not-verifiable');
+    expect(d.note).toMatch(/did not finish on this page/);
+  });
+
+  it.each([
+    ['time-budget', /did not finish on this page in this retest \(it ran out/],
+    ['cap', /dropped findings over its cap on this page/],
+    ['incomplete', /did not finish on this page in this retest, so/],
+  ] as const)('is not-verifiable when a %s entry covers the finding', (reason, note) => {
+    const facts = retestEngineFacts(f, ran, { errors: [], incompletePages: [{ ...view, reason }] });
+    expect(facts).toEqual({ engineRan: false, engineStopped: reason });
+    const d = decideRetestStatus(f, { ...base, ...facts });
+    expect(d.status).toBe('not-verifiable');
+    expect(d.note).toMatch(note);
+  });
+
+  it('honors the rule id of a cap entry', () => {
+    const capped = (ruleId: string) => ({ ...view, reason: 'cap' as const, ruleId });
+    expect(
+      retestEngineFacts(f, ran, { errors: [], incompletePages: [capped('widgets/menu-keys')] }),
+    ).toEqual({ engineRan: true });
+    expect(retestEngineFacts(f, ran, { errors: [], incompletePages: [capped(f.ruleId)] })).toEqual({
+      engineRan: false,
+      engineStopped: 'cap',
+    });
+  });
+
+  it('counts an ai-judges error against an ai-<judge> finding', () => {
+    const alt = createFinding({
+      ruleId: 'ai/alt-text',
+      wcag: ['1.1.1'],
+      tier: 'likely',
+      confidence: 0.8,
+      engine: 'ai-alt-text',
+      page: { url: view.url },
+      target: { selector: '#hero img' },
+      message: 'The alt text does not describe the image.',
+    });
+    const failed = { errors: [{ ...view, engine: 'ai-judges', message: 'request failed' }] };
+    expect(retestEngineFacts(alt, ['ai-judges'], failed)).toEqual({
+      engineRan: false,
+      engineStopped: 'error',
+    });
   });
 });
 

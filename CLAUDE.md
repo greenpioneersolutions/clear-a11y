@@ -35,7 +35,7 @@
 - Don't add detection logic inside `apps/`.
 - Don't import one engine from another; coordinate in `runner`.
 - Don't let an AI judge produce a `violation` on its own.
-- Don't add a provider that authenticates with a consumer chat subscription.
+- Don't add a provider that uses a claude.ai login, or a CLI adapter whose vendor doesn't document scripted use under the user's plan (ADR 0030).
 - Don't require Nx Cloud, secrets or network access for contributors to build and test.
 - Don't publish packages locally; releases come from CI only.
 - Don't expand a task's scope silently. Propose it.

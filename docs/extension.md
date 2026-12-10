@@ -101,7 +101,7 @@ In a container, interactive checks can't reach a dev server on your computer's `
 
 ### Pairing
 
-The pairing code has 8 characters, shown as `XXXX-XXXX`. It works once and expires after 10 minutes. After 5 wrong tries the bridge prints a new code. Once you pair, the extension keeps a session token for as long as the bridge process runs. Restarting the bridge means pairing again.
+The pairing code has 8 characters, shown as `XXXX-XXXX`. It works once and expires after 10 minutes; the bridge then prints a new one, so the newest code in the terminal always works. After 5 wrong tries the bridge prints a new code. If you connect and don't pair within 5 minutes, the bridge closes the connection; choose **Connect** again. Once you pair, the extension keeps a session token for as long as the bridge process runs. Restarting the bridge means pairing again.
 
 The token is sent only once, when you pair. Each time the extension reconnects, the bridge must first prove it holds the token, and only then does the extension prove the same. A program pretending to be the bridge on that port can't collect the token and can't pass as the bridge.
 
@@ -109,7 +109,8 @@ The token is sent only once, when you pair. Each time the extension reconnects, 
 
 When you start a scan, the bridge connects to your tab through the extension and runs the engines in two groups:
 
-- **On your real tab, read-only:** the static (axe-core), voice-control and, if you configured an AI provider, AI checks. They read the page as it is, with your login and your data, and change nothing.
+- **On your real tab, read-only:** the static (axe-core), voice-control and, if you configured an AI provider, AI checks. They read the page as it is, with your login and your data, and change nothing. They take no screenshots of your tab, so these findings have no image. The exception is the AI checks: they need a picture of each image or control they judge, so they scroll to it and capture it. The bridge can only send your tab a short list of read-only commands, and the extension checks that list again.
+
 - **In a separate, hidden browser, only if you allow it:** the interactive engines: keyboard, states, visual, accessibility tree and widgets. They press keys, open menus, resize the window and submit forms. They would disturb the page you are working in, so they run in their own browser instead.
 
 ### Interactive checks
@@ -158,6 +159,10 @@ See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md)
 **"The program on port 7341 could not prove it is the Clear A11Y engine you paired with".** Something other than the bridge you paired with is listening on that port. Find and stop it (on macOS or Linux, `lsof -i :7341`), then start `clear-a11y connect` and pair again.
 
 **The extension and the CLI don't match.** The extension and the bridge use different protocol versions. Update both to the same release.
+
+**"Pairing took too long".** You connected but did not pair within 5 minutes. Choose **Connect** again and enter the newest code from the terminal.
+
+**A scan fails with "Not available through the Clear A11Y extension relay".** The scan tried a command the relay does not allow; the message names it. This can happen after a Playwright upgrade. File an issue with the message.
 
 **The pairing code is rejected.** Codes work once and expire after 10 minutes, and five wrong tries replace the code. Use the newest code in the terminal. Codes use uppercase letters and digits, and leave out the look-alikes `0`, `O`, `1`, `I` and `L`.
 

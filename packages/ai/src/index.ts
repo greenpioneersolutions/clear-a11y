@@ -14,6 +14,8 @@ export {
   NATIVE_JUDGE_IDS,
   isNativeJudgeId,
   DEFAULT_API_KEY_ENV,
+  CLI_TOOLS,
+  type CliTool,
   type AiOptions,
   type AiOptionsInput,
   type JudgeId,
@@ -32,6 +34,14 @@ export {
   chatCompletionsBody,
 } from './lib/providers/openai.js';
 export { createOllamaProvider, ollamaBody } from './lib/providers/ollama.js';
+export {
+  createCliProvider,
+  checkCli,
+  judgeLockdown,
+  LOCKDOWN_PROBE,
+  type CliCheckResult,
+  type LockdownResult,
+} from './lib/providers/cli/index.js';
 export { createMockProvider, uncertainResponse, matchesPartial } from './lib/providers/mock.js';
 export type {
   AiProvider,

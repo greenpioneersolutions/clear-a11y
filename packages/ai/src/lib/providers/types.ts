@@ -39,8 +39,12 @@ export interface AiProvider {
   available: boolean;
   /** True when requests leave the machine. */
   remote: boolean;
+  /** False: the provider cannot take images, so judges must never send any. */
+  supportsImages?: boolean;
   complete(req: CompletionRequest): Promise<CompletionResponse>;
 }
+
+export type SpawnLike = typeof import('node:child_process').spawn;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -50,6 +54,10 @@ export interface ProviderDeps {
   env?: Record<string, string | undefined>;
   /** Backoff sleep; tests pass a no-op. */
   sleep?: (ms: number) => Promise<void>;
+  /** cli provider: process spawner (tests inject a fake). */
+  spawn?: SpawnLike;
+  /** cli provider: parent directory for the throwaway working folder. */
+  tmpdir?: () => string;
   /** mock provider: recorded responses (see `MockRecording`). */
   recordings?: readonly MockRecording[];
 }

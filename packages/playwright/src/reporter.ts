@@ -1,16 +1,24 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import {
   AnalyticsConfigSchema,
+  IncompletePageSchema,
+  OptInFamilySchema,
   SCAN_RESULT_SCHEMA_VERSION,
+  incompletePagesField,
   summarize,
   type AnalyticsConfig,
   type ScanResult,
 } from '@clear-a11y/core';
 import { parseFormats, writeReports, type ReportFormat } from '@clear-a11y/reporter';
-import { reportRun, VERSION, type ReportRunOptions } from '@clear-a11y/runner';
+import {
+  incompleteFamiliesField,
+  reportRun,
+  VERSION,
+  type ReportRunOptions,
+} from '@clear-a11y/runner';
 import { ATTACHMENT_NAME, mergePayloads, PAYLOAD_VERSION, type ScanPayload } from './merge.js';
 
 export interface ClearA11yReporterOptions {
@@ -45,7 +53,24 @@ export async function readPayload(
       : undefined;
   if (!text) return undefined;
   const payload = JSON.parse(text) as ScanPayload;
-  return payload.version === PAYLOAD_VERSION ? payload : undefined;
+  if (payload.version !== PAYLOAD_VERSION) return undefined;
+  // The gap fields are optional (older fixtures never wrote them). Each entry is kept when valid, so
+  // one malformed entry costs only itself, not the other gaps or the scan.
+  const valid = <T>(schema: z.ZodType<T>, items: unknown): T[] =>
+    Array.isArray(items)
+      ? items.flatMap((item) => {
+          const parsed = schema.safeParse(item);
+          return parsed.success ? [parsed.data] : [];
+        })
+      : [];
+  const pages = valid(IncompletePageSchema, payload.incompletePages);
+  const families = valid(OptInFamilySchema, payload.incompleteFamilies);
+  const { incompletePages: _p, incompleteFamilies: _f, ...rest } = payload;
+  return {
+    ...rest,
+    ...(pages.length ? { incompletePages: pages } : {}),
+    ...(families.length ? { incompleteFamilies: families } : {}),
+  };
 }
 
 /** The canonical ScanResult for merged payloads. */
@@ -65,6 +90,8 @@ export function toScanResult(
     summary: summarize(merged.findings, merged.resolved),
     resolved: merged.resolved,
     ...(merged.checked.length ? { checked: merged.checked } : {}),
+    ...incompletePagesField(merged.incompletePages),
+    ...incompleteFamiliesField(merged.incompleteFamilies),
   };
 }
 

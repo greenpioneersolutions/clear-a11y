@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { familyOfEngine, optInFamilyOf } from './analytics.js';
 import { FindingListSchema, TIERS, type Finding, type Tier } from './finding.js';
-import type { ScanResult } from './report.js';
+import type { IncompletePage, IncompletePageReason, ScanResult } from './report.js';
 import { TIER_RANK } from './tiers.js';
 
 export const RUN_DIFF_SCHEMA_VERSION = 1 as const;
@@ -49,7 +50,8 @@ export const RunDiffSchema = z.object({
   /**
    * In the baseline, absent now, but the current run did not check the same place again: the
    * page, state or viewport was not scanned, the page failed to load, or the engine that found it
-   * errored there. These are neither fixed nor recurring.
+   * errored there or did not finish there (its time budget, a cap on its rule, or another gap of
+   * an opt-in engine). These are neither fixed nor recurring.
    */
   unverified: FindingListSchema,
   summary: RunDiffSummarySchema,
@@ -62,11 +64,60 @@ const runRef = (r: ScanResult): RunRef => ({
   targets: r.targets,
 });
 
-const pageKey = (url: string, state: string, viewport: string) => `${viewport} ${state} ${url}`;
+/**
+ * Engines that run only in a page view's `default` state but tag their findings with the states
+ * they open (engine-states: `form-empty#signup`, `disclosure:open#faq`). An error or
+ * `incompletePages` entry of such an engine on `default` covers every state of that url and
+ * viewport (ADR 0026).
+ */
+export const DEFAULT_STATE_ONLY_ENGINES: readonly string[] = ['engine-states'];
+
+/** A stop entry: a `ScanError` or an `incompletePages` entry (only the latter has a `ruleId`). */
+export type StopEntry = Pick<IncompletePage, 'url' | 'state' | 'viewport' | 'engine'> & {
+  ruleId?: string;
+};
+
+/** The opt-in family of a finding: from its engine name, or else from its rule-id prefix. */
+const familyOfFinding = (f: Finding) => familyOfEngine(f.engine) ?? optInFamilyOf(f.ruleId);
+
+/**
+ * True when the stop entry (an engine error or an `incompletePages` entry) covers `f`, so the run
+ * did not really look for `f` again (ADR 0026). All of these hold:
+ * - Page view: the same url and viewport, and the same state. An entry of a
+ *   `DEFAULT_STATE_ONLY_ENGINES` engine on `default` matches any state.
+ * - Engine: the same engine, or both in the same opt-in family (an `ai-judges` error covers an
+ *   `ai-alt-text` finding, a `persona` entry a `persona-keyboard-only` finding).
+ * - Rule: the entry has no `ruleId`, or the same rule id as `f`.
+ */
+export function stopCoversFinding(entry: StopEntry, f: Finding): boolean {
+  if (entry.url !== f.page.url || entry.viewport !== f.page.viewport) return false;
+  const anyState = entry.state === 'default' && DEFAULT_STATE_ONLY_ENGINES.includes(entry.engine);
+  if (!anyState && entry.state !== f.page.state) return false;
+  if (entry.engine !== f.engine) {
+    const family = familyOfEngine(entry.engine);
+    if (!family || family !== familyOfFinding(f)) return false;
+  }
+  return entry.ruleId === undefined || entry.ruleId === f.ruleId;
+}
+
+/**
+ * Why the engine that produced `f` did not finish on `f`'s page, state and viewport in `run`, by
+ * `stopCoversFinding`: `error` when it failed there (`errors`), otherwise the reason of the first
+ * covering `incompletePages` entry (`time-budget`, `cap` or `incomplete`, ADR 0026). An error wins
+ * over the reasons. `undefined` when nothing covers `f`.
+ */
+export function engineStoppedOn(
+  run: Pick<ScanResult, 'errors' | 'incompletePages'>,
+  f: Finding,
+): 'error' | IncompletePageReason | undefined {
+  if (run.errors.some((e) => stopCoversFinding(e, f))) return 'error';
+  return (run.incompletePages ?? []).find((e) => stopCoversFinding(e, f))?.reason;
+}
 
 /**
  * True when `run` looked again at the place `f` was found: the same page, state and viewport
- * loaded without error, and the engine that produced `f` did not fail there.
+ * loaded without error, and no engine error or `incompletePages` entry covers `f`
+ * (`engineStoppedOn`).
  */
 export function coversFinding(run: ScanResult, f: Finding): boolean {
   const scanned = run.pages.some(
@@ -76,11 +127,7 @@ export function coversFinding(run: ScanResult, f: Finding): boolean {
       !p.error &&
       p.states.includes(f.page.state),
   );
-  if (!scanned) return false;
-  const key = pageKey(f.page.url, f.page.state, f.page.viewport);
-  return !run.errors.some(
-    (e) => e.engine === f.engine && pageKey(e.url, e.state, e.viewport) === key,
-  );
+  return scanned && !engineStoppedOn(run, f);
 }
 
 const byId = (findings: readonly Finding[]) => {
@@ -106,8 +153,9 @@ const countTiers = (findings: readonly Finding[]): TierCounts => {
  * Compares two scan results by finding id (a stable hash of rule, target, page, state and
  * viewport): findings are `new`, `fixed` or `recurring`. A baseline finding that is missing now
  * only counts as fixed when the current run checked the same page, state and viewport with the
- * same engine; otherwise it is listed as `unverified`, so a partial re-scan (watch mode, a
- * crawl that found fewer pages, a page that timed out) never claims a fix it did not see.
+ * same engine, and that engine finished there (`coversFinding`); otherwise it is listed as
+ * `unverified`, so a partial re-scan (watch mode, a crawl that found fewer pages, a page that timed
+ * out, an engine cut short by its time budget or a cap) never claims a fix it did not see.
  * Pass `undefined` as the baseline for a first run. Pure; each list is sorted by severity.
  */
 export function diffScans(baseline: ScanResult | undefined, current: ScanResult): RunDiff {

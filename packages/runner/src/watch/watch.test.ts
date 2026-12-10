@@ -176,6 +176,42 @@ describe('WatchState', () => {
     state.record(result('/b', ['pdf', 'ai']), ['/b']);
     expect(state.snapshot()?.incompleteFamilies).toEqual(['ai', 'pdf']);
   });
+
+  it("keeps each URL's page views cut short by a time budget, from its latest run", () => {
+    const state = new WatchState();
+    const cut = (url: string, engine: string) => ({
+      url,
+      state: 'default',
+      viewport: 'desktop',
+      engine,
+      reason: 'time-budget' as const,
+    });
+    const result = (urls: string[], incompletePages?: ReturnType<typeof cut>[]) => ({
+      schemaVersion: 1 as const,
+      tool: { name: 'clear-a11y', version: '0' },
+      startedAt: '2026-12-04T10:00:00.000Z',
+      finishedAt: '2026-12-04T10:00:01.000Z',
+      targets: urls,
+      pages: urls.map((url) => ({ url, viewport: 'desktop', states: ['default'] })),
+      findings: [],
+      errors: [],
+      summary: { total: 0, byTier: {}, byEngine: {}, bySc: {} },
+      ...(incompletePages ? { incompletePages } : {}),
+    });
+    state.record(result(['/a', '/b'], [cut('/b', 'engine-at'), cut('/a', 'engine-widgets')]), [
+      '/a',
+      '/b',
+    ]);
+    expect(state.baselineFor(['/a'])?.incompletePages).toEqual([cut('/a', 'engine-widgets')]);
+    expect(state.snapshot()?.incompletePages).toEqual([
+      cut('/a', 'engine-widgets'),
+      cut('/b', 'engine-at'),
+    ]);
+    // A later run of /a that finished replaces /a's entry; /b keeps its own.
+    state.record(result(['/a']), ['/a']);
+    expect(state.baselineFor(['/a'])).not.toHaveProperty('incompletePages');
+    expect(state.snapshot()?.incompletePages).toEqual([cut('/b', 'engine-at')]);
+  });
 });
 
 describe('watchRepo', () => {

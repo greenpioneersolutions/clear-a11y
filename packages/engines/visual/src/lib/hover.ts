@@ -136,7 +136,7 @@ export async function checkHoverContent(run: VisualRun): Promise<void> {
     run.config.maxHoverTriggers,
   );
   for (const t of triggers) {
-    if (run.timeLeft() < TRIGGER_COST_MS + run.config.hoverPersistMs) {
+    if (run.outOfTime(TRIGGER_COST_MS + run.config.hoverPersistMs)) {
       run.ctx.log.debug('engine-visual: hover budget exhausted', { trigger: t.selector });
       break;
     }

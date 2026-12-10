@@ -219,6 +219,32 @@ describe('buildRunEvent', () => {
     expect(clean.coverage.scope).toBe('full');
   });
 
+  it('downgrades full to partial when an engine ran out of its time budget on a page', () => {
+    const input = { ...result(findings), errors: [] };
+    expect(buildRunEvent(input, { ...context, scope: 'full' }).coverage.scope).toBe('full');
+    expect(
+      buildRunEvent({ ...input, incompletePages: [] }, { ...context, scope: 'full' }).coverage
+        .scope,
+    ).toBe('full');
+    const cut = {
+      ...input,
+      incompletePages: [
+        {
+          url: SECRETS.url,
+          state: 'default',
+          viewport: 'mobile',
+          engine: 'engine-widgets',
+          reason: 'time-budget' as const,
+        },
+      ],
+    };
+    const event = buildRunEvent(cut, { ...context, scope: 'full' });
+    expect(event.coverage.scope).toBe('partial');
+    // A record of work not done: no finding and no count changes.
+    expect(event.counts.total).toBe(findings.length);
+    expect(JSON.stringify(event)).not.toContain('engine-widgets');
+  });
+
   it('downgrades full to partial when a page failed to load', () => {
     const input = result(findings);
     input.errors = [];
@@ -263,6 +289,72 @@ describe('buildRunEvent', () => {
       expect(event.coverage.pages?.[mobile?.page ?? -1]).toBe(mobileHash);
       expect(event.coverage.pages?.[cartFinding?.page ?? -1]).toBe(cartHash);
       expect(RunEventSchema.safeParse(event).success).toBe(true);
+    });
+
+    it('leaves page views an engine ran out of time on out of the hashes (ADR 0026)', () => {
+      const input = scanned();
+      input.errors = [];
+      input.incompletePages = [
+        {
+          url: cart,
+          state: 'default',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          reason: 'time-budget',
+        },
+      ];
+      const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+      expect(event.coverage.scope).toBe('partial');
+      const keys = coveredPageKeys(input);
+      expect(keys).toHaveLength(2);
+      expect(keys.some((k) => k.includes('/cart'))).toBe(false);
+      expect(event.coverage.pages).toEqual(keys.map((k) => hashPage(salt, k)).sort());
+      const [desktop, mobile, cartFinding] = event.findings;
+      expect(desktop?.page).toBeDefined();
+      expect(mobile?.page).toBeDefined();
+      expect(cartFinding?.page).toBeUndefined();
+    });
+
+    describe('cap entries: opt-in engines vs the rest (decision 46)', () => {
+      const capOn = (engine: string, ruleId: string) => {
+        const input = scanned();
+        input.errors = [];
+        input.incompletePages = [
+          { url: cart, state: 'default', viewport: 'desktop', engine, reason: 'cap', ruleId },
+        ];
+        return {
+          input,
+          event: buildRunEvent(input, {
+            ...context,
+            scope: 'full',
+            pageHashSalt: salt,
+            optIn: ['ai', 'pdf'],
+          }),
+        };
+      };
+      const cartHash = (input: ScanResult) =>
+        hashPage(
+          salt,
+          coveredPageKeys({ ...input, incompletePages: [] }).find((k) => k.includes('/cart'))!,
+        );
+
+      it('an ai-judges cap keeps the run full and the page hash, and drops ai from optIn', () => {
+        const { input, event } = capOn('ai-judges', 'ai/alt-text');
+        expect(event.coverage.scope).toBe('full');
+        expect(event.coverage.pages).toHaveLength(3);
+        expect(event.coverage.pages).toContain(cartHash(input));
+        expect(event.findings[2]?.page).toBeDefined();
+        expect(event.coverage.optIn).toEqual(['pdf']);
+      });
+
+      it('an engine-keyboard cap makes the run partial and drops the page hash', () => {
+        const { input, event } = capOn('engine-keyboard', 'keyboard/focus-order-backward');
+        expect(event.coverage.scope).toBe('partial');
+        expect(event.coverage.pages).toHaveLength(2);
+        expect(event.coverage.pages).not.toContain(cartHash(input));
+        expect(event.findings[2]?.page).toBeUndefined();
+        expect(event.coverage.optIn).toEqual(['ai', 'pdf']);
+      });
     });
 
     it('sends no hashes and no page indexes without a salt', () => {

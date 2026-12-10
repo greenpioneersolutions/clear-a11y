@@ -19,6 +19,7 @@ import {
   unpairedReadyMessage,
   unprovenBridgeMessage,
   unreachableMessage,
+  type BridgeClientDeps,
   type RelayLike,
   type SocketLike,
 } from './bridge-client.js';
@@ -114,7 +115,10 @@ function scanResult(): ScanResult {
   };
 }
 
-function setup(stored: Record<string, unknown> = {}) {
+function setup(
+  stored: Record<string, unknown> = {},
+  browserInfo?: BridgeClientDeps['browserInfo'],
+) {
   const storage = memoryStorage(stored);
   const sockets: FakeSocket[] = [];
   const urls: string[] = [];
@@ -132,6 +136,7 @@ function setup(stored: Record<string, unknown> = {}) {
     extensionVersion: '0.1.0',
     onEvent: (e) => events.push(e),
     newId: () => 'scan-1',
+    ...(browserInfo ? { browserInfo } : {}),
   });
   const socket = (): FakeSocket => {
     const last = sockets.at(-1);
@@ -212,6 +217,21 @@ describe('BridgeClient', () => {
     expect(JSON.stringify(socket().sent)).not.toContain(TOKEN);
     expect(client.state).toBe('connecting');
     expect(connections(events)[0]).toMatchObject({ connection: 'connecting', port: 7341 });
+  });
+
+  it('names the browser in the hello, and leaves it out when that fails', async () => {
+    const browser = { product: 'Chrome/131.0.6778.86', userAgent: 'Mozilla/5.0 Chrome/131.0.0.0' };
+    const t = setup({}, async () => browser);
+    t.client.connect(7341);
+    t.socket().onopen?.();
+    await waitFor(() => t.socket().sent.some((m) => m.type === 'hello'));
+    expect(lastHello(t.socket()).browser).toEqual(browser);
+
+    const u = setup({}, () => Promise.reject(new Error('no client hints')));
+    u.client.connect(7341);
+    u.socket().onopen?.();
+    await waitFor(() => u.socket().sent.some((m) => m.type === 'hello'));
+    expect(lastHello(u.socket())).not.toHaveProperty('browser');
   });
 
   it('says hello without auth when no token is stored', async () => {

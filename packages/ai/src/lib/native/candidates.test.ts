@@ -157,6 +157,36 @@ describe('selectNativeLabelCandidates', () => {
     expect(selectNativeLabelCandidates(many, { limit: 0 })).toEqual([]);
   });
 
+  it('calls capped once when the limit dropped a candidate, not when the screen has exactly the limit', () => {
+    const buttons = (n: number) =>
+      captureOf(Array.from({ length: n }, (_, i) => button(`0/${i}`, `Item ${i}`)));
+    const cappedCalls = (n: number, limit?: number) => {
+      let calls = 0;
+      const picked = selectNativeLabelCandidates(buttons(n), {
+        ...(limit === undefined ? {} : { limit }),
+        capped: () => calls++,
+      });
+      return [picked.length, calls];
+    };
+    expect(cappedCalls(19)).toEqual([19, 0]);
+    expect(cappedCalls(MAX_NATIVE_LABEL_CANDIDATES)).toEqual([20, 0]);
+    expect(cappedCalls(MAX_NATIVE_LABEL_CANDIDATES + 1)).toEqual([20, 1]);
+    expect(cappedCalls(30)).toEqual([20, 1]);
+    expect(cappedCalls(6, 5)).toEqual([5, 1]);
+    expect(cappedCalls(5, 5)).toEqual([5, 0]);
+  });
+
+  it('does not count stops it would skip anyway toward the cap', () => {
+    let calls = 0;
+    const screen = captureOf([
+      ...Array.from({ length: 20 }, (_, i) => button(`0/${i}`, `Item ${i}`)),
+      button('0/20', ''),
+      text('0/21', 'Just text'),
+    ]);
+    expect(selectNativeLabelCandidates(screen, { capped: () => calls++ })).toHaveLength(20);
+    expect(calls).toBe(0);
+  });
+
   it('returns nothing for a screen without labeled controls', () => {
     expect(selectNativeLabelCandidates(captureOf([]))).toEqual([]);
     expect(

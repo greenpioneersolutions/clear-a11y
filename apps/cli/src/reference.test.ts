@@ -53,6 +53,8 @@ describe('describeProgram', () => {
       'report',
       'review',
       'connect',
+      'ai',
+      'ai check',
       'watch',
       'diff',
       'issues',

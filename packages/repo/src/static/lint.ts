@@ -193,6 +193,12 @@ export interface LintRepoResult {
    * so some source files were not linted (run analytics narrows the run to `pages`).
    */
   truncated: boolean;
+  /**
+   * True when the repo has Angular templates but the template rules were not loaded
+   * (`repo.trustRepoPlugins` off, or the plugin failed to load), so they were not linted.
+   * Frameworks with no lint rules at all (`detection.unsupported`) do not set it.
+   */
+  angularSkipped: boolean;
 }
 
 const EXTENSIONS: Record<SourceKind, string[]> = {
@@ -211,6 +217,7 @@ export async function lintRepo(
   const notices: string[] = [];
   const configs: Linter.Config[] = [];
   const kinds: SourceKind[] = [];
+  let angularSkipped = false;
   if (detection.linters.includes('jsx')) {
     configs.push(...jsxConfig());
     kinds.push('jsx');
@@ -240,6 +247,8 @@ export async function lintRepo(
     if (ng) {
       configs.push(...angularConfig(ng));
       kinds.push('angular');
+    } else {
+      angularSkipped = true;
     }
   }
   for (const f of detection.unsupported)
@@ -271,5 +280,5 @@ export async function lintRepo(
     messages.push(...r.messages);
   }
   const truncated = listed.truncated || listed.tooLarge.length > 0;
-  return { messages, errors, files: listed.files, notices, truncated };
+  return { messages, errors, files: listed.files, notices, truncated, angularSkipped };
 }

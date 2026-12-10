@@ -1,5 +1,5 @@
 import { silentLogger, type PageContext } from '@clear-a11y/browser';
-import { resolveConfig } from '@clear-a11y/core';
+import { resolveConfig, type IncompletePageReason } from '@clear-a11y/core';
 import type { PersonaOptionsInput } from './config.js';
 import { createPersonaEngine } from './engine.js';
 import { runPersona } from './run-persona.js';
@@ -89,5 +89,36 @@ describe('createPersonaEngine: incomplete families', () => {
     const engine = engineFor({ tasks: [task('ai')] });
     await engine.run({ ...ctxFor(), url: 'http://127.0.0.1:4173/about.html' });
     expect(engine.incompleteFamilies()).toEqual([]);
+  });
+});
+
+describe('createPersonaEngine: per-page gaps', () => {
+  const recordingCtx = () => {
+    const reports: { reason: IncompletePageReason; ruleId?: string }[] = [];
+    const ctx: PageContext = {
+      ...ctxFor(),
+      reportIncomplete: (reason, options) => reports.push({ reason, ...options }),
+    };
+    return { ctx, reports };
+  };
+
+  it('reports this page view incomplete when a task is skipped', async () => {
+    const { ctx, reports } = recordingCtx();
+    await engineFor({ tasks: [task('ai')] }).run(ctx);
+    expect(reports).toEqual([{ reason: 'incomplete' }]);
+  });
+
+  it('reports this page view incomplete when a task throws', async () => {
+    vi.mocked(runPersona).mockRejectedValueOnce(new Error('page crashed'));
+    const { ctx, reports } = recordingCtx();
+    await engineFor({ tasks: [task()] }).run(ctx);
+    expect(reports).toEqual([{ reason: 'incomplete' }]);
+  });
+
+  it('reports nothing when every task finished', async () => {
+    vi.mocked(runPersona).mockResolvedValueOnce(run({ status: 'success', steps: 2 }));
+    const { ctx, reports } = recordingCtx();
+    await engineFor({ tasks: [task()] }).run(ctx);
+    expect(reports).toEqual([]);
   });
 });

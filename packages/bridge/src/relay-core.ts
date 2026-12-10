@@ -2,7 +2,8 @@
 //
 // chrome.debugger attaches to one tab target, not to the browser, so the relay answers Playwright's
 // browser-level handshake itself and shows Playwright exactly one page target (the user's tab) under
-// the fixed session id TAB_SESSION. Everything else is forwarded to the tab.
+// the fixed session id TAB_SESSION. Other commands are forwarded to the tab only if they are on the
+// allow-list (cdp-methods.ts); the rest are refused.
 //
 // Handshake checked against playwright-core 1.61.1 (CRBrowser.connect with `persistent`, which is what
 // connectOverCDP uses):
@@ -15,8 +16,21 @@
 // Playwright 1.61 never sends Target.getBrowserContexts or Target.setDiscoverTargets on connectOverCDP;
 // they are answered anyway for other CDP clients. Closing a connectOverCDP browser only closes the
 // socket (no Browser.close), but Browser.close is still swallowed in case a client sends it.
+//
+// context.newCDPSession(page), which the voice engine uses, is answered here too (Playwright 1.61
+// CRBrowserContext.newCDPSession): Target.attachToBrowserTarget on the root gets BROWSER_SESSION, a
+// virtual session on which only Target.attachToTarget for the scanned tab and Target.detachFromTarget of
+// a client session are allowed. Each attach gets a new client session id that maps to the tab itself,
+// like TAB_SESSION, with the same allow-list. chrome.debugger can't attach to the browser target, so
+// none of this reaches the extension.
+
+import { RELAY_CDP_METHODS } from './cdp-methods.js';
 
 export const TAB_SESSION = 'clear-a11y-tab';
+/** The virtual browser session that Target.attachToBrowserTarget answers with. */
+export const BROWSER_SESSION = 'clear-a11y-browser';
+/** Client sessions (context.newCDPSession) are `${CLIENT_SESSION_PREFIX}<n>`; Chrome's own ids are hex. */
+export const CLIENT_SESSION_PREFIX = 'clear-a11y-client-';
 
 /**
  * Playwright asserts that an attached target has a browserContextId (CRBrowser._onAttachedToTarget) and
@@ -25,8 +39,14 @@ export const TAB_SESSION = 'clear-a11y-tab';
  */
 export const FALLBACK_BROWSER_CONTEXT_ID = 'clear-a11y-default-context';
 
+/** What the relay answers Browser.getVersion with when the extension did not say which browser it is. */
+export const PLACEHOLDER_BROWSER = {
+  product: 'Chrome/ClearA11yRelay',
+  userAgent: 'ClearA11yRelay',
+};
+
 const RELAY_ERROR_CODE = -32000;
-const NOT_AVAILABLE = 'Not available through the Clear A11Y extension relay';
+export const NOT_AVAILABLE = 'Not available through the Clear A11Y extension relay';
 const DETACHED = 'The Clear A11Y extension detached from the tab';
 
 export interface CdpRequest {
@@ -56,19 +76,6 @@ export interface ExtensionPort {
 interface ReplySlot {
   message?: object;
 }
-
-/**
- * Methods that would create or destroy targets or contexts in the user's own browser. Refused on the root
- * session and on the tab session alike, since both reach the user's tab. Playwright sends Page.close on
- * the page session for `page.close({ runBeforeUnload: true })`; forwarding it would close the user's tab.
- */
-const REFUSED_METHODS = new Set([
-  'Page.close',
-  'Target.createTarget',
-  'Target.createBrowserContext',
-  'Target.disposeBrowserContext',
-  'Target.closeTarget',
-]);
 
 class RelayError extends Error {}
 
@@ -102,10 +109,15 @@ export class RelayCore {
    */
   private outbox: Array<{ event: QueuedEvent } | { reply: ReplySlot } | { detached: object }> = [];
   private detachedEmitted = false;
+  /** Open client sessions (context.newCDPSession), all on the tab. */
+  private clientSessions = new Set<string>();
+  private nextClientSession = 1;
 
   constructor(
     private readonly port: ExtensionPort,
     private readonly send: (message: object) => void,
+    /** The user's browser, from the extension's hello; Browser.getVersion reports it. */
+    private readonly browser: { product: string; userAgent: string } = PLACEHOLDER_BROWSER,
   ) {}
 
   get attached(): boolean {
@@ -151,22 +163,39 @@ export class RelayCore {
     this.queued = [];
     if (!wasAttached || this.detachedEmitted) return;
     this.detachedEmitted = true;
-    const params: Record<string, unknown> = { sessionId: TAB_SESSION };
     // Playwright's CRBrowser._onDetachedFromTarget finds the page by targetId, so send it when known.
     const targetId = this.targetInfo?.['targetId'];
-    if (typeof targetId === 'string') params['targetId'] = targetId;
-    const detached = { method: 'Target.detachedFromTarget', params };
-    // After the replies and events that arrived before it; events still waiting are kept, not dropped.
-    if (this.outbox.length === 0) this.emit(detached);
-    else this.outbox.push({ detached });
+    const withTarget = (params: Record<string, unknown>) =>
+      typeof targetId === 'string' ? { ...params, targetId } : params;
+    const messages: object[] = [
+      { method: 'Target.detachedFromTarget', params: withTarget({ sessionId: TAB_SESSION }) },
+      // Each client session closes when its browser session hears that it was detached.
+      ...[...this.clientSessions].map((sessionId) => ({
+        method: 'Target.detachedFromTarget',
+        sessionId: BROWSER_SESSION,
+        params: withTarget({ sessionId }),
+      })),
+    ];
+    this.clientSessions.clear();
+    for (const detached of messages) {
+      // After the replies and events that arrived before it; events still waiting are kept, not dropped.
+      if (this.outbox.length === 0) this.emit(detached);
+      else this.outbox.push({ detached });
+    }
   }
 
   private async dispatch(request: CdpRequest, slot: { reply?: ReplySlot }): Promise<unknown> {
     const { method, params, sessionId } = request;
-    if (REFUSED_METHODS.has(method)) throw new RelayError(NOT_AVAILABLE);
     if (sessionId === undefined) return this.dispatchRoot(method, params, slot);
     if (sessionId === TAB_SESSION) {
       if (method === 'Browser.close') return {};
+      return this.forward(method, params, undefined, slot);
+    }
+    if (sessionId === BROWSER_SESSION) return this.dispatchBrowserSession(method, params);
+    if (sessionId.startsWith(CLIENT_SESSION_PREFIX)) {
+      if (!this.clientSessions.has(sessionId)) {
+        throw new RelayError(`${NOT_AVAILABLE}: session ${sessionId} is closed`);
+      }
       return this.forward(method, params, undefined, slot);
     }
     // A child session (frame or worker) that Chrome reported through the tab.
@@ -182,9 +211,9 @@ export class RelayCore {
       case 'Browser.getVersion':
         return {
           protocolVersion: '1.3',
-          product: 'Chrome/ClearA11yRelay',
+          product: this.browser.product,
           revision: '',
-          userAgent: 'ClearA11yRelay',
+          userAgent: this.browser.userAgent,
           jsVersion: '',
         };
       case 'Target.setAutoAttach':
@@ -200,6 +229,9 @@ export class RelayCore {
         return {};
       case 'Target.getBrowserContexts':
         return { browserContextIds: [] };
+      case 'Target.attachToBrowserTarget':
+        // Virtual: what can be done on this session is limited to dispatchBrowserSession.
+        return { sessionId: BROWSER_SESSION };
       case 'Target.detachFromTarget':
         // Not in the brief's table. Detaching the tab's own session is the extension's job (it ends the
         // scan), so a root-level detach of TAB_SESSION is acknowledged and not forwarded. Detaching a child
@@ -211,12 +243,45 @@ export class RelayCore {
     }
   }
 
+  /** The virtual browser session: opening and closing client sessions on the scanned tab, nothing else. */
+  private async dispatchBrowserSession(
+    method: string,
+    params: Record<string, unknown> | undefined,
+  ): Promise<unknown> {
+    switch (method) {
+      case 'Target.attachToTarget': {
+        await this.ensureAttached();
+        // Only the tab the user is scanning, and only as a flat session (ids on this one socket).
+        if (
+          params?.['targetId'] !== this.targetInfo?.['targetId'] ||
+          params?.['flatten'] !== true
+        ) {
+          throw new RelayError(`${NOT_AVAILABLE}: ${method} (only the scanned tab)`);
+        }
+        const sessionId = `${CLIENT_SESSION_PREFIX}${this.nextClientSession++}`;
+        this.clientSessions.add(sessionId);
+        return { sessionId };
+      }
+      case 'Target.detachFromTarget': {
+        const sessionId = params?.['sessionId'];
+        // Closing a client session only forgets it; the debugger stays on the tab for the scan.
+        if (typeof sessionId === 'string' && this.clientSessions.delete(sessionId)) return {};
+        throw new RelayError(`${NOT_AVAILABLE}: ${method}`);
+      }
+      default:
+        throw new RelayError(`${NOT_AVAILABLE}: ${method}`);
+    }
+  }
+
   private async forward(
     method: string,
     params: Record<string, unknown> | undefined,
     sessionId: string | undefined,
     slot: { reply?: ReplySlot },
   ): Promise<unknown> {
+    // Allow-list (ADR 0027): only what Playwright needs to read the page reaches the user's tab. It
+    // keeps out anything that would close the tab, open targets, navigate, or read other sites' data.
+    if (!RELAY_CDP_METHODS.has(method)) throw new RelayError(`${NOT_AVAILABLE}: ${method}`);
     if (this.state === 'detached') throw new RelayError(DETACHED);
     return this.port.command(method, params, sessionId, () => {
       // The answer just arrived: hold this reply's place ahead of any event that arrives after it.

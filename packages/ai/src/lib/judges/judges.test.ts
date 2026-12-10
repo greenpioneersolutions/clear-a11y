@@ -1,17 +1,49 @@
+import type { PageContext } from '@clear-a11y/browser';
 import { fileNameOf } from './alt-text.js';
+import { MAX_SET_IMAGES, pickSetImages } from './alt-text-set.js';
 import { contrastRatio, pickColorOnlyCandidates, type RawColorItem } from './color-only.js';
-import { pickDescriptiveCandidates, type RawHeadingOrLabel } from './descriptive.js';
-import { dedupeErrors, isFormInvalidState, type RawError } from './error-clarity.js';
-import { analyzePath, isBackwardMove, sequentialOrder, type PathStop } from './focus-order.js';
-import { JUDGES, rules } from './index.js';
-import { isAmbiguousLabelInName } from './label-in-name.js';
 import {
+  MAX_ITEMS_READ,
+  descriptiveJudge,
+  pickDescriptiveCandidates,
+  type RawHeadingOrLabel,
+} from './descriptive.js';
+import { dedupeErrors, isFormInvalidState, type RawError } from './error-clarity.js';
+import {
+  MAX_STOPS,
+  analyzePath,
+  focusOrderJudge,
+  isBackwardMove,
+  sequentialOrder,
+  type PathStop,
+} from './focus-order.js';
+import { JUDGES, rules } from './index.js';
+import { MAX_CONTROLS_READ, isAmbiguousLabelInName, labelInNameJudge } from './label-in-name.js';
+import {
+  MAX_LINKS_READ,
   hrefForModel,
   isGenericLinkText,
+  linkPurposeJudge,
   pickLinkCandidates,
   type RawLink,
 } from './link-purpose.js';
-import { isDefaultState } from './types.js';
+import { isDefaultState, takeUpTo } from './types.js';
+
+vi.mock('./page-toolkit.js', () => ({ ensureToolkit: async () => undefined }));
+
+/** A page whose in-page read returns `read`; nothing else is touched by these judges' select. */
+const pageReturning = (read: unknown[]): PageContext =>
+  ({
+    url: 'https://example.test/',
+    viewport: { width: 1280, height: 800 },
+    page: { evaluate: async () => read, title: async () => 'Title' },
+  }) as unknown as PageContext;
+
+const selectWith = async (judge: typeof linkPurposeJudge, read: unknown[]) => {
+  const capped = vi.fn();
+  await judge.select(pageReturning(read), { limit: 10_000, images: false, capped });
+  return capped;
+};
 
 describe('judge registry', () => {
   it('has the nine judges with unique ids, WCAG and likely rule metadata', () => {
@@ -153,6 +185,35 @@ describe('error-clarity', () => {
       dedupeErrors([e('#a', 'Error 42'), e('#a', 'Error 42'), e('#b', ''), e('#c', 'x')], 5),
     ).toHaveLength(2);
   });
+
+  it('calls capped only when the limit leaves a distinct error out', () => {
+    const e = (selector: string, errorText = 'Invalid'): RawError => ({
+      selector,
+      errorText,
+      fieldLabel: '',
+      fieldType: '',
+      required: false,
+      constraints: {},
+      formHeading: '',
+      html: '',
+    });
+    const capped = vi.fn();
+    // A duplicate and an empty message past the limit are not candidates.
+    expect(dedupeErrors([e('#a'), e('#b'), e('#a'), e('#c', '')], 2, capped)).toHaveLength(2);
+    expect(capped).not.toHaveBeenCalled();
+    expect(dedupeErrors([e('#a'), e('#b'), e('#c')], 2, capped)).toHaveLength(2);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('takeUpTo', () => {
+  it('keeps the first limit items and calls capped only when it drops some', () => {
+    const capped = vi.fn();
+    expect(takeUpTo([1, 2], 2, capped)).toEqual([1, 2]);
+    expect(capped).not.toHaveBeenCalled();
+    expect(takeUpTo([1, 2, 3], 2, capped)).toEqual([1, 2]);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('color-only', () => {
@@ -223,5 +284,102 @@ describe('focus-order', () => {
       { domIndex: 4, tabIndex: 0 },
     ]);
     expect(order.map((o) => o.domIndex)).toEqual([3, 1, 0, 4]);
+  });
+});
+
+describe('pickSetImages', () => {
+  const img = (side: number) => ({ width: side, height: side });
+
+  it('keeps the first MAX_SET_IMAGES content images and calls capped when more were found', () => {
+    const capped = vi.fn();
+    const raw = Array.from({ length: MAX_SET_IMAGES + 1 }, () => img(200));
+    expect(pickSetImages(raw, capped)).toHaveLength(MAX_SET_IMAGES);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls capped when the page read was full, even if few were content images', () => {
+    const capped = vi.fn();
+    const raw = Array.from({ length: MAX_SET_IMAGES * 2 }, (_, i) => img(i < 3 ? 200 : 1));
+    expect(pickSetImages(raw, capped)).toHaveLength(3);
+    expect(capped).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call capped when every content image fits', () => {
+    const capped = vi.fn();
+    expect(pickSetImages([img(200), img(1), img(200)], capped)).toHaveLength(2);
+    expect(capped).not.toHaveBeenCalled();
+  });
+});
+
+describe('page-read limits report incomplete (decision 47)', () => {
+  const rect = (i: number) => ({ x: 0, y: i * 20, width: 50, height: 10 });
+  const stops = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      domIndex: i,
+      tabIndex: 0,
+      selector: `#s${i}`,
+      name: `s${i}`,
+      role: 'link',
+      rect: rect(i),
+    }));
+
+  it('link-purpose: a read of MAX_LINKS_READ calls capped once; a shorter read does not', async () => {
+    const link = (i: number) => ({ selector: `#l${i}`, text: 'click here', href: `/${i}` });
+    const full = await selectWith(
+      linkPurposeJudge,
+      Array.from({ length: MAX_LINKS_READ }, (_, i) => link(i)),
+    );
+    expect(full).toHaveBeenCalledTimes(1);
+    const short = await selectWith(
+      linkPurposeJudge,
+      Array.from({ length: MAX_LINKS_READ - 1 }, (_, i) => link(i)),
+    );
+    expect(short).not.toHaveBeenCalled();
+  });
+
+  it('label-in-name: counts the raw read, not the filtered list', async () => {
+    const control = (i: number) => ({
+      selector: `#c${i}`,
+      role: 'button',
+      visible: 'Save',
+      name: 'Save',
+      source: 'aria-label',
+    });
+    const full = await selectWith(
+      labelInNameJudge,
+      Array.from({ length: MAX_CONTROLS_READ }, (_, i) => control(i)),
+    );
+    expect(full).toHaveBeenCalledTimes(1);
+    const short = await selectWith(
+      labelInNameJudge,
+      Array.from({ length: MAX_CONTROLS_READ - 1 }, (_, i) => control(i)),
+    );
+    expect(short).not.toHaveBeenCalled();
+  });
+
+  it('descriptive-headings-labels: a read of MAX_ITEMS_READ calls capped once', async () => {
+    const item = (i: number) => ({
+      selector: `#h${i}`,
+      kind: 'heading',
+      text: 'Info',
+      following: '',
+      html: '',
+    });
+    const full = await selectWith(
+      descriptiveJudge,
+      Array.from({ length: MAX_ITEMS_READ }, (_, i) => item(i)),
+    );
+    expect(full).toHaveBeenCalledTimes(1);
+    const short = await selectWith(
+      descriptiveJudge,
+      Array.from({ length: MAX_ITEMS_READ - 1 }, (_, i) => item(i)),
+    );
+    expect(short).not.toHaveBeenCalled();
+  });
+
+  it('focus-order: more than MAX_STOPS stops call capped; MAX_STOPS do not', async () => {
+    expect(MAX_STOPS).toBe(40);
+    expect(await selectWith(focusOrderJudge, stops(MAX_STOPS + 1))).toHaveBeenCalledTimes(1);
+    expect(await selectWith(focusOrderJudge, stops(MAX_STOPS))).not.toHaveBeenCalled();
   });
 });

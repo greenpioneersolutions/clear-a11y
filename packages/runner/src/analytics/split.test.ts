@@ -106,6 +106,37 @@ describe('splitByTarget', () => {
     expect(plain.url).not.toHaveProperty('incompleteFamilies');
   });
 
+  it('sends each incomplete page view with its page, and an unplaceable one to both parts', () => {
+    const cut = (url: string) => ({
+      url,
+      state: 'default',
+      viewport: 'desktop',
+      engine: 'engine-at',
+      reason: 'time-budget' as const,
+    });
+    const story = 'repo:storybook-static/iframe.html?id=a--b';
+    const { url, repo } = splitByTarget({
+      ...base,
+      pages: [
+        { url: 'https://a.test/', viewport: 'desktop', states: ['default'] },
+        { url: story, viewport: 'desktop', states: ['default'] },
+      ],
+      incompletePages: [cut('https://a.test/'), cut(story), cut('https://elsewhere.test/')],
+    });
+    expect(url?.incompletePages).toEqual([cut('https://a.test/'), cut('https://elsewhere.test/')]);
+    expect(repo?.incompletePages).toEqual([cut('https://elsewhere.test/'), cut(story)]);
+    const clean = splitByTarget({
+      ...base,
+      pages: [
+        { url: 'https://a.test/', viewport: 'desktop', states: ['default'] },
+        { url: story, viewport: 'desktop', states: ['default'] },
+      ],
+      incompletePages: [cut(story)],
+    });
+    expect(clean.url).not.toHaveProperty('incompletePages');
+    expect(clean.repo?.incompletePages).toEqual([cut(story)]);
+  });
+
   it('puts the retest block in neither part', () => {
     const { url } = splitByTarget({
       ...base,

@@ -13,8 +13,12 @@ import type { ServerConfig } from '../config.js';
 const LOCAL_PROVIDERS = new Set(['none', 'mock']);
 /** Remote providers a request may pick when it names an allowed key variable. */
 const KEY_PROVIDERS = new Set(['anthropic', 'openai']);
-/** `ai` keys that point the server at URLs or files it would otherwise never touch. */
-const AI_KEYS_REFUSED = ['baseUrl', 'recordingsDir'];
+/**
+ * `ai` keys that point the server at URLs or files it would otherwise never touch, or that would
+ * make it run a program (`cli`, `cliCommand`: the `cli` provider runs a local AI command-line tool,
+ * which a request must never choose).
+ */
+const AI_KEYS_REFUSED = ['baseUrl', 'recordingsDir', 'cli', 'cliCommand'];
 const AiSectionSchema = AiOptionsSchema.strict();
 /** `config.native` keys an app scan request sets at its top level instead (`appId`, ...). */
 const NATIVE_TOP_LEVEL_KEYS = ['appId', 'platform', 'screens'] as const;

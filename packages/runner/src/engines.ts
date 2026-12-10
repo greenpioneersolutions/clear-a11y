@@ -13,14 +13,26 @@ import {
   createPersonaEngine,
   createProvider,
   hasPersonaTasks,
+  noneProvider,
+  type AiProvider,
 } from '@clear-a11y/ai';
+
+/** What the engines of one scan share. */
+export interface EngineShared {
+  /**
+   * The scan's AI provider: created on first use, then the same instance for every engine, so a
+   * lockdown breach in one engine stops AI judging in all of them. Undefined when `ai.provider` is
+   * "none" (nothing is created then).
+   */
+  provider(): AiProvider | undefined;
+}
 
 export interface EngineRegistration {
   /** Key in `config.engines` that toggles this engine (static, keyboard, states, visual, at, widgets, voice, pdf, ai, personas). */
   key: string;
   /** Extra condition on top of the toggle, e.g. AI judges only when a provider is configured. */
   enabled?(config: ClearA11yConfig): boolean;
-  create(config: ClearA11yConfig): Engine;
+  create(config: ClearA11yConfig, shared: EngineShared): Engine;
 }
 
 /** The engine registry: one line per engine. Engines never import each other; the runner wires them. */
@@ -39,18 +51,14 @@ export const ENGINE_REGISTRY: EngineRegistration[] = [
   {
     key: 'ai',
     enabled: (config) => config.ai.provider !== 'none',
-    create: (config) => createAiEngine(config, createProvider(config.ai)),
+    create: (config, shared) => createAiEngine(config, shared.provider() ?? noneProvider),
   },
   // Persona agents: only when config.personas lists tasks. The deterministic planner needs no AI;
   // the AI planner gets a provider only when one is configured.
   {
     key: 'personas',
     enabled: (config) => hasPersonaTasks(config.personas),
-    create: (config) =>
-      createPersonaEngine(
-        config,
-        config.ai.provider === 'none' ? undefined : createProvider(config.ai),
-      ),
+    create: (config, shared) => createPersonaEngine(config, shared.provider()),
   },
 ];
 
@@ -61,10 +69,19 @@ export function createEngines(
   registry = ENGINE_REGISTRY,
 ): Engine[] {
   const toggles = config.engines as Record<string, boolean | undefined>;
+  // At most one provider per call (= per scan), made only when an enabled engine asks for it.
+  let provider: AiProvider | undefined;
+  const shared: EngineShared = {
+    provider: () => {
+      if (config.ai.provider === 'none') return undefined;
+      provider ??= createProvider(config.ai);
+      return provider;
+    },
+  };
   return registry
     .filter((r) => (only?.length ? only.includes(r.key) : toggles[r.key] !== false))
     .filter((r) => r.enabled?.(config) ?? true)
-    .map((r) => r.create(config));
+    .map((r) => r.create(config, shared));
 }
 
 export const engineKeys = (registry = ENGINE_REGISTRY): string[] => registry.map((r) => r.key);

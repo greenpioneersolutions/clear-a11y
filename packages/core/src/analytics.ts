@@ -35,10 +35,16 @@ export const RUN_EVENT_SOURCES = [
   'watch',
   'schedule',
   'desktop',
+  'extension',
+  'mcp',
 ] as const;
 export const RunEventSourceSchema = z.enum(RUN_EVENT_SOURCES);
 export type RunEventSource = z.infer<typeof RunEventSourceSchema>;
-/** Sources whose findings move the finding lifecycle. `fix` and `desktop` describe an earlier scan. */
+/**
+ * Sources whose findings move the finding lifecycle. `fix` and `desktop` describe an earlier scan;
+ * `extension` scans a tab in whatever state the user left it, so a missing finding proves nothing
+ * about the page's usual state (ADR 0031).
+ */
 export const LIFECYCLE_SOURCES: readonly RunEventSource[] = [
   'cli',
   'action',
@@ -46,6 +52,7 @@ export const LIFECYCLE_SOURCES: readonly RunEventSource[] = [
   'retest',
   'watch',
   'schedule',
+  'mcp',
 ];
 
 export const COVERAGE_SCOPES = ['full', 'partial'] as const;
@@ -69,6 +76,18 @@ export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
   return (OPT_IN_FAMILIES as readonly string[]).includes(prefix)
     ? (prefix as OptInFamily)
     : undefined;
+}
+
+/**
+ * The opt-in family of an engine, from its name: `engine-pdf` (or `pdf`) for PDF checks, `ai*`
+ * (`ai-judges`, `ai-alt-text`, `ai-native-label-quality`) for AI judges, `persona*` (`persona`,
+ * `persona-keyboard-only`) for persona agents. Undefined for every other engine.
+ */
+export function familyOfEngine(engine: string): OptInFamily | undefined {
+  if (engine === 'engine-pdf' || engine === 'pdf') return 'pdf';
+  if (engine.startsWith('ai')) return 'ai';
+  if (engine.startsWith('persona')) return 'persona';
+  return undefined;
 }
 
 /** A salted page hash: 32 hex characters (HMAC-SHA256, truncated). Never a URL. */

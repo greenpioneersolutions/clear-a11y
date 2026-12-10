@@ -1,4 +1,4 @@
-import { launchBrowser, type BrowserSession } from '@clear-a11y/browser';
+import { launchBrowser, memoryArtifactSink, type BrowserSession } from '@clear-a11y/browser';
 import { fixtureHarness } from '@clear-a11y/test-utils';
 import { scanLivePage } from '../src/index.js';
 
@@ -44,6 +44,29 @@ describe('scanLivePage (integration)', () => {
       before,
     );
     expect(await page.$('#added-later')).not.toBeNull();
+    await context.close();
+  });
+
+  it('takes no screenshots on the live page with screenshotsInPlace: false', async () => {
+    const context = await userContext();
+    const page = await context.newPage();
+    await page.goto(await urlOf('static/img-missing-alt.html'));
+
+    // Control: by default the same scan saves a crop of the finding.
+    const shot = memoryArtifactSink();
+    const withShots = await scanLivePage(page, { only: ['static'], artifacts: shot });
+    expect(shot.files.size).toBeGreaterThan(0);
+    expect(withShots.findings.some((f) => f.evidence.screenshot)).toBe(true);
+
+    const none = memoryArtifactSink();
+    const result = await scanLivePage(page, {
+      only: ['static'],
+      artifacts: none,
+      screenshotsInPlace: false,
+    });
+    expect(result.findings.map((f) => f.ruleId)).toContain('static/image-alt');
+    expect(none.files.size).toBe(0);
+    expect(result.findings.every((f) => !f.evidence.screenshot)).toBe(true);
     await context.close();
   });
 

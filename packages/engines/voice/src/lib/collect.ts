@@ -39,7 +39,7 @@ export function mapAxNodes(raw: readonly RawAxNode[]): Map<number, AxEntry> {
   return out;
 }
 
-interface ControlFacts {
+export interface ControlFacts {
   selector: string;
   visible: boolean;
   visibleLabel: string;
@@ -293,6 +293,44 @@ export interface VoiceView {
   controls: VoiceControl[];
   /** Elements that act like controls but may not be exposed as one. */
   clickables: ClickableInfo[];
+  /** `maxControls` stopped the control read: actionable entries after the limit went unread. */
+  truncated: boolean;
+}
+
+/**
+ * Reads the visible actionable controls among `ax` in order, up to `maxControls`. `factsOf`
+ * returns the in-page facts of one DOM node (undefined or null when it can't be read).
+ * `truncated` is true when the limit left an actionable, exposed entry unread (it may be a
+ * visible control; reading its facts to find out would cost a round trip, so it counts). A read
+ * that exactly fills `maxControls` with nothing actionable after it is not truncated (ADR 0026,
+ * decision 51). Exported for tests.
+ */
+export async function readControls(
+  ax: ReadonlyMap<number, AxEntry>,
+  maxControls: number,
+  factsOf: (backendNodeId: number) => Promise<ControlFacts | null | undefined>,
+): Promise<{ controls: VoiceControl[]; truncated: boolean }> {
+  const controls: VoiceControl[] = [];
+  let truncated = false;
+  for (const [backendNodeId, node] of ax) {
+    if (node.ignored || !isActionableRole(node.role)) continue;
+    if (controls.length >= maxControls) {
+      truncated = true;
+      break;
+    }
+    const f = await factsOf(backendNodeId);
+    if (!f || !f.visible || !f.selector) continue;
+    controls.push({
+      selector: f.selector,
+      role: node.role,
+      name: node.name,
+      visibleLabel: f.visibleLabel,
+      labelSource: f.labelSource,
+      ...(f.href ? { href: f.href } : {}),
+      tag: f.tag,
+    });
+  }
+  return { controls, truncated };
 }
 
 /**
@@ -307,24 +345,10 @@ export async function collectVoiceView(
   const cdp = await Cdp.open(page);
   try {
     const ax = await cdp.axNodes();
-    const controls: VoiceControl[] = [];
-    for (const [backendNodeId, node] of ax) {
-      if (controls.length >= limits.maxControls) break;
-      if (node.ignored || !isActionableRole(node.role)) continue;
-      const objectId = await cdp.resolve(backendNodeId);
-      if (!objectId) continue;
-      const f = await cdp.call(objectId, controlFacts);
-      if (!f || !f.visible || !f.selector) continue;
-      controls.push({
-        selector: f.selector,
-        role: node.role,
-        name: node.name,
-        visibleLabel: f.visibleLabel,
-        labelSource: f.labelSource,
-        ...(f.href ? { href: f.href } : {}),
-        tag: f.tag,
-      });
-    }
+    const { controls, truncated } = await readControls(ax, limits.maxControls, async (id) => {
+      const objectId = await cdp.resolve(id);
+      return objectId ? cdp.call(objectId, controlFacts) : undefined;
+    });
 
     const listened = await cdp.listenerTargets();
     const candidates = new Set(await cdp.elements(CANDIDATES(limits.maxClickables * 2)));
@@ -351,7 +375,7 @@ export async function collectVoiceView(
         tag: f.tag,
       });
     }
-    return { controls, clickables };
+    return { controls, clickables, truncated };
   } finally {
     await cdp.close();
   }

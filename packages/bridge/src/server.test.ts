@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { keyId, proof, randomNonce, verifyProof } from './auth.js';
 import { PINNED_EXTENSION_ID, PROTOCOL_VERSION } from './constants.js';
-import { Pairing } from './pairing.js';
-import type { ServerMessage } from './protocol.js';
+import { CODE_TTL_MS, Pairing } from './pairing.js';
+import type { BrowserInfo, ServerMessage } from './protocol.js';
 import { TAB_SESSION } from './relay-core.js';
 import {
   liveToScanResult,
@@ -22,6 +22,7 @@ import {
   parseCdpRequest,
   PING_INTERVAL_MS,
   startBridge,
+  UNPAIRED_TIMEOUT_MS,
   type Bridge,
   type BridgeOptions,
 } from './server.js';
@@ -118,14 +119,20 @@ async function connect(bridge: Bridge, origin: string = EXTENSION_ORIGIN): Promi
   return { ws, inbox, send: (message) => ws.send(JSON.stringify(message)), closed };
 }
 
-function hello(auth?: { keyId: string; nonce: string }): object {
+function hello(auth?: { keyId: string; nonce: string }, browser?: BrowserInfo): object {
   return {
     type: 'hello',
     protocol: PROTOCOL_VERSION,
     extensionVersion: '0.1.0',
     ...(auth ? { auth } : {}),
+    ...(browser ? { browser } : {}),
   };
 }
+
+const BROWSER: BrowserInfo = {
+  product: 'Chrome/131.0.6778.86',
+  userAgent: 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+};
 
 type ChallengeMessage = Extract<ServerMessage, { type: 'challenge' }>;
 
@@ -134,8 +141,9 @@ async function helloWithToken(
   client: Client,
   token: string,
   nonce: string = randomNonce(),
+  browser?: BrowserInfo,
 ): Promise<{ nonce: string; reply: ServerMessage }> {
-  client.send(hello({ keyId: await keyId(token), nonce }));
+  client.send(hello({ keyId: await keyId(token), nonce }, browser));
   return { nonce, reply: await client.inbox.next() };
 }
 
@@ -145,8 +153,12 @@ function asChallenge(message: ServerMessage): ChallengeMessage {
 }
 
 /** The extension's side of a reconnect: check the bridge's proof, send ours, return the answer. */
-async function authenticate(client: Client, token: string): Promise<ServerMessage> {
-  const { nonce, reply } = await helloWithToken(client, token);
+async function authenticate(
+  client: Client,
+  token: string,
+  browser?: BrowserInfo,
+): Promise<ServerMessage> {
+  const { nonce, reply } = await helloWithToken(client, token, undefined, browser);
   const challenge = asChallenge(reply);
   expect(await verifyProof(token, 'bridge', nonce, challenge.nonce, challenge.proof)).toBe(true);
   client.send({ type: 'auth', proof: await proof(token, 'extension', nonce, challenge.nonce) });
@@ -156,6 +168,7 @@ async function authenticate(client: Client, token: string): Promise<ServerMessag
 /** Pairs with the fixed code and proves the token; returns a ready client. */
 async function readyClient(
   bridge: Bridge,
+  browser?: BrowserInfo,
 ): Promise<Client & { ready: ServerMessage; token: string }> {
   const client = await connect(bridge);
   client.send(hello());
@@ -163,7 +176,7 @@ async function readyClient(
   client.send({ type: 'pair', code: CODE });
   const paired = await client.inbox.next();
   if (paired.type !== 'paired') throw new Error(`expected paired, got ${paired.type}`);
-  const ready = await authenticate(client, paired.token);
+  const ready = await authenticate(client, paired.token, browser);
   expect(ready).toMatchObject({ type: 'ready' });
   return { ...client, ready, token: paired.token };
 }
@@ -205,6 +218,21 @@ describe('startBridge: HTTP and origins', () => {
     await start({ sweepStaleState: sweep, log });
     expect(sweep).toHaveBeenCalledTimes(1);
     expect(info).toHaveBeenCalledWith(expect.stringMatching(/session copies/), { count: 2 });
+  });
+
+  it('issues a new pairing code when the current one expires, without waiting for a pairing try', async () => {
+    let shift = 0;
+    const pairing = new Pairing({ code: CODE, now: () => Date.now() + shift });
+    // The code has 30ms left.
+    shift = CODE_TTL_MS - 30;
+    const info = vi.fn();
+    const log: Logger = { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() };
+    const shown = new Promise<string>((resolve) => pairing.onNewCode(resolve));
+    await start({ pairing, log });
+    const code = await shown;
+    expect(code).not.toBe('ABCD-EFGH');
+    expect(code).toBe(pairing.displayCode);
+    expect(info).toHaveBeenCalledWith('The pairing code expired; a new code was issued');
   });
 
   it('starts even if the sweep fails', async () => {
@@ -404,6 +432,8 @@ describe('startBridge: hello and pairing', () => {
     const stubbed = {
       tryPair: () => ({ ok: false, reason: 'wrong-code' }),
       isValidToken: () => false,
+      msUntilExpiry: () => CODE_TTL_MS,
+      refreshIfExpired: () => false,
     } as unknown as Pairing;
     const bridge = await start({ pairing: stubbed });
     const client = await connect(bridge);
@@ -519,6 +549,48 @@ describe('startBridge: timers', () => {
       code: CLOSE_CODES.helloTimeout,
       reason: 'The extension did not say hello in time. Connect again.',
     });
+  });
+
+  const UNPAIRED = {
+    code: CLOSE_CODES.unpairedTimeout,
+    reason: 'Pairing took too long. Connect again and enter the code from your terminal.',
+  };
+
+  it('closes a connection that never pairs, and frees the slot for the next one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await connect(bridge);
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    vi.advanceTimersByTime(UNPAIRED_TIMEOUT_MS);
+    expect(await client.closed).toEqual(UNPAIRED);
+
+    const next = await connect(bridge);
+    next.send(hello());
+    expect(await next.inbox.next()).toEqual({ type: 'pair-required' });
+  });
+
+  it('keeps a paired connection open past the pairing deadline', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await readyClient(bridge);
+    let closed = false;
+    void client.closed.then(() => {
+      closed = true;
+    });
+    vi.advanceTimersByTime(UNPAIRED_TIMEOUT_MS + 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(closed).toBe(false);
+  });
+
+  it('gives a ready connection that says hello again a new pairing deadline', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const bridge = await start();
+    const client = await readyClient(bridge);
+    client.send(hello());
+    expect(await client.inbox.next()).toEqual({ type: 'pair-required' });
+    vi.advanceTimersByTime(UNPAIRED_TIMEOUT_MS);
+    expect(await client.closed).toEqual(UNPAIRED);
   });
 
   it('sends ping every 20 seconds', async () => {
@@ -729,7 +801,7 @@ describe('startBridge: scans', () => {
       return { result: scanResult, html: '' };
     });
     const bridge = await start({ runScan });
-    const client = await readyClient(bridge);
+    const client = await readyClient(bridge, BROWSER);
     client.send(scanMessage());
 
     const attach = await client.inbox.next();
@@ -771,7 +843,7 @@ describe('startBridge: scans', () => {
     client.send({ type: 'cdp-response', reqId: cookies.reqId, result: { cookies: [] } });
 
     expect(await playwrightSaw.promise).toEqual([
-      { id: 1, result: expect.objectContaining({ product: 'Chrome/ClearA11yRelay' }) },
+      { id: 1, result: expect.objectContaining(BROWSER) },
       {
         method: 'Target.attachedToTarget',
         params: expect.objectContaining({

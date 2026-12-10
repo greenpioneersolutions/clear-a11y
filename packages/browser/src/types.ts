@@ -2,6 +2,7 @@ import type {
   ClearA11yConfig,
   Evidence,
   Finding,
+  IncompletePageReason,
   OptInFamily,
   Rect,
   ScannedPage,
@@ -80,6 +81,25 @@ export interface PageContext {
    * (unit tests, other hosts), so engines call it as `ctx.recordPass?.(...)`.
    */
   recordPass?: (pass: PassInput) => void;
+  /**
+   * Reports that the engine did not finish its work on this page view (ADR 0026):
+   * - `time-budget`: its per-page time budget ran out and it skipped work it would otherwise have
+   *   done.
+   * - `cap`: a count or read cap left items unchecked: findings, AI candidates, or page items
+   *   such as tab stops and controls. Sampling caps such as `maxPerKind` or `maxStates` don't
+   *   count.
+   * - `incomplete`: any other gap, such as a failed request or read, a skipped task, or a call
+   *   cap. Default engines may report it too.
+   * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
+   * every finding of the engine on this page view. The runner tags it with the engine name and
+   * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run
+   * analytics don't count findings missing there as fixed. An opt-in engine's report (ai, pdf,
+   * persona) also marks its family in `ScanResult.incompleteFamilies`. Optional, like
+   * `recordPass`: engines call it as `ctx.reportIncomplete?.('cap', { ruleId })`. One entry per
+   * page view and rule id is kept: a repeat call with a more informative reason replaces the
+   * stored one (`incomplete` > `time-budget` > `cap`), any other repeat is ignored.
+   */
+  reportIncomplete?: (reason: IncompletePageReason, options?: { ruleId?: string }) => void;
   /**
    * Shares an observation with engines that run later on the same page, state and viewport
    * (ADR 0018). Optional, like `recordPass`; the runner tags it with this page view.

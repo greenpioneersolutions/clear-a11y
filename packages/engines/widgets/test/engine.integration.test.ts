@@ -35,6 +35,31 @@ describe('engine-widgets (integration)', () => {
     expect(await scan('blank.html')).toEqual([]);
   });
 
+  describe('time budget (ADR 0026)', () => {
+    const reports = async (config?: { budgetMs: number }): Promise<string[]> => {
+      const fx = await harness.open(
+        'widgets/disclosure-keyboard-ok.html',
+        config ? { config: { widgets: config } } : {},
+      );
+      const seen: string[] = [];
+      try {
+        await createWidgetsEngine().run({ ...fx.ctx, reportIncomplete: (r) => seen.push(r) });
+      } finally {
+        await fx.close();
+      }
+      return seen;
+    };
+
+    it('reports the page once when the budget stops the widget scripts', async () => {
+      // Two disclosures: the budget runs out after the first one at the latest.
+      expect(await reports({ budgetMs: 1 })).toEqual(['time-budget']);
+    });
+
+    it('reports nothing when every widget script ran', async () => {
+      expect(await reports()).toEqual([]);
+    });
+  });
+
   it('only runs in the default state', async () => {
     expect(await scan('widgets/tabs-no-arrow-keys.html', 'form-invalid')).toEqual([]);
   });

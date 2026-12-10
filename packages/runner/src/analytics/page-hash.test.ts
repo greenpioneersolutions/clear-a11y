@@ -71,3 +71,100 @@ describe('coveredPageKeys', () => {
     ]);
   });
 });
+
+describe('coveredPageKeys: time budgets (ADR 0026)', () => {
+  it('leaves out page views an engine reported as cut short', () => {
+    const keys = coveredPageKeys({
+      pages: [
+        { url: 'https://a.test/a', viewport: 'desktop', states: ['default', 'menu'] },
+        { url: 'https://a.test/b', viewport: 'desktop', states: ['default'] },
+      ],
+      errors: [],
+      incompletePages: [
+        {
+          url: 'https://a.test/a',
+          state: 'menu',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          reason: 'time-budget',
+        },
+      ],
+    });
+    expect(keys).toEqual(['desktop default https://a.test/a', 'desktop default https://a.test/b']);
+  });
+
+  it('keeps page views only an opt-in engine left unfinished: its family flag covers them', () => {
+    const entry = (engine: string) => ({
+      url: 'https://a.test/b',
+      state: 'default',
+      viewport: 'desktop',
+      engine,
+      reason: 'cap' as const,
+      ruleId: 'x/y',
+    });
+    const pages = [{ url: 'https://a.test/b', viewport: 'desktop', states: ['default'] }];
+    for (const engine of ['ai-judges', 'engine-pdf', 'persona'])
+      expect(coveredPageKeys({ pages, errors: [], incompletePages: [entry(engine)] })).toEqual([
+        'desktop default https://a.test/b',
+      ]);
+    expect(
+      coveredPageKeys({ pages, errors: [], incompletePages: [entry('engine-keyboard')] }),
+    ).toEqual([]);
+    // A ScanError still leaves the page view out, opt-in engine or not.
+    expect(coveredPageKeys({ pages, errors: [{ ...entry('ai-judges'), message: 'x' }] })).toEqual(
+      [],
+    );
+  });
+});
+
+describe('coveredPageKeys: engine-states on default (ADR 0026)', () => {
+  const pages = [
+    { url: 'https://a.test/a', viewport: 'desktop', states: ['default', 'form-empty#x', 'menu'] },
+    { url: 'https://a.test/a', viewport: 'mobile', states: ['default', 'form-empty#x'] },
+    { url: 'https://a.test/b', viewport: 'desktop', states: ['default'] },
+  ];
+  const at = (engine: string, state = 'default') => ({
+    url: 'https://a.test/a',
+    state,
+    viewport: 'desktop',
+    engine,
+  });
+
+  it('leaves out every state of the page view when engine-states failed on default', () => {
+    const keys = coveredPageKeys({
+      pages,
+      errors: [{ ...at('engine-states'), message: 'x' }],
+    });
+    expect(keys).toEqual([
+      'desktop default https://a.test/b',
+      'mobile default https://a.test/a',
+      'mobile form-empty#x https://a.test/a',
+    ]);
+  });
+
+  it('does the same for an engine-states incompletePages entry on default', () => {
+    const keys = coveredPageKeys({
+      pages,
+      errors: [],
+      incompletePages: [{ ...at('engine-states'), reason: 'incomplete' }],
+    });
+    expect(keys).not.toContain('desktop menu https://a.test/a');
+    expect(keys).not.toContain('desktop form-empty#x https://a.test/a');
+  });
+
+  it('leaves out only the matching state for other engines or other states', () => {
+    const keys = coveredPageKeys({
+      pages,
+      errors: [
+        { ...at('engine-keyboard'), message: 'x' },
+        { ...at('engine-states', 'menu'), message: 'x' },
+      ],
+    });
+    expect(keys).toEqual([
+      'desktop default https://a.test/b',
+      'desktop form-empty#x https://a.test/a',
+      'mobile default https://a.test/a',
+      'mobile form-empty#x https://a.test/a',
+    ]);
+  });
+});

@@ -1,4 +1,4 @@
-import { summarize, type ScanResult } from '@clear-a11y/core';
+import { incompletePagesField, summarize, type ScanResult } from '@clear-a11y/core';
 import { incompleteFamiliesField } from '../incomplete-families.js';
 
 /**
@@ -35,8 +35,10 @@ export class WatchState {
 function onlyUrl(result: ScanResult, url: string): ScanResult {
   const findings = result.findings.filter((f) => f.page.url === url);
   const resolved = result.resolved?.filter((r) => r.finding.page.url === url);
+  const { incompletePages, ...rest } = result;
   return {
-    ...result,
+    ...rest,
+    ...incompletePagesField(incompletePages?.filter((p) => p.url === url)),
     targets: [url],
     pages: result.pages.filter((p) => p.url === url),
     findings,
@@ -51,11 +53,13 @@ function merge(parts: readonly ScanResult[]): ScanResult {
   const findings = parts.flatMap((p) => p.findings);
   const resolved = parts.flatMap((p) => p.resolved ?? []);
   const times = (k: 'startedAt' | 'finishedAt') => parts.map((p) => p[k]).sort();
-  const { incompleteFamilies: _first, ...rest } = first;
+  const { incompleteFamilies: _first, incompletePages: _firstPages, ...rest } = first;
   return {
     ...rest,
     // A family that did not finish for any URL did not finish for the watch session (ADR 0026).
     ...incompleteFamiliesField(parts.flatMap((p) => p.incompleteFamilies ?? [])),
+    // Each URL keeps the page views its latest run left incomplete.
+    ...incompletePagesField(parts.flatMap((p) => p.incompletePages ?? [])),
     startedAt: times('startedAt')[0] ?? first.startedAt,
     finishedAt: times('finishedAt').at(-1) ?? first.finishedAt,
     targets: parts.flatMap((p) => p.targets),

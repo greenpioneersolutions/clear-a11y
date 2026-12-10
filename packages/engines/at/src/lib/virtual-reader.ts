@@ -72,9 +72,11 @@ export interface WalkOptions {
  * Runs inside the page with the bundle loaded: walks the whole document with the virtual cursor
  * (like pressing the "next item" key until the end), then navigates by heading and by landmark
  * from the top. For every stop it records the phrase, the element (or the text node's parent),
- * where it is on screen, and the CSS that reorders it visually, if any. Self-contained.
+ * where it is on screen, and the CSS that reorders it visually, if any. Self-contained. Throws
+ * when the bundle or the helpers are missing (a page that replaced the `window` globals they
+ * need): an empty reading would look like a page with nothing to read. Exported for tests.
  */
-async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
+export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
   type Vsr = {
     start(o: { container: Node }): Promise<void>;
     stop(): Promise<void>;
@@ -90,7 +92,8 @@ async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
   };
   const v = w.__clearA11yVsr?.virtual;
   const h = w.__clearA11y;
-  if (!v || !h) return { items: [], headings: [], landmarks: [], truncated: false };
+  if (!v) throw new Error('the virtual screen reader bundle is not loaded in the page');
+  if (!h) throw new Error('the Clear A11Y page helpers are not installed in the page');
 
   const box = (r: DOMRect) => ({
     x: r.x + scrollX,
@@ -219,13 +222,14 @@ async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
 
 /**
  * Loads the virtual screen reader into the page and reads it. Read-only: the virtual cursor
- * never focuses or clicks anything. Returns undefined when the page can't run it (for example a
- * page that replaced `window` globals the bundle needs); the caller then skips these checks.
+ * never focuses or clicks anything. Throws when the page can't run it (for example a page that
+ * replaced `window` globals the bundle needs); the caller then reports the virtual rules
+ * `incomplete` on the page view and skips them.
  */
 export async function readWithVirtualScreenReader(
   page: Page,
   opts: WalkOptions,
-): Promise<VirtualReading | undefined> {
+): Promise<VirtualReading> {
   await ensureHelpers(page);
   await page.evaluate(virtualReaderScript());
   return page.evaluate(walkInPage, opts);

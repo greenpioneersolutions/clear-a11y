@@ -9,7 +9,13 @@ export type {
   PageScanResult,
 } from './scan.js';
 export * from './watch/index.js';
-export { ENGINE_REGISTRY, createEngines, engineKeys, type EngineRegistration } from './engines.js';
+export {
+  ENGINE_REGISTRY,
+  createEngines,
+  engineKeys,
+  type EngineRegistration,
+  type EngineShared,
+} from './engines.js';
 export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
 export {
   dropStateDuplicates,
@@ -18,6 +24,7 @@ export {
   OVERLAPPING_RULES,
 } from './dedupe.js';
 export { allRules } from './rules.js';
+export { readConfigFile } from './config-file.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';
 export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './repo.js';
 export * from './keyboard-walk.js';
@@ -34,5 +41,7 @@ export {
   type LivePageScanOptions,
   type LivePageScanResult,
 } from './live.js';
+export { incompleteFamiliesField, orderFamilies } from './incomplete-families.js';
 export { runEngine, takeDocuments, type EngineOutput } from './run-engine.js';
 export * from './app/index.js';
+export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';

@@ -6,6 +6,7 @@ import {
   resolveWithPasses,
   type ClearA11yConfig,
   type Finding,
+  type IncompletePage,
   type PassRecord,
   type ScanError,
   type ScannedPage,
@@ -34,6 +35,7 @@ import { confirmNativeFindings } from '@clear-a11y/engine-native';
 import { mapNativeFindingsToSource, mapTestIds } from '@clear-a11y/repo';
 import { dropStateDuplicates, finalizeFindings } from '../dedupe.js';
 import { incompleteFamiliesOf } from '../incomplete-families.js';
+import { createIncompleteRecorder } from '../incomplete-recorder.js';
 import { toScanResult } from '../scan.js';
 import { withTimeout } from '../timeout.js';
 import { nativeEngines } from './engines.js';
@@ -122,6 +124,7 @@ function createCollector(options: {
   const findings: Finding[] = [];
   const errors: ScanError[] = [];
   const passes: PassRecord[] = [];
+  const incompletePages: IncompletePage[] = [];
   const pages = new Map<string, ScannedPage>();
   let sourceIds: Promise<ReadonlyMap<string, SourceLocation>> | undefined;
 
@@ -155,20 +158,36 @@ function createCollector(options: {
     capture: ScreenCapture,
     state: string,
   ): Promise<Finding[]> {
-    // Passes are tagged with the engine the runner called, so an engine can't speak for another.
-    // Passes arriving after the engine settled (it timed out and kept running) are ignored.
+    // Passes and reports are tagged with the engine the runner called, so an engine can't speak for
+    // another. Calls arriving after the engine settled (it timed out and kept running) are ignored.
     let open = true;
+    const view = { url: capture.url, state, viewport: capture.device };
+    const recorder = createIncompleteRecorder({
+      engine: engine.name,
+      log,
+      push: (entry) => {
+        incompletePages.push(entry);
+      },
+    });
     const recordPass = (pass: NativePassInput): void => {
       if (!open) return;
       const record = PassRecordSchema.safeParse({
         ...pass,
         engine: engine.name,
-        page: { url: capture.url, state, viewport: capture.device },
+        page: view,
       });
       if (record.success) passes.push(record.data);
       else log.debug(`${engine.name}: invalid pass record ignored`, { pass });
     };
-    const ctx: ScreenContext = { capture, state, config, log, artifacts, recordPass };
+    const ctx: ScreenContext = {
+      capture,
+      state,
+      config,
+      log,
+      artifacts,
+      recordPass,
+      reportIncomplete: (reason, opts) => recorder.report(view, reason, opts),
+    };
     try {
       return await withTimeout(engine.run(ctx), config.timeoutMs, engine.name);
     } catch (err) {
@@ -184,6 +203,7 @@ function createCollector(options: {
       return [];
     } finally {
       open = false;
+      recorder.close();
     }
   }
 
@@ -216,8 +236,10 @@ function createCollector(options: {
           errors,
           resolved,
           checked: checkedRecords(passes),
-          // The native AI engine's hook, read once; failed engines are added by toScanResult.
-          incompleteFamilies: incompleteFamiliesOf(engines, []),
+          // The native AI engine's hook, read once, and the family of every engine that reported a
+          // gap (decision 46); failed engines are added by toScanResult.
+          incompleteFamilies: incompleteFamiliesOf(engines, { errors: [], incompletePages }),
+          incompletePages,
         },
         meta,
       );

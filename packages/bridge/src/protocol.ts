@@ -2,14 +2,26 @@ import { ScanResultSchema } from '@clear-a11y/core';
 import { z } from 'zod';
 import { AUTH_VALUE } from './auth.js';
 
-// Browser-safe: the extension imports this file. Only zod, core, ./constants.js and ./auth.js may be
-// imported.
+// Browser-safe: the extension imports this file. Only zod, core, ./constants.js, ./auth.js and
+// ./cdp-methods.js may be imported.
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const method = z.string().min(1).max(128);
 const int = z.number().int();
 /** A nonce, key id or proof: base64url of 32 bytes. */
 const authValue = z.string().regex(AUTH_VALUE);
+/**
+ * The user's browser, as Chrome's own Browser.getVersion would name it: the relay answers Playwright
+ * with it. `product` is a name and a dotted version, such as "Chrome/131.0.6778.86".
+ */
+export const BrowserInfoSchema = z.object({
+  product: z
+    .string()
+    .max(64)
+    .regex(/^[A-Za-z]+\/[0-9]+(\.[0-9]+)*$/),
+  userAgent: z.string().max(512),
+});
+export type BrowserInfo = z.infer<typeof BrowserInfoSchema>;
 
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -18,6 +30,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     extensionVersion: z.string().max(64),
     /** Present when the extension holds a session token. The token itself is never sent (auth.ts). */
     auth: z.object({ keyId: authValue, nonce: authValue }).optional(),
+    /** Optional, so older extensions still connect; the relay then answers with a placeholder. */
+    browser: BrowserInfoSchema.optional(),
   }),
   /** The extension's proof, sent only after the bridge's challenge proof checked out. */
   z.object({ type: z.literal('auth'), proof: authValue }),
@@ -112,4 +126,5 @@ export function parseServerMessage(raw: string): ServerMessage | undefined {
 }
 
 export * from './auth.js';
+export * from './cdp-methods.js';
 export * from './constants.js';
