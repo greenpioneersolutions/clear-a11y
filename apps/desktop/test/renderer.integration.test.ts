@@ -300,10 +300,10 @@ describe('desktop renderer (integration)', () => {
       .toEqual({ provider: 'none' });
   });
 
-  it('turns the scan history (scan index) off and on with a labelled, described checkbox', async () => {
+  it('turns recording to the scan index off and on with a labelled, described checkbox', async () => {
     await page.goto(ui.url('index.html#/settings'));
     await expect.poll(() => heading().textContent()).toBe('Settings');
-    const box = page.getByRole('checkbox', { name: 'Keep a scan history' });
+    const box = page.getByRole('checkbox', { name: 'Record scans in the project index' });
     await expect.poll(() => box.isChecked()).toBe(true);
     expect(await box.getAttribute('aria-describedby')).toBe('scan-index-hint');
     expect(await page.locator('#scan-index-hint').textContent()).toContain(

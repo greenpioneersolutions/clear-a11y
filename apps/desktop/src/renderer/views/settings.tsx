@@ -469,7 +469,7 @@ function ScanOptionsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce
             save({ index: { enabled: (e.currentTarget as HTMLInputElement).checked } })
           }
         />
-        <label for="scan-index">Keep a scan history</label>
+        <label for="scan-index">Record scans in the project index</label>
       </div>
       <p class="hint" id="scan-index-hint">
         Records each finished scan in the local scan index (<code>.clear-a11y/index.jsonl</code> in
