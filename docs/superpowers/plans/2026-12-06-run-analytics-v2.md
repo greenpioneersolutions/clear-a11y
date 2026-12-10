@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Issue:** #29 · **Branch:** `feat/29-run-analytics-v2` · **Worktree:** `/Users/jasonhumphrey/Documents/GitHub/clear-a11y-analytics-v2`
+**Issue:** #29 · **Branch:** `feat/29-run-analytics-v2`
 
 **Goal:** Turn opt-in run analytics (ADR 0004) into the numbers ENTERPRISE.md promises: findings fixed before the audit, time to fix, open findings trending by tier, proof of scans from every entry point, retest and review outcomes, retention, export and a dashboard.
 

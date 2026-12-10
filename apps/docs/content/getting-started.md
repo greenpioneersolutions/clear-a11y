@@ -77,6 +77,12 @@ Each finding has:
 - the **WCAG success criterion** it fails. WCAG is the international standard most accessibility laws point to. Each success criterion has a W3C "Understanding" page that explains it;
 - a **message** in plain language, and usually a **fix**.
 
+Reports go to `.clear-a11y/` in the folder you run the command from, next to a scan index (`index.jsonl`) that `clear-a11y history` lists. Both hold the URLs you scanned, so add `.clear-a11y/` to your project's `.gitignore`:
+
+```sh
+echo ".clear-a11y/" >> .gitignore
+```
+
 Open `.clear-a11y/report.html` in your browser for the full picture: screenshots of each element, a diagram of the focus path with the backward jump highlighted, and a review queue for the findings that need a person to decide. The [reports guide](/guides/reports/) explains every format. `report.json` is the canonical output that everything else is derived from.
 
 ## Tiers: how much to trust a finding

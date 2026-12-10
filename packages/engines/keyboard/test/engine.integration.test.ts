@@ -1,7 +1,8 @@
-import type { Page, StateMeta } from '@clear-a11y/browser';
+import { ensureHelpers, type Page, type StateMeta } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createKeyboardEngine } from '../src/index.js';
+import { walkFocus } from '../src/lib/walker.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -45,6 +46,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-broken-ok.html',
       'keyboard/skip-link-missing-ok.html',
       'keyboard/context-change-on-focus-ok.html',
+      'keyboard/shadow-dom-components-ok.html',
     ])('%s', async (path) => {
       expect(summary(await scan(path))).toEqual([]);
     });
@@ -108,6 +110,39 @@ describe('engine-keyboard (integration)', () => {
       '#submit',
     ]);
     expect(path.filter((s) => s.backward).map((s) => s.selector)).toEqual(['#last-name']);
+  });
+
+  describe('web components (#82)', () => {
+    it('walks past two instances of one component to the end of the page', async () => {
+      const { page } = (await harness.open('keyboard/shadow-dom-components-ok.html')).ctx;
+      await ensureHelpers(page);
+      const walk = await walkFocus(page, { maxStops: 50 });
+      expect(walk.end).toBe('wrapped');
+      expect(walk.stops.map((s) => s.selector)).toEqual([
+        'body > main > ul > li:nth-of-type(1) > qty-stepper >>> button:nth-of-type(1)',
+        'body > main > ul > li:nth-of-type(1) > qty-stepper >>> button:nth-of-type(2)',
+        'body > main > ul > li:nth-of-type(2) > qty-stepper >>> button:nth-of-type(1)',
+        'body > main > ul > li:nth-of-type(2) > qty-stepper >>> button:nth-of-type(2)',
+        '#checkout',
+      ]);
+      expect(walk.stops.map((s) => s.name)).toEqual([
+        'Fewer notebooks',
+        'More notebooks',
+        'Fewer pencils',
+        'More pencils',
+        'Checkout',
+      ]);
+    });
+
+    it('finds the barrier after the components', async () => {
+      const findings = await scan('keyboard/shadow-dom-components.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/focus-not-visible',
+        selector: '#checkout',
+      });
+      expect(f.tier).toBe('violation');
+      expect(summary(findings)).toEqual(['keyboard/focus-not-visible [violation] #checkout']);
+    });
   });
 
   it('finds focus indicators that were removed', async () => {
@@ -177,6 +212,30 @@ describe('engine-keyboard (integration)', () => {
     const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#editor' });
     expect(f.tier).toBe('violation');
     expect(f.evidence.data).toMatchObject({ cycle: ['#editor'], escapedAfterEscape: false });
+  });
+
+  describe('walk gaps (ADR 0026, decision 52)', () => {
+    const reports = async (path: string) => {
+      const fx = await harness.open(path);
+      const seen: { reason: string; ruleId?: string }[] = [];
+      await createKeyboardEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+      });
+      return seen;
+    };
+
+    it('reports one engine-wide gap when a trap ends the walk in a cycle', async () => {
+      expect(await reports('keyboard/keyboard-trap.html')).toEqual([{ reason: 'incomplete' }]);
+    });
+
+    it('reports nothing when the walk wraps out of the page', async () => {
+      expect(await reports('keyboard/ok.html')).toEqual([]);
+    });
+
+    it('reports nothing for two instances of one web component (#82)', async () => {
+      expect(await reports('keyboard/shadow-dom-components-ok.html')).toEqual([]);
+    });
   });
 
   it('still finds the trap when the exit key the page advises does nothing', async () => {

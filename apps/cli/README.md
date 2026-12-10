@@ -132,6 +132,17 @@ clear-a11y diff old/report.json new/report.json --fail-on violation --json
 
 Lists the findings that are new, fixed or recurring, matched by stable finding id. A finding only counts as fixed when the newer scan checked the same page, state and viewport again; the rest are reported as not re-checked. `--fail-on` exits with code 1 when a new finding at or above that tier appears.
 
+## Scan history
+
+```sh
+clear-a11y history                          # every saved scan in this project, newest first
+clear-a11y history --source retest --since 2026-12-01 --json
+clear-a11y history prune                    # drop entries whose report.json is gone
+clear-a11y history prune --before 2026-06-01
+```
+
+`scan`, `retest` and `watch` add one line per saved report to the project's scan index, `.clear-a11y/index.jsonl` in the folder you run them from: when the scan finished, which command ran it, the page views it covered, findings by tier and the path of its `report.json`. `history` lists them (filters: `--source`, `--target`, `--url <prefix>`, `--since <date>`; `--json`; `--index <file>` for another index). `history prune` removes entries whose report no longer exists and, with `--before`, older ones. The index lists scanned URLs and stays on your machine: add `.clear-a11y/` to `.gitignore`. Turn it off with `"index": { "enabled": false }` or move it with `index.path`.
+
 ## Benchmark
 
 ```sh
@@ -202,6 +213,14 @@ CLEAR_A11Y_ANALYTICS_TOKEN=... clear-a11y analytics --server https://a11y.intern
 ```
 
 Reads `GET /runs/summary` and `GET /runs/lifecycle` from that server and writes `analytics.json` and a self-contained, accessible `analytics.html` dashboard to `.clear-a11y/analytics` (`--out` to change): open findings by tier, new and fixed findings, median time to fix, a weekly trend, runs by repo and source, top recurring rules, and retest, review and fix outcomes. `--repo`, `--since` and `--until` narrow it; `--token-env` names the token variable (default `CLEAR_A11Y_ANALYTICS_TOKEN`).
+
+## Coverage map
+
+```sh
+clear-a11y coverage https://example.com/
+```
+
+Lists the site's pages (its sitemap and links within your `crawl` settings, a `--urls <file>`, or with `--no-discover` the pages already in the scan index), compares each page view with the local scan index, and writes `coverage.json` and a self-contained, accessible `coverage.html` to `.clear-a11y/coverage` (`--out` to change). Each page view is covered, partial, stale (older than `--max-age` days, default 30) or not scanned. Covered means someone checked it recently, not that it passes WCAG. Only fetches the site you name. Details: [CLI guide](https://greenpioneersolutions.github.io/clear-a11y/guides/cli/#coverage-map).
 
 Exit codes: `0` success, `1` findings at or above `--fail-on` (for `diff`: a new finding; for `issues`: a ticket action failed; for `fix`: a location failed with an error), `2` usage or runtime error.
 

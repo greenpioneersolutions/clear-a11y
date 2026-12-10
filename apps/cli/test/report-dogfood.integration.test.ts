@@ -1,3 +1,4 @@
+import { mkdtempSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +13,9 @@ import { toHtml } from '@clear-a11y/reporter';
 import { scan } from '@clear-a11y/runner';
 import { fixturesSiteDir, startFixtureServer } from '@clear-a11y/test-utils';
 import { run } from '../src/index.js';
+
+// The project folder the scan index goes in (RFC 0002): a temp folder, never the repo.
+const project = mkdtempSync(join(tmpdir(), 'clear-a11y-cli-project-'));
 
 const PAGES = [
   'keyboard/focus-order-backward.html', // focus path with a backward jump
@@ -45,7 +49,7 @@ describe('HTML report dogfood (integration)', () => {
     out = await mkdtemp(join(tmpdir(), 'clear-a11y-dogfood-'));
     const code = await run(
       ['scan', ...PAGES.map((p) => fixtures.url(p)), '--out', out, '--format', 'json,sarif,html'],
-      { out: () => undefined, err: () => undefined, setExitCode: () => undefined },
+      { out: () => undefined, err: () => undefined, setExitCode: () => undefined, cwd: project },
     );
     expect(code).toBe(1); // the fixtures have violations
     source = JSON.parse(await readFile(join(out, 'report.json'), 'utf-8'));
@@ -257,7 +261,12 @@ describe('HTML retest report dogfood (integration)', () => {
     await mkdir(pages);
     await cp(join(fixturesSiteDir(), 'retest', 'before.html'), join(pages, 'wishlist.html'));
     site = await startStaticServer({ root: pages });
-    const io = { out: () => undefined, err: () => undefined, setExitCode: () => undefined };
+    const io = {
+      out: () => undefined,
+      err: () => undefined,
+      setExitCode: () => undefined,
+      cwd: project,
+    };
     const first = join(dir, 'first');
     // The engines the retest fixture is built for, so an engine added later can't change the count.
     const engines = ['--engines', 'static,keyboard,at'];

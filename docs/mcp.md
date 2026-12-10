@@ -27,6 +27,31 @@ Other clients: a stdio server with command `node` and args `["/absolute/path/to/
 
 To give Claude Code the workflow, copy `SKILL.md` to `.claude/skills/clear-a11y/SKILL.md` in your project. Other agents can read it from the `clear-a11y://skill` resource.
 
+### Run analytics (`--config`)
+
+If your team collects [run analytics](../ENTERPRISE.md#analytics-proving-scans-ran-before-handoff) on its own Clear A11Y server, give the MCP server the same config file the CLI uses with `--config <file>`. Only the file's `analytics` section is used; the tools still scan with their own arguments. Without `--config`, nothing is ever sent, and `DO_NOT_TRACK=1` always turns it off.
+
+```json
+{
+  "mcpServers": {
+    "clear-a11y": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/absolute/path/to/clear-a11y/apps/mcp/dist/main.js",
+        "--config",
+        "/absolute/path/to/clear-a11y.config.json"
+      ],
+      "env": { "A11Y_ANALYTICS_TOKEN": "..." }
+    }
+  }
+}
+```
+
+In Claude Code: `claude mcp add clear-a11y -e A11Y_ANALYTICS_TOKEN=... -- node /absolute/path/to/clear-a11y/apps/mcp/dist/main.js --config /absolute/path/to/clear-a11y.config.json`, where the file has `"analytics": { "endpoint": "https://a11y.internal.example.com/runs", "tokenEnv": "A11Y_ANALYTICS_TOKEN" }`.
+
+`scan_url`, `scan_repo` and `scan_app` send one event each with source `mcp` and the CLI's scope rules: a whole-repo scan counts as `full` unless something narrowed it, URL and app scans count as `partial`, and the `engines` argument narrows a run like `--engines`. Findings an agent fixes count toward fix rates and time to fix. `retest` sends source `retest`, like `clear-a11y retest`. `keyboard_walk` sends nothing, and neither does the remote endpoint below. Events carry counts and finding ids, never page text, URLs or source paths. Details are in the [package README](../apps/mcp/README.md#run-analytics---config).
+
 ### Remote: a shared server
 
 The [self-hosted server](self-hosting.md) can serve the tools over Streamable HTTP at `/mcp`, so an agent can scan your staging site from the server's browser without installing anything locally. Turn it on in the server's environment:
@@ -54,6 +79,7 @@ What is different from the local server:
 - **Progress.** Long scans send MCP progress notifications while they run.
 - **Shared and limited.** Everyone with the token shares one scan list (20 recent scans) and one browser; `CLEAR_A11Y_MCP_MAX_CONCURRENT` (default 1) scans run at once, and further calls are refused until one finishes.
 - **Browsers.** Requests from a web page must come from an origin listed in `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`; agents and CLIs send no `Origin` header.
+- **No run analytics.** Scans on the remote endpoint send no run analytics events.
 
 ## The loop
 

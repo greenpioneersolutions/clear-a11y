@@ -62,6 +62,7 @@
   },
   "dependencies": {
     "@clear-a11y/mcp-tools": "workspace:*",
+    "@clear-a11y/runner": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",
     "tslib": "catalog:"
   },

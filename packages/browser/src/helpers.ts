@@ -6,7 +6,8 @@ import type { PageHelpers } from './types.js';
  * Installs `window.__clearA11y`.
  */
 export function installHelpers(): void {
-  if (window.__clearA11y) return;
+  // Reinstall over an older copy (same page, earlier version) that lacks the newest helper.
+  if (window.__clearA11y && 'deepActive' in window.__clearA11y) return;
   const esc = (s: string) =>
     typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s.replace(/([^\w-])/g, '\\$1');
 
@@ -32,6 +33,57 @@ export function installHelpers(): void {
       if (parent === document.body) parts.unshift('body');
     }
     return parts.join(' > ');
+  };
+
+  // Path from the top of the element's own shadow root, built like `selector` but scoped to that
+  // root, with `:nth-of-type` among the root's top-level children too.
+  const pathInShadow = (el: Element, root: ShadowRoot): string => {
+    const parts: string[] = [];
+    let node: Element | null = el;
+    while (node) {
+      if (node.id && root.querySelectorAll(`#${esc(node.id)}`).length === 1) {
+        parts.unshift(`#${esc(node.id)}`);
+        break;
+      }
+      const tag = node.tagName.toLowerCase();
+      const parent: Element | null = node.parentElement;
+      const siblings = Array.from(parent ? parent.children : root.children);
+      const same = siblings.filter((c) => c.tagName === node!.tagName);
+      parts.unshift(same.length > 1 ? `${tag}:nth-of-type(${same.indexOf(node) + 1})` : tag);
+      node = parent;
+    }
+    return parts.join(' > ');
+  };
+
+  const deepSelector = (el: Element): string => {
+    const root = el.getRootNode();
+    return root instanceof ShadowRoot
+      ? `${deepSelector(root.host)} >>> ${pathInShadow(el, root)}`
+      : selector(el);
+  };
+
+  const query = (sel: string): Element | null => {
+    const [first, ...rest] = sel.split(' >>> ');
+    try {
+      let el: Element | null = document.querySelector(first as string);
+      for (const part of rest) {
+        const root: ShadowRoot | null | undefined = el?.shadowRoot;
+        if (!root) return null;
+        // A path from the top of the root can also match deeper elements; keep the one it names.
+        el =
+          Array.from(root.querySelectorAll(part)).find((c) => pathInShadow(c, root) === part) ??
+          null;
+      }
+      return el;
+    } catch {
+      return null;
+    }
+  };
+
+  const deepActive = (): Element | null => {
+    let el: Element | null = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+    return !el || el === document.body || el === document.documentElement ? null : el;
   };
 
   const isVisible = (el: Element): boolean => {
@@ -61,7 +113,16 @@ export function installHelpers(): void {
     return html.length > max ? `${html.slice(0, max - 1)}…` : html;
   };
 
-  const helpers: PageHelpers = { selector, isVisible, isFocusable, rect, snippet };
+  const helpers: PageHelpers = {
+    selector,
+    deepSelector,
+    query,
+    deepActive,
+    isVisible,
+    isFocusable,
+    rect,
+    snippet,
+  };
   Object.defineProperty(window, '__clearA11y', { value: helpers, configurable: true });
 }
 

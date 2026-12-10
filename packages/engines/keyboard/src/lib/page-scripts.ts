@@ -32,9 +32,8 @@ export interface ActiveInfo {
 export function describeActive(overlaySelector: string | null): ActiveInfo | null {
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
-  let el: Element | null = document.activeElement;
-  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  if (!el || el === document.body || el === document.documentElement) return null;
+  const el = h.deepActive();
+  if (!el) return null;
 
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
   const nameOf = (e: Element): string => {
@@ -102,12 +101,12 @@ export function describeActive(overlaySelector: string | null): ActiveInfo | nul
     'dialog, [role=dialog], [role=alertdialog], header, nav, main, aside, footer, [role=banner], [role=navigation], [role=main], [role=complementary], [role=contentinfo], [role=search]',
   );
   const region = fixedEl
-    ? `fixed:${h.selector(fixedEl)}`
+    ? `fixed:${h.deepSelector(fixedEl)}`
     : landmark
-      ? `${landmark.tagName.toLowerCase()}:${h.selector(landmark)}`
+      ? `${landmark.tagName.toLowerCase()}:${h.deepSelector(landmark)}`
       : '';
 
-  const overlay = overlaySelector ? document.querySelector(overlaySelector) : null;
+  const overlay = overlaySelector ? h.query(overlaySelector) : null;
   const inOverlay = !!overlay && (overlay === el || overlay.contains(el));
 
   // Is the element entirely covered by fixed/sticky author content (2.4.11)?
@@ -145,7 +144,8 @@ export function describeActive(overlaySelector: string | null): ActiveInfo | nul
   }
 
   return {
-    selector: h.selector(el),
+    // Unique across shadow roots: two instances of one component must never share a stop selector.
+    selector: h.deepSelector(el),
     name: nameOf(el).slice(0, 120),
     role: roleOf(el),
     tag: el.tagName.toLowerCase(),
@@ -193,30 +193,36 @@ export function installStableStyles(): void {
 
 /** Blurs the focused element. Returns false when a blur handler immediately took focus back. */
 export function blurActive(selector: string): boolean {
-  const el = document.activeElement as HTMLElement | null;
-  if (!el || el === document.body) return true;
+  const h = window.__clearA11y;
+  const el = (h?.deepActive() ?? null) as HTMLElement | null;
+  if (!el) return true;
   el.blur();
-  const now = document.activeElement;
-  return !(now && now !== document.body && window.__clearA11y?.selector(now) === selector);
+  const now = h?.deepActive() ?? null;
+  return !(now && h?.deepSelector(now) === selector);
 }
 
 /** Re-focuses an element by selector (after a blur). Returns true when it has focus again. */
 export function refocus(selector: string): boolean {
-  const el = document.querySelector(selector) as HTMLElement | null;
+  const h = window.__clearA11y;
+  const el = (h?.query(selector) ?? null) as HTMLElement | null;
   if (!el) return false;
   el.focus({ preventScroll: true });
-  return document.activeElement === el;
+  return h?.deepActive() === el;
 }
 
 /** Focuses the element and lets the browser scroll it into view, as sequential navigation does. */
 export function focusInView(selector: string): boolean {
-  const el = document.querySelector(selector) as HTMLElement | null;
+  const h = window.__clearA11y;
+  const el = (h?.query(selector) ?? null) as HTMLElement | null;
   if (!el) return false;
   el.focus();
-  return document.activeElement === el;
+  return h?.deepActive() === el;
 }
 
-/** Number of elements Tab can reach (visible, enabled, tabIndex >= 0, not inert). */
+/**
+ * Number of elements Tab can reach (visible, enabled, tabIndex >= 0, not inert). Light DOM only.
+ * `listTabbable` uses the same filter; keep them in step.
+ */
 export function countTabbable(): number {
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
@@ -234,9 +240,62 @@ export function countTabbable(): number {
   return n;
 }
 
+/** What `listTabbable` found: the light-DOM tabbable elements, and whether shadow roots hold more. */
+export interface TabbableList {
+  /** Selectors (`h.selector`, as `describeActive` builds them) of the light-DOM tabbable elements. */
+  selectors: string[];
+  /**
+   * Named radio groups (same name, same form), one list of selectors each. Tab stops on one radio
+   * per group, so a group counts as seen when any of its radios was a stop.
+   */
+  radioGroups: string[][];
+  /** True when any open shadow root in the document holds a tabbable element. */
+  inShadow: boolean;
+}
+
+/**
+ * The elements `countTabbable` counts, as selectors that compare with walk stop selectors, plus
+ * whether any open shadow root (searched recursively) holds a tabbable element. Keep the filter
+ * identical to `countTabbable`'s.
+ */
+export function listTabbable(): TabbableList {
+  const h = window.__clearA11y;
+  if (!h) throw new Error('helpers not installed');
+  const TABBABLE =
+    'a[href], area[href], button, input, select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+  const tabbable = (el: HTMLElement): boolean => {
+    if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) return false;
+    if (el instanceof HTMLInputElement && el.type === 'hidden') return false;
+    if (el.closest('[inert]')) return false;
+    return h.isVisible(el);
+  };
+  const selectors: string[] = [];
+  const groups = new Map<string, string[]>();
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))) {
+    if (!tabbable(el)) continue;
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name) {
+      const formKey = el.form ? h.selector(el.form) : '';
+      const key = JSON.stringify([formKey, el.name]);
+      groups.set(key, [...(groups.get(key) ?? []), h.selector(el)]);
+      continue;
+    }
+    selectors.push(h.selector(el));
+  }
+  const shadowHasTabbable = (root: Document | ShadowRoot): boolean => {
+    for (const el of Array.from(root.querySelectorAll('*'))) {
+      const shadow = el.shadowRoot;
+      if (!shadow) continue;
+      if (Array.from(shadow.querySelectorAll<HTMLElement>(TABBABLE)).some(tabbable)) return true;
+      if (shadowHasTabbable(shadow)) return true;
+    }
+    return false;
+  };
+  return { selectors, radioGroups: [...groups.values()], inShadow: shadowHasTabbable(document) };
+}
+
 /** True when `selector` is inside an open modal dialog that has a button-like control. */
 export function inModalWithCloseControl(selector: string): boolean {
-  const el = document.querySelector(selector);
+  const el = window.__clearA11y?.query(selector) ?? null;
   const dialog = el?.closest(
     'dialog[open], [role=dialog][aria-modal=true], [role=alertdialog][aria-modal=true]',
   );
@@ -268,7 +327,7 @@ export interface LinkInfo {
 }
 
 export function linkInfo(selector: string): LinkInfo | null {
-  const el = document.querySelector(selector);
+  const el = window.__clearA11y?.query(selector) ?? null;
   if (!el) return null;
   const nav = el.closest('nav, header, [role=navigation], [role=banner]');
   return {
@@ -291,7 +350,9 @@ export function leadingNavStops(selectors: string[]): { count: number; container
   let count = 0;
   let container: string | null = null;
   for (const s of selectors) {
-    const nav = document.querySelector(s)?.closest('nav, header, [role=navigation], [role=banner]');
+    const nav = window.__clearA11y
+      ?.query(s)
+      ?.closest('nav, header, [role=navigation], [role=banner]');
     if (!nav) break;
     container ??= window.__clearA11y?.selector(nav) ?? null;
     count++;

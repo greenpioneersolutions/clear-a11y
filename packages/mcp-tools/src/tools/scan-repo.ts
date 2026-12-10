@@ -1,7 +1,9 @@
 import { isAbsolute, resolve } from 'node:path';
-import { scanRepo, VERSION } from '@clear-a11y/runner';
+import type { ClearA11yConfigInput } from '@clear-a11y/core';
+import { repoRuntimeGaps, scanRepo, VERSION } from '@clear-a11y/runner';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { reportToolRun } from '../analytics.js';
 import { progressReporter, type ServerContext, type ToolExtra } from '../context.js';
 import { checkRepoPath, InputError } from '../safety.js';
 import { scanOutput as scanOutputSchema, scanRepoInput } from '../schemas.js';
@@ -45,9 +47,10 @@ export async function runScanRepo(ctx: ServerContext, args: ScanRepoArgs, extra?
   const { id, dir } = prepareScan(ctx);
   const progress = progressReporter(extra);
   progress(`scanning repo ${plan.root}`);
+  const config: ClearA11yConfigInput = { repo: plan.repo };
   const scanned = await scanRepo({
     path: plan.root,
-    config: { repo: plan.repo },
+    config,
     toolVersion: VERSION,
     log: ctx.log,
   });
@@ -66,6 +69,15 @@ export async function runScanRepo(ctx: ServerContext, args: ScanRepoArgs, extra?
     dir,
     repoRoot: plan.root,
     notices,
+  });
+  // Opt-in run analytics (ADR 0031): `full` unless the runtime layer left something unchecked.
+  await reportToolRun(ctx, {
+    source: 'mcp',
+    result: scanned.result,
+    kind: 'repo',
+    config,
+    flags: repoRuntimeGaps(scanned.runtime),
+    gitDir: plan.root,
   });
   return scanOutput(stored);
 }

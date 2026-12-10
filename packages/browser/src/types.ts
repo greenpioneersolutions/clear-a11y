@@ -86,10 +86,11 @@ export interface PageContext {
    * - `time-budget`: its per-page time budget ran out and it skipped work it would otherwise have
    *   done.
    * - `cap`: a count or read cap left items unchecked: findings, AI candidates, or page items
-   *   such as tab stops and controls. Sampling caps such as `maxPerKind` or `maxStates` don't
-   *   count.
+   *   such as tab stops, controls, click candidates and virtual reader stops, and the iframe limit
+   *   of a keyboard walk. Sampling caps such as `maxPerKind` or `maxStates` don't count.
    * - `incomplete`: any other gap, such as a failed request or read, a skipped task, or a call
-   *   cap. Default engines may report it too.
+   *   cap. Default engines may report it too (engine-keyboard does for a failed click-candidate
+   *   or listener read and for a Tab cycle that left the page unvisited).
    * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
    * every finding of the engine on this page view. The runner tags it with the engine name and
    * this page view and lists it in `ScanResult.incompletePages`, so diffs, retests and run
@@ -143,7 +144,18 @@ export interface Engine {
 
 /** Helpers installed in the page as `window.__clearA11y` by `ensureHelpers(page)`. */
 export interface PageHelpers {
+  /** `#id` when unique, otherwise a short CSS path. Stops at the top of a shadow root. */
   selector(el: Element): string;
+  /**
+   * Like `selector`, but unique across shadow roots: the host's selector, then ` >>> ` and the path
+   * inside each shadow root (the notation engine-static uses for axe targets). Equal to `selector`
+   * for light-DOM elements.
+   */
+  deepSelector(el: Element): string;
+  /** Finds the element a `selector` or `deepSelector` result names (open shadow roots only). Never throws. */
+  query(selector: string): Element | null;
+  /** The deepest focused element, through open shadow roots; null when focus is on body or outside. */
+  deepActive(): Element | null;
   isVisible(el: Element): boolean;
   isFocusable(el: Element): boolean;
   rect(el: Element): Rect;

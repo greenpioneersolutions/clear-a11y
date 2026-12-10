@@ -1,6 +1,6 @@
 # @clear-a11y/bridge
 
-The local engine behind the [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) Chrome extension. The bridge is a WebSocket server that binds to loopback only (`127.0.0.1:7341`). The extension connects to it, pairs with a one-time code printed in your terminal, and then asks it to scan the tab you are looking at. The full engine runs on your machine, so no page content leaves it unless you configured an AI provider.
+The local engine behind the [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) Chrome extension. The bridge is a WebSocket server that binds to loopback only (`127.0.0.1:7341`). The extension connects to it, pairs with a one-time code printed in your terminal, and then asks it to scan the tab you are looking at. The full engine runs on your machine, so no page content leaves it unless you configured an AI provider. If the config sets `analytics.endpoint`, the bridge also sends one opt-in run event per scan (source `extension`, counts and finding ids only) to that server after answering the extension ([ADR 0031](../../docs/adr/0031-extension-and-mcp-run-events.md)).
 
 ## Install
 

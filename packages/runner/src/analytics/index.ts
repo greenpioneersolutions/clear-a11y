@@ -7,9 +7,23 @@ export {
 export { splitByTarget } from './split.js';
 export { enginesNarrowedByConfig, optInFromConfig } from './config-coverage.js';
 export type { ScanTargetKind } from './config-coverage.js';
-export { scanNarrowing, scanScope, type ScanNarrowingFlags } from './scope.js';
+export {
+  crawlCapped,
+  repoRuntimeGaps,
+  scanNarrowing,
+  scanScope,
+  type RepoRuntimeGaps,
+  type ScanNarrowingFlags,
+} from './scope.js';
 // Renamed at the package root: the benchmark exports its own `pageKey` (audit page URLs).
-export { coveredPageKeys, hashPage, pageKey as analyticsPageKey } from './page-hash.js';
+export {
+  coveredPageKeys,
+  coveredPageViews,
+  hashPage,
+  pageKey as analyticsPageKey,
+  pageViewCoverage,
+  type PageViewCoverage,
+} from './page-hash.js';
 export { detectGitInfo, repoNameFromRemote, runGit, type GitInfo, type GitRunner } from './git.js';
 export {
   ANALYTICS_TIMEOUT_MS,

@@ -134,6 +134,10 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 
 `needs-review` noise costs a reviewer a yes/no answer. It never fails a build, but too many questions make people ignore them, so it is tracked.
 
+## Gaps
+
+The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source.
+
 ## Caveats
 
 - **`*` selectors.** None of the sources name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.

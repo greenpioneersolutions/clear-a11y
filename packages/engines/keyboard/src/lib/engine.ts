@@ -18,6 +18,7 @@ import {
 import {
   detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
+  isDialogKind,
   isOverlayKind,
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
@@ -61,6 +62,7 @@ import {
   landedAfter,
   leadingNavStops,
   linkInfo,
+  listTabbable,
   nextFrames,
   pageStructure,
   refocus,
@@ -69,14 +71,7 @@ import {
 } from './page-scripts.js';
 import { measureFocusIndicator, preparePage, type FocusMeasure } from './screenshot.js';
 import { detectCycle, isStrictSubset } from './trap.js';
-import {
-  escapesSet,
-  toFocusStop,
-  walkFocus,
-  type WalkEnd,
-  type WalkResult,
-  type WalkStop,
-} from './walker.js';
+import { escapesSet, toFocusStop, walkFocus, type WalkResult, type WalkStop } from './walker.js';
 
 export const ENGINE_NAME = 'engine-keyboard';
 
@@ -165,14 +160,76 @@ export class Findings {
   }
 }
 
+/** What `walkGap` needs to know about the page besides the walk itself. */
+export interface WalkGapFacts {
+  /**
+   * `listTabbable()` result: the light-DOM tabbable selectors, and whether an open shadow root
+   * holds a tabbable element. Null when it failed or wasn't needed.
+   */
+  tabbable: {
+    selectors: readonly string[];
+    /** Named radio groups: Tab stops on one radio per group, so any one of them counts. */
+    radioGroups?: readonly (readonly string[])[];
+    inShadow: boolean;
+  } | null;
+  /** The state is a dialog (isDialogKind) and an overlay selector was found. */
+  dialogOverlay: boolean;
+}
+
 /**
- * `keyboard.maxStops` is a read cap: the walk is meant to cover the whole Tab order. When it ran
- * out of presses (`end === 'max'`), stops after the limit went unchecked, so the engine reports
- * this page view incomplete. The entry has no rule id: every walk-based check reads the walk.
+ * Did the walk leave part of the Tab order unvisited? (ADR 0026, decision 52.)
+ * - `wrapped`: focus left the document, so the whole Tab order was seen: no gap.
+ * - `max` and `frame`: a read limit (`keyboard.maxStops`, or 50 presses inside one iframe) cut
+ *   the walk: `cap`.
+ * - `cycle`: no gap when every light-DOM tabbable element (one radio per named group) is among the walk's stops and no open
+ *   shadow root holds a tabbable element (the walk saw the whole Tab order), or when a dialog
+ *   keeps focus inside on purpose and every stop of the cycle is in the dialog. Otherwise
+ *   `incomplete`, including when the tabbable list could not be read (claim less). Sets, not
+ *   counts: extra stops the list doesn't hold (opacity-0 inputs, scrollers) can't make up for
+ *   unvisited ones.
+ * Pure; exported for tests.
+ */
+export function walkGap(
+  walk: Pick<WalkResult, 'end' | 'stops' | 'sequence'>,
+  facts: WalkGapFacts,
+): 'cap' | 'incomplete' | null {
+  switch (walk.end) {
+    case 'wrapped':
+      return null;
+    case 'max':
+    case 'frame':
+      return 'cap';
+    case 'cycle': {
+      if (facts.tabbable && !facts.tabbable.inShadow) {
+        const visited = new Set(walk.stops.map((s) => s.selector));
+        const radiosSeen = (facts.tabbable.radioGroups ?? []).every((group) =>
+          group.some((s) => visited.has(s)),
+        );
+        if (radiosSeen && facts.tabbable.selectors.every((s) => visited.has(s))) return null;
+      }
+      if (facts.dialogOverlay) {
+        const cycle = detectCycle(walk.sequence);
+        if (cycle && cycle.members.length > 0) {
+          const inside = cycle.members.every((m) =>
+            walk.stops.some((s) => s.selector === m && s.inOverlay),
+          );
+          if (inside) return null;
+        }
+      }
+      return 'incomplete';
+    }
+  }
+}
+
+/**
+ * Reports a walk gap as one engine-wide entry (no rule id): every walk-based check reads the walk.
  * Exported for tests.
  */
-export function reportWalkCap(ctx: Pick<PageContext, 'reportIncomplete'>, end: WalkEnd): void {
-  if (end === 'max') ctx.reportIncomplete?.('cap');
+export function reportWalkGap(
+  ctx: Pick<PageContext, 'reportIncomplete'>,
+  gap: 'cap' | 'incomplete' | null,
+): void {
+  if (gap) ctx.reportIncomplete?.(gap);
 }
 
 /** A window of the focus path around one stop. */
@@ -242,12 +299,24 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     },
   });
   ctx.log.debug('focus walk', { stops: walk.stops.length, end: walk.end, fromTop: walk.fromTop });
-  reportWalkCap(ctx, walk.end);
+  // Before any check presses keys: both reads see the page as the walk left it. `checkTrap` keeps
+  // its own count; `walkGap` compares the tabbable set with the visited stops.
+  const tabbableCount =
+    walk.end === 'cycle' ? await page.evaluate(countTabbable).catch(() => null) : null;
+  const tabbable =
+    walk.end === 'cycle' ? await page.evaluate(listTabbable).catch(() => null) : null;
+  reportWalkGap(
+    ctx,
+    walkGap(walk, {
+      tabbable,
+      dialogOverlay: isDialogKind(meta?.kind) && overlaySelector !== null,
+    }),
+  );
 
   await reportContextChanges(walk, contextChanges, out);
   await reportFocusOrder(walk, out);
   await reportFocusVisible(walk, measures, out);
-  await checkTrap(ctx, walk, out);
+  await checkTrap(ctx, walk, tabbableCount, out);
   await checkClickable(ctx, walk, options, out);
   if (!meta || meta.kind === 'default') await checkSkipLinks(ctx, walk, out);
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
@@ -567,12 +636,17 @@ async function reportObscured(
   }
 }
 
-async function checkTrap(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
+async function checkTrap(
+  ctx: PageContext,
+  walk: WalkResult,
+  knownTabbableCount: number | null,
+  out: Findings,
+): Promise<void> {
   if (walk.end !== 'cycle') return;
   const cycle = detectCycle(walk.sequence);
   if (!cycle) return;
   const { page } = ctx;
-  const tabbableCount = await page.evaluate(countTabbable);
+  const tabbableCount = knownTabbableCount ?? (await page.evaluate(countTabbable));
   if (!isStrictSubset(cycle, tabbableCount)) return;
   const members = new Set(cycle.members);
   const presses = cycle.members.length + 2;
@@ -634,7 +708,8 @@ async function checkTrap(ctx: PageContext, walk: WalkResult, out: Findings): Pro
 /**
  * SC 2.1.1: elements that act like mouse controls but can't be reached with Tab.
  * `keyboard.maxClickCandidates` is a read cap: when it cut the read, this rule (only) is
- * reported `cap` on the page view; a read that failed is reported `incomplete` for this rule.
+ * reported `cap` on the page view; a read that failed, or a failed DevTools listener read, is
+ * reported `incomplete` for this rule.
  * Exported for tests.
  */
 export async function checkClickable(
@@ -643,15 +718,20 @@ export async function checkClickable(
   options: KeyboardOptions,
   out: Findings,
 ): Promise<void> {
-  const { candidates, truncated } = await collectClickCandidates(
+  const { candidates, truncated, listenersFailed, listenerError } = await collectClickCandidates(
     ctx.page,
     options.maxClickCandidates,
   ).catch((err) => {
     // A failed read checked nothing: missing click-not-focusable findings prove nothing here.
     ctx.log.debug('click candidates failed', { error: String(err) });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
-    return { candidates: [], truncated: false };
+    return { candidates: [], truncated: false, listenersFailed: false, listenerError: undefined };
   });
+  if (listenersFailed) {
+    // Listener-only targets were never examined: their findings missing proves nothing.
+    ctx.log.debug('click listener read failed', { error: listenerError });
+    ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
+  }
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });
   const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
   for (const c of candidates) {

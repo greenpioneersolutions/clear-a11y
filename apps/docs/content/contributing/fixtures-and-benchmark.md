@@ -66,6 +66,8 @@ pnpm nx run bench:run
 
 It scans every fixture page with every deterministic engine (AI off) and writes `bench-results/latest.json` and `latest.md`: recall overall, by success criterion and by layer, precision of `violation`, which layer found what, missed issues and noise on correct-pattern pages. It takes a few minutes and needs no network.
 
+The report also has a "Gaps (ADR 0026)" section. It counts the page views where an engine reported it did not finish (a count cap, a time budget, a failed read) and how many of them would make a run `partial`, so you can see how often that happens. It is counting only: recall and precision are not affected.
+
 Two more layers are scored separately in the same report:
 
 - **PDF** needs veraPDF and Java 11 or later. Without them the section says "Not measured on this machine"; don't commit that section, because CI's `pdf` job measures it.

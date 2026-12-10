@@ -15,9 +15,10 @@ import {
   type Finding,
 } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
+import { createGapTally } from './gaps.js';
 import { collectFindings } from './run.js';
 import { scoreBenchmark } from './score.js';
-import type { BenchmarkResult } from './types.js';
+import type { BenchmarkGaps, BenchmarkResult } from './types.js';
 
 /** Loads and validates fixtures/expected/external/<id>.json, optionally only some sources. */
 export async function loadExternalSuites(
@@ -151,6 +152,8 @@ export async function runExternalBenchmark(
 ): Promise<ExternalBenchmarkResult> {
   const suites = await loadExternalSuites(options.expectedDir, options.sources);
   const findingsBySource = new Map<string, Map<string, Finding[]>>();
+  const overallTally = createGapTally();
+  const sourceGaps = new Map<string, BenchmarkGaps>();
   for (const suite of suites) {
     const id = suite.source.id;
     const pages = suite.pages.filter(
@@ -168,6 +171,7 @@ export async function runExternalBenchmark(
         output: { screenshots: false, ...options.config?.output },
       },
     });
+    const tally = createGapTally();
     try {
       findingsBySource.set(
         id,
@@ -175,17 +179,31 @@ export async function runExternalBenchmark(
           expected: pages,
           baseUrl: server.url('/'),
           concurrency: options.concurrency,
-          scan: async (url) => (await scanner.scanUrl(url)).findings,
+          scan: async (url) => {
+            const scan = await scanner.scanUrl(url);
+            tally.add(scan);
+            overallTally.add(scan);
+            return scan.findings;
+          },
           onPage: (page, findings) => options.onPage?.(`${id}/${page}`, findings.length),
         }),
       );
+      sourceGaps.set(id, tally.summary());
     } finally {
       await scanner.close();
       await server.close();
     }
   }
-  return scoreExternalBenchmark(suites, findingsBySource, {
+  const scored = scoreExternalBenchmark(suites, findingsBySource, {
     label: options.label,
     filter: options.filter,
   });
+  return {
+    ...scored,
+    overall: { ...scored.overall, gaps: overallTally.summary() },
+    sources: scored.sources.map((s) => {
+      const gaps = sourceGaps.get(s.source.id);
+      return gaps ? { ...s, result: { ...s.result, gaps } } : s;
+    }),
+  };
 }

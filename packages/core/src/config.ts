@@ -311,7 +311,9 @@ export const ConfigSchema = z.object({
         .int()
         .positive()
         .default(60)
-        .describe('Upper limit on Tab presses per screen for `native.keyboard`.'),
+        .describe(
+          'Upper limit on Tab presses per screen for `native.keyboard`. A walk that uses every press is reported as a cap for the keyboard rules: the app run becomes partial and the screen loses its page hash. Raise it to trade that back, at one device round trip per press.',
+        ),
       audit: z
         .boolean()
         .default(true)
@@ -387,6 +389,25 @@ export const ConfigSchema = z.object({
     })
     .prefault({})
     .describe('Where and how reports are written.'),
+  index: z
+    .object({
+      enabled: z
+        .boolean()
+        .default(true)
+        .describe(
+          'Add one line to the scan index for each saved scan, so you can list what you scanned. Set to false to keep no index.',
+        ),
+      path: z
+        .string()
+        .default('.clear-a11y/index.jsonl')
+        .describe(
+          'Where the scan index file is, relative to the folder the scan runs in. It lists scanned URLs, so keep it out of version control.',
+        ),
+    })
+    .prefault({})
+    .describe(
+      'The local scan index: a list of every saved scan in this project, kept on your machine.',
+    ),
   analytics: AnalyticsConfigSchema,
   tickets: TicketsConfigSchema,
   fix: FixConfigSchema,

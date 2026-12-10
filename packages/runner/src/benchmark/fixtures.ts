@@ -1,6 +1,7 @@
 import { startStaticServer } from '@clear-a11y/browser';
 import type { ClearA11yConfigInput } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
+import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
 import { runBenchmark } from './run.js';
 import type { BenchmarkResult } from './types.js';
@@ -40,14 +41,20 @@ export async function runFixtureBenchmark(
     },
   });
   try {
-    return await runBenchmark({
+    const tally = createGapTally();
+    const result = await runBenchmark({
       expected,
       baseUrl: server.url('/'),
       label: options.label,
       concurrency: options.concurrency,
-      scan: async (url) => (await scanner.scanUrl(url)).findings,
+      scan: async (url) => {
+        const scan = await scanner.scanUrl(url);
+        tally.add(scan);
+        return scan.findings;
+      },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
     });
+    return { ...result, gaps: tally.summary() };
   } finally {
     await scanner.close();
     await server.close();

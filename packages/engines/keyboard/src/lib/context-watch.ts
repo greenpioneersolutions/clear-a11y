@@ -114,11 +114,8 @@ export function installContextRecorder(): void {
   };
   window.__ca11yContextWatch = {
     take() {
-      let active: Element | null = document.activeElement;
-      while (active && active.shadowRoot && active.shadowRoot.activeElement) {
-        active = active.shadowRoot.activeElement;
-      }
-      const final = !active || active === document.body || active === document.documentElement;
+      const active = h.deepActive();
+      const final = !active;
       const first = focused[0];
       const related =
         !!first &&
@@ -127,8 +124,8 @@ export function installContextRecorder(): void {
         (first === active || first.contains(active) || active.contains(first));
       const now = modals();
       const log: RecorderLog = {
-        focused: focused.map((el) => ({ selector: h.selector(el), tiny: isTiny(el) })),
-        finalSelector: final || !active ? null : h.selector(active),
+        focused: focused.map((el) => ({ selector: h.deepSelector(el), tiny: isTiny(el) })),
+        finalSelector: final || !active ? null : h.deepSelector(active),
         finalRelated: related,
         windowsOpened: opened,
         submitted,

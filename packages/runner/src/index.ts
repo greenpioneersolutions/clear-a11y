@@ -24,6 +24,7 @@ export {
   OVERLAPPING_RULES,
 } from './dedupe.js';
 export { allRules } from './rules.js';
+export { readConfigFile } from './config-file.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';
 export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './repo.js';
 export * from './keyboard-walk.js';
@@ -42,5 +43,14 @@ export {
 } from './live.js';
 export { incompleteFamiliesField, orderFamilies } from './incomplete-families.js';
 export { runEngine, takeDocuments, type EngineOutput } from './run-engine.js';
+export { buildIndexEntry, type IndexEntryContext, type IndexEntryResult } from './scan-index.js';
+export {
+  computeCoverage,
+  pagesInIndex,
+  DEFAULT_COVERAGE_MAX_AGE_DAYS,
+  type CoverageOptions,
+  type CoverageResult,
+} from './coverage.js';
+export { discoverPages, type DiscoverDeps, type DiscoveredPages } from './discover.js';
 export * from './app/index.js';
 export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';

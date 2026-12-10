@@ -40,12 +40,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface)
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
+/* Hidden above the page by its own height, not a fixed offset: enlarged text can wrap the link
+   onto several lines, and a fixed offset would then let it hang into the header. */
 .skip-link {
-  position: absolute; left: 1rem; top: -100px; z-index: 10;
+  position: absolute; left: 1rem; top: 0; z-index: 10; transform: translateY(-110%);
   display: inline-block; padding: 0.5rem 1rem; min-height: 24px;
   background: var(--bg); color: var(--link); border: 2px solid var(--focus); border-radius: 4px;
 }
-.skip-link:focus { top: 0.75rem; }
+.skip-link:focus { top: 0.75rem; transform: none; }
 .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
 header.site { border-bottom: 1px solid var(--border); padding: 1.5rem 0 1rem; }
 .brand { margin: 0; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
