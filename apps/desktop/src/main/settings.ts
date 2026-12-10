@@ -13,6 +13,7 @@ export function applyPatch(current: Settings, patch: SettingsPatch): Settings {
     analytics: patch.analytics ? { ...patch.analytics } : current.analytics,
     scan: { ...current.scan, ...(patch.scan ?? {}) },
     browsers: { ...current.browsers },
+    index: { ...current.index, ...(patch.index ?? {}) },
   };
   if (patch.browsers && 'path' in patch.browsers) {
     if (patch.browsers.path) next.browsers.path = patch.browsers.path;
@@ -24,10 +25,13 @@ export function applyPatch(current: Settings, patch: SettingsPatch): Settings {
 /**
  * The scan config built from settings. The AI section carries the env var NAME only; the provider
  * reads the key from the environment at scan time. With provider `none` no AI section is sent.
+ * `index.enabled` is snapshotted into each job like the other settings, so a scan is indexed when
+ * the setting was on when the scan started (see `indexDesktopScan`).
  */
 export function toScanConfig(settings: Settings): ClearA11yConfigInput {
   const config: ClearA11yConfigInput = {
     crawl: { enabled: settings.scan.crawl, maxPages: settings.scan.maxPages },
+    ...(settings.index.enabled ? {} : { index: { enabled: false } }),
   };
   if (settings.ai.provider !== 'none') {
     const { provider, model, apiKeyEnv, baseUrl } = settings.ai;

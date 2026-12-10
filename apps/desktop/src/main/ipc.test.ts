@@ -44,6 +44,9 @@ describe('IPC schemas', () => {
     ['settings:set', { ai: { provider: 'anthropic', apiKey: 'sk-ant-secret' } }],
     ['settings:set', { ai: { provider: 'anthropic', apiKeyEnv: 'sk-ant-secret-value!' } }],
     ['settings:set', { ai: { provider: 'ollama', baseUrl: 'file:///etc/passwd' } }],
+    ['settings:set', { index: { enabled: 'yes' } }],
+    ['settings:set', { index: { enabled: true, path: '/etc/cron.d/x' } }],
+    ['settings:set', { index: false }],
     ['providers:envStatus', { names: ['A; rm -rf /'] }],
     ['app:info', { anything: true }],
   ])('%s rejects %j', (channel, payload) => {

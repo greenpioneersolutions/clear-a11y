@@ -159,6 +159,30 @@ describe('ScanService', () => {
     }
   });
 
+  it('writes no index entry for scans started while the scan index setting is off', async () => {
+    const h = await createHarness();
+    try {
+      await h.services.settings.set({ index: { enabled: false } });
+      const t = await h.services.targets.add({ kind: 'url', value: 'http://127.0.0.1:9/' });
+      const [off] = await h.services.scans.start([t]);
+      await until(
+        async () => (await h.services.scans.get(off?.id as string)).status === 'succeeded',
+      );
+      expect((await readIndex(h.services.paths.index)).entries).toEqual([]);
+
+      // Turning it back on applies to the next scan; nothing earlier is backfilled.
+      await h.services.settings.set({ index: { enabled: true } });
+      const [on] = await h.services.scans.start([t]);
+      await until(
+        async () => (await h.services.scans.get(on?.id as string)).status === 'succeeded',
+      );
+      const { entries } = await readIndex(h.services.paths.index);
+      expect(entries.map((e) => e.scanId)).toEqual([on?.id]);
+    } finally {
+      await h.close();
+    }
+  });
+
   it('writes no index entry when the scan config sets index.enabled to false', async () => {
     const h = await createHarness({ startWorker: false });
     try {
