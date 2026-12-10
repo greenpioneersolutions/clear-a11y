@@ -94,6 +94,7 @@
   - ADR 0016: the retest notes.
 
 **Tests to write:**
+
 - **Schema:** the schema accepts the new reasons and `ruleId`, and rejects duplicates by the new key (the same entry with and without `ruleId` is not a duplicate). An old report still parses.
 - **`stopCoversFinding`:**
   - exact engine
@@ -126,6 +127,7 @@ Commit scopes: core, browser, runner, docs.
   - The keyboard and ai READMEs, where they describe the caps.
 
 **Tests to write:**
+
 - **Keyboard:** with `maxFindingsPerRule: 1` and two findings of one rule, one entry with that `ruleId` is reported. Under the cap, nothing is reported. Use the unit-level `Findings` class or a fake ctx; no browser needed if the class can be tested directly.
 - **AI:**
   - a judge returning `limit + 1` candidates reports `cap` with its rule id and judges only `limit`
@@ -157,6 +159,7 @@ Commit scopes: engine-keyboard, ai, engine-pdf, docs.
   - `docs/reports.md`, if it lists `incompletePages` reasons (add the new reasons where the field is described).
 
 **Tests to write:**
+
 - **`mergePayloads`:** dedupes `incompletePages` across payloads, unions the families, and accepts payloads without them.
 - **Reporter:** writes both fields into the JSON report when present, and leaves them out when empty.
 
