@@ -6,12 +6,13 @@ import {
   createKeyboardEngine,
   ENGINE_NAME,
   Findings,
-  reportWalkCap,
+  reportWalkGap,
+  walkGap,
   type Draft,
 } from './engine.js';
 import { parseKeyboardOptions } from './options.js';
 import { clipAround } from './screenshot.js';
-import { toFocusStop } from './walker.js';
+import { toFocusStop, type WalkStop } from './walker.js';
 
 describe('createKeyboardEngine', () => {
   it('exposes the engine name and needs its own page load', () => {
@@ -60,7 +61,103 @@ describe('Findings cap', () => {
   });
 });
 
-describe('reportWalkCap', () => {
+describe('walkGap', () => {
+  const stop = (selector: string, index: number, inOverlay = false): WalkStop =>
+    ({ selector, index, inOverlay }) as WalkStop;
+  const stopsOf = (names: string[], inOverlay = false) =>
+    names.map((n, i) => stop(n, i, inOverlay));
+  const noDialog = { tabbable: null, dialogOverlay: false };
+  const listed = (selectors: string[], inShadow = false) => ({ selectors, inShadow });
+  const othersUnvisited = listed(['x', 'y', 'z', 'w', 'v', 'u', 't', 's', 'r']);
+
+  it('gives no gap when the walk wrapped', () => {
+    const walk = { end: 'wrapped' as const, stops: stopsOf(['a']), sequence: ['a', null] };
+    expect(walkGap(walk, noDialog)).toBeNull();
+  });
+
+  it.each(['max', 'frame'] as const)('gives cap when the walk ended %s', (end) => {
+    expect(walkGap({ end, stops: [], sequence: [] }, noDialog)).toBe('cap');
+  });
+
+  describe('cycle', () => {
+    const walk = {
+      end: 'cycle' as const,
+      stops: stopsOf(['a', 'b', 'c']),
+      sequence: ['a', 'b', 'c', 'a'],
+    };
+
+    it('gives no gap when the walk visited every listed tabbable element', () => {
+      expect(walkGap(walk, { tabbable: listed(['a', 'b', 'c']), dialogOverlay: false })).toBeNull();
+      expect(walkGap(walk, { tabbable: listed(['c', 'a']), dialogOverlay: false })).toBeNull();
+      expect(walkGap(walk, { tabbable: listed([]), dialogOverlay: false })).toBeNull();
+    });
+
+    it('gives incomplete when listed tabbable elements were left unvisited', () => {
+      const tabbable = listed(['a', 'b', 'c', 'd', 'e']);
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
+    });
+
+    it('gives incomplete when one listed element is unvisited, even with more stops than listed', () => {
+      // Extra stops (an opacity-0 input, a scroller) must not make up for an unvisited one.
+      expect(walkGap(walk, { tabbable: listed(['a', 'd']), dialogOverlay: false })).toBe(
+        'incomplete',
+      );
+    });
+
+    it('gives incomplete when an open shadow root holds a tabbable element', () => {
+      const tabbable = listed(['a', 'b', 'c'], true);
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
+    });
+
+    it('counts a named radio group as seen when any one of its radios was a stop', () => {
+      // Tab stops on one radio per group: `b` stands for the group, `r2` and `r3` are skipped.
+      const radioGroups = [['b', 'r2', 'r3']];
+      const tabbable = { selectors: ['a', 'c'], radioGroups, inShadow: false };
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBeNull();
+    });
+
+    it('gives incomplete when no radio of a named group was a stop', () => {
+      const radioGroups = [['r1', 'r2']];
+      const tabbable = { selectors: ['a', 'b', 'c'], radioGroups, inShadow: false };
+      expect(walkGap(walk, { tabbable, dialogOverlay: false })).toBe('incomplete');
+    });
+
+    it('gives incomplete when the tabbable list is unknown', () => {
+      expect(walkGap(walk, noDialog)).toBe('incomplete');
+    });
+
+    it('gives no gap in a dialog when every cycle member is inside the overlay', () => {
+      const w = { ...walk, stops: stopsOf(['a', 'b', 'c'], true) };
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBeNull();
+    });
+
+    it('gives incomplete in a dialog when one cycle member is outside the overlay', () => {
+      const w = { ...walk, stops: [stop('a', 0, true), stop('b', 1, true), stop('c', 2, false)] };
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBe('incomplete');
+    });
+
+    it('gives incomplete without a dialog overlay, even when all members are inside', () => {
+      const w = { ...walk, stops: stopsOf(['a', 'b', 'c'], true) };
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: false })).toBe('incomplete');
+    });
+
+    it('only checks the members of the cycle, not stops before it', () => {
+      const w = {
+        end: 'cycle' as const,
+        stops: [stop('a', 0), stop('b', 1), stop('c', 2, true), stop('d', 3, true)],
+        sequence: ['a', 'b', 'c', 'd', 'c'],
+      };
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBeNull();
+    });
+
+    it('gives incomplete when the sequence has no cycle', () => {
+      const w = { end: 'cycle' as const, stops: stopsOf(['a']), sequence: ['a', 'b'] };
+      expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBe('incomplete');
+    });
+  });
+});
+
+describe('reportWalkGap', () => {
   function setup() {
     const reports: { reason: IncompletePageReason; ruleId?: string }[] = [];
     const ctx = {
@@ -70,20 +167,26 @@ describe('reportWalkCap', () => {
     return { ctx, reports };
   }
 
-  it('reports one engine-wide cap when the walk used every press', () => {
+  it('reports one engine-wide cap', () => {
     const { ctx, reports } = setup();
-    reportWalkCap(ctx, 'max');
+    reportWalkGap(ctx, 'cap');
     expect(reports).toEqual([{ reason: 'cap' }]);
   });
 
-  it.each(['wrapped', 'cycle', 'frame'] as const)('reports nothing when the walk %s', (end) => {
+  it('reports one engine-wide incomplete', () => {
     const { ctx, reports } = setup();
-    reportWalkCap(ctx, end);
+    reportWalkGap(ctx, 'incomplete');
+    expect(reports).toEqual([{ reason: 'incomplete' }]);
+  });
+
+  it('reports nothing without a gap', () => {
+    const { ctx, reports } = setup();
+    reportWalkGap(ctx, null);
     expect(reports).toEqual([]);
   });
 
   it('tolerates a context without reportIncomplete', () => {
-    expect(() => reportWalkCap({}, 'max')).not.toThrow();
+    expect(() => reportWalkGap({}, 'cap')).not.toThrow();
   });
 });
 

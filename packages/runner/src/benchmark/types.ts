@@ -1,9 +1,30 @@
-import type { Tier } from '@clear-a11y/core';
+import type { IncompletePageReason, Tier } from '@clear-a11y/core';
 
 export interface Ratio {
   expected: number;
   matched: number;
   recall: number;
+}
+
+/** One kind of gap and how many page views reported it. `ruleId` is absent for engine-wide gaps. */
+export interface BenchmarkGapEntry {
+  engine: string;
+  reason: IncompletePageReason;
+  ruleId?: string;
+  pageViews: number;
+}
+
+/** Gaps the scans of a benchmark run reported (ADR 0026). Counting only: scoring ignores it. */
+export interface BenchmarkGaps {
+  scans: number;
+  /** Scans with a gap from a default engine (these make a run `partial`). */
+  scansPartial: number;
+  pageViews: number;
+  pageViewsWithGap: number;
+  /** Page views with a gap from a default engine. */
+  pageViewsPartial: number;
+  /** One row per (engine, reason, rule id), most page views first. */
+  entries: BenchmarkGapEntry[];
 }
 
 export interface BenchmarkResult {
@@ -47,4 +68,6 @@ export interface BenchmarkResult {
    * some page has a scope.
    */
   outsideScope?: number;
+  /** Gaps the scans reported (absent in results recorded before it existed). */
+  gaps?: BenchmarkGaps;
 }

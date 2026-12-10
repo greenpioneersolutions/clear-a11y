@@ -1,4 +1,5 @@
 import { getSuccessCriterion } from '@clear-a11y/core';
+import { gapsToMarkdown } from './gaps.js';
 import type { BenchmarkResult } from './types.js';
 
 const pct = (n: number | null) => (n === null ? 'n/a' : `${(n * 100).toFixed(1)}%`);
@@ -67,5 +68,6 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
     for (const m of r.missed)
       lines.push(`- \`${m.page}\` (${m.wcag.join(', ')}, ${m.layer}): ${m.description}`);
   }
+  if (r.gaps) lines.push(...gapsToMarkdown(r.gaps));
   return lines.join('\n') + '\n';
 }

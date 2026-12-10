@@ -1,4 +1,5 @@
 import { compareSc, getSuccessCriterion, type Tier } from '@clear-a11y/core';
+import { gapsToMarkdown } from './gaps.js';
 import type { ExternalBenchmarkResult } from './external.js';
 import type { BenchmarkResult } from './types.js';
 
@@ -93,6 +94,7 @@ export function externalBenchmarkToMarkdown(r: ExternalBenchmarkResult): string 
   }
   lines.push('', '## Missed issues, by success criterion', '');
   lines.push(gapTable(r));
+  if (o.gaps) lines.push(...gapsToMarkdown(o.gaps));
   return lines.join('\n') + '\n';
 }
 

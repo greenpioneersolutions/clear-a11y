@@ -27,9 +27,12 @@ export type ScanError = z.infer<typeof ScanErrorSchema>;
 /**
  * Why an engine did not finish its work on a page view (ADR 0026):
  * - `time-budget`: its per-page time budget ran out.
- * - `cap`: a count cap dropped findings or AI candidates in page order.
- * - `incomplete`: any other gap of an opt-in engine, such as a failed request, a skipped
- *   task or a call cap.
+ * - `cap`: any count or read cap that left items unchecked. That covers findings or AI
+ *   candidates dropped in page order, and also Tab stops, controls, click candidates and virtual
+ *   reader stops left unread, and the iframe limit of a keyboard walk.
+ * - `incomplete`: any other gap, from opt-in engines and also from default engines: engine-at
+ *   (a failed virtual read), engine-keyboard (a failed click-candidate or listener read, a Tab
+ *   cycle that left the page unvisited) and engine-native (a stuck walk).
  * An enum so later reasons can be added.
  */
 export const INCOMPLETE_PAGE_REASONS = ['time-budget', 'cap', 'incomplete'] as const;
@@ -153,9 +156,10 @@ export const ScanResultSchema = z.object({
   /**
    * Page views where an engine did not finish its work: it ran out of its per-page time budget
    * (`time-budget`: `states.budgetMs`, `widgets.budgetMs`, `at.budgetMs`, or engine-visual's
-   * implicit budget derived from `timeoutMs`), a count cap dropped findings or AI candidates
-   * (`cap`, optionally for one `ruleId`), or an opt-in engine had another gap there
-   * (`incomplete`). Run analytics makes such a run `partial` and leaves these page views out of
+   * implicit budget derived from `timeoutMs`), a count or read cap left items unchecked
+   * (`cap`: findings or AI candidates dropped, or Tab stops, controls, click candidates, virtual
+   * reader stops or an iframe left unread; optionally for one `ruleId`), or any other gap there
+   * (`incomplete`: an opt-in engine's, or a default engine's failed read or early Tab cycle). Run analytics makes such a run `partial` and leaves these page views out of
    * its page hashes, except for entries of opt-in engines (ai, persona), which drop their family
    * from `coverage.optIn` instead (decision 46), and diffs and retests don't count the findings they cover as fixed
    * (`stopCoversFinding`, ADR 0026). Exploration caps (`maxPerKind`, `maxStates`, ...) are not
