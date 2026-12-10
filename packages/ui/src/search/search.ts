@@ -1,0 +1,109 @@
+/**
+ * A small prefix search index, built when a report is written and queried in the browser.
+ * No network, no dependencies: sorted terms, posting lists of doc numbers, and binary search.
+ */
+export type SearchKind = 'view' | 'problem' | 'page' | 'wcag' | 'finding';
+
+/** What the writer indexes. `text` is searched but not stored. */
+export interface SearchDoc {
+  kind: SearchKind;
+  title: string;
+  subtitle: string;
+  href: string;
+  text: string;
+}
+
+/** What a search returns (and what the index stores per doc). */
+export interface SearchHit {
+  kind: SearchKind;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
+export interface SearchIndex {
+  v: 1;
+  docs: SearchHit[];
+  /** Every term, sorted by UTF-16 code unit (the default `sort()`). */
+  terms: string[];
+  /** `postings[i]` lists the docs (ascending) that contain `terms[i]`. */
+  postings: number[][];
+}
+
+const SPLIT = /[^\p{L}\p{N}.]+/u;
+const KIND_ORDER: readonly SearchKind[] = ['view', 'problem', 'page', 'wcag', 'finding'];
+
+/**
+ * Lowercased words. Dots stay inside words so "1.4.3" and "example.com" match as typed,
+ * and their parts are added too ("1", "4", "3", "example", "com").
+ */
+export function tokenize(text: string): string[] {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(SPLIT)) {
+    const word = raw.replace(/^\.+|\.+$/g, '');
+    if (!word) continue;
+    out.add(word);
+    if (word.includes('.')) for (const part of word.split('.')) if (part) out.add(part);
+  }
+  return [...out];
+}
+
+export function buildSearchIndex(docs: readonly SearchDoc[]): SearchIndex {
+  const map = new Map<string, number[]>();
+  docs.forEach((doc, i) => {
+    for (const term of tokenize(`${doc.title} ${doc.subtitle} ${doc.text}`)) {
+      const list = map.get(term);
+      if (list) list.push(i);
+      else map.set(term, [i]);
+    }
+  });
+  const terms = [...map.keys()].sort();
+  return {
+    v: 1,
+    docs: docs.map(({ kind, title, subtitle, href }) => ({ kind, title, subtitle, href })),
+    terms,
+    postings: terms.map((t) => map.get(t) ?? []),
+  };
+}
+
+function lowerBound(terms: readonly string[], prefix: string): number {
+  let lo = 0;
+  let hi = terms.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((terms[mid] as string) < prefix) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function docsWithPrefix(index: SearchIndex, prefix: string): Set<number> {
+  const out = new Set<number>();
+  for (let i = lowerBound(index.terms, prefix); i < index.terms.length; i++) {
+    if (!(index.terms[i] as string).startsWith(prefix)) break;
+    for (const d of index.postings[i] ?? []) out.add(d);
+  }
+  return out;
+}
+
+/** Docs matching every query word as a prefix. Title hits first, then by kind, then doc order. */
+export function searchIndex(index: SearchIndex, query: string, limit = 50): SearchHit[] {
+  const words = tokenize(query);
+  if (!words.length) return [];
+  let hits: Set<number> | undefined;
+  for (const word of words) {
+    const found = docsWithPrefix(index, word);
+    hits = hits ? new Set([...hits].filter((d) => found.has(d))) : found;
+    if (!hits.size) return [];
+  }
+  const score = (i: number) => {
+    const title = tokenize((index.docs[i] as SearchHit).title);
+    return words.filter((w) => title.some((t) => t.startsWith(w))).length;
+  };
+  const kind = (i: number) => KIND_ORDER.indexOf((index.docs[i] as SearchHit).kind);
+  return [...(hits ?? [])]
+    .map((i) => ({ i, s: score(i) }))
+    .sort((a, b) => b.s - a.s || kind(a.i) - kind(b.i) || a.i - b.i)
+    .slice(0, limit)
+    .map(({ i }) => index.docs[i] as SearchHit);
+}
