@@ -1,4 +1,10 @@
-import { coveredPageKeys, hashPage, pageKey } from './page-hash.js';
+import {
+  coveredPageKeys,
+  coveredPageViews,
+  hashPage,
+  pageKey,
+  pageViewCoverage,
+} from './page-hash.js';
 
 describe('pageKey', () => {
   it('keeps origin and path and drops query and fragment', () => {
@@ -166,5 +172,40 @@ describe('coveredPageKeys: engine-states on default (ADR 0026)', () => {
       'mobile default https://a.test/a',
       'mobile form-empty#x https://a.test/a',
     ]);
+  });
+});
+
+describe('pageViewCoverage', () => {
+  it('splits page views into covered and incomplete, keeping the first URL as scanned', () => {
+    const coverage = pageViewCoverage({
+      pages: [
+        { url: 'https://a.test/b?x=1', viewport: 'desktop', states: ['default'] },
+        { url: 'https://a.test/b?x=2', viewport: 'desktop', states: ['default'], error: 'x' },
+        { url: 'https://a.test/down?x=1', viewport: 'desktop', states: [], error: 'x' },
+        { url: 'https://a.test/c', viewport: 'desktop', states: ['default', 'menu'] },
+      ],
+      errors: [
+        {
+          url: 'https://a.test/c',
+          state: 'menu',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          message: 'x',
+        },
+      ],
+    });
+    expect(coverage).toEqual({
+      // The key of /b is covered by its first URL, so the failed load of the second isn't listed.
+      covered: [
+        { url: 'https://a.test/b?x=1', state: 'default', viewport: 'desktop' },
+        { url: 'https://a.test/c', state: 'default', viewport: 'desktop' },
+      ],
+      // A page that failed to load with no states counts as its default state.
+      incomplete: [
+        { url: 'https://a.test/down?x=1', state: 'default', viewport: 'desktop' },
+        { url: 'https://a.test/c', state: 'menu', viewport: 'desktop' },
+      ],
+    });
+    expect(coveredPageViews({ pages: [], errors: [] })).toEqual([]);
   });
 });
