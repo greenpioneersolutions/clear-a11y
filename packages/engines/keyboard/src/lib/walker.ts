@@ -13,7 +13,7 @@ export type WalkEnd =
   | 'wrapped'
   /** A stop repeated: Tab is circling. */
   | 'cycle'
-  /** Hit `maxStops`. */
+  /** Used all `maxStops` presses without wrapping, cycling or getting stuck in a frame. */
   | 'max'
   /** Focus stayed inside an iframe we can't look into. */
   | 'frame';

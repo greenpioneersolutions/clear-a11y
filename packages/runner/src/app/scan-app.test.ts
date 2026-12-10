@@ -446,6 +446,84 @@ describe('scanCaptures', () => {
     expect(result.summary.resolved).toBe(1);
   });
 
+  it('records reportIncomplete as an incompletePages entry on the screen it ran on (ADR 0026)', async () => {
+    mocks.engines.list = [
+      engine('engine-native', (ctx) => {
+        ctx.reportIncomplete?.('cap', { ruleId: 'native/keyboard-order' });
+        // A repeat with a more informative reason replaces the stored one.
+        ctx.reportIncomplete?.('time-budget', { ruleId: 'native/keyboard-order' });
+        // An empty rule id is an engine-wide entry.
+        ctx.reportIncomplete?.('cap', { ruleId: '' });
+        return [findingOn(ctx)];
+      }),
+    ];
+
+    const result = await scanCaptures([captureOf('home')], { config: resolveConfig({}) });
+
+    const view = { url: 'app://org.example/home', state: 'default', viewport: 'Pixel 8' };
+    expect(result.incompletePages).toEqual([
+      { ...view, engine: 'engine-native', reason: 'cap' },
+      { ...view, engine: 'engine-native', reason: 'time-budget', ruleId: 'native/keyboard-order' },
+    ]);
+    // engine-native is not an opt-in engine: no family is flagged.
+    expect(result).not.toHaveProperty('incompleteFamilies');
+    expect(result.findings).toHaveLength(1);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('flags the ai family for an ai-native-label-quality entry (decision 46)', async () => {
+    mocks.engines.list = [
+      engine('ai-native-label-quality', (ctx) => {
+        ctx.reportIncomplete?.('cap', { ruleId: 'ai/native-label-quality' });
+        return [];
+      }),
+      oneFinding(),
+    ];
+
+    const result = await scanCaptures([captureOf('home'), captureOf('cart')], {
+      config: resolveConfig({}),
+    });
+
+    expect(result.incompletePages).toEqual(
+      ['cart', 'home'].map((screen) => ({
+        url: `app://org.example/${screen}`,
+        state: 'default',
+        viewport: 'Pixel 8',
+        engine: 'ai-native-label-quality',
+        reason: 'cap',
+        ruleId: 'ai/native-label-quality',
+      })),
+    );
+    expect(result.incompleteFamilies).toEqual(['ai']);
+  });
+
+  it('ignores reports from an engine that timed out and kept running', async () => {
+    let late: (() => void) | undefined;
+    mocks.engines.list = [
+      engine(
+        'engine-native',
+        (ctx) =>
+          new Promise<Finding[]>(() => {
+            late = () => ctx.reportIncomplete?.('incomplete');
+          }),
+      ),
+    ];
+
+    const result = await scanCaptures([captureOf('home')], {
+      config: resolveConfig({ timeoutMs: 1 }),
+    });
+    late?.();
+
+    expect(result.errors.map((e) => e.engine)).toEqual(['engine-native']);
+    expect(result).not.toHaveProperty('incompletePages');
+  });
+
+  it('leaves incompletePages out when no engine reports a gap', async () => {
+    const result = await scanCaptures([captureOf('home')], { config: resolveConfig({}) });
+    expect(result).not.toHaveProperty('incompletePages');
+    expect(result).not.toHaveProperty('incompleteFamilies');
+  });
+
   it('is an empty result for no captures', async () => {
     const result = await scanCaptures([], { config: resolveConfig({}) });
     expect(result.pages).toEqual([]);
@@ -826,5 +904,44 @@ describe('scanApp', () => {
 
     expect(device.calls).not.toContain('tap');
     expect(result.pages[0]?.states).toEqual(['default']);
+  });
+
+  it('records a gap on the explored state the engine reported it from', async () => {
+    const menuButton = node({
+      path: '0/0',
+      type: 'android.widget.Button',
+      role: 'button',
+      label: 'Open menu',
+      id: 'open_menu',
+      bounds: { x: 10, y: 10, width: 48, height: 48 },
+      accessible: true,
+      actionable: true,
+      focusable: true,
+    });
+    const menu = node({}, [
+      node({ path: '0/0', role: 'menuitem', label: 'Profile', accessible: true, actionable: true }),
+    ]);
+    const device = fakeDevice('android', { home: node({}, [menuButton]), afterTap: menu });
+    mocks.engines.list = [
+      engine('engine-native', (ctx) => {
+        if (ctx.state !== 'default') ctx.reportIncomplete?.('time-budget');
+        return [];
+      }),
+    ];
+
+    const result = await scanApp({
+      config: configFor({ screens: ['app://screen/home'], explore: { enabled: true } }),
+      openSession: device.openSession,
+    });
+
+    expect(result.incompletePages).toEqual([
+      {
+        url: 'app://org.example/home',
+        state: 'tap:id=open_menu',
+        viewport: 'Pixel 8',
+        engine: 'engine-native',
+        reason: 'time-budget',
+      },
+    ]);
   });
 });

@@ -5,7 +5,7 @@ Run [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) inside the
 - A WebdriverIO service: `await browser.a11yScan('checkout')` scans the screen the test is on.
 - A runner-neutral API, `createNativeA11y()`, for any test runner that can read the page source (Appium XML) of the screen.
 - `expectNoViolations()` fails a test on new `violation`s by default. Pick another tier with `failOn`, or keep known findings from failing with a `baseline` report.
-- One merged report (`report.json` and `report.html` by default) for every screen scanned, with findings deduplicated by id.
+- One merged report (`report.json` and `report.html` by default) for every screen scanned, with findings deduplicated by id. Screens an engine did not finish (`incompletePages`) and opt-in families that did not finish (`incompleteFamilies`) are carried into the merged report, so a later retest or run comparison doesn't count their findings as fixed.
 
 ## Install
 

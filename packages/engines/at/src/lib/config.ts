@@ -11,7 +11,11 @@ export const AtConfigSchema = z.object({
    * it would say: reading order, heading and landmark navigation, repeated announcements.
    */
   virtualScreenReader: z.boolean().default(true),
-  /** Stop the virtual screen reader after this many stops, so very long pages stay fast. */
+  /**
+   * Stop the virtual screen reader after this many stops, so very long pages stay fast. A read
+   * cap: reaching it is reported (reason `cap`, for each virtual-screen-reader rule), so the page
+   * view becomes partial and loses its page hash. Raising it trades that back.
+   */
   virtualMaxStops: z.number().int().positive().default(1_500),
   /** Press up to this many buttons per page to watch for status messages and toggles. 0 disables. */
   probeButtons: z.number().int().nonnegative().default(20),

@@ -79,7 +79,14 @@ const CaptureFileSchema = z.object({
   url: z.string(),
   device: z.string(),
   snapshots: z.array(SnapshotEntrySchema),
-  keyboard: z.object({ cycled: z.boolean(), stops: z.array(StopEntrySchema) }).optional(),
+  keyboard: z
+    .object({
+      cycled: z.boolean(),
+      // Optional: files saved before the walk cap was recorded (#74) still parse, as uncut walks.
+      truncated: z.literal(true).optional(),
+      stops: z.array(StopEntrySchema),
+    })
+    .optional(),
   platformAudit: z.array(AuditIssueSchema).optional(),
   spoken: z.array(z.string()).optional(),
 });
@@ -150,7 +157,11 @@ export async function saveCapture(dir: string, capture: ScreenCapture): Promise<
         unfocusedCrop,
       };
     });
-    keyboard = { cycled: capture.keyboard.cycled, stops };
+    keyboard = {
+      cycled: capture.keyboard.cycled,
+      ...(capture.keyboard.truncated ? { truncated: true as const } : {}),
+      stops,
+    };
   }
 
   const file: CaptureFile = {
@@ -262,7 +273,11 @@ export async function loadCapture(dir: string): Promise<ScreenCapture> {
         stop.unfocusedCrop = new Uint8Array(await readInside(dir, s.unfocusedCrop));
       stops.push(stop);
     }
-    capture.keyboard = { cycled: file.keyboard.cycled, stops };
+    capture.keyboard = {
+      cycled: file.keyboard.cycled,
+      ...(file.keyboard.truncated ? { truncated: true as const } : {}),
+      stops,
+    };
   }
   if (file.platformAudit) capture.platformAudit = file.platformAudit as PlatformAuditIssue[];
   if (file.spoken) capture.spoken = file.spoken;

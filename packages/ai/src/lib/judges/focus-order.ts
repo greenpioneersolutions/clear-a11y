@@ -10,7 +10,8 @@ export interface PathStop {
   rect: Rect;
 }
 
-const MAX_STOPS = 40;
+/** Most stops of the sequential order sent to the model. */
+export const MAX_STOPS = 40;
 /** Pixels of tolerance before a move counts as going up or left. */
 const SLACK = 5;
 
@@ -68,7 +69,7 @@ export const focusOrderJudge: Judge = {
   promptVersion: 1,
   fix: 'Make the DOM order match the visual and task order (remove positive tabindex values, reorder the markup instead of repositioning it with CSS).',
   runsIn: isDefaultState,
-  async select(ctx) {
+  async select(ctx, { capped }) {
     await ensureToolkit(ctx.page);
     const raw = await ctx.page.evaluate(() => {
       const h = window.__clearA11y!;
@@ -85,7 +86,9 @@ export const focusOrderJudge: Judge = {
         rect: h.rect(el),
       }));
     });
-    const ordered = sequentialOrder(raw).slice(0, MAX_STOPS);
+    const sequential = sequentialOrder(raw);
+    if (sequential.length > MAX_STOPS) capped?.();
+    const ordered = sequential.slice(0, MAX_STOPS);
     const stops: PathStop[] = ordered.map((s, index) => ({
       index,
       selector: s.selector,

@@ -16,6 +16,18 @@ export { ENGINE_NAME };
 const describe = (c: { role: string; name: string }) => `${c.role} ${quote(c.name)}`;
 
 /**
+ * The rules that read the collected controls. `voice.maxControls` is a read cap: when it stops
+ * the collection, each of these reports `cap` for the page view. The clickable rules
+ * (non-actionable-match, hidden-from-numbers) read the clickables, which `maxClickables` samples
+ * on purpose, so they stay covered.
+ */
+export const CONTROL_RULE_IDS: readonly string[] = [
+  noMatchRule.id,
+  ambiguousNameRule.id,
+  noVisibleLabelRule.id,
+];
+
+/**
  * Voice control engine. It reads the page the way Dragon, Apple Voice Control and Windows Voice
  * Access do (the actionable nodes of the accessibility tree and their names), then simulates the
  * commands a voice user speaks: "click <the label they see>" for every visible control, and
@@ -27,7 +39,10 @@ export function createVoiceEngine(): Engine {
     mutatesPage: false,
     async run(ctx: PageContext): Promise<Finding[]> {
       const config = parseVoiceConfig(ctx.config.voice);
-      const { controls, clickables } = await collectVoiceView(ctx.page, config);
+      const { controls, clickables, truncated } = await collectVoiceView(ctx.page, config);
+      if (truncated) {
+        for (const ruleId of CONTROL_RULE_IDS) ctx.reportIncomplete?.('cap', { ruleId });
+      }
       const findings: Finding[] = [];
       const numbered = controls.length;
 

@@ -1,5 +1,8 @@
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, takeUpTo, type Judge } from './types.js';
+import { callOnce, cappedIfFull, isDefaultState, quote, takeUpTo, type Judge } from './types.js';
+
+/** Most links one page read returns, in page order. */
+export const MAX_LINKS_READ = 500;
 
 /** Link texts that say nothing about the destination on their own. */
 export const GENERIC_LINK_TEXT = new Set([
@@ -98,14 +101,15 @@ export const linkPurposeJudge: Judge = {
   promptVersion: 1,
   fix: 'Make the link text say where it goes ("Download the 2025 annual report"), or add the missing context to the same sentence, list item or an aria-describedby description.',
   runsIn: isDefaultState,
-  async select(ctx, { limit, capped }) {
+  async select(ctx, { limit, capped: report }) {
+    const capped = callOnce(report);
     await ensureToolkit(ctx.page);
-    const links = await ctx.page.evaluate((): RawLink[] => {
+    const links = await ctx.page.evaluate((max: number): RawLink[] => {
       const h = window.__clearA11y!;
       const t = window.__clearA11yAi!;
       return Array.from(document.querySelectorAll('a[href], [role=link]'))
         .filter((el) => h.isVisible(el) && !t.hidden(el))
-        .slice(0, 500)
+        .slice(0, max)
         .map((el) => ({
           selector: h.selector(el),
           text: t.name(el),
@@ -116,7 +120,8 @@ export const linkPurposeJudge: Judge = {
           title: t.clean(el.getAttribute('title'), 120),
           html: h.snippet(el),
         }));
-    });
+    }, MAX_LINKS_READ);
+    cappedIfFull(links, MAX_LINKS_READ, capped);
     const pageTitle = links.length ? await ctx.page.title().catch(() => '') : '';
     return pickLinkCandidates(links, limit, capped).map(({ link, sameTextOtherHrefs }) => ({
       selector: link.selector,

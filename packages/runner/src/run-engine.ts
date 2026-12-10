@@ -1,26 +1,8 @@
 import type { Engine, Logger, PageContext } from '@clear-a11y/browser';
-import {
-  incompletePageKey,
-  IncompletePageSchema,
-  PassRecordSchema,
-  type ClearA11yConfig,
-  type Finding,
-} from '@clear-a11y/core';
-import type {
-  IncompletePage,
-  IncompletePageReason,
-  ScanError,
-  ScannedPage,
-  PassRecord,
-} from '@clear-a11y/core';
+import { PassRecordSchema, type ClearA11yConfig, type Finding } from '@clear-a11y/core';
+import type { IncompletePage, ScanError, ScannedPage, PassRecord } from '@clear-a11y/core';
+import { createIncompleteRecorder } from './incomplete-recorder.js';
 import { withTimeout } from './timeout.js';
-
-/** How much a reason says about the gap: a more informative later report replaces the entry. */
-const REASON_RANK: Record<IncompletePageReason, number> = {
-  cap: 0,
-  'time-budget': 1,
-  incomplete: 2,
-};
 
 /** Where `runEngine` collects an engine's output. */
 export interface EngineOutput {
@@ -47,36 +29,15 @@ export async function runEngine(
   // Passes and reports are tagged with the engine the runner called, so an engine can't speak for
   // another. Calls arriving after the engine settled (it timed out and kept running) are ignored.
   let open = true;
-  const reported = new Map<string, IncompletePage>();
-  const reportIncomplete: NonNullable<PageContext['reportIncomplete']> = (reason, opts) => {
-    if (!open) return;
-    const entry = IncompletePageSchema.safeParse({
-      url: ctx.url,
-      state: ctx.state,
-      viewport: ctx.viewport.name,
-      engine: engine.name,
-      reason,
-      // An empty rule id can't narrow the entry, so it covers the whole engine (claim less).
-      ...(opts?.ruleId ? { ruleId: opts.ruleId } : {}),
-    });
-    if (!entry.success) {
-      options.log.debug(`${engine.name}: invalid incomplete report ignored`, { reason, ...opts });
-      return;
-    }
-    // One entry per key (this page view and the rule id), however many loops the budget or a cap
-    // cut. A repeat keeps the more informative reason: incomplete > time-budget > cap.
-    const key = incompletePageKey(entry.data);
-    const previous = reported.get(key);
-    if (previous) {
-      // `previous` is the object already in `out.incompletePages`; nothing copies that list before
-      // the engine settles (and late calls are ignored), so updating it in place is safe.
-      if (REASON_RANK[entry.data.reason] > REASON_RANK[previous.reason])
-        previous.reason = entry.data.reason;
-      return;
-    }
-    reported.set(key, entry.data);
-    (out.incompletePages ??= []).push(entry.data);
-  };
+  const recorder = createIncompleteRecorder({
+    engine: engine.name,
+    log: options.log,
+    push: (entry) => {
+      (out.incompletePages ??= []).push(entry);
+    },
+  });
+  const reportIncomplete: NonNullable<PageContext['reportIncomplete']> = (reason, opts) =>
+    recorder.report({ url: ctx.url, state: ctx.state, viewport: ctx.viewport.name }, reason, opts);
   const ctx = makeCtx((pass) => {
     if (!open) return;
     const record = PassRecordSchema.safeParse({
@@ -103,6 +64,7 @@ export async function runEngine(
     });
   } finally {
     open = false;
+    recorder.close();
   }
 }
 

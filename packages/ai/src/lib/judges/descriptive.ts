@@ -1,5 +1,8 @@
 import { ensureToolkit } from './page-toolkit.js';
-import { isDefaultState, quote, takeUpTo, type Judge } from './types.js';
+import { callOnce, cappedIfFull, isDefaultState, quote, takeUpTo, type Judge } from './types.js';
+
+/** Most headings and labels one page read returns, headings first then labels. */
+export const MAX_ITEMS_READ = 300;
 
 /** Words that describe nothing when they are the whole heading or label. */
 const VAGUE = new Set([
@@ -87,9 +90,10 @@ export const descriptiveJudge: Judge = {
   promptVersion: 1,
   fix: 'Rewrite the heading or label so it says what the section is about or what to enter ("Delivery address", not "Section 2" or "Info").',
   runsIn: isDefaultState,
-  async select(ctx, { limit, capped }) {
+  async select(ctx, { limit, capped: report }) {
+    const capped = callOnce(report);
     await ensureToolkit(ctx.page);
-    const items = await ctx.page.evaluate((): RawHeadingOrLabel[] => {
+    const items = await ctx.page.evaluate((max: number): RawHeadingOrLabel[] => {
       const h = window.__clearA11y!;
       const t = window.__clearA11yAi!;
       const followingText = (el: Element): string => {
@@ -131,8 +135,9 @@ export const descriptiveJudge: Judge = {
             html: h.snippet(el),
           };
         });
-      return [...headings, ...labels].slice(0, 300);
-    });
+      return [...headings, ...labels].slice(0, max);
+    }, MAX_ITEMS_READ);
+    cappedIfFull(items, MAX_ITEMS_READ, capped);
     const pageTitle = items.length ? await ctx.page.title().catch(() => '') : '';
     return pickDescriptiveCandidates(items, limit, capped).map((item) => ({
       selector: item.selector,
