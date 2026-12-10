@@ -181,8 +181,10 @@ export interface ScreenContext {
    * Reports that the engine did not finish its work on this screen and state (ADR 0026). Same
    * contract as the web `PageContext.reportIncomplete`:
    * - `time-budget`: its time budget ran out and it skipped work it would otherwise have done.
-   * - `cap`: a count cap dropped findings or AI candidates in screen order.
-   * - `incomplete`: any other gap of an opt-in engine (a failed request, a call cap).
+   * - `cap`: a count or read cap left items unchecked: findings, AI candidates, or screen items
+   *   such as tab stops and controls.
+   * - `incomplete`: any other gap, such as a failed request or read, a skipped task, or a call
+   *   cap. Default engines may report it too (engine-native does for a stuck keyboard walk).
    * Pass `{ ruleId }` when only one rule's findings went unchecked; without it the report covers
    * every finding of the engine on this screen and state. The runner tags it with the engine
    * name, the screen URL, the state and the device (the viewport), and lists it in
