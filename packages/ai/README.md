@@ -204,7 +204,7 @@ const engine = createAiEngine(config, createProvider(config.ai));
 const findings = await engine.run(pageContext); // PageContext from @clear-a11y/browser
 ```
 
-For native app screens, `createNativeAiEngine(config, createProvider(config.ai))` returns an engine whose `run` takes a `ScreenContext` from `@clear-a11y/device`. It reports its per-screen gaps through `ScreenContext.reportIncomplete`: `cap` for `ai/native-label-quality` when `ai.maxCallsPerPage` cut the screen's labels, `time-budget` when the time budget did, and `incomplete` for a failed request, candidate selection throwing, `ai.maxCallsPerScan` or the engine disabled after a fatal provider error. `selectNativeLabelCandidates(capture)` is the deterministic candidate picker on its own, handy for checking what would be sent without calling a model.
+For native app screens, `createNativeAiEngine(config, createProvider(config.ai))` returns an engine whose `run` takes a `ScreenContext` from `@clear-a11y/device`. It reports its per-screen gaps through `ScreenContext.reportIncomplete`: `cap` for `ai/native-label-quality` when the screen has more than 20 labeled controls and images or `ai.maxCallsPerPage` cut the screen's labels, `time-budget` when the time budget did, and `incomplete` for a failed request, candidate selection throwing, `ai.maxCallsPerScan` or the engine disabled after a fatal provider error. `selectNativeLabelCandidates(capture)` is the deterministic candidate picker on its own, handy for checking what would be sent without calling a model.
 
 ## Development
 
