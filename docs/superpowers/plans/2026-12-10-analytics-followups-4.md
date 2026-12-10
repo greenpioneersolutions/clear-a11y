@@ -32,12 +32,12 @@
     - `max` (`keyboard.maxStops`): `cap`. This is unchanged from decision 51.
     - `frame` (more than `MAX_FRAME_PRESSES`, 50, presses inside one iframe): `cap`. It is a fixed read limit, and the stops after the iframe went unvisited.
     - `cycle` (a stop repeated): no gap when either of these holds:
-      - the walk visited at least as many stops as the page has tabbable elements (`walk.stops.length >= tabbableCount`, using `countTabbable` from `page-scripts.ts`, which skips inert and hidden elements). The cycle was the whole Tab order; some pages wrap from last to first without leaving the document.
+      - every light-DOM tabbable element is among the walk's stops, and no open shadow root holds a tabbable element. A page script `listTabbable` (`page-scripts.ts`, the same filter as `countTabbable`, which skips inert and hidden elements) returns `{ selectors, inShadow }`; the selectors are built with the same `h.selector(el)` as `describeActive`, so they compare with stop selectors. The cycle was the whole Tab order; some pages wrap from last to first without leaving the document. This compares sets, not counts (changed after the final review, I1): with a count, extra stops the count misses (opacity-0 inputs, focusable scrollers, shadow-DOM internals) could make up for unvisited ones. A page with tabbable elements in shadow DOM is never exempt, because walk selectors don't tell shadow-DOM instances apart.
       - the state is a dialog state (`isDialogKind(stateMeta.kind)`: modal, dialog, alertdialog), an overlay selector was found, and every member of the cycle (`detectCycle(walk.sequence).members`) is a stop with `inOverlay: true`. A dialog keeps focus inside on purpose, so the dialog's Tab order is the state's Tab order.
-    - Any other `cycle` is `incomplete`. That includes a failed `countTabbable` (`null`: claim less) and a cycle that `keyboard/keyboard-trap` reports as a trap. The trap finding reports the barrier itself, but the stops after the cycle still went unvisited.
+    - Any other `cycle` is `incomplete`. That includes a failed `listTabbable` (`null`: claim less) and a cycle that `keyboard/keyboard-trap` reports as a trap. The trap finding reports the barrier itself, but the stops after the cycle still went unvisited.
     - Every report is engine-wide (no rule id), as `max` already is, because every walk-based check reads the walk.
     - Menus and popovers don't get the overlay exemption: they aren't expected to hold focus, so a cycle inside one leaves the rest of the page unvisited.
-    - Cost: a page whose Tab order circles without leaving the document (a focus trap, or a non-dialog widget that cycles focus) becomes `partial` and loses its page hash. Raising an option can't trade this back: the page has to stop trapping focus.
+    - Cost: a page that traps focus, a widget that keeps Tab (even one with a documented exit, such as a code editor), or an iframe with more than 50 Tab stops becomes `partial` and loses its page hash, and no option trades it back.
 53. **A failed listener read is reported (engine-keyboard).**
     - `collectClickCandidates` (`packages/engines/keyboard/src/lib/listeners.ts`) currently calls `markListenerTargets(page, max).catch(() => false)`. A failed DevTools read is treated as "nothing left", and `markListenerTargets` returns `false` when `Runtime.evaluate('document')` gives no `objectId`.
     - In both cases, listener-only click targets (no `onclick`, no pointer cursor) are never examined. Their `keyboard/click-not-focusable` findings disappear and look fixed.
@@ -62,9 +62,9 @@
       - The `INCOMPLETE_PAGE_REASONS` doc: `cap` is any count or read cap that left items unchecked. That covers findings or AI candidates dropped in page order, and also Tab stops, controls, click candidates and virtual reader stops left unread, and the iframe limit of a keyboard walk. `incomplete` is any other gap, from opt-in engines and also from default engines: engine-at (a failed virtual read), engine-keyboard (a failed click-candidate or listener read, a Tab cycle that left the page unvisited) and engine-native (a stuck walk).
       - The `incompletePages` describe on `ScanResultSchema`: same wording, briefly.
       - Match the wording of the `PageContext.reportIncomplete` comment in `packages/browser/src/types.ts` and the `ScreenContext.reportIncomplete` comment in `packages/device/src/types.ts`. If those comments don't mention the new keyboard cases from decisions 52–53, update them too.
-    - `packages/core/src/retest.ts`, `ENGINE_NOT_FINISHED.cap`: `'stopped at its cap on this page in this retest, so this finding may not have been checked'`. It must read correctly for both count caps and read caps. Update any test asserting the old string.
+    - `packages/core/src/retest.ts`, `ENGINE_NOT_FINISHED.cap`: `'stopped at its cap on this page in this retest'`. The note composes it as `${engine} ${reason text}, so ${ruleId} was not re-checked.`, so the string carries no "so" clause of its own (final review I2). It must read correctly for both count caps and read caps. Update any test asserting the old string.
     - `packages/core/src/config.ts`, `native.maxTabStops` describe: `'Upper limit on Tab presses per screen for \`native.keyboard\`. A walk that uses every press is reported as a cap for the keyboard rules: the app run becomes partial and the screen loses its page hash. Raise it to trade that back, at one device round trip per press.'`
-    - `packages/core/src/analytics.ts`, the `analytics.scope` describe: keep "Volume caps such as `keyboard.maxStops` are not narrowing" and add one sentence: "Reaching a read cap still makes the run `partial` on the pages where it happened (ADR 0026)." Keep the rest unchanged.
+    - `packages/core/src/analytics.ts`, the `analytics.scope` describe: end with "Volume caps such as `widgets.maxPerKind` are not narrowing. Reaching a read cap such as `keyboard.maxStops` still makes the run `partial` and leaves that page out of the page hashes (ADR 0026)." (`keyboard.maxStops` is a read cap since decision 51, so it is no longer the volume-cap example; changed after the final review.) Keep the rest unchanged.
     - Regenerate the config docs.
 
 ---
@@ -72,12 +72,15 @@
 ### Task 1: engine-keyboard reports early walk ends (decision 52)
 
 **Files:**
+
 - Modify: `packages/engines/keyboard/src/lib/engine.ts` (replace `reportWalkCap` with `walkGap` + `reportWalkGap`; call site after `walkFocus` in `runKeyboard`)
 - Modify: `packages/engines/keyboard/src/lib/engine.test.ts` (replace the `reportWalkCap` tests)
 - Modify: `packages/engines/keyboard/README.md`, `docs/adr/0026-run-analytics-v2.md`
 
 **Interfaces:**
+
 - Produces (exported from `engine.ts` for tests, not from the package index unless `reportWalkCap` was exported there; check `src/index.ts` and keep the public surface the same, or replace the export if it was public):
+  (After the final review, I1: `tabbableCount` became `tabbable: { selectors: readonly string[]; inShadow: boolean } | null`, read with `listTabbable`; `checkTrap` keeps its `countTabbable` read. See decision 52.)
   ```ts
   export interface WalkGapFacts {
     /** `countTabbable()` result; null when it failed or wasn't needed. */
@@ -86,8 +89,14 @@
     dialogOverlay: boolean;
   }
   /** Pure: did the walk leave part of the Tab order unvisited? (ADR 0026, decision 52) */
-  export function walkGap(walk: Pick<WalkResult, 'end' | 'stops' | 'sequence'>, facts: WalkGapFacts): 'cap' | 'incomplete' | null;
-  export function reportWalkGap(ctx: Pick<PageContext, 'reportIncomplete'>, gap: 'cap' | 'incomplete' | null): void; // engine-wide entry, no rule id
+  export function walkGap(
+    walk: Pick<WalkResult, 'end' | 'stops' | 'sequence'>,
+    facts: WalkGapFacts,
+  ): 'cap' | 'incomplete' | null;
+  export function reportWalkGap(
+    ctx: Pick<PageContext, 'reportIncomplete'>,
+    gap: 'cap' | 'incomplete' | null,
+  ): void; // engine-wide entry, no rule id
   ```
 - In `runKeyboard`, compute `tabbableCount` only when `walk.end === 'cycle'`. Do it right after the walk and before any check presses keys: `await page.evaluate(countTabbable).catch(() => null)`. `dialogOverlay` is `isDialogKind(meta?.kind) && overlaySelector !== null`. `checkTrap` may take the precomputed count instead of calling `countTabbable` again, but only if that's a small change. Keep its behavior identical.
 
@@ -110,6 +119,7 @@
   - It tolerates a ctx without `reportIncomplete`.
 
   Build `WalkStop` objects with a small helper. Look at the existing tests in the file for the stop shape.
+
 - [ ] **Step 2: Implement** `walkGap` and `reportWalkGap`, wire them into `runKeyboard`, and remove `reportWalkCap`, updating any imports. Use `detectCycle` from `./trap.js`. If `detectCycle` returns null for a `cycle` end, treat the walk as `incomplete`.
 - [ ] **Step 3: Docs.**
   - ADR 0026:
@@ -122,12 +132,14 @@
 ### Task 2: engine-keyboard reports a failed listener read (decision 53)
 
 **Files:**
+
 - Modify: `packages/engines/keyboard/src/lib/listeners.ts` (`markListenerTargets` result, `collectClickCandidates` return)
 - Modify: `packages/engines/keyboard/src/lib/engine.ts` (`checkClickable`)
 - Test: the existing tests for `checkClickable` / `collectClickCandidates` (find them with `command grep -rn "checkClickable\|collectClickCandidates" packages/engines/keyboard/src`)
 - Modify: `packages/engines/keyboard/README.md`, `docs/adr/0026-run-analytics-v2.md`
 
 **Interfaces:**
+
 - `markListenerTargets` returns `'left' | 'done' | 'failed'`, or another clear shape you choose. `'failed'` covers both a missing `objectId` and a thrown error. `collectClickCandidates` catches the throw itself.
 - `collectClickCandidates(page, max): Promise<{ candidates: ClickCandidateInfo[]; truncated: boolean; listenersFailed: boolean }>`. `truncated` stays `clickReadCapped({ listenersLeft, poolFull })`, and `listenersLeft` is false when the read failed.
 - `checkClickable`:
@@ -148,20 +160,33 @@
 ### Task 3: the benchmark tallies gaps (decision 54)
 
 **Files:**
+
 - Create: `packages/runner/src/benchmark/gaps.ts`, `packages/runner/src/benchmark/gaps.test.ts`
 - Modify: `packages/runner/src/benchmark/types.ts` (`BenchmarkGaps`, `gaps?` on `BenchmarkResult`), the external result type (wherever `ExternalBenchmarkResult` lives), `fixtures.ts`, `external.ts`, `report.ts`, `external-report.ts`, `packages/runner/src/benchmark/index.ts` (export `BenchmarkGaps`, `createGapTally`), and the runner's public index if the benchmark exports are re-exported there.
 - Test: `gaps.test.ts`, plus the existing report tests for the markdown section (find with `command grep -rln "benchmarkToMarkdown\|externalBenchmarkToMarkdown" packages/runner/src`).
 - Modify: `tools/bench/README.md` and `docs/benchmark-external.md` (one short paragraph on the gaps section each). Also update the docs site's benchmark page if it describes the report sections (`command grep -rln "byLayer\|by layer" apps/docs/content`).
 
 **Interfaces:**
+
 - ```ts
-  export interface BenchmarkGapEntry { engine: string; reason: IncompletePageReason; ruleId?: string; pageViews: number }
+  export interface BenchmarkGapEntry {
+    engine: string;
+    reason: IncompletePageReason;
+    ruleId?: string;
+    pageViews: number;
+  }
   export interface BenchmarkGaps {
-    scans: number; scansPartial: number;
-    pageViews: number; pageViewsWithGap: number; pageViewsPartial: number;
+    scans: number;
+    scansPartial: number;
+    pageViews: number;
+    pageViewsWithGap: number;
+    pageViewsPartial: number;
     entries: BenchmarkGapEntry[];
   }
-  export function createGapTally(): { add(result: Pick<ScanResult, 'pages' | 'incompletePages'>): void; summary(): BenchmarkGaps };
+  export function createGapTally(): {
+    add(result: Pick<ScanResult, 'pages' | 'incompletePages'>): void;
+    summary(): BenchmarkGaps;
+  };
   ```
 - An entry's `pageViews` counts distinct `(url, state, viewport)` for that `(engine, reason, ruleId)`. Entries from the same page view in two different scans count twice. Count the page views each scan reports; don't dedupe across scans.
 
@@ -177,6 +202,7 @@
   Add a markdown test for each report:
   - The section appears with the rate line and the table when `gaps` is set.
   - It's absent when `gaps` is unset.
+
 - [ ] **Step 2: Implement** the tally and wire it into `runFixtureBenchmark` and `runExternalBenchmark`. Scoring must not change.
 - [ ] **Step 3: Docs** as listed above.
 - [ ] **Step 4:** Run the new and changed test files, typecheck and lint for `@clear-a11y/runner` and `bench`, and prettier. Then commit: `feat(runner): tally scan gaps in the benchmark`.
@@ -184,6 +210,7 @@
 ### Task 4: core wording (#80, decision 55) and final docs
 
 **Files:**
+
 - Modify: `packages/core/src/report.ts`, `packages/core/src/retest.ts` (+ its test), `packages/core/src/config.ts`, `packages/core/src/analytics.ts`, possibly `packages/browser/src/types.ts` and `packages/device/src/types.ts` comments.
 - Regenerate: the generated config docs (`pnpm nx run docs:generate`; commit what it changes).
 - Modify: `docs/adr/0026-run-analytics-v2.md`:
