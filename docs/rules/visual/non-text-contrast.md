@@ -20,7 +20,7 @@ People with low vision, and anyone using a dim or glare-affected screen. If they
 
 ## How it's measured
 
-The engine scrolls the control into view (inside any scrolling dialog or list too) and takes one screenshot of it as it is on screen, with 4px padding. Fixed content such as an open modal `<dialog>` is measured where people see it. A control that doesn't fit in the viewport is captured from the whole page instead. For each side, the engine samples the middle 60% of:
+The engine scrolls the control into view (inside any scrolling dialog or list too) and takes one screenshot of it as it is on screen, with 4px padding. Fixed content such as an open modal `<dialog>` is measured where people see it. A control that has focus is blurred first and focused again afterwards, so it is measured without its focus ring. A ring can reach 3:1 and hide a faint resting border, which people see everywhere else. When the checks are done, the page and every dialog or list that scrolls inside itself are put back where they were. For each side, the engine samples the middle 60% of:
 
 - a line 2px **outside** the border box (the page behind the control),
 - every pixel row or column **within** the border (inset, outset and native painting differ),
@@ -28,9 +28,11 @@ The engine scrolls the control into view (inside any scrolling dialog or list to
 
 It computes the contrast of the border against the outside per side, and of the fill against the outside. One side reaching 3:1 is enough (an underline-only field passes on its bottom edge). For icon-only buttons it also measures the icon: the 99th-percentile contrast of the inner pixels against the button's fill. If no cue reaches 3:1, the control is reported.
 
+Only the part of the control that can be seen is captured: the viewport, cut by any dialog or list it scrolls inside. A control taller than the screen (a tall text area) or cut off by its container is judged by the sides that can be seen. It is reported only when each side that can't be seen has the same border width and color as one that was measured, and it has no box shadow (which can draw a cue on one side only). Otherwise it is skipped, so a strong underline below the screen is never reported as missing.
+
 It's `likely`, not `violation`, because SC 1.4.11 accepts other ways to identify a control (a visible label next to an unbordered field can be enough in some designs), which the engine can't judge.
 
-**Limits.** Disabled controls are skipped (inactive components are exempt). A field that has focus is measured with its focus indicator, and the indicator can be the cue that reaches 3:1. So a faint resting border can be missed while the field has focus. Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
+**Limits.** Disabled controls are skipped (inactive components are exempt). Blurring a focused field can run the page's own blur handlers (for example, validation that shows an error), and focusing it again doesn't undo them. Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
 
 ## How to fix
 
@@ -57,3 +59,5 @@ For icon-only buttons, make the icon (or the button's border or fill) at least 3
 - Correct pattern: [`fixtures/site/visual/non-text-contrast-ok.html`](../../../fixtures/site/visual/non-text-contrast-ok.html)
 - Barrier in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-dialog.html`](../../../fixtures/site/visual/non-text-contrast-dialog.html)
 - Correct pattern in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-dialog-ok.html`](../../../fixtures/site/visual/non-text-contrast-dialog-ok.html)
+- Barrier hidden by a focus ring while the field has focus: [`fixtures/site/visual/non-text-contrast-focused.html`](../../../fixtures/site/visual/non-text-contrast-focused.html)
+- Correct pattern with a text area taller than the screen, in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-tall-ok.html`](../../../fixtures/site/visual/non-text-contrast-tall-ok.html)

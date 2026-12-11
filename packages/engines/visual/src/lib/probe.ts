@@ -63,6 +63,10 @@ export interface NonTextCandidate {
   selector: string;
   box: Box;
   borders: { top: number; right: number; bottom: number; left: number };
+  /** Computed border colors, per side: a side that is off screen is judged by a matching one. */
+  borderColors: { top: string; right: string; bottom: string; left: string };
+  /** Has a box shadow, which can draw a cue on one side only. */
+  shadow: boolean;
   kind: 'input' | 'icon-button';
 }
 
@@ -93,8 +97,30 @@ export interface VisualProbe {
   hoverTriggers(max: number): HoverTrigger[];
   /** Scrolls the element into view and returns its viewport box. */
   viewportBox(id: number): Box | undefined;
+  /**
+   * Scrolls the element into view and returns the box around its own text, in viewport
+   * coordinates. Undefined when it is gone or has no rendered text.
+   */
+  textViewportBox(id: number): Box | undefined;
+  /** The viewport's size without scrollbars, in CSS pixels. */
+  viewportSize(): { width: number; height: number };
+  /**
+   * Scrolls the control into view and returns its viewport box and the part of the viewport where
+   * its surroundings can be seen: the viewport, cut by every ancestor that clips its overflow (a
+   * dialog or list that scrolls), up to the top layer or a fixed ancestor. Undefined when gone.
+   */
+  controlView(id: number): { box: Box; bounds: Box } | undefined;
   focus(id: number): void;
   blur(): void;
+  /** Blurs the element when it has focus (or holds the focused element). True when it did. */
+  blurIfFocused(id: number): boolean;
+  /**
+   * Remembers the scroll position of the window and of every element that can scroll, so
+   * `restoreScroll` can put them back after checks that scroll controls and text into view.
+   */
+  saveScroll(): void;
+  /** Puts back what `saveScroll` remembered, at once (whatever `scroll-behavior` says). */
+  restoreScroll(): void;
   setHidden(id: number, hidden: boolean): void;
   scaleFonts(factor: number): void;
   restoreFonts(): void;
@@ -687,6 +713,13 @@ export function installVisualProbe(): void {
           bottom: parseFloat(cs.borderBottomWidth) || 0,
           left: parseFloat(cs.borderLeftWidth) || 0,
         },
+        borderColors: {
+          top: cs.borderTopColor,
+          right: cs.borderRightColor,
+          bottom: cs.borderBottomColor,
+          left: cs.borderLeftColor,
+        },
+        shadow: cs.boxShadow !== 'none',
         kind,
       });
     }
@@ -809,8 +842,107 @@ export function installVisualProbe(): void {
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   };
 
+  const textViewportBox = (id: number): Box | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    let union: Box | undefined;
+    for (const t of ownText(el)) {
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.width < 1 || r.height < 1) continue;
+        union = union
+          ? {
+              x: Math.min(union.x, r.x),
+              y: Math.min(union.y, r.y),
+              width: Math.max(union.x + union.width, r.x + r.width) - Math.min(union.x, r.x),
+              height: Math.max(union.y + union.height, r.y + r.height) - Math.min(union.y, r.y),
+            }
+          : { x: r.x, y: r.y, width: r.width, height: r.height };
+      }
+    }
+    return union;
+  };
+
+  const viewportSize = () => ({
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  });
+
+  /** In the top layer: a modal dialog or an open popover. */
+  const inTopLayer = (el: Element): boolean => {
+    try {
+      return el.matches(':modal, :popover-open');
+    } catch {
+      // A browser without those selectors.
+      return el.matches('dialog[open]');
+    }
+  };
+
+  const controlView = (id: number): { box: Box; bounds: Box } | undefined => {
+    const box = viewportBox(id);
+    const el = byId.get(id);
+    if (!box || !el) return undefined;
+    let left = 0;
+    let top = 0;
+    let right = document.documentElement.clientWidth;
+    let bottom = document.documentElement.clientHeight;
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+        const r = a.getBoundingClientRect();
+        // The padding box: inside the borders, without scrollbars.
+        const x = r.left + a.clientLeft;
+        const y = r.top + a.clientTop;
+        left = Math.max(left, x);
+        top = Math.max(top, y);
+        right = Math.min(right, x + a.clientWidth);
+        bottom = Math.min(bottom, y + a.clientHeight);
+      }
+      // Ancestors above the top layer or a fixed box don't clip it.
+      if (inTopLayer(a) || cs.position === 'fixed') break;
+    }
+    return {
+      box,
+      bounds: {
+        x: left,
+        y: top,
+        width: Math.max(0, right - left),
+        height: Math.max(0, bottom - top),
+      },
+    };
+  };
+
   const focus = (id: number) => (byId.get(id) as HTMLElement | undefined)?.focus?.();
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
+  const blurIfFocused = (id: number): boolean => {
+    const el = byId.get(id);
+    const active = document.activeElement;
+    if (!el || !active || active === document.body || !el.contains(active)) return false;
+    (active as HTMLElement).blur?.();
+    return true;
+  };
+
+  let savedScroll: Array<[Element, number, number]> = [];
+  let savedWindowScroll: [number, number] = [0, 0];
+  const saveScroll = () => {
+    savedWindowScroll = [window.scrollX, window.scrollY];
+    savedScroll = [];
+    for (const el of Array.from(document.querySelectorAll('*'))) {
+      if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
+        savedScroll.push([el, el.scrollLeft, el.scrollTop]);
+    }
+  };
+  const restoreScroll = () => {
+    for (const [el, left, top] of savedScroll) {
+      if (el.isConnected && (el.scrollLeft !== left || el.scrollTop !== top))
+        el.scrollTo({ left, top, behavior: 'instant' });
+    }
+    const [x, y] = savedWindowScroll;
+    if (window.scrollX !== x || window.scrollY !== y)
+      window.scrollTo({ left: x, top: y, behavior: 'instant' });
+  };
 
   const HIDE_STYLE_ID = 'ca11y-visual-hide';
   const setHidden = (id: number, hidden: boolean) => {
@@ -928,8 +1060,14 @@ export function installVisualProbe(): void {
     nonTextCandidates,
     hoverTriggers,
     viewportBox,
+    textViewportBox,
+    viewportSize,
+    controlView,
     focus,
     blur,
+    blurIfFocused,
+    saveScroll,
+    restoreScroll,
     setHidden,
     scaleFonts,
     restoreFonts,

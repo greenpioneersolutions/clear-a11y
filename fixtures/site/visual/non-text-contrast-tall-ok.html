@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feedback dialog with a tall text area on a scrolled page: visible borders</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      article p { margin: 0 0 48px; }
+      dialog { width: min(32rem, calc(100vw - 4rem)); max-height: calc(100vh - 4rem); overflow: auto; padding: 16px; color: #1a1a1a; background: #ffffff; border: 2px solid #1a1a1a; }
+      dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+      label { display: block; margin-bottom: 4px; }
+      button { font: inherit; min-height: 44px; padding: 0 16px; }
+      /* Correct pattern: white text on a dark gradient (over 12:1). Text on a gradient is measured
+         from real pixels, so it must be captured where the dialog is on screen. */
+      .promo { margin: 0 0 16px; padding: 12px; color: #ffffff; background: linear-gradient(90deg, #1a1a1a, #3a3a3a); }
+      /* Correct pattern: a #767676 border on the dialog's white is 4.5:1. The text area is taller
+         than the screen, so only its left and right sides can be on screen at once: they are
+         measured from the screen, not from a capture of the whole page, where the dialog is not. */
+      #feedback-text { display: block; font: inherit; padding: 8px; box-sizing: border-box; width: 100%; height: 1400px; border: 1px solid #767676; background: #ffffff; color: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Feedback dialog with a tall text area on a scrolled page: visible borders</h1>
+      <article>
+        <p>Article paragraph 1. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 2. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 3. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 4. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 5. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 6. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 7. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 8. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 9. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 10. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 11. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 12. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 13. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 14. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 15. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 16. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 17. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 18. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 19. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 20. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 21. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 22. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 23. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 24. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 25. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 26. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 27. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 28. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 29. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 30. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 31. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 32. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 33. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 34. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 35. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 36. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 37. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 38. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 39. Plain text on a white page, far below the top.</p>
+        <p>Article paragraph 40. Plain text on a white page, far below the top.</p>
+      </article>
+      <dialog id="feedback" aria-labelledby="feedback-title">
+        <h2 id="feedback-title" tabindex="-1" autofocus>Send feedback</h2>
+        <form method="dialog">
+          <p class="promo">Every message is read by a person.</p>
+          <label for="feedback-text">Your feedback</label>
+          <textarea id="feedback-text"></textarea>
+          <button type="submit">Close</button>
+        </form>
+      </dialog>
+    </main>
+    <script>
+      // Scrolled down the page, then the dialog opens (as a "send feedback" prompt would).
+      window.scrollTo(0, 1200);
+      document.getElementById('feedback').showModal();
+    </script>
+  </body>
+</html>
