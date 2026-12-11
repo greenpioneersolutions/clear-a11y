@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Mount } from '../components/Mount.js';
 import { Pager } from '../components/Pager.js';
 import {
@@ -52,14 +52,34 @@ export function FindingsView(props: FindingsViewProps) {
       : route.n !== undefined
         ? groups.find((g) => g.items.includes(route.n as number))
         : undefined;
-  const selectedIndex = selected ? groups.indexOf(selected) : -1;
-  const [page, setPage] = useState(() =>
-    selectedIndex >= 0 ? pageOf(selectedIndex, PAGE_SIZE) : 1,
-  );
-  useEffect(() => {
-    setPage(selectedIndex >= 0 ? pageOf(selectedIndex, PAGE_SIZE) : 1);
-  }, [group, tier, selected?.key]);
+  // The group whose detail "Back to the list" closed: its page shows and its row takes focus.
+  const [returnKey, setReturnKey] = useState<string | undefined>(undefined);
+  const focusReturn = useRef(false);
+  const returnRow = useRef<HTMLAnchorElement>(null);
+  const anchorKey = selected?.key ?? returnKey;
+  const anchorIndex = anchorKey === undefined ? -1 : groups.findIndex((g) => g.key === anchorKey);
+  // The page is worked out while rendering, not in an effect, so the wrong page never shows
+  // first. A page the user picks holds until the grouping, the tier or the anchor group changes.
+  const context = JSON.stringify([group, tier, anchorKey ?? null]);
+  const [picked, setPicked] = useState<{ context: string; page: number } | null>(null);
+  const page =
+    picked?.context === context
+      ? picked.page
+      : anchorIndex >= 0
+        ? pageOf(anchorIndex, PAGE_SIZE)
+        : 1;
   const slice = paginate(groups, page, PAGE_SIZE);
+  const back = (key: string) => {
+    setReturnKey(key);
+    focusReturn.current = true;
+    go(formatRoute({ view: 'findings', group }), false);
+  };
+  // Runs before the app's own focus effect, which `go(..., false)` tells to stay put.
+  useLayoutEffect(() => {
+    if (!focusReturn.current || selected) return;
+    focusReturn.current = false;
+    returnRow.current?.focus();
+  });
 
   return (
     <div class="ca-findings">
@@ -110,6 +130,7 @@ export function FindingsView(props: FindingsViewProps) {
                   <a
                     href={formatRoute({ view: 'findings', group, key: g.key })}
                     aria-current={g.key === selected?.key ? 'true' : undefined}
+                    ref={!selected && g.key === returnKey ? returnRow : undefined}
                   >
                     <span class="ca-row-title">{g.label}</span>
                     <span class="ca-meta">{meta(g, group)}</span>
@@ -122,7 +143,7 @@ export function FindingsView(props: FindingsViewProps) {
             slice={slice}
             noun={GROUP_NOUN[group]}
             empty={tier === 'all' ? 'No findings in this report.' : 'No findings in this tier.'}
-            onPage={setPage}
+            onPage={(p) => setPicked({ context, page: p })}
           />
         </section>
         <section class="ca-detail" aria-labelledby={selected ? 'ca-detail-h' : 'ca-detail-empty-h'}>
@@ -134,6 +155,7 @@ export function FindingsView(props: FindingsViewProps) {
               articles={articles}
               n={route.n}
               go={go}
+              onBack={back}
             />
           ) : groups.length === 0 ? (
             <>
@@ -163,9 +185,11 @@ interface GroupDetailProps {
   articles: ReadonlyMap<number, Element>;
   n: number | undefined;
   go(href: string, focus?: boolean): void;
+  /** Closes the detail and returns to this group's row in the list. */
+  onBack(key: string): void;
 }
 
-function GroupDetail({ group: g, by, findings, articles, n, go }: GroupDetailProps) {
+function GroupDetail({ group: g, by, findings, articles, n, go, onBack }: GroupDetailProps) {
   const current = n !== undefined && g.items.includes(n) ? n : (g.items[0] as number);
   const index = g.items.indexOf(current);
   const finding = findings[current - 1] as AppFinding;
@@ -179,11 +203,7 @@ function GroupDetail({ group: g, by, findings, articles, n, go }: GroupDetailPro
 
   return (
     <>
-      <button
-        type="button"
-        class="ca-back"
-        onClick={() => go(formatRoute({ view: 'findings', group: by }))}
-      >
+      <button type="button" class="ca-back" onClick={() => onBack(g.key)}>
         Back to the list
       </button>
       <h3 id="ca-detail-h">{g.label}</h3>
