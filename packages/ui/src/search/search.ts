@@ -33,6 +33,15 @@ export interface SearchIndex {
 const SPLIT = /[^\p{L}\p{M}\p{N}.]+/u;
 const KIND_ORDER: readonly SearchKind[] = ['view', 'problem', 'page', 'wcag', 'finding'];
 
+/** Drops leading and trailing dots. A loop, not a regex: a long run of dots stays linear. */
+function trimDots(word: string): string {
+  let start = 0;
+  let end = word.length;
+  while (start < end && word[start] === '.') start++;
+  while (end > start && word[end - 1] === '.') end--;
+  return word.slice(start, end);
+}
+
 /**
  * Lowercased words. Dots stay inside words so "1.4.3" and "example.com" match as typed,
  * and their parts are added too ("1", "4", "3", "example", "com"). Combining marks stay in
@@ -42,7 +51,7 @@ const KIND_ORDER: readonly SearchKind[] = ['view', 'problem', 'page', 'wcag', 'f
 export function tokenize(text: string): string[] {
   const out = new Set<string>();
   for (const raw of text.normalize('NFC').toLowerCase().split(SPLIT)) {
-    const word = raw.replace(/^\.+|\.+$/g, '');
+    const word = trimDots(raw);
     if (!word) continue;
     out.add(word);
     if (word.includes('.')) for (const part of word.split('.')) if (part) out.add(part);

@@ -33,6 +33,12 @@ describe('tokenize', () => {
     expect(tokenize('..a.. a  ')).toEqual(['a']);
   });
 
+  it('stays fast on long runs of dots (page text is untrusted)', () => {
+    const start = performance.now();
+    expect(tokenize(`${'.'.repeat(100_000)}x${'.'.repeat(100_000)} ok`)).toEqual(['x', 'ok']);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('keeps letters from any script', () => {
     expect(tokenize('Überschrift 見出し')).toEqual(['überschrift', '見出し']);
   });
