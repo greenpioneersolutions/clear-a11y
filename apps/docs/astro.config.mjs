@@ -57,6 +57,7 @@ export default defineConfig({
             'guides/providers',
             'guides/reports',
             'guides/retest',
+            'guides/coverage-map',
             'guides/review',
             'guides/tickets',
             'guides/fixes',
