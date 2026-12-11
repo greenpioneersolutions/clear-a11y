@@ -30,16 +30,18 @@ export interface SearchIndex {
   postings: number[][];
 }
 
-const SPLIT = /[^\p{L}\p{N}.]+/u;
+const SPLIT = /[^\p{L}\p{M}\p{N}.]+/u;
 const KIND_ORDER: readonly SearchKind[] = ['view', 'problem', 'page', 'wcag', 'finding'];
 
 /**
  * Lowercased words. Dots stay inside words so "1.4.3" and "example.com" match as typed,
- * and their parts are added too ("1", "4", "3", "example", "com").
+ * and their parts are added too ("1", "4", "3", "example", "com"). Combining marks stay in
+ * their word (Devanagari vowel signs, accents), and text is NFC-normalised, so the index and
+ * a query typed with decomposed accents agree.
  */
 export function tokenize(text: string): string[] {
   const out = new Set<string>();
-  for (const raw of text.toLowerCase().split(SPLIT)) {
+  for (const raw of text.normalize('NFC').toLowerCase().split(SPLIT)) {
     const word = raw.replace(/^\.+|\.+$/g, '');
     if (!word) continue;
     out.add(word);

@@ -36,6 +36,17 @@ describe('tokenize', () => {
   it('keeps letters from any script', () => {
     expect(tokenize('Überschrift 見出し')).toEqual(['überschrift', '見出し']);
   });
+
+  it('gives the same token for composed and decomposed text', () => {
+    const nfc = 'caf\u00e9';
+    const nfd = 'cafe\u0301';
+    expect(tokenize(nfd)).toEqual(tokenize(nfc));
+    expect(tokenize(nfd)).toEqual([nfc]);
+  });
+
+  it('keeps combining marks inside words', () => {
+    expect(tokenize('हिन्दी भाषा')).toEqual(['हिन्दी', 'भाषा']);
+  });
 });
 
 describe('search index', () => {
