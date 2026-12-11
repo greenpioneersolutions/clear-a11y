@@ -3,7 +3,7 @@ import type { ClearA11yConfigInput } from '@clear-a11y/core';
 import { repoRuntimeGaps, scanRepo, VERSION } from '@clear-a11y/runner';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { reportToolRun } from '../analytics.js';
+import { reportToolRun, type ToolRun } from '../analytics.js';
 import { progressReporter, type ServerContext, type ToolExtra } from '../context.js';
 import { checkRepoPath, InputError } from '../safety.js';
 import { scanOutput as scanOutputSchema, scanRepoInput } from '../schemas.js';
@@ -62,23 +62,21 @@ export async function runScanRepo(ctx: ServerContext, args: ScanRepoArgs, extra?
         : STATIC_ONLY_NOTICE,
     );
   }
-  const stored = await storeScan(ctx, {
-    id,
-    kind: 'repo',
-    result: scanned.result,
-    dir,
-    repoRoot: plan.root,
-    notices,
-  });
-  // Opt-in run analytics (ADR 0031): `full` unless the runtime layer left something unchecked.
-  await reportToolRun(ctx, {
+  const run: ToolRun = {
     source: 'mcp',
     result: scanned.result,
     kind: 'repo',
     config,
     flags: repoRuntimeGaps(scanned.runtime),
     gitDir: plan.root,
-  });
+  };
+  const stored = await storeScan(
+    ctx,
+    { id, kind: 'repo', result: scanned.result, dir, repoRoot: plan.root, notices },
+    run,
+  );
+  // Opt-in run analytics (ADR 0031): `full` unless the runtime layer left something unchecked.
+  await reportToolRun(ctx, run);
   return scanOutput(stored);
 }
 

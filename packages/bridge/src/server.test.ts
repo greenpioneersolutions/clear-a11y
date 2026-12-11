@@ -1,9 +1,13 @@
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { silentLogger, type Logger } from '@clear-a11y/browser';
 import type { RunEvent } from '@clear-a11y/core';
+import { readIndex } from '@clear-a11y/reporter';
 import type { LivePageScanResult } from '@clear-a11y/runner';
 import { engineKeys } from '@clear-a11y/runner';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { Browser } from 'playwright';
 import { WebSocket } from 'ws';
 import { keyId, proof, randomNonce, verifyProof } from './auth.js';
@@ -76,6 +80,9 @@ interface Client {
 }
 
 const bridges: Bridge[] = [];
+/** The bridges' project folder, so a saved scan's index entry never lands in the repo. */
+const projectDir = mkdtempSync(join(tmpdir(), 'clear-a11y-bridge-project-'));
+afterAll(() => rmSync(projectDir, { recursive: true, force: true }));
 const sockets: WebSocket[] = [];
 
 afterEach(async () => {
@@ -91,6 +98,7 @@ async function start(options: BridgeOptions = {}): Promise<Bridge> {
     env: {},
     // Unit tests leave the real temp dir alone.
     sweepStaleState: () => Promise.resolve(0),
+    cwd: projectDir,
     ...options,
   });
   bridges.push(bridge);
@@ -1029,6 +1037,70 @@ describe('startBridge: run analytics (ADR 0031)', () => {
     await configured.close();
 
     expect(spy.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('startBridge: scan index (RFC 0002)', () => {
+  async function nextResult(client: Client): Promise<ServerMessage> {
+    for (;;) {
+      const message = await client.inbox.next();
+      if (message.type === 'scan-result' || message.type === 'scan-error') return message;
+    }
+  }
+
+  it("adds a saved scan to the project's index after the reply, and close() waits for it", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'clear-a11y-bridge-index-'));
+    try {
+      const savedTo = join(cwd, '.clear-a11y', 'extension', '20260101-000000-s1');
+      const runScan = vi.fn<FakeScan>(async () => ({
+        result: scanResult,
+        html: '',
+        savedTo,
+        interactive: true,
+      }));
+      const bridge = await start({ runScan, outDir: join(cwd, '.clear-a11y', 'extension'), cwd });
+      const client = await readyClient(bridge);
+      client.send(scanMessage('s1'));
+      expect(await nextResult(client)).toMatchObject({ type: 'scan-result', savedTo });
+      await bridge.close();
+
+      const { entries } = await readIndex(join(cwd, '.clear-a11y', 'index.jsonl'));
+      expect(entries).toEqual([
+        expect.objectContaining({
+          scanId: '20260101-000000-s1',
+          source: 'extension',
+          target: 'url',
+          report: 'extension/20260101-000000-s1/report.json',
+        }),
+      ]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('writes no index with index.enabled false', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'clear-a11y-bridge-index-'));
+    try {
+      const runScan = vi.fn<FakeScan>(async () => ({
+        result: scanResult,
+        html: '',
+        savedTo: join(cwd, 'out', 'r'),
+        interactive: true,
+      }));
+      const bridge = await start({
+        runScan,
+        outDir: join(cwd, 'out'),
+        cwd,
+        config: { index: { enabled: false } },
+      });
+      const client = await readyClient(bridge);
+      client.send(scanMessage('s1'));
+      expect(await nextResult(client)).toMatchObject({ type: 'scan-result' });
+      await bridge.close();
+      expect((await readIndex(join(cwd, '.clear-a11y', 'index.jsonl'))).entries).toEqual([]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });
 

@@ -1,8 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { TestCase, TestResult } from '@playwright/test/reporter';
+import type { FullConfig, TestCase, TestResult } from '@playwright/test/reporter';
 import { createFinding } from '@clear-a11y/core';
+import { readIndex } from '@clear-a11y/reporter';
 import { emptyPayload, mergePayloads } from './merge.js';
 import ClearA11yReporter, { readPayload, toScanResult } from './reporter.js';
 
@@ -130,6 +131,8 @@ describe('ClearA11yReporter analytics', () => {
       env: {},
       ...options,
     });
+    // The test project lives in `dir`, so its scan index does too.
+    reporter.onBegin({ configFile: join(dir, 'playwright.config.ts'), rootDir: dir } as FullConfig);
     reporter.onTestEnd({} as TestCase, { attachments: [attachment()] } as TestResult);
     try {
       await reporter.onEnd();
@@ -193,6 +196,71 @@ describe('ClearA11yReporter analytics', () => {
         run({ analytics: { endpoint: 'http://localhost:9/runs', repo: 'acme/web' }, fetch }),
       ).resolves.toBeUndefined();
       expect(write).toHaveBeenCalledWith(expect.stringContaining('analytics event not sent'));
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
+
+describe('ClearA11yReporter scan index (RFC 0002)', () => {
+  const attachment = () => ({
+    name: 'clear-a11y-scan',
+    contentType: 'application/json',
+    body: Buffer.from(
+      JSON.stringify({
+        ...emptyPayload(),
+        pages: [{ url: 'http://a/x', viewport: 'd', states: ['default'] }],
+      }),
+    ),
+  });
+
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'ca11y-reporter-index-'));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  async function run(options: ConstructorParameters<typeof ClearA11yReporter>[0] = {}) {
+    const reporter = new ClearA11yReporter({ summary: false, env: {}, ...options });
+    reporter.onBegin({ configFile: join(dir, 'playwright.config.ts'), rootDir: dir } as FullConfig);
+    reporter.onTestEnd({} as TestCase, { attachments: [attachment()] } as TestResult);
+    await reporter.onEnd();
+  }
+
+  it("adds one engine-narrowed playwright entry to the test project's index", async () => {
+    await run();
+    const { entries } = await readIndex(join(dir, '.clear-a11y', 'index.jsonl'));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      source: 'playwright',
+      target: 'url',
+      narrowed: 'engines',
+      report: '../clear-a11y-report/report.json',
+      pages: [{ url: 'http://a/x', state: 'default', viewport: 'd' }],
+      optIn: [],
+    });
+    expect(entries[0]?.scanId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('honours index.path, relative to the Playwright config folder', async () => {
+    await run({ index: { path: 'a11y/index.jsonl' } });
+    const { entries } = await readIndex(join(dir, 'a11y', 'index.jsonl'));
+    expect(entries[0]?.report).toBe('../clear-a11y-report/report.json');
+  });
+
+  it('writes nothing with index.enabled false', async () => {
+    await run({ index: { enabled: false } });
+    expect((await readIndex(join(dir, '.clear-a11y', 'index.jsonl'))).entries).toEqual([]);
+  });
+
+  it('warns and skips the entry without the json format', async () => {
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      await run({ formats: ['html'] });
+      expect(write).toHaveBeenCalledWith(expect.stringContaining('add the json format'));
+      expect((await readIndex(join(dir, '.clear-a11y', 'index.jsonl'))).entries).toEqual([]);
     } finally {
       write.mockRestore();
     }

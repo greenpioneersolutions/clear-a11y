@@ -150,6 +150,7 @@ Clear A11Y: 7 findings (6 violation, 1 likely, 0 needs-review, 1 already in the 
 | `formats`       | `['json', 'sarif', 'html']` | Which files to write.                                                                                                             |
 | `summary`       | `true`                      | Print the one-line summary at the end.                                                                                            |
 | `analytics`     | none                        | Opt-in [run analytics](self-hosting.md#run-analytics) to your own server, same shape as the `analytics` section of a config file. |
+| `index`         | on                          | The local scan index, same shape as the `index` section of a config file (see below).                                             |
 
 **Run analytics (opt-in).** With `analytics: { endpoint, tokenEnv }`, the reporter sends one summary event (source `playwright`) to your own Clear A11Y server after it writes the reports: counts, finding ids, rule ids and tiers, never URLs or page text. The run counts as `partial`, because tests visit only some pages and the fixture runs only some engines, so findings missing from it are never counted as fixed by it. For the same reason it sends no page hashes, even with `pageHashes` on. Invalid options are ignored with a warning, a failed send prints one line to stderr and never fails the run, and `DO_NOT_TRACK=1` turns sending off.
 
@@ -167,6 +168,8 @@ reporter: [
   ],
 ],
 ```
+
+**Scan index.** Each run that scanned pages adds one line to the project's scan index, `.clear-a11y/index.jsonl` in the Playwright config's folder ([RFC 0002](rfcs/0002-scan-index-and-coverage.md)): source `playwright`, the page views the tests scanned, finding counts and the path of `report.json`. The entry is marked as narrowed to some engines, because the fixture runs only the in-place engines by default, so it never claims a page was fully checked. The index stays on your machine and lists URLs, so keep `.clear-a11y/` out of version control. `index: { path: 'a11y/index.jsonl' }` moves it (relative to the Playwright config's folder), `index: { enabled: false }` turns it off, and it needs the `json` format. A failed write prints one warning and never fails the run.
 
 The report is the same canonical format `clear-a11y scan` writes, so `clear-a11y diff`, `clear-a11y retest`, the [GitHub Action](github-action.md)'s SARIF upload and the [report guide](reports.md) all work with it.
 

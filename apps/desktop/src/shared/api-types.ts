@@ -228,6 +228,14 @@ export interface Settings {
     /** A Playwright browsers folder chosen with "Use an existing browser folder". */
     path?: string;
   };
+  /**
+   * The app's scan index (RFC 0002), `<dataDir>/.clear-a11y/index.jsonl`, read by
+   * `clear-a11y history` and `clear-a11y coverage`. Turning it off keeps existing entries.
+   */
+  index: {
+    /** Add each finished scan to the index. Default true. */
+    enabled: boolean;
+  };
 }
 
 export interface SettingsPatch {
@@ -235,6 +243,7 @@ export interface SettingsPatch {
   analytics?: AnalyticsSettings;
   scan?: Partial<Settings['scan']>;
   browsers?: { path?: string | null };
+  index?: Partial<Settings['index']>;
 }
 
 export interface ProviderInfo {
