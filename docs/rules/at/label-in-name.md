@@ -16,6 +16,8 @@ A control whose visible label is not contained in its accessible name. Only auth
 
 Icon-only controls and one-character symbols ("X", "+", "→") are skipped: whether their name fits is a judgment call for the AI layer.
 
+The parts the browser draws inside a native control, such as the month, day and year fields and the picker button of `<input type="date">`, `time` and `datetime-local`, are skipped too. They live in the browser's own shadow root, so the page can't change them; the input itself is checked like any other field.
+
 ### Overlap with axe-core
 
 axe-core 4.14 runs its own `label-content-name-mismatch` rule by default (it is tagged `wcag21a`), so `engine-static` reports it as `static/label-content-name-mismatch`. engine-voice's [`voice/no-match`](../voice/no-match.md) finds the same barrier from what a voice user would say. When two or three of these rules flag the same element in the same page state, the runner keeps **one** finding: the more severe tier (axe's `violation` wins over this rule's `likely`; this rule wins over an axe `needs-review`), with the evidence of both (the accessibility-tree snippet and the visible label from this rule, the HTML snippet from axe). The finding's `evidence.data.alsoReportedBy` lists the rules that were folded in. See [ADR 0005](../../adr/0005-overlapping-rules.md).
@@ -45,3 +47,4 @@ Start the accessible name with the visible text, or drop the `aria-label`:
 
 - Barrier: [`fixtures/site/at/label-in-name.html`](../../../fixtures/site/at/label-in-name.html)
 - Correct pattern: [`fixtures/site/at/label-in-name-ok.html`](../../../fixtures/site/at/label-in-name-ok.html)
+- Correct pattern (native date and time inputs): [`fixtures/site/at/native-date-time-inputs-ok.html`](../../../fixtures/site/at/native-date-time-inputs-ok.html)

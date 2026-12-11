@@ -114,6 +114,10 @@ describe('engine-at (integration)', () => {
       });
       expect(await scan('at/label-in-name-ok.html')).toEqual([]);
     });
+
+    it("skips the browser's own fields of labelled date and time inputs (#93)", async () => {
+      expect(await scan('at/native-date-time-inputs-ok.html')).toEqual([]);
+    });
   });
 
   describe('text alternatives and link text (deterministic patterns)', () => {

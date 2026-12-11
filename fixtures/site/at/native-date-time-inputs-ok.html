@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: labelled native date and time inputs</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      input, button { font: inherit; padding: 6px 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Book a viewing</h1>
+      <!--
+        Correct pattern: each native date and time input has a visible <label>. The browser draws
+        the month, day, year, hour and minute fields and the picker button inside its own shadow
+        root; the page didn't write them and can't fix them, so they must produce zero findings.
+      -->
+      <form action="#">
+        <p><label for="viewing-date">Viewing date</label> <input id="viewing-date" type="date" /></p>
+        <p><label for="viewing-time">Viewing time</label> <input id="viewing-time" type="time" /></p>
+        <p>
+          <label for="remind">Remind me to watch at</label>
+          <input id="remind" type="datetime-local" />
+        </p>
+        <p><button type="submit">Book viewing</button></p>
+      </form>
+    </main>
+  </body>
+</html>

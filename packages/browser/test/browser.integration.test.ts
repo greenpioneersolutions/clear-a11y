@@ -4,6 +4,7 @@ import {
   captureElement,
   createPageContext,
   ensureHelpers,
+  getCdpSession,
   gotoAndSettle,
   launchBrowser,
   memoryArtifactSink,
@@ -104,6 +105,76 @@ describe('shadow DOM helpers (integration)', () => {
       expect(await captureElement(ctx, result.deep[3]!, 'shadow-button')).toBe(
         'memory:shadow-button.png',
       );
+      await close();
+    } finally {
+      await session.close();
+      await server.close();
+    }
+  });
+});
+
+describe('user-agent shadow roots (integration)', () => {
+  it("tells the browser's own shadow parts from the page's elements (#93)", async () => {
+    const server = await startStaticServer({ root: siteDir });
+    const session = await launchBrowser();
+    try {
+      const { page, close } = await session.newPage({ name: 'desktop', width: 1280, height: 800 });
+      await gotoAndSettle(page, server.url('keyboard/shadow-dom-components-ok.html'));
+      await ensureHelpers(page);
+      // A date input (its fields live in a user-agent shadow root) and a closed author shadow root.
+      await page.evaluate(() => {
+        const input = document.createElement('input');
+        input.type = 'datetime-local';
+        input.id = 'when';
+        document.body.append(input);
+        const host = document.createElement('div');
+        const inner = document.createElement('button');
+        host.attachShadow({ mode: 'closed' }).append(inner);
+        document.body.append(host);
+        (window as unknown as { closedInner: Element }).closedInner = inner;
+      });
+      const inPage = await page.evaluate(() => {
+        const h = window.__clearA11y!;
+        const openInner = document
+          .querySelector('qty-stepper')!
+          .shadowRoot!.querySelector('button')!;
+        return {
+          light: h.inUserAgentShadow(document.querySelector('#when')!),
+          open: h.inUserAgentShadow(openInner),
+          closed: h.inUserAgentShadow((window as unknown as { closedInner: Element }).closedInner),
+        };
+      });
+      expect(inPage).toEqual({ light: false, open: false, closed: false });
+
+      // Page scripts can't reach a user-agent shadow root; the engines reach its parts over CDP.
+      const cdp = await getCdpSession(page);
+      const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+      type DomNode = {
+        nodeType: number;
+        nodeName: string;
+        attributes?: string[];
+        shadowRootType?: string;
+        children?: DomNode[];
+        shadowRoots?: DomNode[];
+        backendNodeId: number;
+      };
+      const parts: number[] = [];
+      const walk = (n: DomNode, inUa: boolean): void => {
+        if (inUa && n.nodeType === 1) parts.push(n.backendNodeId);
+        for (const c of n.children ?? []) walk(c, inUa);
+        for (const r of n.shadowRoots ?? []) walk(r, inUa || r.shadowRootType === 'user-agent');
+      };
+      walk(root as unknown as DomNode, false);
+      expect(parts.length).toBeGreaterThan(0);
+      for (const backendNodeId of parts) {
+        const { object } = await cdp.send('DOM.resolveNode', { backendNodeId });
+        const { result } = await cdp.send('Runtime.callFunctionOn', {
+          objectId: object.objectId!,
+          functionDeclaration: 'function () { return window.__clearA11y.inUserAgentShadow(this); }',
+          returnByValue: true,
+        });
+        expect(result.value).toBe(true);
+      }
       await close();
     } finally {
       await session.close();

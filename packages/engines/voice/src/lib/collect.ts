@@ -55,10 +55,10 @@ export interface ControlFacts {
 function controlFacts(this: Element): ControlFacts | null {
   const h = window.__clearA11y;
   if (!h) return null;
-  // The browser's own controls of <video controls> and <audio controls> live in a shadow root
-  // the page doesn't own; they aren't the page's barriers.
-  const root = this.getRootNode();
-  if (root instanceof ShadowRoot && root.host.matches('video, audio')) return null;
+  // The browser's own parts of native controls (the buttons of <video controls>, the fields and
+  // picker button of a date input) live in a shadow root the page doesn't own; they aren't the
+  // page's barriers (#93).
+  if (h.inUserAgentShadow(this)) return null;
   const el = this as HTMLElement & {
     labels?: NodeListOf<HTMLLabelElement> | null;
     placeholder?: string;

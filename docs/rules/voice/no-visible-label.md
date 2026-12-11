@@ -18,6 +18,8 @@ Names that use a conventional icon word are not reported, because people say tho
 
 Controls with no accessible name are left to axe-core's `button-name` and `link-name`.
 
+The browser's own controls inside native elements (the buttons of `<video controls>`, the picker button of a date or time input) are not reported: they live in the browser's own shadow root, so the page can't change them.
+
 ## Who it affects
 
 Voice control users, who have to guess or count. People with cognitive disabilities also benefit from text next to an unfamiliar icon.
@@ -41,3 +43,4 @@ Show a short text label next to the icon and let it be the accessible name:
 
 - Barrier: [`fixtures/site/voice/no-visible-label.html`](../../../fixtures/site/voice/no-visible-label.html)
 - Correct pattern: [`fixtures/site/voice/no-visible-label-ok.html`](../../../fixtures/site/voice/no-visible-label-ok.html)
+- Correct pattern (native date and time inputs): [`fixtures/site/at/native-date-time-inputs-ok.html`](../../../fixtures/site/at/native-date-time-inputs-ok.html)
