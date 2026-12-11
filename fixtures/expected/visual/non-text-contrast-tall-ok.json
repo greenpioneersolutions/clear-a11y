@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-tall-ok.html",
+  "title": "Feedback dialog with a tall text area on a scrolled page: visible borders",
+  "correctPattern": true,
+  "issues": []
+}
