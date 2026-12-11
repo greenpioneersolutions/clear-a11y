@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-10T20:02:23.877Z",
+  "generatedAt": "2026-12-11T03:29:27.917Z",
   "overall": {
-    "generatedAt": "2026-12-10T20:02:23.877Z",
+    "generatedAt": "2026-12-11T03:29:27.917Z",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
@@ -15,11 +15,11 @@
       "precision": 0.978
     },
     "findings": {
-      "total": 733,
+      "total": 734,
       "byTier": {
         "violation": 454,
         "likely": 106,
-        "needs-review": 173
+        "needs-review": 174
       }
     },
     "bySc": {
@@ -1965,6 +1965,12 @@
         "tier": "needs-review"
       },
       {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
+        "ruleId": "keyboard/keyboard-trap",
+        "selector": "#btn1",
+        "tier": "needs-review"
+      },
+      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
         "ruleId": "static/no-autoplay-audio",
         "selector": "#video",
@@ -2499,49 +2505,61 @@
         "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 57,
+    "correctPatternPagesWithNoise": 58,
     "outsideScope": 657,
     "gaps": {
       "scans": 695,
-      "scansPartial": 74,
+      "scansPartial": 8,
       "pageViews": 702,
-      "pageViewsWithGap": 75,
-      "pageViewsPartial": 75,
+      "pageViewsWithGap": 8,
+      "pageViewsPartial": 8,
       "entries": [
-        {
-          "engine": "engine-at",
-          "reason": "cap",
-          "ruleId": "at/announcement-order",
-          "pageViews": 64
-        },
-        {
-          "engine": "engine-at",
-          "reason": "cap",
-          "ruleId": "at/announcement-redundant",
-          "pageViews": 64
-        },
-        {
-          "engine": "engine-at",
-          "reason": "cap",
-          "ruleId": "at/heading-outline",
-          "pageViews": 64
-        },
-        {
-          "engine": "engine-at",
-          "reason": "cap",
-          "ruleId": "at/landmark-navigation",
-          "pageViews": 64
-        },
-        {
-          "engine": "engine-at",
-          "reason": "cap",
-          "ruleId": "at/reading-order",
-          "pageViews": 64
-        },
         {
           "engine": "engine-keyboard",
           "reason": "incomplete",
-          "pageViews": 12
+          "pageViews": 8,
+          "views": [
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/8fba3918b361f251dab4c19bec8eddc5624218ee.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "alphagov/example-pages/keyboardtrap.html",
+              "state": "default",
+              "viewport": "desktop"
+            }
+          ]
         }
       ]
     }
@@ -2562,7 +2580,7 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-10T20:02:23.877Z",
+        "generatedAt": "2026-12-11T03:29:27.917Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
@@ -2575,11 +2593,11 @@
           "precision": 0.979
         },
         "findings": {
-          "total": 292,
+          "total": 293,
           "byTier": {
             "violation": 192,
             "likely": 24,
-            "needs-review": 76
+            "needs-review": 77
           }
         },
         "bySc": {
@@ -3657,6 +3675,12 @@
             "tier": "needs-review"
           },
           {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
+            "ruleId": "keyboard/keyboard-trap",
+            "selector": "#btn1",
+            "tier": "needs-review"
+          },
+          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
             "ruleId": "static/no-autoplay-audio",
             "selector": "#video",
@@ -3855,49 +3879,56 @@
             "tier": "likely"
           }
         ],
-        "correctPatternPagesWithNoise": 53,
+        "correctPatternPagesWithNoise": 54,
         "outsideScope": 578,
         "gaps": {
           "scans": 608,
-          "scansPartial": 73,
+          "scansPartial": 7,
           "pageViews": 615,
-          "pageViewsWithGap": 74,
-          "pageViewsPartial": 74,
+          "pageViewsWithGap": 7,
+          "pageViewsPartial": 7,
           "entries": [
-            {
-              "engine": "engine-at",
-              "reason": "cap",
-              "ruleId": "at/announcement-order",
-              "pageViews": 64
-            },
-            {
-              "engine": "engine-at",
-              "reason": "cap",
-              "ruleId": "at/announcement-redundant",
-              "pageViews": 64
-            },
-            {
-              "engine": "engine-at",
-              "reason": "cap",
-              "ruleId": "at/heading-outline",
-              "pageViews": 64
-            },
-            {
-              "engine": "engine-at",
-              "reason": "cap",
-              "ruleId": "at/landmark-navigation",
-              "pageViews": 64
-            },
-            {
-              "engine": "engine-at",
-              "reason": "cap",
-              "ruleId": "at/reading-order",
-              "pageViews": 64
-            },
             {
               "engine": "engine-keyboard",
               "reason": "incomplete",
-              "pageViews": 11
+              "pageViews": 7,
+              "views": [
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/8fba3918b361f251dab4c19bec8eddc5624218ee.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
             }
           ]
         }
@@ -3918,7 +3949,7 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-10T20:02:23.877Z",
+        "generatedAt": "2026-12-11T03:29:27.917Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
@@ -4528,7 +4559,14 @@
             {
               "engine": "engine-keyboard",
               "reason": "incomplete",
-              "pageViews": 1
+              "pageViews": 1,
+              "views": [
+                {
+                  "page": "example-pages/keyboardtrap.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
             }
           ]
         }
@@ -4549,7 +4587,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-10T20:02:23.877Z",
+        "generatedAt": "2026-12-11T03:29:27.917Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
