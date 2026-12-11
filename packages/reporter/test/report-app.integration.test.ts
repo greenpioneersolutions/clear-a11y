@@ -238,12 +238,48 @@ describe('report app (integration)', () => {
       expect(await page.locator('.ca-list').isVisible()).toBe(false);
       expect(await page.locator('.ca-detail').isVisible()).toBe(true);
       await page.getByRole('button', { name: 'Back to the list' }).click();
-      await page.waitForFunction(() => document.activeElement?.id === 'ca-findings-h');
+      // Focus goes back to the row of the problem that was open, not to the top of the list.
+      await page.waitForFunction(
+        (href) => document.activeElement?.getAttribute('href') === href,
+        `#findings/problem/${encodeURIComponent('test/rule-00')}`,
+      );
       expect(await page.locator('.ca-list').isVisible()).toBe(true);
       expect(await page.locator('.ca-detail').isVisible()).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         320,
       );
+    } finally {
+      await close();
+    }
+  });
+
+  it('goes back to the page and row of the problem that was open, at 320 px', async () => {
+    // A problem on the second page of the list.
+    const wide = await open('#findings');
+    await wide.page.getByRole('button', { name: 'Next page' }).click();
+    await expectText(wide.page, '.ca-list [role="status"]', 'Showing 21–28 of 28 problems');
+    const href = (await wide.page.locator('.ca-list .ca-row a').nth(2).getAttribute('href')) ?? '';
+    await wide.close();
+    expect(href).toMatch(/^#findings\/problem\//);
+
+    const { page, close, errors } = await open(href, 320);
+    // Record every status the list shows, to catch page 1 flashing before page 2.
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: string[] };
+      w.seen = [];
+      new MutationObserver(() => {
+        const t = document.querySelector('.ca-list [role="status"]')?.textContent;
+        if (t && w.seen[w.seen.length - 1] !== t) w.seen.push(t);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    try {
+      await page.getByRole('button', { name: 'Back to the list' }).click();
+      await page.waitForFunction((h) => document.activeElement?.getAttribute('href') === h, href);
+      expect(await page.locator('.ca-list').isVisible()).toBe(true);
+      await expectText(page, '.ca-list [role="status"]', 'Showing 21–28 of 28 problems');
+      const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+      expect(seen.filter((t) => t.includes('Showing 1–20'))).toEqual([]);
+      expect(errors).toEqual([]);
     } finally {
       await close();
     }
