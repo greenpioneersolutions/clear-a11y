@@ -42,19 +42,37 @@ function trimDots(word: string): string {
   return word.slice(start, end);
 }
 
+/** Dotted words with more parts than this get no dotted ends (page text is untrusted). */
+const MAX_END_PARTS = 4;
+
 /**
- * Lowercased words. Dots stay inside words so "1.4.3" and "example.com" match as typed,
- * and their parts are added too ("1", "4", "3", "example", "com"). Combining marks stay in
- * their word (Devanagari vowel signs, accents), and text is NFC-normalised, so the index and
- * a query typed with decomposed accents agree.
+ * Lowercased whole words, as typed. Dots stay inside words ("1.4.3", "example.com"). Combining
+ * marks stay in their word (Devanagari vowel signs, accents), and text is NFC-normalised, so the
+ * index and a query typed with decomposed accents agree.
  */
-export function tokenize(text: string): string[] {
+function words(text: string): string[] {
   const out = new Set<string>();
   for (const raw of text.normalize('NFC').toLowerCase().split(SPLIT)) {
     const word = trimDots(raw);
-    if (!word) continue;
+    if (word) out.add(word);
+  }
+  return [...out];
+}
+
+/**
+ * The terms indexed for some text: each word, the parts of a dotted word ("1", "4", "3") and,
+ * for short dotted words, their dotted ends ("4.3" for "1.4.3", "example.com" for
+ * "www.example.com"), so the end of a criterion number matches as a prefix.
+ */
+export function tokenize(text: string): string[] {
+  const out = new Set<string>();
+  for (const word of words(text)) {
     out.add(word);
-    if (word.includes('.')) for (const part of word.split('.')) if (part) out.add(part);
+    if (!word.includes('.')) continue;
+    const parts = word.split('.');
+    for (const part of parts) if (part) out.add(part);
+    if (parts.length > MAX_END_PARTS) continue;
+    for (let i = 1; i < parts.length - 1; i++) out.add(parts.slice(i).join('.'));
   }
   return [...out];
 }
@@ -97,19 +115,23 @@ function docsWithPrefix(index: SearchIndex, prefix: string): Set<number> {
   return out;
 }
 
-/** Docs matching every query word as a prefix. Title hits first, then by kind, then doc order. */
+/**
+ * Docs matching every query word as a prefix of an indexed term. Query words are taken whole
+ * ("1.4.3" is one word, not four), so each counts once. Title hits first, then by kind, then
+ * doc order.
+ */
 export function searchIndex(index: SearchIndex, query: string, limit = 50): SearchHit[] {
-  const words = tokenize(query);
-  if (!words.length) return [];
+  const typed = words(query);
+  if (!typed.length) return [];
   let hits: Set<number> | undefined;
-  for (const word of words) {
+  for (const word of typed) {
     const found = docsWithPrefix(index, word);
     hits = hits ? new Set([...hits].filter((d) => found.has(d))) : found;
     if (!hits.size) return [];
   }
   const score = (i: number) => {
     const title = tokenize((index.docs[i] as SearchHit).title);
-    return words.filter((w) => title.some((t) => t.startsWith(w))).length;
+    return typed.filter((w) => title.some((t) => t.startsWith(w))).length;
   };
   const kind = (i: number) => KIND_ORDER.indexOf((index.docs[i] as SearchHit).kind);
   return [...(hits ?? [])]

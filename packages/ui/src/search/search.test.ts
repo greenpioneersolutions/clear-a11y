@@ -11,18 +11,28 @@ describe('tokenize', () => {
     ]);
   });
 
-  it('keeps dotted tokens (criteria, hosts) and their parts', () => {
-    expect(tokenize('WCAG 1.4.3 on example.com')).toEqual([
+  it('keeps dotted tokens (criteria, hosts), their parts and their dotted ends', () => {
+    expect(tokenize('WCAG 1.4.3 on www.example.com')).toEqual([
       'wcag',
       '1.4.3',
       '1',
       '4',
       '3',
+      '4.3',
       'on',
-      'example.com',
+      'www.example.com',
+      'www',
       'example',
       'com',
+      'example.com',
     ]);
+  });
+
+  it('adds dotted ends only for short dotted words, so long runs stay linear', () => {
+    expect(tokenize('a.b.c.d.e')).toEqual(['a.b.c.d.e', 'a', 'b', 'c', 'd', 'e']);
+    const start = performance.now();
+    expect(tokenize('a.'.repeat(100_000))).toHaveLength(2);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it('splits rule ids and selectors', () => {
@@ -130,6 +140,32 @@ describe('search index', () => {
     expect(hrefs('  ')).toEqual([]);
     expect(hrefs('zzz')).toEqual([]);
     expect(hrefs('a', 1)).toHaveLength(1);
+  });
+
+  it('matches a criterion typed from its end', () => {
+    const idx = buildSearchIndex([
+      { kind: 'wcag', title: '1.4.3 Contrast (Minimum)', subtitle: '', href: '#w', text: '1.4.3' },
+      { kind: 'wcag', title: '1.4.11 Non-text Contrast', subtitle: '', href: '#n', text: '1.4.11' },
+    ]);
+    expect(searchIndex(idx, '4.3').map((h) => h.href)).toEqual(['#w']);
+    expect(searchIndex(idx, '4.1').map((h) => h.href)).toEqual(['#n']);
+  });
+
+  it('scores a dotted query word once, not once per part', () => {
+    const idx = buildSearchIndex([
+      { kind: 'finding', title: 'Text contrast', subtitle: '', href: '#text', text: '1.4.3' },
+      { kind: 'finding', title: 'Step 1 of 4', subtitle: '', href: '#step', text: '1.4.3 text' },
+    ]);
+    // "#text" has a typed word ("text") in its title; "#step" only has pieces of "1.4.3".
+    expect(searchIndex(idx, '1.4.3 text').map((h) => h.href)).toEqual(['#text', '#step']);
+  });
+
+  it('matches a dotted query as typed, not by its parts', () => {
+    const idx = buildSearchIndex([
+      { kind: 'page', title: 'a', subtitle: '', href: '#a', text: 'example.com' },
+      { kind: 'page', title: 'b', subtitle: '', href: '#b', text: 'example org com' },
+    ]);
+    expect(searchIndex(idx, 'example.com').map((h) => h.href)).toEqual(['#a']);
   });
 
   it('is deterministic', () => {
