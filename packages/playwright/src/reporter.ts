@@ -8,12 +8,16 @@ import {
   OptInFamilySchema,
   SCAN_RESULT_SCHEMA_VERSION,
   incompletePagesField,
+  resolveConfig,
   summarize,
   type AnalyticsConfig,
+  type ClearA11yConfig,
+  type ClearA11yConfigInput,
   type ScanResult,
 } from '@clear-a11y/core';
 import { parseFormats, writeReports, type ReportFormat } from '@clear-a11y/reporter';
 import {
+  buildIndexEntry,
   incompleteFamiliesField,
   reportRun,
   VERSION,
@@ -34,6 +38,12 @@ export interface ClearA11yReporterOptions {
    * own server after the reports are written. Off by default; `DO_NOT_TRACK=1` always wins.
    */
   analytics?: z.input<typeof AnalyticsConfigSchema>;
+  /**
+   * The local scan index (RFC 0002), same shape as the `index` section of a Clear A11Y config:
+   * each run with scans adds one line to `index.path` (default `.clear-a11y/index.jsonl`, relative
+   * to the Playwright config's folder). `{ enabled: false }` keeps no index. Needs the `json` format.
+   */
+  index?: ClearA11yConfigInput['index'];
   /** Test seams for the analytics send. Not part of the documented options. */
   fetch?: ReportRunOptions['fetch'];
   env?: NodeJS.ProcessEnv;
@@ -107,6 +117,9 @@ export default class ClearA11yReporter implements Reporter {
   private readonly formats: ReportFormat[];
   private outputDir: string;
   private readonly analytics: AnalyticsConfig | undefined;
+  private readonly index: ClearA11yConfig['index'] | undefined;
+  /** The test project's root (the Playwright config's folder): where the scan index lives. */
+  private rootDir = process.cwd();
   private startedAt = new Date().toISOString();
 
   constructor(private readonly options: ClearA11yReporterOptions = {}) {
@@ -120,11 +133,20 @@ export default class ClearA11yReporter implements Reporter {
           `clear-a11y: analytics options ignored (${parsed.error.issues.map((i) => `${i.path.join('.') || 'analytics'}: ${i.message}`).join('; ')}).\n`,
         );
     }
+    try {
+      const index = resolveConfig({ index: options.index ?? {} }).index;
+      if (index.enabled) this.index = index;
+    } catch (err) {
+      process.stderr.write(
+        `clear-a11y: index options are not valid, so no scan index is written (${err instanceof Error ? err.message.split('\n')[0] : String(err)}).\n`,
+      );
+    }
   }
 
   onBegin(config: FullConfig): void {
     this.startedAt = new Date().toISOString();
     const base = config.configFile ? dirname(config.configFile) : config.rootDir;
+    this.rootDir = base;
     this.outputDir = resolve(base, this.options.outputDir ?? 'clear-a11y-report');
   }
 
@@ -155,14 +177,30 @@ export default class ClearA11yReporter implements Reporter {
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, Buffer.from(base64, 'base64'));
     }
-    const written = await writeReports(result, this.outputDir, this.formats);
+    // The fixture runs only the in-place engines by default, so a scanned page is not covered for
+    // the rest: never claim page coverage, in the run event or in the scan index.
+    const narrowed = 'engines';
+    const written = await writeReports(result, this.outputDir, this.formats, {
+      ...(this.index
+        ? {
+            index: {
+              path: resolve(this.rootDir, this.index.path),
+              entry: buildIndexEntry(result, {
+                source: 'playwright',
+                target: 'url',
+                narrowed,
+                optIn: [],
+              }),
+              onWarning: (line: string) => void process.stderr.write(`clear-a11y: ${line}\n`),
+            },
+          }
+        : {}),
+    });
     await reportRun({
       result,
       source: 'playwright',
       scope: 'partial',
-      // The fixture runs only the in-place engines by default, so a scanned page is not covered
-      // for the rest: never claim page coverage.
-      narrowed: 'engines',
+      narrowed,
       target: 'url',
       analytics: this.analytics,
       gitDir: process.cwd(),

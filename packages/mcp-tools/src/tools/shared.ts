@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { ScanResult } from '@clear-a11y/core';
 import { writeReports } from '@clear-a11y/reporter';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolRun } from '../analytics.js';
 import type { ServerContext } from '../context.js';
 import {
   compactFinding,
@@ -15,6 +16,7 @@ import {
   type CompactFinding,
   type CompactSummary,
 } from '../format.js';
+import { toolIndexOptions } from '../scan-index.js';
 import { TOP_FINDINGS } from '../schemas.js';
 import { newScanId, type ScanKind, type StoredScan } from '../store.js';
 
@@ -42,17 +44,22 @@ export function prepareScan(ctx: ServerContext): { id: string; dir: string } {
   return { id, dir: join(ctx.outDir, id) };
 }
 
-/** Stores a finished scan (and its canonical report.json on disk). */
+/**
+ * Stores a finished scan (and its canonical report.json on disk). With `run`, the scan is also
+ * added to the project's scan index (RFC 0002) under its store id, unless the server keeps none.
+ */
 export async function storeScan(
   ctx: ServerContext,
   scan: Omit<StoredScan, 'createdAt'>,
+  run?: ToolRun,
 ): Promise<StoredScan> {
   const stored: StoredScan = {
     ...scan,
     createdAt: new Date().toISOString(),
     ...(ctx.remote ? { hidePaths: true } : {}),
   };
-  await writeReports(scan.result, scan.dir, ['json']);
+  const index = run ? toolIndexOptions(ctx, run, scan.id) : undefined;
+  await writeReports(scan.result, scan.dir, ['json'], index ? { index } : {});
   ctx.store.add(stored);
   return stored;
 }

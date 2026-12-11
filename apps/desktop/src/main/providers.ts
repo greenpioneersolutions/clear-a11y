@@ -114,6 +114,7 @@ export async function testProvider(
     scan: { crawl: false, maxPages: 1 },
     analytics: { endpoint: '' },
     browsers: {},
+    index: { enabled: true },
   }).ai;
   const names = relevantEnvNames(ai);
   let provider;

@@ -53,10 +53,12 @@ export interface ServerOptions {
   remote?: RemoteOptions;
   /**
    * A Clear A11Y config (the stdio server's `--config <file>`), validated when the context is
-   * created. Only its `analytics` section is used: with `analytics.endpoint` set, scan_url,
-   * scan_repo, scan_app and retest each send one opt-in run event (ADR 0004, ADR 0031). The tools
-   * still scan with their own arguments, not with this config. Absent: no event is ever sent.
-   * Ignored with `remote`: the remote endpoint never sends run events.
+   * created. Only two sections are used; the tools still scan with their own arguments:
+   * - `analytics`: with `analytics.endpoint` set, scan_url, scan_repo, scan_app and retest each
+   *   send one opt-in run event (ADR 0004, ADR 0031). Absent: no event is ever sent.
+   * - `index`: where those tools add each stored scan to the project's scan index (RFC 0002),
+   *   `index.path` relative to `cwd`. Absent: the default, `<cwd>/.clear-a11y/index.jsonl`.
+   * Ignored with `remote`: the remote endpoint never sends run events and keeps no scan index.
    */
   config?: ClearA11yConfigInput;
   /** Environment for run events (`DO_NOT_TRACK`, the token and salt variables). Default `process.env`. */
@@ -75,6 +77,11 @@ export interface ServerContext {
   remote?: RemoteOptions & { maxConcurrent: number };
   /** The `analytics` section of `ServerOptions.config`. Unset: run events are off (always when remote). */
   analytics?: AnalyticsConfig;
+  /**
+   * The scan index file (RFC 0002), resolved against `cwd`. Unset when `index.enabled` is false
+   * and always when remote: stored scans are then not indexed.
+   */
+  indexPath?: string;
   /** Environment for run events. */
   env: NodeJS.ProcessEnv;
   /** fetch for run events (tests). */
@@ -133,7 +140,10 @@ function buildContext(options: ServerOptions): ServerContext {
   const remote = options.remote ? { maxConcurrent: 1, ...options.remote } : undefined;
   let running = 0;
   // Run analytics come from the config file only, and never from a remote endpoint (ADR 0031).
-  const analytics = !remote && options.config ? resolveConfig(options.config).analytics : undefined;
+  // The scan index is on by default for a local server, as for the CLI (RFC 0002).
+  const config = remote ? undefined : resolveConfig(options.config ?? {});
+  const analytics = options.config ? config?.analytics : undefined;
+  const indexPath = config?.index.enabled ? resolve(cwd, config.index.path) : undefined;
   return {
     store: new ScanStore(options.maxScans ?? 20),
     outDir,
@@ -142,6 +152,7 @@ function buildContext(options: ServerOptions): ServerContext {
     log: options.log ?? consoleLogger('warn'),
     ...(remote ? { remote } : {}),
     ...(analytics ? { analytics } : {}),
+    ...(indexPath ? { indexPath } : {}),
     env: options.env ?? process.env,
     ...(options.fetch ? { fetch: options.fetch } : {}),
     async limit(work) {

@@ -62,8 +62,11 @@ export default defineConfig<A11yTestOptions>({
 | `formats`   | `['json', 'sarif', 'html']` | Which files to write.                                                                           |
 | `summary`   | `true`                      | Print the one-line summary at the end.                                                          |
 | `analytics` | none                        | Opt-in run analytics, same shape as the `analytics` section of a Clear A11Y config (see below). |
+| `index`     | on                          | The local scan index, same shape as the `index` section of a Clear A11Y config (see below).     |
 
 With `analytics: { endpoint: 'https://a11y.internal.example.com/runs', tokenEnv: 'CLEAR_A11Y_ANALYTICS_TOKEN' }`, the reporter sends one summary event (source `playwright`, scope `partial`) to your own Clear A11Y server after the reports are written: counts and finding ids, never URLs or page text. Nothing is sent without an `endpoint`, `DO_NOT_TRACK=1` always turns it off, and a failed send never fails the run. See [run analytics](https://greenpioneersolutions.github.io/clear-a11y/guides/self-hosting/#run-analytics).
+
+Each run that scanned pages also adds one line to the project's scan index, `.clear-a11y/index.jsonl` next to the Playwright config ([RFC 0002](https://github.com/greenpioneersolutions/clear-a11y/blob/main/docs/rfcs/0002-scan-index-and-coverage.md)): source `playwright`, the page views scanned and the path of `report.json`. The entry is marked as narrowed to some engines, because the fixture runs only the in-place engines by default. It stays on your machine; keep `.clear-a11y/` out of version control. `index: { path: 'a11y/index.jsonl' }` moves it (relative to the Playwright config's folder), `index: { enabled: false }` turns it off, and it needs the `json` format. A failed write prints one warning and never fails the run.
 
 ## Which engines run where
 

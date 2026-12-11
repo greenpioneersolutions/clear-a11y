@@ -143,6 +143,8 @@ clear-a11y fix    .clear-a11y/extension/20261206-101500-ab12cd/report.json
 
 See [guided review](review.md), [retest](retest.md), [ticket export](tickets.md) and [fix pull requests](fixes.md). Pass `--no-save` to `connect` to skip saving.
 
+Each saved scan also gets one line in the project's scan index, `.clear-a11y/index.jsonl` in the folder you ran `connect` from ([RFC 0002](rfcs/0002-scan-index-and-coverage.md)), with source `extension`, the folder name as its scan id, and the page views it checked. It is written after the panel gets its result. It stays on your machine; set `"index": { "enabled": false }` in the `--config` file to turn it off, or `index.path` to move it. Unsaved scans (`--no-save`) aren't indexed.
+
 ## Limits
 
 - **The debugging banner.** While a Local scan runs, Chrome shows "Clear A11Y started debugging this browser". That is Chrome telling you the debugger is attached. It goes away when the scan ends. Closing it stops the scan.
