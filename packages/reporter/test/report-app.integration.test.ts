@@ -157,6 +157,24 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('skips to the report without replacing the route in the URL', async () => {
+    const route = '#findings/problem/test%2Frule-07';
+    const { page, close, errors } = await open(route);
+    try {
+      await page.focus('a.skip-link');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.id === 'main');
+      expect(new URL(page.url()).hash).toBe(route);
+      await page.reload();
+      await page.waitForSelector('html.ca-js');
+      expect(new URL(page.url()).hash).toBe(route);
+      expect(await page.locator('#ca-detail-h').textContent()).toBe('Rule 07');
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
   it('opens #tier-violation with the tier filter set to Violation', async () => {
     const { page, close } = await open('#tier-violation');
     try {
