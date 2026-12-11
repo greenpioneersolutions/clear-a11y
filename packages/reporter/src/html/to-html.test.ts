@@ -13,7 +13,7 @@ function stripScripts(html: string): string {
   let prev: string;
   do {
     prev = out;
-    out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+    out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, '');
   } while (out !== prev);
   return out;
 }
@@ -126,7 +126,7 @@ describe('toHtml', () => {
 
   it('embeds the report data and the report app after the review script', () => {
     expect(html).not.toContain('id="filters"');
-    expect(html.match(/<script[ >]/gi)).toHaveLength(2);
+    expect(html.match(/<script\b/gi)).toHaveLength(2);
     expect(html.match(/<\/style>/g)).toHaveLength(1);
     expect(html).toContain('<script type="application/json" id="ca-report-data">');
     expect(html).toContain('.ca-store');
@@ -161,7 +161,7 @@ describe('toHtml with hostile page content', () => {
     expect(html).not.toContain('<script>alert');
     expect(html).not.toContain('<img src=x');
     expect(html).not.toMatch(/<\/style><script>/);
-    expect(html.match(/<script[ >]/gi)).toHaveLength(2);
+    expect(html.match(/<script\b/gi)).toHaveLength(2);
     expect(html.match(/<\/style>/g)).toHaveLength(1);
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;');
