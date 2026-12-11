@@ -147,9 +147,14 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
       }
       if (flags.urls && !flags.discover) return fail('use --urls or --no-discover, not both.');
 
-      const config = resolveConfig(flags.config ? await readConfigFile(flags.config) : {});
+      // Paths are relative to the project folder, like `history` and the index writers.
+      const cwd = io.cwd ?? process.cwd();
+      const config = resolveConfig(
+        flags.config ? await readConfigFile(resolve(cwd, flags.config)) : {},
+      );
+      // Shown as given (it goes into coverage.json and coverage.html); read from the project folder.
       const indexPath = flags.index ?? config.index.path;
-      const { entries, skipped } = await readIndex(indexPath);
+      const { entries, skipped } = await readIndex(resolve(cwd, indexPath));
       if (skipped > 0)
         io.err(
           `clear-a11y coverage: skipped ${plural(skipped, 'line')} of ${indexPath} that did not parse.\n`,
@@ -159,7 +164,7 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
       let method: CoverageDiscoveryMethod;
       let capped = false;
       if (flags.urls) {
-        const list = parseUrlList(await readFile(flags.urls, 'utf-8'), siteUrl);
+        const list = parseUrlList(await readFile(resolve(cwd, flags.urls), 'utf-8'), siteUrl);
         if (list.invalid)
           io.err(
             `clear-a11y coverage: skipped ${plural(list.invalid, 'line')} that are not http(s) URLs.\n`,
@@ -200,7 +205,7 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
         pages: covered,
       });
 
-      const outDir = resolve(flags.out);
+      const outDir = resolve(cwd, flags.out);
       await mkdir(outDir, { recursive: true });
       const written: string[] = [];
       for (const format of flags.format) {
