@@ -10,7 +10,7 @@ import {
 } from '@clear-a11y/browser';
 import { createFinding, type Finding, type Tier } from '@clear-a11y/core';
 import { toHtml } from '../src/index.js';
-import { hostileFinding, sampleFindings, sampleResult } from './sample.js';
+import { hostileFinding, sampleFindings, sampleResult, XSS } from './sample.js';
 
 /** 25 rules x 2 pages + the 3 sample findings: 28 problems, so the list has 2 pages of 20. */
 function manyFindings(): Finding[] {
@@ -157,6 +157,24 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('skips to the report without replacing the route in the URL', async () => {
+    const route = '#findings/problem/test%2Frule-07';
+    const { page, close, errors } = await open(route);
+    try {
+      await page.focus('a.skip-link');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.id === 'main');
+      expect(new URL(page.url()).hash).toBe(route);
+      await page.reload();
+      await page.waitForSelector('html.ca-js');
+      expect(new URL(page.url()).hash).toBe(route);
+      expect(await page.locator('#ca-detail-h').textContent()).toBe('Rule 07');
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
   it('opens #tier-violation with the tier filter set to Violation', async () => {
     const { page, close } = await open('#tier-violation');
     try {
@@ -238,12 +256,48 @@ describe('report app (integration)', () => {
       expect(await page.locator('.ca-list').isVisible()).toBe(false);
       expect(await page.locator('.ca-detail').isVisible()).toBe(true);
       await page.getByRole('button', { name: 'Back to the list' }).click();
-      await page.waitForFunction(() => document.activeElement?.id === 'ca-findings-h');
+      // Focus goes back to the row of the problem that was open, not to the top of the list.
+      await page.waitForFunction(
+        (href) => document.activeElement?.getAttribute('href') === href,
+        `#findings/problem/${encodeURIComponent('test/rule-00')}`,
+      );
       expect(await page.locator('.ca-list').isVisible()).toBe(true);
       expect(await page.locator('.ca-detail').isVisible()).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         320,
       );
+    } finally {
+      await close();
+    }
+  });
+
+  it('goes back to the page and row of the problem that was open, at 320 px', async () => {
+    // A problem on the second page of the list.
+    const wide = await open('#findings');
+    await wide.page.getByRole('button', { name: 'Next page' }).click();
+    await expectText(wide.page, '.ca-list [role="status"]', 'Showing 21–28 of 28 problems');
+    const href = (await wide.page.locator('.ca-list .ca-row a').nth(2).getAttribute('href')) ?? '';
+    await wide.close();
+    expect(href).toMatch(/^#findings\/problem\//);
+
+    const { page, close, errors } = await open(href, 320);
+    // Record every status the list shows, to catch page 1 flashing before page 2.
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: string[] };
+      w.seen = [];
+      new MutationObserver(() => {
+        const t = document.querySelector('.ca-list [role="status"]')?.textContent;
+        if (t && w.seen[w.seen.length - 1] !== t) w.seen.push(t);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    try {
+      await page.getByRole('button', { name: 'Back to the list' }).click();
+      await page.waitForFunction((h) => document.activeElement?.getAttribute('href') === h, href);
+      expect(await page.locator('.ca-list').isVisible()).toBe(true);
+      await expectText(page, '.ca-list [role="status"]', 'Showing 21–28 of 28 problems');
+      const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+      expect(seen.filter((t) => t.includes('Showing 1–20'))).toEqual([]);
+      expect(errors).toEqual([]);
     } finally {
       await close();
     }
@@ -341,6 +395,80 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('opens search from the physical K key on a non-Latin layout, not on Dvorak', async () => {
+    const { page, close } = await open();
+    // What the browser sends on these layouts; Playwright's keyboard always sends a Latin key.
+    const press = (key: string, code: string) =>
+      page.evaluate(
+        ([k, c]) => {
+          const e = new KeyboardEvent('keydown', {
+            key: k,
+            code: c,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          });
+          document.body.dispatchEvent(e);
+          return e.defaultPrevented;
+        },
+        [key, code],
+      );
+    try {
+      // Dvorak: the physical K key types "t", and Ctrl+T must stay the browser's.
+      expect(await press('t', 'KeyK')).toBe(false);
+      expect(await page.locator('dialog.ca-palette[open]').count()).toBe(0);
+      // Russian: the physical K key types "л".
+      expect(await press('л', 'KeyK')).toBe(true);
+      await page.waitForSelector('dialog.ca-palette[open]');
+    } finally {
+      await close();
+    }
+  });
+
+  it('returns focus to the sidebar link that was focused when ⌘K opened search', async () => {
+    const { page, close } = await open();
+    try {
+      const link = page.locator('nav.ca-side a', { hasText: /^Findings/ });
+      await link.focus();
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      expect(await activeId(page)).toBe('ca-q');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog.ca-palette:not([open])', { state: 'attached' });
+      expect(
+        await page.evaluate(() => {
+          const a = document.activeElement;
+          return a?.closest('nav.ca-side') !== null && a?.textContent?.startsWith('Findings');
+        }),
+      ).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('wraps the arrow keys from the last result to the first and back', async () => {
+    const { page, close } = await open();
+    try {
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      await page.keyboard.type('rule-07');
+      await expectText(page, '.ca-palette [role="status"]', 'result');
+      const count = await page.locator('#ca-options [role="option"]').count();
+      expect(count).toBeGreaterThan(1);
+      const last = `ca-opt-${count - 1}`;
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-0');
+      await page.keyboard.press('ArrowUp');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe(last);
+      expect(await page.getAttribute(`#${last}`, 'aria-selected')).toBe('true');
+      expect(await page.getAttribute('#ca-opt-0', 'aria-selected')).toBe('false');
+      await page.keyboard.press('ArrowDown');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-0');
+      expect(await page.getAttribute('#ca-opt-0', 'aria-selected')).toBe('true');
+    } finally {
+      await close();
+    }
+  });
+
   it('opens a result with the pointer and shows "No matches." for nothing', async () => {
     const { page, close } = await open();
     try {
@@ -399,6 +527,12 @@ describe('report app (integration)', () => {
       await page.keyboard.type('alert');
       await expectText(page, '.ca-palette [role="status"]', 'result');
       expect(await page.locator('#ca-options img, #ca-options script').count()).toBe(0);
+      // The markup shows literally, as text, in the options: the page's URL as a title, and the
+      // finding's selector in its subtitle.
+      const titles = await page.locator('#ca-options .ca-opt-title').allTextContents();
+      expect(titles).toContain(XSS.js);
+      const subtitles = await page.locator('#ca-options .ca-meta').allTextContents();
+      expect(subtitles.some((t) => t.includes(XSS.attr))).toBe(true);
       expect(dialogs).toBe(0);
       expect(errors).toEqual([]);
     } finally {

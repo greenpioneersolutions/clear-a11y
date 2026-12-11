@@ -7,8 +7,9 @@ import { checkHoverContent } from './hover.js';
 import type { ContrastCandidate, HoverTrigger, NonTextCandidate } from './probe.js';
 
 /**
- * A page context whose `page.evaluate` answers in call order (candidate list, then page size),
- * recording every `reportIncomplete`. Any later call means a check went past the budget.
+ * A page context whose `page.evaluate` answers in call order, recording every `reportIncomplete`.
+ * Any call past the answers means a check went past the budget. The contrast checks save the
+ * page's scroll positions first and put them back last (`SAVE` and `RESTORE`).
  */
 function fakeRun(deadline: number, answers: unknown[]) {
   const reports: IncompletePageReason[] = [];
@@ -30,7 +31,8 @@ function fakeRun(deadline: number, answers: unknown[]) {
 }
 
 const box = { x: 10, y: 10, width: 40, height: 20 };
-const size = { width: 800, height: 600 };
+const SAVE = undefined;
+const RESTORE = undefined;
 const textCandidate = (color: string): ContrastCandidate => ({
   id: 1,
   selector: '#hero h1',
@@ -47,6 +49,8 @@ const fieldCandidate: NonTextCandidate = {
   selector: '#email',
   box,
   borders: { top: 1, right: 1, bottom: 1, left: 1 },
+  borderColors: { top: '#ddd', right: '#ddd', bottom: '#ddd', left: '#ddd' },
+  shadow: false,
   kind: 'input',
 };
 const trigger: HoverTrigger = { id: 1, selector: '#help', source: 'css' };
@@ -70,19 +74,19 @@ describe('engine-visual time budget', () => {
   const spent = () => Date.now() - 1;
 
   it('reports a contrast check stopped with candidates left', async () => {
-    const { run, reports } = fakeRun(spent(), [[textCandidate('rgb(0, 0, 0)')], size]);
+    const { run, reports } = fakeRun(spent(), [SAVE, [textCandidate('rgb(0, 0, 0)')], RESTORE]);
     await checkTextContrast(run);
     expect(reports).toEqual(['time-budget']);
   });
 
   it('does not report a contrast candidate that would be skipped anyway', async () => {
-    const { run, reports } = fakeRun(spent(), [[textCandidate('transparent')], size]);
+    const { run, reports } = fakeRun(spent(), [SAVE, [textCandidate('transparent')], RESTORE]);
     await checkTextContrast(run);
     expect(reports).toEqual([]);
   });
 
   it('reports a non-text contrast check stopped with candidates left', async () => {
-    const { run, reports } = fakeRun(spent(), [[fieldCandidate], size]);
+    const { run, reports } = fakeRun(spent(), [SAVE, [fieldCandidate], RESTORE]);
     await checkNonTextContrast(run);
     expect(reports).toEqual(['time-budget']);
   });
@@ -95,10 +99,12 @@ describe('engine-visual time budget', () => {
 
   it('reports once per page view when several checks are stopped', async () => {
     const { run, reports } = fakeRun(spent(), [
+      SAVE,
       [textCandidate('rgb(0, 0, 0)')],
-      size,
+      RESTORE,
+      SAVE,
       [fieldCandidate],
-      size,
+      RESTORE,
       [trigger],
     ]);
     await checkTextContrast(run);
@@ -108,7 +114,7 @@ describe('engine-visual time budget', () => {
   });
 
   it('does not report when there is nothing left to check', async () => {
-    const { run, reports } = fakeRun(spent(), [[], [], []]);
+    const { run, reports } = fakeRun(spent(), [SAVE, [], RESTORE, SAVE, [], RESTORE, []]);
     await checkTextContrast(run);
     await checkNonTextContrast(run);
     await checkHoverContent(run);

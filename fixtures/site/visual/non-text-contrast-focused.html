@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign-in form with the field focused: faint field border</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      label { display: block; margin-bottom: 4px; }
+      /* Seeded barrier: a #ccc border on white is about 1.6:1, and the field has no fill (1.4.11
+         needs 3:1). The field starts focused, and its strong focus ring (about 6.5:1) hides the faint
+         border while it is focused. People see the resting border everywhere else, so the field must
+         be measured without the ring. */
+      #signin-email { font: inherit; padding: 8px; width: 280px; border: 1px solid #cccccc; background: #ffffff; color: #1a1a1a; }
+      #signin-email:focus { outline: 3px solid #1a5fb4; outline-offset: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in</h1>
+      <form>
+        <label for="signin-email">Email address</label>
+        <input id="signin-email" type="email" autocomplete="email" autofocus />
+      </form>
+    </main>
+    <script>
+      // As a sign-in page often does: the first field has focus when the page opens.
+      document.getElementById('signin-email').focus();
+    </script>
+  </body>
+</html>

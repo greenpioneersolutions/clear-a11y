@@ -30,11 +30,11 @@ People with low vision or color vision deficiencies, and anyone reading in brigh
 
    Text on a plain solid background in normal flow is left to axe, so findings are not duplicated. Text that isn't rendered (inside a closed `<details>`, under `content-visibility: hidden`, behind an open modal) is skipped.
 
-2. **Two screenshots** of the text's box at device scale 1: one as is, one with `color: transparent` on the element (transitions disabled). Pixels that differ are the glyph pixels; the second shot is the exact background under every one of them.
+2. **Two screenshots** of the text's box at device scale 1: one as is, one with `color: transparent` on the element (transitions disabled). Pixels that differ are the glyph pixels; the second shot is the exact background under every one of them. The element is scrolled into view (inside any scrolling dialog or list too) and both shots are taken from the screen, so text in an open modal `<dialog>` or other fixed content is measured where people see it. Afterwards, the page and every dialog or list that scrolls inside itself are put back where they were.
 3. **Per-pixel contrast.** For each glyph pixel, the text color (with its alpha and the element's effective opacity) is composited over the background pixel under it, and the WCAG contrast ratio is computed. Using the background _under_ each glyph, rather than anti-aliased glyph edges, avoids underestimating contrast.
 4. **Verdict.** If the median ratio fails the threshold, most of the text is hard to read: `violation`. If only the worst 10% fails (part of the text crosses a light area), `likely`. Fewer than 20 glyph pixels: no verdict.
 
-Evidence: median, 10th percentile and worst ratio, the threshold, font size and weight, and a screenshot crop. A text box larger than 1200 × 300 px is measured on its top-left part.
+Evidence: median, 10th percentile and worst ratio, the threshold, font size and weight, and a screenshot crop. A text box larger than 1200 × 300 px, or larger than the screen, is measured on the part that fits, and such a measurement is never recorded as a verified pass.
 
 **Verified passes.** When the text passes and the screenshot covered all of it (and at least 20 glyph pixels were measured), the engine records a verified pass for SC 1.4.3 ([ADR 0003](../../adr/0003-engine-pass-records.md)). The runner then drops axe's `static/color-contrast` `needs-review` question for the same element and state ("background could not be determined"), and lists it under `resolved` in the report with these measurements.
 

@@ -6,6 +6,7 @@ import type { GroupBy, ReportAppData, Tier } from '../types.js';
 import { FindingsView } from './FindingsView.js';
 import { FocusPathsView } from './FocusPathsView.js';
 import { formatRoute, parseRoute, type Route } from './route.js';
+import { isSearchShortcut } from './shortcut.js';
 import { SideNav, type NavItem } from './SideNav.js';
 import { loadGroup, saveGroup } from './storage.js';
 
@@ -77,8 +78,7 @@ export function App({ data, sections, articles }: AppProps) {
   // waits for the next frame, and a press before then would be lost).
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k')
-        return;
+      if (!isSearchShortcut(e)) return;
       e.preventDefault();
       if (document.querySelector('dialog.ca-palette[open]')) return;
       opener.current =
@@ -128,6 +128,23 @@ export function App({ data, sections, articles }: AppProps) {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, [show]);
+
+  // The skip link would replace the app's route in the URL with `#main`, so a reload or a copied
+  // link would open Summary. While the app runs, it moves focus without touching the URL.
+  // Clicks with a modifier (open in a new tab or window) keep the browser's behaviour.
+  useEffect(() => {
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href="#main"]')];
+    const onSkip = (e: MouseEvent) => {
+      const main = document.getElementById('main');
+      if (!main || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      main.focus();
+    };
+    for (const link of links) link.addEventListener('click', onSkip);
+    return () => {
+      for (const link of links) link.removeEventListener('click', onSkip);
+    };
+  }, []);
 
   useEffect(() => {
     window.addEventListener('beforeprint', detachAllForPrint);

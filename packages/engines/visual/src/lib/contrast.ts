@@ -23,21 +23,20 @@ import type { ContrastCandidate, NonTextCandidate } from './probe.js';
 /** Largest region screenshotted per text element (long paragraphs are sampled from the top). */
 const MAX_CLIP = { width: 1200, height: 300 };
 
-async function pageSize(
-  page: Page,
-): Promise<{ width: number; height: number; scroll: readonly [number, number] }> {
-  return page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    scroll: [window.scrollX, window.scrollY] as const,
-  }));
-}
-
-function clampClip(b: Box, pad: number, size: { width: number; height: number }): Box | undefined {
+/**
+ * Pure: the box padded by `pad`, cut to `bounds` (the viewport) and to at most `max`, in the box's
+ * coordinates. Undefined when less than 2x2 pixels are left.
+ */
+function clampClip(
+  b: Box,
+  pad: number,
+  bounds: { width: number; height: number },
+  max: { width: number; height: number } = MAX_CLIP,
+): Box | undefined {
   const x = Math.max(0, Math.floor(b.x - pad));
   const y = Math.max(0, Math.floor(b.y - pad));
-  const r = Math.min(size.width, Math.ceil(b.x + b.width + pad), x + MAX_CLIP.width);
-  const btm = Math.min(size.height, Math.ceil(b.y + b.height + pad), y + MAX_CLIP.height);
+  const r = Math.min(bounds.width, Math.ceil(b.x + b.width + pad), x + max.width);
+  const btm = Math.min(bounds.height, Math.ceil(b.y + b.height + pad), y + max.height);
   return r - x >= 2 && btm - y >= 2 ? { x, y, width: r - x, height: btm - y } : undefined;
 }
 
@@ -47,8 +46,8 @@ const MIN_PASS_SAMPLES = 20;
 /**
  * Pure: true when a real-pixel measurement is complete enough to record as a pass (ADR 0003).
  * Every glyph pixel at or above the threshold is not enough on its own: the screenshot must
- * cover the element's whole text (long text is only sampled from the top) and enough glyph
- * pixels must have been measured.
+ * cover the element's whole text (long text is only sampled from the top, and text larger than
+ * the screen is only partly on it) and enough glyph pixels must have been measured.
  */
 export function isVerifiedPass(
   measured: GlyphContrast | undefined,
@@ -66,42 +65,16 @@ export function isVerifiedPass(
 }
 
 /**
- * Pure: the box padded by `pad` in viewport coordinates, when the box is fully on screen (the
- * padding stops at the viewport edges). Undefined when any part of it is off screen.
+ * Pure: the box padded by `pad`, cut to `bounds` (where the control and its surroundings can be
+ * seen), in viewport coordinates. Undefined when less than 2x2 pixels are left. Unlike text, a
+ * control is captured whole when it fits, so every side that can be seen is measured.
  */
-export function viewportClip(
-  box: Box,
-  pad: number,
-  viewport: { width: number; height: number },
-): Box | undefined {
-  const onScreen =
-    box.x >= 0 &&
-    box.y >= 0 &&
-    box.x + box.width <= viewport.width &&
-    box.y + box.height <= viewport.height;
-  return onScreen ? clampClip(box, pad, viewport) : undefined;
-}
-
-/** Runs in the page: back to a scroll position at once, whatever `scroll-behavior` says. */
-const restoreScroll = ([x, y]: readonly [number, number]) =>
-  window.scrollTo({ left: x, top: y, behavior: 'instant' });
-
-/**
- * A region of the whole page, in page coordinates. Capturing beyond the viewport lays the page
- * out again at its full height and leaves it scrolled elsewhere, so the scroll position is put
- * back. Fixed and top-layer content (a modal <dialog>) moves in that layout: measure such content
- * with `viewportShot` instead.
- */
-async function shot(page: Page, clip: Box): Promise<RgbaImage> {
-  const scroll = await page.evaluate(() => [window.scrollX, window.scrollY] as const);
-  try {
-    return decodePng(
-      await page.screenshot({ clip, fullPage: true, animations: 'disabled', caret: 'hide' }),
-    );
-  } finally {
-    // A failed restore must not hide the screenshot's own error.
-    await page.evaluate(restoreScroll, scroll).catch(() => undefined);
-  }
+export function viewportClip(box: Box, pad: number, bounds: Box): Box | undefined {
+  const x = Math.max(Math.ceil(bounds.x), Math.floor(box.x - pad));
+  const y = Math.max(Math.ceil(bounds.y), Math.floor(box.y - pad));
+  const r = Math.min(Math.floor(bounds.x + bounds.width), Math.ceil(box.x + box.width + pad));
+  const btm = Math.min(Math.floor(bounds.y + bounds.height), Math.ceil(box.y + box.height + pad));
+  return r - x >= 2 && btm - y >= 2 ? { x, y, width: r - x, height: btm - y } : undefined;
 }
 
 /** A region of the viewport as it is on screen, in viewport coordinates. */
@@ -110,34 +83,62 @@ async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
 }
 
 /**
+ * Runs `measure` with the page's scroll positions saved, and puts them back afterwards: the window
+ * and every element that scrolls inside itself (a dialog, a list), because each text element or
+ * control is scrolled into view to be captured where people see it. Later checks then start
+ * from the page as it was.
+ */
+async function withScrollRestored(page: Page, measure: () => Promise<void>): Promise<void> {
+  await page.evaluate(() => window.__ca11yVisual.saveScroll());
+  try {
+    await measure();
+  } finally {
+    // A failed restore (the page went away) must not hide the measurement's own error.
+    await page.evaluate(() => window.__ca11yVisual.restoreScroll()).catch(() => undefined);
+  }
+}
+
+/**
  * SC 1.4.3 for text on non-solid backgrounds (images, gradients, overlapping layers): screenshot
  * the text twice, shown and with `color: transparent`. The difference is the glyph mask; the
- * second shot is the exact background under every glyph pixel.
+ * second shot is the exact background under every glyph pixel. Each element is scrolled into view
+ * and captured from the screen, so text in a modal dialog or other fixed content is where its
+ * pixels are; the page's scroll positions are put back afterwards.
  */
 export async function checkTextContrast(run: VisualRun): Promise<void> {
+  await withScrollRestored(run.ctx.page, () => measureTextContrast(run));
+}
+
+async function measureTextContrast(run: VisualRun): Promise<void> {
   const { page } = run.ctx;
   const candidates: ContrastCandidate[] = await page.evaluate(
     (max) => window.__ca11yVisual.contrastCandidates(max),
     run.config.maxContrastCandidates,
   );
-  if (!candidates.length) return;
-  const size = await pageSize(page);
   for (const c of candidates) {
     const fg = parseCssColor(c.color);
-    const clip = clampClip(c.clip, 2, size);
     // A candidate skipped anyway is not work the budget cut, so check that first.
-    if (!fg || fg.a === 0 || !clip) continue;
+    if (!fg || fg.a === 0) continue;
     if (run.outOfTime(2_000)) {
       run.ctx.log.debug('engine-visual: contrast budget exhausted', {
         remaining: candidates.length,
       });
       break;
     }
-    const shown = await shot(page, clip);
+    const at = await page.evaluate(
+      (id) => ({
+        text: window.__ca11yVisual.textViewportBox(id),
+        viewport: window.__ca11yVisual.viewportSize(),
+      }),
+      c.id,
+    );
+    const clip = at.text && clampClip(at.text, 2, at.viewport);
+    if (!at.text || !clip) continue;
+    const shown = await viewportShot(page, clip);
     await page.evaluate((id) => window.__ca11yVisual.setHidden(id, true), c.id);
     let hidden: RgbaImage;
     try {
-      hidden = await shot(page, clip);
+      hidden = await viewportShot(page, clip);
     } finally {
       await page.evaluate((id) => window.__ca11yVisual.setHidden(id, false), c.id);
     }
@@ -147,7 +148,7 @@ export async function checkTextContrast(run: VisualRun): Promise<void> {
     const tier = detectContrastOverBackground(measured, threshold);
     if (!tier) {
       // ADR 0003: a complete real-pixel pass settles axe's "background could not be determined".
-      if (isVerifiedPass(measured, clip, c.clip)) {
+      if (isVerifiedPass(measured, clip, at.text)) {
         run.ctx.recordPass?.({
           ruleId: contrastOverBackgroundRule.id,
           wcag: contrastOverBackgroundRule.wcag,
@@ -201,13 +202,21 @@ export async function checkTextContrast(run: VisualRun): Promise<void> {
   }
 }
 
+type Side = 'top' | 'right' | 'bottom' | 'left';
+const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
+
 interface NonTextMeasure {
   sideRatios: number[];
   fillRatio: number;
   iconRatio?: number;
+  /** The sides that could be measured: the others were off screen or cut off by a container. */
+  measured: Side[];
 }
 
-/** Samples just outside, on, and just inside each side of the control's border box. */
+/**
+ * Samples just outside, on, and just inside each side of the control's border box. A side whose
+ * samples fall outside the image (off screen, or cut off by a dialog that scrolls) is skipped.
+ */
 export function measureBoundary(
   img: RgbaImage,
   box: Box,
@@ -238,92 +247,85 @@ export function measureBoundary(
   const outside = medianColor(sides.flatMap((s) => s.out));
   const fill = medianColor(sides.flatMap((s) => s.fill));
   if (!outside || !fill) return undefined;
-  const sideRatios = sides.flatMap((s) => {
+  const sideRatios: number[] = [];
+  const measured: Side[] = [];
+  sides.forEach((s, i) => {
     const out = medianColor(s.out);
-    if (!out) return [];
+    if (!out) return;
     const ratios = s.on.flatMap((line) => {
       const on = medianColor(line);
       return on ? [contrastRatio(on, out)] : [];
     });
-    return ratios.length ? [Math.max(...ratios)] : [];
+    if (!ratios.length) return;
+    sideRatios.push(Math.max(...ratios));
+    measured.push(SIDES[i] as Side);
   });
-  const result: NonTextMeasure = { sideRatios, fillRatio: contrastRatio(fill, outside) };
+  const result: NonTextMeasure = { sideRatios, fillRatio: contrastRatio(fill, outside), measured };
   if (c.kind === 'icon-button') {
     const inset = Math.ceil(Math.max(top, right, bottom, left)) + 1;
     const ratios: number[] = [];
-    for (let y = y0 + inset; y <= y1 - inset; y++)
-      for (let x = x0 + inset; x <= x1 - inset; x++)
+    // Only the part of the button inside the image.
+    for (let y = Math.max(0, y0 + inset); y <= Math.min(img.height - 1, y1 - inset); y++)
+      for (let x = Math.max(0, x0 + inset); x <= Math.min(img.width - 1, x1 - inset); x++)
         ratios.push(contrastRatio(pixelAt(img, x, y), fill));
     result.iconRatio = ratios.length ? percentile(ratios, 99) : 0;
   }
   return result;
 }
 
-/** SC 1.4.11: boundaries of form fields and icon-only buttons against the page behind them. */
-export async function checkNonTextContrast(run: VisualRun): Promise<void> {
-  const { page } = run.ctx;
-  const candidates: NonTextCandidate[] = await page.evaluate(
-    (max) => window.__ca11yVisual.nonTextCandidates(max),
-    run.config.maxNonTextCandidates,
+/**
+ * Pure: true when the sides that couldn't be measured can be judged by the ones that were: each
+ * has the same border width and color as a measured side, and no box shadow can draw a cue on one
+ * side only. A tall text area shows only its left and right sides at once; a field with a strong
+ * underline that is off screen must not be reported from its faint visible sides.
+ */
+export function unmeasuredSidesMatch(c: NonTextCandidate, measured: readonly Side[]): boolean {
+  const missing = SIDES.filter((s) => !measured.includes(s));
+  if (!missing.length) return true;
+  if (!measured.length || c.shadow) return false;
+  return missing.every((m) =>
+    measured.some((s) => c.borders[s] === c.borders[m] && c.borderColors[s] === c.borderColors[m]),
   );
-  if (!candidates.length) return;
-  const size = await pageSize(page);
-  let measured = false;
-  try {
+}
+
+/**
+ * SC 1.4.11: boundaries of form fields and icon-only buttons against the page behind them. Each
+ * control is scrolled into view and captured from the screen, so a modal dialog or other fixed
+ * content is where its pixels are; the page's scroll positions are put back afterwards.
+ */
+export async function checkNonTextContrast(run: VisualRun): Promise<void> {
+  await withScrollRestored(run.ctx.page, async () => {
+    const candidates: NonTextCandidate[] = await run.ctx.page.evaluate(
+      (max) => window.__ca11yVisual.nonTextCandidates(max),
+      run.config.maxNonTextCandidates,
+    );
     for (const c of candidates) {
       if (run.outOfTime(2_000)) break;
-      measured = true;
-      await measureNonText(run, c, size);
+      await measureNonText(run, c);
     }
-  } finally {
-    // Each control was scrolled into view: put the page back where it was.
-    if (measured) await page.evaluate(restoreScroll, size.scroll).catch(() => undefined);
-  }
+  });
 }
 
 /** Padding around a control's border box: room for the samples just outside it. */
 const NON_TEXT_PAD = 4;
 
 /**
- * Measures one control where people see it: scrolled into view (an earlier check may have left it
- * scrolled out of its dialog or list) and captured from the viewport, so a modal <dialog> or other
- * fixed content is where the pixels are. A control that doesn't fit on screen is captured from
- * the whole page, as before.
+ * Measures one control where people see it, without a focus ring: a focused control is blurred
+ * first (its ring can reach 3:1 and hide a faint resting border) and focused again afterwards. It
+ * is scrolled into view and captured from the screen. Only the part that can be seen is captured,
+ * so a control taller than the screen, or cut off by a dialog that scrolls, is judged by its
+ * visible sides.
  */
-async function measureNonText(
-  run: VisualRun,
-  c: NonTextCandidate,
-  size: { width: number; height: number },
-): Promise<void> {
+async function measureNonText(run: VisualRun, c: NonTextCandidate): Promise<void> {
   const { page } = run.ctx;
-  const at = await page.evaluate(
-    (id) => ({
-      box: window.__ca11yVisual.viewportBox(id),
-      width: document.documentElement.clientWidth,
-      height: document.documentElement.clientHeight,
-      scrollX: window.scrollX,
-      scrollY: window.scrollY,
-    }),
-    c.id,
-  );
-  if (!at.box) return;
-  const inView = viewportClip(at.box, NON_TEXT_PAD, at);
-  const box: Box = inView
-    ? at.box
-    : { ...at.box, x: at.box.x + at.scrollX, y: at.box.y + at.scrollY };
-  const clip = inView ?? clampClip(box, NON_TEXT_PAD, size);
-  if (!clip) return;
-  const img = inView ? await viewportShot(page, clip) : await shot(page, clip);
-  const scale = img.width / clip.width;
-  if (Math.abs(scale - 1) > 0.01) return; // Pixel math assumes deviceScaleFactor 1.
-  const local: Box = {
-    x: Math.round(box.x - clip.x),
-    y: Math.round(box.y - clip.y),
-    width: Math.round(box.width),
-    height: Math.round(box.height),
-  };
-  const m = measureBoundary(img, local, c);
-  if (!m || !detectNonTextContrast(m)) return;
+  const blurred = await page.evaluate((id) => window.__ca11yVisual.blurIfFocused(id), c.id);
+  let m: NonTextMeasure | undefined;
+  try {
+    m = await measureControl(page, c);
+  } finally {
+    if (blurred) await page.evaluate((id) => window.__ca11yVisual.focus(id), c.id);
+  }
+  if (!m || !detectNonTextContrast(m) || !unmeasuredSidesMatch(c, m.measured)) return;
   const what = c.kind === 'input' ? 'form field' : 'icon-only button';
   await run.emit(nonTextContrastRule, {
     selector: c.selector,
@@ -339,4 +341,24 @@ async function measureNonText(
     },
     screenshot: true,
   });
+}
+
+async function measureControl(
+  page: Page,
+  c: NonTextCandidate,
+): Promise<NonTextMeasure | undefined> {
+  const view = await page.evaluate((id) => window.__ca11yVisual.controlView(id), c.id);
+  if (!view) return undefined;
+  const clip = viewportClip(view.box, NON_TEXT_PAD, view.bounds);
+  if (!clip) return undefined;
+  const img = await viewportShot(page, clip);
+  const scale = img.width / clip.width;
+  if (Math.abs(scale - 1) > 0.01) return undefined; // Pixel math assumes deviceScaleFactor 1.
+  const local: Box = {
+    x: Math.round(view.box.x - clip.x),
+    y: Math.round(view.box.y - clip.y),
+    width: Math.round(view.box.width),
+    height: Math.round(view.box.height),
+  };
+  return measureBoundary(img, local, c);
 }
