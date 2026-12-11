@@ -1,12 +1,10 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveInside } from '@clear-a11y/browser';
-import { CoverageReportSchema } from '@clear-a11y/core';
-import { appendIndexEntry, parseScanResult } from '@clear-a11y/reporter';
-import { buildIndexEntry, scanNarrowing } from '@clear-a11y/runner';
+import { CoverageReportSchema, type CoverageReport } from '@clear-a11y/core';
 import { fixturesSiteDir } from '@clear-a11y/test-utils';
 import { run } from '../src/index.js';
 
@@ -55,66 +53,66 @@ async function startSiteWithSitemap(): Promise<{
 }
 
 describe('clear-a11y coverage (integration)', () => {
-  it('maps covered and not-scanned pages of the fixture site after one CLI scan', async () => {
+  // RFC 0002 acceptance, end to end with real CLI commands in one project folder: `scan` writes
+  // the index, `history` lists it, and `coverage` reads it from the default `.clear-a11y/` path.
+  it('maps the fixture site from the index the CLI writes, then marks an engine-narrowed scan partial', async () => {
     const site = await startSiteWithSitemap();
-    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-coverage-int-'));
-    const quiet = { out: () => undefined, err: () => undefined, setExitCode: () => undefined };
-    try {
-      const config = join(dir, 'config.json');
-      // The test writes the index entry itself below, so the scan keeps no index of its own.
-      await writeFile(config, JSON.stringify({ index: { enabled: false } }));
-      const reportDir = join(dir, 'scan-1');
-      await run(
+    const cwd = await mkdtemp(join(tmpdir(), 'clear-a11y-coverage-int-'));
+    const quiet = { out: () => undefined, err: () => undefined, setExitCode: () => undefined, cwd };
+    const scan = (page: string, name: string, extra: string[] = []) =>
+      run(
         [
           'scan',
-          `${site.origin}/static/ok.html`,
-          '--config',
-          config,
+          `${site.origin}${page}`,
           '--out',
-          reportDir,
+          join(cwd, '.clear-a11y', name),
           '--no-screenshots',
+          ...extra,
         ],
         quiet,
       );
-      // What the CLI's index writer does after a scan (RFC 0002): build the entry, then append it.
-      const result = parseScanResult(await readFile(join(reportDir, 'report.json'), 'utf-8'));
-      const index = join(dir, 'index.jsonl');
-      const narrowed = scanNarrowing({});
-      await appendIndexEntry(index, {
-        ...buildIndexEntry(result, {
-          source: 'cli',
-          target: 'url',
-          optIn: [],
-          ...(narrowed ? { narrowed } : {}),
-        }),
-        report: 'scan-1/report.json',
-      });
-
-      const out = join(dir, 'coverage');
+    const coverage = async (): Promise<{
+      code: number;
+      stdout: string;
+      report: CoverageReport;
+    }> => {
       const stdout: string[] = [];
-      const code = await run(['coverage', `${site.origin}/`, '--index', index, '--out', out], {
+      const code = await run(['coverage', `${site.origin}/`], {
         ...quiet,
         out: (t) => stdout.push(t),
       });
-      expect(code).toBe(0);
-      expect(stdout.join('')).toMatch(
+      const report = CoverageReportSchema.parse(
+        JSON.parse(await readFile(join(cwd, '.clear-a11y', 'coverage', 'coverage.json'), 'utf-8')),
+      );
+      return { code, stdout: stdout.join(''), report };
+    };
+    const statuses = (report: CoverageReport) =>
+      report.pages.map((p) => [p.url.slice(site.origin.length), p.views.map((v) => v.status)]);
+    try {
+      await scan('/static/ok.html', 'scan-1');
+
+      // The scan added itself to <project>/.clear-a11y/index.jsonl, and `history` lists it.
+      const listed: string[] = [];
+      expect(await run(['history', '--json'], { ...quiet, out: (t) => listed.push(t) })).toBe(0);
+      const history = JSON.parse(listed.join('')) as { source: string; report: string }[];
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({ source: 'cli', report: 'scan-1/report.json' });
+
+      const first = await coverage();
+      expect(first.code).toBe(0);
+      expect(first.stdout).toMatch(
         /: 4 pages, \d+ page views\. [1-9]\d* covered, 0 partial, 0 stale, 3 not scanned\./,
       );
-
-      const report = CoverageReportSchema.parse(
-        JSON.parse(await readFile(join(out, 'coverage.json'), 'utf-8')),
-      );
-      expect(report.discovery).toEqual({ method: 'crawl', capped: false });
-      expect(
-        report.pages.map((p) => [p.url.slice(site.origin.length), p.views.map((v) => v.status)]),
-      ).toEqual([
+      expect(first.report.index).toBe('.clear-a11y/index.jsonl');
+      expect(first.report.discovery).toEqual({ method: 'crawl', capped: false });
+      expect(statuses(first.report)).toEqual([
         ['/', ['not-scanned']],
         ['/static/img-missing-alt.html', ['not-scanned']],
         ['/static/missing-lang.html', ['not-scanned']],
         // Its default state, plus any state engine-states opened there and the index recorded.
         ['/static/ok.html', expect.arrayContaining(['covered'])],
       ]);
-      const ok = report.pages.find((p) => p.url.endsWith('/static/ok.html'));
+      const ok = first.report.pages.find((p) => p.url.endsWith('/static/ok.html'));
       expect(ok?.views[0]).toMatchObject({
         state: 'default',
         status: 'covered',
@@ -122,16 +120,25 @@ describe('clear-a11y coverage (integration)', () => {
         report: 'scan-1/report.json',
       });
       expect(ok?.views.every((v) => v.status === 'covered')).toBe(true);
-      expect(report.summary.covered).toBe(ok?.views.length);
+      expect(first.report.summary.covered).toBe(ok?.views.length);
       // Discovery read the test sitemap and never left the site.
       expect(site.requests).toContain('/sitemap.xml');
-      expect(JSON.stringify(report)).not.toContain('other-origin.invalid');
+      expect(JSON.stringify(first.report)).not.toContain('other-origin.invalid');
 
-      const html = await readFile(join(out, 'coverage.html'), 'utf-8');
+      const html = await readFile(join(cwd, '.clear-a11y', 'coverage', 'coverage.html'), 'utf-8');
       expect(html).toContain('<td><strong>Covered</strong></td>');
       expect(html).toContain('<td><strong>Not scanned</strong></td>');
+
+      // A scan that ran only some engines checked the page, but not fully: partial.
+      await scan('/static/missing-lang.html', 'scan-2', ['--engines', 'static']);
+      const second = await coverage();
+      expect(second.code).toBe(0);
+      const lang = second.report.pages.find((p) => p.url.endsWith('/static/missing-lang.html'));
+      expect(lang?.views.length).toBeGreaterThan(0);
+      expect(lang?.views.every((v) => v.status === 'partial')).toBe(true);
+      expect(second.report.summary['not-scanned']).toBe(2);
     } finally {
       await site.close();
     }
-  }, 240_000);
+  }, 300_000);
 });
