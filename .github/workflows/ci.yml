@@ -29,10 +29,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up pnpm, Node.js, dependencies and Chromium
+      # Firefox and WebKit run the report app's fragment-focus tests in the other two engines.
+      - name: Set up pnpm, Node.js, dependencies and Playwright browsers
         uses: ./.github/actions/setup
         with:
           playwright: 'true'
+          browsers: chromium firefox webkit
 
       - name: Derive base and head SHAs for nx affected
         uses: nrwl/nx-set-shas@v4

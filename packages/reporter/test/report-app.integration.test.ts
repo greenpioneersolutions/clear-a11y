@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +10,7 @@ import {
   type StaticServer,
 } from '@clear-a11y/browser';
 import { createFinding, type Finding, type Tier } from '@clear-a11y/core';
+import { firefox, webkit, type BrowserType } from 'playwright';
 import { toHtml } from '../src/index.js';
 import { hostileFinding, sampleFindings, sampleResult } from './sample.js';
 
@@ -150,6 +152,22 @@ describe('report app (integration)', () => {
       await page.evaluate((id) => {
         location.hash = id;
       }, `#${question}`);
+      await page.waitForFunction((id) => document.activeElement?.id === id, question);
+      expect(await page.locator(`.ca-view #${question}`).isVisible()).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('focuses the question on first load of a #question-N link', async () => {
+    const first = await open();
+    const question = await first.page.evaluate(
+      () => document.querySelector('fieldset.question')?.id ?? '',
+    );
+    await first.close();
+    expect(question).toMatch(/^question-\d+$/);
+    const { page, close } = await open(`#${question}`);
+    try {
       await page.waitForFunction((id) => document.activeElement?.id === id, question);
       expect(await page.locator(`.ca-view #${question}`).isVisible()).toBe(true);
     } finally {
@@ -406,3 +424,62 @@ describe('report app (integration)', () => {
     }
   });
 });
+
+// The app puts focus back on a fragment's target after the browser handles the fragment on load
+// (Chromium drops it to <body>). Engines differ there, so check Firefox and WebKit too. CI installs
+// both in the main job; without them these skip, like the PDF tests without veraPDF.
+const OTHER_ENGINES: ReadonlyArray<[string, BrowserType]> = [
+  ['Firefox', firefox],
+  ['WebKit', webkit],
+];
+
+for (const [label, engine] of OTHER_ENGINES) {
+  describe.skipIf(!existsSync(engine.executablePath()))(
+    `report app fragment focus on first load (integration, ${label})`,
+    () => {
+      let server: StaticServer;
+      let browser: Awaited<ReturnType<BrowserType['launch']>>;
+      let url: string;
+      let question: string;
+
+      beforeAll(async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-report-app-engines-'));
+        await writeFile(join(dir, 'report.html'), toHtml(sampleResult(manyFindings())));
+        server = await startStaticServer({ root: dir });
+        url = server.url('report.html');
+        browser = await engine.launch();
+        const page = await browser.newPage();
+        await page.goto(url);
+        question = await page.evaluate(() => document.querySelector('fieldset.question')?.id ?? '');
+        await page.close();
+      }, 120_000);
+
+      afterAll(async () => {
+        await browser?.close();
+        await server?.close();
+      });
+
+      async function focusAfterLoad(hash: string, expected: string): Promise<void> {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+        try {
+          await page.goto(url + hash);
+          await page.waitForSelector('html.ca-js');
+          await page.waitForFunction((id) => document.activeElement?.id === id, expected, {
+            timeout: 5_000,
+          });
+        } finally {
+          await page.close();
+        }
+      }
+
+      it('focuses the detail heading for #finding-N', async () => {
+        await focusAfterLoad('#finding-1', 'ca-detail-h');
+      });
+
+      it('focuses the question for #question-N', async () => {
+        expect(question).toMatch(/^question-\d+$/);
+        await focusAfterLoad(`#${question}`, question);
+      });
+    },
+  );
+}
