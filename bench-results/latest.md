@@ -1,12 +1,12 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
+Generated 2026-12-11T08:35:07.130Z. Fixture pages: 276 (145 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 83.2% (129/155) |
+| Recall (any tier) | 83.3% (130/156) |
 | Precision of `violation` | 100.0% (79/79) |
-| Findings | 213 (violation 79, likely 89, needs-review 45) |
+| Findings | 214 (violation 79, likely 90, needs-review 45) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -19,7 +19,7 @@ Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
 | persona | 40.0% | 4/10 |
 | states | 100.0% | 8/8 |
 | static | 90.0% | 9/10 |
-| visual | 95.2% | 20/21 |
+| visual | 95.5% | 21/22 |
 | voice | 100.0% | 5/5 |
 | widgets | 100.0% | 14/14 |
 
@@ -32,7 +32,7 @@ Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
 | persona | 4 |
 | states | 8 |
 | static | 21 |
-| visual | 19 |
+| visual | 20 |
 | voice | 18 |
 | widgets | 17 |
 
@@ -57,7 +57,7 @@ Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
 | 1.4.4 | Resize Text | 100.0% | 3/3 |
 | 1.4.5 | Images of Text | 0.0% | 0/1 |
 | 1.4.10 | Reflow | 100.0% | 4/4 |
-| 1.4.11 | Non-text Contrast | 100.0% | 1/1 |
+| 1.4.11 | Non-text Contrast | 100.0% | 2/2 |
 | 1.4.12 | Text Spacing | 100.0% | 2/2 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 3/3 |
 | 2.1.1 | Keyboard | 95.2% | 20/21 |
@@ -127,7 +127,7 @@ Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
 
 ## Gaps (ADR 0026)
 
-7 of 391 page views (1.8%) had a gap; 7 page views in 7 of 273 scans would make a run partial.
+7 of 394 page views (1.8%) had a gap; 7 page views in 7 of 276 scans would make a run partial.
 
 | Engine | Reason | Rule | Page views | Examples |
 |---|---|---|---|---|
