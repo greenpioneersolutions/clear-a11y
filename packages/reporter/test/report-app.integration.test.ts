@@ -167,6 +167,28 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('opens a search result for a group outside the tier filter', async () => {
+    const { page, close, errors } = await open('#findings');
+    try {
+      await page.selectOption('#ca-tier', 'violation');
+      await expectText(page, '#ca-list-h', 'Problems (10)');
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      // form.html has one finding, and it is likely, so its page group is outside Violation.
+      await page.keyboard.type('form.html');
+      await expectText(page, '.ca-palette [role="status"]', 'result');
+      expect(await page.locator('#ca-opt-0 .ca-kind').textContent()).toBe('Page');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('dialog.ca-palette:not([open])', { state: 'attached' });
+      await page.waitForFunction(() => document.activeElement?.id === 'ca-detail-h');
+      expect(await page.locator('.ca-detail article.finding').count()).toBe(1);
+      expect(await page.locator('#ca-tier').inputValue()).toBe('all');
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
   it('saves review answers after the app moves the review form', async () => {
     const { page, close } = await open('#review-queue');
     try {
@@ -232,6 +254,22 @@ describe('report app (integration)', () => {
       await page.waitForSelector('html.ca-js');
       await page.getByRole('link', { name: /^Findings \(/ }).click();
       expect(await page.getByLabel('Page', { exact: true }).isChecked()).toBe(true);
+      await page.getByLabel('Problem', { exact: true }).check(); // leave the default for other tests
+    } finally {
+      await close();
+    }
+  });
+
+  it('marks the sidebar entry that was activated as current', async () => {
+    const { page, close } = await open('#findings');
+    const current = page.locator('nav.ca-side [aria-current="page"]');
+    try {
+      await page.getByLabel('WCAG', { exact: true }).check();
+      await expectText(page, 'nav.ca-side [aria-current="page"]', 'WCAG');
+      // The saved grouping is now WCAG, but "Findings" was the entry activated.
+      await page.getByRole('link', { name: /^Findings \(/ }).click();
+      await expectText(page, 'nav.ca-side [aria-current="page"]', 'Findings (');
+      expect(await current.count()).toBe(1);
       await page.getByLabel('Problem', { exact: true }).check(); // leave the default for other tests
     } finally {
       await close();

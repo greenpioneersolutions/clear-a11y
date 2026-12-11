@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CommandPalette } from '../components/CommandPalette.js';
 import { detachAllForPrint, Mount, reattachAfterPrint } from '../components/Mount.js';
+import { groupKey } from '../findings/group.js';
 import type { GroupBy, ReportAppData, Tier } from '../types.js';
 import { FindingsView } from './FindingsView.js';
 import { FocusPathsView } from './FocusPathsView.js';
@@ -92,10 +93,18 @@ export function App({ data, sections, articles }: AppProps) {
 
   const show = useCallback(
     (next: Route) => {
+      // Search covers every tier, so a result outside the tier filter clears the filter.
       if (next.tier) setTier(next.tier);
       else if (next.n !== undefined) {
         const target = data.findings[next.n - 1]?.tier;
         setTier((t) => (t !== 'all' && target && target !== t ? 'all' : t));
+      } else if (next.key !== undefined) {
+        const by = next.group ?? 'problem';
+        setTier((t) =>
+          t !== 'all' && !data.findings.some((f) => f.tier === t && groupKey(f, by) === next.key)
+            ? 'all'
+            : t,
+        );
       }
       setRoute(next);
     },
@@ -182,7 +191,10 @@ export function App({ data, sections, articles }: AppProps) {
       ? [{ id: 'since-last', label: 'Since your last report', href: '#since-last' }]
       : []),
   ];
-  const current = route.view === 'findings' ? (group === 'wcag' ? 'wcag' : 'findings') : route.view;
+  // The route's own group, not the saved one: "Findings" is current when it was activated, even
+  // when the saved grouping is WCAG.
+  const current =
+    route.view === 'findings' ? (route.group === 'wcag' ? 'wcag' : 'findings') : route.view;
 
   const hosted = (node: Element | undefined) =>
     node ? <Mount node={node} /> : <p>This section is not in this report.</p>;
