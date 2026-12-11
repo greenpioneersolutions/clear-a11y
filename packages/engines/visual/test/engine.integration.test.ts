@@ -36,6 +36,9 @@ const OK_PAGES = [
   'visual/text-overlap-ok.html',
   'visual/contrast-over-background-ok.html',
   'visual/non-text-contrast-ok.html',
+  // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
+  // page was measured on a capture of the whole page, where the dialog is not.
+  'visual/non-text-contrast-dialog-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
@@ -208,6 +211,17 @@ describe('engine-visual (integration)', () => {
         selector: '#signup-email',
       });
       expect(f.tier).toBe('likely');
+    });
+
+    it('finds a faint field border in an open dialog on a scrolled page', async () => {
+      const f = expectFinding(await scan('visual/non-text-contrast-dialog.html'), {
+        ruleId: 'visual/non-text-contrast',
+        selector: '#newsletter-email',
+      });
+      expect(f.tier).toBe('likely');
+      // The real #ddd border (about 1.36:1), not the white page under where the dialog would be.
+      const { borderRatios } = f.evidence.data as { borderRatios: number[] };
+      expect(Math.max(...borderRatios)).toBeCloseTo(1.36, 1);
     });
   });
 

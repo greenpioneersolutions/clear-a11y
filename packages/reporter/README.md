@@ -71,7 +71,8 @@ Page content is untrusted here too. Every page-derived string is escaped: HTML s
 - **Each finding.** Tier badge with text, message, who it affects, how to fix, selector, page URL with state and viewport, source location, engine and confidence, screenshot crop with descriptive alt text, and accessibility-tree, announcement, HTML and measurement evidence in `<details>`.
 - **Focus path.** A diagram scaled from the focus stops' rectangles: numbered stops and arrows between consecutive stops. Backward jumps are red **and** dashed **and** labelled "backward", and an ordered list gives the same path as text.
 - **Needs-review queue.** Every `needs-review` question as a fieldset with Yes/No radios. Answers are saved in the browser (`localStorage`, never sent anywhere) and can be exported with "Download answers (JSON)".
-- **Progressive enhancement.** Everything is readable without JavaScript; the tier, engine and criterion filters and answer saving only add to it.
+- **Report app.** With JavaScript, the report becomes a sidebar app (from `@clear-a11y/ui`): Findings in three panes, paged and grouped by problem, page or WCAG criterion; ⌘K / Ctrl+K search over an index built when the report is written; Review, Pages, Focus paths and Since your last report as their own views. Old `#finding-N` links still work.
+- **Progressive enhancement.** Everything is readable without JavaScript, in one long page. Printing always prints the full report.
 - **Accessible by design.** AA contrast in light and dark mode (tokens are unit tested), visible focus, reflow at 320 px and 200% zoom, `prefers-reduced-motion`, print styles. CI scans a generated report with Clear A11Y itself and requires zero findings.
 
 ### Since your last report

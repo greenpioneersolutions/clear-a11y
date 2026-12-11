@@ -1,8 +1,10 @@
 /**
- * Inline script for the HTML report. Progressive enhancement only: every finding and question is
- * readable without it. It adds the filters, saves review answers to localStorage (wrapped in
- * try/catch: storage can be missing or blocked), offers the JSON download and opens all
- * `<details>` before printing. Plain ES2017, no template literals, no external requests.
+ * Inline script for the HTML report, run before the report app (REPORT_APP_JS from
+ * @clear-a11y/ui). Progressive enhancement only: every finding and question is readable without
+ * it. It saves review answers to localStorage (wrapped in try/catch: storage can be missing or
+ * blocked), offers the JSON download and opens all `<details>` before printing. The app later
+ * moves the review form; the listeners bound here move with it. Plain ES2017, no template
+ * literals, no external requests.
  */
 export const CLIENT_JS = `
 (function () {
@@ -13,44 +15,6 @@ export const CLIENT_JS = `
   var STORAGE_KEY = 'clear-a11y:answers:' + reportKey;
   var storage = null;
   try { storage = window.localStorage; } catch (e) { storage = null; }
-
-  var findings = toArray(doc.querySelectorAll('article.finding'));
-  var filters = doc.getElementById('filters');
-  var filterForm = doc.getElementById('filter-form');
-  var filterStatus = doc.getElementById('filter-status');
-  if (filters && filterForm && findings.length) {
-    filters.hidden = false;
-    var value = function (name) { var el = filterForm.elements.namedItem(name); return el ? el.value : ''; };
-    var apply = function () {
-      var tier = value('tier');
-      var engine = value('engine');
-      var sc = value('sc');
-      var shown = 0;
-      findings.forEach(function (el) {
-        var wcag = ' ' + (el.getAttribute('data-wcag') || '') + ' ';
-        var ok = (!tier || el.getAttribute('data-tier') === tier) &&
-          (!engine || el.getAttribute('data-engine') === engine) &&
-          (!sc || wcag.indexOf(' ' + sc + ' ') !== -1);
-        el.hidden = !ok;
-        if (ok) shown++;
-      });
-      toArray(doc.querySelectorAll('section.sc-group')).forEach(function (group) {
-        group.hidden = !group.querySelector('article.finding:not([hidden])');
-      });
-      toArray(doc.querySelectorAll('section.tier')).forEach(function (section) {
-        var empty = section.querySelector('.filter-empty');
-        var has = section.querySelector('article.finding');
-        if (empty && has) empty.hidden = !!section.querySelector('article.finding:not([hidden])');
-      });
-      filterStatus.textContent = shown === findings.length
-        ? 'Showing all ' + shown + ' findings.'
-        : 'Showing ' + shown + ' of ' + findings.length + ' findings.';
-    };
-    filterForm.addEventListener('change', apply);
-    filterForm.addEventListener('submit', function (event) { event.preventDefault(); apply(); });
-    var reset = doc.getElementById('filter-reset');
-    if (reset) reset.addEventListener('click', function () { setTimeout(apply, 0); });
-  }
 
   var reviewForm = doc.getElementById('review-form');
   var reviewStatus = doc.getElementById('review-status');

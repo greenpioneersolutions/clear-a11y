@@ -5,6 +5,17 @@ import { toMarkdownSummary } from './markdown/summary.js';
 import { toSarif } from './sarif/to-sarif.js';
 import { toText } from './text.js';
 
+/** Removes every script element, repeating until none is left, so nested or odd casing can't survive. */
+function stripScripts(html: string): string {
+  let out = html;
+  let prev: string;
+  do {
+    prev = out;
+    out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, '');
+  } while (out !== prev);
+  return out;
+}
+
 describe('retest in reports', () => {
   const result = sampleRetestResult();
 
@@ -41,8 +52,16 @@ describe('retest in reports', () => {
   });
 
   it('HTML: no section without a retest', () => {
+    // The report app's code names every view, so check the markup only.
     const html = toHtml(sampleResult());
-    expect(html).not.toContain('since-last');
+    const markup = stripScripts(html);
+    expect(markup).not.toContain('since-last');
+    // Nor does the app's data offer it (no sidebar entry, no search result).
+    const data = /<script type="application\/json" id="ca-report-data">([\s\S]*?)<\/script>/.exec(
+      html,
+    )?.[1];
+    expect(data).toBeDefined();
+    expect(data).not.toContain('#since-last');
   });
 
   it('text: starts with the retest block', () => {

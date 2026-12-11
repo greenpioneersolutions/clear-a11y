@@ -1,5 +1,5 @@
 import { mkdtempSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, stat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -8,7 +8,8 @@ import {
   type BrowserSession,
   type StaticServer,
 } from '@clear-a11y/browser';
-import type { ScanResult } from '@clear-a11y/core';
+import { summarize, type ScanResult } from '@clear-a11y/core';
+import { toHtml } from '@clear-a11y/reporter';
 import { scan } from '@clear-a11y/runner';
 import { fixturesSiteDir, startFixtureServer } from '@clear-a11y/test-utils';
 import { run } from '../src/index.js';
@@ -21,6 +22,14 @@ const PAGES = [
   'keyboard/skip-link-missing.html', // needs-review finding (review queue)
   'static/img-missing-alt.html', // violation with a screenshot crop
   'visual/low-contrast.html',
+];
+
+/** A problem group the scanned fixtures produce (static/img-missing-alt.html), for a drill-in. */
+const IMAGE_ALT = 'static/image-alt';
+
+const DESKTOP_AND_REFLOW = [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'reflow', width: 320, height: 256 },
 ];
 
 /**
@@ -59,6 +68,7 @@ describe('HTML report dogfood (integration)', () => {
     const html = await readFile(join(out, 'report.html'), 'utf-8');
     expect(source.findings.some((f) => f.evidence.focusPath?.some((s) => s.backward))).toBe(true);
     expect(source.findings.some((f) => f.tier === 'needs-review')).toBe(true);
+    expect(source.findings.some((f) => f.ruleId === IMAGE_ALT)).toBe(true);
     expect(html).toContain('backward jump</strong>');
     expect(html).toContain('<fieldset class="question"');
     expect(html).toContain('src="data:image/png;base64,');
@@ -94,21 +104,13 @@ describe('HTML report dogfood (integration)', () => {
     }
   });
 
-  it('filters findings and saves and downloads review answers with JavaScript', async () => {
+  it('saves and downloads review answers in the app', async () => {
     const opened = await session.newPage({ name: 'desktop', width: 1280, height: 800 });
     const page = opened.page;
     try {
-      await page.goto(reportUrl);
-      await page.getByLabel('Tier').selectOption('violation');
-      const violations = source.findings.filter((f) => f.tier === 'violation').length;
-      await expectText(
-        page,
-        '#filter-status',
-        `Showing ${violations} of ${source.findings.length} findings.`,
-      );
-      expect(await page.locator('article.finding:visible').count()).toBe(violations);
-
-      const first = page.locator('fieldset.question').first();
+      await page.goto(`${reportUrl}#review-queue`);
+      await page.waitForSelector('html.ca-js');
+      const first = page.locator('.ca-view fieldset.question').first();
       const findingId = await first.getAttribute('data-finding-id');
       await first.getByLabel('No').check();
       await expectText(page, '#review-status', 'Saved in this browser.');
@@ -127,13 +129,76 @@ describe('HTML report dogfood (integration)', () => {
 
       // Answers survive a reload.
       await page.reload();
-      expect(await page.locator('fieldset.question').first().getByLabel('No').isChecked()).toBe(
-        true,
-      );
+      await page.waitForSelector('html.ca-js');
+      expect(
+        await page.locator(`fieldset[data-finding-id="${findingId}"]`).getByLabel('No').isChecked(),
+      ).toBe(true);
     } finally {
       await opened.close();
     }
   });
+
+  // Every view the sidebar and the Group switch reach (routes as formatRoute writes them), plus a
+  // drill-in to a real problem group.
+  it.each([
+    '#findings',
+    '#finding-1',
+    '#review-queue',
+    '#focus-paths',
+    '#pages',
+    '#findings/wcag',
+    '#findings/page',
+    `#findings/problem/${encodeURIComponent(IMAGE_ALT)}`,
+  ])(
+    'passes a full Clear A11Y scan of the %s view at desktop and 320 px',
+    async (hash) => {
+      const result = await scan({
+        targets: [`${reportUrl}${hash}`],
+        session,
+        config: { viewports: DESKTOP_AND_REFLOW },
+      });
+      expect(result.pages[0]?.url).toBe(`${reportUrl}${hash}`);
+      const summary = result.findings.map(
+        (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+      );
+      expect(result.errors).toEqual([]);
+      expect(summary).toEqual([]);
+    },
+    600_000,
+  );
+
+  it('passes a full Clear A11Y scan with the ⌘K palette open on results at desktop and 320 px', async () => {
+    // `prepare` runs after every navigation (each viewport, state and engine page). Its errors
+    // are swallowed by the runner, so record them: a palette that never opened scans nothing new.
+    const failures: string[] = [];
+    const openedAt = new Set<number>();
+    const result = await scan({
+      targets: [reportUrl],
+      session,
+      config: { viewports: DESKTOP_AND_REFLOW },
+      prepare: async (page) => {
+        try {
+          await page.waitForSelector('html.ca-js');
+          await page.locator('button.ca-search-btn').click();
+          await page.locator('#ca-q').fill('image');
+          await page.locator('#ca-opt-0').waitFor();
+          openedAt.add(page.viewportSize()?.width ?? 0);
+        } catch (err) {
+          failures.push(err instanceof Error ? err.message : String(err));
+        }
+      },
+    });
+    expect(failures).toEqual([]);
+    // Open at every viewport, not just one.
+    expect([...openedAt].sort((a, b) => a - b)).toEqual(
+      DESKTOP_AND_REFLOW.map((v) => v.width).sort((a, b) => a - b),
+    );
+    const summary = result.findings.map(
+      (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(summary).toEqual([]);
+  }, 600_000);
 
   it('is fully readable without JavaScript', async () => {
     const context = await session.browser.newContext({
@@ -145,7 +210,7 @@ describe('HTML report dogfood (integration)', () => {
       await page.goto(reportUrl);
       expect(await page.locator('article.finding:visible').count()).toBe(source.findings.length);
       expect(await page.locator('fieldset.question:visible').count()).toBeGreaterThan(0);
-      expect(await page.locator('#filters').isVisible()).toBe(false);
+      expect(await page.locator('html.ca-js').count()).toBe(0);
       expect(await page.locator('#download-answers').isVisible()).toBe(false);
       const { width, overflowing } = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
@@ -238,21 +303,72 @@ describe('HTML retest report dogfood (integration)', () => {
       expect(html).toContain(`</span>${status}</span>`);
   });
 
-  it('passes a full Clear A11Y scan at desktop and 320 px: zero findings', async () => {
-    const result = await scan({
-      targets: [reportUrl],
-      session,
-      config: {
-        viewports: [
-          { name: 'desktop', width: 1280, height: 800 },
-          { name: 'reflow', width: 320, height: 256 },
-        ],
-      },
-    });
-    const summary = result.findings.map(
-      (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
-    );
-    expect(result.errors).toEqual([]);
-    expect(summary).toEqual([]);
-  }, 600_000);
+  it.each(['', '#since-last'])(
+    'passes a full Clear A11Y scan of "%s" at desktop and 320 px: zero findings',
+    async (hash) => {
+      const result = await scan({
+        targets: [`${reportUrl}${hash}`],
+        session,
+        config: { viewports: DESKTOP_AND_REFLOW },
+      });
+      expect(result.pages[0]?.url).toBe(`${reportUrl}${hash}`);
+      const summary = result.findings.map(
+        (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+      );
+      expect(result.errors).toEqual([]);
+      expect(summary).toEqual([]);
+    },
+    600_000,
+  );
+});
+
+/** An empty report (no findings) still gets the app frame; it must pass too. */
+describe('HTML empty report dogfood (integration)', () => {
+  let reports: StaticServer;
+  let session: BrowserSession;
+  let reportUrl: string;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-dogfood-empty-'));
+    const empty: ScanResult = {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0-test' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: ['http://127.0.0.1:4173/empty.html'],
+      pages: [
+        { url: 'http://127.0.0.1:4173/empty.html', viewport: 'desktop', states: ['default'] },
+      ],
+      findings: [],
+      errors: [],
+      summary: summarize([]),
+    };
+    await writeFile(join(dir, 'report.html'), toHtml(empty));
+    reports = await startStaticServer({ root: dir });
+    reportUrl = reports.url('report.html');
+    session = await launchBrowser();
+  }, 240_000);
+
+  afterAll(async () => {
+    await session?.close();
+    await reports?.close();
+  });
+
+  it.each(['', '#findings'])(
+    'passes a full Clear A11Y scan of "%s" at desktop and 320 px: zero findings',
+    async (hash) => {
+      const result = await scan({
+        targets: [`${reportUrl}${hash}`],
+        session,
+        config: { viewports: DESKTOP_AND_REFLOW },
+      });
+      expect(result.pages[0]?.url).toBe(`${reportUrl}${hash}`);
+      const summary = result.findings.map(
+        (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+      );
+      expect(result.errors).toEqual([]);
+      expect(summary).toEqual([]);
+    },
+    600_000,
+  );
 });

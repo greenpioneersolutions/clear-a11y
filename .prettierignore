@@ -15,3 +15,4 @@ fixtures/expected/external
 CHANGELOG.md
 AGENTS.md
 CLAUDE.md
+packages/ui/src/report-app.generated.ts

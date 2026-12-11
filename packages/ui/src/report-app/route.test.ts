@@ -1,0 +1,60 @@
+import { formatRoute, parseRoute, type Route } from './route.js';
+
+describe('parseRoute', () => {
+  it.each([
+    ['', { view: 'summary' }],
+    ['#', { view: 'summary' }],
+    ['#main', { view: 'summary' }],
+    ['#summary', { view: 'summary' }],
+    ['#pages', { view: 'pages' }],
+    ['#review-queue', { view: 'review' }],
+    ['#since-last', { view: 'since-last' }],
+    ['#focus-paths', { view: 'focus-paths' }],
+    ['#wcag', { view: 'findings', group: 'wcag' }],
+    ['#findings', { view: 'findings' }],
+    ['#findings/page', { view: 'findings', group: 'page' }],
+    [
+      '#findings/problem/static%2Fimage-alt/4',
+      { view: 'findings', group: 'problem', key: 'static/image-alt', n: 4 },
+    ],
+    [
+      '#findings/problem/static%2Fimage-alt/x',
+      { view: 'findings', group: 'problem', key: 'static/image-alt' },
+    ],
+    ['#findings/bogus/x', { view: 'findings' }],
+    ['#findings/problem/%E0%A4%A', { view: 'findings', group: 'problem' }],
+    ['#finding-12', { view: 'findings', n: 12 }],
+    ['#question-3', { view: 'review', anchor: 'question-3' }],
+    ['#tier-likely', { view: 'findings', tier: 'likely' }],
+    ['#tier-bogus', { view: 'anchor', anchor: 'tier-bogus' }],
+    ['#summary-h', { view: 'anchor', anchor: 'summary-h' }],
+    ['#constructor', { view: 'anchor', anchor: 'constructor' }],
+  ] as const)('%s', (hash, route) => {
+    expect(parseRoute(hash)).toEqual(route);
+  });
+});
+
+describe('formatRoute', () => {
+  it('round-trips through parseRoute', () => {
+    const routes: Route[] = [
+      { view: 'summary' },
+      { view: 'pages' },
+      { view: 'review' },
+      { view: 'focus-paths' },
+      { view: 'since-last' },
+      { view: 'findings' },
+      { view: 'findings', group: 'wcag' },
+      { view: 'findings', group: 'page', key: 'https://x.test/a?b=1#c d%' },
+      { view: 'findings', group: 'problem', key: 'static/image-alt', n: 7 },
+      { view: 'findings', group: 'problem', key: 'ünïcode/規則' },
+    ];
+    for (const route of routes) expect(parseRoute(formatRoute(route))).toEqual(route);
+  });
+
+  it('writes readable hashes', () => {
+    expect(formatRoute({ view: 'review' })).toBe('#review-queue');
+    expect(formatRoute({ view: 'findings', group: 'problem', key: 'static/image-alt', n: 2 })).toBe(
+      '#findings/problem/static%2Fimage-alt/2',
+    );
+  });
+});

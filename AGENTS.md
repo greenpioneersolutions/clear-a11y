@@ -43,6 +43,7 @@ apps/                         Deployable or user-facing shells. Thin. No detecti
   docs/                       Documentation site                  (private; GitHub Pages)
 packages/                     Libraries. All real logic lives here.
   core/                       Finding schema, WCAG map, config, shared types. No browser or AI deps.
+  ui/                         Preact components, design tokens and the report app (HTML report, Atlas).
   browser/                    Playwright sessions: auth state, viewports, CDP access.
   engines/
     static/                   axe-core layer (IBM Equal Access optional second opinion).
@@ -84,7 +85,7 @@ docs/                         Contributor-facing docs (not the user docs site).
 .github/                      Workflows, issue/PR templates, CODEOWNERS.
 ```
 
-Projects without an `nx.name` use their package name (`@clear-a11y/engine-keyboard` lives in `packages/engines/keyboard`). Apps, tools and some packages set a short `nx.name` instead (`cli`, `mcp`, `docs`, `bench`, `fixtures`, `knowledge`, `mcp-tools`, `tickets`, `fix`, `bridge`, `device`, `native-testing`). Check with `pnpm nx show projects`.
+Projects without an `nx.name` use their package name (`@clear-a11y/engine-keyboard` lives in `packages/engines/keyboard`). Apps, tools and some packages set a short `nx.name` instead (`cli`, `mcp`, `docs`, `bench`, `fixtures`, `knowledge`, `mcp-tools`, `tickets`, `fix`, `bridge`, `device`, `native-testing`, `ui`). Check with `pnpm nx show projects`.
 
 ### Project tags and module boundaries
 
@@ -96,7 +97,7 @@ Every project has a `type:*` tag, a `scope:*` tag, and a `publish:*` tag in its 
 | `type:feature` | runner, crawler, repo, reporter, knowledge, mcp-tools, playwright, review, tickets, fix, bridge, native-testing | feature, engine, data-access, util |
 | `type:engine` | engines/*, ai | data-access, util |
 | `type:data-access` | browser, queue, device | util |
-| `type:util` | core | util |
+| `type:util` | core, ui | util |
 | `type:test` | test-utils, fixtures | data-access, util (devDependency only) |
 | `type:example` | fixtures/playwright-example | feature, engine, data-access, util (as a user's project would) |
 | `type:tool` | tools/* | anything except app |
@@ -214,6 +215,7 @@ pnpm nx run cli:scan -- <url>                      # scan URLs, a repo path or a
 pnpm nx run cli:build                               # then: node apps/cli/dist/main.js <command>
 pnpm nx run mcp:build                               # then: node apps/mcp/dist/main.js (the repo's .mcp.json points here)
 pnpm nx run extension:build                         # Chrome extension -> apps/extension/dist (load unpacked)
+pnpm nx run ui:bundle-report-app                    # regenerate the report app bundle after changing packages/ui/src/report-app
 pnpm nx run bench:run                               # precision/recall report -> bench-results/
 pnpm nx run bench:run -- --suite=external           # external baseline (GDS, W3C BAD, W3C ACT) -> bench-results/external/
 pnpm nx run bench:run -- --filter=native            # native layer from recordings, no device needed

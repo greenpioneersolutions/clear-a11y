@@ -220,7 +220,7 @@ describe('desktop renderer (integration)', () => {
       })
       .toBe(1);
     // Sandboxed with no allow-scripts: the report's own script never runs inside the app.
-    expect(await frame.contentFrame().locator('#filters:visible').count()).toBe(0);
+    expect(await frame.contentFrame().locator('html.ca-js').count()).toBe(0);
   });
 
   it('shows the focus path overlay with the backward jump and its text alternative', async () => {

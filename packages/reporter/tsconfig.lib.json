@@ -11,7 +11,13 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../ui/tsconfig.lib.json"
+    },
+    {
       "path": "../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../browser/tsconfig.lib.json"
     }
   ],
   "exclude": [
