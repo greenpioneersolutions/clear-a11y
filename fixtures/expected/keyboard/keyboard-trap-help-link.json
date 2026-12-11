@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/keyboard-trap-help-link.html",
+  "title": "Photo tools: focus loop with a help link",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/keyboard-trap-help-link#1",
+      "wcag": ["2.1.2"],
+      "selector": "#crop",
+      "layer": "keyboard",
+      "description": "Focus loops among the three tool controls and Tab, Shift+Tab and Escape do not leave. The Ctrl+M exit is only explained after activating the Keyboard help link, so the engine asks a person to review it.",
+      "ruleId": "keyboard/keyboard-trap"
+    }
+  ]
+}

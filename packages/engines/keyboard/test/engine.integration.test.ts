@@ -255,6 +255,15 @@ describe('engine-keyboard (integration)', () => {
     expect(f.message).toContain('Control+m');
   });
 
+  it('asks for review when the trapped loop holds a help link', async () => {
+    const findings = await scan('keyboard/keyboard-trap-help-link.html');
+    const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#crop' });
+    expect(f.tier).toBe('needs-review');
+    expect(f.confidence).toBe(0.5);
+    expect(f.question).toContain('Keyboard help');
+    expect(findings.filter((x) => x.ruleId === 'keyboard/keyboard-trap')).toHaveLength(1);
+  });
+
   it('finds mouse-only controls (onclick and addEventListener)', async () => {
     expectFinding(await scan('keyboard/clickable-div.html'), {
       ruleId: 'keyboard/click-not-focusable',

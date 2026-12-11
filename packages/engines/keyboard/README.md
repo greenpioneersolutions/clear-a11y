@@ -37,7 +37,7 @@ The walk follows focus into open shadow roots (web components). A stop inside on
 | [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)       | 2.4.3  | likely                       |
 | [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)             | 2.4.7  | violation / needs-review     |
 | [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                   | 2.4.11 | violation                    |
-| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                     | 2.1.2  | violation                    |
+| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                     | 2.1.2  | violation / needs-review     |
 | [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)         | 2.1.1  | likely / needs-review        |
 | [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)     | 2.1.1  | needs-review (overlay state) |
 | [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)           | 2.4.3  | likely (overlay state)       |
