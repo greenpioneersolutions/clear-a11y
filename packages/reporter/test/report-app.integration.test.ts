@@ -157,7 +157,7 @@ describe('report app (integration)', () => {
     }
   });
 
-  it('filters by tier from the summary tier links', async () => {
+  it('opens #tier-violation with the tier filter set to Violation', async () => {
     const { page, close } = await open('#tier-violation');
     try {
       expect(await page.locator('#ca-tier').inputValue()).toBe('violation');
@@ -208,9 +208,12 @@ describe('report app (integration)', () => {
     }
   });
 
-  it('prints the whole plain report, then restores the app', async () => {
+  it('prints the whole plain report, then restores the app and focus', async () => {
     const { page, close } = await open(`#findings/problem/${encodeURIComponent('test/rule-00')}`);
     try {
+      // Focus a link inside the borrowed article, which printing moves out of the app and back.
+      await page.locator('.ca-detail article.finding a[href]').first().focus();
+      await page.evaluate(() => document.activeElement?.setAttribute('data-was-focused', ''));
       await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
       await page.emulateMedia({ media: 'print' });
       expect(await page.locator('article.finding:visible').count()).toBe(TOTAL);
@@ -218,6 +221,9 @@ describe('report app (integration)', () => {
       await page.emulateMedia({ media: 'screen' });
       await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
       expect(await page.locator('.ca-detail article.finding').count()).toBe(1);
+      expect(
+        await page.evaluate(() => document.activeElement?.hasAttribute('data-was-focused')),
+      ).toBe(true);
     } finally {
       await close();
     }

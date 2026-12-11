@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const APP_DIRS = ['components', 'findings', 'report-app'];
+const APP_DIRS = ['components', 'findings', 'report-app', 'search'];
 const APP_FILES = ['types.ts'];
 const RAW_HTML =
   /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|setHTMLUnsafe|createContextualFragment|DOMParser|srcdoc/;

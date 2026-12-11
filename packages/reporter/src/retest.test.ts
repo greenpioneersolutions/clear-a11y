@@ -42,8 +42,15 @@ describe('retest in reports', () => {
 
   it('HTML: no section without a retest', () => {
     // The report app's code names every view, so check the markup only.
-    const markup = toHtml(sampleResult()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    const html = toHtml(sampleResult());
+    const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
     expect(markup).not.toContain('since-last');
+    // Nor does the app's data offer it (no sidebar entry, no search result).
+    const data = /<script type="application\/json" id="ca-report-data">([\s\S]*?)<\/script>/.exec(
+      html,
+    )?.[1];
+    expect(data).toBeDefined();
+    expect(data).not.toContain('#since-last');
   });
 
   it('text: starts with the retest block', () => {

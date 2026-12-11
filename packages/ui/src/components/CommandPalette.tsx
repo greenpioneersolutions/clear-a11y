@@ -32,7 +32,9 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
   const [active, setActive] = useState(0);
   /** Set by the arrow keys only: typing must not scroll the field the user is typing in away. */
   const reveal = useRef(false);
-  const hits = useMemo(() => searchIndex(index, query, LIMIT), [index, query]);
+  // One more than we show, so the status line knows whether the list was cut.
+  const found = useMemo(() => searchIndex(index, query, LIMIT + 1), [index, query]);
+  const hits = found.slice(0, LIMIT);
   const expanded = hits.length > 0;
 
   // A layout effect, so the dialog opens (and takes focus) in the same task as the ⌘K press;
@@ -74,6 +76,8 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    // Keys that confirm an IME composition (Enter, arrows) belong to the IME, not the listbox.
+    if (e.isComposing || e.keyCode === 229) return;
     if (!hits.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -98,7 +102,7 @@ export function CommandPalette({ index, open, onPick, onClose }: CommandPaletteP
     query.trim() === ''
       ? 'Type to search.'
       : hits.length
-        ? `${hits.length} result${hits.length === 1 ? '' : 's'}${hits.length === LIMIT ? ' (the first 20)' : ''}.`
+        ? `${hits.length} result${hits.length === 1 ? '' : 's'}${found.length > LIMIT ? ` (the first ${LIMIT})` : ''}.`
         : 'No matches.';
 
   return (

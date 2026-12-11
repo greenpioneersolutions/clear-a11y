@@ -24,7 +24,7 @@ export async function bundleReportApp() {
     jsx: 'automatic',
     jsxImportSource: 'preact',
     banner: { js: BANNER },
-    logLevel: 'silent',
+    logLevel: 'warning',
   });
   const code = result.outputFiles[0].text.trim();
   if (/<\/script|<script|<!--/i.test(code)) {

@@ -6,15 +6,22 @@ interface Borrowed {
 }
 
 const active = new Set<Borrowed>();
+/** What had focus before printing; moving a node out of the app drops focus to <body>. */
+let focusedBeforePrint: Element | null = null;
 
 /** Before printing: put every borrowed node back so the plain report prints in full. */
 export function detachAllForPrint(): void {
+  focusedBeforePrint = document.activeElement;
   active.forEach((b) => b.restore());
 }
 
-/** After printing: borrow them again. */
+/** After printing: borrow them again, and give focus back if moving them dropped it. */
 export function reattachAfterPrint(): void {
   active.forEach((b) => b.attach());
+  const el = focusedBeforePrint;
+  focusedBeforePrint = null;
+  const now = document.activeElement;
+  if (el instanceof HTMLElement && el.isConnected && (!now || now === document.body)) el.focus();
 }
 
 /**

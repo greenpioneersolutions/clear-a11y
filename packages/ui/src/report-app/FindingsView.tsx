@@ -121,7 +121,7 @@ export function FindingsView(props: FindingsViewProps) {
           <Pager
             slice={slice}
             noun={GROUP_NOUN[group]}
-            empty="No findings in this tier."
+            empty={tier === 'all' ? 'No findings in this report.' : 'No findings in this tier.'}
             onPage={setPage}
           />
         </section>
@@ -135,6 +135,15 @@ export function FindingsView(props: FindingsViewProps) {
               n={route.n}
               go={go}
             />
+          ) : groups.length === 0 ? (
+            <>
+              <h3 id="ca-detail-empty-h">Nothing to show</h3>
+              <p>
+                {tier === 'all'
+                  ? 'This report has no findings.'
+                  : 'No findings in this tier. Choose “All tiers” to see the rest.'}
+              </p>
+            </>
           ) : (
             <>
               <h3 id="ca-detail-empty-h">{GROUP_CHOOSE[group]}</h3>

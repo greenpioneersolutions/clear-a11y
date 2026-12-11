@@ -10,6 +10,7 @@ html.ca-js #main > .wrap { max-width: 96rem; }
 .ca-store { display: none !important; }
 .ca-mount { display: contents; }
 .ca-host button, .ca-host select, .ca-host input[type="text"] { min-height: 44px; }
+.ca-host .choices label { min-height: 44px; }
 .ca-host [aria-disabled="true"] { border-style: dashed; cursor: not-allowed; }
 .ca-host [aria-disabled="true"]:hover { background: var(--bg); }
 .ca-bar { display: flex; justify-content: flex-end; padding: 0.75rem 0 0; }

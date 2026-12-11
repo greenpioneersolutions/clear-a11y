@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { detachAllForPrint } from '../components/Mount.js';
 import type { ReportAppData } from '../types.js';
 import { App } from './App.js';
 
@@ -49,6 +50,8 @@ function start(): void {
     } catch {
       // Unmounting a half-rendered app can fail too; the restore below must still run.
     }
+    // If unmounting failed, borrowed nodes may still sit in the host; send them home first.
+    detachAllForPrint();
     host.remove();
     while (store.firstChild) wrap.appendChild(store.firstChild);
     store.remove();
