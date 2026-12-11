@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo tools: focus loop with a help link</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      #tools { border: 1px solid #555; padding: 12px; max-width: 480px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Photo tools</h1>
+      <p><a id="before" href="#tools">Skip to the tools</a></p>
+      <!-- Seeded barrier, needs review: blur handlers pull focus back into the group, so Tab,
+           Shift+Tab and Escape cannot leave it. The exit (Ctrl+M) is only explained after the
+           user activates the "Keyboard help" link inside the group. A scan cannot tell whether
+           that counts as advising users (SC 2.1.2), so a person decides. -->
+      <div id="tools" role="group" aria-label="Crop tools">
+        <button id="crop" type="button">Crop</button>
+        <a id="help" href="#help-text">Keyboard help</a>
+        <button id="rotate" type="button">Rotate</button>
+        <p id="help-text" role="status"></p>
+      </div>
+      <p><button id="save" type="button">Save photo</button></p>
+    </main>
+    <script>
+      const loop = ['crop', 'help', 'rotate'].map((id) => document.getElementById(id));
+      let released = false;
+      loop.forEach((el, i) => {
+        el.addEventListener('blur', (event) => {
+          if (released || loop.includes(event.relatedTarget)) return;
+          loop[(i + 1) % loop.length].focus();
+        });
+      });
+      document.getElementById('help').addEventListener('click', (event) => {
+        event.preventDefault();
+        document.getElementById('help-text').textContent = 'Press Ctrl+M to leave this group.';
+      });
+      document.getElementById('tools').addEventListener('keydown', (event) => {
+        if (event.ctrlKey && event.key.toLowerCase() === 'm') {
+          event.preventDefault();
+          released = true;
+          document.getElementById('save').focus();
+        }
+      });
+    </script>
+  </body>
+</html>

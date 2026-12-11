@@ -2,7 +2,7 @@ export * from './match.js';
 export * from './score.js';
 export * from './report.js';
 export * from './load.js';
-export { createGapTally, type GapTally } from './gaps.js';
+export { createGapTally, type GapTally, type GapTallyOptions } from './gaps.js';
 export * from './run.js';
 export type * from './types.js';
 export * from './fixtures.js';

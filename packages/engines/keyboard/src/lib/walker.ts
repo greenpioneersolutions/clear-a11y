@@ -44,6 +44,8 @@ export interface WalkOptions {
 
 /** Most Tab presses spent inside one iframe before giving up on it. */
 const MAX_FRAME_PRESSES = 50;
+/** Most extra Tab presses spent inside one element's own controls (a media player, a date input) before calling it a cycle. */
+const MAX_INNER_PRESSES = 20;
 
 export function toWalkStop(info: ActiveInfo, index: number): WalkStop {
   return { ...info, index };
@@ -96,6 +98,24 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
         break;
       }
     }
+    if (info && !info.frame && info.selector === sequence.at(-1)) {
+      // Tab moved inside the element's own controls: a <video controls> or <audio controls> player,
+      // or a date or time input, keeps the element focused while Tab steps through its parts (a
+      // closed user-agent shadow root; the same goes for any element whose focus stays inside a
+      // closed shadow root). Keep pressing until focus moves on. An element that keeps
+      // focus past MAX_INNER_PRESSES is treated as a cycle below, as before.
+      let inside = 0;
+      while (
+        info &&
+        !info.frame &&
+        info.selector === sequence.at(-1) &&
+        inside < MAX_INNER_PRESSES
+      ) {
+        await page.keyboard.press(key);
+        info = await page.evaluate(describeActive, overlay);
+        inside++;
+      }
+    }
     if (options.onPress) await options.onPress(info, presses);
     if (!info) {
       sequence.push(null);
@@ -116,8 +136,12 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
 }
 
 /**
- * Presses `key` up to `presses` times and reports whether focus ever left `members`
- * (including leaving the document).
+ * Presses `key` until `presses` presses have been counted, and reports whether focus ever left
+ * `members` (including leaving the document). Every press counts except a repeat: a press that
+ * leaves focus on the same element as the one before (a media player or date input stepping
+ * through its built-in controls) is skipped, for up to `MAX_INNER_PRESSES` repeats in a row per
+ * element. The first press always counts (nothing came before it), and repeats past the limit
+ * count as usual.
  */
 export async function escapesSet(
   page: Page,
@@ -125,10 +149,23 @@ export async function escapesSet(
   key: 'Tab' | 'Shift+Tab',
   presses: number,
 ): Promise<boolean> {
-  for (let i = 0; i < presses; i++) {
+  let counted = 0;
+  let inner = 0;
+  let previous: string | null = null;
+  while (counted < presses) {
     await page.keyboard.press(key);
     const info = await page.evaluate(describeActive, null);
     if (!info || !members.has(info.selector)) return true;
+    if (info.selector === previous) {
+      if (inner < MAX_INNER_PRESSES) {
+        inner++;
+        continue;
+      }
+    } else {
+      inner = 0;
+    }
+    previous = info.selector;
+    counted++;
   }
   return false;
 }

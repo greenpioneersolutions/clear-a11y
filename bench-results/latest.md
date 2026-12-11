@@ -1,12 +1,12 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
+Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 82.8% (125/151) |
-| Precision of `violation` | 100.0% (77/77) |
-| Findings | 209 (violation 77, likely 90, needs-review 42) |
+| Recall (any tier) | 83.2% (129/155) |
+| Precision of `violation` | 100.0% (79/79) |
+| Findings | 213 (violation 79, likely 89, needs-review 45) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -15,11 +15,11 @@ Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 |---|---|---|
 | ai | 15.0% | 3/20 |
 | at | 100.0% | 40/40 |
-| keyboard | 95.8% | 23/24 |
+| keyboard | 96.3% | 26/27 |
 | persona | 40.0% | 4/10 |
 | states | 100.0% | 8/8 |
 | static | 90.0% | 9/10 |
-| visual | 95.0% | 19/20 |
+| visual | 95.2% | 20/21 |
 | voice | 100.0% | 5/5 |
 | widgets | 100.0% | 14/14 |
 
@@ -28,11 +28,11 @@ Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 | Layer | Issues |
 |---|---|
 | at | 43 |
-| keyboard | 27 |
+| keyboard | 30 |
 | persona | 4 |
 | states | 8 |
 | static | 21 |
-| visual | 18 |
+| visual | 19 |
 | voice | 18 |
 | widgets | 17 |
 
@@ -54,14 +54,14 @@ Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 | 1.4.1 | Use of Color | 100.0% | 1/1 |
 | 1.4.2 | Audio Control | 100.0% | 1/1 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 4/4 |
-| 1.4.4 | Resize Text | 100.0% | 2/2 |
+| 1.4.4 | Resize Text | 100.0% | 3/3 |
 | 1.4.5 | Images of Text | 0.0% | 0/1 |
 | 1.4.10 | Reflow | 100.0% | 4/4 |
 | 1.4.11 | Non-text Contrast | 100.0% | 1/1 |
 | 1.4.12 | Text Spacing | 100.0% | 2/2 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 3/3 |
 | 2.1.1 | Keyboard | 95.2% | 20/21 |
-| 2.1.2 | No Keyboard Trap | 100.0% | 1/1 |
+| 2.1.2 | No Keyboard Trap | 100.0% | 3/3 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 1/1 |
 | 2.2.1 | Timing Adjustable | 100.0% | 1/1 |
 | 2.2.2 | Pause, Stop, Hide | 100.0% | 2/2 |
@@ -72,7 +72,7 @@ Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 | 2.4.4 | Link Purpose (In Context) | 75.0% | 3/4 |
 | 2.4.5 | Multiple Ways | 0.0% | 0/1 |
 | 2.4.6 | Headings and Labels | 20.0% | 1/5 |
-| 2.4.7 | Focus Visible | 100.0% | 2/2 |
+| 2.4.7 | Focus Visible | 100.0% | 3/3 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
@@ -125,20 +125,29 @@ Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 - `wcag/3-3-4-error-prevention/checkout.html` (3.3.4, persona): Pressing "Pay £184.00 now" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled.
 - `wcag/3-3-7-redundant-entry/billing.html` (3.3.7, persona): The billing step asks for the address entered in step 1 again, with no option to reuse it (no "same as delivery address" and no prefill).
 
+## Gaps (ADR 0026)
+
+7 of 391 page views (1.8%) had a gap; 7 page views in 7 of 273 scans would make a run partial.
+
+| Engine | Reason | Rule | Page views | Examples |
+|---|---|---|---|---|
+| engine-keyboard | incomplete | (engine-wide) | 7 | `keyboard/keyboard-trap-advised-exit-broken.html`, `keyboard/keyboard-trap-advised-exit-ok.html`, `keyboard/keyboard-trap-help-link.html` +4 more |
+
 ## Repo layer (source scanning)
 
-4 sample repo(s) in `fixtures/repos/`: static lint of 36 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
+5 sample repo(s) in `fixtures/repos/`: static lint of 39 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 100.0% (29/29) |
+| Recall (any tier) | 100.0% (32/32) |
 | Precision of `violation` | 100.0% (11/11) |
-| Findings | 37 (violation 11, likely 22, needs-review 4) |
+| Findings | 40 (violation 11, likely 24, needs-review 5) |
 | Noise in correct-pattern files and stories | 0 |
 
 | Repo | Recall | Matched / expected |
 |---|---|---|
 | fix-sample | 100.0% | 9/9 |
+| react-native-sample | 100.0% | 3/3 |
 | react-sample | 100.0% | 10/10 |
 | storybook-sample | 100.0% | 6/6 |
 | vue-sample | 100.0% | 4/4 |
@@ -146,42 +155,98 @@ Generated 2026-12-05T22:55:59.420Z. Fixture pages: 266 (140 correct-pattern).
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | keyboard | 100.0% | 2/2 |
-| repo | 100.0% | 24/24 |
+| repo | 100.0% | 27/27 |
 | static | 100.0% | 2/2 |
 | widgets | 100.0% | 1/1 |
 
 | SC | Title | Recall | Matched / expected |
 |---|---|---|---|
-| 1.1.1 | Non-text Content | 100.0% | 8/8 |
+| 1.1.1 | Non-text Content | 100.0% | 9/9 |
 | 1.3.1 | Info and Relationships | 100.0% | 3/3 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
 | 2.1.1 | Keyboard | 100.0% | 7/7 |
 | 2.4.3 | Focus Order | 100.0% | 7/7 |
 | 2.4.4 | Link Purpose (In Context) | 100.0% | 1/1 |
 | 3.1.1 | Language of Page | 100.0% | 1/1 |
-| 4.1.2 | Name, Role, Value | 100.0% | 1/1 |
+| 4.1.2 | Name, Role, Value | 100.0% | 3/3 |
 
 ## PDF layer (veraPDF)
 
-2 fixture PDF(s) in `fixtures/site/pdf/`, found through links on fixture pages and validated with veraPDF's PDF/UA-1 profile, scored by PDF, PDF page (or the whole document) and WCAG SC. Separate from the site numbers above.
+Not measured on this machine: veraPDF not found ("verapdf"). Install it from https://verapdf.org/software/ (it needs Java 11 or later) or set pdf.verapdf to its path. The PDF layer needs veraPDF; CI measures it in the PDF job.
+
+## Native layer (recorded app screens)
+
+Fixture app screens recorded on a device or simulator, scanned offline by the native engines and scored by screen, element (testID) and WCAG SC. Separate from the site numbers above.
+
+### Android
+
+| Metric | Value |
+|---|---|
+| Recall (any tier) | 100.0% (12/12) |
+| Precision of `violation` | 100.0% (1/1) |
+| Findings | 12 (violation 1, likely 8, needs-review 3) |
+| Noise in correct-pattern screens | 0 |
+
+| Screen | Recall | Matched / expected |
+|---|---|---|
+| contrast | 100.0% | 1/1 |
+| duplicate-label | 100.0% | 1/1 |
+| keyboard | 100.0% | 2/2 |
+| label-in-name | 100.0% | 1/1 |
+| missing-label | 100.0% | 1/1 |
+| missing-role | 100.0% | 1/1 |
+| ok-controls | 100.0% | 0/0 |
+| ok-keyboard | 100.0% | 0/0 |
+| ok-layout | 100.0% | 0/0 |
+| orientation-lock | 100.0% | 1/1 |
+| swipe-order | 100.0% | 1/1 |
+| target-size | 100.0% | 1/1 |
+| text-scaling | 100.0% | 2/2 |
+
+| SC | Title | Recall | Matched / expected |
+|---|---|---|---|
+| 1.3.2 | Meaningful Sequence | 100.0% | 1/1 |
+| 1.3.4 | Orientation | 100.0% | 1/1 |
+| 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
+| 1.4.4 | Resize Text | 100.0% | 2/2 |
+| 2.1.1 | Keyboard | 100.0% | 1/1 |
+| 2.4.6 | Headings and Labels | 100.0% | 1/1 |
+| 2.4.7 | Focus Visible | 100.0% | 1/1 |
+| 2.5.3 | Label in Name | 100.0% | 1/1 |
+| 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
+| 4.1.2 | Name, Role, Value | 100.0% | 2/2 |
+
+### iOS
 
 | Metric | Value |
 |---|---|
 | Recall (any tier) | 100.0% (8/8) |
 | Precision of `violation` | 100.0% (1/1) |
-| Findings | 8 (violation 1, likely 7, needs-review 0) |
-| Noise in correct-pattern PDFs | 0 |
+| Findings | 10 (violation 1, likely 6, needs-review 3) |
+| Noise in correct-pattern screens | 0 |
 
-| PDF | Recall | Matched / expected |
+| Screen | Recall | Matched / expected |
 |---|---|---|
-| pdf/accessible.pdf | 100.0% | 0/0 |
-| pdf/barriers.pdf | 100.0% | 8/8 |
+| contrast | 100.0% | 1/1 |
+| duplicate-label | 100.0% | 1/1 |
+| keyboard | 100.0% | 0/0 |
+| label-in-name | 100.0% | 0/0 |
+| missing-label | 100.0% | 1/1 |
+| missing-role | 100.0% | 0/0 |
+| ok-controls | 100.0% | 0/0 |
+| ok-keyboard | 100.0% | 0/0 |
+| ok-layout | 100.0% | 0/0 |
+| orientation-lock | 100.0% | 1/1 |
+| swipe-order | 100.0% | 1/1 |
+| target-size | 100.0% | 1/1 |
+| text-scaling | 100.0% | 2/2 |
 
 | SC | Title | Recall | Matched / expected |
 |---|---|---|---|
-| 1.1.1 | Non-text Content | 100.0% | 1/1 |
-| 1.3.1 | Info and Relationships | 100.0% | 2/2 |
-| 2.4.2 | Page Titled | 100.0% | 1/1 |
-| 2.4.3 | Focus Order | 100.0% | 1/1 |
-| 2.4.4 | Link Purpose (In Context) | 100.0% | 1/1 |
-| 3.1.1 | Language of Page | 100.0% | 2/2 |
+| 1.3.2 | Meaningful Sequence | 100.0% | 1/1 |
+| 1.3.4 | Orientation | 100.0% | 1/1 |
+| 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
+| 1.4.4 | Resize Text | 100.0% | 2/2 |
+| 2.4.6 | Headings and Labels | 100.0% | 1/1 |
+| 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
+| 4.1.2 | Name, Role, Value | 100.0% | 1/1 |

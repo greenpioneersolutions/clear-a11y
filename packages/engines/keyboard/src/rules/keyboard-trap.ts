@@ -113,3 +113,23 @@ export function parseAdvisedExitKeys(text: string): string[] {
   }
   return out;
 }
+
+const HELP_NAME = /\b(?:help|how to|instructions?|keyboard|shortcuts?|exit|leave|escape)\b/i;
+
+/**
+ * The first member of a focus loop that is a link or button named like help or exit
+ * instructions ("Keyboard help", "How to go to the next element"), or undefined. The page may
+ * explain the exit behind that control, which a scan can't read, so a trap that holds one is
+ * `needs-review` instead of `violation`.
+ */
+export function helpControlInCycle(
+  stops: readonly { selector: string; role?: string; name?: string }[],
+  members: ReadonlySet<string>,
+): string | undefined {
+  return stops.find(
+    (stop) =>
+      members.has(stop.selector) &&
+      (stop.role === 'link' || stop.role === 'button') &&
+      HELP_NAME.test(stop.name ?? ''),
+  )?.selector;
+}
