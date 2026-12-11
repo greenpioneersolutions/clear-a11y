@@ -82,16 +82,16 @@ export function viewportClip(
   return onScreen ? clampClip(box, pad, viewport) : undefined;
 }
 
+/** Runs in the page: back to a scroll position at once, whatever `scroll-behavior` says. */
+const restoreScroll = ([x, y]: readonly [number, number]) =>
+  window.scrollTo({ left: x, top: y, behavior: 'instant' });
+
 /**
  * A region of the whole page, in page coordinates. Capturing beyond the viewport lays the page
  * out again at its full height and leaves it scrolled elsewhere, so the scroll position is put
  * back. Fixed and top-layer content (a modal <dialog>) moves in that layout: measure such content
  * with `viewportShot` instead.
  */
-/** Runs in the page: back to a scroll position at once, whatever `scroll-behavior` says. */
-const restoreScroll = ([x, y]: readonly [number, number]) =>
-  window.scrollTo({ left: x, top: y, behavior: 'instant' });
-
 async function shot(page: Page, clip: Box): Promise<RgbaImage> {
   const scroll = await page.evaluate(() => [window.scrollX, window.scrollY] as const);
   try {
