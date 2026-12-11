@@ -1,13 +1,20 @@
 name: Set up the workspace
 description: >-
   pnpm (version from packageManager), Node.js (version from .nvmrc), a frozen-lockfile install and,
-  optionally, Playwright's Chromium cached by the pinned Playwright version. Needs no secrets.
+  optionally, Playwright browsers (Chromium by default) cached by the pinned Playwright
+  version and browser list. Needs no secrets.
 
 inputs:
   playwright:
-    description: Also install Chromium and its system dependencies for Playwright ('true' or 'false').
+    description: Also install Playwright browsers and their system dependencies ('true' or 'false').
     required: false
     default: 'false'
+  browsers:
+    description: >-
+      The Playwright browsers to install when playwright is 'true', separated by spaces. Firefox and
+      WebKit are only for the report app's cross-engine tests, which skip without them.
+    required: false
+    default: chromium
   registry-url:
     description: npm registry to write into .npmrc (only the release workflow sets it).
     required: false
@@ -36,16 +43,23 @@ runs:
       id: playwright
       if: inputs.playwright == 'true'
       shell: bash
-      run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        echo "browsers=$(echo "$BROWSERS" | xargs | tr ' ' '-')" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright browsers
       if: inputs.playwright == 'true'
       uses: actions/cache@v4
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.browsers }}
 
-    - name: Install Chromium and its system dependencies
+    - name: Install Playwright browsers and their system dependencies
       if: inputs.playwright == 'true'
       shell: bash
-      run: pnpm exec playwright install --with-deps chromium
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      # Word splitting on $BROWSERS is intended: one argument per browser.
+      run: pnpm exec playwright install --with-deps $BROWSERS

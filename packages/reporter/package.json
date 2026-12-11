@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@clear-a11y/browser": "workspace:*",
+    "playwright": "catalog:",
     "zod": "catalog:"
   },
   "license": "Apache-2.0",

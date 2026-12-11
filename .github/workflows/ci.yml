@@ -22,17 +22,21 @@ jobs:
   main:
     name: Lint, typecheck, test, build, bench
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # A change to the lockfile marks every project affected: about 24 minutes of integration tests
+    # plus about 16 of benchmark, which left no room under the old 45.
+    timeout-minutes: 60
     steps:
       - name: Check out (full history for nx affected)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Set up pnpm, Node.js, dependencies and Chromium
+      # Firefox and WebKit run the report app's fragment-focus tests in the other two engines.
+      - name: Set up pnpm, Node.js, dependencies and Playwright browsers
         uses: ./.github/actions/setup
         with:
           playwright: 'true'
+          browsers: chromium firefox webkit
 
       - name: Derive base and head SHAs for nx affected
         uses: nrwl/nx-set-shas@v4

@@ -23,6 +23,8 @@ pnpm nx run-many -t lint typecheck test build
 
 No accounts, secrets or Nx Cloud are needed. After `pnpm install` and the Playwright download, everything builds, tests and benchmarks offline.
 
+The report app's fragment-focus tests also run in Firefox and WebKit when they are installed (`pnpm exec playwright install firefox webkit`); without them those tests skip. CI installs both.
+
 ### Everyday commands
 
 ```sh
