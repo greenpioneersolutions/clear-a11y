@@ -183,15 +183,39 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
 
   const items: SpokenItem[] = [];
   let truncated = false;
+  /**
+   * Stops already read, by node and phrase. A linear read speaks each pair once ("list" and
+   * "end of list" differ), so a repeat means the cursor is not moving forward: it stays put
+   * on a page with nothing to read, and wraps inside an open modal dialog (which a screen
+   * reader confines it to). Neither ever says "end of document" (#88).
+   */
+  const read = new Map<Node | null, Set<string>>();
+  const firstTime = async () => {
+    const node = v.activeNode;
+    const phrase = await v.lastSpokenPhrase();
+    const phrases = read.get(node) ?? new Set<string>();
+    if (phrases.has(phrase)) return false;
+    read.set(node, phrases.add(phrase));
+    return true;
+  };
   await v.start({ container: document.body });
   try {
+    await firstTime();
     items.push({ ...(await stopOf()), index: 0 });
+    let ended = false;
     while (items.length < opts.maxStops) {
-      if ((await v.lastSpokenPhrase()) === 'end of document') break;
+      if ((await v.lastSpokenPhrase()) === 'end of document') {
+        ended = true;
+        break;
+      }
       await v.next();
+      if (!(await firstTime())) {
+        ended = true;
+        break;
+      }
       items.push({ ...(await stopOf()), index: items.length });
     }
-    truncated = items.length >= opts.maxStops;
+    truncated = !ended;
   } finally {
     await v.stop();
   }
