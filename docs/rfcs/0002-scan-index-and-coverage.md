@@ -1,6 +1,6 @@
 # RFC 0002: Local scan index and coverage map
 
-- Status: Draft
+- Status: Accepted
 - Author(s): Clear A11Y maintainers
 - Date: 2026-12-09
 - Issue: #66 (scan index), #67 (coverage map)
