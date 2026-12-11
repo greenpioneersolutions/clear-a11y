@@ -39,6 +39,9 @@ const OK_PAGES = [
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
   'visual/non-text-contrast-dialog-ok.html',
+  // #103: a text area taller than the screen, in that kind of dialog, was still captured from the
+  // whole page.
+  'visual/non-text-contrast-tall-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
@@ -222,6 +225,58 @@ describe('engine-visual (integration)', () => {
       // The real #ddd border (about 1.36:1), not the white page under where the dialog would be.
       const { borderRatios } = f.evidence.data as { borderRatios: number[] };
       expect(Math.max(...borderRatios)).toBeCloseTo(1.36, 1);
+    });
+
+    // #103: the remaining capture gaps after the dialog fix.
+    it('measures a focused field without its focus ring, then puts focus back', async () => {
+      const fx = await harness.open('visual/non-text-contrast-focused.html');
+      const findings = await createVisualEngine().run(fx.ctx);
+      const focused = await fx.page.evaluate(() => document.activeElement?.id);
+      await fx.close();
+      const f = expectFinding(findings, {
+        ruleId: 'visual/non-text-contrast',
+        selector: '#signin-email',
+      });
+      // The resting #ccc border (about 1.6:1), not the 3px focus ring around it.
+      const { borderRatios } = f.evidence.data as { borderRatios: number[] };
+      expect(Math.max(...borderRatios)).toBeCloseTo(1.6, 1);
+      expect(focused).toBe('signin-email');
+    });
+
+    it('measures text on a gradient in an open dialog on a scrolled page from the screen', async () => {
+      const fx = await harness.open('visual/non-text-contrast-tall-ok.html');
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+      await fx.close();
+      expect(passes.find((p) => p.selector === '#feedback > form > p')).toMatchObject({
+        ruleId: 'visual/contrast-over-background',
+        evidence: { data: { method: 'real-pixel', background: 'background-image' } },
+      });
+    });
+
+    it('puts back the scroll position of the page and of a dialog that scrolls inside itself', async () => {
+      const fx = await harness.open('visual/non-text-contrast-tall-ok.html', {
+        config: {
+          visual: {
+            reflow: false,
+            textResize: false,
+            textSpacing: false,
+            targetSize: false,
+            hover: false,
+            motion: false,
+            orientation: false,
+          },
+        },
+      });
+      const scroll = () =>
+        fx.page.evaluate(() => [window.scrollY, document.getElementById('feedback')!.scrollTop]);
+      const before = await scroll();
+      await createVisualEngine().run(fx.ctx);
+      const after = await scroll();
+      await fx.close();
+      expect(before).toEqual([1200, 0]);
+      expect(after).toEqual(before);
     });
   });
 

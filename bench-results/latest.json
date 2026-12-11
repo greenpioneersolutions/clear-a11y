@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-11T08:35:07.130Z",
-  "pages": 276,
-  "correctPatternPages": 145,
-  "expectedIssues": 156,
-  "matchedIssues": 130,
-  "recall": 0.833,
+  "generatedAt": "2026-12-11T09:38:06.398Z",
+  "pages": 278,
+  "correctPatternPages": 146,
+  "expectedIssues": 157,
+  "matchedIssues": 131,
+  "recall": 0.834,
   "violation": {
     "total": 79,
     "truePositive": 79,
@@ -12,10 +12,10 @@
     "precision": 1
   },
   "findings": {
-    "total": 214,
+    "total": 215,
     "byTier": {
       "violation": 79,
-      "likely": 90,
+      "likely": 91,
       "needs-review": 45
     }
   },
@@ -106,8 +106,8 @@
       "recall": 1
     },
     "1.4.11": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 3,
+      "matched": 3,
       "recall": 1
     },
     "1.4.12": {
@@ -328,9 +328,9 @@
       "recall": 0.9
     },
     "visual": {
-      "expected": 22,
-      "matched": 21,
-      "recall": 0.955
+      "expected": 23,
+      "matched": 22,
+      "recall": 0.957
     },
     "voice": {
       "expected": 5,
@@ -349,7 +349,7 @@
     "persona": 4,
     "states": 8,
     "static": 21,
-    "visual": 20,
+    "visual": 21,
     "voice": 18,
     "widgets": 17
   },
@@ -596,9 +596,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 276,
+    "scans": 278,
     "scansPartial": 7,
-    "pageViews": 394,
+    "pageViews": 396,
     "pageViewsWithGap": 7,
     "pageViewsPartial": 7,
     "entries": [

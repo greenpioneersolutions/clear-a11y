@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-focused.html",
+  "title": "Sign-in form with the field focused: faint field border",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-focused#1",
+      "wcag": ["1.4.11"],
+      "selector": "#signin-email",
+      "layer": "visual",
+      "description": "The email field has a #ccc border on white (about 1.6:1) and no fill, so its boundary is not visible enough. It starts focused, and its focus ring is not its resting boundary.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}

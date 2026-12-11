@@ -12,7 +12,7 @@ import {
 import { createFinding, type Finding, type Tier } from '@clear-a11y/core';
 import { firefox, webkit, type BrowserType } from 'playwright';
 import { toHtml } from '../src/index.js';
-import { hostileFinding, sampleFindings, sampleResult } from './sample.js';
+import { hostileFinding, sampleFindings, sampleResult, XSS } from './sample.js';
 
 /** 25 rules x 2 pages + the 3 sample findings: 28 problems, so the list has 2 pages of 20. */
 function manyFindings(): Finding[] {
@@ -170,6 +170,24 @@ describe('report app (integration)', () => {
     try {
       await page.waitForFunction((id) => document.activeElement?.id === id, question);
       expect(await page.locator(`.ca-view #${question}`).isVisible()).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('skips to the report without replacing the route in the URL', async () => {
+    const route = '#findings/problem/test%2Frule-07';
+    const { page, close, errors } = await open(route);
+    try {
+      await page.focus('a.skip-link');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.id === 'main');
+      expect(new URL(page.url()).hash).toBe(route);
+      await page.reload();
+      await page.waitForSelector('html.ca-js');
+      expect(new URL(page.url()).hash).toBe(route);
+      expect(await page.locator('#ca-detail-h').textContent()).toBe('Rule 07');
+      expect(errors).toEqual([]);
     } finally {
       await close();
     }
@@ -359,6 +377,50 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('returns focus to the sidebar link that was focused when ⌘K opened search', async () => {
+    const { page, close } = await open();
+    try {
+      const link = page.locator('nav.ca-side a', { hasText: /^Findings/ });
+      await link.focus();
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      expect(await activeId(page)).toBe('ca-q');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog.ca-palette:not([open])', { state: 'attached' });
+      expect(
+        await page.evaluate(() => {
+          const a = document.activeElement;
+          return a?.closest('nav.ca-side') !== null && a?.textContent?.startsWith('Findings');
+        }),
+      ).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('wraps the arrow keys from the last result to the first and back', async () => {
+    const { page, close } = await open();
+    try {
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.waitForSelector('dialog.ca-palette[open]');
+      await page.keyboard.type('rule-07');
+      await expectText(page, '.ca-palette [role="status"]', 'result');
+      const count = await page.locator('#ca-options [role="option"]').count();
+      expect(count).toBeGreaterThan(1);
+      const last = `ca-opt-${count - 1}`;
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-0');
+      await page.keyboard.press('ArrowUp');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe(last);
+      expect(await page.getAttribute(`#${last}`, 'aria-selected')).toBe('true');
+      expect(await page.getAttribute('#ca-opt-0', 'aria-selected')).toBe('false');
+      await page.keyboard.press('ArrowDown');
+      expect(await page.getAttribute('#ca-q', 'aria-activedescendant')).toBe('ca-opt-0');
+      expect(await page.getAttribute('#ca-opt-0', 'aria-selected')).toBe('true');
+    } finally {
+      await close();
+    }
+  });
+
   it('opens a result with the pointer and shows "No matches." for nothing', async () => {
     const { page, close } = await open();
     try {
@@ -417,6 +479,12 @@ describe('report app (integration)', () => {
       await page.keyboard.type('alert');
       await expectText(page, '.ca-palette [role="status"]', 'result');
       expect(await page.locator('#ca-options img, #ca-options script').count()).toBe(0);
+      // The markup shows literally, as text, in the options: the page's URL as a title, and the
+      // finding's selector in its subtitle.
+      const titles = await page.locator('#ca-options .ca-opt-title').allTextContents();
+      expect(titles).toContain(XSS.js);
+      const subtitles = await page.locator('#ca-options .ca-meta').allTextContents();
+      expect(subtitles.some((t) => t.includes(XSS.attr))).toBe(true);
       expect(dialogs).toBe(0);
       expect(errors).toEqual([]);
     } finally {
