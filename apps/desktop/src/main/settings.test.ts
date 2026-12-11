@@ -10,8 +10,40 @@ describe('settings', () => {
       analytics: { endpoint: '' },
       scan: { crawl: false, maxPages: 10 },
       browsers: {},
+      index: { enabled: true },
     });
     expect(toScanConfig(defaultSettings())).toEqual({ crawl: { enabled: false, maxPages: 10 } });
+  });
+
+  it('keeps the scan index on by default and snapshots "off" into the scan config', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-settings-'));
+    const file = join(dir, 'settings.json');
+    // A settings file from before the setting existed loads with it on.
+    await writeFile(file, JSON.stringify({ scan: { crawl: true, maxPages: 4 } }));
+    expect((await new SettingsStore(file).get()).index).toEqual({ enabled: true });
+
+    const off = await new SettingsStore(file).set({ index: { enabled: false } });
+    expect(off.index).toEqual({ enabled: false });
+    expect(off.scan).toEqual({ crawl: true, maxPages: 4 });
+    expect(JSON.parse(await readFile(file, 'utf8')).index).toEqual({ enabled: false });
+    expect((await new SettingsStore(file).get()).index).toEqual({ enabled: false });
+    expect(toScanConfig(off)).toEqual({
+      crawl: { enabled: true, maxPages: 4 },
+      index: { enabled: false },
+    });
+    // A patch without `index` leaves it alone.
+    expect(applyPatch(off, { scan: { maxPages: 2 } }).index).toEqual({ enabled: false });
+  });
+
+  it('accepts only a boolean enabled in the index patch', () => {
+    expect(() =>
+      applyPatch(defaultSettings(), { index: { enabled: 'no' as unknown as boolean } }),
+    ).toThrow();
+    expect(() =>
+      applyPatch(defaultSettings(), {
+        index: { enabled: true, path: '/etc/x' } as unknown as { enabled: boolean },
+      }),
+    ).toThrow();
   });
 
   it('builds an ai section with the env var name only', () => {

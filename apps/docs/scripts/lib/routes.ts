@@ -146,6 +146,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Check every fix against the last report: resolved, resolved differently, still open, changed, removed or not verifiable. No AI, no database.',
   },
   {
+    source: 'docs/coverage-map.md',
+    slug: 'guides/coverage-map',
+    title: 'Coverage map',
+    description:
+      'See which pages of a site your saved scans have checked and which are left, across the CLI, extension, MCP server and Playwright tests.',
+  },
+  {
     source: 'docs/review.md',
     slug: 'guides/review',
     title: 'Guided review',

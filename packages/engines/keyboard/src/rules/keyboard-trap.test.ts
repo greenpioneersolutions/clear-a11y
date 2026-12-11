@@ -1,5 +1,6 @@
 import {
   detectKeyboardTrap,
+  helpControlInCycle,
   keyboardTrapRule,
   parseAdvisedExitKeys,
   type KeyboardTrapInput,
@@ -72,5 +73,38 @@ describe('parseAdvisedExitKeys', () => {
       'Control+2',
       'Control+3',
     ]);
+  });
+});
+
+describe('helpControlInCycle', () => {
+  const stops = [
+    { selector: '#a', role: 'button', name: 'Crop' },
+    { selector: '#b', role: 'link', name: 'Keyboard help' },
+    { selector: '#c', role: 'button', name: 'Rotate' },
+  ];
+  const members = new Set(['#a', '#b', '#c']);
+
+  it('returns the selector of a help link in the loop', () => {
+    expect(helpControlInCycle(stops, members)).toBe('#b');
+  });
+
+  it('returns undefined when no name looks like help', () => {
+    expect(helpControlInCycle([stops[0]!, stops[2]!], members)).toBeUndefined();
+  });
+
+  it('ignores a help-like control outside the loop', () => {
+    expect(helpControlInCycle(stops, new Set(['#a', '#c']))).toBeUndefined();
+  });
+
+  it('ignores elements that are not links or buttons', () => {
+    const textbox = [{ selector: '#t', role: 'textbox', name: 'Help' }];
+    expect(helpControlInCycle(textbox, new Set(['#t']))).toBeUndefined();
+  });
+
+  it('matches whole words only', () => {
+    const tips = [{ selector: '#h', role: 'link', name: 'Helpful tips' }];
+    expect(helpControlInCycle(tips, new Set(['#h']))).toBeUndefined();
+    const help = [{ selector: '#h', role: 'link', name: 'Help' }];
+    expect(helpControlInCycle(help, new Set(['#h']))).toBe('#h');
   });
 });

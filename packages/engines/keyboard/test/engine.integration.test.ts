@@ -37,6 +37,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-not-visible-ok.html',
       'keyboard/focus-obscured-ok.html',
       'keyboard/keyboard-trap-ok.html',
+      'keyboard/keyboard-trap-video-ok.html',
       'keyboard/keyboard-trap-advised-exit-ok.html',
       'keyboard/modal-contained-ok.html',
       'keyboard/click-not-focusable-ok.html',
@@ -47,6 +48,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-missing-ok.html',
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/shadow-dom-components-ok.html',
+      'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
       expect(summary(await scan(path))).toEqual([]);
     });
@@ -233,6 +235,10 @@ describe('engine-keyboard (integration)', () => {
       expect(await reports('keyboard/ok.html')).toEqual([]);
     });
 
+    it('reports nothing when Tab steps through a video player’s own controls', async () => {
+      expect(await reports('wcag/1-2-2-captions-ok.html')).toEqual([]);
+    });
+
     it('reports nothing for two instances of one web component (#82)', async () => {
       expect(await reports('keyboard/shadow-dom-components-ok.html')).toEqual([]);
     });
@@ -247,6 +253,15 @@ describe('engine-keyboard (integration)', () => {
       escapedByAdvisedKey: false,
     });
     expect(f.message).toContain('Control+m');
+  });
+
+  it('asks for review when the trapped loop holds a help link', async () => {
+    const findings = await scan('keyboard/keyboard-trap-help-link.html');
+    const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#crop' });
+    expect(f.tier).toBe('needs-review');
+    expect(f.confidence).toBe(0.5);
+    expect(f.question).toContain('Keyboard help');
+    expect(findings.filter((x) => x.ruleId === 'keyboard/keyboard-trap')).toHaveLength(1);
   });
 
   it('finds mouse-only controls (onclick and addEventListener)', async () => {

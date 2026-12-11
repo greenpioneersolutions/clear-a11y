@@ -64,9 +64,9 @@ The server speaks MCP over stdio. To share one server with a team over HTTP inst
 
 All optional. One command-line option:
 
-| Option                         | Effect                                                                                                                                                                                                                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config <file>`, `-c <file>` | A Clear A11Y JSON config file, read the way `clear-a11y scan --config` reads it. Only its `analytics` section is used: it turns on [run analytics](#run-analytics---config). The scan tools still scan with their own arguments. An unreadable or invalid file stops the server, with the reason on stderr. |
+| Option                         | Effect                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <file>`, `-c <file>` | A Clear A11Y JSON config file, read the way `clear-a11y scan --config` reads it. Only its `analytics` and `index` sections are used: `analytics` turns on [run analytics](#run-analytics---config), and `index` configures the [scan index](#scan-index). The scan tools still scan with their own arguments. An unreadable or invalid file stops the server, with the reason on stderr. |
 
 The rest are environment variables:
 
@@ -113,6 +113,15 @@ with `clear-a11y.config.json`:
 - `retest` sends source `retest`, like `clear-a11y retest`.
 - `keyboard_walk` sends nothing: it records a focus path and is not a scan. The remote `/mcp` endpoint of the self-hosted server never sends events.
 - The event is sent before the tool returns and gives up after 3 seconds. A failure is one warning on stderr; the scan result is unaffected.
+
+### Scan index
+
+`scan_url`, `scan_repo`, `scan_app` and `retest` add each scan they store to the project's local scan index, `.clear-a11y/index.jsonl` in the server's working folder ([RFC 0002](../../docs/rfcs/0002-scan-index-and-coverage.md)). It is on by default, with or without `--config`.
+
+- Each line has the scan's `s-…` id, source `mcp` (`retest` for retests), the target (`url`, `repo` or `app`), the page views checked, finding counts and the path of the scan's `report.json`. Narrowing and opt-in families follow the same rules as the run event above.
+- In the `--config` file, `"index": { "enabled": false }` turns it off and `"index": { "path": "..." }` moves it (relative to the working folder).
+- `keyboard_walk` adds nothing: it is not a scan. The remote `/mcp` endpoint keeps no index.
+- The index stays on your machine and lists URLs, so keep `.clear-a11y/` out of version control. A failed write (for example a lock held too long by another writer) is one warning on stderr; the scan result is unaffected.
 
 ## Tools
 

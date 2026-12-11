@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import type { ScanIndexEntryDraft, ScanResult } from '@clear-a11y/core';
 import { toHtml } from './html/to-html.js';
 import type { FileLockOptions } from './index-file.js';
+import { appendReportToIndex, defaultIndexWarning } from './index-report.js';
 import { toJson } from './json.js';
 import type { RenderOptions } from './rules.js';
-import { appendIndexEntry, indexRelativePath } from './scan-index.js';
 import { sarifToString, toSarif } from './sarif/to-sarif.js';
 
 export const REPORT_FORMATS = ['json', 'sarif', 'html'] as const;
@@ -83,24 +83,14 @@ export async function writeReports(
   return written;
 }
 
-const defaultWarning = (message: string): void =>
-  process.emitWarning(message, { code: 'CLEAR_A11Y_INDEX' });
-
 /** Appends the scan index entry for written reports. Never throws: problems become warnings. */
 async function addToIndex(index: WriteIndexOptions, written: readonly WrittenReport[]) {
-  const warn = index.onWarning ?? defaultWarning;
   const json = written.find((w) => w.format === 'json');
   if (!json) {
-    warn(
+    (index.onWarning ?? defaultIndexWarning)(
       `Not added to the scan index ${index.path}: the index points to report.json, so add the json format.`,
     );
     return;
   }
-  try {
-    const entry = { ...index.entry, report: indexRelativePath(index.path, json.path) };
-    await appendIndexEntry(index.path, entry, index.lock);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    warn(`Not added to the scan index ${index.path}; the report was still written. ${reason}`);
-  }
+  await appendReportToIndex(json.path, index);
 }

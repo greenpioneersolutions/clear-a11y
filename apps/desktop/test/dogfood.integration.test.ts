@@ -71,6 +71,7 @@ describe('desktop UI dogfood (integration)', () => {
       scan: { crawl: false, maxPages: 10 },
       analytics: { endpoint: '' },
       browsers: {},
+      index: { enabled: true },
     };
     const per = async <T>(channel: string) =>
       Object.fromEntries(

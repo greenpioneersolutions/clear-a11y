@@ -69,6 +69,8 @@ export const SettingsSchema = z.strictObject({
       path: z.string().min(1).max(4096).optional(),
     })
     .prefault({}),
+  /** The app's scan index (RFC 0002): add each finished scan to `<dataDir>/.clear-a11y/index.jsonl`. */
+  index: z.strictObject({ enabled: z.boolean().default(true) }).prefault({}),
 });
 
 export const SettingsPatchSchema = z.strictObject({
@@ -81,6 +83,7 @@ export const SettingsPatchSchema = z.strictObject({
     })
     .optional(),
   browsers: z.strictObject({ path: z.string().min(1).max(4096).nullable().optional() }).optional(),
+  index: z.strictObject({ enabled: z.boolean().optional() }).optional(),
 });
 
 export const ReviewAnswerSchema = z.strictObject({

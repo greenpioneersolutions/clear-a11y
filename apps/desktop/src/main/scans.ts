@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import {
   resolveConfig,
   type ClearA11yConfig,
@@ -14,11 +14,17 @@ import {
   type Processor,
   type ScanJobResult,
 } from '@clear-a11y/queue';
-import type { AppScanOptions, RepoScanOptions, ScanOptions } from '@clear-a11y/runner';
+import type {
+  AppScanOptions,
+  RepoRuntimeSummary,
+  RepoScanOptions,
+  ScanOptions,
+} from '@clear-a11y/runner';
 import { z } from 'zod';
 import type { ScanRecord, Target } from '../shared/api-types.js';
 import { TARGET_KINDS } from '../shared/ipc-schemas.js';
-import type { ResultStore } from './result-store.js';
+import { REPORT_FILE, type ResultStore } from './result-store.js';
+import { indexDesktopScan } from './scan-index.js';
 import { appIdOfTarget, TargetError } from './targets.js';
 
 /** What a desktop scan job stores in the queue: one target, plus a snapshot of the config. */
@@ -39,7 +45,7 @@ export type DesktopJob = Job<DesktopJobPayload, ScanJobResult>;
 /** The runner functions, injected so tests can stub them. */
 export interface ScanFns {
   scan(options: ScanOptions): Promise<ScanResult>;
-  scanRepo(options: RepoScanOptions): Promise<{ result: ScanResult }>;
+  scanRepo(options: RepoScanOptions): Promise<{ result: ScanResult; runtime?: RepoRuntimeSummary }>;
   /** Native app scans (ADR 0028): drives the app through a local Appium server. */
   scanApp(options: AppScanOptions): Promise<ScanResult>;
 }
@@ -94,6 +100,11 @@ export interface ScanServiceOptions {
   onChange?(record: ScanRecord): void;
   /** Reported as the tool version of repo scans. */
   toolVersion?: string;
+  /**
+   * The app's scan index (RFC 0002), `<userData>/.clear-a11y/index.jsonl`: each finished scan adds
+   * one entry. Unset: no index. Warnings (lock timeout, write error) go to `onError`.
+   */
+  indexPath?: string;
   heartbeatMs?: number;
   pollIntervalMs?: number;
   onError?(err: unknown): void;
@@ -187,6 +198,8 @@ export class ScanService {
     };
     const log = { debug: noop, info: noop, warn: noop, error: noop };
     let result: ScanResult;
+    let scanConfig: ClearA11yConfigInput | undefined = p.config;
+    let runtime: RepoRuntimeSummary | undefined;
     if (p.kind === 'url') {
       result = await this.options.fns.scan({
         targets: [p.target],
@@ -205,6 +218,7 @@ export class ScanService {
         if (err instanceof TargetError) throw new ScanError(err.message);
         throw err;
       }
+      scanConfig = config;
       report({ done: 0, total: 1, message: `Opening ${p.target}` });
       let screens = 0;
       result = await this.options.fns.scanApp({
@@ -229,10 +243,23 @@ export class ScanService {
       });
       ctx.signal.throwIfAborted();
       result = repo.result;
+      runtime = repo.runtime;
       report({ done: 1, total: 1 });
     }
     await last;
     const resultRef = await this.options.store.save(job.id, result);
+    if (this.options.indexPath) {
+      await indexDesktopScan({
+        jobId: job.id,
+        kind: p.kind,
+        config: scanConfig,
+        result,
+        ...(runtime ? { runtime } : {}),
+        reportJson: join(this.options.store.dirFor(job.id), REPORT_FILE),
+        indexPath: this.options.indexPath,
+        onWarning: (message) => this.options.onError?.(new Error(message)),
+      });
+    }
     return {
       resultRef,
       summary: result.summary,

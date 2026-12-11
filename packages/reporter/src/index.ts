@@ -62,4 +62,5 @@ export {
   type AnalyticsQuery,
   type AnalyticsRunsSummary,
 } from './analytics-html.js';
+export { appendReportToIndex } from './index-report.js';
 export { toCoverageHtml, COVERAGE_STATUS_LABEL } from './coverage-html.js';

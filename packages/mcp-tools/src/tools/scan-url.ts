@@ -3,7 +3,7 @@ import type { ClearA11yConfigInput, Viewport } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { reportToolRun } from '../analytics.js';
+import { reportToolRun, type ToolRun } from '../analytics.js';
 import { progressReporter, type ServerContext, type ToolExtra } from '../context.js';
 import { checkUrl, InputError } from '../safety.js';
 import { DEFAULT_CRAWL_PAGES, scanOutput as scanOutputSchema, scanUrlInput } from '../schemas.js';
@@ -93,16 +93,17 @@ export async function runScanUrl(ctx: ServerContext, args: ScanUrlArgs, extra?: 
     notices.push(
       'Some pages could not be loaded; see the errors and check the URLs are reachable.',
     );
-  const stored = await storeScan(ctx, { id, kind: 'url', result, dir, notices });
-  // Opt-in run analytics (ADR 0031): a no-op unless the server has analytics.endpoint. Never throws.
-  await reportToolRun(ctx, {
+  const run: ToolRun = {
     source: 'mcp',
     result,
     kind: 'url',
     config,
     flags: { engines: args.engines, noStates: args.states === false },
     gitDir: ctx.cwd,
-  });
+  };
+  const stored = await storeScan(ctx, { id, kind: 'url', result, dir, notices }, run);
+  // Opt-in run analytics (ADR 0031): a no-op unless the server has analytics.endpoint. Never throws.
+  await reportToolRun(ctx, run);
   return scanOutput(stored);
 }
 
