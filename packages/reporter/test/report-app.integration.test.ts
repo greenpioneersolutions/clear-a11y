@@ -359,6 +359,36 @@ describe('report app (integration)', () => {
     }
   });
 
+  it('opens search from the physical K key on a non-Latin layout, not on Dvorak', async () => {
+    const { page, close } = await open();
+    // What the browser sends on these layouts; Playwright's keyboard always sends a Latin key.
+    const press = (key: string, code: string) =>
+      page.evaluate(
+        ([k, c]) => {
+          const e = new KeyboardEvent('keydown', {
+            key: k,
+            code: c,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          });
+          document.body.dispatchEvent(e);
+          return e.defaultPrevented;
+        },
+        [key, code],
+      );
+    try {
+      // Dvorak: the physical K key types "t", and Ctrl+T must stay the browser's.
+      expect(await press('t', 'KeyK')).toBe(false);
+      expect(await page.locator('dialog.ca-palette[open]').count()).toBe(0);
+      // Russian: the physical K key types "л".
+      expect(await press('л', 'KeyK')).toBe(true);
+      await page.waitForSelector('dialog.ca-palette[open]');
+    } finally {
+      await close();
+    }
+  });
+
   it('returns focus to the sidebar link that was focused when ⌘K opened search', async () => {
     const { page, close } = await open();
     try {
