@@ -156,6 +156,12 @@ export interface PageHelpers {
   query(selector: string): Element | null;
   /** The deepest focused element, through open shadow roots; null when focus is on body or outside. */
   deepActive(): Element | null;
+  /**
+   * True when the element is inside a shadow root the browser made for a native element (the
+   * month, day and year fields of a date input, the picker button, a video's controls). The page
+   * didn't write those parts and can't fix them, so engines that reach them over CDP skip them.
+   */
+  inUserAgentShadow(el: Element): boolean;
   isVisible(el: Element): boolean;
   isFocusable(el: Element): boolean;
   rect(el: Element): Rect;

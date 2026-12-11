@@ -14,9 +14,14 @@ import { atFinding, quote } from './findings.js';
 /** Max candidates per check, so huge pages stay fast. */
 const MAX_PER_CHECK = 50;
 
+/**
+ * The element's selector, or '' for a part of a native control the browser draws in its own
+ * shadow root (a date input's fields, its picker button): the page didn't write it (#93).
+ */
 function selectorOf(cdp: Cdp, objectId: string): Promise<string | undefined> {
   return cdp.call(objectId, function (this: Element) {
-    return window.__clearA11y ? window.__clearA11y.selector(this) : '';
+    const h = window.__clearA11y;
+    return h && !h.inUserAgentShadow(this) ? h.selector(this) : '';
   });
 }
 

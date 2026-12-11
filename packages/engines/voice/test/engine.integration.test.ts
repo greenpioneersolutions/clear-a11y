@@ -38,6 +38,8 @@ describe('engine-voice (integration)', () => {
     'voice/ok.html',
     'at/label-in-name-ok.html',
     'at/link-text-generic-ok.html',
+    // The browser's own fields and picker button of date and time inputs (#93).
+    'at/native-date-time-inputs-ok.html',
     'static/ok.html',
   ])('stays silent on the correct pattern %s', async (page) => {
     expect(summary(await scanFixture(page))).toEqual([]);
