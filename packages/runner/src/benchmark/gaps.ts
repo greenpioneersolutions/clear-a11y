@@ -1,9 +1,14 @@
 import { familyOfEngine, type IncompletePageReason, type ScanResult } from '@clear-a11y/core';
-import type { BenchmarkGapEntry, BenchmarkGaps } from './types.js';
+import type { BenchmarkGapEntry, BenchmarkGaps, BenchmarkGapView } from './types.js';
 
 export interface GapTally {
   add(result: Pick<ScanResult, 'pages' | 'incompletePages'>): void;
   summary(): BenchmarkGaps;
+}
+
+export interface GapTallyOptions {
+  /** Maps a scanned URL to the page's short name. Default: the URL itself. */
+  pageOf?: (url: string) => string;
 }
 
 const viewKey = (p: { url: string; state: string; viewport: string }) =>
@@ -14,13 +19,14 @@ const viewKey = (p: { url: string; state: string; viewport: string }) =>
  * say how often runs end up `partial`. Each scan's page views are counted on their own: the same
  * page view in two scans counts twice. It never touches scoring.
  */
-export function createGapTally(): GapTally {
+export function createGapTally(options: GapTallyOptions = {}): GapTally {
+  const pageOf = options.pageOf ?? ((url: string) => url);
   let scans = 0;
   let scansPartial = 0;
   let pageViews = 0;
   let pageViewsWithGap = 0;
   let pageViewsPartial = 0;
-  const rows = new Map<string, BenchmarkGapEntry>();
+  const rows = new Map<string, BenchmarkGapEntry & { views: BenchmarkGapView[] }>();
 
   return {
     add(result) {
@@ -38,14 +44,18 @@ export function createGapTally(): GapTally {
         if (counted.has(key)) continue;
         counted.add(key);
         const rowKey = JSON.stringify([e.engine, e.reason, e.ruleId ?? '']);
+        const gapView = { page: pageOf(e.url), state: e.state, viewport: e.viewport };
         const row = rows.get(rowKey);
-        if (row) row.pageViews++;
-        else
+        if (row) {
+          row.pageViews++;
+          row.views.push(gapView);
+        } else
           rows.set(rowKey, {
             engine: e.engine,
             reason: e.reason satisfies IncompletePageReason,
             ...(e.ruleId ? { ruleId: e.ruleId } : {}),
             pageViews: 1,
+            views: [gapView],
           });
       }
       pageViewsWithGap += withGap.size;
@@ -66,13 +76,36 @@ export function createGapTally(): GapTally {
         pageViews,
         pageViewsWithGap,
         pageViewsPartial,
-        entries: entries.map((e) => ({ ...e })),
+        entries: entries.map((e) => ({
+          ...e,
+          views: [...e.views].sort(
+            (a, b) =>
+              a.page.localeCompare(b.page) ||
+              a.state.localeCompare(b.state) ||
+              a.viewport.localeCompare(b.viewport),
+          ),
+        })),
       };
     },
   };
 }
 
 const pct = (n: number, d: number) => (d === 0 ? '0.0%' : `${((n / d) * 100).toFixed(1)}%`);
+
+const MAX_VIEWS = 3;
+const mdEscape = (s: string) => s.replaceAll('|', '\\|');
+
+/** Up to 3 page views as `page` (state) @viewport, then "+N more". */
+function viewsCell(views: BenchmarkGapView[]): string {
+  const manyViewports = new Set(views.map((v) => v.viewport)).size > 1;
+  const names = views.slice(0, MAX_VIEWS).map((v) => {
+    const state = v.state === 'default' ? '' : ` (${v.state})`;
+    const viewport = manyViewports ? ` @${v.viewport}` : '';
+    return `\`${mdEscape(v.page.replaceAll('`', '%60'))}\`${mdEscape(state)}${mdEscape(viewport)}`;
+  });
+  const more = views.length - names.length;
+  return names.join(', ') + (more > 0 ? ` +${more} more` : '');
+}
 
 /** The "Gaps (ADR 0026)" markdown section, as lines. Top 10 entries. */
 export function gapsToMarkdown(g: BenchmarkGaps, heading = '##'): string[] {
@@ -83,9 +116,11 @@ export function gapsToMarkdown(g: BenchmarkGaps, heading = '##'): string[] {
     `${g.pageViewsWithGap} of ${g.pageViews} page views (${pct(g.pageViewsWithGap, g.pageViews)}) had a gap; ${g.pageViewsPartial} page views in ${g.scansPartial} of ${g.scans} scans would make a run partial.`,
   ];
   if (g.entries.length) {
-    lines.push('', '| Engine | Reason | Rule | Page views |', '|---|---|---|---|');
+    lines.push('', '| Engine | Reason | Rule | Page views | Examples |', '|---|---|---|---|---|');
     for (const e of g.entries.slice(0, 10))
-      lines.push(`| ${e.engine} | ${e.reason} | ${e.ruleId ?? '(engine-wide)'} | ${e.pageViews} |`);
+      lines.push(
+        `| ${e.engine} | ${e.reason} | ${e.ruleId ?? '(engine-wide)'} | ${e.pageViews} | ${viewsCell(e.views ?? [])} |`,
+      );
   }
   return lines;
 }

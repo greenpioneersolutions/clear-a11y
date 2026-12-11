@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consoleLogger, type BrowserSession, type Logger } from '@clear-a11y/browser';
@@ -19,6 +19,7 @@ import type {
   RetestOptions,
   ScanOptions,
 } from '@clear-a11y/runner';
+import { readIndex } from '@clear-a11y/reporter';
 import { reportToolRun } from './analytics.js';
 import { createContext, type ServerContext, type ServerOptions } from './context.js';
 import type { StoredScan } from './store.js';
@@ -435,5 +436,118 @@ describe('reportToolRun', () => {
 describe('createContext', () => {
   it('rejects an invalid config file up front', () => {
     expect(() => createContext({ config: { analytics: { endpoint: 'not a url' } } })).toThrow();
+  });
+});
+
+describe('scan index (RFC 0002)', () => {
+  const indexOf = (h: Harness) => readIndex(join(h.dir, '.clear-a11y', 'index.jsonl'));
+  // The default report folder (`<cwd>/.clear-a11y/mcp`), so report paths read as they do for users.
+  const local = (options: Partial<ServerOptions> = {}) => {
+    const h = harness(options);
+    const full: ServerOptions = {
+      cwd: h.dir,
+      log: {
+        debug: () => undefined,
+        info: () => undefined,
+        warn: (message) => h.warnings.push(message),
+        error: () => undefined,
+      },
+      launch: async () => session,
+      env: {},
+      fetch: h.fetch as unknown as ReportRunOptions['fetch'],
+      ...options,
+    };
+    return { ...h, ctx: createContext(full), options: full };
+  };
+
+  it('adds each stored scan under its store id, narrowed like its run event', async () => {
+    const h = local(withEndpoint());
+    runner.scan.mockResolvedValue(result(['http://localhost/a']));
+    const out = await runScanUrl(h.ctx, { url: 'http://localhost/a', engines: ['static'] });
+    const { entries, skipped } = await indexOf(h);
+    expect(skipped).toBe(0);
+    expect(entries).toEqual([
+      {
+        v: 1,
+        scanId: out.scanId,
+        finishedAt: '2026-12-01T00:00:01.000Z',
+        source: 'mcp',
+        target: 'url',
+        report: `mcp/${out.scanId}/report.json`,
+        narrowed: 'engines',
+        pages: [{ url: 'http://localhost/a', state: 'default', viewport: 'desktop' }],
+        optIn: [],
+        counts: { violation: 1, likely: 0, needsReview: 0 },
+      },
+    ]);
+    expect(h.calls()[0]?.narrowed).toBe(entries[0]?.narrowed);
+  });
+
+  it('indexes repo and app scans and retests with their target and source', async () => {
+    const h = local();
+    runner.scanRepo.mockResolvedValue({
+      // The repo's own folder as its target, so retest can find the repo again.
+      result: { ...result(['repo:src/App.tsx']), targets: [`repo:${h.dir}`] },
+      notices: [],
+      runtime: { mode: 'storybook', pages: 3, findings: 0, notes: [] },
+    } as unknown as FullRepoScanResult);
+    const repo = await runScanRepo(h.ctx, { path: h.dir });
+    const app = await runScanApp(
+      h.ctx,
+      { appId: 'org.example.shop', platform: 'android' },
+      undefined,
+      { scanApp: async () => result(['app://org.example.shop/main']) },
+    );
+    runner.retest.mockResolvedValue(result(['http://localhost/a'], { retest: retestSummary() }));
+    const retested = await runRetest(h.ctx, { scanId: repo.scanId });
+    const { entries } = await indexOf(h);
+    expect(entries.map((e) => [e.scanId, e.source, e.target, e.narrowed])).toEqual([
+      [repo.scanId, 'mcp', 'repo', undefined],
+      [app.scanId, 'mcp', 'app', undefined],
+      [retested.scanId, 'retest', 'repo', 'pages'],
+    ]);
+  });
+
+  it('resolves index.path against cwd', async () => {
+    const h = local({ config: { index: { path: 'audit/scans.jsonl' } } });
+    runner.scan.mockResolvedValue(result(['http://localhost/a']));
+    const out = await runScanUrl(h.ctx, { url: 'http://localhost/a' });
+    const { entries } = await readIndex(join(h.dir, 'audit', 'scans.jsonl'));
+    expect(entries[0]?.report).toBe(`../.clear-a11y/mcp/${out.scanId}/report.json`);
+  });
+
+  it('writes nothing with index.enabled false, from a remote context, or for keyboard_walk', async () => {
+    runner.scan.mockResolvedValue(result(['http://localhost/a']));
+    const off = local({ config: { index: { enabled: false } } });
+    expect(off.ctx.indexPath).toBeUndefined();
+    await runScanUrl(off.ctx, { url: 'http://localhost/a' });
+    expect((await indexOf(off)).entries).toEqual([]);
+
+    const remote = local({ remote: { checkTarget: async () => undefined, maxPages: 5 } });
+    expect(remote.ctx.indexPath).toBeUndefined();
+    await runScanUrl(remote.ctx, { url: 'http://localhost/a' });
+    expect((await indexOf(remote)).entries).toEqual([]);
+
+    const walk = local();
+    runner.keyboardWalk.mockResolvedValue({
+      url: 'http://localhost/a',
+      viewport: 'desktop',
+      stops: [],
+      end: 'wrapped',
+    } as unknown as KeyboardWalkResult);
+    await runKeyboardWalk(walk.ctx, { url: 'http://localhost/a' });
+    expect((await indexOf(walk)).entries).toEqual([]);
+  });
+
+  it('warns and still stores the scan when the index cannot be written', async () => {
+    const h = local();
+    writeFileSync(join(h.dir, '.clear-a11y'), 'a file, not a folder');
+    runner.scan.mockResolvedValue(result(['http://localhost/a']));
+    // Reports go elsewhere, so only the index write fails.
+    const ctx = createContext({ ...h.options, outDir: join(h.dir, 'out') });
+    const out = await runScanUrl(ctx, { url: 'http://localhost/a' });
+    expect(ctx.store.get(out.scanId)).toBeDefined();
+    expect(h.warnings).toHaveLength(1);
+    expect(h.warnings[0]).toMatch(/Not added to the scan index/);
   });
 });

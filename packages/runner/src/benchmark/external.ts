@@ -152,7 +152,14 @@ export async function runExternalBenchmark(
 ): Promise<ExternalBenchmarkResult> {
   const suites = await loadExternalSuites(options.expectedDir, options.sources);
   const findingsBySource = new Map<string, Map<string, Finding[]>>();
-  const overallTally = createGapTally();
+  const sourceOfBase = new Map<string, string>();
+  const overallTally = createGapTally({
+    pageOf: (u) => {
+      for (const [base, id] of sourceOfBase)
+        if (u.startsWith(base)) return `${id}/${u.slice(base.length)}`;
+      return u;
+    },
+  });
   const sourceGaps = new Map<string, BenchmarkGaps>();
   for (const suite of suites) {
     const id = suite.source.id;
@@ -171,13 +178,17 @@ export async function runExternalBenchmark(
         output: { screenshots: false, ...options.config?.output },
       },
     });
-    const tally = createGapTally();
+    const base = server.url('/');
+    sourceOfBase.set(base, id);
+    const tally = createGapTally({
+      pageOf: (u) => (u.startsWith(base) ? u.slice(base.length) : u),
+    });
     try {
       findingsBySource.set(
         id,
         await collectFindings({
           expected: pages,
-          baseUrl: server.url('/'),
+          baseUrl: base,
           concurrency: options.concurrency,
           scan: async (url) => {
             const scan = await scanner.scanUrl(url);

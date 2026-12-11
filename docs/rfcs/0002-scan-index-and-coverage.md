@@ -1,6 +1,6 @@
 # RFC 0002: Local scan index and coverage map
 
-- Status: Draft
+- Status: Accepted
 - Author(s): Clear A11Y maintainers
 - Date: 2026-12-09
 - Issue: #66 (scan index), #67 (coverage map)
@@ -140,7 +140,7 @@ This RFC changes no detection, so the benchmark is unaffected. The tests:
 
 ## Accessibility of anything we ship
 
-`coverage.html` joins the dogfood scan, as `analytics.html` did (ADR 0026), and must have zero `violation` findings. Its status table uses real table markup with row and column headers, and its filters are native form controls.
+`coverage.html` joins the dogfood scan, as `analytics.html` did (ADR 0026), and must have zero `violation` findings. Its status table uses real table markup with row and column headers, and any filters added later must be native form controls (the first version has none, so it needs no script).
 
 ## Drawbacks
 

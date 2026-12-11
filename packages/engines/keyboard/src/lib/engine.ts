@@ -35,6 +35,7 @@ import {
 import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
 import {
   detectKeyboardTrap,
+  helpControlInCycle,
   keyboardTrapRule,
   parseAdvisedExitKeys,
 } from '../rules/keyboard-trap.js';
@@ -691,13 +692,26 @@ async function checkTrap(
   };
   if (!detectKeyboardTrap(input)) return;
   const stop = walk.stops[cycle.start] as WalkStop;
+  // The page may explain the exit behind a help control in the loop, which a scan can't read.
+  const helpSelector = helpControlInCycle(walk.stops, members);
+  const helpStop = helpSelector ? walk.stops.find((s) => s.selector === helpSelector) : undefined;
+  const group =
+    cycle.members.length === 1
+      ? label(stop)
+      : `a group of ${cycle.members.length} controls starting at ${label(stop)}`;
   await out.add({
     rule: keyboardTrapRule,
     selector: first,
     role: stop?.role,
     name: stop?.name,
-    confidence: 0.95,
-    message: `Keyboard focus gets stuck in ${cycle.members.length === 1 ? label(stop) : `a group of ${cycle.members.length} controls starting at ${label(stop)}`}: Tab, Shift+Tab and Escape${advisedKeys.length ? `, and the ${advisedKeys.join(', ')} the page tells users to press,` : ''} do not move it out (the page has ${tabbableCount} tabbable elements). ${WHO} cannot reach the rest of the page.`,
+    ...(helpStop
+      ? {
+          tier: 'needs-review' as const,
+          confidence: 0.5,
+          question: `Focus loops among ${cycle.members.length} controls starting at ${label(stop)}. Does ${label(helpStop)} (or other text on the page) tell keyboard users how to leave the loop?`,
+        }
+      : { confidence: 0.95 }),
+    message: `Keyboard focus ${helpStop ? 'is held' : 'gets stuck'} in ${group}: Tab, Shift+Tab and Escape${advisedKeys.length ? `, and the ${advisedKeys.join(', ')} the page tells users to press,` : ''} do not move it out (the page has ${tabbableCount} tabbable elements). ${helpStop ? `The page may explain the exit behind ${label(helpStop)}, which a scan can't read. ${WHO} may be unable to reach the rest of the page if it does not.` : `${WHO} cannot reach the rest of the page.`}`,
     evidence: {
       focusPath: pathAround(walk.stops, cycle.start),
       data: { cycle: cycle.members, ...input, ...(advisedKeys.length ? { advisedKeys } : {}) },

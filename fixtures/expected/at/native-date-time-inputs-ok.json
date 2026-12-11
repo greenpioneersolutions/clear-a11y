@@ -1,0 +1,6 @@
+{
+  "page": "at/native-date-time-inputs-ok.html",
+  "title": "Correct pattern: labelled native date and time inputs",
+  "correctPattern": true,
+  "issues": []
+}

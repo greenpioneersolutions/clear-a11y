@@ -26,6 +26,8 @@ export function dataPaths(dataDir: string) {
     calibrationJson: join(dataDir, 'calibration.json'),
     scans: join(dataDir, 'scans'),
     review: join(dataDir, 'review'),
+    /** The scan index (RFC 0002): `clear-a11y history --index <file>` reads it. */
+    index: join(dataDir, '.clear-a11y', 'index.jsonl'),
   };
 }
 
@@ -110,6 +112,7 @@ export async function createServices(o: DesktopServicesOptions): Promise<Desktop
     configFor: async () => toScanConfig(await settings.get()),
     onChange: (record) => o.emit('scans:progress', record),
     toolVersion: o.appVersion,
+    indexPath: paths.index,
     ...(o.heartbeatMs ? { heartbeatMs: o.heartbeatMs } : {}),
     ...(o.onError ? { onError: o.onError } : {}),
   });

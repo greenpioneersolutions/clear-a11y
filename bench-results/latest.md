@@ -1,12 +1,12 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
+Generated 2026-12-11T03:43:11.974Z. Fixture pages: 273 (143 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 83.1% (128/154) |
-| Precision of `violation` | 100.0% (78/78) |
-| Findings | 212 (violation 78, likely 90, needs-review 44) |
+| Recall (any tier) | 83.2% (129/155) |
+| Precision of `violation` | 100.0% (79/79) |
+| Findings | 213 (violation 79, likely 89, needs-review 45) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -15,11 +15,11 @@ Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
 |---|---|---|
 | ai | 15.0% | 3/20 |
 | at | 100.0% | 40/40 |
-| keyboard | 96.0% | 24/25 |
+| keyboard | 96.3% | 26/27 |
 | persona | 40.0% | 4/10 |
 | states | 100.0% | 8/8 |
 | static | 90.0% | 9/10 |
-| visual | 95.5% | 21/22 |
+| visual | 95.2% | 20/21 |
 | voice | 100.0% | 5/5 |
 | widgets | 100.0% | 14/14 |
 
@@ -28,11 +28,11 @@ Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
 | Layer | Issues |
 |---|---|
 | at | 43 |
-| keyboard | 28 |
+| keyboard | 30 |
 | persona | 4 |
 | states | 8 |
 | static | 21 |
-| visual | 20 |
+| visual | 19 |
 | voice | 18 |
 | widgets | 17 |
 
@@ -57,11 +57,11 @@ Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
 | 1.4.4 | Resize Text | 100.0% | 3/3 |
 | 1.4.5 | Images of Text | 0.0% | 0/1 |
 | 1.4.10 | Reflow | 100.0% | 4/4 |
-| 1.4.11 | Non-text Contrast | 100.0% | 2/2 |
+| 1.4.11 | Non-text Contrast | 100.0% | 1/1 |
 | 1.4.12 | Text Spacing | 100.0% | 2/2 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 3/3 |
 | 2.1.1 | Keyboard | 95.2% | 20/21 |
-| 2.1.2 | No Keyboard Trap | 100.0% | 2/2 |
+| 2.1.2 | No Keyboard Trap | 100.0% | 3/3 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 1/1 |
 | 2.2.1 | Timing Adjustable | 100.0% | 1/1 |
 | 2.2.2 | Pause, Stop, Hide | 100.0% | 2/2 |
@@ -72,7 +72,7 @@ Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
 | 2.4.4 | Link Purpose (In Context) | 75.0% | 3/4 |
 | 2.4.5 | Multiple Ways | 0.0% | 0/1 |
 | 2.4.6 | Headings and Labels | 20.0% | 1/5 |
-| 2.4.7 | Focus Visible | 100.0% | 2/2 |
+| 2.4.7 | Focus Visible | 100.0% | 3/3 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
@@ -125,6 +125,14 @@ Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
 - `wcag/3-3-4-error-prevention/checkout.html` (3.3.4, persona): Pressing "Pay £184.00 now" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled.
 - `wcag/3-3-7-redundant-entry/billing.html` (3.3.7, persona): The billing step asks for the address entered in step 1 again, with no option to reuse it (no "same as delivery address" and no prefill).
 
+## Gaps (ADR 0026)
+
+7 of 391 page views (1.8%) had a gap; 7 page views in 7 of 273 scans would make a run partial.
+
+| Engine | Reason | Rule | Page views | Examples |
+|---|---|---|---|---|
+| engine-keyboard | incomplete | (engine-wide) | 7 | `keyboard/keyboard-trap-advised-exit-broken.html`, `keyboard/keyboard-trap-advised-exit-ok.html`, `keyboard/keyboard-trap-help-link.html` +4 more |
+
 ## Repo layer (source scanning)
 
 5 sample repo(s) in `fixtures/repos/`: static lint of 39 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
@@ -164,28 +172,7 @@ Generated 2026-12-10T21:31:02.928Z. Fixture pages: 271 (142 correct-pattern).
 
 ## PDF layer (veraPDF)
 
-2 fixture PDF(s) in `fixtures/site/pdf/`, found through links on fixture pages and validated with veraPDF's PDF/UA-1 profile, scored by PDF, PDF page (or the whole document) and WCAG SC. Separate from the site numbers above.
-
-| Metric | Value |
-|---|---|
-| Recall (any tier) | 100.0% (8/8) |
-| Precision of `violation` | 100.0% (1/1) |
-| Findings | 8 (violation 1, likely 7, needs-review 0) |
-| Noise in correct-pattern PDFs | 0 |
-
-| PDF | Recall | Matched / expected |
-|---|---|---|
-| pdf/accessible.pdf | 100.0% | 0/0 |
-| pdf/barriers.pdf | 100.0% | 8/8 |
-
-| SC | Title | Recall | Matched / expected |
-|---|---|---|---|
-| 1.1.1 | Non-text Content | 100.0% | 1/1 |
-| 1.3.1 | Info and Relationships | 100.0% | 2/2 |
-| 2.4.2 | Page Titled | 100.0% | 1/1 |
-| 2.4.3 | Focus Order | 100.0% | 1/1 |
-| 2.4.4 | Link Purpose (In Context) | 100.0% | 1/1 |
-| 3.1.1 | Language of Page | 100.0% | 2/2 |
+Not measured on this machine: veraPDF not found ("verapdf"). Install it from https://verapdf.org/software/ (it needs Java 11 or later) or set pdf.verapdf to its path. The PDF layer needs veraPDF; CI measures it in the PDF job.
 
 ## Native layer (recorded app screens)
 

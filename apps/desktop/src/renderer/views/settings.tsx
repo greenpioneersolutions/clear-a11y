@@ -10,6 +10,7 @@ import type {
   ProviderInfo,
   ProviderTestResult,
   Settings,
+  SettingsPatch,
 } from '../../shared/api-types.js';
 import { errorMessage } from '../api.js';
 import type { ViewProps } from '../app.js';
@@ -419,10 +420,10 @@ function ScanOptionsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce
       .catch((err) => setError(errorMessage(err)));
   }, [api]);
 
-  const save = async (patch: Partial<Settings['scan']>) => {
+  const save = async (patch: Pick<SettingsPatch, 'scan' | 'index'>) => {
     setError(undefined);
     try {
-      const next = await api.settings.set({ scan: patch });
+      const next = await api.settings.set(patch);
       setSettings(next);
       announce('Scan options saved.');
     } catch (err) {
@@ -439,7 +440,7 @@ function ScanOptionsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce
           id="crawl"
           type="checkbox"
           checked={settings.scan.crawl}
-          onChange={(e) => save({ crawl: (e.currentTarget as HTMLInputElement).checked })}
+          onChange={(e) => save({ scan: { crawl: (e.currentTarget as HTMLInputElement).checked } })}
         />
         <label for="crawl">Also scan same-site pages linked from each website</label>
       </div>
@@ -453,11 +454,29 @@ function ScanOptionsSection({ api, announce }: Pick<ViewProps, 'api' | 'announce
           value={settings.scan.maxPages}
           onChange={(e) => {
             const n = Number((e.currentTarget as HTMLInputElement).value);
-            if (Number.isInteger(n) && n >= 1 && n <= 200) void save({ maxPages: n });
+            if (Number.isInteger(n) && n >= 1 && n <= 200) void save({ scan: { maxPages: n } });
             else setError('Enter a whole number from 1 to 200.');
           }}
         />
       </div>
+      <div class="field checkbox">
+        <input
+          id="scan-index"
+          type="checkbox"
+          checked={settings.index.enabled}
+          aria-describedby="scan-index-hint"
+          onChange={(e) =>
+            save({ index: { enabled: (e.currentTarget as HTMLInputElement).checked } })
+          }
+        />
+        <label for="scan-index">Record scans in the scan index</label>
+      </div>
+      <p class="hint" id="scan-index-hint">
+        Records each finished scan in the local scan index (<code>.clear-a11y/index.jsonl</code> in
+        the data folder), which <code>clear-a11y history</code> and <code>clear-a11y coverage</code>{' '}
+        read. Applies to scans you start after changing it. Turning it off doesn't delete existing
+        entries or the scans listed in this app.
+      </p>
       <ErrorText message={error} />
     </section>
   );

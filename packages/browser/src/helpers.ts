@@ -7,7 +7,7 @@ import type { PageHelpers } from './types.js';
  */
 export function installHelpers(): void {
   // Reinstall over an older copy (same page, earlier version) that lacks the newest helper.
-  if (window.__clearA11y && 'deepActive' in window.__clearA11y) return;
+  if (window.__clearA11y && 'inUserAgentShadow' in window.__clearA11y) return;
   const esc = (s: string) =>
     typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s.replace(/([^\w-])/g, '\\$1');
 
@@ -80,6 +80,39 @@ export function installHelpers(): void {
     }
   };
 
+  // The elements a page may attach a shadow root to (DOM standard, `attachShadow`), besides custom
+  // elements. A shadow root on any other host (the fields of a date input, a video's controls) is
+  // the browser's own: page scripts can't reach it, but CDP and the accessibility tree do.
+  const AUTHOR_SHADOW_HOSTS = new Set([
+    'article',
+    'aside',
+    'blockquote',
+    'body',
+    'div',
+    'footer',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'header',
+    'main',
+    'nav',
+    'p',
+    'section',
+    'span',
+  ]);
+  const inUserAgentShadow = (el: Element): boolean => {
+    let root = el.getRootNode();
+    while (root instanceof ShadowRoot) {
+      const host = root.host;
+      if (!host.localName.includes('-') && !AUTHOR_SHADOW_HOSTS.has(host.localName)) return true;
+      root = host.getRootNode();
+    }
+    return false;
+  };
+
   const deepActive = (): Element | null => {
     let el: Element | null = document.activeElement;
     while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
@@ -118,6 +151,7 @@ export function installHelpers(): void {
     deepSelector,
     query,
     deepActive,
+    inUserAgentShadow,
     isVisible,
     isFocusable,
     rect,

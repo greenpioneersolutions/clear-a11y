@@ -363,4 +363,4 @@ Other options:
 - `-c, --config <file>`: the config file with your viewports, crawl settings and index path.
 - `-f, --format json,html`: which files to write.
 
-Coverage works for URL scans only. Repo and app scans in the index are ignored.
+Coverage works for URL scans only. Repo and app scans in the index are ignored. The [coverage map guide](/guides/coverage-map/) walks through planning an audit with it.

@@ -6,12 +6,23 @@ export interface Ratio {
   recall: number;
 }
 
-/** One kind of gap and how many page views reported it. `ruleId` is absent for engine-wide gaps. */
+/** A page view that reported a gap: the page's short name (fixture path or `source/page`), state and viewport. */
+export interface BenchmarkGapView {
+  page: string;
+  state: string;
+  viewport: string;
+}
+
+/**
+ * One kind of gap and how many page views reported it. `ruleId` is absent for engine-wide gaps.
+ * `views` names those page views (`views.length === pageViews`); results recorded before #91 lack it.
+ */
 export interface BenchmarkGapEntry {
   engine: string;
   reason: IncompletePageReason;
   ruleId?: string;
   pageViews: number;
+  views?: BenchmarkGapView[];
 }
 
 /** Gaps the scans of a benchmark run reported (ADR 0026). Counting only: scoring ignores it. */

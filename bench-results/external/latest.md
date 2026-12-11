@@ -1,15 +1,15 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-10T20:02:23.877Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-11T03:29:27.917Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 608 (336) | 72.8% (198/272) | 97.9% (188/192) | 53 of 336 pages (63 findings) | 578 | 30 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 608 (336) | 72.8% (198/272) | 97.9% (188/192) | 54 of 336 pages (64 findings) | 578 | 30 |
 | [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 79 (0) | 52.4% (43/82) | 93.4% (85/91) | n/a (no passing pages) | 0 | 60 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 37.0% (27/73) | 100.0% (171/171) | 4 of 4 pages (56 findings) | 79 | 37 |
-| **All external sources** | 695 (340) | 62.8% (268/427) | 97.8% (444/454) | 57 of 340 pages (119 findings) | 657 | 127 |
+| **All external sources** | 695 (340) | 62.8% (268/427) | 97.8% (444/454) | 58 of 340 pages (120 findings) | 657 | 127 |
 
-Findings: 733 counted (violation 454, likely 106, needs-review 173).
+Findings: 734 counted (violation 454, likely 106, needs-review 174).
 
 ## Recall by expected layer
 
@@ -112,6 +112,7 @@ Findings: 733 counted (violation 454, likely 106, needs-review 173).
 | at/audio-autoplay-no-control | 1 | 1 | likely 1 |
 | at/media-captions-missing | 1 | 1 | likely 1 |
 | at/placeholder-only-label | 1 | 1 | likely 1 |
+| keyboard/keyboard-trap | 1 | 1 | needs-review 1 |
 | static/aria-hidden-focus | 1 | 1 | needs-review 1 |
 | static/frame-title | 1 | 1 | violation 1 |
 | static/no-autoplay-audio | 1 | 1 | needs-review 1 |
@@ -157,13 +158,8 @@ Findings: 733 counted (violation 454, likely 106, needs-review 173).
 
 ## Gaps (ADR 0026)
 
-75 of 702 page views (10.7%) had a gap; 75 page views in 74 of 695 scans would make a run partial.
+8 of 702 page views (1.1%) had a gap; 8 page views in 8 of 695 scans would make a run partial.
 
-| Engine | Reason | Rule | Page views |
-|---|---|---|---|
-| engine-at | cap | at/announcement-order | 64 |
-| engine-at | cap | at/announcement-redundant | 64 |
-| engine-at | cap | at/heading-outline | 64 |
-| engine-at | cap | at/landmark-navigation | 64 |
-| engine-at | cap | at/reading-order | 64 |
-| engine-keyboard | incomplete | (engine-wide) | 12 |
+| Engine | Reason | Rule | Page views | Examples |
+|---|---|---|---|---|
+| engine-keyboard | incomplete | (engine-wide) | 8 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html`, `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html`, `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html` +5 more |

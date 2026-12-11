@@ -41,10 +41,13 @@ export async function runFixtureBenchmark(
     },
   });
   try {
-    const tally = createGapTally();
+    const base = server.url('/');
+    const tally = createGapTally({
+      pageOf: (u) => (u.startsWith(base) ? u.slice(base.length) : u),
+    });
     const result = await runBenchmark({
       expected,
-      baseUrl: server.url('/'),
+      baseUrl: base,
       label: options.label,
       concurrency: options.concurrency,
       scan: async (url) => {
