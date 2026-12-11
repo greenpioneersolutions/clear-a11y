@@ -7,6 +7,17 @@ import { hostileFinding, sampleFindings, sampleResult } from '../../test/sample.
 import { screenshotDataUri } from './screenshot.js';
 import { sortFindings, toHtml } from './to-html.js';
 
+/** Removes every script element, repeating until none is left, so nested or odd casing can't survive. */
+function stripScripts(html: string): string {
+  let out = html;
+  let prev: string;
+  do {
+    prev = out;
+    out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+  } while (out !== prev);
+  return out;
+}
+
 // Smallest valid PNG (1x1 transparent).
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -115,7 +126,7 @@ describe('toHtml', () => {
 
   it('embeds the report data and the report app after the review script', () => {
     expect(html).not.toContain('id="filters"');
-    expect(html.match(/<script[ >]/g)).toHaveLength(2);
+    expect(html.match(/<script[ >]/gi)).toHaveLength(2);
     expect(html.match(/<\/style>/g)).toHaveLength(1);
     expect(html).toContain('<script type="application/json" id="ca-report-data">');
     expect(html).toContain('.ca-store');
@@ -150,14 +161,14 @@ describe('toHtml with hostile page content', () => {
     expect(html).not.toContain('<script>alert');
     expect(html).not.toContain('<img src=x');
     expect(html).not.toMatch(/<\/style><script>/);
-    expect(html.match(/<script[ >]/g)).toHaveLength(2);
+    expect(html.match(/<script[ >]/gi)).toHaveLength(2);
     expect(html.match(/<\/style>/g)).toHaveLength(1);
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;');
   });
 
   it('produces no event-handler attributes, javascript: links or injected images', () => {
-    const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    const markup = stripScripts(html);
     expect(tagsWithoutValues(markup)).not.toMatch(/\son[a-z]+=/i);
     expect(html).not.toMatch(/href="javascript:/i);
     expect(html).not.toContain('<img');
