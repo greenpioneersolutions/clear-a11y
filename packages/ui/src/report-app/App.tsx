@@ -6,6 +6,7 @@ import type { GroupBy, ReportAppData, Tier } from '../types.js';
 import { FindingsView } from './FindingsView.js';
 import { FocusPathsView } from './FocusPathsView.js';
 import { formatRoute, parseRoute, type Route } from './route.js';
+import { isSearchShortcut } from './shortcut.js';
 import { SideNav, type NavItem } from './SideNav.js';
 import { loadGroup, saveGroup } from './storage.js';
 
@@ -77,8 +78,7 @@ export function App({ data, sections, articles }: AppProps) {
   // waits for the next frame, and a press before then would be lost).
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k')
-        return;
+      if (!isSearchShortcut(e)) return;
       e.preventDefault();
       if (document.querySelector('dialog.ca-palette[open]')) return;
       opener.current =
