@@ -82,6 +82,15 @@ starlight-theme-select select {
 #starlight__search .pagefind-ui__search-clear {
   font-size: 0;
 }
+/*
+ * visual/non-text-contrast (WCAG 1.4.11): the search field's resting border was about 1.5:1
+ * against the dialog. The field has focus when the dialog opens, and its focus ring hid that
+ * until the check measured fields without their ring (#103). Anyone who tabs on to the results
+ * sees the resting border. Focused, it keeps the theme's accent border.
+ */
+#starlight__search .pagefind-ui__search-input:not(:focus) {
+  border-color: var(--sl-color-gray-3);
+}
 #starlight__search .pagefind-ui__form::before,
 #starlight__search .pagefind-ui__result-link::after,
 #starlight__search .pagefind-ui__result-inner > .pagefind-ui__result-title::before,
