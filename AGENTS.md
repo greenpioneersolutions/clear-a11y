@@ -215,6 +215,7 @@ pnpm nx run cli:scan -- <url>                      # scan URLs, a repo path or a
 pnpm nx run cli:build                               # then: node apps/cli/dist/main.js <command>
 pnpm nx run mcp:build                               # then: node apps/mcp/dist/main.js (the repo's .mcp.json points here)
 pnpm nx run extension:build                         # Chrome extension -> apps/extension/dist (load unpacked)
+pnpm nx run ui:bundle-report-app                    # regenerate the report app bundle after changing packages/ui/src/report-app
 pnpm nx run bench:run                               # precision/recall report -> bench-results/
 pnpm nx run bench:run -- --suite=external           # external baseline (GDS, W3C BAD, W3C ACT) -> bench-results/external/
 pnpm nx run bench:run -- --filter=native            # native layer from recordings, no device needed
