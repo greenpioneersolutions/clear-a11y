@@ -11,7 +11,7 @@ import {
   recordingsDir,
 } from '@clear-a11y/test-utils';
 import { join } from 'node:path';
-import { runFixtureBenchmark, scan } from '../src/index.js';
+import { loadExpected, runFixtureBenchmark, scan } from '../src/index.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -202,13 +202,19 @@ describe('scan (integration)', () => {
   });
 
   it('benchmarks a fixture subset end to end', async () => {
+    // Count the static pages the same way runFixtureBenchmark selects them, so adding a fixture
+    // page doesn't break this test.
+    const staticPages = (await loadExpected(fixturesExpectedDir())).filter((p) =>
+      p.page.startsWith('static/'),
+    );
+    expect(staticPages.length).toBeGreaterThanOrEqual(7);
     const r = await runFixtureBenchmark({
       siteDir: fixturesSiteDir(),
       expectedDir: fixturesExpectedDir(),
       filter: 'static/',
       only: ['static'],
     });
-    expect(r.pages).toBe(7);
+    expect(r.pages).toBe(staticPages.length);
     // axe accepts a placeholder as a label; that issue belongs to the at layer.
     expect(r.missed.map((m) => m.id)).toEqual(['static/form-missing-label#1']);
     expect(r.violation.precision).toBe(1);
