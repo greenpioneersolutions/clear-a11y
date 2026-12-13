@@ -1,0 +1,145 @@
+import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
+import type { Finding } from '@clear-a11y/core';
+import {
+  detectFakeHeading,
+  fakeHeadingRule,
+  type FakeHeadingInput,
+} from '../rules/fake-heading.js';
+import { atFinding, quote } from './findings.js';
+
+/** Max elements read per page, so huge pages stay fast. */
+const MAX_ELEMENTS = 3000;
+/** Max findings per rule per page: the pattern usually repeats, and one example is enough to act on. */
+const MAX_FINDINGS = 10;
+
+interface RawFakeHeading extends FakeHeadingInput {
+  selector: string;
+  html: string;
+}
+
+/**
+ * Structure that exists only in styling (1.3.1): text styled as a heading, lines styled as a
+ * list, header rows made of data cells, hints not linked to their field, and text inserted with
+ * CSS. Each page read collects facts; the rule files decide.
+ */
+export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
+  await ensureHelpers(ctx.page);
+  const findings: Finding[] = [];
+
+  // at/fake-heading
+  const blocks = await ctx.page.evaluate((max: number): RawFakeHeading[] => {
+    const h = window.__clearA11y!;
+    const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    const SKIP =
+      'h1, h2, h3, h4, h5, h6, [role=heading], label, legend, caption, figcaption, table, [role=table], [role=grid], ul, ol, dl, menu, [role=list], [role=listitem], button, a, summary, select, textarea, pre, code, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [aria-hidden=true], [inert], script, style, template, noscript';
+    const INTERACTIVE =
+      'a[href], button, input, select, textarea, [tabindex], [role=link], [role=button]';
+    const isBlock = (el: Element) => {
+      const d = getComputedStyle(el).display;
+      return d !== 'none' && d !== 'contents' && !d.startsWith('inline');
+    };
+    /** Text style of an element: lightest weight and smallest size over its visible text nodes. */
+    const styleOf = (el: Element) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let weight = Infinity;
+      let size = Infinity;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const parent = n.parentElement;
+        if (!parent || !n.textContent?.trim() || !h.isVisible(parent)) continue;
+        const cs = getComputedStyle(parent);
+        weight = Math.min(weight, Number(cs.fontWeight) || 400);
+        size = Math.min(size, parseFloat(cs.fontSize) || 16);
+      }
+      const length = clean((el as HTMLElement).innerText).length;
+      return Number.isFinite(weight) ? { length, weight, size } : null;
+    };
+    /** Font size of most of the page's text, by characters. */
+    const sizes = new Map<number, number>();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(), i = 0; n && i < max * 4; n = walker.nextNode(), i++) {
+      const parent = n.parentElement;
+      const t = clean(n.textContent);
+      if (!parent || !t || parent.closest('script, style, template, noscript')) continue;
+      if (!h.isVisible(parent)) continue;
+      const size = parseFloat(getComputedStyle(parent).fontSize) || 16;
+      sizes.set(size, (sizes.get(size) ?? 0) + t.length);
+    }
+    const bodySize = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 16;
+
+    // Elements in document order. Navigation, page headers and footers and hidden subtrees can't
+    // hold a heading candidate, so they are not walked and don't use up the element budget.
+    const PRUNE =
+      'script, style, template, noscript, svg, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [aria-hidden=true], [inert]';
+    const all: Element[] = [];
+    const tree = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (n) =>
+        (n as Element).matches(PRUNE) || getComputedStyle(n as Element).display === 'none'
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    });
+    for (let n = tree.nextNode(); n && all.length < max; n = tree.nextNode())
+      all.push(n as Element);
+    // A leaf block has only inline content, so it is one run of text. Mark every ancestor of a
+    // visible block as not a leaf.
+    const blocks = all.filter((el) => isBlock(el) && h.isVisible(el));
+    const notLeaf = new Set<Element>();
+    for (const el of blocks) {
+      for (let p = el.parentElement; p && !notLeaf.has(p); p = p.parentElement) notLeaf.add(p);
+    }
+    const leaves = blocks.filter((el) => !notLeaf.has(el));
+
+    const out: RawFakeHeading[] = [];
+    for (let i = 0; i < leaves.length && out.length < 50; i++) {
+      const el = leaves[i]!;
+      if (el.closest(SKIP)) continue;
+      // Moved off screen or shrunk to a pixel (skip-link targets, screen-reader-only text).
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0)
+        continue;
+      const raw = (el as HTMLElement).innerText.trim();
+      const text = clean(raw);
+      if (!text || text.length > 80) continue;
+      const own = styleOf(el);
+      // Only bold or large text can look like a heading; the rule file makes the decision.
+      if (!own || (own.weight < 600 && own.size < bodySize * 1.25)) continue;
+      // The next block of text in reading order. It must start below this one (not beside it, as
+      // in a label and value row), and a real heading after it means this is not the heading.
+      let next: ReturnType<typeof styleOf> = null;
+      const following = leaves.slice(i + 1, i + 6).find((b) => (b.textContent ?? '').trim() !== '');
+      if (
+        following &&
+        !following.closest('h1, h2, h3, h4, h5, h6, [role=heading]') &&
+        following.getBoundingClientRect().top >= r.bottom - 2
+      )
+        next = styleOf(following);
+      out.push({
+        selector: h.selector(el),
+        html: h.snippet(el),
+        text,
+        lines: raw.split('\n').filter((l) => l.trim()).length,
+        ...own,
+        interactive: !!el.querySelector(INTERACTIVE) || el.matches(INTERACTIVE),
+        bodySize,
+        next,
+      });
+    }
+    return out;
+  }, MAX_ELEMENTS);
+  for (const b of blocks.filter((x) => detectFakeHeading(x)).slice(0, MAX_FINDINGS)) {
+    findings.push(
+      atFinding(ctx, fakeHeadingRule, {
+        selector: b.selector,
+        name: b.text,
+        confidence: 0.6,
+        message: `${quote(b.text)} is styled like a heading (${b.weight >= 600 ? 'bold' : `${Math.round(b.size)}px, larger than the ${Math.round(b.bodySize)}px body text`}) above the text after it, but it isn't marked up as one. Screen reader users moving by heading skip it.`,
+        question: `Is ${quote(b.text)} a heading for the content after it? If yes, it needs to be marked up as a heading (h2 to h6).`,
+        evidence: {
+          html: b.html,
+          data: { text: b.text, fontWeight: b.weight, fontSize: b.size, bodySize: b.bodySize },
+        },
+      }),
+    );
+  }
+
+  return findings;
+}

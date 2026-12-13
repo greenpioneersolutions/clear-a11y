@@ -485,6 +485,19 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('structure shown only by styling (1.3.1)', () => {
+    it('finds text styled as headings, and leaves real headings and bold text alone', async () => {
+      const findings = await scan('at/fake-heading.html');
+      for (const selector of ['#plots-title', '#water-title']) {
+        const f = expectFinding(findings, { ruleId: 'at/fake-heading', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toBeTruthy();
+      }
+      expect(findings.filter((f) => f.ruleId === 'at/fake-heading')).toHaveLength(2);
+      expect(await scan('at/fake-heading-ok.html')).toEqual([]);
+    });
+  });
+
   it('honors probe limits from config', async () => {
     const findings = await scan('at/status-message.html', {
       config: { at: { probeButtons: 0, probeForms: 0 } },
