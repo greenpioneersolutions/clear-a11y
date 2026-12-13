@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library card: errors marked only by a red border</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; }
+      input.invalid { border-color: #b3261e; }
+      .problem { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 360px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for a library card</h1>
+      <!-- Seeded barrier (1.4.1, 3.3.1): submitting with empty fields shows a message at the top
+           that doesn't say which answers are wrong, and turns the wrong fields' border red. The red
+           border is the only thing that identifies them.
+           Expected findings: fixtures/expected/states/error-color-only.json -->
+      <form id="card" action="#" novalidate>
+        <div class="problem" id="card-problem" role="alert" hidden></div>
+        <div class="field">
+          <label for="card-name">Full name</label>
+          <input id="card-name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="card-street">Home address</label>
+          <input id="card-street" type="text" autocomplete="street-address" />
+        </div>
+        <button type="submit">Apply</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById('card').addEventListener('submit', (event) => {
+        event.preventDefault();
+        let wrong = 0;
+        for (const input of document.querySelectorAll('#card input')) {
+          const empty = !input.value.trim();
+          input.classList.toggle('invalid', empty);
+          if (empty) wrong++;
+        }
+        const problem = document.getElementById('card-problem');
+        problem.textContent = wrong ? 'Some answers need fixing before you can continue.' : '';
+        problem.hidden = !wrong;
+      });
+    </script>
+  </body>
+</html>
