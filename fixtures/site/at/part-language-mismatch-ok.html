@@ -15,7 +15,8 @@
     <main>
       <h1>Visiting the City Museum</h1>
       <!-- Correct pattern: a mixed-language page. Every passage in another language has its own
-           lang, and English text full of proper nouns, loanwords and short quotes needs none. -->
+           lang, and English text full of proper nouns, loanwords and short quotes needs none. A
+           wrapper that repeats the page's lang, hidden text and text inside role=img are left alone. -->
       <p>
         The motto carved over the main door reads
         <span lang="de">"Wer fremde Sprachen nicht kennt, weiß nichts von seiner eigenen"</span>.
@@ -52,6 +53,18 @@
         <img src="../_assets/image-set/lamp-pendant.svg" alt="The glass lamp that hangs above the main staircase" width="200" height="200" />
         <figcaption>It was blown by hand on the island of Murano in 1923.</figcaption>
       </figure>
+      <div lang="en">
+        <h2>Café menu</h2>
+        <ul>
+          <li>Croque monsieur</li>
+          <li>Pain au chocolat</li>
+          <li>Spaghetti carbonara</li>
+          <li>Falafel wrap</li>
+        </ul>
+      </div>
+      <p lang="de" hidden>This paragraph is hidden, so its wrong lang doesn't matter.</p>
+      <p lang="de" aria-hidden="true">Screen readers skip this one, so its wrong lang doesn't matter.</p>
+      <p><span role="img" aria-label="Rated four stars out of five">★★★★☆ quatre étoiles</span></p>
       <p>Opening hours are listed in the visitor app: <code>museum.hours.today()</code>.</p>
     </main>
   </body>

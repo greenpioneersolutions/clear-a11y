@@ -17,15 +17,15 @@ A passage whose language doesn't match its effective `lang`, in either of two wa
 - **Wrong `lang`:** the passage has its own `lang`, or sits in an element with one, but that names a different language: a German quote marked `lang="it"`, or an English image name inside a figure marked `lang="nl"`.
 - **Missing `lang`:** the passage is in another language and has no `lang` of its own, so it takes the page's: a Spanish notice on an English page, or a French phrase quoted in an English sentence.
 
-The rule reads the page's text in reading order. Each block (a paragraph, a list item, a cell) is one passage, and an element inside it with its own `lang` (`<span lang="fr">`) is a passage of its own, left out of the block's text. An image's name (`alt`, `aria-label`, `aria-labelledby`) is a passage in the image's language. Code (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`), form fields, `translate="no"` and hidden text are skipped.
+The rule reads the page's text in reading order and groups it by the element its language comes from (the nearest ancestor with `lang`). Each block (a paragraph, a list item, a cell) is a passage, and an element inside it with its own `lang` (`<span lang="fr">`) is a passage of its own, left out of the block's text. An image's name (`alt`, `aria-label`, `aria-labelledby`) is a passage in the image's language. Code (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`), form fields, `translate="no"`, hidden text and text inside `role="img"` are skipped.
 
-An offline language detector ([eld](https://github.com/nitotm/efficient-language-detector-js), character n-grams, nothing sent over the network) guesses each passage's language. A passage is reported when:
+An offline language detector ([eld](https://github.com/nitotm/efficient-language-detector-js), character n-grams, nothing sent over the network) guesses each language, reading long text in windows as described for `at/page-language-mismatch`. The rule reports:
 
-- it is long enough: **10 letters** when the passage has its own `lang` (the author made a claim about exactly this text), **40 letters** when it only inherits the page's language (shorter strings on an otherwise matching page are mostly names, dishes, brands and product names);
-- when a passage that inherits the page's language matches as a whole, each phrase in quotation marks (`"…"`, `“…”`, `«…»`, `„…“`) with at least **15 letters** is judged on its own, with a stricter margin (the declared language must score at most 70% of the language found);
-- the same conditions as `at/page-language-mismatch` hold: a language the detector knows, a reliable result that isn't a close neighbour, the declared language at most 85% of the language found, and short text that isn't all capitalised words.
+- **An element with a `lang` other than the page's own** (including one that repeats the page's language, such as `<main lang="en">`): all the text that `lang` covers, read as one piece, from **10 letters**. The author made a claim about exactly this text, so a few words ("Bonne année !") are enough to ask about.
+- **A single passage** inside the page, or inside such an element, whose text as a whole matched: from **40 letters**, because shorter strings on an otherwise matching page are mostly names, dishes, brands and product names.
+- **A quoted phrase** (`"…"`, `“…”`, `«…»`, `„…“`) inside a passage of at least 40 letters that matched: from **15 letters**, with a stricter margin (the declared language must score at most 70% of the language found). A straight `"` only counts as a quotation mark next to a space, bracket, dash or punctuation, so inch marks (`27"`) don't pair up.
 
-Passages that inherit the page's language aren't reported when the page itself is reported by `at/page-language-mismatch`. Up to 10 per page. See [`at/page-language-mismatch`](page-language-mismatch.md) for the list of languages.
+Each judgement uses the same conditions as `at/page-language-mismatch`: a language the detector knows, written in a script its model covers, a reliable result that isn't a close neighbour, the declared language at most 85% of the language found, and short text that isn't all capitalised words. Passages inside the page aren't judged when the page itself is reported by `at/page-language-mismatch`, and passages inside an element aren't judged when that element is reported. Up to 10 per page. See [`at/page-language-mismatch`](page-language-mismatch.md) for the list of languages.
 
 Proper names, technical terms and words that have become part of the surrounding language don't need their own `lang` ([Understanding 3.1.2](https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html)), which is why short passages and names are left out, and why short results are questions.
 
@@ -35,11 +35,11 @@ Screen readers switch voice and pronunciation when `lang` changes. A passage wit
 
 ## Tier
 
-`likely` when the passage has 60 letters or more and the declared language scores at most 70% of the language found. Otherwise `needs-review`, with a yes/no question; quoted phrases are always `needs-review`. Never `violation`: the detector is statistical, and only a person can tell a quote from a name.
+`likely` when the passage has 60 letters or more, the declared language scores at most 70% of the language found, and fewer than half its words are capitalised (product names, places and people). Otherwise `needs-review`, with a yes/no question; quoted phrases are always `needs-review`. Never `violation`: the detector is statistical, and only a person can tell a quote from a name.
 
 ## Evidence
 
-`evidence.html` is the element; `evidence.data` has the declared and detected language codes, the number of letters judged, the declared language's score as a share of the detected one (`scoreRatio`), the detector and its database, and the text (the quoted phrase, when that is what differs).
+`evidence.html` is the element (the element with the wrong `lang`, or the passage); `evidence.data` has the declared and detected language codes, the number of letters judged, the declared language's score as a share of the detected one (`scoreRatio`), the detector and its database, and the text (the quoted phrase, when that is what differs).
 
 ## How to fix
 

@@ -18,17 +18,17 @@ export const pageLanguageMismatchRule: RuleMeta = {
 };
 
 export interface PageLanguageInput {
-  /** The `lang` attribute of `<html>`. */
+  /** The page's `lang`: `<html lang>`, or `<body lang>` when `<html>` has none. */
   lang: string | null;
   /**
-   * Text that inherits the page's language, in reading order: visible text with no closer `lang`,
-   * and the names of images that inherit it.
+   * Text that takes the page's language, in reading order: visible text with no closer `lang`, and
+   * the names of images that inherit it.
    */
   texts: string[];
 }
 
 /**
- * Pure analysis for at/page-language-mismatch: all the text that inherits `<html lang>`, read as
+ * Pure analysis for at/page-language-mismatch: all the text that takes the page's `lang`, read as
  * one piece, is in a different language. Text with its own `lang` doesn't count here (3.1.2 covers
  * it). `likely` for 60 letters or more with a clear result, otherwise `needs-review`.
  */

@@ -8,7 +8,7 @@ describe('at/page-language-mismatch', () => {
     expect(pageLanguageMismatchRule.tier).toBe('likely');
   });
 
-  it('judges all the text that inherits the page language as one piece', () => {
+  it('judges all the text that takes the page language as one piece', () => {
     const d = stubDetector();
     const v = detectPageLanguageMismatch(
       { lang: 'fr', texts: ['Opening hours', 'The library is open every weekday.'] },

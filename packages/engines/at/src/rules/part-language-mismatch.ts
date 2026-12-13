@@ -1,5 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import {
+  cleanForDetection,
+  countLetters,
   judgeLanguage,
   MAX_SCORE_RATIO_QUOTE,
   MIN_LETTERS_DECLARED,
@@ -21,14 +23,21 @@ export const partLanguageMismatchRule: RuleMeta = {
   fix: 'Put `lang` on the element that holds the passage, naming the language it is written in (for example `<span lang="fr">`). If the element already has a `lang`, correct it. Proper names, technical terms and words that have become part of the surrounding language don\'t need their own `lang`.',
 };
 
-export interface PartSegment {
-  /** Visible text of one block or one element with its own `lang`, without nested parts that have a different `lang`. */
-  text: string;
-  /** Effective `lang`: from the element itself or its nearest ancestor with one. */
+export interface PartInput {
+  /** The element's `lang` attribute. */
   lang: string | null;
-  /** True when the language comes from `<html lang>` (no closer `lang`). */
-  inheritsPage: boolean;
-  /** Visible text, or an image's name (`alt`, `aria-label`, `aria-labelledby`). */
+  /**
+   * The text this `lang` covers, in reading order: the element's visible text and image names,
+   * without nested parts that have a `lang` of their own.
+   */
+  texts: string[];
+}
+
+export interface PassageInput {
+  /** One block's text, or one image's name, that inherits its language from an ancestor. */
+  text: string;
+  /** The inherited `lang`. */
+  lang: string | null;
   kind: 'text' | 'name';
 }
 
@@ -38,24 +47,36 @@ export interface PartVerdict extends LanguageVerdict {
 }
 
 /**
- * Pure analysis for at/part-language-mismatch. A segment with its own `lang` is judged from 10
- * letters; a passage that only inherits the page's language from 40 letters, and only when the
- * page as a whole matched (otherwise at/page-language-mismatch reports the page). When the whole
- * segment matches, quoted phrases in it are judged on their own (15 letters, stricter margin,
- * always `needs-review`).
+ * Pure analysis for an element with its own `lang` (other than the page's): all the text that
+ * `lang` covers, read as one piece, from 10 letters. The author made a claim about exactly this
+ * text, so short text is enough to ask about.
  */
 export function detectPartLanguageMismatch(
-  segment: PartSegment,
+  input: PartInput,
   detector: LanguageDetector,
-  context: { pageMismatch: boolean },
+): LanguageVerdict | null {
+  return judgeLanguage(input.texts.join(' '), input.lang, detector, {
+    minLetters: MIN_LETTERS_DECLARED,
+  });
+}
+
+/**
+ * Pure analysis for one passage inside an element whose text matched as a whole (the page, or a
+ * part): judged from 40 letters, because shorter strings are mostly names, dishes and brands. When
+ * a long enough passage matches, its quoted phrases are judged on their own (15 letters, stricter
+ * margin, always `needs-review`).
+ */
+export function detectPassageLanguageMismatch(
+  input: PassageInput,
+  detector: LanguageDetector,
 ): PartVerdict | null {
-  if (segment.inheritsPage && context.pageMismatch) return null;
-  const minLetters = segment.inheritsPage ? MIN_LETTERS_UNMARKED : MIN_LETTERS_DECLARED;
-  const whole = judgeLanguage(segment.text, segment.lang, detector, { minLetters });
+  const options = { minLetters: MIN_LETTERS_UNMARKED };
+  const whole = judgeLanguage(input.text, input.lang, detector, options);
   if (whole) return whole;
-  if (segment.kind !== 'text') return null;
-  for (const phrase of quotedPhrases(segment.text)) {
-    const verdict = judgeLanguage(phrase, segment.lang, detector, {
+  if (input.kind !== 'text' || countLetters(cleanForDetection(input.text)) < MIN_LETTERS_UNMARKED)
+    return null;
+  for (const phrase of quotedPhrases(input.text)) {
+    const verdict = judgeLanguage(phrase, input.lang, detector, {
       minLetters: MIN_LETTERS_QUOTE,
       maxRatio: MAX_SCORE_RATIO_QUOTE,
     });

@@ -18,7 +18,8 @@
            1. A German motto marked lang="it".
            2. A Spanish notice with no lang, so it takes the page's English.
            3. A French greeting quoted inside an English sentence, with no lang.
-           4. An English image name inside a figure marked lang="nl". -->
+           4. An English image name inside a figure marked lang="nl".
+           5. An image named by a hidden English caption, inside a section marked lang="de". -->
       <p>
         The motto carved over the main door reads
         <span id="motto" lang="it">"Wer fremde Sprachen nicht kennt, weiß nichts von seiner eigenen"</span>.
@@ -35,6 +36,10 @@
         <img id="map-img" src="../_assets/image-set/sales-chart.svg" alt="Floor plan of the ground floor with the entrance and the cloakroom" width="320" height="200" />
         <figcaption>Plattegrond van de begane grond met de ingang en de garderobe.</figcaption>
       </figure>
+      <section id="gallery" lang="de">
+        <img src="../_assets/image-set/lamp-floor.svg" aria-labelledby="gallery-caption" width="200" height="200" />
+        <p id="gallery-caption" hidden>A tall floor lamp with a linen shade</p>
+      </section>
     </main>
   </body>
 </html>

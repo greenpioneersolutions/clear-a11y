@@ -599,6 +599,11 @@ describe('engine-at (integration)', () => {
         selector: '#map-img',
       });
       expect(image.evidence.data).toMatchObject({ declared: 'nl', detected: 'en' });
+      const gallery = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#gallery',
+      });
+      expect(gallery.evidence.data).toMatchObject({ declared: 'de', detected: 'en' });
       for (const f of findings.filter((x) => x.ruleId.endsWith('language-mismatch')))
         expect(f.tier).not.toBe('violation');
       expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);

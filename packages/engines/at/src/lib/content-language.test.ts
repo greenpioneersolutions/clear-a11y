@@ -9,6 +9,7 @@ import {
   quotedPhrases,
 } from './content-language.js';
 import { stubDetector } from '../../test/stub-detector.js';
+import { loadLanguageDetector } from './language-detector.js';
 
 const LONG_EN =
   'The library is open every weekday from nine in the morning until six in the evening, and on Saturdays until noon.';
@@ -25,6 +26,8 @@ describe('primaryLanguage', () => {
     expect(primaryLanguage('nb')).toBe('no');
     expect(primaryLanguage('nn-NO')).toBe('no');
     expect(primaryLanguage('iw')).toBe('he');
+    expect(primaryLanguage('fil')).toBe('tl');
+    expect(primaryLanguage('in')).toBe('in');
   });
 
   it('returns null for empty or invalid tags', () => {
@@ -61,6 +64,14 @@ describe('text helpers', () => {
     expect(quotedPhrases('no quotes here')).toEqual([]);
   });
 
+  it('does not pair inch marks with quotation marks', () => {
+    expect(
+      quotedPhrases(
+        'The 27" monitor, one buyer wrote "Ein wirklich toller Bildschirm", beats the 32" one.',
+      ),
+    ).toEqual(['Ein wirklich toller Bildschirm']);
+  });
+
   it('groups languages short text cannot tell apart', () => {
     expect(closeLanguages('da', 'no')).toBe(true);
     expect(closeLanguages('cs', 'sk')).toBe(true);
@@ -70,6 +81,36 @@ describe('text helpers', () => {
   it('names languages', () => {
     expect(languageName('fr')).toBe('French (fr)');
     expect(languageName('qqq')).toBe('qqq');
+  });
+});
+
+describe('judgeLanguage with eld', () => {
+  // The strings docs/DECISIONS.md relies on, through the real detector, so a threshold or eld
+  // change that brings them back shows up here.
+  it('keeps the ACT failing strings detectable from 10 letters', async () => {
+    const d = await loadLanguageDetector();
+    expect(judgeLanguage('Bonne année !', 'nl', d, { minLetters: 10 })?.detected).toBe('fr');
+    expect(
+      judgeLanguage('"Hij ging met de kippen op stok"', 'fr', d, { minLetters: 10 })?.detected,
+    ).toBe('nl');
+    expect(judgeLanguage('Fireworks over Paris', 'fr', d, { minLetters: 10 })?.detected).toBe('en');
+  });
+
+  it('keeps short names and dishes out at 40 letters', async () => {
+    const d = await loadLanguageDetector();
+    for (const text of ['Falafel wrap', 'Outdoor shop', 'Croque monsieur', '100 g plain flour'])
+      expect(judgeLanguage(text, 'en', d, { minLetters: 40 }), text).toBeNull();
+  });
+
+  it('leaves "Fireworks over Paris" on a Dutch page inside the margin', async () => {
+    const d = await loadLanguageDetector();
+    expect(judgeLanguage('Fireworks over Paris', 'nl', d, { minLetters: 10 })).toBeNull();
+  });
+
+  it('accepts a sentence that is both English and French under either lang', async () => {
+    const d = await loadLanguageDetector();
+    expect(judgeLanguage('Paul put dire comment on tape', 'fr', d, { minLetters: 10 })).toBeNull();
+    expect(judgeLanguage('Paul put dire comment on tape', 'en', d, { minLetters: 10 })).toBeNull();
   });
 });
 
@@ -89,6 +130,14 @@ describe('judgeLanguage', () => {
       },
     );
     expect(v).toMatchObject({ declared: 'nl', detected: 'fr', letters: 10, tier: 'needs-review' });
+  });
+
+  it('keeps long text needs-review when most words are capitalised', () => {
+    const names =
+      'Best Sellers: Classic Fit Oxford Shirt, Slim Stretch Chino Pants, Lightweight Rain Jacket';
+    expect(judgeLanguage(names, 'fr', stubDetector(), { minLetters: 10 })?.tier).toBe(
+      'needs-review',
+    );
   });
 
   it('keeps long text needs-review when the margin is narrow', () => {
@@ -123,6 +172,18 @@ describe('judgeLanguage', () => {
     expect(judgeLanguage(LONG_EN, 'cy', stubDetector(), { minLetters: 10 })).toBeNull();
     expect(judgeLanguage(LONG_EN, '', stubDetector(), { minLetters: 10 })).toBeNull();
     expect(judgeLanguage(LONG_EN, null, stubDetector(), { minLetters: 10 })).toBeNull();
+  });
+
+  it('compares the unrounded score share with the margin', () => {
+    const d = stubDetector({ scores: { en: 1, fr: 0.8549 } });
+    expect(judgeLanguage(LONG_EN, 'fr', d, { minLetters: 10 })).toBeNull();
+  });
+
+  it('skips text in a script the declared language is not modelled in', () => {
+    const shahmukhi = 'پنجابی زبان پاکستان تے بھارت دے پنجاب علاقے وچ بولی جاندی اے';
+    const d = stubDetector({ language: 'ur', scores: { ur: 0.8 } });
+    expect(judgeLanguage(shahmukhi, 'pa', d, { minLetters: 10 })).toBeNull();
+    expect(d.seen).toEqual([]);
   });
 
   it('skips close languages', () => {

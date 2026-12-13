@@ -6,41 +6,55 @@ import {
 } from '../rules/page-language-mismatch.js';
 import {
   detectPartLanguageMismatch,
+  detectPassageLanguageMismatch,
   partLanguageMismatchRule,
-  type PartSegment,
 } from '../rules/part-language-mismatch.js';
 import { languageName, type LanguageVerdict } from './content-language.js';
 import { atFinding, quote } from './findings.js';
-import { loadLanguageDetector } from './language-detector.js';
+import { loadLanguageDetector, type LanguageDetector } from './language-detector.js';
 
 /** Max text segments read per page, so huge pages stay fast. */
 const MAX_SEGMENTS = 400;
-/** Characters kept per segment; more adds nothing to a language guess. */
-const MAX_SEGMENT_CHARS = 1500;
-/** Characters of the page's own text judged for 3.1.1. */
-const MAX_PAGE_CHARS = 6000;
+/** Characters kept per segment. */
+const MAX_SEGMENT_CHARS = 2000;
+/** Characters judged per element's text (the detector reads it in windows, up to about this). */
+const MAX_GROUP_CHARS = 6000;
 /** Max part findings per page: one example of a pattern is enough to act on. */
 const MAX_FINDINGS = 10;
 
-interface RawSegment extends PartSegment {
+/** One block's text, or one image's name, and the element its language comes from. */
+export interface RawSegment {
   selector: string;
   html: string;
+  text: string;
+  kind: 'text' | 'name';
+  /** Index into `RawLanguageRead.langs` of the nearest element with `lang`, or -1 for none. */
+  langIndex: number;
 }
 
-interface RawLanguageRead {
-  /** `<html lang>`, or null when the page has none. */
-  lang: string | null;
+/** An element with a `lang` attribute that some text takes its language from. */
+export interface RawLangElement {
+  selector: string;
+  html: string;
+  lang: string;
+  /** `<html>` (or `<body>` when `<html>` has no `lang`): the page's default language. */
+  page: boolean;
+}
+
+export interface RawLanguageRead {
+  langs: RawLangElement[];
   segments: RawSegment[];
 }
 
 /**
- * Content language (3.1.1, 3.1.2): reads the page's text in reading order, grouped by block and by
- * the element its language comes from, and asks an offline n-gram detector whether each piece is
- * in the language its `lang` says. The detector is loaded lazily; if it can't be, the checks are
- * skipped with a warning.
+ * Content language (3.1.1, 3.1.2): reads the page's text in reading order and groups it by the
+ * element its language comes from. Each group is judged as one piece (the page's group for 3.1.1,
+ * every other `lang` element for 3.1.2); inside a group that matched, single passages and quoted
+ * phrases are judged on their own (3.1.2). The detector is loaded lazily; if it can't be, the
+ * checks are skipped with a warning.
  */
 export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
-  let detector;
+  let detector: LanguageDetector;
   try {
     detector = await loadLanguageDetector();
   } catch (err) {
@@ -54,59 +68,106 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
     max: MAX_SEGMENTS,
     maxChars: MAX_SEGMENT_CHARS,
   });
+  return judgeLanguageRead(ctx, read, detector);
+}
+
+/** Turns a page read into findings. Exported for tests. */
+export function judgeLanguageRead(
+  ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
+  read: RawLanguageRead,
+  detector: LanguageDetector,
+): Finding[] {
   const findings: Finding[] = [];
-
-  // at/page-language-mismatch: all text that inherits <html lang>, read as one piece.
-  const pageTexts: string[] = [];
-  let pageChars = 0;
-  for (const s of read.segments) {
-    if (!s.inheritsPage || pageChars >= MAX_PAGE_CHARS) continue;
-    pageTexts.push(s.text);
-    pageChars += s.text.length;
-  }
-  const page = detectPageLanguageMismatch({ lang: read.lang, texts: pageTexts }, detector);
-  if (page) {
-    const sample = pageTexts.join(' ');
-    findings.push(
-      atFinding(ctx, pageLanguageMismatchRule, {
-        selector: 'html',
-        tier: page.tier,
-        confidence: confidenceOf(page),
-        message: `The page says its language is ${languageName(page.declared)} (lang="${read.lang}"), but its text reads as ${languageName(page.detected)}, for example ${quote(sample)}. Screen readers will read the whole page with ${languageName(page.declared)} pronunciation.`,
-        question: `Is most of this page written in ${languageName(page.detected)} rather than ${languageName(page.declared)}? If yes, <html lang> should be "${page.detected}".`,
-        evidence: { data: evidenceData(page, detector.name, sample) },
-      }),
-    );
-  }
-
-  // at/part-language-mismatch: each block or element with its own lang.
   let parts = 0;
+  const groups = new Map<number, RawSegment[]>();
   for (const s of read.segments) {
-    if (parts >= MAX_FINDINGS) break;
-    const v = detectPartLanguageMismatch(s, detector, { pageMismatch: page !== null });
-    if (!v) continue;
-    parts++;
-    const text = v.phrase ?? s.text;
-    const what = v.phrase
-      ? `The quoted phrase ${quote(v.phrase)}`
-      : s.kind === 'name'
-        ? `The image name ${quote(s.text)}`
-        : quote(s.text);
-    const where = s.inheritsPage
-      ? `has no lang of its own, so it takes the page's ${languageName(v.declared)}`
-      : `is marked as ${languageName(v.declared)} (lang="${s.lang}")`;
-    findings.push(
-      atFinding(ctx, partLanguageMismatchRule, {
-        selector: s.selector,
-        tier: v.tier,
-        confidence: confidenceOf(v),
-        message: `${what} reads as ${languageName(v.detected)} but ${where}. Screen readers will read it with the wrong pronunciation.`,
-        question: `Is ${quote(text, 60)} written in ${languageName(v.detected)}, and not a name or a term used in ${languageName(v.declared)}? If yes, it needs lang="${v.detected}".`,
-        evidence: { html: s.html, data: evidenceData(v, detector.name, text) },
-      }),
-    );
+    if (s.langIndex < 0) continue;
+    const list = groups.get(s.langIndex) ?? [];
+    list.push(s);
+    groups.set(s.langIndex, list);
+  }
+  // Page first, then the other lang elements in reading order.
+  const order = [...groups.keys()].sort(
+    (a, b) => Number(read.langs[b]?.page) - Number(read.langs[a]?.page) || a - b,
+  );
+  for (const index of order) {
+    const el = read.langs[index];
+    const segments = groups.get(index) ?? [];
+    if (!el || !segments.length) continue;
+    const texts = capped(segments.map((s) => s.text));
+    const sample = texts.join(' ');
+    if (el.page) {
+      const v = detectPageLanguageMismatch({ lang: el.lang, texts }, detector);
+      if (v) {
+        findings.push(
+          atFinding(ctx, pageLanguageMismatchRule, {
+            selector: el.selector,
+            tier: v.tier,
+            confidence: confidenceOf(v),
+            message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but its text reads as ${languageName(v.detected)}, for example ${quote(sample)}. Screen readers will read the page with ${languageName(v.declared)} pronunciation.`,
+            question: `Is most of this page written in ${languageName(v.detected)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${v.detected}".`,
+            evidence: { data: evidenceData(v, detector.name, sample) },
+          }),
+        );
+        continue;
+      }
+    } else if (parts < MAX_FINDINGS) {
+      const v = detectPartLanguageMismatch({ lang: el.lang, texts }, detector);
+      if (v) {
+        parts++;
+        findings.push(
+          atFinding(ctx, partLanguageMismatchRule, {
+            selector: el.selector,
+            tier: v.tier,
+            confidence: confidenceOf(v),
+            message: `${quote(sample)} is marked as ${languageName(v.declared)} (lang="${el.lang}") but reads as ${languageName(v.detected)}. Screen readers will read it with the wrong pronunciation.`,
+            question: `Is ${quote(sample, 60)} written in ${languageName(v.detected)}, and not a name or a term used in ${languageName(v.declared)}? If yes, its lang should be "${v.detected}".`,
+            evidence: { html: el.html, data: evidenceData(v, detector.name, sample) },
+          }),
+        );
+        continue;
+      }
+    }
+    // The group matched as a whole: look for single passages in another language. A group of one
+    // segment was judged above already, apart from its quotes.
+    for (const s of segments) {
+      if (parts >= MAX_FINDINGS) break;
+      const v = detectPassageLanguageMismatch(
+        { text: s.text, lang: el.lang, kind: s.kind },
+        detector,
+      );
+      if (!v || (segments.length === 1 && !v.phrase)) continue;
+      parts++;
+      const text = v.phrase ?? s.text;
+      const what = v.phrase
+        ? `The quoted phrase ${quote(v.phrase)}`
+        : s.kind === 'name'
+          ? `The image name ${quote(s.text)}`
+          : quote(s.text);
+      findings.push(
+        atFinding(ctx, partLanguageMismatchRule, {
+          selector: s.selector,
+          tier: v.tier,
+          confidence: confidenceOf(v),
+          message: `${what} reads as ${languageName(v.detected)} but has no lang of its own, so it takes ${languageName(v.declared)} from ${el.page ? 'the page' : `its container (lang="${el.lang}")`}. Screen readers will read it with the wrong pronunciation.`,
+          question: `Is ${quote(text, 60)} written in ${languageName(v.detected)}, and not a name or a term used in ${languageName(v.declared)}? If yes, it needs lang="${v.detected}".`,
+          evidence: { html: s.html, data: evidenceData(v, detector.name, text) },
+        }),
+      );
+    }
   }
   return findings;
+}
+
+function capped(texts: string[]): string[] {
+  const out: string[] = [];
+  let chars = 0;
+  for (const t of texts) {
+    if (chars >= MAX_GROUP_CHARS) break;
+    out.push(t);
+    chars += t.length + 1;
+  }
+  return out;
 }
 
 const confidenceOf = (v: LanguageVerdict) => (v.tier === 'likely' ? 0.75 : 0.5);
@@ -132,15 +193,56 @@ function readLanguageSegments(o: { max: number; maxChars: number }): RawLanguage
   const h = window.__clearA11y!;
   const SKIP =
     'script, style, template, noscript, code, pre, kbd, samp, var, svg, math, textarea, select, option, iframe, object, [translate=no], [aria-hidden=true], [inert], [contenteditable]:not([contenteditable=false])';
+  const IMAGE = 'img, [role=img], input[type=image], area[alt]';
   const root = document.documentElement;
+  const body = document.body;
+  // The page's default language: <html lang>, or <body lang> when <html> has none.
+  const pageEl = root.hasAttribute('lang') ? root : body?.hasAttribute('lang') ? body : null;
   const isBlock = (el: Element) => {
     const d = getComputedStyle(el).display;
     return !d.startsWith('inline') && d !== 'contents';
   };
+  /** `display: contents` boxes have no size of their own: judge visibility by the nearest box. */
+  const visible = (el: Element) => {
+    let box: Element | null = el;
+    while (box && getComputedStyle(box).display === 'contents') box = box.parentElement;
+    return !!box && h.isVisible(box);
+  };
+  const nameOf = (img: Element) => {
+    const labelledBy = img.getAttribute('aria-labelledby');
+    const ariaLabel = img.getAttribute('aria-label')?.trim();
+    const name = labelledBy
+      ? labelledBy
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' ')
+      : ariaLabel || (img.getAttribute('alt') ?? '');
+    return name.replace(/\s+/g, ' ').trim();
+  };
+
+  const langs: RawLangElement[] = [];
+  const langIndex = new Map<Element, number>();
+  const indexOf = (el: Element | null): number => {
+    if (!el) return -1;
+    let i = langIndex.get(el);
+    if (i === undefined) {
+      i = langs.length;
+      langIndex.set(el, i);
+      langs.push({
+        selector: el === root ? 'html' : h.selector(el),
+        html: h.snippet(el),
+        lang: el.getAttribute('lang') ?? '',
+        page: el === pageEl,
+      });
+    }
+    return i;
+  };
+  /** Nearest element with a `lang`, taking a `<body lang>` that stands in for `<html>`'s. */
+  const langElOf = (el: Element) => el.closest('[lang]');
+
   interface Seg {
     el: Element;
-    lang: string | null;
-    inheritsPage: boolean;
+    langIndex: number;
     kind: 'text' | 'name';
     text: string;
   }
@@ -149,29 +251,11 @@ function readLanguageSegments(o: { max: number; maxChars: number }): RawLanguage
     let s = segs.get(el);
     if (!s) {
       if (segs.size >= o.max) return;
-      s = {
-        el,
-        lang: langEl ? langEl.getAttribute('lang') : null,
-        inheritsPage: langEl === root,
-        kind,
-        text: '',
-      };
+      s = { el, langIndex: indexOf(langEl), kind, text: '' };
       segs.set(el, s);
     }
     if (s.text.length < o.maxChars) s.text = s.text ? `${s.text} ${text}` : text;
   };
-  const IMAGE = 'img, [role=img], input[type=image], area[alt]';
-  const nameOf = (img: Element) => {
-    const labelledBy = img.getAttribute('aria-labelledby');
-    const name = labelledBy
-      ? labelledBy
-          .split(/\s+/)
-          .map((id) => document.getElementById(id)?.textContent ?? '')
-          .join(' ')
-      : (img.getAttribute('aria-label') ?? img.getAttribute('alt') ?? '');
-    return name.replace(/\s+/g, ' ').trim();
-  };
-  const body = document.body;
   if (body) {
     // Text and images in document order. Skipped subtrees are not walked at all.
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
@@ -188,29 +272,28 @@ function readLanguageSegments(o: { max: number; maxChars: number }): RawLanguage
         // An image's name is text in the image's own language.
         const img = n as Element;
         const name = img.tagName === 'AREA' || h.isVisible(img) ? nameOf(img) : '';
-        if (name) add(img, img.closest('[lang]'), name, 'name');
+        if (name) add(img, langElOf(img), name, 'name');
         continue;
       }
       const parent = n.parentElement;
       const text = (n.textContent ?? '').replace(/\s+/g, ' ').trim();
       // Text inside role=img is presentational: the image's name is read instead.
-      if (!parent || !text || !h.isVisible(parent) || parent.closest('[role=img]')) continue;
+      if (!parent || !text || !visible(parent) || parent.closest('[role=img]')) continue;
       let block: Element = parent;
       while (block.parentElement && block !== body && !isBlock(block)) block = block.parentElement;
-      const langEl = parent.closest('[lang]');
+      const langEl = langElOf(parent);
       const key = langEl && langEl !== block && block.contains(langEl) ? langEl : block;
       add(key, langEl, text, 'text');
     }
   }
   return {
-    lang: root.getAttribute('lang'),
+    langs,
     segments: [...segs.values()].map((s) => ({
-      selector: s.el === root ? 'html' : h.selector(s.el),
+      selector: h.selector(s.el),
       html: h.snippet(s.el),
       text: s.text,
-      lang: s.lang,
-      inheritsPage: s.inheritsPage,
       kind: s.kind,
+      langIndex: s.langIndex,
     })),
   };
 }

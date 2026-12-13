@@ -14,13 +14,14 @@ tier: likely
 
 A page whose `<html lang>` names one language while its text is written in another: an English page marked `lang="de"`, or a template copied from a French site that still says `lang="fr"`. engine-static already checks that `lang` is present and valid; this rule checks that it is right.
 
-The rule reads all the text that takes its language from `<html lang>`, in reading order: visible text with no closer `lang`, and the names of images (`alt`, `aria-label`, `aria-labelledby`) that inherit it. Text inside an element with its own `lang` is left out, because it doesn't use the page's language (`at/part-language-mismatch` checks it). Code (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`), form fields, `translate="no"` and hidden text are skipped too.
+The page's language is `<html lang>`, or `<body lang>` when `<html>` has none. The rule reads all the text that takes its language from it, in reading order: visible text with no closer `lang`, and the names of images (`alt`, `aria-label`, `aria-labelledby`) that inherit it, up to about 6,000 characters. Text inside an element with its own `lang` is left out, because it doesn't use the page's language (`at/part-language-mismatch` checks it), even when that `lang` repeats the page's. Code (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`), form fields, `translate="no"`, hidden text and text inside `role="img"` are skipped too.
 
-An offline language detector ([eld](https://github.com/nitotm/efficient-language-detector-js), character n-grams, nothing sent over the network) guesses the language of that text. The rule reports the page when all of these hold:
+An offline language detector ([eld](https://github.com/nitotm/efficient-language-detector-js), character n-grams, nothing sent over the network) guesses the language of that text. eld reads only about 350 bytes at a time, so longer text is read in windows of up to 320 bytes and the scores are combined, weighted by letters; a short banner at the top of the page doesn't decide the result. The rule reports the page when all of these hold:
 
 - the text has at least 10 letters, after web addresses, e-mail addresses and digits are removed;
-- `lang`'s primary subtag (`en` in `en-GB`) is one of the 60 languages the detector knows (listed below); other languages are never judged;
-- the detector calls its result reliable, and the language it finds isn't `lang`'s language or a close neighbour that short text can't tell apart (Danish, Norwegian and Swedish; Czech and Slovak; Croatian, Serbian and Bosnian; Malay and Indonesian);
+- `lang`'s primary subtag (`en` in `en-GB`; `nb` and `nn` count as `no`, `fil` as `tl`) is one of the 60 languages the detector knows (listed below); other languages are never judged;
+- for languages the detector knows in one script only (Serbian in Cyrillic, Kurdish in Arabic script, Azerbaijani and Malay in Latin, Punjabi in Gurmukhi), most of the text is in that script;
+- the detector calls its result reliable (for long text: windows holding at least 60% of the letters agree), and the language it finds isn't `lang`'s language or a close neighbour that short text can't tell apart (Danish, Norwegian and Swedish; Czech and Slovak; Croatian, Serbian and Bosnian);
 - `lang`'s language scores at most 85% of the language found;
 - short text (under 60 letters) isn't all capitalised words, which are usually names or titles.
 
@@ -32,7 +33,7 @@ Screen readers choose their voice and pronunciation rules from `lang`. With the 
 
 ## Tier
 
-`likely` when the text has 60 letters or more and `lang`'s language scores at most 70% of the language found: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical.
+`likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical.
 
 ## Evidence
 

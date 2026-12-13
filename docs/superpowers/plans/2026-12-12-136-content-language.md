@@ -25,25 +25,24 @@ Noise exposure: the 17 ACT passing pages scoped to 3.1.x (including off6ek's "Pa
 
 ## Library
 
-Candidates checked (npm metadata, tarballs, and a test on the ACT strings): `franc`/`franc-min` (MIT, trigrams from the UDHR, 127 KB, ESM, last release 2024), `eld` (Apache-2.0, n-grams, ESM, no dependencies, released 2026-11), `tinyld` (MIT, 12 MB, CJS), `cld3-asm` (MIT wrapper of a neural model, WASM, 6.6 MB), `languagedetect` (old, 2022, no ESM), `lande` (neural, not n-gram). `franc-min` called "Fireworks over Paris" Portuguese and "Dutch idioms" German; `eld` got every ACT string right and reports reliability and per-language scores. Choice: **`eld` 2.1.1, the `small` database** (1.6 MB of data, ~53 MB heap, loaded lazily the first time the check runs). Its n-gram data ships inside the Apache-2.0 package with no separate license; the training corpus isn't documented, which the PR calls out for the maintainer.
+Candidates checked (npm metadata, tarballs, and a test on the ACT strings): `franc`/`franc-min` (MIT, trigrams from the UDHR, 127 KB, ESM, last release 2024), `eld` (Apache-2.0, n-grams, ESM, no dependencies, released 2026-11), `tinyld` (MIT, 12 MB, CJS), `cld3-asm` (MIT wrapper of a neural model, WASM, 6.6 MB), `languagedetect` (old, 2022, no ESM), `lande` (neural, not n-gram). `franc-min` called "Fireworks over Paris" Portuguese and "Dutch idioms" German; `eld` got every ACT string right and reports reliability and per-language scores. Choice: **`eld` 2.1.1, the `small` database** (1.6 MB of data, ~53 MB heap, loaded lazily the first time the check runs). Its n-gram files carry the same Apache-2.0 header as its code; the training corpus isn't documented, which the PR calls out for the maintainer.
 
 The detector sits behind `LanguageDetector` in `src/lib/language-detector.ts`, so it can be swapped.
 
 ## Detection
 
-- `src/lib/language-detector.ts`: `interface LanguageDetector { name; languages; detect(text): LanguageGuess }`, `loadLanguageDetector()` (lazy `import('eld/small')`, cached).
-- `src/lib/language-checks.ts`: `runLanguageChecks(ctx)`. One page read collects text segments in reading order: each run of visible text keyed by the deeper of its block container and its nearest `[lang]` element, so a `<span lang="fr">` inside an English paragraph is its own segment and is left out of the paragraph's text. Image names (`alt`, `aria-label`, `aria-labelledby` text) are segments in the image's own language. Code, `pre`, `kbd`, `samp`, `var`, form fields, `translate="no"`, hidden and `aria-hidden` subtrees are skipped. Text in `<head>` is skipped.
-- `src/rules/page-language-mismatch.ts` (3.1.1) and `src/rules/part-language-mismatch.ts` (3.1.2), each with a pure decision:
-  - `primaryLanguage(tag)`, `judgeLanguage(text, declared, guess, { minLetters })` returns `{ detected, letters, ratio, tier } | null`.
-  - Page: all text that inherits `<html lang>`, joined. Reported on `html` when it doesn't match.
-  - Parts: each segment with its own `lang` (min 10 letters); each segment that inherits the page language when the page itself matched (min 40 letters); quoted phrases inside those (min 15 letters, stricter margin).
-- Skip when: the declared language has no primary subtag we support, the detector isn't reliable, the detected language is the declared one or a close neighbour (`da`/`no`/`sv`, `cs`/`sk`, `hr`/`sr`/`bs`, `ms`/`id`), the declared language scores within 85% of the top score, or a short text is all capitalised words (names, titles).
-- Tier: `likely` when the text has 60 letters or more and the declared language scores at most 70% of the detected one; otherwise `needs-review`. Never `violation`.
+- `src/lib/language-detector.ts`: `interface LanguageDetector { name; languages; detect(text): LanguageGuess }`, `loadLanguageDetector()` (lazy `import('eld/small')`, cached). eld reads only about 350 bytes, so `windowsOf(text)` splits long text into windows of up to 320 bytes and `combineGuesses()` averages them by letters (reliable when 60% of the letters agree).
+- `src/lib/language-checks.ts`: `runLanguageChecks(ctx)` reads the page in reading order (`readLanguageSegments`, in the page) and `judgeLanguageRead(ctx, read, detector)` decides. Each run of visible text is keyed by the deeper of its block container and its nearest `[lang]` element; image names (`alt`, `aria-label`, `aria-labelledby`) are segments in the image's language. Segments are grouped by their `[lang]` element. Code, `pre`, `kbd`, `samp`, `var`, form fields, `translate="no"`, hidden, `aria-hidden` and `role=img` content are skipped, and so is `<head>`.
+- `src/lib/content-language.ts`: `primaryLanguage`, `scriptFits`, `cleanForDetection`, `looksLikeName`, `capitalisedShare`, `quotedPhrases`, `judgeLanguage(text, lang, detector, { minLetters, maxRatio })`.
+- `src/rules/page-language-mismatch.ts` (3.1.1): `detectPageLanguageMismatch({ lang, texts })`, the page's group (`<html lang>`, or `<body lang>`) as one piece, from 10 letters.
+- `src/rules/part-language-mismatch.ts` (3.1.2): `detectPartLanguageMismatch({ lang, texts })`, any other `lang` element's group as one piece, from 10 letters; `detectPassageLanguageMismatch({ text, lang, kind })`, a single passage inside a group that matched, from 40 letters, then its quoted phrases (15 letters, 70% margin).
+- Skip when: the declared language has no primary subtag we support or its text isn't in the script the model covers, the detector isn't reliable, the detected language is the declared one or a close neighbour (`da`/`no`/`sv`, `cs`/`sk`, `hr`/`sr`/`bs`), the declared language scores within 85% of the top score, or a short text is all capitalised words (names, titles).
+- Tier: `likely` when the text has 60 letters or more, the declared language scores at most 70% of the detected one, and fewer than half the words are capitalised; otherwise `needs-review`. Never `violation`.
 
 ## Tests
 
-- Unit: `language-detector.test.ts` (real `eld` on known sentences), `page-language-mismatch.test.ts`, `part-language-mismatch.test.ts` (pure decisions with stub guesses).
-- Fixtures: `at/page-language-mismatch.html` (+ `-ok`), `at/part-language-mismatch.html` (+ `-ok`, a mixed-language page with `lang` on each part and proper nouns in the text), `fixtures/expected/at/*.json`.
+- Unit: `language-detector.test.ts` (real `eld`, windows), `content-language.test.ts` (helpers; stub and real `eld` on the strings the thresholds rely on), `language-checks.test.ts` (grouping, wrappers, banners, cap), `page-language-mismatch.test.ts`, `part-language-mismatch.test.ts`.
+- Fixtures: `at/page-language-mismatch.html` (+ `-ok`), `at/part-language-mismatch.html` (+ `-ok`, a mixed-language page with `lang` on each part, proper nouns, a wrapper repeating the page's `lang`, hidden text and `role=img`), `fixtures/expected/at/*.json`.
 - Integration: `engine.integration.test.ts` cases for both pairs.
 
 ## Limits

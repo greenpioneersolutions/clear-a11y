@@ -7,16 +7,20 @@ import type { LanguageDetector } from './language-detector.js';
  * (docs/DECISIONS.md, 2026-12-13).
  */
 
-/** Fewest letters for text with its own `lang`, and for the page's text as a whole. */
+/** Fewest letters for all the text an element's `lang` covers, read as one piece (the page, or a part). */
 export const MIN_LETTERS_DECLARED = 10;
 /**
- * Fewest letters for a passage that only inherits the page's language. Shorter text in a page
- * that otherwise matches is mostly names, dishes, brands and product names.
+ * Fewest letters for a single passage that only inherits its language from an ancestor (the page,
+ * or a wrapper such as `<main lang>`). Shorter text where the whole matches is mostly names, dishes,
+ * brands and product names.
  */
 export const MIN_LETTERS_UNMARKED = 40;
-/** Fewest letters for a quoted phrase inside a passage. */
+/** Fewest letters for a quoted phrase, judged inside a passage that has MIN_LETTERS_UNMARKED and matched. */
 export const MIN_LETTERS_QUOTE = 15;
-/** From this many letters on, a clear result is `likely`; shorter text is `needs-review`. */
+/**
+ * From this many letters on, a clear result is `likely` (unless most words are capitalised);
+ * shorter text is `needs-review`.
+ */
 export const LONG_LETTERS = 60;
 /** The declared language must score at most this share of the detected language's score. */
 export const MAX_SCORE_RATIO = 0.85;
@@ -35,11 +39,30 @@ export const CLOSE_LANGUAGES: readonly (readonly string[])[] = [
   ['da', 'no', 'sv'],
   ['cs', 'sk'],
   ['hr', 'sr', 'bs'],
-  ['ms', 'id'],
 ];
 
 /** Old or alternative primary subtags, mapped to the codes the detector uses. */
-const ALIASES: Record<string, string> = { nb: 'no', nn: 'no', iw: 'he', in: 'id' };
+const ALIASES: Record<string, string> = { nb: 'no', nn: 'no', iw: 'he', fil: 'tl', mo: 'ro' };
+
+/**
+ * Languages the detector knows in one script only. Text in another script (Punjabi in Shahmukhi,
+ * Serbian in Latin, Kurdish in Latin) can't be judged against them: it reads as a neighbour.
+ */
+const SINGLE_SCRIPT: Record<string, RegExp> = {
+  sr: /\p{Script=Cyrillic}/gu,
+  ku: /\p{Script=Arabic}/gu,
+  az: /\p{Script=Latin}/gu,
+  ms: /\p{Script=Latin}/gu,
+  pa: /\p{Script=Gurmukhi}/gu,
+};
+
+/** True when the declared language's model covers the script most of the text is written in. */
+export function scriptFits(text: string, declared: string): boolean {
+  const script = SINGLE_SCRIPT[declared];
+  if (!script) return true;
+  const letters = countLetters(text);
+  return letters > 0 && (text.match(script)?.length ?? 0) * 2 >= letters;
+}
 
 /** Lower-case primary subtag of a language tag ("en-GB" → "en"), or null when there is none. */
 export function primaryLanguage(tag: string | null | undefined): string | null {
@@ -73,14 +96,31 @@ export function looksLikeName(text: string): boolean {
   return words.every((w) => /^\p{Lu}/u.test(w));
 }
 
-/** Phrases in quotation marks ("…", “…”, «…», „…“), in order. */
+/** Share of words that start with a capital letter (names, product names and titles are capitalised). */
+export function capitalisedShare(text: string): number {
+  const words = text.match(/\p{L}[\p{L}'’-]*/gu) ?? [];
+  return words.length ? words.filter((w) => /^\p{Lu}/u.test(w)).length / words.length : 0;
+}
+
+/**
+ * Phrases in quotation marks (“…”, „…“, «…», "…"), in order. A straight quote only opens after a
+ * space, a bracket or a dash and only closes before one or punctuation, so inch and second marks
+ * (27" screen) don't pair up.
+ */
 export function quotedPhrases(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(/["“«„]([^"“”«»„]{3,}?)["”»“]/g)) {
-    const phrase = (m[1] ?? '').trim();
-    if (phrase) out.push(phrase);
-  }
-  return out;
+  const QUOTES = [
+    /“([^“”]{3,}?)”/g,
+    /„([^„“”]{3,}?)[“”]/g,
+    /«([^«»]{3,}?)»/g,
+    /(?<=^|[\s([{—–-])"(?=\S)([^"]{3,}?)(?<=\S)"(?=$|[\s.,;:!?)\]}—–-])/g,
+  ];
+  const found: Array<{ at: number; phrase: string }> = [];
+  for (const re of QUOTES)
+    for (const m of text.matchAll(re)) {
+      const phrase = (m[1] ?? '').trim();
+      if (phrase) found.push({ at: m.index, phrase });
+    }
+  return found.sort((a, b) => a.at - b.at).map((f) => f.phrase);
 }
 
 export interface LanguageVerdict {
@@ -115,20 +155,24 @@ export function judgeLanguage(
   if (!declared || !detector.languages.has(declared)) return null;
   const clean = cleanForDetection(text);
   const letters = countLetters(clean);
-  if (letters < options.minLetters) return null;
+  if (letters < options.minLetters || !scriptFits(clean, declared)) return null;
   if (letters < LONG_LETTERS && looksLikeName(clean)) return null;
   const guess = detector.detect(clean);
   if (!guess.reliable || !guess.language || closeLanguages(guess.language, declared)) return null;
   const top = guess.scores[guess.language] ?? 0;
   if (top <= 0) return null;
-  const ratio = Math.round(((guess.scores[declared] ?? 0) / top) * 100) / 100;
+  const ratio = (guess.scores[declared] ?? 0) / top;
   if (ratio > (options.maxRatio ?? MAX_SCORE_RATIO)) return null;
   return {
     declared,
     detected: guess.language,
     letters,
-    ratio,
-    tier: letters >= LONG_LETTERS && ratio <= LIKELY_SCORE_RATIO ? 'likely' : 'needs-review',
+    ratio: Math.round(ratio * 100) / 100,
+    // Mostly capitalised words read as names (products, places, people): a person decides.
+    tier:
+      letters >= LONG_LETTERS && ratio <= LIKELY_SCORE_RATIO && capitalisedShare(clean) < 0.5
+        ? 'likely'
+        : 'needs-review',
   };
 }
 
