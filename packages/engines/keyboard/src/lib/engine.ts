@@ -39,6 +39,7 @@ import {
   userCanRevealByEscape,
 } from '../rules/focus-obscured.js';
 import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
+import { detectFocusRemoved, focusRemovedRule } from '../rules/focus-removed.js';
 import {
   detectKeyboardTrap,
   helpControlInCycle,
@@ -336,6 +337,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   );
 
   await reportContextChanges(walk, contextChanges, out);
+  await reportFocusRemoved(walk, out);
   await reportFocusOrder(walk, out);
   await reportFocusVisible(walk, measures, out);
   await checkTrap(ctx, walk, tabbableCount, out);
@@ -360,7 +362,7 @@ async function reportContextChanges(
     const stop = walk.stops.find((s) => s.selector === change.trigger);
     const target = stop ?? { selector: change.trigger, name: '' };
     const who =
-      change.kind === 'focus-moved' || change.kind === 'focus-removed'
+      change.kind === 'focus-moved'
         ? `${WHO} lose their place and may not be able to reach or use this control.`
         : `${WHO} and screen reader users explore a page by tabbing through it and are taken somewhere they did not ask to go.`;
     await out.add(
@@ -378,6 +380,31 @@ async function reportContextChanges(
       },
       undefined,
     );
+  }
+}
+
+/**
+ * F55 (2.4.7, 3.2.1, and 2.1.1 for controls): Tab reached the element and a script removed focus
+ * from it at once. The only owner of these stops: they are never measured for focus-not-visible
+ * (the walk doesn't call `onStop` for them), and context-change-on-focus leaves removed focus here.
+ */
+async function reportFocusRemoved(walk: WalkResult, out: Findings): Promise<void> {
+  for (const stop of walk.stops) {
+    const result = detectFocusRemoved(stop);
+    if (!result) continue;
+    await out.add({
+      rule: focusRemovedRule,
+      selector: stop.selector,
+      role: stop.role,
+      name: stop.name,
+      wcag: result.wcag,
+      confidence: 0.95,
+      message: `When ${label(stop)} receives keyboard focus, a script removes focus from it straight away, so focus falls back to the page. Sighted ${WHO_LOWER} cannot see where they are${result.control ? `, and ${WHO_LOWER} cannot activate it: Enter and Space have nothing to act on` : ''}.`,
+      evidence: {
+        focusPath: pathAround(walk.stops, stop.index),
+        data: { failure: 'F55', activeAfter: null, control: result.control },
+      },
+    });
   }
 }
 
@@ -633,6 +660,8 @@ async function reportObscured(
   for (const stop of walk.stops) {
     // Behind an open overlay the real problem is focus leaving it, not the overlay covering it.
     if (overlaySelector && !stop.inOverlay) continue;
+    // Focus was removed from it at once (focus-removed reports that): nothing focused to hide.
+    if (stop.dropped) continue;
     if (!isEntirelyObscured(stop.hits)) continue;
     if (dismissChecks < MAX_DISMISS_CHECKS) {
       dismissChecks++;

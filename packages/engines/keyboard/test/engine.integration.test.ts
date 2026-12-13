@@ -50,6 +50,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-lands-before-nav-ok.html',
       'keyboard/skip-button-ok.html',
       'keyboard/context-change-on-focus-ok.html',
+      'keyboard/context-change-on-focus-moved-ok.html',
+      'keyboard/focus-removed-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
@@ -97,6 +99,51 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/context-change-on-focus [violation] #settings-link',
       ]);
       expect(fx.page.url()).toBe(fx.url);
+    });
+
+    it('sees a focus handler that moves focus to another field (#128)', async () => {
+      const findings = await scan('keyboard/context-change-on-focus-moved.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#country',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change: 'focus-moved', detail: '#postcode' });
+      expect(summary(findings)).toEqual(['keyboard/context-change-on-focus [likely] #country']);
+    });
+  });
+
+  describe('focus removed by script (F55, #130)', () => {
+    it('reports each control that loses focus when Tab reaches it, once, and walks on', async () => {
+      const fx = await harness.open('keyboard/focus-removed.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      // One owner: no focus-not-visible or context-change finding on the same elements.
+      expect(summary(findings)).toEqual([
+        'keyboard/focus-removed [violation] #nav-bread',
+        'keyboard/focus-removed [violation] #nav-cakes',
+        'keyboard/focus-removed [violation] #order',
+      ]);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/focus-removed',
+        selector: '#nav-bread',
+      });
+      expect(f.wcag).toEqual(['2.4.7', '2.1.1', '3.2.1']);
+      expect(f.target.name).toBe('Bread');
+      expect(f.evidence.focusPath?.map((s) => s.selector)).toContain('#nav-bread');
+    });
+
+    it('keeps walking past focus that was removed, to the end of the page', async () => {
+      const { page } = (await harness.open('keyboard/focus-removed.html')).ctx;
+      await ensureHelpers(page);
+      const walk = await walkFocus(page, { maxStops: 50 });
+      expect(walk.end).toBe('wrapped');
+      expect(walk.stops.map((s) => [s.selector, s.dropped ?? false])).toEqual([
+        ['#nav-bread', true],
+        ['#nav-cakes', true],
+        ['#nav-visit', false],
+        ['#order', true],
+        ['#opening-hours', false],
+      ]);
     });
   });
 
@@ -322,9 +369,10 @@ describe('engine-keyboard (integration)', () => {
       expect(passes).toEqual([]);
     });
 
-    it('counts the rest of the block in document order when its links drop focus', async () => {
+    it('counts menu links that drop focus as part of the block (F55, #130)', async () => {
       const fx = await harness.open('keyboard/skip-link-missing-layout-nav.html');
-      // Menu links that blur themselves on focus (F55) end the focus walk early.
+      // Menu links that blur themselves on focus (F55). The walk records them as dropped stops
+      // and goes on, so it measures the whole block itself.
       await fx.page.evaluate(() => {
         for (const a of Array.from(document.querySelectorAll('#site-menu tr:nth-of-type(3) a')))
           a.addEventListener('focus', () => (a as HTMLElement).blur());
@@ -335,7 +383,9 @@ describe('engine-keyboard (integration)', () => {
         ruleId: 'keyboard/skip-link-missing',
         selector: '#site-menu',
       });
-      expect(f.evidence.data).toMatchObject({ leadingNavStops: 8, stopsAfterFocusLost: 6 });
+      expect(f.evidence.data).toMatchObject({ leadingNavStops: 8 });
+      expect(f.evidence.data).not.toHaveProperty('stopsAfterFocusLost');
+      expect(findings.filter((x) => x.ruleId === 'keyboard/focus-removed')).toHaveLength(6);
     });
 
     it('asks when the skip link lands before the menu it should skip', async () => {

@@ -51,11 +51,15 @@ describe('keyboard/context-change-on-focus', () => {
     });
   });
 
-  it('detects focus removed (blur on focus) and focus moved elsewhere', () => {
-    expect(detectContextChangeOnFocus(press({ finalSelector: null }))).toMatchObject({
-      kind: 'focus-removed',
-      tier: 'likely',
-    });
+  it('leaves focus removed on focus (F55) to keyboard/focus-removed', () => {
+    expect(detectContextChangeOnFocus(press({ finalSelector: null }))).toBeNull();
+    // A navigation started by the same handler is still a change of context.
+    expect(
+      detectContextChangeOnFocus(press({ finalSelector: null, navigations: ['http://x/a'] })),
+    ).toMatchObject({ kind: 'navigation' });
+  });
+
+  it('detects focus moved elsewhere by a focus handler', () => {
     expect(
       detectContextChangeOnFocus(
         press({

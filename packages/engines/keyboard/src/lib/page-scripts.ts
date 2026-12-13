@@ -26,13 +26,79 @@ export interface ActiveInfo {
   inOverlay: boolean;
   /** elementFromPoint samples: `other` = covered by fixed/sticky author content. */
   hits: HitSample[];
+  /**
+   * Tab moved focus here and a script removed it before the read: nothing has focus now
+   * (failure F55). Only set by a read with `lastFocused` (see `installFocusLog`).
+   */
+  dropped?: boolean;
 }
 
-/** Describes the deepest focused element, or null when focus is on body / outside the document. */
-export function describeActive(overlaySelector: string | null): ActiveInfo | null {
+declare global {
+  interface Window {
+    __ca11yFocusLog?: { last: Element | null };
+  }
+}
+
+/**
+ * Records the element that last received focus since the last Tab keydown. A capture listener on
+ * `window` runs before the page's own `focus` handler, so the element is logged even when that
+ * handler removes focus at once (Chromium then never fires `focusin` for it). Idempotent.
+ */
+export function installFocusLog(): void {
+  if (window.__ca11yFocusLog) return;
+  const log: { last: Element | null } = { last: null };
+  window.__ca11yFocusLog = log;
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Tab') log.last = null;
+    },
+    true,
+  );
+  window.addEventListener(
+    'focus',
+    (e) => {
+      const t = e.composedPath()[0];
+      if (t instanceof Element && !t.hasAttribute('data-clear-a11y-sentinel')) log.last = t;
+    },
+    true,
+  );
+}
+
+/** Options for `describeActive`. A plain string or null is the overlay selector alone. */
+export interface DescribeOptions {
+  /** Selector of the open overlay, so the element can be marked `inOverlay`. */
+  overlay: string | null;
+  /** Wait one macrotask first, so focus handlers that defer their work with `setTimeout(0)` ran. */
+  settle?: boolean;
+  /**
+   * When nothing has focus, describe the element that last received focus (`installFocusLog`)
+   * instead, marked `dropped`. Frames are left out: focus inside one isn't seen from here.
+   */
+  lastFocused?: boolean;
+}
+
+/**
+ * Describes the deepest focused element, or null when focus is on body / outside the document.
+ * With `lastFocused`, an element that received focus and lost it again is described as `dropped`.
+ */
+export async function describeActive(
+  arg: string | null | DescribeOptions,
+): Promise<ActiveInfo | null> {
+  const opts: DescribeOptions = arg !== null && typeof arg === 'object' ? arg : { overlay: arg };
+  const overlaySelector = opts.overlay;
+  if (opts.settle) await new Promise((resolve) => setTimeout(resolve, 0));
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
-  const el = h.deepActive();
+  let el = h.deepActive();
+  let dropped = false;
+  if (!el && opts.lastFocused) {
+    const last = window.__ca11yFocusLog?.last ?? null;
+    if (last && last.isConnected && last.tagName !== 'IFRAME' && last.tagName !== 'FRAME') {
+      el = last;
+      dropped = true;
+    }
+  }
   if (!el) return null;
 
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -159,6 +225,7 @@ export function describeActive(overlaySelector: string | null): ActiveInfo | nul
     frame: el.tagName === 'IFRAME' || el.tagName === 'FRAME',
     inOverlay,
     hits,
+    ...(dropped ? { dropped: true } : {}),
   };
 }
 
