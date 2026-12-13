@@ -22,7 +22,10 @@ const base = `/${(process.env['DOCS_BASE'] ?? '').replace(/^\/+|\/+$/g, '')}/`.r
   '/',
 );
 
-/** Home, getting started, a guide, both generated references, a rule page, the rule indexes, the benchmark page. */
+/**
+ * Home, getting started, a guide, both generated references, a rule page, the rule indexes, the
+ * benchmark page and the Top 25 WCAG failures post (a 7-column table at 320 px).
+ */
 const PAGES = [
   '',
   'getting-started/',
@@ -32,6 +35,7 @@ const PAGES = [
   'reference/rules/keyboard/focus-order-backward/',
   'reference/rules/by-wcag/',
   'concepts/coverage/',
+  'blog/top-25-wcag-failures/',
 ];
 const VIEWPORTS: Viewport[] = [
   { name: 'desktop', width: 1280, height: 800 },
