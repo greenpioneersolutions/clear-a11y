@@ -28,6 +28,8 @@ export interface WatchedMessage {
   inCarousel: boolean;
   inLiveRegion: boolean;
   stillShownElsewhere: boolean;
+  /** Removed while a new element with text appeared in the same place (a re-render, not a hide). */
+  replaced: boolean;
 }
 
 export interface TransientWatcher {
@@ -49,7 +51,7 @@ export interface TransientWatcher {
     /** Text of loading indicators: not waited for (they are not messages). */
     loadingPattern: string;
   }): Promise<void>;
-  /** Stops watching and lists what appeared since `mark`. */
+  /** Stops watching and lists what appeared within `maxAppearMs` of `mark`. */
   report(): WatchedMessage[];
 }
 
@@ -96,6 +98,7 @@ export function installTransientWatcher(): void {
     el: Element;
     /** Ancestors when it appeared: a container and its child that appear together are one message. */
     ancestors: Set<Element>;
+    parent: Element | null;
     text: string;
     appearedAt: number;
     goneAt: number | null;
@@ -105,7 +108,13 @@ export function installTransientWatcher(): void {
     markAt: 0,
     lastMutation: 0,
     timers: 0,
+    /** Shown with text at `mark()`. */
     baseline: new WeakSet<Element>(),
+    /** In the document at `mark()`, and whether its visibility was read (the first 4000). */
+    existing: new WeakSet<Element>(),
+    checked: new WeakSet<Element>(),
+    /** Only what appears this soon after `mark()` (ms) is credited to the action. */
+    appearLimit: 1_500,
     entries: [] as Entry[],
     tracked: new WeakSet<Element>(),
     poll: 0,
@@ -140,11 +149,20 @@ export function installTransientWatcher(): void {
   };
   const consider = (el: Element | null, now: number) => {
     if (!el || SKIP.has(el.tagName) || state.tracked.has(el) || state.baseline.has(el)) return;
+    // Past the read cap, an element that was already there is assumed to have been shown.
+    if (state.existing.has(el) && !state.checked.has(el)) return;
     if (!document.body?.contains(el) || !shown(el)) return;
     state.tracked.add(el);
     const ancestors = new Set<Element>();
     for (let p = el.parentElement; p; p = p.parentElement) ancestors.add(p);
-    state.entries.push({ el, ancestors, text: text(el), appearedAt: now, goneAt: null });
+    state.entries.push({
+      el,
+      ancestors,
+      parent: el.parentElement,
+      text: text(el),
+      appearedAt: now,
+      goneAt: null,
+    });
   };
 
   const observer = new MutationObserver((records) => {
@@ -166,9 +184,15 @@ export function installTransientWatcher(): void {
   window.__clearA11yTransient = {
     mark() {
       state.baseline = new WeakSet();
+      state.existing = new WeakSet();
+      state.checked = new WeakSet();
       const els = Array.from(document.body ? document.body.getElementsByTagName('*') : []);
-      for (const el of els.slice(0, MAX_ELEMENTS))
-        if (!SKIP.has(el.tagName) && shown(el)) state.baseline.add(el);
+      els.forEach((el, i) => {
+        state.existing.add(el);
+        if (i >= MAX_ELEMENTS || SKIP.has(el.tagName)) return;
+        state.checked.add(el);
+        if (shown(el)) state.baseline.add(el);
+      });
       state.entries = [];
       state.tracked = new WeakSet();
       state.timers = 0;
@@ -186,6 +210,7 @@ export function installTransientWatcher(): void {
       state.poll = origInterval(() => checkGone(performance.now()), 50);
     },
     wait(o) {
+      state.appearLimit = o.maxAppearMs;
       const words = new RegExp(o.wordPattern, 'gu');
       const loading = new RegExp(o.loadingPattern, 'i');
       const readingMs = (t: string) =>
@@ -205,6 +230,7 @@ export function installTransientWatcher(): void {
             state.entries.some(
               (e) =>
                 e.goneAt === null &&
+                e.appearedAt - state.markAt <= state.appearLimit &&
                 !loading.test(e.text) &&
                 !e.el.closest(PROGRESS) &&
                 now - e.appearedAt < readingMs(e.text),
@@ -222,11 +248,24 @@ export function installTransientWatcher(): void {
       observer.disconnect();
       clearInterval(state.poll);
       const bodyText = (document.body?.innerText ?? '').replace(/\s+/g, ' ');
-      const all = state.entries;
+      // Later appearances come from timers, not from the action (a "just bought" pop-up, a
+      // rotator); they are kept only to recognize re-renders.
+      const all = state.entries.filter((e) => e.appearedAt - state.markAt <= state.appearLimit);
       // Topmost only: a container and its child that appeared together are one message.
       const top = all.filter(
         (e) => !all.some((o) => o !== e && (e.ancestors.has(o.el) || o.el.contains(e.el))),
       );
+      const replaced = (e: Entry) => {
+        const gone = e.goneAt;
+        if (gone === null) return false;
+        return state.entries.some(
+          (o) =>
+            o !== e &&
+            o.goneAt === null &&
+            o.parent === e.parent &&
+            Math.abs(o.appearedAt - gone) <= 150,
+        );
+      };
       return top.map((e) => {
         const el = e.el;
         const selector =
@@ -242,6 +281,7 @@ export function installTransientWatcher(): void {
           inCarousel: !!el.closest(CAROUSEL),
           inLiveRegion: !!el.closest(LIVE) || !!el.querySelector(LIVE),
           stillShownElsewhere: e.goneAt !== null && bodyText.includes(e.text),
+          replaced: replaced(e),
         };
       });
     },
@@ -285,6 +325,9 @@ function listTargets(max: { fields: number; buttons: number }): Target[] {
           .join(' ') || el.getAttribute('aria-label'),
       ).slice(0, 80),
     }));
+  // Never press what may delete, buy or send something on a signed-in site.
+  const DESTRUCTIVE =
+    /\b(delete|remove|discard|clear|cancel|unsubscribe|sign ?out|log ?out|pay|buy|purchase|order|checkout|send|submit|reset|close account)\b/i;
   const COMPOSITE =
     'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
   const buttons = Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
@@ -298,6 +341,8 @@ function listTargets(max: { fields: number; buttons: number }): Target[] {
       if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
       if (el.hasAttribute('aria-expanded') || el.hasAttribute('aria-controls')) return false;
       if (el.closest(COMPOSITE)) return false;
+      const name = `${el.getAttribute('aria-label') ?? ''} ${(el as HTMLElement).innerText ?? ''} ${(el as HTMLInputElement).value ?? ''}`;
+      if (DESTRUCTIVE.test(name)) return false;
       return h.isVisible(el) && clickHandled(el);
     })
     .slice(0, max.buttons)
@@ -333,15 +378,21 @@ export async function probeTransientMessages(
     buttons: config.transientMessages,
   });
   const reported = new Set<string>();
+  const cut = () =>
+    d.ctx.reportIncomplete?.('time-budget', { ruleId: messageDisappearsTooQuicklyRule.id });
+  let dirty = false;
   for (const target of targets) {
     if (d.outOfTime()) break;
     if (Date.now() > deadline) {
-      d.ctx.reportIncomplete?.('time-budget', { ruleId: messageDisappearsTooQuicklyRule.id });
+      cut();
       break;
     }
-    if (d.navigatedSinceFresh()) {
+    // Start each control from a clean page when the last one left something on screen or
+    // navigated: an open overlay could take the next click.
+    if (dirty || d.navigatedSinceFresh()) {
       await d.fresh();
       await d.page.evaluate(installTransientWatcher);
+      dirty = false;
     }
     const found = await d.page.evaluate(
       ({ selector, kind }) => {
@@ -370,6 +421,9 @@ export async function probeTransientMessages(
       }
     }
     if (d.navigatedSinceFresh()) continue;
+    // A watch never runs past the probe's budget.
+    const watchMs = Math.min(MAX_WATCH_MS, Math.max(500, deadline - Date.now()));
+    const started = Date.now();
     const messages = await d.page
       .evaluate(
         async (o) => {
@@ -379,7 +433,7 @@ export async function probeTransientMessages(
         {
           quietMs: config.settleMs,
           maxAppearMs: config.maxSettleMs,
-          maxMs: MAX_WATCH_MS,
+          maxMs: watchMs,
           noticeMs: NOTICE_MS,
           perWordMs: MS_PER_WORD,
           maxReadingMs: MAX_READING_MS,
@@ -388,8 +442,10 @@ export async function probeTransientMessages(
         },
       )
       .catch(() => [] as WatchedMessage[]);
+    if (watchMs < MAX_WATCH_MS && Date.now() - started >= watchMs) cut();
+    dirty = messages.length > 0;
     for (const m of messages) {
-      if (m.goneAt === null) continue;
+      if (m.goneAt === null || m.replaced) continue;
       const visibleMs = m.goneAt - m.appearedAt;
       const tier = judgeTransientMessage({
         ...m,
@@ -412,7 +468,7 @@ export async function probeTransientMessages(
           selector: m.selector || target.selector,
           tier,
           confidence: tier === 'likely' ? 0.75 : 0.5,
-          message: `${action} shows ${quote(m.text)}, which disappears on its own after ${seconds} s, before it can be read (about ${needed} s for this message), and there is no way to keep it. People who read slowly or use magnification miss it.`,
+          message: `${action} shows ${quote(m.text)}, which disappears on its own after ${seconds} s, before it can be read (about ${needed} s for this message), and nothing on the page keeps it there. People who read slowly or use magnification miss it.`,
           ...(tier === 'needs-review'
             ? {
                 question:

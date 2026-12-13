@@ -22,8 +22,8 @@ People who read slowly, including many people with dyslexia, cognitive disabilit
 
 The probe runs in the default state, after engine-at's other probes, on a fresh load of the page. The listener spy (installed before the page's own scripts) shows which controls have handlers:
 
-1. **Pick the controls.** Up to `at.transientMessages` (default 6) fields that have a `focus` or `focusin` handler, on the field, an ancestor or the document. Then up to as many plain buttons that have a click handler. Disclosure and popup buttons (`aria-expanded`, `aria-controls`, `aria-haspopup`), submit buttons and controls inside dialogs, menus and other composite widgets are skipped.
-2. **Act and watch.** For each control, a watcher notes what is visible with text, then the probe focuses the field or presses the button. A `MutationObserver` on children, text, `class`, `style`, `hidden`, `aria-hidden` and `open` notices text that becomes visible. The same observer and a 50 ms poll notice when that text is hidden, removed or emptied again.
+1. **Pick the controls.** Up to `at.transientMessages` (default 6) fields that have a `focus` or `focusin` handler, on the field, an ancestor or the document. Then up to as many plain buttons that have a click handler. Skipped: disclosure and popup buttons (`aria-expanded`, `aria-controls`, `aria-haspopup`), submit buttons, controls inside dialogs, menus and other composite widgets, and buttons named like they delete, buy, send or sign out.
+2. **Act and watch.** For each control, a watcher notes what is visible with text, then the probe focuses the field or presses the button. A `MutationObserver` on children, text, `class`, `style`, `hidden`, `aria-hidden` and `open` notices text that becomes visible. Only text that appears while the page settles after the action (`at.maxSettleMs`, 1.5 s at most) counts. Pop-ups and rotators that appear later on their own timers aren't credited to the action. The same observer and a 50 ms poll notice when that text is hidden, removed or emptied again. A message whose element is swapped for a new one in the same place (a framework re-render) isn't counted as gone. When something appeared, the page is reloaded before the next control.
 3. **Wait only when something could take it away.** The watcher counts timers (`setTimeout` and `setInterval` of 100 ms or more) and CSS animations or transitions started after the action. Without one, nothing can hide the message on its own, so the probe moves on as soon as the DOM is quiet (`at.settleMs`). With one, it waits until every new message is gone or has stayed for its reading time.
 4. **Compare with the reading time.** A message that was on screen for less than its reading time is reported.
 
@@ -43,16 +43,16 @@ This is a floor, not a pass mark. [SC 2.2.1](https://www.w3.org/WAI/WCAG22/Under
 | Message gone before its reading time                                       | `likely`       |
 | Message gone before its reading time, but it holds a link, button or field | `needs-review` |
 | Message stays its reading time or longer, or until the user acts           | no finding     |
-| Loading text ("Loading…", `aria-busy`, a spinner), replaced by a result    | no finding     |
+| Loading text ("Loading…", "Adding to basket…", `aria-busy`, a spinner)     | no finding     |
 | Dialogs, menus, listboxes and tooltips (see `visual/hover-content-*`)      | no finding     |
 | Carousels and tickers (see `visual/motion-without-pause`)                  | no finding     |
 | The same text is still visible elsewhere on the page afterwards            | no finding     |
 
-A message that holds a control is `needs-review` because it may stop its timer while it has focus or the pointer is over it, and the probe doesn't test that. When the message element itself is removed, the finding points at its closest container that appeared with it, or at the control that showed it.
+A message that holds a control is `needs-review` because it may stop its timer while it has focus or the pointer is over it, and the probe doesn't test that. A plain-text message is `likely`, not `violation`: the probe doesn't test whether it pauses on hover either. When a container appeared together with the message (an empty status region that got the toast), the finding points at the container. When the message element was removed and nothing around it appeared with it, the finding points at the control that showed it.
 
-The probe has its own time budget, `at.transientBudgetMs` (default 8 seconds). When the budget runs out with controls left, the page view is reported as cut short for this rule only ([ADR 0026](../../adr/0026-run-analytics-v2.md)).
+The probe has its own time budget, `at.transientBudgetMs` (default 8 seconds), and a watch never runs past it. When the budget runs out with controls left or cuts a watch short, the page view is reported as cut short for this rule only ([ADR 0026](../../adr/0026-run-analytics-v2.md)).
 
-Not covered: messages shown on page load or by a timer with no user action, messages after a form submits (the page may navigate), and messages that are replaced by other text instead of removed.
+Not covered: messages shown on page load or by a timer with no user action, messages after a form submits (the page may navigate), messages replaced by other text instead of removed, and elements past the first 4,000 on a page that were already there (they are assumed to have been shown).
 
 ## How to fix
 

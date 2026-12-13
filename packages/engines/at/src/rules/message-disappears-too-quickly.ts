@@ -71,9 +71,12 @@ export function judgeTransientMessage(m: TransientMessage): Tier | null {
   return m.hasFocusable ? 'needs-review' : 'likely';
 }
 
-/** Text that reads like a loading or progress indicator. */
+/**
+ * Text that reads like a loading or progress indicator: a known word ("Loading", "Saving"), a
+ * percentage, or a short phrase ending in an ellipsis ("Adding to basket…").
+ */
 export const LOADING_TEXT =
-  /^(loading|saving|sending|submitting|uploading|processing|please wait|searching|updating)\b.{0,20}$|^\d{1,3}\s?%$/i;
+  /^(loading|saving|sending|submitting|uploading|processing|please wait|searching|updating)\b.{0,20}$|^\d{1,3}\s?%$|^.{1,40}(…|\.\.\.)$/i;
 
 /** Pure: does this text read like a loading indicator rather than a message? */
 export function isLoadingText(text: string): boolean {

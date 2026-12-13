@@ -66,6 +66,8 @@ describe('at/message-disappears-too-quickly', () => {
     expect(isLoadingText('Loading…')).toBe(true);
     expect(isLoadingText('Saving changes')).toBe(true);
     expect(isLoadingText('45%')).toBe(true);
+    expect(isLoadingText('Adding to basket…')).toBe(true);
+    expect(isLoadingText('Checking availability...')).toBe(true);
     expect(isLoadingText('Saved')).toBe(false);
     expect(isLoadingText('Loading times are long on Mondays, please call ahead to check.')).toBe(
       false,
