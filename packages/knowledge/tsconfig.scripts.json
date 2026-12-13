@@ -9,7 +9,7 @@
     "types": ["node", "vitest/globals"],
     "lib": ["es2023", "dom", "dom.iterable"]
   },
-  "include": ["scripts/**/*.ts", "src/lib/types.ts"],
+  "include": ["scripts/**/*.ts", "src/lib/types.ts", "src/lib/axe-pages.ts"],
   "references": [
     { "path": "../core/tsconfig.lib.json" },
     { "path": "../ai/tsconfig.lib.json" },

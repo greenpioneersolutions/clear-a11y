@@ -1,5 +1,6 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
 import { compareSc, layerOf } from '@clear-a11y/core';
+import { axePageCatalogDrift } from '@clear-a11y/knowledge';
 import {
   dropParagraphStartingWith,
   extractTitle,
@@ -87,7 +88,9 @@ const axeFileId = (path: string) =>
 
 /**
  * Checks our pages for axe-core rules: each page in docs/rules/static/ (other than index.md) has
- * `axe: <its file name>`, and the id is a rule the static layer runs (`axeRuleCatalog()`).
+ * `axe: <its file name>`, the id is a rule the static layer runs (`axeRuleCatalog()`), and its WCAG
+ * criteria and Deque link match the installed axe-core (`axePageCatalogDrift`, shared with the
+ * knowledge generator, so an axe-core upgrade fails both builds with the same message).
  * The knowledge generator checks their sections and fixtures.
  */
 export function axeDrift(
@@ -96,7 +99,7 @@ export function axeDrift(
   axeVersion = 'installed',
 ): string[] {
   const errors: string[] = [];
-  const known = new Set(axeRules.map((r) => r.id));
+  const known = new Map(axeRules.map((r) => [r.id, r]));
   for (const doc of docs) {
     const file = axeFileId(doc.path);
     const axe = doc.data['axe'];
@@ -119,9 +122,18 @@ export function axeDrift(
       errors.push(
         `${doc.path}: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).`,
       );
-    if (!known.has(file))
+    const rule = known.get(file);
+    if (!rule)
       errors.push(
         `${doc.path}: axe-core ${axeVersion} has no rule "${file}" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.`,
+      );
+    else
+      errors.push(
+        ...axePageCatalogDrift(
+          { path: doc.path, wcag: doc.data['wcag'], markdown: doc.body },
+          rule,
+          axeVersion,
+        ),
       );
   }
   return errors;

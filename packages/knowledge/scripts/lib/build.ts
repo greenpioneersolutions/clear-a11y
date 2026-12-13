@@ -10,6 +10,7 @@ import type {
   RuleSections,
   ScCoverage,
 } from '../../src/lib/types.ts';
+import { axePageCatalogDrift } from '../../src/lib/axe-pages.ts';
 import {
   absolutizeLinks,
   codeBlocks,
@@ -194,6 +195,10 @@ const SECTION_FIELDS: Record<string, keyof RuleSections | 'examples'> = {
   limitations: 'limitations',
   examples: 'examples',
   fixtures: 'examples',
+  // Sections of our pages for axe-core rules (AXE_PAGE_SECTIONS).
+  'correct pattern': 'correctPattern',
+  retest: 'retest',
+  'further reading': 'furtherReading',
 };
 
 /** Engine key for `--engines` / `scan_url { engines }`; null for repo lint (re-run a repo scan). */
@@ -284,15 +289,20 @@ const collapse = (code: string) => code.replace(/\s+/g, ' ').trim();
  * in the frontmatter. The id must be one the static layer runs (`axeRuleCatalog()`), the page has
  * every section in AXE_PAGE_SECTIONS, its Examples link a correct-pattern fixture that exists, and
  * each code block under "Correct pattern" is in that fixture (so the fixture proves the example).
- * The static overview page (docs/rules/static/index.md) links every axe page.
+ * The static overview page (docs/rules/static/index.md) links every axe page. The page's `wcag`
+ * and its Deque link must match the installed axe-core (axePageCatalogDrift), so an upgrade that
+ * changes or removes the rule fails the build. Returns the pages of rules the static layer runs,
+ * by axe id, for their entries in the index.
  */
 function checkAxePages(
   docs: readonly ParsedDoc[],
   input: BuildInput,
   fileUrl: (p: string) => string,
   errors: string[],
-): void {
-  const known = new Set(input.axeRules.map((r) => r.id));
+): Map<string, ParsedDoc> {
+  const pages = new Map<string, ParsedDoc>();
+  const known = new Map(input.axeRules.map((r) => [r.id, r]));
+  const sourceOf = new Map(input.docs.map((d) => [d.path, d.source]));
   const overview = input.docs.find((d) => d.path === FAMILY_DOCS.static)?.source ?? '';
   for (const doc of docs) {
     const file = /^docs\/rules\/static\/([^/]+)\.md$/.exec(doc.path)?.[1];
@@ -317,10 +327,21 @@ function checkAxePages(
       );
       continue;
     }
-    if (!known.has(file))
+    const rule = known.get(file);
+    if (!rule)
       errors.push(
         `${doc.path}: axe-core ${input.axeVersion} has no rule "${file}" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.`,
       );
+    else {
+      pages.set(file, doc);
+      errors.push(
+        ...axePageCatalogDrift(
+          { path: doc.path, wcag: doc.data['wcag'], markdown: sourceOf.get(doc.path) ?? '' },
+          rule,
+          input.axeVersion,
+        ),
+      );
+    }
     if (doc.data['tier'] !== undefined)
       errors.push(
         `${doc.path}: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).`,
@@ -354,6 +375,7 @@ function checkAxePages(
         );
     });
   }
+  return pages;
 }
 
 const firstParagraphs = (markdown: string, count: number) =>
@@ -363,7 +385,37 @@ const firstParagraphs = (markdown: string, count: number) =>
     .slice(0, count)
     .join('\n\n');
 
+/** Markdown inline syntax removed: links keep their text, code spans and emphasis their content. */
+export const plainText = (markdown: string): string =>
+  markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?![\w*])/g, '$1$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * A one-paragraph plain-text summary of a page section, for an axe entry's `description` and `fix`
+ * (shown as plain text, for example in the HTML report): the first prose paragraph (not a code
+ * block, list, table or quote), without a trailing sentence that only introduces a list.
+ */
+export function summaryOf(markdown: string): string {
+  const para =
+    markdown
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .find((p) => p && !/^(```|~~~|[-*+] |\d+\. |\||>|#)/.test(p)) ?? '';
+  const text = plainText(para);
+  if (!text.endsWith(':')) return text;
+  const cut = text.lastIndexOf('. ', text.length - 1);
+  return cut > 0 ? text.slice(0, cut + 1) : text.replace(/:$/, '.');
+}
+
 const sortedSc = (scs: Iterable<string>) => [...new Set(scs)].sort(compareSc);
+
+const AXE_TIER_NOTE =
+  'violation when axe-core is certain; needs-review (with a yes/no question) when axe reports the element as incomplete.';
 
 const AI_TIER_NOTE =
   'AI findings are likely or needs-review, never violation. The AI layer is off by default and needs a model provider you configure; the MCP server never calls a model.';
@@ -529,17 +581,47 @@ export function buildIndex(input: BuildInput): BuildOutput {
     }
   }
 
-  // Our own pages for axe-core rules are checked here. Using them in the axe entries below (and so
-  // in fix_guidance, explain and the report) is #145; until then each entry keeps the Deque link.
-  checkAxePages(docs, input, fileUrl, errors);
+  // Our own pages for axe-core rules: checked here, then used for their rules' entries below.
+  const axePages = checkAxePages(docs, input, fileUrl, errors);
 
-  // axe-core rules (static layer): facts and a link, never Deque's prose.
+  // axe-core rules (static layer): our page when we wrote one, else facts and a link to Deque
+  // University (never Deque's prose). Either way the Deque link stays in `links`.
   const staticDoc = familyDoc('static', 'Static rules (axe-core)');
   if (staticDoc) {
     for (const axe of input.axeRules) {
       const id = `static/${axe.id}`;
       checkSc(id, axe.wcag);
       const wcag = sortedSc(axe.wcag);
+      const deque: Link = {
+        label: `Deque University: ${axe.id} (axe-core ${input.axeVersion})`,
+        url: axe.helpUrl,
+      };
+      const page = axePages.get(axe.id);
+      if (page) {
+        const { sections, examples } = sectionsOf(page);
+        entries.push({
+          id,
+          source: 'axe',
+          engine: 'engine-static',
+          layer: 'static',
+          engineKey: 'static',
+          title: String(page.data['title'] ?? page.title ?? `axe-core rule ${axe.id}`),
+          description: summaryOf(sections.whatItCatches ?? ''),
+          wcag,
+          tier: 'violation',
+          tierNote: AXE_TIER_NOTE,
+          fix: summaryOf(sections.howToFix ?? ''),
+          doc: { path: page.path, url: ruleUrl(id), shared: false },
+          sections,
+          codeExamples: [
+            ...codeBlocks(sections.howToFix ?? ''),
+            ...codeBlocks(sections.correctPattern ?? ''),
+          ],
+          fixtures: fixtureLinks(examples, page.path, fileUrl),
+          links: [deque],
+        });
+        continue;
+      }
       entries.push({
         id,
         source: 'axe',
@@ -550,16 +632,13 @@ export function buildIndex(input: BuildInput): BuildOutput {
         description: `The axe-core rule "${axe.id}", run by the static layer on every page and state. It maps to WCAG ${wcag.join(', ')}. What it checks is described on Deque University (linked).`,
         wcag,
         tier: 'violation',
-        tierNote:
-          'violation when axe-core is certain; needs-review (with a yes/no question) when axe reports the element as incomplete.',
+        tierNote: AXE_TIER_NOTE,
         fix: `Each finding's fix text carries axe-core's summary for that element. The rule page on Deque University explains the check and how to fix it: ${axe.helpUrl}`,
         doc: { path: staticDoc.path, url: ruleUrl(staticDoc.key), shared: true },
         sections: {},
         codeExamples: [],
         fixtures: [],
-        links: [
-          { label: `Deque University: ${axe.id} (axe-core ${input.axeVersion})`, url: axe.helpUrl },
-        ],
+        links: [deque],
       });
     }
   }

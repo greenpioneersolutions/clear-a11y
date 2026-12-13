@@ -377,6 +377,9 @@ importers:
       '@clear-a11y/engine-static':
         specifier: workspace:*
         version: link:../../packages/engines/static
+      '@clear-a11y/knowledge':
+        specifier: workspace:*
+        version: link:../../packages/knowledge
       '@clear-a11y/repo':
         specifier: workspace:*
         version: link:../../packages/repo
@@ -992,6 +995,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      '@clear-a11y/knowledge':
+        specifier: workspace:*
+        version: link:../knowledge
       '@clear-a11y/ui':
         specifier: workspace:*
         version: link:../ui

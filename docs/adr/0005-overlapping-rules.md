@@ -41,3 +41,11 @@ Findings from a group on different elements or in different states are left alon
 - **Turn axe's rule off in `engine-static`.** Rejected: axe's rule is a W3C ACT implementation (rule 2ee8b8) and is a deterministic `violation` source; users who run `--only static` would lose it.
 - **Drop `at/label-in-name`.** Rejected: it covers form fields named by `aria-label` whose `<label>` says something else, which axe does not check, and it carries better evidence (the visible label and the accessibility-tree snippet).
 - **Dedupe every finding that shares a selector and a success criterion.** Rejected: different barriers often share both (for example two different 1.3.1 problems on one form), and merging them would hide real issues.
+
+## Addendum (2026-12-12): which rule page a merged finding shows
+
+Our own pages for axe-core rules (#126, `docs/rules/static/<axe-id>.md`) raised the question of which page a merged finding sends people to (#145). The kept finding is often an axe one (it is a `violation`), and most axe rules have no page of ours yet, while the engine rule it absorbed usually does.
+
+**Decision: our rule page first, linking the axe rule's page.** Fix guidance for a finding (`fix_guidance`, `fix_context`, `clear-a11y fix` and the HTML report's "How to fix" and "Fix guide") comes from the first rule among the finding's own rule and its `evidence.data.alsoReportedBy` list that is one of our engine rules with its own page. Failing that, it comes from any of them with a page of ours (an axe rule page), and failing that from the finding's own rule. When the guide is another rule's page, the answer says so (`guideRuleId` in `fix_guidance`, "found the same barrier" in the report) and still links the finding's own rule: our axe page if there is one, else Deque University.
+
+Nothing about the finding changes: its id, rule id, engine, tier, message and verify plan (re-scan the layer that produced it, then filter to its rule id) are its own, as above. `ruleGuide` in `@clear-a11y/knowledge` makes the choice, and the reporter and the MCP tools call it, so every surface agrees.

@@ -14,6 +14,7 @@
     "@astrojs/starlight": "catalog:",
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/engine-static": "workspace:*",
+    "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/repo": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "astro": "catalog:",

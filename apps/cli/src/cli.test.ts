@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createFinding, diffScans, summarize, type ScanResult } from '@clear-a11y/core';
+import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import {
   scanRepo,
   VERSION,
@@ -528,6 +529,20 @@ describe('explain', () => {
     expect(text).toContain('https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html');
     expect(text).toContain(':focus-visible');
     expect(text).toContain("clear-a11y scan '<page url>' --engines keyboard");
+  });
+
+  it('explains an axe rule from our page when we have one, and links Deque when we do not', async () => {
+    const page = await runExplain('color-contrast');
+    expect(page.code).toBe(0);
+    expect(page.text).toMatch(/^# Text with too little contrast against its background/);
+    expect(page.text).toContain('## Correct pattern (no findings)');
+    expect(page.text).toContain('.plan .note');
+    expect(page.text).toContain('reference/rules/static/color-contrast/');
+    const noPage = KNOWLEDGE.rules.find((r) => r.source === 'axe' && r.doc.shared)?.id ?? '';
+    const link = await runExplain(noPage);
+    expect(link.code).toBe(0);
+    expect(link.text).toContain('https://dequeuniversity.com/rules/axe/');
+    expect(link.text).not.toContain('## Correct pattern');
   });
 
   it('looks up a success criterion by number or title words', async () => {
