@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery slot: the postcode field takes focus back</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      main { max-width: 40rem; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid #595959; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Choose a delivery slot</h1>
+      <p><a id="basket" href="#basket-summary">Back to your basket</a></p>
+      <!-- Seeded barrier (2.1.2): the postcode field checks itself when it loses focus and, while it
+           is empty or not a postcode, puts focus back on itself a moment later. Tab and Shift+Tab
+           both leave it, but focus comes straight back, so keyboard users can't reach anything
+           else on the page. -->
+      <label for="postcode">Postcode</label>
+      <input id="postcode" name="postcode" autocomplete="postal-code" />
+      <p><button id="find-slots" type="button">Find slots</button></p>
+      <p><a id="help" href="#delivery-help">Delivery help</a></p>
+    </main>
+    <script>
+      const postcode = document.getElementById('postcode');
+      postcode.addEventListener('blur', () => {
+        if (!/^[A-Z]{1,2}\d/i.test(postcode.value.trim())) {
+          setTimeout(() => postcode.focus(), 10);
+        }
+      });
+    </script>
+  </body>
+</html>

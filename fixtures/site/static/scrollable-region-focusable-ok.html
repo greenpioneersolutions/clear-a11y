@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a scrolling area the keyboard can reach</title>
+    <!-- Correct pattern for docs/rules/static/scrollable-region-focusable.md: the CSS and HTML below are the page's
+         "Correct pattern" code, so this page proves the example produces no finding. -->
+    <style>
+      .terms {
+        box-sizing: border-box;
+        max-width: 280px;
+        height: 120px;
+        overflow: auto;
+        padding: 0 8px;
+        border: 1px solid #767676;
+        background: #ffffff;
+      }
+      .terms:focus-visible {
+        outline: 3px solid #1a5fb4;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a scrolling area the keyboard can reach</h1>
+      <h2 id="terms-title">Terms of use</h2>
+      <div class="terms" tabindex="0" role="region" aria-labelledby="terms-title">
+        <p>1. You must be 16 or older to open an account.</p>
+        <p>2. Keep your password to yourself. You are responsible for what happens in your account.</p>
+        <p>3. We may close accounts that are used to send spam or to harm other people.</p>
+        <p>4. You can close your account at any time from the settings page.</p>
+        <p>5. We will tell you by email at least 30 days before these terms change.</p>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: dropdowns with labels</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: dropdowns with labels</h1>
+      <!-- Correct pattern for docs/rules/static/select-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <form action="/results" method="get">
+        <p>
+          <label for="sort">Sort by</label>
+          <select id="sort" name="sort">
+            <option value="popular">Most popular</option>
+            <option value="price-asc">Price, low to high</option>
+            <option value="price-desc">Price, high to low</option>
+          </select>
+        </p>
+        <p>
+          <label for="size">Shoe size (EU)</label>
+          <select id="size" name="size">
+            <option value="">Any size</option>
+            <option value="40">40</option>
+            <option value="41">41</option>
+            <option value="42">42</option>
+          </select>
+        </p>
+        <p><button type="submit">Show results</button></p>
+      </form>
+    </main>
+  </body>
+</html>

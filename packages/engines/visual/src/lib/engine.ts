@@ -6,6 +6,7 @@ import { ENGINE_NAME, VisualRun } from './context.js';
 import { checkHoverContent } from './hover.js';
 import { checkAnimatedImages } from './animated-images.js';
 import { measureLayout } from './layout.js';
+import { checkLinkColorOnly } from './links.js';
 import { checkMotion } from './motion.js';
 import { checkOrientation } from './orientation.js';
 import { ensureProbe } from './probe.js';
@@ -21,7 +22,7 @@ const BUDGET_SHARE = 0.8;
 
 /**
  * Measures what low-vision and mobile users see: reflow, text resize, text spacing, real-pixel
- * contrast, target size and content on hover or focus.
+ * contrast, links told apart by color alone, target size and content on hover or focus.
  *
  * The engine changes the viewport, injects styles and moves the pointer, so it keeps the default
  * `mutatesPage` (the runner gives it a fresh page). Each check restores what it changed.
@@ -56,6 +57,7 @@ export function createVisualEngine(): Engine {
         [config.targetSize, 'target size', () => checkTargetSize(run)],
         [config.contrast, 'contrast', () => checkTextContrast(run)],
         [config.nonTextContrast, 'non-text contrast', () => checkNonTextContrast(run)],
+        [config.linkColor, 'link color', () => checkLinkColorOnly(run)],
         [config.textSpacing, 'text spacing', () => checkTextSpacing(run, base)],
         [config.textResize, 'text resize', () => checkTextResize(run, base)],
         [config.reflow, 'reflow', () => checkReflow(run, base)],

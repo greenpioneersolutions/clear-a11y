@@ -37,6 +37,7 @@
           "{projectRoot}/scripts/**/*",
           "!{projectRoot}/scripts/**/*.test.ts",
           "{projectRoot}/src/lib/types.ts",
+          "{projectRoot}/src/lib/axe-pages.ts",
           "{projectRoot}/package.json",
           "{workspaceRoot}/docs/rules/**/*.md",
           "{workspaceRoot}/bench-results/latest.json",
@@ -70,6 +71,17 @@
           "generate",
           "^build"
         ]
+      },
+      "rank-axe-rules": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": false,
+        "options": {
+          "command": "node scripts/rank-axe-rules.ts",
+          "cwd": "{projectRoot}"
+        }
       }
     }
   },
@@ -79,6 +91,7 @@
   },
   "devDependencies": {
     "@clear-a11y/ai": "workspace:*",
+    "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/engine-static": "workspace:*",
     "@clear-a11y/engine-widgets": "workspace:*",
     "@clear-a11y/repo": "workspace:*",

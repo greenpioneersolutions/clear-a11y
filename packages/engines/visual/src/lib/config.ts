@@ -7,6 +7,8 @@ export const VisualConfigSchema = z.looseObject({
   textSpacing: z.boolean().default(true),
   contrast: z.boolean().default(true),
   nonTextContrast: z.boolean().default(true),
+  /** SC 1.4.1: links in text told apart from the text around them by color alone. */
+  linkColor: z.boolean().default(true),
   targetSize: z.boolean().default(true),
   hover: z.boolean().default(true),
   /** SC 2.2.2: moving, blinking or auto-updating content without a pause control. */

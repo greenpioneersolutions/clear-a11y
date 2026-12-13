@@ -103,6 +103,17 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/placeholder-only-label-ok.html')).toEqual([]);
     });
 
+    it('finds a menu whose shown option is its only label (#129)', async () => {
+      const f = expectFinding(await scan('at/select-option-only-label.html'), {
+        ruleId: 'at/placeholder-only-label',
+        selector: '#topic',
+      });
+      expect(f.wcag).toContain('3.3.2');
+      expect(f.message).toContain('"Choose a topic"');
+      expect(f.evidence.data).toMatchObject({ shownOption: 'Choose a topic', textBeside: false });
+      expect(await scan('at/select-option-only-label-ok.html')).toEqual([]);
+    });
+
     it('finds a visible label missing from the accessible name', async () => {
       const f = expectFinding(await scan('at/label-in-name.html'), {
         ruleId: 'at/label-in-name',
@@ -341,6 +352,20 @@ describe('engine-at (integration)', () => {
       expect(await scan('wcag/2-1-4-character-key-shortcuts-ok.html')).toEqual([]);
     });
 
+    it('presses punctuation shortcuts and tries the controls on the page (#141)', async () => {
+      const f = expectFinding(await scan('wcag/2-1-4-character-key-shortcuts-symbol.html'), {
+        ruleId: 'at/character-key-shortcut',
+        selector: 'html',
+      });
+      const keys = (f.evidence.data?.['keys'] as Array<{ key: string }>).map((k) => k.key);
+      expect(keys).toEqual(expect.arrayContaining(['+', '-']));
+      // "Show keyboard hints" sounds like a shortcut setting and was tried; it doesn't stop them.
+      // "Show room names" isn't about shortcuts, so it is never credited or tried.
+      expect(f.evidence.data?.['controlsTried']).toEqual(['Show keyboard hints']);
+      // A "Keyboard shortcuts" disclosure holds a working off switch and an Alt remap.
+      expect(await scan('wcag/2-1-4-character-key-shortcuts-settings-ok.html')).toEqual([]);
+    });
+
     it('finds actions that fire on pointer down', async () => {
       const findings = await scan('wcag/2-5-2-pointer-cancellation.html');
       expect(findings.map((f) => f.target.selector).sort()).toEqual([
@@ -494,6 +519,132 @@ describe('engine-at (integration)', () => {
         await createAtEngine().run({ ...fx.ctx, reportIncomplete: (r) => seen.push(r) });
         expect(seen).toContain('cap');
       });
+    });
+  });
+
+  describe('structure shown only by styling (1.3.1)', () => {
+    it('finds text styled as headings, and leaves real headings and bold text alone', async () => {
+      const findings = await scan('at/fake-heading.html');
+      for (const selector of ['#plots-title', '#water-title']) {
+        const f = expectFinding(findings, { ruleId: 'at/fake-heading', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toBeTruthy();
+      }
+      expect(findings.filter((f) => f.ruleId === 'at/fake-heading')).toHaveLength(2);
+      expect(await scan('at/fake-heading-ok.html')).toEqual([]);
+    });
+
+    it('finds bullet lines split by <br> and numbered paragraphs, and leaves real lists alone', async () => {
+      const findings = await scan('at/fake-list.html');
+      const bullets = expectFinding(findings, { ruleId: 'at/fake-list', selector: '#ingredients' });
+      expect(bullets.tier).toBe('likely');
+      expect(bullets.evidence.data?.['items']).toEqual([
+        '• 100 g plain flour',
+        '• 2 large eggs',
+        '• 300 ml milk',
+      ]);
+      const steps = expectFinding(findings, { ruleId: 'at/fake-list', selector: '#method' });
+      expect(steps.evidence.data?.['marker']).toBe('1.');
+      expect(await scan('at/fake-list-ok.html')).toEqual([]);
+    });
+
+    it('finds header rows made of <td> cells, in <thead>, bold or shaded', async () => {
+      const findings = await scan('at/table-header-not-marked.html');
+      const thead = expectFinding(findings, {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#sessions',
+      });
+      expect(thead.tier).toBe('likely');
+      expect(thead.evidence.data?.['reason']).toBe('thead');
+      const shaded = expectFinding(findings, {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#prices',
+      });
+      expect(shaded.evidence.data?.['reason']).toBe('background');
+      // The known seeded miss (PROGRESS.md): a bold first row of <td>.
+      expectFinding(await scan('wcag/1-3-1-info-relationships.html'), {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#delivery-table',
+      });
+      expect(await scan('at/table-header-not-marked-ok.html')).toEqual([]);
+    });
+
+    it('finds field hints the field does not reference, and accepts linked hints', async () => {
+      const findings = await scan('at/hint-not-associated.html');
+      const postcode = expectFinding(findings, {
+        ruleId: 'at/hint-not-associated',
+        selector: '#card-postcode',
+      });
+      expect(postcode.tier).toBe('needs-review');
+      expect(postcode.evidence.data?.['hint']).toBe('For example, AB1 2CD');
+      expectFinding(findings, { ruleId: 'at/hint-not-associated', selector: '#card-pin' });
+      expect(await scan('at/hint-not-associated-ok.html')).toEqual([]);
+    });
+
+    it('finds words inserted with CSS, once per text, and leaves decoration alone', async () => {
+      const findings = await scan('at/css-generated-content.html');
+      const opening = expectFinding(findings, {
+        ruleId: 'at/css-generated-content',
+        selector: '#opening',
+      });
+      expect(opening.tier).toBe('needs-review');
+      expect(opening.evidence.data?.['text']).toBe('8am, seven days a week');
+      const vegan = expectFinding(findings, {
+        ruleId: 'at/css-generated-content',
+        selector: '#soup',
+      });
+      expect(vegan.evidence.data?.['elements']).toHaveLength(2);
+      expect(findings.filter((f) => f.ruleId === 'at/css-generated-content')).toHaveLength(2);
+      expect(await scan('at/css-generated-content-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('content language', () => {
+    it('finds an English page whose <html lang> says German', async () => {
+      const findings = await scan('at/page-language-mismatch.html');
+      const f = expectFinding(findings, {
+        ruleId: 'at/page-language-mismatch',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['3.1.1']);
+      expect(f.evidence.data).toMatchObject({ declared: 'de', detected: 'en' });
+      expect(findings.filter((x) => x.ruleId === 'at/part-language-mismatch')).toEqual([]);
+      expect(await scan('at/page-language-mismatch-ok.html')).toEqual([]);
+    });
+
+    it('finds passages marked with the wrong lang or none, and leaves a mixed page alone', async () => {
+      const findings = await scan('at/part-language-mismatch.html');
+      const motto = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#motto',
+      });
+      expect(motto.evidence.data).toMatchObject({ declared: 'it', detected: 'de' });
+      const notice = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#notice-es',
+      });
+      expect(notice.evidence.data).toMatchObject({ declared: 'en', detected: 'es' });
+      const greeting = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#greeting',
+      });
+      expect(greeting.tier).toBe('needs-review');
+      expect(greeting.evidence.data?.['detected']).toBe('fr');
+      const image = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#map-img',
+      });
+      expect(image.evidence.data).toMatchObject({ declared: 'nl', detected: 'en' });
+      const gallery = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#gallery',
+      });
+      expect(gallery.evidence.data).toMatchObject({ declared: 'de', detected: 'en' });
+      for (const f of findings.filter((x) => x.ruleId.endsWith('language-mismatch')))
+        expect(f.tier).not.toBe('violation');
+      expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
+      expect(await scan('at/part-language-mismatch-ok.html')).toEqual([]);
     });
   });
 

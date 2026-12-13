@@ -9,13 +9,14 @@ import {
   type SearchDoc,
   type SearchKind,
 } from '@clear-a11y/ui';
-import { shortUrl, TIER_LABEL, type RenderedFinding } from './finding.js';
+import { fixTextOf, shortUrl, TIER_LABEL, type RenderedFinding } from './finding.js';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The slice of a finding the report app needs to group, page and label it. */
-export function toAppFinding({ finding: f, n, rule }: RenderedFinding): AppFinding {
-  const fix = f.fix ?? rule?.fix;
+export function toAppFinding(item: RenderedFinding): AppFinding {
+  const { finding: f, n, rule } = item;
+  const fix = fixTextOf(item);
   return {
     n,
     tier: f.tier,

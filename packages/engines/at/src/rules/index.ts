@@ -1,5 +1,12 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
+import { partLanguageMismatchRule } from './part-language-mismatch.js';
+import { pageLanguageMismatchRule } from './page-language-mismatch.js';
+import { cssGeneratedContentRule } from './css-generated-content.js';
+import { hintNotAssociatedRule } from './hint-not-associated.js';
+import { tableHeaderNotMarkedRule } from './table-header-not-marked.js';
+import { fakeListRule } from './fake-list.js';
+import { fakeHeadingRule } from './fake-heading.js';
 import { announcementOrderRule } from './announcement-order.js';
 import { announcementRedundantRule } from './announcement-redundant.js';
 import { landmarkNavigationRule } from './landmark-navigation.js';
@@ -30,6 +37,13 @@ import { expandedStateMissingRule } from './expanded-state-missing.js';
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
   messageDisappearsTooQuicklyRule,
+  partLanguageMismatchRule,
+  pageLanguageMismatchRule,
+  cssGeneratedContentRule,
+  hintNotAssociatedRule,
+  tableHeaderNotMarkedRule,
+  fakeListRule,
+  fakeHeadingRule,
   announcementOrderRule,
   announcementRedundantRule,
   landmarkNavigationRule,

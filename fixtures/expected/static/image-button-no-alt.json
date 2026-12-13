@@ -1,0 +1,15 @@
+{
+  "page": "static/image-button-no-alt.html",
+  "title": "Search: image button without alt text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/image-button-no-alt#1",
+      "wcag": ["1.1.1", "4.1.2"],
+      "selector": "#search-go",
+      "layer": "static",
+      "description": "The search button is an image input with no alt, so screen readers announce only a generic name the browser fills in, such as 'Submit', which doesn't say what it does.",
+      "ruleId": "static/input-image-alt"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/keyboard-trap-refocus-ok.html",
+  "title": "Delivery slot: the postcode field checks itself without taking focus back",
+  "correctPattern": true,
+  "issues": []
+}

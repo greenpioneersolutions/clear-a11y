@@ -43,6 +43,8 @@ If you must keep the element, add `tabindex="0"`, a `role` and Enter/Space key h
 
 The engine asks the browser (DevTools protocol `DOMDebugger.getEventListeners` over the whole tree, including shadow roots) which elements have click-like listeners. Listeners on `window`, `document` and `<body>` are event delegation and are ignored. Elements with `onclick`, and the topmost element of each `cursor: pointer` region, are added. A candidate is reported when it is visible and neither it, an ancestor nor a descendant can take focus (a `<label>` for a control counts as focusable).
 
+Controls inside a panel without a dialog role, such as a lightbox's close "button" built from a `<span>`, are hidden in the default state. When the engine opens such a panel with its behaviour probe (see [`keyboard/overlay-focus-not-moved`](overlay-focus-not-moved.md#how-its-detected)), it runs this check on the controls inside it. It skips this when the trigger is a button the state explorer clicks itself, because the explorer opens the panel as a state where this check already runs.
+
 ## Limitations
 
 - Delegated handlers (one listener on the document) are invisible to this check.

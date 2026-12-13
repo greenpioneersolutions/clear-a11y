@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign up: scrolling terms box that keyboard users can't reach</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      .terms { max-width: 280px; background: #fff; height: 120px; overflow: auto; border: 1px solid #767676; padding: 0 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create your account</h1>
+      <h2 id="terms-title">Terms of use</h2>
+      <!-- Seeded barrier: the box scrolls, but it holds only text and has no tabindex, so it can't
+           be focused and keyboard users can't scroll it to read the rest (WCAG 2.1.1). -->
+      <div id="terms" class="terms">
+        <p>1. You must be 16 or older to open an account.</p>
+        <p>2. Keep your password to yourself. You are responsible for what happens in your account.</p>
+        <p>3. We may close accounts that are used to send spam or to harm other people.</p>
+        <p>4. You can close your account at any time from the settings page.</p>
+        <p>5. We will tell you by email at least 30 days before these terms change.</p>
+      </div>
+    </main>
+  </body>
+</html>

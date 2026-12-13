@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/context-change-on-focus-moved.html",
+  "title": "Delivery form: focusing the country field jumps to the postcode",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/context-change-on-focus-moved#1",
+      "wcag": ["3.2.1"],
+      "selector": "#country",
+      "layer": "keyboard",
+      "description": "Tabbing onto the Country field moves focus straight to the Postcode field, although the user activated nothing.",
+      "ruleId": "keyboard/context-change-on-focus"
+    }
+  ]
+}

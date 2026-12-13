@@ -1,3 +1,4 @@
+import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import { searchIndex } from '@clear-a11y/ui';
 import { reportData } from '../../test/report-data.js';
 import { hostileFinding, sampleResult, XSS } from '../../test/sample.js';
@@ -24,7 +25,8 @@ describe('report app data', () => {
       tier: 'violation',
       ruleId: 'static/image-alt',
       title: expect.any(String),
-      fix: expect.stringContaining('Add an alt attribute'),
+      // Our image-alt page's fix summary, shown instead of axe-core's one-line description.
+      fix: KNOWLEDGE.rules.find((r) => r.id === 'static/image-alt')?.fix,
       source: 'src/pages/Home.tsx:12',
       url: 'http://127.0.0.1:4173/a.html',
       pageLabel: '127.0.0.1:4173/a.html',

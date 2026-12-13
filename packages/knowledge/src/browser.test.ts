@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { explainRule, findRule, ruleDocUrl, scRefs } from './browser.js';
+import { KNOWLEDGE } from './lib/data.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -36,8 +37,15 @@ describe('browser entry', () => {
     expect(ruleDocUrl('keyboard/focus-order-backward')).toBe(
       'https://greenpioneersolutions.github.io/clear-a11y/reference/rules/keyboard/focus-order-backward/',
     );
-    // axe rules share one page; there is no page per axe rule.
+    // An axe rule we wrote a page for links that page (docs/rules/static/image-alt.md).
     expect(ruleDocUrl('static/image-alt')).toBe(
+      'https://greenpioneersolutions.github.io/clear-a11y/reference/rules/static/image-alt/',
+    );
+    // An axe rule without a page of ours links the shared static page. Picked from the index, so
+    // new pages don't break the test.
+    const noPage = KNOWLEDGE.rules.find((r) => r.source === 'axe' && r.doc.shared);
+    expect(noPage).toBeDefined();
+    expect(ruleDocUrl(noPage?.id ?? '')).toBe(
       'https://greenpioneersolutions.github.io/clear-a11y/reference/rules/static/',
     );
   });

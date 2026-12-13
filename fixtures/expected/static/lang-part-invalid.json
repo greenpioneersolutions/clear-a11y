@@ -1,0 +1,15 @@
+{
+  "page": "static/lang-part-invalid.html",
+  "title": "Footer: language link with a wrong language code",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/lang-part-invalid#1",
+      "wcag": ["3.1.2"],
+      "selector": "#spanish",
+      "layer": "static",
+      "description": "The Spanish link is marked lang=\"sp\", which is not a language code (Spanish is es), so screen readers read 'Español' with the page's English voice.",
+      "ruleId": "static/valid-lang"
+    }
+  ]
+}

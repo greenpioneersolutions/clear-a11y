@@ -3,7 +3,10 @@ import type { Finding } from '@clear-a11y/core';
 import { detectLabelInName, labelInNameRule } from '../rules/label-in-name.js';
 import {
   detectPlaceholderOnlyLabel,
+  detectSelectOptionOnlyLabel,
+  hasTextBeside,
   placeholderOnlyLabelRule,
+  type Box,
 } from '../rules/placeholder-only-label.js';
 import { detectRoleMissing, roleMissingRule } from '../rules/role-missing.js';
 import { detectStateMissing, stateMissingRule, type Attributes } from '../rules/state-missing.js';
@@ -36,6 +39,64 @@ function visibleLabelOf(cdp: Cdp, objectId: string): Promise<string | undefined>
     }
     if (el.matches('input, textarea, select')) return '';
     return el.innerText ?? '';
+  });
+}
+
+interface SelectSurroundings {
+  tag: string;
+  /** Text of the option the menu shows. */
+  shown: string;
+  field: Box;
+  /** Visible, at least 8x8 px, and inside the page (not moved off screen). */
+  shownOnScreen: boolean;
+  /** The field's text direction is right-to-left (its label sits to its right). */
+  rtl: boolean;
+  /** Visible text near the field, where a label would sit (see `hasTextBeside`). */
+  texts: Box[];
+}
+
+/**
+ * The element's tag, the option it shows, and the boxes of visible text to its left and above
+ * it. Self-contained: it runs in the page. The window is a little wider than `LABEL_LEFT_GAP` and
+ * `LABEL_ABOVE_GAP`, so the pure check makes the decision.
+ */
+function selectSurroundings(cdp: Cdp, objectId: string): Promise<SelectSurroundings | undefined> {
+  return cdp.call(objectId, function (this: Element): SelectSurroundings {
+    const tag = this.tagName.toLowerCase();
+    const r = this.getBoundingClientRect();
+    const field = { x: r.x, y: r.y, width: r.width, height: r.height };
+    const shown =
+      this instanceof HTMLSelectElement
+        ? (this.selectedOptions[0]?.text ?? '').replace(/\s+/g, ' ').trim()
+        : '';
+    const texts: Box[] = [];
+    const h = window.__clearA11y;
+    const rtl = getComputedStyle(this).direction === 'rtl';
+    const shownOnScreen =
+      (h ? h.isVisible(this) : true) &&
+      r.width >= 8 &&
+      r.height >= 8 &&
+      r.right + window.scrollX > 0 &&
+      r.bottom + window.scrollY > 0;
+    if (tag !== 'select' || !shownOnScreen) return { tag, shown, field, shownOnScreen, rtl, texts };
+    // A little wider than LABEL_LEFT_GAP and LABEL_ABOVE_GAP; the pure check decides.
+    const minX = rtl ? r.left : r.left - 340;
+    const maxX = rtl ? r.right + 340 : r.right;
+    const minY = r.top - 60;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n && texts.length < 50; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || !n.textContent?.trim() || this.contains(n)) continue;
+      if (parent.closest('select, script, style, template, noscript')) continue;
+      range.selectNodeContents(n);
+      const b = range.getBoundingClientRect();
+      if (b.width < 1 || b.height < 1) continue;
+      if (b.right < minX || b.left > maxX || b.bottom < minY || b.top > r.bottom) continue;
+      if (h && !h.isVisible(parent)) continue;
+      texts.push({ x: b.x, y: b.y, width: b.width, height: b.height });
+    }
+    return { tag, shown, field, shownOnScreen, rtl, texts };
   });
 }
 
@@ -77,6 +138,33 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
         confidence: 0.85,
         message: `This ${node.role} has no label: its only name is the placeholder ${quote(node.name)}, which disappears as soon as someone types.`,
         evidence: { axTree: axSnippet(model, node, ['name from placeholder']) },
+      }),
+    );
+  }
+
+  // at/placeholder-only-label on menus: a <select> with no name and no text beside it (#129)
+  for (const { node, objectId, selector } of await nodesWithSelector(
+    cdp,
+    model,
+    // A single-choice <select> (combobox) shows one option; a list box shows several.
+    (n) => n.role === 'combobox' && n.nameSource === 'none',
+  )) {
+    const read = await selectSurroundings(cdp, objectId);
+    // A native select hidden behind a custom dropdown isn't what people see.
+    if (!read?.shownOnScreen) continue;
+    const textBeside = hasTextBeside(read.field, read.texts, read.rtl);
+    if (!detectSelectOptionOnlyLabel({ tag: read.tag, nameSource: node.nameSource, textBeside }))
+      continue;
+    findings.push(
+      atFinding(ctx, placeholderOnlyLabelRule, {
+        selector,
+        role: node.role,
+        confidence: 0.8,
+        message: `This menu has no label and no text beside it${read.shown ? `: the option it shows, ${quote(read.shown)}, is the only hint of what it is for, and it is replaced as soon as someone picks another` : ''}. Screen readers announce it without a name.`,
+        evidence: {
+          axTree: axSnippet(model, node, ['no name']),
+          data: { shownOption: read.shown, textBeside },
+        },
       }),
     );
   }

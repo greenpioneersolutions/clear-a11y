@@ -1,0 +1,6 @@
+{
+  "page": "static/meta-refresh-ok.html",
+  "title": "Correct pattern: a live page without a timed refresh",
+  "correctPattern": true,
+  "issues": []
+}

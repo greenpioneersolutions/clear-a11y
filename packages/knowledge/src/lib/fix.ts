@@ -2,9 +2,9 @@ import { isAbsolute, join } from 'node:path';
 import type { Finding, Tier } from '@clear-a11y/core';
 import { KNOWLEDGE } from './data.js';
 import { explainRuleEntry } from './explain.js';
-import { findRule } from './rules.js';
+import { hasOwnPage, ruleGuide } from './guide.js';
 import { NOT_CONFORMANCE, scLabel, scRefs, type ScRef } from './sc.js';
-import type { CodeExample, FixtureLink, KnowledgeIndex, Link } from './types.js';
+import type { CodeExample, FixtureLink, KnowledgeIndex, Link, RuleEntry } from './types.js';
 import { appTargetOfUrl, verifyPlan, type VerifyPlan, type VerifyTarget } from './verify.js';
 
 export interface FixContext {
@@ -46,6 +46,13 @@ export interface FixGuidance {
   codeExamples: CodeExample[];
   /** Correct-pattern pages that produce no findings. */
   correctPattern: FixtureLink[];
+  /** The rule page's correct pattern with its code (Markdown), proven by the correctPattern fixture. */
+  correctPatternExample?: string;
+  /**
+   * The rule whose page this guidance comes from, when it is not `ruleId`: a finding that merged
+   * overlapping rules (ADR 0005) shows our rule page first, and links its own rule's page.
+   */
+  guideRuleId?: string;
   steps: string[];
   verify: VerifyPlan;
   docUrl?: string;
@@ -99,15 +106,28 @@ function appWhere(finding: Finding): string {
   return `Find the element in location.selector on ${screen} of ${app?.appId ?? 'the app'}${explored} (device, text size and orientation in location.page.viewport), then the code that renders it. An id=... selector is the element's testID in React Native, resource-id on Android or accessibilityIdentifier on iOS.`;
 }
 
-/** Joins a finding with its rule's fix guidance, location and a verification plan. */
+/** Links to a merged finding's own rule: its page of ours, if any, then its own links (Deque). */
+const ownRuleLinks = (rule: RuleEntry): Link[] => [
+  ...(hasOwnPage(rule) ? [{ label: `Clear A11Y rule page: ${rule.id}`, url: rule.doc.url }] : []),
+  ...rule.links,
+];
+
+/**
+ * Joins a finding with its rule's fix guidance, location and a verification plan. An axe rule with
+ * a page of ours gets that page's guidance, code and correct pattern; one without keeps the link to
+ * Deque University. A merged finding (ADR 0005) gets our rule page first (see ruleGuide).
+ */
 export function fixGuidance(
   finding: Finding,
   context: FixContext,
   index: KnowledgeIndex = KNOWLEDGE,
 ): FixGuidance {
-  const rule = findRule(finding.ruleId, index);
-  const explanation = rule ? explainRuleEntry(rule) : undefined;
-  const wcag = scRefs(finding.wcag.length ? finding.wcag : (rule?.wcag ?? []));
+  const guide = ruleGuide(finding, index);
+  // The finding's own rule decides how to re-scan; the guide rule (usually the same) supplies the
+  // guidance. A merged finding's guide can be another rule (ADR 0005).
+  const rule = guide?.own;
+  const explanation = guide ? explainRuleEntry(guide.rule) : undefined;
+  const wcag = scRefs(finding.wcag.length ? finding.wcag : (guide?.rule.wcag ?? []));
   const src = finding.source;
   const absPath =
     src && context.repoRoot && !isAbsolute(src.file) ? join(context.repoRoot, src.file) : undefined;
@@ -120,11 +140,16 @@ export function fixGuidance(
     : target.kind === 'app'
       ? appWhere(finding)
       : `Find the element in location.selector on ${finding.page.url}${finding.page.state !== 'default' ? ` in the "${finding.page.state}" state` : ''}${finding.page.viewport !== 'desktop' ? ` at the ${finding.page.viewport} viewport` : ''}, then the source that renders it.`;
-  const fixText = finding.fix ?? rule?.fix;
+  const fixText = finding.fix ?? rule?.fix ?? guide?.rule.fix;
   const steps = [
     where,
     TIER_STEP[finding.tier],
     ...(fixText ? [`Fix: ${fixText}`] : []),
+    ...(guide?.merged
+      ? [
+          `Other rules found the same barrier on this element. The guidance below is from ${guide.rule.id}'s page, which covers it too.`,
+        ]
+      : []),
     ...(explanation?.codeExamples.length || explanation?.correctPattern.length
       ? ['Compare your code with the correct pattern (codeExamples and correctPattern).']
       : []),
@@ -157,7 +182,7 @@ export function fixGuidance(
         : {}),
     },
     wcag,
-    ruleKnown: Boolean(rule),
+    ruleKnown: Boolean(guide),
     ruleTitle: rule?.title ?? finding.ruleId,
     whyItMatters:
       explanation?.whyItMatters ??
@@ -166,12 +191,18 @@ export function fixGuidance(
       explanation?.howToFix ?? fixText ?? 'See the WCAG Understanding document linked below.',
     codeExamples: explanation?.codeExamples ?? [],
     correctPattern: explanation?.correctPattern ?? [],
+    ...(explanation?.correctPatternExample
+      ? { correctPatternExample: explanation.correctPatternExample }
+      : {}),
+    ...(guide?.merged ? { guideRuleId: guide.rule.id } : {}),
     steps,
     verify,
-    ...(rule ? { docUrl: rule.doc.url } : {}),
-    links:
-      explanation?.links ??
-      wcag.map((c) => ({ label: `W3C Understanding ${scLabel(c)}`, url: c.understanding })),
+    ...(guide ? { docUrl: guide.rule.doc.url } : {}),
+    links: [
+      ...(explanation?.links ??
+        wcag.map((c) => ({ label: `W3C Understanding ${scLabel(c)}`, url: c.understanding }))),
+      ...(guide?.merged && rule ? ownRuleLinks(rule) : []),
+    ],
     note: NOT_CONFORMANCE,
   };
 }

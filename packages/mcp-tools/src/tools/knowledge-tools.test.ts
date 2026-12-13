@@ -2,10 +2,12 @@ import { createFinding, summarize, type Finding, type ScanResult } from '@clear-
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import { z } from 'zod';
 import {
   ariaPatternInput,
   explainRuleInput,
+  explainRuleOutput,
   fixGuidanceInput,
   fixGuidanceOutput,
   listRulesInput,
@@ -195,6 +197,42 @@ describe('knowledge tools', () => {
     expect(out.verify.cli).toMatch(/^clear-a11y scan app:\/\/org\.cleara11y\.fixture /);
     expect(out.steps.join(' ')).not.toMatch(/scan_url/);
     expect(z.object(fixGuidanceOutput).safeParse(out).success).toBe(true);
+  });
+
+  it('fix_guidance and explain_rule use our page for an axe rule, and the Deque link without one', () => {
+    const axe = (ruleId: string, selector: string) =>
+      createFinding({
+        ruleId,
+        wcag: ['1.4.3'],
+        tier: 'violation',
+        confidence: 0.95,
+        engine: 'engine-static',
+        page: { url: 'http://localhost/a.html' },
+        target: { selector },
+        message: 'Element has insufficient color contrast.',
+      });
+    // An axe rule with no page of ours yet, picked from the index so new pages don't break it.
+    const noPage = KNOWLEDGE.rules.find((r) => r.source === 'axe' && r.doc.shared)?.id ?? '';
+    const withPage = axe('static/color-contrast', '.note');
+    const without = axe(noPage, '.other');
+    const scan = stored([withPage, without]);
+
+    const page = runFixGuidance(scan, withPage.id);
+    expect(page.docUrl).toMatch(/reference\/rules\/static\/color-contrast\/$/);
+    expect(page.codeExamples.some((c) => c.code.includes('.plan .note'))).toBe(true);
+    expect(page.correctPatternExample).toContain('.plan .note');
+    expect(fixGuidanceText(page)).toContain('## Correct pattern (no findings)');
+    expect(z.object(fixGuidanceOutput).safeParse(page).success).toBe(true);
+
+    const link = runFixGuidance(scan, without.id);
+    expect(link.docUrl).toMatch(/reference\/rules\/static\/$/);
+    expect(link.codeExamples).toEqual([]);
+    expect(link.links.some((l) => new URL(l.url).hostname === 'dequeuniversity.com')).toBe(true);
+
+    const explained = runExplainRule('static/color-contrast');
+    expect(explained.correctPatternExample).toContain('.plan .note');
+    expect(z.object(explainRuleOutput).safeParse(explained).success).toBe(true);
+    expect(runExplainRule(noPage).correctPatternExample).toBeUndefined();
   });
 
   it('fix_guidance rejects an unknown finding id', () => {

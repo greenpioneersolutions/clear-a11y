@@ -1,0 +1,6 @@
+{
+  "page": "static/target-size-ok.html",
+  "title": "Correct pattern: targets of at least 24 by 24 pixels",
+  "correctPattern": true,
+  "issues": []
+}

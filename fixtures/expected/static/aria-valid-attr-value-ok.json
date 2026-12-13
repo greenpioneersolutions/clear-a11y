@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-valid-attr-value-ok.html",
+  "title": "Correct pattern: ARIA attributes with valid values",
+  "correctPattern": true,
+  "issues": []
+}

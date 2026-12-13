@@ -1,4 +1,5 @@
 import { getSuccessCriterion, type Finding, type RuleMeta } from '@clear-a11y/core';
+import { findRule, hasOwnPage } from '@clear-a11y/knowledge';
 
 export const PROJECT_URL = 'https://github.com/greenpioneersolutions/clear-a11y';
 
@@ -37,8 +38,14 @@ export function firstUrl(text: string | undefined): string | undefined {
   return m ? m[0].replace(/[.,;:]+$/, '') : undefined;
 }
 
-/** W3C Understanding URL for the first known SC, else the project's rule docs. */
+/**
+ * Our page for an axe rule (`static/<axe-id>`) when we wrote one, else the first URL in the fix
+ * (axe's Deque University link), else the W3C Understanding URL for the first known SC, else the
+ * project's rule docs.
+ */
 export function helpUriFor(ruleId: string, wcag: readonly string[], fix?: string): string {
+  const entry = ruleId.startsWith('static/') ? findRule(ruleId) : undefined;
+  if (entry?.id === ruleId && entry.source === 'axe' && hasOwnPage(entry)) return entry.doc.url;
   const fromFix = firstUrl(fix);
   if (fromFix) return fromFix;
   for (const sc of wcag) {

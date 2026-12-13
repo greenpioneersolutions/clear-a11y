@@ -1,0 +1,6 @@
+{
+  "page": "static/select-name-ok.html",
+  "title": "Correct pattern: dropdowns with labels",
+  "correctPattern": true,
+  "issues": []
+}

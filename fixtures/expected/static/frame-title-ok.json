@@ -1,0 +1,6 @@
+{
+  "page": "static/frame-title-ok.html",
+  "title": "Correct pattern: an iframe with a title",
+  "correctPattern": true,
+  "issues": []
+}

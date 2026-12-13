@@ -19,6 +19,18 @@ export function isSkipLinkCandidate(name: string, href: string | null): boolean 
   return SKIP_TEXT.test(name.trim());
 }
 
+const SKIP_BUTTON_TEXT =
+  /\b(skip|jump)\s+(to|past|over)\b|\bbypass\b|\bgo to (the )?(main )?content\b|^main content$/i;
+
+/**
+ * True when a button looks like a skip control ("Skip to main content" scripted with
+ * `location.assign('#main')` or `focus()`). Stricter than for links, because buttons named
+ * "Skip this step" or "Skip intro" do something else, and the engine presses them.
+ */
+export function isSkipButtonCandidate(name: string): boolean {
+  return SKIP_BUTTON_TEXT.test(name.trim());
+}
+
 /** The fragment id a skip link points at (`#main%20content` → `main content`). */
 export function skipTargetId(href: string): string {
   const raw = href.replace(/^#/, '');

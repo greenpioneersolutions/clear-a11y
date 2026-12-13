@@ -9,6 +9,7 @@ import {
   type Tier,
 } from '@clear-a11y/core';
 import { REPORT_APP_JS, SHELL_CSS } from '@clear-a11y/ui';
+import { fixGuideFor } from '../guide.js';
 import { collectRules, PROJECT_URL, type RenderOptions } from '../rules.js';
 import { buildReportAppData, jsonForScript } from './app-data.js';
 import { CLIENT_JS } from './client.js';
@@ -64,8 +65,21 @@ function prepare(result: ScanResult, options: HtmlOptions): RenderedFinding[] {
   const rules = ruleMap(result, options);
   const max = options.maxScreenshots ?? 200;
   let embedded = 0;
+  // One knowledge lookup per rule (and merged-rule list), not per finding.
+  const guides = new Map<string, ReturnType<typeof fixGuideFor>>();
+  const guideOf = (finding: Finding) => {
+    const key = `${finding.ruleId}|${JSON.stringify(finding.evidence.data?.['alsoReportedBy'] ?? null)}`;
+    if (!guides.has(key)) guides.set(key, fixGuideFor(finding));
+    return guides.get(key);
+  };
   return sortFindings(result.findings).map((finding, i) => {
-    const item: RenderedFinding = { finding, n: i + 1, rule: rules.get(finding.ruleId) };
+    const guide = guideOf(finding);
+    const item: RenderedFinding = {
+      finding,
+      n: i + 1,
+      rule: rules.get(finding.ruleId),
+      ...(guide ? { guide } : {}),
+    };
     const path = finding.evidence.screenshot;
     if (path && !path.startsWith('memory:')) {
       if (embedded >= max) {

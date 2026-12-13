@@ -47,7 +47,10 @@ describe('fixtures', () => {
       const html = readFileSync(page, 'utf-8');
       if (!page.endsWith('wcag/2-4-2-page-titled.html'))
         expect(html, page).toMatch(/<title>[^<]+<\/title>/);
-      if (!page.endsWith('missing-lang.html')) expect(html, page).toMatch(/<html lang="[a-z-]+">/);
+      // Any letters, digits and hyphens: "en", "en-GB" and "es-419" are language tags, and the
+      // html-lang-valid barrier's "english" is meant to be checked by axe, not here.
+      if (!page.endsWith('missing-lang.html'))
+        expect(html, page).toMatch(/<html lang="[A-Za-z0-9-]+">/);
     }
   });
 

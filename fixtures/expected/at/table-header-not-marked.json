@@ -1,0 +1,23 @@
+{
+  "page": "at/table-header-not-marked.html",
+  "title": "Swimming pool: table header rows made of data cells",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/table-header-not-marked#1",
+      "wcag": ["1.3.1"],
+      "selector": "#sessions",
+      "layer": "at",
+      "description": "The session table's header row is in <thead> but made of <td> cells; the table has no <th>.",
+      "ruleId": "at/table-header-not-marked"
+    },
+    {
+      "id": "at/table-header-not-marked#2",
+      "wcag": ["1.3.1"],
+      "selector": "#prices",
+      "layer": "at",
+      "description": "The price table's header row is only shaded; its cells are <td> and the table has no <th>.",
+      "ruleId": "at/table-header-not-marked"
+    }
+  ]
+}

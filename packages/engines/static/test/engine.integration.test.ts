@@ -79,4 +79,8 @@ describe('engine-static (integration)', () => {
   it('produces no violations on the correct-pattern page', async () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });
+
+  it('reports nothing on the color-contrast page example (docs/rules/static/color-contrast.md)', async () => {
+    expect(await scan('static/color-contrast-ok.html')).toEqual([]);
+  });
 });

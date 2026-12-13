@@ -1,0 +1,23 @@
+{
+  "page": "at/fake-heading.html",
+  "title": "Allotment society: fake headings",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/fake-heading#1",
+      "wcag": ["1.3.1"],
+      "selector": "#plots-title",
+      "layer": "at",
+      "description": "\"Renting a plot\" is a large <div> styled as a section heading but not marked up as one.",
+      "ruleId": "at/fake-heading"
+    },
+    {
+      "id": "at/fake-heading#2",
+      "wcag": ["1.3.1"],
+      "selector": "#water-title",
+      "layer": "at",
+      "description": "\"Water and tools\" is a bold paragraph used as a section heading but not marked up as one.",
+      "ruleId": "at/fake-heading"
+    }
+  ]
+}

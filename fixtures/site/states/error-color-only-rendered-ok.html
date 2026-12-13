@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parking permit: returned with errors named in text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; }
+      input.field-error { border-color: #b3261e; background: #fdecea; }
+      .error { color: #a51d2d; font-size: 14px; margin: 0 0 4px; }
+      .summary { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 360px; }
+      .summary h2 { font-size: 18px; margin: 0 0 8px; }
+      .summary a { color: #a51d2d; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Renew a parking permit</h1>
+      <!-- Correct pattern: the server sent the form back with two wrong answers. An error summary
+           names and links each one, each has a text message next to it (linked with
+           aria-describedby, field marked aria-invalid), and the red border and pink background are
+           extra cues. -->
+      <div class="summary" role="alert">
+        <h2>There is a problem</h2>
+        <ul>
+          <li><a href="#permit-reg">Enter a vehicle registration like AB12 CDE</a></li>
+          <li><a href="#permit-postcode">Enter a postcode</a></li>
+        </ul>
+      </div>
+      <form id="permit" action="#" novalidate>
+        <div class="field">
+          <label for="permit-reg">Vehicle registration</label>
+          <p class="error" id="permit-reg-msg">Enter a vehicle registration like AB12 CDE</p>
+          <input
+            class="field-error"
+            id="permit-reg"
+            type="text"
+            value="AB1"
+            aria-invalid="true"
+            aria-describedby="permit-reg-msg"
+          />
+        </div>
+        <div class="field">
+          <label for="permit-email">Email address</label>
+          <input id="permit-email" type="email" autocomplete="email" value="sam@example.com" />
+        </div>
+        <div class="field">
+          <label for="permit-postcode">Postcode</label>
+          <p class="error" id="permit-postcode-msg">Enter a postcode</p>
+          <input
+            class="field-error"
+            id="permit-postcode"
+            type="text"
+            autocomplete="postal-code"
+            aria-invalid="true"
+            aria-describedby="permit-postcode-msg"
+          />
+        </div>
+        <button type="submit">Renew permit</button>
+      </form>
+    </main>
+    <script>
+      // The answers are checked on the server: submitting here keeps the page as it is.
+      document.getElementById('permit').addEventListener('submit', (event) => event.preventDefault());
+    </script>
+  </body>
+</html>

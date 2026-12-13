@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swimming pool: table header rows made of data cells</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      .shaded { background: #dde7f3; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Swimming pool</h1>
+      <!-- Seeded barrier: both tables have a header row made of <td> cells and no <th>. The first
+           puts it in <thead>, the second only shades it. WCAG 1.3.1. -->
+      <h2>Session times</h2>
+      <table id="sessions">
+        <thead>
+          <tr><td>Session</td><td>Weekdays</td><td>Weekends</td></tr>
+        </thead>
+        <tbody>
+          <tr><td>Lane swimming</td><td>7:00 to 9:00</td><td>8:00 to 10:00</td></tr>
+          <tr><td>Family swim</td><td>16:00 to 18:00</td><td>10:00 to 13:00</td></tr>
+        </tbody>
+      </table>
+      <h2>Prices</h2>
+      <table id="prices">
+        <tr class="shaded"><td>Ticket</td><td>Peak</td><td>Off-peak</td></tr>
+        <tr><td>Adult</td><td>£5.20</td><td>£4.10</td></tr>
+        <tr><td>Child</td><td>£2.60</td><td>£2.05</td></tr>
+      </table>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: names that start with the visible text</title>
+    <!-- Correct pattern for docs/rules/static/label-content-name-mismatch.md: the CSS and HTML below are the page's
+         "Correct pattern" code, so this page proves the example produces no finding. -->
+    <style>
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: names that start with the visible text</h1>
+      <article aria-labelledby="shoe-name">
+        <h2 id="shoe-name">Trail runner</h2>
+        <p>89 euros, sizes 38 to 47.</p>
+        <p>
+          <button type="button">Add to basket<span class="visually-hidden">: Trail runner</span></button>
+        </p>
+        <p><a href="/shoes/trail-runner" aria-label="Read more about the Trail runner">Read more</a></p>
+      </article>
+    </main>
+  </body>
+</html>

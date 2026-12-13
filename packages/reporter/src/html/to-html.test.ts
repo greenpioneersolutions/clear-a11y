@@ -83,7 +83,8 @@ describe('toHtml', () => {
   it('renders each finding with message, who it affects, fix, selector and context', () => {
     expect(html).toContain('<p class="message">Images must have alternative text</p>');
     expect(html).toContain('<dt>Who it affects</dt><dd>Blind and low-vision people');
-    expect(html).toContain('<dt>How to fix</dt><dd>Add an alt attribute.');
+    // static/image-alt has a page of ours, so How to fix is that page's summary, not axe's text.
+    expect(html).toContain('<dt>How to fix</dt><dd>Give every &lt;img&gt; an alt attribute.');
     expect(html).toContain('<code>#hero</code>');
     expect(html).toContain('State: menu-open · Viewport: mobile');
     expect(html).toContain('<code>src/pages/Home.tsx:12:5</code> (Home)');

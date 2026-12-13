@@ -1,0 +1,69 @@
+import type { RuleMeta } from '@clear-a11y/core';
+
+export const fakeHeadingRule: RuleMeta = {
+  id: 'at/fake-heading',
+  engine: 'engine-at',
+  wcag: ['1.3.1'],
+  tier: 'needs-review',
+  title: 'Text styled as a heading but not marked up as one',
+  description:
+    'A short line of bold or large text sits on its own above a block of ordinary text, so it looks like a heading, but it is a <div>, <p> or <span>. Screen reader users who move from heading to heading skip past it and never learn the section is there.',
+  fix: 'If the text introduces the content after it, make it a real heading (<h2> to <h6>, at the level that fits the outline) and style the heading with CSS. If it is not a heading, keep it as text.',
+};
+
+/** Computed text style of a block: the lightest weight and the smallest size of its text. */
+export interface TextStyle {
+  /** Number of characters of text, whitespace collapsed. */
+  length: number;
+  /** CSS font-weight (400 normal, 700 bold). */
+  weight: number;
+  /** Font size in CSS pixels. */
+  size: number;
+}
+
+export interface FakeHeadingInput extends TextStyle {
+  /** The block's text, whitespace collapsed. */
+  text: string;
+  /** Lines the text is shown on, split by `<br>` (a heading is one line). */
+  lines: number;
+  /** The block contains a link, button or form field. */
+  interactive: boolean;
+  /** Font size of most of the page's text (by characters), in CSS pixels. */
+  bodySize: number;
+  /** The next visible block of text after it, or null when nothing follows. */
+  next: TextStyle | null;
+}
+
+/** Bold starts here (CSS `font-weight: 600` is semibold). */
+export const BOLD = 600;
+/** Text this much bigger than the page's body text reads as a heading. */
+export const LARGER = 1.25;
+/** Longer than this, it reads as a sentence, not a heading. */
+export const MAX_HEADING_CHARS = 80;
+const MAX_HEADING_WORDS = 12;
+
+/**
+ * Pure analysis for at/fake-heading: short text, all of it bold or clearly larger than the page's
+ * body text, followed by plainer text that is longer than it. Text ending like a sentence or a
+ * label (`.` `,` `;` `:` `!`), text that is mostly digits, text broken over lines with `<br>` and
+ * text holding a link or a control is left out: those are sentences, form labels, contact details
+ * and buttons, not section titles.
+ */
+export function detectFakeHeading(input: FakeHeadingInput): boolean {
+  const text = input.text.trim();
+  if (text.length < 2 || text.length > MAX_HEADING_CHARS) return false;
+  if (text.split(/\s+/).length > MAX_HEADING_WORDS) return false;
+  if (/[.,;:!]$/.test(text) || !/\p{L}/u.test(text)) return false;
+  // Mostly digits: a phone number, a price or a date, not a section title.
+  const chars = text.replace(/\s/g, '');
+  if ((chars.match(/\d/g)?.length ?? 0) > chars.length * 0.25) return false;
+  if (input.lines > 1 || input.interactive || !input.next) return false;
+  const next = input.next;
+  if (next.length <= text.length) return false;
+  const bold = input.weight >= BOLD && next.weight < BOLD && input.size >= next.size;
+  const larger =
+    input.size >= input.bodySize * LARGER &&
+    input.size >= next.size * LARGER &&
+    input.weight >= next.weight;
+  return bold || larger;
+}

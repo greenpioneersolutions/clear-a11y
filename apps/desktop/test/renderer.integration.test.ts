@@ -248,6 +248,18 @@ describe('desktop renderer (integration)', () => {
       .poll(() => page.locator('#review-question').textContent())
       .toBe(questions[0]?.question);
 
+    if (questions.length > 1) {
+      // Previous and Next move focus to the question and say where you are (WCAG 4.1.3).
+      const live = page.locator('.visually-hidden[role=status]');
+      await page.getByRole('button', { name: 'Next question' }).click();
+      await expect.poll(() => live.textContent()).toMatch(/^Question 2 of \d+\./);
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.id))
+        .toBe('review-question');
+      await page.getByRole('button', { name: 'Previous question' }).click();
+      await expect.poll(() => live.textContent()).toMatch(/^Question 1 of \d+\./);
+    }
+
     await page.getByLabel('Note (optional)').fill('Checked with a screen reader.');
     await page.getByRole('button', { name: 'No', exact: true }).click();
     await expect.poll(async () => (await h.services.calibration.list()).length).toBe(1);

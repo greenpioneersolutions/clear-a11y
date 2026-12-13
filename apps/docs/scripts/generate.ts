@@ -4,12 +4,14 @@
  * Writes `apps/docs/src/content/docs/` (gitignored) from:
  * - hand-written pages in `apps/docs/content/` ({{benchmark}} is replaced with the benchmark tables),
  * - Markdown files elsewhere in the repo (IMPORTED_DOCS: guides, ADRs, CONTRIBUTING.md),
- * - rule metadata (`allRules()` from @clear-a11y/runner) merged with `docs/rules/**`,
+ * - rule metadata (`allRules()` from @clear-a11y/runner) merged with `docs/rules/**`, and the axe-core
+ *   rule catalog (@clear-a11y/engine-static) for our pages on axe rules (`docs/rules/static/<axe-id>.md`),
  * - the CLI reference JSON written by `nx run cli:docs-json` (read as a file: apps never import apps),
  * - the config schemas in @clear-a11y/core and @clear-a11y/repo,
  * - `bench-results/*.json`.
  *
- * Fails (exit code 1) on drift: a rule without a doc page, a doc page without a rule, an
+ * Fails (exit code 1) on drift: a rule without a doc page, a doc page without a rule (or an axe
+ * rule page for a rule the static layer doesn't run), an
  * undocumented config option, or a relative link to a file that doesn't exist.
  */
 import { existsSync } from 'node:fs';
@@ -17,6 +19,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigSchema, getSuccessCriterion } from '@clear-a11y/core';
+import { AXE_VERSION, axeRuleCatalog } from '@clear-a11y/engine-static';
 import { RULE_MAP, RepoConfigSchema, SKIPPED_RULES } from '@clear-a11y/repo';
 import { allRules, type ExternalBenchmarkResult } from '@clear-a11y/runner';
 import { z } from 'zod';
@@ -174,6 +177,8 @@ async function main(): Promise<void> {
   const rules = buildRulePages({
     rules: allRules(),
     docs,
+    axeRules: axeRuleCatalog(),
+    axeVersion: AXE_VERSION,
     repoRules,
     skippedRepoRules: SKIPPED_RULES,
     lookup,
