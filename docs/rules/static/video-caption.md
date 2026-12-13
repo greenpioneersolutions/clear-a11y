@@ -62,7 +62,7 @@ Check these too:
 
 ## Correct pattern
 
-A product tour video with an English captions track, an audio description track and a link to the transcript. It doesn't play until the visitor presses play.
+A product tour video with an English captions track, an audio description track and a link to the transcript. It doesn't play until the visitor presses play. Browsers don't read a descriptions track aloud on their own, so for a video with a lot to describe, a link to a version with the description in its soundtrack works for more people.
 
 ```html
 <h2>Take the product tour</h2>

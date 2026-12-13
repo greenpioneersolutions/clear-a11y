@@ -6,7 +6,7 @@ wcag: [2.2.1]
 
 # Page that reloads or redirects on a timer
 
-**Rule:** `static/meta-refresh` · **WCAG:** 2.2.1 · **Tier:** `violation`, or `needs-review` when axe is unsure · **Engine:** `engine-static` (axe-core rule `meta-refresh`)
+**Rule:** `static/meta-refresh` · **WCAG:** 2.2.1 · **Tier:** `violation` (axe is always certain about this rule) · **Engine:** `engine-static` (axe-core rule `meta-refresh`)
 
 ## What it catches
 
@@ -40,7 +40,7 @@ Remove the timed refresh.
 <p>Updated at 15:42. <a href="/scores">Check for new scores</a></p>
 ```
 
-**React and Vue:** single-page apps rarely use this tag, but a head manager can add one. For redirects, use your server's or framework's redirect instead (for example `redirects` in the Next.js config, or a route `redirect` in Vue Router).
+**React and Vue:** single-page apps rarely use this tag, but a head manager (a library that sets `<head>` tags, such as react-helmet or Vue's `useHead`) can add one. For redirects, use your server's or framework's redirect instead (for example `redirects` in the Next.js config, or a route `redirect` in Vue Router).
 
 ## Correct pattern
 

@@ -10,22 +10,22 @@ wcag: [4.1.2]
 
 ## What it catches
 
-An `aria-*` attribute whose value isn't one the attribute accepts. Browsers don't guess what you meant: they ignore the value, so the state or relationship you wrote never reaches assistive technology. axe reports a `violation` for:
+An `aria-*` attribute whose value isn't one the attribute accepts. Browsers don't guess what you meant: they usually ignore the value, so the state or relationship you wrote never reaches assistive technology. axe reports a `violation` for:
 
 - a word that isn't one of the attribute's allowed values, such as `aria-expanded="yes"`, `aria-pressed="on"`, `aria-checked="checked"`, `aria-hidden="yes"`, `aria-haspopup="yes"` or `aria-live="loud"`;
 - a number attribute with something that isn't a number, such as `aria-valuenow="lots"`;
-- an `aria-controls` that points at an id that isn't on the page, on a control that says it is expanded;
-- an `aria-errormessage` on a field marked `aria-invalid` that points at a hidden element, or at an element that is never announced (the message needs `role="alert"`, an `aria-live` value, or to be listed in the field's `aria-describedby` as well).
+- an `aria-controls` that points at an id that isn't on the page (unless the control is collapsed or an unselected tab, see below);
+- an `aria-errormessage` on a field marked `aria-invalid` that points at a hidden element, or at an element that is never announced (the message needs `role="alert"`, `aria-live="polite"` or `"assertive"`, or to be listed in the field's `aria-describedby` as well).
 
 axe asks a person to check (`needs-review`) when it can't be sure the value is wrong:
 
-- an id in `aria-labelledby` or `aria-describedby` that isn't on the page, since script may add the element later;
+- an id in `aria-labelledby`, `aria-describedby` or `aria-errormessage` that isn't on the page, since script may add the element later;
 - `aria-current` with a word it doesn't know, which browsers treat as `true`;
 - an empty value, which browsers ignore;
 - `aria-level` above 6, which some screen readers don't support;
-- `aria-controls` on a button that opens a popup (`aria-haspopup`), because the popup may only exist while it is open.
+- `aria-controls` on a button with `aria-haspopup`, even when the id exists, because axe can't tell whether it points at the popup or at something inside it.
 
-An `aria-controls` that points at nothing is not reported while the control is collapsed (`aria-expanded="false"`).
+An `aria-controls` that points at nothing is not reported while the control is collapsed (`aria-expanded="false"`) or is a tab that isn't selected (`aria-selected="false"`).
 
 This rule checks values, not whether the state is kept up to date. Clear A11Y's [`states/expanded-state-mismatch`](../states/expanded-state-mismatch.md) checks that `aria-expanded` changes when a panel opens, and [`at/state-missing`](../at/state-missing.md) checks for states a widget needs but doesn't have.
 

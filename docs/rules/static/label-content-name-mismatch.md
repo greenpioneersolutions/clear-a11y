@@ -12,7 +12,7 @@ wcag: [2.5.3]
 
 A button, link, tab, menu item or other control that shows text on screen, but whose accessible name (the name assistive technology uses) has been replaced with an `aria-label` or `aria-labelledby` that doesn't contain that text. For example, a button that reads "Search" with `aria-label="Find products"`.
 
-axe compares the two without regard to case. The visible text has to appear in the name as one phrase, in the same order:
+axe compares the two ignoring case, punctuation and text in parentheses. The visible text has to appear in the name as one phrase, in the same order:
 
 | Visible text    | Accessible name                  | Result |
 | --------------- | -------------------------------- | ------ |
@@ -26,7 +26,7 @@ What the rule leaves out:
 - Controls without an `aria-label` or `aria-labelledby`. Their name already comes from their text.
 - Form fields, whose name comes from a `<label>`. Clear A11Y's [`at/label-in-name`](../at/label-in-name.md) and [`voice/no-match`](../voice/no-match.md) check those.
 
-axe asks a person to check (`needs-review`) when the visible text is a single character, a symbol or an emoji ("X", "+"), because those can't be compared word for word, and when the control is a switch, checkbox or radio button, because its visible text may be its current value ("Off") rather than its label.
+axe asks a person to check (`needs-review`) when the visible text is a single letter, a symbol or an emoji ("X", "+"), because those can't be compared word for word, and when the control is a switch, checkbox or radio button (or the menu item versions of those), because its visible text may be its current value ("Off") rather than its label.
 
 The usual causes are an `aria-label` added to give "more context" that rewords the button, a visible label that was changed while the `aria-label` wasn't, and a component that sets `aria-label` from a prop.
 

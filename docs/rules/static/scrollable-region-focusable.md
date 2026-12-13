@@ -21,13 +21,13 @@ The usual causes:
 
 A box that contains a link, a button or a form field passes, because tabbing to that control scrolls the box. `<select>` and `<textarea>` are skipped, since they scroll natively. axe asks a person to check (`needs-review`) when the only focusable content inside has `tabindex="-1"`, which script can focus but the Tab key can't reach.
 
-Some browsers now let the Tab key reach a scrolling box on their own (Firefox, and Chrome since version 130), but Safari doesn't, and a box focused that way has no name for screen readers to announce. Fix it in the markup.
+Some browsers now let the Tab key reach a scrolling box on their own (Firefox, and recent versions of Chrome), but Safari doesn't, and a box focused that way has no name for screen readers to announce. Fix it in the markup.
 
 2.1.3 Keyboard (No Exception) is a AAA criterion. Clear A11Y reports against both, as the axe rule does; 2.1.1 Keyboard is the one AA conformance needs.
 
 ## Who it affects
 
-People who use only a keyboard, because of a motor disability, a tremor or a broken arm, and people who use switch devices that act like a keyboard. They see the top of the box and can't read the rest. If the box holds terms they must accept, they can't finish the task honestly.
+People who use only a keyboard, because of a motor disability, a tremor or a broken arm, and people who use switch devices that act like a keyboard. They see the top of the box and can't read the rest. If the box holds terms they must accept, they have to accept terms they couldn't read.
 
 ## How to fix
 

@@ -15,7 +15,7 @@ An `<audio>` or `<video>` with the `autoplay` attribute that may play sound for 
 - Media with the `muted` attribute is skipped, and so is media with no source.
 - Media that loops passes only if it has the `controls` attribute.
 - Other media passes if it plays for 3 seconds or less (axe reads its length, and honors a `#t=` time range in the source URL), or if it has `controls`.
-- If the browser hasn't loaded the media's length yet, or can't play the file, axe can't measure it and asks.
+- If the browser hasn't loaded the media's length yet, or can't play the file, axe can't measure it and asks, even when the element has `controls`.
 
 axe never reports this rule as a `violation`. Even when it finds a long clip with no controls, it asks a person to confirm, because a page can offer a way to stop the sound that axe can't see, such as its own pause button. axe only looks at the `controls` attribute, so a custom pause button never makes the finding go away; answer the question instead.
 
@@ -41,7 +41,7 @@ If sound really must start on its own:
 
 - **Start muted** with the `muted` attribute, and offer an unmute button.
 - **Keep it to 3 seconds or less.**
-- **Or give it a pause or stop control** at the very start of the page, where keyboard and screen reader users reach it first. The native `controls` attribute is the simplest one.
+- **Or give it a pause or stop control** at the very start of the page, where keyboard and screen reader users reach it first. The native `controls` attribute is the simplest one. WCAG also accepts a volume control of its own, separate from the computer's volume.
 
 **React:** write `autoPlay` in JSX. **React and Vue** can set `muted` as a DOM property without writing the `muted` attribute that axe looks for. If a muted element is still reported, check it in your browser's developer tools.
 

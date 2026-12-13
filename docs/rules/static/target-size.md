@@ -12,16 +12,16 @@ wcag: [2.5.8]
 
 A button, link, form control or other interactive element that is smaller than 24 by 24 CSS pixels and sits so close to another target that it is easy to hit the wrong one. A small target still passes when it has room around it: a circle 24 pixels across, centered on it, must not overlap a neighboring target or the circle of a neighboring small target. That is WCAG's spacing rule.
 
-The usual causes are pagination links, icon buttons in a toolbar, "x" buttons on tags and chips, and controls styled with `padding: 0`. Default browser buttons are about 21 pixels tall, so two unstyled buttons side by side can fail too.
+The usual causes are pagination links, icon buttons in a toolbar, "x" buttons on tags and chips, and controls styled with `padding: 0`. Default browser buttons are about 21 pixels tall, so unstyled buttons that touch or are stacked can be reported too, although WCAG's exception for controls sized by the browser may cover them.
 
 What axe skips:
 
 - links inside a sentence or a paragraph of text, which WCAG exempts;
 - elements that can't be focused, since they aren't controls.
 
-axe asks a person to check (`needs-review`) when the target or its close neighbor isn't in the Tab order, or when other content covers part of the target. axe also can't apply two of WCAG's exceptions: a larger control on the same page that does the same thing, and a control whose size the browser sets and the page doesn't change. Answer the question, or ignore the finding, when one of those applies.
+axe asks a person to check (`needs-review`) when the target or its close neighbor isn't in the Tab order, when the target's content spills outside it, or when it is partly covered by something it can't measure exactly. axe also can't apply two of WCAG's exceptions: a larger control on the same page that does the same thing, and a control whose size the browser sets and the page doesn't change. Answer the question, or ignore the finding, when one of those applies.
 
-axe-core turns this rule off by default. Clear A11Y runs it because it is part of WCAG 2.2 AA. Clear A11Y's [`visual/target-size`](../visual/target-size.md) measures the same thing in the rendered page and does skip unstyled browser controls, so the two can both report a target; fix one and both go away.
+axe-core turns this rule off by default. Clear A11Y runs it because it is part of WCAG 2.2 AA. Clear A11Y's [`visual/target-size`](../visual/target-size.md) measures the same thing in the rendered page and skips text fields and dropdowns left at the browser's default size, so the two can both report a target; fix one and both go away.
 
 ## Who it affects
 
@@ -29,7 +29,7 @@ People with tremors or limited dexterity, people who use a head pointer or a sty
 
 ## How to fix
 
-Make each target at least 24 by 24 pixels, with padding or `min-width` and `min-height`. Make the clickable element bigger, not just the icon inside it. 44 by 44 pixels is better still: it is the size WCAG's stricter 2.5.5 (AAA) asks for, and close to what Apple (44 points) and Google (48 dp) recommend for touch. If a target can't grow, give it room instead: a gap that keeps it at least 24 pixels, center to center, from the targets next to it.
+Make each target at least 24 by 24 pixels, with padding or `min-width` and `min-height`. Make the clickable element bigger, not just the icon inside it. 44 by 44 pixels is better still: it is the size WCAG's stricter 2.5.5 (AAA) asks for, and close to what Apple (44 points) and Google (48 dp) recommend for touch. If a target can't grow, give it room instead: a 24-pixel circle centered on it must touch no other target.
 
 ```css
 /* Before: 12px links packed together */
