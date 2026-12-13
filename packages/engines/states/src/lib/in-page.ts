@@ -493,8 +493,13 @@ export interface FieldCues {
   nearbyText: boolean;
   /** An icon next to the field (phase "after": only when more appeared). */
   icon: boolean;
-  /** Text elsewhere names the field's label, or a link points at it (phase "after": new text only). */
-  namedElsewhere: boolean;
+  /** A visible link elsewhere points at the field (`href="#id"`), as error summaries do. */
+  linkedFromElsewhere: boolean;
+  /**
+   * Text elsewhere that may name the field: in phase "after" the text that appeared outside the
+   * field's container; in phase "rendered" the text of alerts and error, summary or message boxes.
+   */
+  elsewhereText: string;
   focused: boolean;
   html: string;
 }
@@ -553,6 +558,14 @@ export function fieldCues(args: {
     }
     return out;
   };
+  /** Within 40px of the field on both axes (for flat markup, where the container is the field). */
+  const close = (a: Element, b: Element): boolean => {
+    const r = a.getBoundingClientRect();
+    const f = b.getBoundingClientRect();
+    const dx = Math.max(0, r.left - f.right, f.left - r.right);
+    const dy = Math.max(0, r.top - f.bottom, f.top - r.bottom);
+    return dx <= 40 && dy <= 40;
+  };
   const iconCount = (container: Element, el: Element): number => {
     let n = 0;
     const iconSel = 'img, svg, [role="img"]';
@@ -571,12 +584,8 @@ export function fieldCues(args: {
     }
     return n;
   };
-  const normalize = (t: string) =>
-    clean(t)
-      .toLowerCase()
-      .replace(/\((required|optional)\)/g, '')
-      .replace(/[*:]/g, '')
-      .trim();
+  const boxes =
+    '[role="alert"], [role="status"], [aria-live], [class*="error" i], [id*="error" i], [class*="summary" i], [class*="problem" i], [class*="alert" i], [class*="message" i], [class*="notice" i], [class*="validation" i], [class*="feedback" i]';
   const out: FieldCues[] = [];
   for (const sel of args.fields) {
     const el = document.querySelector(sel) as HTMLInputElement | null;
@@ -586,11 +595,20 @@ export function fieldCues(args: {
       icons[sel] = iconCount(container, el);
       continue;
     }
+    const appeared =
+      args.phase === 'after'
+        ? args.newTextKeys
+            .map((k) => S.els.get(k))
+            .filter((t): t is Element => Boolean(t && t.isConnected))
+        : [];
+    const isNew = (n: Element) => appeared.some((t) => t.contains(n));
     const labels = Array.from(el.labels ?? []);
     const inLabel = (n: Element) => labels.some((l) => l.contains(n));
+    // The name comes from the label text that was already there (a library may add its message
+    // to the label, or add the message as a second label).
     const labelText = clean(
       labels
-        .flatMap((l) => textNodes(l, (p) => el.contains(p)))
+        .flatMap((l) => textNodes(l, (p) => el.contains(p) || isNew(p)))
         .map((t) => t.textContent ?? '')
         .join(' '),
     );
@@ -599,9 +617,13 @@ export function fieldCues(args: {
       .map((id) => (id ? (document.getElementById(id)?.textContent ?? '') : ''))
       .join(' ');
     const name = clean(
-      labelText || labelledBy || el.getAttribute('aria-label') || el.getAttribute('title') || '',
+      labelText ||
+        labelledBy ||
+        el.getAttribute('aria-label') ||
+        el.getAttribute('title') ||
+        el.getAttribute('placeholder') ||
+        '',
     );
-    const key = normalize(name);
     const refs = [
       ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/),
       ...(el.getAttribute('aria-errormessage') ?? '').split(/\s+/),
@@ -610,32 +632,30 @@ export function fieldCues(args: {
       .map((id) => document.getElementById(id))
       .filter((r): r is HTMLElement => r !== null);
     const linkedMessage = refs.some((r) => visible(r) && clean(r.textContent ?? '') !== '');
-    const linksHere = (root: Element) =>
+    const linksHere = (a: Element) =>
       Boolean(el.id) &&
-      [root, ...Array.from(root.querySelectorAll('a[href]'))].some(
-        (a) =>
-          a.matches('a[href]') &&
-          (a.getAttribute('href') ?? '').endsWith(`#${el.id}`) &&
-          !container.contains(a) &&
-          visible(a),
-      );
+      a.matches('a[href]') &&
+      (a.getAttribute('href') ?? '').endsWith(`#${el.id}`) &&
+      !container.contains(a) &&
+      visible(a);
+    const flat = container === el;
     let nearbyText: boolean;
-    let namedElsewhere: boolean;
+    let linkedFromElsewhere: boolean;
+    let elsewhereText: string;
     let icon: boolean;
     if (args.phase === 'after') {
-      const appeared = args.newTextKeys
-        .map((k) => S.els.get(k))
-        .filter((t): t is Element => Boolean(t && t.isConnected));
-      nearbyText = appeared.some(
-        (t) => container.contains(t) && !labels.includes(t as HTMLLabelElement) && !el.contains(t),
-      );
-      const elsewhere = appeared.filter((t) => !container.contains(t) && !inLabel(t));
-      namedElsewhere =
-        elsewhere.some(
-          (t) => linksHere(t) || Boolean(t.closest('a') && linksHere(t.closest('a')!)),
-        ) ||
-        (key.length >= 3 &&
-          normalize(elsewhere.map((t) => t.textContent ?? '').join(' ')).includes(key));
+      const own = (t: Element) =>
+        (container.contains(t) || (flat && close(t, el))) && !el.contains(t);
+      // New text in the field's label counts too: it was not there before the submit.
+      nearbyText = appeared.some(own);
+      const elsewhere = appeared.filter((t) => !own(t) && !el.contains(t));
+      linkedFromElsewhere = elsewhere.some((t) => {
+        const a = t.closest('a[href]');
+        return (
+          (a !== null && linksHere(a)) || Array.from(t.querySelectorAll('a[href]')).some(linksHere)
+        );
+      });
+      elsewhereText = clean(elsewhere.map((t) => t.textContent ?? '').join(' ')).slice(0, 3000);
       icon = iconCount(container, el) > (icons[sel] ?? 0);
     } else {
       const near = textNodes(container, (p) => el.contains(p) || inLabel(p));
@@ -643,12 +663,26 @@ export function fieldCues(args: {
       const labelRuns = new Set(
         labels.flatMap((l) => textNodes(l, (p) => el.contains(p))).map((t) => t.parentElement),
       );
-      nearbyText = near.length > 0 || labelRuns.size > 1;
-      const rest = textNodes(document.body, (p) => container.contains(p) || inLabel(p))
-        .map((t) => t.textContent ?? '')
-        .join(' ');
-      namedElsewhere =
-        linksHere(document.body) || (key.length >= 3 && normalize(rest).includes(key));
+      const beside =
+        flat &&
+        Array.from(el.parentElement?.children ?? []).some(
+          (c) =>
+            c !== el &&
+            !inLabel(c) &&
+            !c.contains(el) &&
+            visible(c) &&
+            close(c, el) &&
+            clean(c.textContent ?? '') !== '' &&
+            !labels.includes(c as HTMLLabelElement),
+        );
+      nearbyText = near.length > 0 || labelRuns.size > 1 || beside;
+      linkedFromElsewhere = Array.from(document.querySelectorAll('a[href]')).some(linksHere);
+      elsewhereText = clean(
+        Array.from(document.querySelectorAll(boxes))
+          .filter((b) => !b.contains(el) && !container.contains(b) && !inLabel(b) && visible(b))
+          .map((b) => b.textContent ?? '')
+          .join(' '),
+      ).slice(0, 3000);
       icon = iconCount(container, el) > 0;
     }
     out.push({
@@ -658,7 +692,8 @@ export function fieldCues(args: {
       linkedMessage,
       nearbyText,
       icon,
-      namedElsewhere,
+      linkedFromElsewhere,
+      elsewhereText,
       focused: document.activeElement === el,
       html: H.snippet(el),
     });
@@ -699,10 +734,10 @@ export function collectRenderedFields(args: {
     'week',
     'time',
   ]);
-  const hint = /err|invalid/i;
-  const alertShown = Array.from(
+  const hint = /error|invalid/i;
+  const alerts = Array.from(
     document.querySelectorAll('[role="alert"], [aria-live="assertive"]'),
-  ).some((a) => visible(a) && (a.textContent ?? '').trim() !== '');
+  ).filter((a) => visible(a) && (a.textContent ?? '').trim() !== '');
   const out: Omit<RenderedField, 'look'>[] = [];
   let forms = 0;
   for (const form of Array.from(document.forms)) {
@@ -710,6 +745,12 @@ export function collectRenderedFields(args: {
     if (!visible(form) || form.method === 'dialog') continue;
     forms++;
     const formSel = H.selector(form);
+    // An alert inside the form, or before it (an error summary above the form).
+    const alertShown = alerts.some(
+      (a) =>
+        form.contains(a) ||
+        Boolean(a.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
+    );
     let n = 0;
     for (const e of Array.from(form.elements)) {
       if (n >= args.maxFields) break;
@@ -724,19 +765,21 @@ export function collectRenderedFields(args: {
       if (field.disabled || field.readOnly || !visible(field)) continue;
       n++;
       const wrapper = field.parentElement;
+      const fieldSign =
+        field.getAttribute('aria-invalid') === 'true' ||
+        hint.test(`${field.id} ${field.getAttribute('class') ?? ''}`) ||
+        Boolean(
+          wrapper &&
+          wrapper !== form &&
+          hint.test(`${wrapper.id} ${wrapper.getAttribute('class') ?? ''}`),
+        );
       out.push({
         selector: H.selector(field),
         group: `${formSel}|${kind}`,
-        errorSign:
-          alertShown ||
-          field.getAttribute('aria-invalid') === 'true' ||
-          hint.test(`${field.id} ${field.getAttribute('class') ?? ''}`) ||
-          Boolean(
-            wrapper &&
-            wrapper !== form &&
-            hint.test(`${wrapper.id} ${wrapper.getAttribute('class') ?? ''}`),
-          ),
-        nativeInvalid: !form.noValidate && field.matches(':invalid'),
+        errorSign: alertShown || fieldSign,
+        // The browser describes these on submit; and CSS like input:invalid paints required
+        // fields red before anyone has typed, which is not an error the page reports.
+        nativeInvalid: field.matches(':invalid') && (!form.noValidate || !fieldSign),
         focused: document.activeElement === field,
       });
     }

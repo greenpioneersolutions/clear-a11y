@@ -38,22 +38,129 @@ export interface FieldLook {
 
 export type ErrorChannel = 'border' | 'outline' | 'background' | 'shadow' | 'text';
 
-const COLOR_RE = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/i;
+const NUM = '[-+]?[\\d.]+(?:e[-+]?\\d+)?%?';
+const RGB_RE = new RegExp(
+  `rgba?\\(\\s*(${NUM})[,\\s]+(${NUM})[,\\s]+(${NUM})(?:\\s*[,/]\\s*(${NUM}))?\\s*\\)`,
+  'i',
+);
+const FN_RE = new RegExp(
+  `(oklch|oklab|color)\\(\\s*(?:srgb\\s+)?(${NUM})\\s+(${NUM})\\s+(${NUM})(?:\\s*/\\s*(${NUM}))?\\s*\\)`,
+  'i',
+);
 
-/** Parses a computed `rgb()`/`rgba()` colour into channels 0..255 and alpha 0..1. */
-export function parseColor(
-  color: string,
-): { r: number; g: number; b: number; a: number } | undefined {
-  const m = COLOR_RE.exec(color);
-  if (!m) return undefined;
-  const alpha = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : Number(m[4]);
-  return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: alpha };
+const num = (v: string, percentOf = 1): number =>
+  v.endsWith('%') ? (parseFloat(v) / 100) * percentOf : Number(v);
+
+/** OKLab to sRGB 0..255 (Björn Ottosson's matrices), clamped to the sRGB gamut. */
+function oklabToRgb(L: number, a: number, b: number): [number, number, number] {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return lin.map((v) => {
+    const c = Math.min(1, Math.max(0, v));
+    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  }) as [number, number, number];
 }
 
 /**
- * True for the colours sites use to mark errors: a visible red (hue within 20° of pure red, from
- * pinkish to orange-red, and clearly more red than green or blue, so not a warm grey). Pale pinks
- * count, because error backgrounds use them; orange, purple and greys don't.
+ * Parses a computed colour into channels 0..255 and alpha 0..1. Chrome keeps the author's colour
+ * space in computed styles, so besides `rgb()`/`rgba()` this reads `oklch()`, `oklab()` and
+ * `color(srgb ...)` (Tailwind v4 and `color-mix()` produce those).
+ */
+export function parseColor(
+  color: string,
+): { r: number; g: number; b: number; a: number } | undefined {
+  const rgb = RGB_RE.exec(color);
+  if (rgb) {
+    return {
+      r: num(rgb[1]!, 255),
+      g: num(rgb[2]!, 255),
+      b: num(rgb[3]!, 255),
+      a: rgb[4] === undefined ? 1 : num(rgb[4]),
+    };
+  }
+  const fn = FN_RE.exec(color);
+  if (!fn) return undefined;
+  const kind = fn[1]!.toLowerCase();
+  const [x, y, z] = [fn[2]!, fn[3]!, fn[4]!];
+  const a = fn[5] === undefined ? 1 : num(fn[5]);
+  if (kind === 'color') {
+    if (!/color\(\s*srgb\s/i.test(color)) return undefined;
+    return { r: num(x) * 255, g: num(y) * 255, b: num(z) * 255, a };
+  }
+  const L = num(x);
+  let A: number;
+  let B: number;
+  if (kind === 'oklch') {
+    const C = num(y, 0.4);
+    const h = (parseFloat(z) * Math.PI) / 180;
+    A = C * Math.cos(h);
+    B = C * Math.sin(h);
+  } else {
+    A = num(y, 0.4);
+    B = num(z, 0.4);
+  }
+  const [r, g, b] = oklabToRgb(L, A, B);
+  return { r, g, b, a };
+}
+
+const STOPWORDS = new Set([
+  'your',
+  'with',
+  'this',
+  'that',
+  'from',
+  'have',
+  'enter',
+  'please',
+  'field',
+  'must',
+  'there',
+  'what',
+  'when',
+  'which',
+  'will',
+  'would',
+  'about',
+  'required',
+  'optional',
+  'select',
+  'choose',
+]);
+
+/**
+ * True when `text` (an error summary, an alert, text that appeared after a submit) names the field
+ * labelled `name`: one of the label's significant words (4 letters or more, not a filler word) is
+ * a whole word of the text, so "Email is required" names "Email address". A label with no such word
+ * ("Age") must appear whole. Matching on words errs towards "named", so it can miss a barrier but
+ * not invent one.
+ */
+export function namesField(name: string, text: string): boolean {
+  const norm = (t: string) =>
+    ` ${t
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()} `;
+  const label = norm(name);
+  const hay = norm(text);
+  if (label.trim() === '' || hay.trim() === '') return false;
+  const words = label
+    .trim()
+    .split(' ')
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+  if (words.length > 0) return words.some((w) => hay.includes(` ${w} `));
+  return label.trim().length >= 2 && hay.includes(label);
+}
+
+/**
+ * True for the colours sites use to mark errors: a visible red (hue from 20° on the pink side to
+ * 15° on the orange side of pure red, and clearly more red than green or blue, so not a warm grey).
+ * Pale pinks count, because error backgrounds use them; orange, purple and greys don't.
  */
 export function isErrorColor(color: string): boolean {
   const c = parseColor(color);
@@ -64,7 +171,7 @@ export function isErrorColor(color: string): boolean {
   if (c.r - Math.max(c.g, c.b) < 16) return false;
   let hue = (60 * (c.g - c.b)) / (max - min);
   if (hue < 0) hue += 360;
-  return hue <= 20 || hue >= 340;
+  return hue <= 15 || hue >= 340;
 }
 
 const px = (v: string): number => {

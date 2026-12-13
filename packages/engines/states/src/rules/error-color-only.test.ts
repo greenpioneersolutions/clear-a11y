@@ -3,6 +3,8 @@ import {
   errorColorChannels,
   errorColorOnlyRule,
   isErrorColor,
+  namesField,
+  parseColor,
   pickRenderedErrors,
   toLook,
   type ErrorColorOnlyInput,
@@ -69,8 +71,38 @@ describe('states/error-color-only', () => {
       ['rgb(230, 97, 0)', false], // orange
       ['rgb(145, 65, 172)', false], // purple
       ['transparent', false],
+      ['rgb(179 38 30 / 50%)', true],
+      ['oklch(0.577 0.245 27.325)', true], // Tailwind v4 red-600
+      ['oklch(57.7% 0.245 27.325)', true],
+      ['oklch(0.936 0.032 17.717)', true], // Tailwind v4 red-100 background
+      ['oklch(0.971 0.013 17.38)', false], // red-50: too pale to tell from white
+      ['oklch(0.623 0.214 259.815)', false], // Tailwind v4 blue-500
+      ['oklch(0.646 0.222 41.116)', false], // Tailwind v4 orange-600
+      ['rgb(234, 88, 12)', false], // Tailwind v3 orange-600
+      ['oklch(0.577 0.245 27.325 / 0.1)', false],
+      ['color(srgb 0.8 0.1 0.1)', true],
+      ['color(display-p3 0.8 0.1 0.1)', false], // not read: unknown colour space
     ])('%s is an error colour: %s', (color, expected) => {
       expect(isErrorColor(color)).toBe(expected);
+    });
+
+    it('reads percentages and alpha', () => {
+      expect(parseColor('rgb(100% 0% 0% / 40%)')).toEqual({ r: 255, g: 0, b: 0, a: 0.4 });
+    });
+  });
+
+  describe('namesField', () => {
+    it.each([
+      ['Email address', 'Email is required', true],
+      ['Passport number', 'Enter your passport number', true],
+      ['Age', 'Enter your age', true],
+      ['Passport number', 'You need to fix the errors on this page before continuing.', false],
+      ['Your email', 'There is a problem with your answers', false], // "your" is a filler word
+      ['Full name', 'Some answers need fixing before you can continue.', false],
+      ['Postcode', 'Postcodes must be 5 digits', false], // whole words only
+      ['', 'Email is required', false],
+    ])('"%s" is named in "%s": %s', (name, text, expected) => {
+      expect(namesField(name, text)).toBe(expected);
     });
   });
 
@@ -140,6 +172,17 @@ describe('states/error-color-only', () => {
       expect(detectErrorColorOnly(input({ ariaInvalid: 'true' }))).toEqual({
         channels: ['border'],
       });
+    });
+
+    it('reports a ring that only changes colour (same spread)', () => {
+      const valid = toLook(raw({ boxShadow: 'rgb(209, 213, 219) 0px 0px 0px 1px inset' }));
+      const error = toLook(raw({ boxShadow: `${RED} 0px 0px 0px 1px inset` }));
+      expect(detectErrorColorOnly(input({ valid, error }))).toEqual({ channels: ['shadow'] });
+    });
+
+    it('treats a new outline as a shape change', () => {
+      const error = toLook(raw({ outline: { color: RED, style: 'solid', width: '2px' } }));
+      expect(detectErrorColorOnly(input({ error }))).toBeUndefined();
     });
 
     it('still reports when the border gets thinner (a lighter border is not a cue)', () => {

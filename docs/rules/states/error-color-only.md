@@ -17,17 +17,20 @@ A form field in error is marked only by turning red: its border, background, out
 The states engine finds this in two places:
 
 - **After submitting a form.** The engine submits each form empty and with invalid values, and compares each field's look after the submit with its look before. This check runs when some text appeared on the page. When no text appeared at all, [`states/error-not-in-text`](error-not-in-text.md) reports the field instead, so the two rules never report the same field.
-- **On a page that loads with its errors shown**, for example a form the server sent back. Fields shown in red are compared with the other fields of the same kind in the same form. This only runs when the page shows some sign of an error state: the field is `aria-invalid="true"`, the field or its wrapper has an `error` or `invalid` class or id, or an alert (`role="alert"`, `aria-live="assertive"`) with text is visible.
+- **On a page that loads with its errors shown**, for example a form the server sent back. Fields shown in red are compared with the most common look among the other fields of the same kind in the same form. This only runs when the page shows some sign of an error state: the field is `aria-invalid="true"`, the field or its parent element has a class or id containing `error` or `invalid`, or an alert (`role="alert"`, `aria-live="assertive"`) with text is visible inside the form or before it.
 
 A field is reported when all of these are true:
 
-- its look turned to an error colour (a red, from pink to orange-red, not grey) that the valid look doesn't have;
-- its visible edge didn't get thicker, which would be a cue other than colour;
-- no icon appeared next to it or inside it;
-- no text identifies it: no message next to the field, no text elsewhere on the page that names its label or links to it (an error summary entry), and it isn't `aria-invalid="true"` with `aria-describedby` or `aria-errormessage` pointing at visible text;
+- its border, outline, background, shadow or text colour turned to an error colour that the valid look doesn't have. An error colour is a red, from pink to orange-red, that is clearly more red than green or blue: pale pink backgrounds count, greys, orange and purple don't. Colours written as `rgb()`, `oklch()`, `oklab()` or `color(srgb …)` are read;
+- its visible edge (border, outline and shadow spread together) didn't get thicker. A thicker border, or an outline or ring that wasn't there before, is a change of shape, not only of colour. A ring that keeps its width and only turns red still counts;
+- there is no icon (an image, `svg`, `role="img"` or CSS generated content) next to the field or as a background image inside it. After a submit only a new icon counts; on a page that loads with errors, any icon next to the field does;
+- no text identifies it:
+  - no text next to the field. After a submit, that's text that appeared in the field's own container or label. On a page that loads with errors, it's any text in the container other than the label, or a label made of more than one piece of text;
+  - no text elsewhere names it or links to it. After a submit, that's any text that appeared. On a page that loads with errors, it's the text of alerts and of boxes whose class or id says error, summary, problem, alert, message, notice, validation or feedback. A text names a field when it contains one of the label's words of four letters or more (filler words like "your" and "enter" don't count), so "Email is required" names "Email address". A link to the field (`href="#id"`) also counts;
+  - it isn't `aria-invalid="true"` with `aria-describedby` or `aria-errormessage` pointing at visible text;
 - it doesn't have focus (focus styles change colours too).
 
-Fields that fail the browser's own validation in a form without `novalidate` are skipped on a page that loads with errors: the browser describes those in its own message when the form is submitted.
+On a page that loads with errors, two kinds of field that fail the browser's own validation are skipped. The first is any such field in a form without `novalidate`, because the browser describes those in its own message when the form is submitted. The second is any such field in a `novalidate` form with no error sign of its own, because CSS like `input:invalid` paints empty required fields red before anyone has typed.
 
 The tier is `likely`, not `violation`. Red is a strong sign of an error, but the engine can't be certain what a colour means.
 

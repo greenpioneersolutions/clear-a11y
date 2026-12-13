@@ -29,6 +29,7 @@ import { detectErrorNotInText, errorNotInTextRule } from '../rules/error-not-in-
 import {
   detectErrorColorOnly,
   errorColorOnlyRule,
+  namesField,
   pickRenderedErrors,
   toLook,
   type ErrorChannel,
@@ -250,9 +251,31 @@ function reportColorOnly(
  */
 async function checkRenderedErrors(ex: Explorer): Promise<void> {
   if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
-  const fields = await ex.page
-    .evaluate(collectRenderedFields, { maxForms: ex.opts.maxForms, maxFields: 50 })
-    .catch(() => []);
+  try {
+    await findRenderedErrors(ex);
+  } catch (err) {
+    // A navigation or a reload in the page can destroy the context: skip this check, keep the rest.
+    ex.ctx.log.debug('states: could not check errors shown on load', { error: String(err) });
+  }
+}
+
+/** Non-colour cues to the input of `detectErrorColorOnly`. */
+function cueInput(cue: FieldCues) {
+  return {
+    focused: cue.focused,
+    ariaInvalid: cue.ariaInvalid,
+    linkedMessage: cue.linkedMessage,
+    nearbyText: cue.nearbyText,
+    icon: cue.icon,
+    namedElsewhere: cue.linkedFromElsewhere || namesField(cue.name, cue.elsewhereText),
+  };
+}
+
+async function findRenderedErrors(ex: Explorer): Promise<void> {
+  const fields = await ex.page.evaluate(collectRenderedFields, {
+    maxForms: ex.opts.maxForms,
+    maxFields: 50,
+  });
   if (fields.length < 2) return;
   const looks = await ex.page.evaluate(
     readLooks,
@@ -270,7 +293,7 @@ async function checkRenderedErrors(ex: Explorer): Promise<void> {
   for (const c of candidates) {
     const cue = cues.find((q) => q.selector === c.selector);
     if (!cue) continue;
-    const hit = detectErrorColorOnly({ ...cue, valid: c.valid, error: c.error });
+    const hit = detectErrorColorOnly({ ...cueInput(cue), valid: c.valid, error: c.error });
     if (!hit) continue;
     reportColorOnly(ex, cue, hit.channels, {
       state: 'default',
@@ -343,7 +366,7 @@ async function checkForms(ex: Explorer): Promise<void> {
           if (cue && before && after) {
             const valid = toLook(before);
             const error = toLook(after);
-            const hit = detectErrorColorOnly({ ...cue, valid, error });
+            const hit = detectErrorColorOnly({ ...cueInput(cue), valid, error });
             if (hit) {
               const shown = obs.newText[0] ?? '';
               reportColorOnly(ex, cue, hit.channels, {
