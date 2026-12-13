@@ -6,6 +6,7 @@ import {
   explainRule,
   findRule,
   fixGuidance,
+  hasOwnPage,
   KNOWLEDGE,
   listPatterns,
   listRules,
@@ -606,6 +607,18 @@ describe('axe rules: our page when we have one, the Deque link when we do not', 
     expect(g.guideRuleId).toBe('at/label-in-name');
     expect(g.docUrl).toBe(ours?.docUrl);
     expect(g.howToFix).toBe(ours?.howToFix);
+    // The finding's own axe rule is still linked: our page for it when the index has one, and
+    // Deque University either way. Read from the index, so the test holds with or without a page.
+    const mismatch = KNOWLEDGE.rules.find((r) => r.id === 'static/label-content-name-mismatch');
+    expect(mismatch).toBeDefined();
+    if (mismatch && hasOwnPage(mismatch)) {
+      expect(g.links).toContainEqual({
+        label: 'Clear A11Y rule page: static/label-content-name-mismatch',
+        url: mismatch.doc.url,
+      });
+      // Our page for the axe rule is linked, but the guidance still comes from at/label-in-name.
+      expect(g.docUrl).not.toBe(mismatch.doc.url);
+    }
     expect(
       g.links.some((l) => isDeque(l.url) && l.url.endsWith('label-content-name-mismatch')),
     ).toBe(true);
