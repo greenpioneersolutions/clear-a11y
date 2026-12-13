@@ -138,6 +138,7 @@ describe('enginesNarrowedByConfig', () => {
       ['visual', 'maxHoverTriggers'],
       ['at', 'probeButtons'],
       ['at', 'probeForms'],
+      ['at', 'transientMessages'],
       ['keyboard', 'focusVisibleMaxStops'],
       ['states', 'maxStates'],
       ['states', 'maxForms'],

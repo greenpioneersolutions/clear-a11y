@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { announcementOrderRule } from './announcement-order.js';
 import { announcementRedundantRule } from './announcement-redundant.js';
 import { landmarkNavigationRule } from './landmark-navigation.js';
@@ -28,6 +29,7 @@ import { expandedStateMissingRule } from './expanded-state-missing.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  messageDisappearsTooQuicklyRule,
   announcementOrderRule,
   announcementRedundantRule,
   landmarkNavigationRule,

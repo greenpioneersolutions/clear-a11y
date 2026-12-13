@@ -74,7 +74,7 @@ const VISUAL_CHECKS = [
 /** Per-engine options where `0` switches a check off, by config section. */
 const ZERO_DISABLES = {
   visual: ['maxContrastCandidates', 'maxNonTextCandidates', 'maxHoverTriggers'],
-  at: ['probeButtons', 'probeForms'],
+  at: ['probeButtons', 'probeForms', 'transientMessages'],
   keyboard: ['focusVisibleMaxStops'],
   states: ['maxStates', 'maxForms', 'maxInputs'],
   widgets: ['maxDialogProbes'],
@@ -114,8 +114,8 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * accessibility-tree engine's virtual screen reader, a `visual.*` check set to `false`, a
  * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
  * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `at.probeButtons`, `at.probeForms`,
- * `keyboard.focusVisibleMaxStops`, `states.maxStates`, `states.maxForms`, `states.maxInputs`,
- * `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
+ * `at.transientMessages`, `keyboard.focusVisibleMaxStops`, `states.maxStates`, `states.maxForms`,
+ * `states.maxInputs`, `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
  * `widgets.contracts` leaving out a widget kind.
  *
  * App scans ignore `engines.*` and `at.*` (the native engine set doesn't use them) and are
