@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Branch finder: embedded frames that keyboard users can reach</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      main { max-width: 44rem; }
+      a { color: #1a5fb4; }
+      iframe { display: block; width: 100%; height: 120px; border: 1px solid #595959; margin: 16px 0; }
+      iframe[hidden] { display: none; }
+      iframe.pixel { width: 1px; height: 1px; border: 0; margin: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find a branch</h1>
+      <p><a id="search" href="#postcode-search">Search by postcode instead</a></p>
+      <!-- Correct pattern: frames with controls stay in the Tab order (no tabindex, or
+           tabindex="0"). tabindex="-1" is only used on frames whose content has nothing to reach:
+           text only, controls that are themselves out of the Tab order, a hidden frame, an inert
+           frame, and a 1x1 tracking frame. -->
+      <iframe
+        id="branch-map"
+        title="Map of branches"
+        srcdoc="<!doctype html><html lang='en'><head><title>Map of branches</title><style>body{font:16px system-ui,sans-serif;margin:8px}button{font:inherit;min-height:44px}button:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}</style></head><body><button type='button'>Zoom in</button></body></html>"
+      ></iframe>
+      <iframe
+        id="opening-times"
+        title="Opening times"
+        tabindex="0"
+        srcdoc="<!doctype html><html lang='en'><head><title>Opening times</title><style>body{font:16px system-ui,sans-serif;margin:8px}a{color:#1a5fb4}a:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}</style></head><body><a href='#weekend'>Weekend opening times</a></body></html>"
+      ></iframe>
+      <iframe
+        id="notice"
+        title="Branch notice"
+        tabindex="-1"
+        srcdoc="<!doctype html><html lang='en'><head><title>Branch notice</title></head><body><p>All branches close at 4pm on Christmas Eve.</p></body></html>"
+      ></iframe>
+      <iframe
+        id="preview"
+        title="Branch photo"
+        tabindex="-1"
+        srcdoc="<!doctype html><html lang='en'><head><title>Branch photo</title></head><body><p><a href='#photo' tabindex='-1'>High Street branch photo</a></p></body></html>"
+      ></iframe>
+      <iframe
+        id="old-map"
+        title="Old map"
+        tabindex="-1"
+        hidden
+        srcdoc="<!doctype html><html lang='en'><head><title>Old map</title></head><body><a href='#old'>Old map</a></body></html>"
+      ></iframe>
+      <iframe
+        id="paused-map"
+        title="Map while loading"
+        tabindex="-1"
+        inert
+        srcdoc="<!doctype html><html lang='en'><head><title>Map while loading</title></head><body><a href='#paused'>Loading map</a></body></html>"
+      ></iframe>
+      <iframe
+        class="pixel"
+        title="Visit counter"
+        tabindex="-1"
+        srcdoc="<!doctype html><html lang='en'><head><title>Visit counter</title></head><body><a href='#count'>Count</a></body></html>"
+      ></iframe>
+      <p><a id="all-branches" href="#all">List of all branches</a></p>
+    </main>
+  </body>
+</html>

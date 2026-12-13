@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/iframe-excluded-from-tab-order-ok.html",
+  "title": "Branch finder: embedded frames that keyboard users can reach",
+  "correctPattern": true,
+  "issues": []
+}

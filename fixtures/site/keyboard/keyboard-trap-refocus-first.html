@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quiz: the first answer takes focus back</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      button { display: block; font: inherit; padding: 8px 16px; min-height: 44px; margin: 8px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier (2.1.2): the first and last answers are "sticky": when one loses focus, a
+         script focuses it again a moment later. Tab from the first answer reaches the second only
+         for focus to jump back, and Shift+Tab leaves the page only for focus to come straight
+         back, so keyboard users never get past the first answer. The first answer is also the
+         first control on the page, so there is nothing before it to escape to. -->
+    <button id="answer-a" class="sticky" type="button">A. Paris</button>
+    <main>
+      <h1>Which city is the capital of Portugal?</h1>
+      <button id="answer-b" type="button">B. Lisbon</button>
+      <button id="answer-c" class="sticky" type="button">C. Madrid</button>
+    </main>
+    <script>
+      for (const answer of document.querySelectorAll('.sticky')) {
+        answer.addEventListener('blur', () => setTimeout(() => answer.focus(), 10));
+      }
+    </script>
+  </body>
+</html>
