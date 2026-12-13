@@ -34,6 +34,14 @@
       "layer": "visual",
       "description": "A link is 3:1 against the text but only changes color on hover, so G183 is not met.",
       "ruleId": "visual/link-color-only"
+    },
+    {
+      "id": "visual/link-color-only#5",
+      "wcag": ["1.4.1"],
+      "selector": "#after-label",
+      "layer": "visual",
+      "description": "An inline link on a line that starts with a bold label has no underline or other cue, and its color is under 3:1 against the body text (F73).",
+      "ruleId": "visual/link-color-only"
     }
   ]
 }

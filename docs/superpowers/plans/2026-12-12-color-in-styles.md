@@ -8,12 +8,12 @@ Branch `feat/134-139-color-in-styles`, from `main` @54b1115b. Part of the #115 b
 
 axe-core 4.14's `link-in-text-block` ran on every page (it is tagged `wcag2a`) and the mapping in `map-axe.ts` did not drop anything. axe **passed or skipped** each link the sources expect to fail:
 
-| Page | Link | What axe did | Why |
-|---|---|---|---|
-| GDS "Link not clearly identifiable" | bold, black, no underline, in bold black text | pass | Same color as the text: axe's `allowSameColor` option treats that as passing. |
-| GDS "Identifying links by colour alone" | `#005ea5`, no underline, on its own line between `<br>`s | inapplicable | axe only checks links inside a run of text, and a line of its own isn't one. The link is 3.1:1 against the text. |
-| BAD before: home, news | `#226C8E`, no underline, inside sentences | pass | 3.6:1 against the black text, which meets axe's 3:1. G183 also asks for a cue other than color on hover and focus, and these links only change color on hover. axe doesn't check hover or focus. |
-| BAD before: tickets, survey | none in text | – | No inline links in the content; the F73 failure the report names isn't on a link that sits in text. F81 (survey) is P8's form-error check. |
+| Page                                    | Link                                                     | What axe did | Why                                                                                                                                                                                              |
+| --------------------------------------- | -------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GDS "Link not clearly identifiable"     | bold, black, no underline, in bold black text            | pass         | Same color as the text: axe's `allowSameColor` option treats that as passing.                                                                                                                    |
+| GDS "Identifying links by colour alone" | `#005ea5`, no underline, on its own line between `<br>`s | inapplicable | axe only checks links inside a run of text, and a line of its own isn't one. The link is 3.1:1 against the text.                                                                                 |
+| BAD before: home, news                  | `#226C8E`, no underline, inside sentences                | pass         | 3.6:1 against the black text, which meets axe's 3:1. G183 also asks for a cue other than color on hover and focus, and these links only change color on hover. axe doesn't check hover or focus. |
+| BAD before: tickets, survey             | none in text                                             | –            | No inline links in the content; the F73 failure the report names isn't on a link that sits in text. F81 (survey) is P8's form-error check.                                                       |
 
 So the fix isn't in the mapping. engine-visual compares computed styles instead:
 

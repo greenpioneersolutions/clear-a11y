@@ -284,7 +284,11 @@ describe('engine-visual (integration)', () => {
   });
 
   describe('links told apart by color alone (1.4.1)', () => {
-    const only = { ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])), motion: false, linkColor: true };
+    const only = {
+      ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+      motion: false,
+      linkColor: true,
+    };
 
     it('reports each link that only color sets apart, with the tier the evidence allows', async () => {
       const findings = await scan('visual/link-color-only.html', only);
@@ -298,6 +302,7 @@ describe('engine-visual (integration)', () => {
         '#own-line': ['needs-review', 'low-contrast'],
         '#same-style': ['needs-review', 'same-style'],
         '#no-hover-cue': ['needs-review', 'no-state-cue'],
+        '#after-label': ['violation', 'low-contrast'],
       });
       const g183 = findings.find((f) => f.target.selector === '#no-hover-cue');
       expect(g183?.evidence.data).toMatchObject({ hoverCue: false, focusCue: true });
@@ -331,6 +336,9 @@ describe('engine-visual (integration)', () => {
         '#g183': [],
         '#bold': ['weight'],
         '#bordered': ['border'],
+        '#after-abbr': ['underline'],
+        '#in-bordered-cell': ['border'],
+        '#in-quote': ['border'],
       });
     });
 

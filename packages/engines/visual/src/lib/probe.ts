@@ -77,11 +77,18 @@ export interface LinkCandidate {
   selector: string;
   /** The link's text, shortened. */
   name: string;
-  /** Shares a line with text that is not a link: it sits inside a sentence. */
-  sameLine: boolean;
+  /**
+   * Shares a line with text that is not a link and is longer than the link's own text: it sits
+   * inside a sentence.
+   */
+  inSentence: boolean;
   link: LinkTextStyle;
-  /** The text next to the link (on the same line when there is one). */
+  /** The block's own text style. */
+  block: LinkTextStyle;
+  /** The style most of the text around the link has (by characters). */
   text: LinkTextStyle;
+  /** That text is the block's own (or another box), not an inline element inside it. */
+  textIsBlock: boolean;
   /** Holds an image or an icon drawn with ::before or ::after. */
   icon: boolean;
 }
@@ -113,8 +120,11 @@ export interface VisualProbe {
   hoverTriggers(max: number): HoverTrigger[];
   /** Links inside text, up to `max`, with their resting style and that of the text around them. */
   linkCandidates(max: number): LinkCandidate[];
-  /** A link's style as it is now (hovered or focused), measured like `linkCandidates` does. */
-  linkStyle(id: number): LinkTextStyle | undefined;
+  /**
+   * A link's style as it is now, measured like `linkCandidates` does, and whether it is under the
+   * pointer or has focus.
+   */
+  linkStyle(id: number): { style: LinkTextStyle; hovered: boolean; focused: boolean } | undefined;
   /**
    * Scrolls the link into view and returns the center of its first line box, in viewport
    * coordinates. Undefined when it is gone or something else is on top of it there.
@@ -1088,7 +1098,11 @@ export function installVisualProbe(): void {
     return n;
   };
   const visibleSide = (width: string, style: string, color: string) =>
-    parseFloat(width) > 0 && style !== 'none' && style !== 'hidden' && !/^rgba\(.*,\s*0\)$/.test(color) && color !== 'transparent';
+    parseFloat(width) > 0 &&
+    style !== 'none' &&
+    style !== 'hidden' &&
+    !/^rgba\(.*,\s*0\)$/.test(color) &&
+    color !== 'transparent';
   const hasBorder = (cs: CSSStyleDeclaration) =>
     visibleSide(cs.borderTopWidth, cs.borderTopStyle, cs.borderTopColor) ||
     visibleSide(cs.borderRightWidth, cs.borderRightStyle, cs.borderRightColor) ||
@@ -1097,7 +1111,8 @@ export function installVisualProbe(): void {
     cs.outlineStyle === 'auto' ||
     visibleSide(cs.outlineWidth, cs.outlineStyle, cs.outlineColor);
   const decorates = (cs: CSSStyleDeclaration) =>
-    cs.textDecorationLine !== 'none' && cs.textDecorationLine !== '' &&
+    cs.textDecorationLine !== 'none' &&
+    cs.textDecorationLine !== '' &&
     !/^rgba\(.*,\s*0\)$/.test(cs.textDecorationColor);
   /** `from` and its ancestors below `block`. */
   const chain = (from: Element, block: Element): Element[] => {
@@ -1113,7 +1128,7 @@ export function installVisualProbe(): void {
     if (!decorated && withDescendants)
       decorated = Array.from(el.querySelectorAll('*')).some((n) => decorates(getComputedStyle(n)));
     return {
-      color: fill && fill !== cs.color && /^rgb/.test(fill) ? fill : cs.color,
+      color: fill && fill !== cs.color ? fill : cs.color,
       decorated,
       border: hasBorder(cs),
       boxShadow: cs.boxShadow !== 'none',
@@ -1136,6 +1151,15 @@ export function installVisualProbe(): void {
     const ps = getComputedStyle(el, which);
     const c = ps.content;
     if (!c || c === 'none' || c === 'normal' || ps.display === 'none') return false;
+    // Visually hidden text ("opens in a new tab") is not a cue anyone sees.
+    if (
+      ps.visibility === 'hidden' ||
+      Number(ps.opacity) === 0 ||
+      parseFloat(ps.fontSize) === 0 ||
+      /rect\(\s*0/.test(ps.clip) ||
+      /inset\(\s*50%/.test(ps.clipPath)
+    )
+      return false;
     if (c !== '""' && c !== "''") return true;
     // An empty pseudo-element is a cue only when it paints something (a drawn underline or icon).
     return (
@@ -1149,7 +1173,7 @@ export function installVisualProbe(): void {
     pseudoIcon(el, '::after') ||
     Array.from(el.querySelectorAll('img, svg, picture, canvas, [role="img"]')).some((i) => {
       const r = i.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
+      return r.width >= 4 && r.height >= 4 && isRendered(i) && H.isVisible(i);
     });
   const WORD = /[\p{L}\p{N}]{2}/u;
   const linkBlocks = new Map<number, Element>();
@@ -1159,7 +1183,9 @@ export function installVisualProbe(): void {
     const out: LinkCandidate[] = [];
     for (const a of Array.from(document.querySelectorAll('a[href], [role="link"]'))) {
       if (out.length >= max) break;
-      if (getComputedStyle(a).display !== 'inline') continue;
+      if (getComputedStyle(a).display !== 'inline' || a.closest('svg')) continue;
+      // A hover style must not be read as the resting one.
+      if (a.matches(':hover')) continue;
       if (a.parentElement?.closest(INTERACTIVE)) continue;
       if (document.activeElement && a.contains(document.activeElement)) continue;
       const name = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -1171,14 +1197,15 @@ export function installVisualProbe(): void {
       const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const parent = n.parentElement;
-        if (!parent || SKIP_TEXT.has(parent.tagName) || parent.closest(INTERACTIVE)) continue;
+        if (!parent || SKIP_TEXT.has(parent.tagName) || parent.closest(`${INTERACTIVE}, svg`))
+          continue;
         if (!WORD.test(n.textContent ?? '') || blockFrom(parent) !== block) continue;
         if (!isRendered(parent) || !H.isVisible(parent)) continue;
         around.push(n as Text);
       }
       if (!around.length) continue;
       const linkRects = Array.from(a.getClientRects());
-      const onLine = around.find((t) => {
+      const onLine = around.filter((t) => {
         const range = document.createRange();
         range.selectNodeContents(t);
         return Array.from(range.getClientRects()).some((r) =>
@@ -1188,7 +1215,16 @@ export function installVisualProbe(): void {
           }),
         );
       });
-      const ref = (onLine ?? around[0])?.parentElement;
+      const chars = (t: Text) => (t.textContent ?? '').replace(/\s+/g, ' ').trim().length;
+      const lineChars = onLine.reduce((n, t) => n + chars(t), 0);
+      // The body text: the element that holds the most characters around the link, so a bold
+      // "Note:" at the start of the line is not taken for it.
+      const byParent = new Map<Element, number>();
+      for (const t of around) {
+        const p = t.parentElement as Element;
+        byParent.set(p, (byParent.get(p) ?? 0) + chars(t));
+      }
+      const ref = [...byParent.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
       if (!ref) continue;
       const id = idOf(a);
       linkBlocks.set(id, block);
@@ -1196,18 +1232,27 @@ export function installVisualProbe(): void {
         id,
         selector: H.selector(a),
         name: name.length > 60 ? `${name.slice(0, 59)}…` : name,
-        sameLine: !!onLine,
+        inSentence: lineChars > name.length,
         link: textStyle(a, block, true),
+        block: textStyle(block, block, false),
         text: textStyle(ref, block, false),
+        textIsBlock: ref === block || !isInlineBox(ref),
         icon: hasIcon(a),
       });
     }
     return out;
   };
-  const linkStyle = (id: number): LinkTextStyle | undefined => {
+  const linkStyle = (
+    id: number,
+  ): { style: LinkTextStyle; hovered: boolean; focused: boolean } | undefined => {
     const el = byId.get(id);
     const block = linkBlocks.get(id);
-    return el && block && el.isConnected ? textStyle(el, block, true) : undefined;
+    if (!el || !block || !el.isConnected) return undefined;
+    return {
+      style: textStyle(el, block, true),
+      hovered: el.matches(':hover'),
+      focused: !!document.activeElement && el.contains(document.activeElement),
+    };
   };
   const linkPoint = (id: number): { x: number; y: number } | undefined => {
     const el = byId.get(id);

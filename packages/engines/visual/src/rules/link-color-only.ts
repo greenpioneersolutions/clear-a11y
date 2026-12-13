@@ -45,6 +45,7 @@ export type LinkCue =
   | 'underline'
   | 'border'
   | 'weight'
+  | 'weight-step'
   | 'style'
   | 'icon'
   | 'font'
@@ -59,7 +60,11 @@ const STRONG: ReadonlySet<LinkCue> = new Set(['underline', 'border', 'weight', '
 const sameFont = (a: string, b: string) =>
   a.replace(/["'\s]/g, '').toLowerCase() === b.replace(/["'\s]/g, '').toLowerCase();
 
-const opaque = (c: string): boolean => (parseCssColor(c)?.a ?? 0) > 0;
+/** True when the color paints something. Colors we can't parse (oklch, color()) count as painted. */
+const opaque = (c: string): boolean => {
+  const parsed = parseCssColor(c);
+  return parsed ? parsed.a > 0 : c.trim() !== '' && c.trim() !== 'transparent';
+};
 
 /**
  * Pure: the cues other than color that tell the link apart from the text around it, in its
@@ -70,8 +75,11 @@ export function restCues(link: LinkTextStyle, text: LinkTextStyle, icon: boolean
   const cues: LinkCue[] = [];
   if (link.decorated && !text.decorated) cues.push('underline');
   if (link.border && !text.border) cues.push('border');
-  // A step of 300 is the difference between normal (400) and bold (700) text.
-  if (Math.abs(link.fontWeight - text.fontWeight) >= 300) cues.push('weight');
+  // A step of 300 is the difference between normal (400) and bold (700) text; a smaller step
+  // (semibold) may or may not be visible.
+  const step = Math.abs(link.fontWeight - text.fontWeight);
+  if (step >= 300) cues.push('weight');
+  else if (step >= 100) cues.push('weight-step');
   if (link.fontStyle !== text.fontStyle) cues.push('style');
   if (icon) cues.push('icon');
   if (!sameFont(link.fontFamily, text.fontFamily)) cues.push('font');
@@ -103,19 +111,53 @@ export function stateAddsCue(rest: LinkTextStyle, state: LinkTextStyle): boolean
   );
 }
 
-/** Pure: WCAG contrast between the link and text colors; undefined when either is translucent. */
-export function linkTextContrast(link: LinkTextStyle, text: LinkTextStyle): number | undefined {
+/**
+ * Pure: WCAG contrast between the link color and the text color, the highest over the given
+ * text styles (so a `violation` needs every reference under 3:1). Undefined when any color is
+ * translucent, isn't `rgb()`, or is repainted by opacity, a filter or a blend mode.
+ */
+export function linkTextContrast(
+  link: LinkTextStyle,
+  ...texts: LinkTextStyle[]
+): number | undefined {
   const a = parseCssColor(link.color);
-  const b = parseCssColor(text.color);
-  if (!a || !b || a.a < 1 || b.a < 1 || link.repainted || text.repainted) return undefined;
-  return contrastRatio(a, b);
+  if (!a || a.a < 1 || link.repainted || !texts.length) return undefined;
+  let best = 0;
+  for (const text of texts) {
+    const b = parseCssColor(text.color);
+    if (!b || b.a < 1 || text.repainted) return undefined;
+    best = Math.max(best, contrastRatio(a, b));
+  }
+  return best;
+}
+
+/**
+ * Pure: a block's own style as a reference for its text. Its border, shadow and background are
+ * drawn around the box, not on the letters, so they can't cancel a link's cue.
+ */
+export function asTextReference(block: LinkTextStyle): LinkTextStyle {
+  return {
+    ...block,
+    border: false,
+    boxShadow: false,
+    background: 'rgba(0, 0, 0, 0)',
+    backgroundImage: false,
+  };
 }
 
 export interface LinkColorOnlyInput {
-  /** The link shares a line with text that is not a link: it sits inside a sentence. */
-  sameLine: boolean;
-  cues: LinkCue[];
-  /** Link to text contrast; undefined when it can't be read from computed colors. */
+  /**
+   * The link sits in a sentence: it shares a line with text that is not a link and is longer
+   * than the link's own text (axe-core's test for a link in a block of text).
+   */
+  inSentence: boolean;
+  /**
+   * Cues against each reference style (the block's own text style, and the style most of the
+   * text around the link has). A strong cue must hold against every reference to pass; any cue
+   * against any reference keeps the rule from reporting.
+   */
+  cues: LinkCue[][];
+  /** Link to text contrast (the highest over the references); undefined when it can't be read. */
   ratio: number | undefined;
   /** Hovering adds a cue other than color; undefined when hover wasn't measured. */
   hover?: boolean;
@@ -143,10 +185,11 @@ export type LinkColorOnlyVerdict =
 /**
  * Pure analysis for visual/link-color-only.
  *
- * - A strong cue (underline, border, weight, style, icon) passes. A weak cue (font, size, case,
- *   shadow, background) is not reported and not recorded as a pass.
+ * - A strong cue (underline, border, weight, style, icon) against every reference passes. A weak
+ *   cue (weight step, font, size, case, shadow, background), or a strong cue against only some
+ *   references, is not reported and not recorded as a pass.
  * - No cue and under 3:1 against the text: `violation` when the link sits inside a sentence
- *   (F73, measured), `needs-review` when it is on a line of its own.
+ *   (F73, measured), `needs-review` when it is on a line of its own or next to a word or two.
  * - No cue and the same color as the text: `needs-review` (nothing marks it as a link; whether that
  *   fails 1.4.1 or another criterion is a person's call).
  * - No cue and 3:1 or more: G183 also needs a cue other than color on hover and focus. Both
@@ -154,16 +197,17 @@ export type LinkColorOnlyVerdict =
  * - Colors that can't be compared (translucent, opacity, filter): `needs-review`.
  */
 export function detectLinkColorOnly(input: LinkColorOnlyInput): LinkColorOnlyVerdict {
-  const strong = input.cues.filter((c) => STRONG.has(c));
+  const [first = [], ...rest] = input.cues;
+  const strong = first.filter((c) => STRONG.has(c) && rest.every((r) => r.includes(c)));
   if (strong.length) return { pass: true, cues: strong };
-  if (input.cues.length) return undefined;
+  if (input.cues.some((c) => c.length)) return undefined;
   const { ratio } = input;
   if (ratio === undefined) return { pass: false, tier: 'needs-review', kind: 'unmeasured' };
   if (ratio < SAME_COLOR) return { pass: false, tier: 'needs-review', kind: 'same-style' };
   if (ratio < LINK_TEXT_CONTRAST)
     return {
       pass: false,
-      tier: input.sameLine ? 'violation' : 'needs-review',
+      tier: input.inSentence ? 'violation' : 'needs-review',
       kind: 'low-contrast',
     };
   if (input.hover === undefined || input.focus === undefined) return undefined;
