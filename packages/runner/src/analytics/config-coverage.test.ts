@@ -124,6 +124,7 @@ describe('enginesNarrowedByConfig', () => {
       'hover',
       'motion',
       'orientation',
+      'animatedImages',
     ]) {
       expect(narrowed({ visual: { [check]: false } }), check).toBe(true);
       expect(narrowed({ visual: { [check]: true } }), check).toBe(false);

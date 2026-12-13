@@ -68,6 +68,7 @@ const VISUAL_CHECKS = [
   'hover',
   'motion',
   'orientation',
+  'animatedImages',
 ] as const;
 
 /** Per-engine options where `0` switches a check off, by config section. */

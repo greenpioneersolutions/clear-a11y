@@ -4,6 +4,7 @@ import { parseVisualConfig } from './config.js';
 import { checkNonTextContrast, checkTextContrast } from './contrast.js';
 import { ENGINE_NAME, VisualRun } from './context.js';
 import { checkHoverContent } from './hover.js';
+import { checkAnimatedImages } from './animated-images.js';
 import { measureLayout } from './layout.js';
 import { checkMotion } from './motion.js';
 import { checkOrientation } from './orientation.js';
@@ -60,6 +61,12 @@ export function createVisualEngine(): Engine {
         [config.reflow, 'reflow', () => checkReflow(run, base)],
         [config.hover, 'hover content', () => checkHoverContent(run)],
         [config.orientation && ctx.state === 'default', 'orientation', () => checkOrientation(run)],
+        // Last: it may click a pause control.
+        [
+          config.animatedImages && ctx.state === 'default',
+          'animated images',
+          () => checkAnimatedImages(run),
+        ],
       ];
       for (const [enabled, name, phase] of phases) {
         if (!enabled) continue;
