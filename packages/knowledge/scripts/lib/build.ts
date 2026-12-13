@@ -88,6 +88,11 @@ export interface BuildInput {
   repoUrl: string;
   /** Whether a repo-relative path exists (fixture link check). */
   exists(repoPath: string): boolean;
+  /**
+   * Reads a repo-relative file (an axe page's correct-pattern fixture), or undefined when it can't.
+   * Without it, the check that a page's Correct pattern code is in its fixture is skipped.
+   */
+  readFile?(repoPath: string): string | undefined;
   /** Whether a WCAG success criterion exists in @clear-a11y/core's WCAG table. */
   isSc(sc: string): boolean;
 }
@@ -258,6 +263,99 @@ function sectionsOf(doc: ParsedDoc): { sections: RuleSections; examples: string 
   return { sections, examples };
 }
 
+/**
+ * Sections every axe rule page (`docs/rules/static/<axe-id>.md`) has. See
+ * CONTRIBUTING.md, "Writing a page for an axe-core rule".
+ */
+export const AXE_PAGE_SECTIONS = [
+  'What it catches',
+  'Who it affects',
+  'How to fix',
+  'Correct pattern',
+  'Retest',
+  'Examples',
+  'Further reading',
+] as const;
+
+const collapse = (code: string) => code.replace(/\s+/g, ' ').trim();
+
+/**
+ * Checks the pages we write for axe-core rules: `docs/rules/static/<axe-id>.md` with `axe: <axe-id>`
+ * in the frontmatter. The id must be one the static layer runs (`axeRuleCatalog()`), the page has
+ * every section in AXE_PAGE_SECTIONS, its Examples link a correct-pattern fixture that exists, and
+ * each code block under "Correct pattern" is in that fixture (so the fixture proves the example).
+ * The static overview page (docs/rules/static/index.md) links every axe page.
+ */
+function checkAxePages(
+  docs: readonly ParsedDoc[],
+  input: BuildInput,
+  fileUrl: (p: string) => string,
+  errors: string[],
+): void {
+  const known = new Set(input.axeRules.map((r) => r.id));
+  const overview = input.docs.find((d) => d.path === FAMILY_DOCS.static)?.source ?? '';
+  for (const doc of docs) {
+    const file = /^docs\/rules\/static\/([^/]+)\.md$/.exec(doc.path)?.[1];
+    const inStatic = file !== undefined && doc.path !== FAMILY_DOCS.static;
+    const axe = doc.data['axe'];
+    if (axe === undefined) {
+      if (inStatic)
+        errors.push(
+          `${doc.path}: a page in docs/rules/static/ documents an axe-core rule, so its frontmatter needs "axe: ${file}".`,
+        );
+      continue;
+    }
+    if (!inStatic) {
+      errors.push(
+        `${doc.path} has "axe" in its frontmatter, but axe rule pages live at docs/rules/static/<axe-id>.md.`,
+      );
+      continue;
+    }
+    if (axe !== file) {
+      errors.push(
+        `${doc.path}: frontmatter "axe: ${String(axe)}" must match the file name (${file}).`,
+      );
+      continue;
+    }
+    if (!known.has(file))
+      errors.push(
+        `${doc.path}: axe-core ${input.axeVersion} has no rule "${file}" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.`,
+      );
+    if (doc.data['tier'] !== undefined)
+      errors.push(
+        `${doc.path}: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).`,
+      );
+    for (const key of ['title', 'wcag'])
+      if (doc.data[key] === undefined || doc.data[key]?.length === 0)
+        errors.push(`${doc.path}: the frontmatter needs "${key}".`);
+    const byHeading = new Map(doc.sections.map((s) => [headingKey(s.heading), s]));
+    for (const heading of AXE_PAGE_SECTIONS)
+      if (!byHeading.get(headingKey(heading))?.body)
+        errors.push(`${doc.path} has no "${heading}" section.`);
+    const fixtures = fixtureLinks(byHeading.get('examples')?.raw ?? '', doc.path, fileUrl);
+    for (const f of fixtures)
+      if (!input.exists(f.path)) errors.push(`${doc.path}: fixture link ${f.path} does not exist.`);
+    const oks = fixtures.filter((f) => f.kind === 'ok' && input.exists(f.path));
+    if (!fixtures.some((f) => f.kind === 'ok'))
+      errors.push(`${doc.path}: the Examples section links no correct-pattern fixture.`);
+    if (!overview.includes(`](${file}.md)`))
+      errors.push(
+        `${FAMILY_DOCS.static} does not link ${doc.path}: add it to the "Pages so far" list.`,
+      );
+    const examples = codeBlocks(byHeading.get('correct pattern')?.raw ?? '');
+    if (byHeading.get('correct pattern')?.body && examples.length === 0)
+      errors.push(`${doc.path}: the "Correct pattern" section has no code block.`);
+    if (!input.readFile || oks.length === 0) continue;
+    const okCode = oks.map((f) => collapse(input.readFile?.(f.path) ?? ''));
+    examples.forEach((block, i) => {
+      if (!okCode.some((code) => code.includes(collapse(block.code))))
+        errors.push(
+          `${doc.path}: code block ${i + 1} under "Correct pattern" is not in its correct-pattern fixture (${oks.map((f) => f.path).join(', ')}). Put the example in the fixture, so the fixture proves it produces no finding.`,
+        );
+    });
+  }
+}
+
 const firstParagraphs = (markdown: string, count: number) =>
   markdown
     .split(/\n{2,}/)
@@ -335,8 +433,9 @@ export function buildIndex(input: BuildInput): BuildOutput {
     checkFixtures(entry);
     entries.push(entry);
   }
+  // Axe rule pages (`axe:` in the frontmatter) are checked in checkAxePages.
   for (const doc of docs)
-    if (doc.data['tier'] !== undefined && !ids.has(doc.key))
+    if (doc.data['tier'] !== undefined && doc.data['axe'] === undefined && !ids.has(doc.key))
       errors.push(`${doc.path} documents a rule, but no registered rule has the id ${doc.key}.`);
 
   // 2. Families that share an overview page.
@@ -429,6 +528,10 @@ export function buildIndex(input: BuildInput): BuildOutput {
       entries.push(entry);
     }
   }
+
+  // Our own pages for axe-core rules are checked here. Using them in the axe entries below (and so
+  // in fix_guidance, explain and the report) is #145; until then each entry keeps the Deque link.
+  checkAxePages(docs, input, fileUrl, errors);
 
   // axe-core rules (static layer): facts and a link, never Deque's prose.
   const staticDoc = familyDoc('static', 'Static rules (axe-core)');

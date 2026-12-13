@@ -374,6 +374,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@clear-a11y/engine-static':
+        specifier: workspace:*
+        version: link:../../packages/engines/static
       '@clear-a11y/repo':
         specifier: workspace:*
         version: link:../../packages/repo
@@ -838,6 +841,9 @@ importers:
       '@clear-a11y/ai':
         specifier: workspace:*
         version: link:../ai
+      '@clear-a11y/browser':
+        specifier: workspace:*
+        version: link:../browser
       '@clear-a11y/engine-static':
         specifier: workspace:*
         version: link:../engines/static

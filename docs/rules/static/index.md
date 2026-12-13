@@ -13,6 +13,75 @@ The static layer runs [axe-core](https://github.com/dequelabs/axe-core) on every
 
 Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/color-contrast`. Each finding links to the Deque University page for the rule in its `fix` text.
 
+## Our own pages for axe rules
+
+For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
+
+- [`color-contrast`](color-contrast.md): text with too little contrast against its background.
+
+[CONTRIBUTING.md](../../../CONTRIBUTING.md#writing-a-page-for-an-axe-core-rule) explains the page format. Rules without a page of their own link to Deque University.
+
+## Which axe rules fire most
+
+The table below ranks the axe rules the static layer runs by how often they fire on the pages we benchmark: the seeded fixtures, the three external sources (GDS, W3C BAD and the W3C ACT test cases) and the Playwright example's demo site. Rules are ordered by the number of sources they fire in, then by the number of pages, then by the number of findings. A rule that one source tests on purpose (the ACT test cases have many pages per rule) doesn't outrank a rule that shows up everywhere. The first 20 get a page first.
+
+This is test material, not real sites, and it shows: many ACT test-case pages have no `lang` or `<title>`, which lifts `html-has-lang` and `document-title`. The Playwright example's demo site had no axe findings. A team that runs the analytics server can check the ranking against its own top rules (`GET /runs/summary`).
+
+Only rules the static layer runs can have a page. axe's best-practice rules without a WCAG success criterion, such as `region`, `landmark-one-main`, `landmark-unique` and `heading-order`, are not run, so they are not in the table.
+
+<!-- axe-ranking:start -->
+
+_Produced by `pnpm nx run knowledge:rank-axe-rules -- --write` with axe-core 4.14.0. Pages scanned per source in parentheses._
+
+| #   | axe rule                      | WCAG         | Sources | Pages | Findings | Seeded (279) | ACT (608) | GDS (79) | BAD (8) | Playwright example (3) | First 20 |
+| --- | ----------------------------- | ------------ | ------- | ----- | -------- | ------------ | --------- | -------- | ------- | ---------------------- | -------- |
+| 1   | `html-has-lang`               | 3.1.1        | 4       | 61    | 61       | 1            | 54        | 2        | 4       | 0                      | yes      |
+| 2   | `color-contrast`              | 1.4.3        | 4       | 40    | 181      | 5            | 22        | 5        | 8       | 0                      | yes      |
+| 3   | `target-size`                 | 2.5.8        | 4       | 20    | 71       | 1            | 9         | 2        | 8       | 0                      | yes      |
+| 4   | `label`                       | 4.1.2        | 4       | 20    | 34       | 1            | 13        | 5        | 1       | 0                      | yes      |
+| 5   | `image-alt`                   | 1.1.1        | 4       | 15    | 133      | 2            | 8         | 1        | 4       | 0                      | yes      |
+| 6   | `document-title`              | 2.4.2        | 3       | 142   | 142      | 1            | 139       | 2        | 0       | 0                      | yes      |
+| 7   | `video-caption`               | 1.2.2        | 3       | 28    | 28       | 2            | 25        | 1        | 0       | 0                      | yes      |
+| 8   | `link-name`                   | 2.4.4, 4.1.2 | 3       | 16    | 31       | 0            | 10        | 2        | 4       | 0                      | yes      |
+| 9   | `button-name`                 | 4.1.2        | 3       | 9     | 9        | 2            | 6         | 1        | 0       | 0                      | yes      |
+| 10  | `label-content-name-mismatch` | 2.5.3        | 2       | 23    | 24       | 2            | 21        | 0        | 0       | 0                      | yes      |
+| 11  | `frame-title`                 | 4.1.2        | 2       | 13    | 13       | 0            | 12        | 1        | 0       | 0                      | yes      |
+| 12  | `valid-lang`                  | 3.1.2        | 2       | 10    | 10       | 0            | 9         | 1        | 0       | 0                      | yes      |
+| 13  | `aria-valid-attr-value`       | 4.1.2        | 2       | 6     | 7        | 2            | 4         | 0        | 0       | 0                      | yes      |
+| 14  | `select-name`                 | 4.1.2        | 2       | 6     | 7        | 0            | 2         | 0        | 4       | 0                      | yes      |
+| 15  | `html-lang-valid`             | 3.1.1        | 2       | 6     | 6        | 0            | 5         | 1        | 0       | 0                      | yes      |
+| 16  | `input-image-alt`             | 1.1.1, 4.1.2 | 2       | 5     | 5        | 0            | 3         | 2        | 0       | 0                      | yes      |
+| 17  | `meta-refresh`                | 2.2.1        | 2       | 5     | 5        | 1            | 4         | 0        | 0       | 0                      | yes      |
+| 18  | `no-autoplay-audio`           | 1.4.2        | 2       | 4     | 4        | 1            | 3         | 0        | 0       | 0                      | yes      |
+| 19  | `scrollable-region-focusable` | 2.1.1, 2.1.3 | 2       | 3     | 3        | 0            | 2         | 1        | 0       | 0                      | yes      |
+| 20  | `list`                        | 1.3.1        | 2       | 2     | 2        | 0            | 1         | 1        | 0       | 0                      | yes      |
+| 21  | `bypass`                      | 2.4.1        | 1       | 95    | 95       | 0            | 95        | 0        | 0       | 0                      |          |
+| 22  | `avoid-inline-spacing`        | 1.4.12       | 1       | 13    | 13       | 0            | 13        | 0        | 0       | 0                      |          |
+| 23  | `aria-required-children`      | 1.3.1        | 1       | 12    | 13       | 0            | 12        | 0        | 0       | 0                      |          |
+| 24  | `autocomplete-valid`          | 1.3.5        | 1       | 10    | 10       | 0            | 10        | 0        | 0       | 0                      |          |
+| 25  | `frame-title-unique`          | 4.1.2        | 1       | 8     | 16       | 0            | 8         | 0        | 0       | 0                      |          |
+| 26  | `aria-required-parent`        | 1.3.1        | 1       | 8     | 14       | 0            | 8         | 0        | 0       | 0                      |          |
+| 27  | `aria-hidden-focus`           | 4.1.2        | 1       | 7     | 7        | 0            | 7         | 0        | 0       | 0                      |          |
+| 28  | `object-alt`                  | 1.1.1        | 1       | 6     | 6        | 0            | 6         | 0        | 0       | 0                      |          |
+| 29  | `meta-viewport`               | 1.4.4        | 1       | 5     | 5        | 0            | 5         | 0        | 0       | 0                      |          |
+| 30  | `nested-interactive`          | 4.1.2        | 1       | 5     | 5        | 0            | 5         | 0        | 0       | 0                      |          |
+| 31  | `th-has-data-cells`           | 1.3.1        | 1       | 5     | 5        | 0            | 5         | 0        | 0       | 0                      |          |
+| 32  | `svg-img-alt`                 | 1.1.1        | 1       | 4     | 4        | 0            | 4         | 0        | 0       | 0                      |          |
+| 33  | `td-headers-attr`             | 1.3.1        | 1       | 4     | 4        | 0            | 4         | 0        | 0       | 0                      |          |
+| 34  | `aria-input-field-name`       | 4.1.2        | 1       | 3     | 3        | 0            | 3         | 0        | 0       | 0                      |          |
+| 35  | `summary-name`                | 4.1.2        | 1       | 3     | 3        | 0            | 3         | 0        | 0       | 0                      |          |
+| 36  | `aria-required-attr`          | 4.1.2        | 1       | 2     | 2        | 0            | 2         | 0        | 0       | 0                      |          |
+| 37  | `dlitem`                      | 1.3.1        | 1       | 1     | 2        | 0            | 0         | 1        | 0       | 0                      |          |
+| 38  | `area-alt`                    | 2.4.4, 4.1.2 | 1       | 1     | 1        | 0            | 1         | 0        | 0       | 0                      |          |
+| 39  | `aria-command-name`           | 4.1.2        | 1       | 1     | 1        | 0            | 1         | 0        | 0       | 0                      |          |
+| 40  | `blink`                       | 2.2.2        | 1       | 1     | 1        | 0            | 0         | 1        | 0       | 0                      |          |
+| 41  | `link-in-text-block`          | 1.4.1        | 1       | 1     | 1        | 1            | 0         | 0        | 0       | 0                      |          |
+| 42  | `listitem`                    | 1.3.1        | 1       | 1     | 1        | 0            | 0         | 1        | 0       | 0                      |          |
+| 43  | `marquee`                     | 2.2.2        | 1       | 1     | 1        | 0            | 0         | 1        | 0       | 0                      |          |
+| 44  | `role-img-alt`                | 1.1.1        | 1       | 1     | 1        | 0            | 1         | 0        | 0       | 0                      |          |
+
+<!-- axe-ranking:end -->
+
 ## Why axe isn't enough on its own
 
 axe checks what can be decided from the DOM and computed styles. It can't tell whether focus moves in a sensible order, whether a modal traps focus, whether content reflows at 320px or whether an error message is announced. Those are covered by the keyboard, states, visual, accessibility-tree and widget engines. The benchmark's "found by" table shows which layer caught each issue.

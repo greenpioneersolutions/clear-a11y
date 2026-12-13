@@ -10,6 +10,9 @@
       "path": "../../packages/repo"
     },
     {
+      "path": "../../packages/engines/static"
+    },
+    {
       "path": "../../packages/core"
     },
     {

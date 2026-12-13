@@ -1,6 +1,6 @@
 import { getSuccessCriterion, type RuleMeta } from '@clear-a11y/core';
 import { describe, expect, it } from 'vitest';
-import { buildRulePages, docKey, ruleDrift, type RuleDoc } from './rules.ts';
+import { axeDrift, buildRulePages, docKey, ruleDrift, type RuleDoc } from './rules.ts';
 
 const trap: RuleMeta = {
   id: 'keyboard/keyboard-trap',
@@ -80,6 +80,77 @@ describe('ruleDrift', () => {
       'docs/rules/keyboard/keyboard-trap.md: wcag is missing 2.1.2 (the rule lists 2.1.2).',
       'docs/rules/keyboard/keyboard-trap.md still contains a TODO.',
     ]);
+  });
+});
+
+const axeRules = [
+  {
+    id: 'color-contrast',
+    wcag: ['1.4.3'],
+    helpUrl: 'https://dequeuniversity.com/rules/axe/4.11/color-contrast',
+  },
+];
+const axeDoc = doc(
+  'docs/rules/static/color-contrast.md',
+  { axe: 'color-contrast', title: 'Text contrast too low', wcag: ['1.4.3'] },
+  '# Text contrast too low\n\n## What it catches\n\nPale text.',
+);
+
+describe('axeDrift', () => {
+  it('accepts a page keyed by an axe id from the catalog', () => {
+    expect(axeDrift(axeRules, [axeDoc, staticOverview])).toEqual([]);
+    // An axe page is neither a registered rule's page nor an orphan.
+    expect(ruleDrift([trap], [trapDoc, axeDoc])).toEqual([]);
+  });
+
+  it('fails for an unknown id, a name mismatch, a missing axe key or a tier', () => {
+    expect(
+      axeDrift(
+        axeRules,
+        [
+          doc('docs/rules/static/nope.md', { axe: 'nope', title: 'Nope', wcag: ['1.1.1'] }),
+          doc('docs/rules/static/label.md', { axe: 'color-contrast' }),
+          doc('docs/rules/static/region.md', {}),
+          doc('docs/rules/static/color-contrast.md', { axe: 'color-contrast', tier: 'violation' }),
+          doc('docs/rules/keyboard/x.md', { axe: 'color-contrast' }),
+        ],
+        '4.11.0',
+      ),
+    ).toEqual([
+      'docs/rules/static/nope.md: axe-core 4.11.0 has no rule "nope" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.',
+      'docs/rules/static/label.md: frontmatter "axe: color-contrast" must match the file name (label).',
+      'docs/rules/static/region.md: a page in docs/rules/static/ documents an axe-core rule, so its frontmatter needs "axe: region".',
+      'docs/rules/static/color-contrast.md: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).',
+      'docs/rules/keyboard/x.md has "axe" in its frontmatter, but axe rule pages live at docs/rules/static/<axe-id>.md.',
+    ]);
+  });
+
+  it('renders the page with the catalog facts and lists it on the index pages', () => {
+    const out = buildRulePages({
+      rules: [trap],
+      docs: [trapDoc, staticOverview, axeDoc],
+      axeRules,
+      axeVersion: '4.11.0',
+      lookup: getSuccessCriterion,
+    });
+    expect(out.errors).toEqual([]);
+    const p = out.pages.find((x) => x.slug === 'reference/rules/static/color-contrast');
+    expect(p?.title).toBe('Text contrast too low');
+    expect(p?.body).toContain('<dt>Rule id</dt> <dd><code>static/color-contrast</code></dd>');
+    expect(p?.body).toContain('1.4.3 Contrast (Minimum)</a> (Level AA)');
+    expect(p?.body).toContain(
+      '<a href="https://dequeuniversity.com/rules/axe/4.11/color-contrast"><code>color-contrast</code></a> (axe-core 4.11.0)',
+    );
+    expect(p?.body).toContain('## What it catches\n\nPale text.');
+    expect(p?.body).not.toContain('# Text contrast too low');
+    const index = out.pages.find((x) => x.slug === 'reference/rules')?.body ?? '';
+    expect(index).toContain(
+      '| [Text contrast too low](/reference/rules/static/color-contrast/) | `static/color-contrast` |',
+    );
+    expect(index).not.toContain('Overview: [Text contrast too low]');
+    expect(out.pages.find((x) => x.slug === 'reference/rules/by-wcag')?.body).toContain(
+      '- [Text contrast too low](/reference/rules/static/color-contrast/) (`static/color-contrast`, axe-core)',
+    );
   });
 });
 

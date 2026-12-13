@@ -18,6 +18,7 @@
   "references": [
     { "path": "../../packages/core/tsconfig.lib.json" },
     { "path": "../../packages/repo/tsconfig.lib.json" },
+    { "path": "../../packages/engines/static/tsconfig.lib.json" },
     { "path": "../../packages/runner/tsconfig.lib.json" },
     { "path": "../../packages/browser/tsconfig.lib.json" },
     { "path": "../../packages/test-utils/tsconfig.lib.json" }
