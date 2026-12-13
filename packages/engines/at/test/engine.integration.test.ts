@@ -496,6 +496,20 @@ describe('engine-at (integration)', () => {
       expect(findings.filter((f) => f.ruleId === 'at/fake-heading')).toHaveLength(2);
       expect(await scan('at/fake-heading-ok.html')).toEqual([]);
     });
+
+    it('finds bullet lines split by <br> and numbered paragraphs, and leaves real lists alone', async () => {
+      const findings = await scan('at/fake-list.html');
+      const bullets = expectFinding(findings, { ruleId: 'at/fake-list', selector: '#ingredients' });
+      expect(bullets.tier).toBe('likely');
+      expect(bullets.evidence.data?.['items']).toEqual([
+        '• 100 g plain flour',
+        '• 2 large eggs',
+        '• 300 ml milk',
+      ]);
+      const steps = expectFinding(findings, { ruleId: 'at/fake-list', selector: '#method' });
+      expect(steps.evidence.data?.['marker']).toBe('1.');
+      expect(await scan('at/fake-list-ok.html')).toEqual([]);
+    });
   });
 
   it('honors probe limits from config', async () => {

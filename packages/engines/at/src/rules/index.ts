@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { fakeListRule } from './fake-list.js';
 import { fakeHeadingRule } from './fake-heading.js';
 import { announcementOrderRule } from './announcement-order.js';
 import { announcementRedundantRule } from './announcement-redundant.js';
@@ -29,6 +30,7 @@ import { expandedStateMissingRule } from './expanded-state-missing.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  fakeListRule,
   fakeHeadingRule,
   announcementOrderRule,
   announcementRedundantRule,

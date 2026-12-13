@@ -5,6 +5,7 @@ import {
   fakeHeadingRule,
   type FakeHeadingInput,
 } from '../rules/fake-heading.js';
+import { detectFakeList, fakeListRule } from '../rules/fake-list.js';
 import { atFinding, quote } from './findings.js';
 
 /** Max elements read per page, so huge pages stay fast. */
@@ -15,6 +16,13 @@ const MAX_FINDINGS = 10;
 interface RawFakeHeading extends FakeHeadingInput {
   selector: string;
   html: string;
+}
+
+interface RawLines {
+  selector: string;
+  html: string;
+  /** Lines as a sighted reader sees them; null where a nested block breaks the run. */
+  lines: Array<string | null>;
 }
 
 /**
@@ -139,6 +147,87 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
         },
       }),
     );
+  }
+
+  // at/fake-list
+  const containers = await ctx.page.evaluate((max: number): RawLines[] => {
+    const h = window.__clearA11y!;
+    const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    const SKIP =
+      'ul, ol, li, dl, menu, [role=list], [role=listitem], [role=listbox], [role=menu], [role=menubar], [role=tree], [role=grid], table, pre, code, textarea, select, script, style, template, noscript, [aria-hidden=true], [inert], [contenteditable]:not([contenteditable=false])';
+    const MARK = /^\s*([•◦▪▫●○■□‣⁃*\-–—]|\d{1,2}[.)])/u;
+    const isBlock = (el: Element) => {
+      const d = getComputedStyle(el).display;
+      return d !== 'none' && d !== 'contents' && !d.startsWith('inline');
+    };
+    // Lists, tables, code and hidden subtrees can't hold a fake list, so they are not walked and
+    // don't use up the element budget.
+    const all: Element[] = [];
+    const tree = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (n) =>
+        (n as Element).matches(SKIP) || getComputedStyle(n as Element).display === 'none'
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    });
+    for (let n = tree.nextNode(); n && all.length < max; n = tree.nextNode())
+      all.push(n as Element);
+    const out: RawLines[] = [];
+    for (const el of all) {
+      if (out.length >= 30) break;
+      if (!isBlock(el) || !h.isVisible(el)) continue;
+      const lines: Array<string | null> = [];
+      // Text nodes keep source line breaks, which don't render: only <br> and blocks end a line.
+      let buf = '';
+      const flush = () => {
+        for (const part of buf.split('\n')) {
+          const t = clean(part);
+          if (t) lines.push(t);
+        }
+        buf = '';
+      };
+      for (const n of Array.from(el.childNodes)) {
+        if (n.nodeType === Node.TEXT_NODE) {
+          buf += (n.textContent ?? '').replace(/\n/g, ' ');
+          continue;
+        }
+        if (!(n instanceof HTMLElement)) continue;
+        if (n.tagName === 'BR') {
+          flush();
+          continue;
+        }
+        if (!h.isVisible(n)) continue;
+        if (!isBlock(n)) {
+          buf += n.innerText;
+          continue;
+        }
+        flush();
+        const t = n.innerText.trim();
+        // A nested block of several lines is read as a container of its own.
+        if (n.matches(SKIP) || t.includes('\n')) lines.push(null);
+        else if (clean(t)) lines.push(clean(t));
+      }
+      flush();
+      if (lines.filter((l) => l !== null && MARK.test(l)).length < 2) continue;
+      out.push({ selector: h.selector(el), html: h.snippet(el), lines });
+    }
+    return out;
+  }, MAX_ELEMENTS);
+  for (const c of containers.slice(0, 50)) {
+    const run = detectFakeList(c.lines);
+    if (!run) continue;
+    const items = c.lines.slice(run.start, run.start + run.count) as string[];
+    findings.push(
+      atFinding(ctx, fakeListRule, {
+        selector: c.selector,
+        confidence: 0.75,
+        message: `${run.count} lines start with ${quote(run.marker)} (${quote(items[0]!, 40)}, ${quote(items[1]!, 40)}…), so they look like a list, but they aren't marked up as one. Screen readers don't announce a list or how many items it has.`,
+        evidence: {
+          html: c.html,
+          data: { marker: run.marker, count: run.count, items: items.slice(0, 5) },
+        },
+      }),
+    );
+    if (findings.filter((f) => f.ruleId === fakeListRule.id).length >= MAX_FINDINGS) break;
   }
 
   return findings;
