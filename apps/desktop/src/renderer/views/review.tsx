@@ -83,9 +83,20 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
   const answered = items.filter((i) => i.answer && i.answer.answer !== 'skip').length;
   const open = items.filter((i) => !i.answer).length;
 
+  const progress = (i: number) =>
+    `Question ${i + 1} of ${items.length}. ${answered} answered, ${open} still open.`;
+
   const goTo = (i: number) => {
     setIndex(i);
     window.setTimeout(() => questionRef.current?.focus(), 0);
+  };
+
+  // Previous and Next replace the question in place. Focus moves to its heading, but the progress
+  // line sits above the card and is not read from there, so say it too (WCAG 4.1.3), the way view
+  // changes focus the view heading and announce the page.
+  const page = (i: number) => {
+    announce(progress(i));
+    goTo(i);
   };
 
   const answer = async (value: ReviewAnswer) => {
@@ -183,7 +194,7 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
           {current ? (
             <>
               <p class="review-progress" id="review-progress">
-                {`Question ${index + 1} of ${items.length}. ${answered} answered, ${open} still open.`}
+                {progress(index)}
               </p>
               <section class="card question-card" aria-labelledby="review-question">
                 <h2 id="review-question" tabIndex={-1} ref={questionRef}>
@@ -258,7 +269,7 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
                   type="button"
                   class="button"
                   disabled={index === 0}
-                  onClick={() => goTo(index - 1)}
+                  onClick={() => page(index - 1)}
                 >
                   Previous question
                 </button>
@@ -266,7 +277,7 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
                   type="button"
                   class="button"
                   disabled={index >= items.length - 1}
-                  onClick={() => goTo(index + 1)}
+                  onClick={() => page(index + 1)}
                 >
                   Next question
                 </button>
