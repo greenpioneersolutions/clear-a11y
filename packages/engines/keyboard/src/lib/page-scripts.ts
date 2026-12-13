@@ -396,7 +396,10 @@ export interface FrameCandidate {
   tabIndex: number;
   /** The frame or an ancestor has `inert`, or an open modal dialog that doesn't hold it blocks it. */
   inert: boolean;
-  /** Rendered and larger than 1x1 CSS px. */
+  /**
+   * Rendered, larger than 1x1 CSS px, not see-through (no `opacity: 0` on it or an ancestor) and
+   * not placed outside the page (off-screen helper frames).
+   */
   visible: boolean;
   /** `title` or `aria-label`, for the message. */
   name: string;
@@ -405,31 +408,41 @@ export interface FrameCandidate {
 
 /**
  * The `iframe` and `frame` elements in the top document whose tabindex is negative, which takes
- * their whole document out of the page's Tab order (W3C ACT akn7bn). Light DOM only, at most 20.
+ * their whole document out of the page's Tab order (W3C ACT akn7bn). Light DOM only, at most 20
+ * (`truncated` when there were more).
  */
-export function framesOutOfTabOrder(): FrameCandidate[] {
+export function framesOutOfTabOrder(): { frames: FrameCandidate[]; truncated: boolean } {
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
+  const pageWidth = document.documentElement.scrollWidth;
+  const pageHeight = document.documentElement.scrollHeight;
+  const shown = (f: HTMLElement): boolean => {
+    const r = f.getBoundingClientRect();
+    if (!h.isVisible(f) || r.width <= 1 || r.height <= 1) return false;
+    const check = (f as { checkVisibility?: (o: object) => boolean }).checkVisibility;
+    if (check && !check.call(f, { opacityProperty: true, visibilityProperty: true })) return false;
+    const left = r.left + window.scrollX;
+    const top = r.top + window.scrollY;
+    return left + r.width > 0 && top + r.height > 0 && left < pageWidth && top < pageHeight;
+  };
   let modal: Element | null = null;
   try {
     modal = document.querySelector('dialog:modal');
   } catch {
     // `:modal` not supported: no modal blocks anything.
   }
-  return Array.from(document.querySelectorAll<HTMLElement>('iframe[tabindex], frame[tabindex]'))
-    .filter((f) => f.tabIndex < 0)
-    .slice(0, 20)
-    .map((f) => {
-      const r = f.getBoundingClientRect();
-      return {
-        selector: h.selector(f),
-        tabIndex: f.tabIndex,
-        inert: !!f.closest('[inert]') || (!!modal && !modal.contains(f)),
-        visible: h.isVisible(f) && r.width > 1 && r.height > 1,
-        name: (f.getAttribute('title') ?? f.getAttribute('aria-label') ?? '').trim(),
-        html: h.snippet(f),
-      };
-    });
+  const all = Array.from(
+    document.querySelectorAll<HTMLElement>('iframe[tabindex], frame[tabindex]'),
+  ).filter((f) => f.tabIndex < 0);
+  const frames = all.slice(0, 20).map((f) => ({
+    selector: h.selector(f),
+    tabIndex: f.tabIndex,
+    inert: !!f.closest('[inert]') || (!!modal && !modal.contains(f)),
+    visible: shown(f),
+    name: (f.getAttribute('title') ?? f.getAttribute('aria-label') ?? '').trim(),
+    html: h.snippet(f),
+  }));
+  return { frames, truncated: all.length > frames.length };
 }
 
 /** What `frameTabbable` found in one frame's document. */
@@ -451,13 +464,16 @@ export function frameTabbable(): FrameTabbable {
   const examples: string[] = [];
   let count = 0;
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))) {
-    if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) continue;
+    // `:disabled` also covers controls inside a disabled fieldset.
+    if (el.tabIndex < 0 || el.matches(':disabled')) continue;
     if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') continue;
     if (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'hidden') continue;
     if (el.closest('[inert]')) continue;
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0)
       continue;
+    const check = (el as { checkVisibility?: (o: object) => boolean }).checkVisibility;
+    if (check && !check.call(el, { opacityProperty: true, visibilityProperty: true })) continue;
     const r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) continue;
     count++;

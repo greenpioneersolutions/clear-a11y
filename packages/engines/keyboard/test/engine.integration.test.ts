@@ -279,14 +279,15 @@ describe('engine-keyboard (integration)', () => {
     });
 
     it('reports no trap when Shift+Tab can still leave (a forward-only loop)', async () => {
-      // Tab from the first or second button always lands back on the first, so the third can't
-      // be reached going forward, but Shift+Tab reaches everything. SC 2.1.2 asks for a way out,
-      // not for both directions.
+      // Tab from the first or second button always lands back on the first, so the rest can't
+      // be reached going forward, but Shift+Tab from the first leaves the page and comes back in
+      // at the end. SC 2.1.2 asks for a way out, not for both directions.
       const fx = await harness.open('blank.html');
       await fx.page.setContent(`<main>
         <button id="one" onblur="setTimeout(() => document.getElementById('two').focus(), 10)">One</button>
         <button id="two" onblur="setTimeout(() => document.getElementById('one').focus(), 10)">Two</button>
         <button id="three">Three</button>
+        <a id="four" href="#four">Four</a>
       </main>`);
       const findings = await createKeyboardEngine().run(fx.ctx);
       expectNoFinding(findings, { ruleId: 'keyboard/keyboard-trap' });

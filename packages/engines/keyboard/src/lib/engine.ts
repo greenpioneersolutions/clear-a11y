@@ -344,9 +344,11 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     }),
   );
 
-  // Focus that a script put back on an earlier stop a moment after Tab moved on ends the walk and
-  // is the trap check's to judge, not a focus handler on the stop Tab reached (3.2.1).
-  const late = walk.lateReturn;
+  // The trap check runs first so that 3.2.1 can leave it a focus move it reported as a trap.
+  const trapped = await checkTrap(ctx, walk, tabbableCount, out);
+  // Focus that a script put back on an earlier stop a moment after Tab moved on, reported as a
+  // trap, is not also a focus handler on the stop Tab reached (3.2.1).
+  const late = trapped ? walk.lateReturn : undefined;
   await reportContextChanges(
     walk,
     late
@@ -357,8 +359,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(walk, out);
   await reportFocusVisible(walk, measures, out);
-  await checkFramesOutOfTabOrder(ctx, walk, out);
-  await checkTrap(ctx, walk, tabbableCount, out);
+  // Default state only, like the skip links: the frames are the same in every state.
+  if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
   await checkClickable(ctx, walk, options, out);
   if (!meta || meta.kind === 'default') await checkSkipLinks(ctx, walk, out);
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
@@ -722,12 +724,13 @@ export async function checkFramesOutOfTabOrder(
   out: Findings,
 ): Promise<void> {
   const { page } = ctx;
-  const candidates = await page.evaluate(framesOutOfTabOrder).catch((err) => {
+  const read = await page.evaluate(framesOutOfTabOrder).catch((err) => {
     ctx.log.debug('frame read failed', { error: String(err) });
     ctx.reportIncomplete?.('incomplete', { ruleId: iframeExcludedFromTabOrderRule.id });
-    return [];
+    return { frames: [], truncated: false };
   });
-  for (const c of candidates) {
+  if (read.truncated) ctx.reportIncomplete?.('cap', { ruleId: iframeExcludedFromTabOrderRule.id });
+  for (const c of read.frames) {
     const reachedByWalk = walk.stops.some((s) => s.frame && s.selector === c.selector);
     const applies = c.tabIndex < 0 && !c.inert && c.visible && !reachedByWalk;
     const inside = applies ? await readFrameTabbable(ctx, c.selector) : null;
@@ -781,18 +784,19 @@ async function readFrameTabbable(
   }
 }
 
+/** SC 2.1.2: a Tab loop that Shift+Tab, Escape and advised exit keys can't leave. True when reported. */
 async function checkTrap(
   ctx: PageContext,
   walk: WalkResult,
   knownTabbableCount: number | null,
   out: Findings,
-): Promise<void> {
-  if (walk.end !== 'cycle') return;
+): Promise<boolean> {
+  if (walk.end !== 'cycle') return false;
   const cycle = detectCycle(walk.sequence);
-  if (!cycle) return;
+  if (!cycle) return false;
   const { page } = ctx;
   const tabbableCount = knownTabbableCount ?? (await page.evaluate(countTabbable));
-  if (!isStrictSubset(cycle, tabbableCount)) return;
+  if (!isStrictSubset(cycle, tabbableCount)) return false;
   const members = new Set(cycle.members);
   const presses = cycle.members.length + 2;
   const first = cycle.members[0] as string;
@@ -834,7 +838,7 @@ async function checkTrap(
     modalWithCloseControl,
     escapedByAdvisedKey,
   };
-  if (!detectKeyboardTrap(input)) return;
+  if (!detectKeyboardTrap(input)) return false;
   const stop = walk.stops[cycle.start] as WalkStop;
   // The page may explain the exit behind a help control in the loop, which a scan can't read.
   const helpSelector = helpControlInCycle(walk.stops, members);
@@ -861,6 +865,7 @@ async function checkTrap(
       data: { cycle: cycle.members, ...input, ...(advisedKeys.length ? { advisedKeys } : {}) },
     },
   });
+  return true;
 }
 
 /**

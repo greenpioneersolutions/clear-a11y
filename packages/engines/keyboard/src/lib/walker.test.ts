@@ -31,13 +31,12 @@ const info = (selector: string): ActiveInfo => ({
  */
 function fakePage(
   order: readonly (
-    string | null | { dropped: string } | { frame: string } | { back: [string, string] }
+    string | null | { dropped: string } | { frame: string } | { back: [string | null, string] }
   )[],
-  /**
-   * What has focus a moment after press n (1-based): `focusedSelector` reads it after the press,
-   * `clearFocusLog` right before press n + 1.
-   */
+  /** What has focus a moment after press n (1-based), as `focusedSelector` reads it. */
   focusLater: Record<number, string | null> = {},
+  /** What has focus right before press n (1-based), as `clearFocusLog` reports it. */
+  focusBefore: Record<number, string | null> = {},
 ) {
   let presses = 0;
   let reads = 0;
@@ -51,14 +50,16 @@ function fakePage(
     evaluate: async (fn: unknown, arg?: unknown) => {
       if (fn === resetFocusToTop) return true;
       if (fn === installFocusLog) return undefined;
-      if (fn === clearFocusLog) return focusLater[presses];
+      if (fn === clearFocusLog) return focusBefore[presses + 1];
       if (fn === focusedSelector) return focusLater[presses];
       reads++;
       const entry = order[presses - 1];
       // `back`: the first read sees the first element, later reads the second (a script put
       // focus back a moment after the press).
-      if (entry && typeof entry === 'object' && 'back' in entry)
-        return info(reads === 1 ? entry.back[0] : entry.back[1]);
+      if (entry && typeof entry === 'object' && 'back' in entry) {
+        const shown = reads === 1 ? entry.back[0] : entry.back[1];
+        return shown === null ? null : info(shown);
+      }
       if (entry === undefined || entry === null) return null;
       if (typeof entry === 'string') return info(entry);
       if ('frame' in entry) return { ...info(entry.frame), frame: true };
@@ -258,21 +259,20 @@ describe('focus that a script puts back after the read (W3C ACT 80af7b)', () => 
     expect(measured).toEqual(['#link1', '#button']); // #link2 lost focus before it could be measured
   });
 
-  it("ends 'cycle' when focus went back while onStop ran (seen right before the next press)", async () => {
+  it('does not read focus changes made while onStop ran (the engine blurs and refocuses)', async () => {
     const later: Record<number, string | null> = { 1: '#link1', 2: '#button', 3: '#link2' };
-    const { page, presses } = fakePage(['#link1', '#button', '#link2', '#somewhere'], later);
+    const { page } = fakePage(['#link1', '#button', '#link2', '#after', null], later);
     const walk = await walkFocus(page, {
       pressGapMs: 0,
       maxStops: 10,
       onStop: async (s) => {
-        // The page takes focus back while the stop is being measured.
+        // A menu that closes on blur and focuses its trigger, during the focus measurement.
         if (s.selector === '#link2') later[3] = '#button';
       },
     });
-    expect(walk.end).toBe('cycle');
-    expect(walk.sequence).toEqual(['#link1', '#button', '#link2', '#button']);
-    expect(walk.lateReturn).toEqual({ from: '#link2', to: '#button' });
-    expect(presses()).toBe(4);
+    expect(walk.end).toBe('wrapped');
+    expect(walk.sequence).toEqual(['#link1', '#button', '#link2', '#after', null]);
+    expect(walk.lateReturn).toBeUndefined();
   });
 
   it('ignores focus a script moved to an element the walk has not seen', async () => {
@@ -310,5 +310,17 @@ describe('focus that a script puts back after the read (W3C ACT 80af7b)', () => 
     expect(await escapesSet(page, new Set(['#a', '#blurs']), 'Tab', 4, { lateMs: 0, gap: 0 })).toBe(
       false,
     );
+  });
+
+  it('escapesSet: after focus left the document, only the element it left from can take it back', async () => {
+    const members = new Set(['#one', '#two']);
+    // ACT 80af7b failed 2: the first button takes focus straight back from the browser UI.
+    const back: { back: [null, string] } = { back: [null, '#one'] };
+    const self = fakePage(Array(5).fill(back), {}, { 1: '#one', 2: '#one', 3: '#one' });
+    expect(await escapesSet(self.page, members, 'Shift+Tab', 3, { lateMs: 0, gap: 0 })).toBe(false);
+    // ACT 80af7b passed 7 with a link after it: Shift+Tab from #one leaves the page, and #one's
+    // blur handler focusing #two doesn't bring the keyboard back.
+    const other = fakePage([{ back: [null, '#two'] }], {}, { 1: '#one' });
+    expect(await escapesSet(other.page, members, 'Shift+Tab', 3, { lateMs: 0, gap: 0 })).toBe(true);
   });
 });

@@ -40,8 +40,8 @@ export interface WalkResult {
   /** The walk started from the top of the document (false when the page behind a modal is inert). */
   fromTop: boolean;
   /**
-   * A script put focus back on an earlier stop (`to`) a moment after Tab reached `from` (or after
-   * the walk left `from` focused): the walk ended there as a `cycle`.
+   * A script put focus back on an earlier stop (`to`) a moment after Tab reached `from`: the walk
+   * ended there as a `cycle`.
    */
   lateReturn?: { from: string; to: string };
 }
@@ -120,10 +120,10 @@ export function toFocusStop(stop: WalkStop, backward = false): FocusStop {
  * goes on: the browser keeps its place in the Tab order, so the next Tab moves past it.
  *
  * Presses are at least `pressGapMs` apart. Each new stop is looked at again once that time has
- * passed since its press (before `onStop`), and again right before the next press: when a script
- * moved focus back to a stop already visited (a blur handler that refocuses its element a moment
- * later), that stop is added to `sequence` and the walk ends as a `cycle`, because Tab can't get
- * past it.
+ * passed since its press, before `onStop`: when a script moved focus back to a stop already
+ * visited (a blur handler that refocuses its element a moment later), that stop is added to
+ * `sequence` and the walk ends as a `cycle`, because Tab can't get past it. Focus changes while
+ * `onStop` runs are not read this way: the engine's own blur and refocus cause them.
  */
 export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkResult> {
   const key = options.key ?? 'Tab';
@@ -139,32 +139,21 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
   const read: DescribeOptions = { overlay, settle: true, lastFocused: true };
   const gap = options.pressGapMs ?? MIN_PRESS_GAP_MS;
   let lastPress = 0;
-  /** What had focus right before the latest press (undefined when the page couldn't say). */
-  let before: string | null | undefined;
   const settle = async () => {
     const wait = lastPress + gap - Date.now();
     if (wait > 0) await sleep(wait);
   };
   const pressAndRead = async (): Promise<ActiveInfo | null> => {
     await settle();
-    before = await page.evaluate(clearFocusLog);
+    await page.evaluate(clearFocusLog);
     lastPress = Date.now();
     await page.keyboard.press(key);
     return page.evaluate(describeActive, read);
   };
-  let last: ActiveInfo | null = null;
   let late: WalkResult['lateReturn'];
 
   for (let presses = 0; presses < options.maxStops; presses++) {
     let info = await pressAndRead();
-    // A script put focus back on a stop already visited while `onStop` ran: Tab is circling.
-    const backBefore = lateReturn(last, before, seen);
-    if (backBefore && last) {
-      sequence.push(backBefore);
-      late = { from: last.selector, to: backBefore };
-      end = 'cycle';
-      break;
-    }
     if (info?.frame && seen.has(info.selector)) {
       // Tab is moving inside the iframe; keep pressing until focus comes back out.
       let inside = 0;
@@ -206,7 +195,6 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
       break;
     }
     seen.add(info.selector);
-    last = info;
     const stop = toWalkStop(info, stops.length);
     stops.push(stop);
     // Give deferred focus code its moment, then look again: focus put back on an earlier stop
@@ -226,8 +214,8 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
 }
 
 /**
- * The stop a script moved focus back to after the walk's last read, or null. `last` is the stop
- * that read found, `before` what had focus right before the next press. Only a move back to a
+ * The stop a script moved focus back to after the walk read a press, or null. `last` is the stop
+ * that read found, `before` what has focus once the press gap has passed. Only a move back to a
  * stop already `seen` counts; frames (focus inside them isn't seen from the top document) and
  * dropped stops (focus was already gone) are left out. Pure; exported for tests.
  */
@@ -252,11 +240,11 @@ const LATE_READ: DescribeOptions = { overlay: null, lastFocused: true };
  * count as usual.
  *
  * Presses are at least `gap` ms apart, as in the walk. A press that seems to leave is read again
- * after `lateMs`: focus that a script put back inside
- * (a blur handler that refocuses its element a moment later) is not a way out, and the press
- * counts. A member that
- * loses focus as Tab reaches it (F55) still holds the place Tab continues from, so it counts as
- * inside, read from the focus log the walk installed.
+ * after `lateMs`: focus that a script put back inside (a blur handler that refocuses its element
+ * a moment later) is not a way out, and the press counts. When the press took focus out of the
+ * document, only the element the press started from taking focus back counts as inside. A member
+ * that loses focus as Tab reaches it (F55) still holds the place Tab continues from, so it counts
+ * as inside, read from the focus log the walk installed.
  */
 export async function escapesSet(
   page: Page,
@@ -272,15 +260,20 @@ export async function escapesSet(
   while (counted < presses) {
     const wait = lastPress + gap - Date.now();
     if (wait > 0) await sleep(wait);
-    await page.evaluate(clearFocusLog);
+    const from = await page.evaluate(clearFocusLog);
     lastPress = Date.now();
     await page.keyboard.press(key);
     let info = await page.evaluate(describeActive, ESCAPE_READ);
     let cameBack = false;
     if (!info || !members.has(info.selector)) {
+      const leftDocument = !info;
       await sleep(lateMs);
       info = await page.evaluate(describeActive, LATE_READ);
       if (!info || !members.has(info.selector)) return true;
+      // Once focus has left the document for the browser's own UI, a script focusing some other
+      // element of the loop doesn't bring the keyboard back: the next key press goes to the
+      // browser. Only an element that takes focus straight back holds it.
+      if (leftDocument && typeof from === 'string' && info.selector !== from) return true;
       cameBack = true;
     }
     // Focus put back by a script is a press like any other, not a step inside built-in controls.

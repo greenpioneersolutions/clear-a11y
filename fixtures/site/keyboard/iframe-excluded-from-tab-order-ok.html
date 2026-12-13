@@ -21,7 +21,8 @@
       <!-- Correct pattern: frames with controls stay in the Tab order (no tabindex, or
            tabindex="0"). tabindex="-1" is only used on frames whose content has nothing to reach:
            text only, controls that are themselves out of the Tab order, a hidden frame, an inert
-           frame, and a 1x1 tracking frame. -->
+           frame, a 1x1 tracking frame, a helper frame placed off the page, a frame that is fully
+           transparent, and a form whose controls are all disabled. -->
       <iframe
         id="branch-map"
         title="Map of branches"
@@ -64,6 +65,27 @@
         title="Visit counter"
         tabindex="-1"
         srcdoc="<!doctype html><html lang='en'><head><title>Visit counter</title></head><body><a href='#count'>Count</a></body></html>"
+      ></iframe>
+      <iframe
+        id="sync-helper"
+        title="Session helper"
+        tabindex="-1"
+        style="position: absolute; left: -10000px; width: 300px; height: 150px"
+        srcdoc="<!doctype html><html lang='en'><head><title>Session helper</title></head><body><a href='#sync'>Sync</a></body></html>"
+      ></iframe>
+      <div style="opacity: 0">
+        <iframe
+          id="faded-map"
+          title="Map before it fades in"
+          tabindex="-1"
+          srcdoc="<!doctype html><html lang='en'><head><title>Map before it fades in</title></head><body><a href='#faded'>Faded map</a></body></html>"
+        ></iframe>
+      </div>
+      <iframe
+        id="closed-booking"
+        title="Booking (closed today)"
+        tabindex="-1"
+        srcdoc="<!doctype html><html lang='en'><head><title>Booking</title></head><body><fieldset disabled><legend>Book a visit</legend><button type='button'>Book</button><input aria-label='Name'></fieldset></body></html>"
       ></iframe>
       <p><a id="all-branches" href="#all">List of all branches</a></p>
     </main>
