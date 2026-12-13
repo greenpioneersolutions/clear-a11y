@@ -47,7 +47,11 @@ interface SelectSurroundings {
   /** Text of the option the menu shows. */
   shown: string;
   field: Box;
-  /** Visible text near the field's top-left, where a label would sit (see `hasTextBeside`). */
+  /** Visible, at least 8x8 px, and inside the page (not moved off screen). */
+  shownOnScreen: boolean;
+  /** The field's text direction is right-to-left (its label sits to its right). */
+  rtl: boolean;
+  /** Visible text near the field, where a label would sit (see `hasTextBeside`). */
   texts: Box[];
 }
 
@@ -66,24 +70,33 @@ function selectSurroundings(cdp: Cdp, objectId: string): Promise<SelectSurroundi
         ? (this.selectedOptions[0]?.text ?? '').replace(/\s+/g, ' ').trim()
         : '';
     const texts: Box[] = [];
-    if (tag !== 'select') return { tag, shown, field, texts };
     const h = window.__clearA11y;
-    const minX = r.left - 340;
+    const rtl = getComputedStyle(this).direction === 'rtl';
+    const shownOnScreen =
+      (h ? h.isVisible(this) : true) &&
+      r.width >= 8 &&
+      r.height >= 8 &&
+      r.right + window.scrollX > 0 &&
+      r.bottom + window.scrollY > 0;
+    if (tag !== 'select' || !shownOnScreen) return { tag, shown, field, shownOnScreen, rtl, texts };
+    // A little wider than LABEL_LEFT_GAP and LABEL_ABOVE_GAP; the pure check decides.
+    const minX = rtl ? r.left : r.left - 340;
+    const maxX = rtl ? r.right + 340 : r.right;
     const minY = r.top - 60;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
-    for (let n = walker.nextNode(); n && texts.length < 20; n = walker.nextNode()) {
+    for (let n = walker.nextNode(); n && texts.length < 50; n = walker.nextNode()) {
       const parent = n.parentElement;
       if (!parent || !n.textContent?.trim() || this.contains(n)) continue;
       if (parent.closest('select, script, style, template, noscript')) continue;
       range.selectNodeContents(n);
       const b = range.getBoundingClientRect();
       if (b.width < 1 || b.height < 1) continue;
-      if (b.right < minX || b.left > r.right || b.bottom < minY || b.top > r.bottom) continue;
+      if (b.right < minX || b.left > maxX || b.bottom < minY || b.top > r.bottom) continue;
       if (h && !h.isVisible(parent)) continue;
       texts.push({ x: b.x, y: b.y, width: b.width, height: b.height });
     }
-    return { tag, shown, field, texts };
+    return { tag, shown, field, shownOnScreen, rtl, texts };
   });
 }
 
@@ -133,11 +146,13 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
   for (const { node, objectId, selector } of await nodesWithSelector(
     cdp,
     model,
-    (n) => (n.role === 'combobox' || n.role === 'listbox') && n.nameSource === 'none',
+    // A single-choice <select> (combobox) shows one option; a list box shows several.
+    (n) => n.role === 'combobox' && n.nameSource === 'none',
   )) {
     const read = await selectSurroundings(cdp, objectId);
-    if (!read) continue;
-    const textBeside = hasTextBeside(read.field, read.texts);
+    // A native select hidden behind a custom dropdown isn't what people see.
+    if (!read?.shownOnScreen) continue;
+    const textBeside = hasTextBeside(read.field, read.texts, read.rtl);
     if (!detectSelectOptionOnlyLabel({ tag: read.tag, nameSource: node.nameSource, textBeside }))
       continue;
     findings.push(

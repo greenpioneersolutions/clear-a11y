@@ -1872,7 +1872,7 @@ Architecture in [ADR 0008](adr/0008-finding-linked-knowledge.md). Smaller decisi
 
 ## 2026-12-12: A menu labelled only by its shown option is a placeholder-only label (#129)
 
-- **Decision:** `at/placeholder-only-label` (3.3.2, 1.3.1, 4.1.2, `likely`) also reports a `<select>` with no accessible name and no visible text beside it: text ending up to 320 px to its left on the same line, or up to 48 px above it. `map-axe.ts` is unchanged.
+- **Decision:** `at/placeholder-only-label` (3.3.2, 1.3.1, 4.1.2, `likely`) also reports a visible single-choice `<select>` with no accessible name and no visible text beside it: text ending up to 320 px before it on the same line (left, or right on a right-to-left page), or up to 48 px above it. `map-axe.ts` is unchanged.
 - **Why:** The four W3C BAD "before" pages fail 3.3.2 ("Label is not provided for form control") for a header menu whose only hint is its first option, "QUICKMENU ---->". axe's `select-name` reports it, but tags only 4.1.2, so 3.3.2 was never matched. The shown option plays the part of a placeholder: it is replaced as soon as someone picks another. The text-beside check keeps visibly labelled menus (`Country: <select>`) out: they pass 3.3.2 and only miss the programmatic name, which axe already reports.
 - **Alternatives:** Adding 3.3.2 to axe's `label` and `select-name` results in `map-axe.ts` (would claim 3.3.2 for every field with visible but unassociated text); a new rule (the pattern is the placeholder pattern on another kind of field); checking only the menu's parent element for text (misses label cells and wrappers a sighted user reads as the label, or finds unrelated text in a big table).
 

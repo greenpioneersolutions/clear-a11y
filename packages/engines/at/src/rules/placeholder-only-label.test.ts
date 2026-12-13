@@ -41,6 +41,23 @@ describe('at/placeholder-only-label: a select labelled only by its shown option'
     expect(hasTextBeside(field, [box(500, 60, 40)])).toBe(true);
   });
 
+  it('sees a floating label that overlaps the top edge', () => {
+    expect(hasTextBeside(field, [box(408, 92, 50, 14)])).toBe(true);
+  });
+
+  it('looks right of the field on a right-to-left page', () => {
+    expect(hasTextBeside(field, [box(570, 106)], true)).toBe(true);
+    expect(hasTextBeside(field, [box(330, 106)], true)).toBe(false);
+  });
+
+  it('measures the gaps inclusively', () => {
+    // Ends exactly 320 px left of the field, or exactly 48 px above it.
+    expect(hasTextBeside(field, [box(20, 106)])).toBe(true);
+    expect(hasTextBeside(field, [box(400, 32)])).toBe(true);
+    expect(hasTextBeside(field, [box(19, 106)])).toBe(false);
+    expect(hasTextBeside(field, [box(400, 31)])).toBe(false);
+  });
+
   it('ignores text to the right, below, or far away', () => {
     expect(hasTextBeside(field, [box(570, 106)])).toBe(false);
     expect(hasTextBeside(field, [box(400, 140)])).toBe(false);

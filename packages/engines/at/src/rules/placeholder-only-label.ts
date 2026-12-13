@@ -39,10 +39,12 @@ export const LABEL_LEFT_GAP = 320;
 export const LABEL_ABOVE_GAP = 48;
 
 /**
- * True when some visible text sits where a sighted user looks for a field's label: to its left on
- * the same line, or just above it. Text to the right or below is not a label for a menu.
+ * True when some visible text sits where a sighted user looks for a field's label: before it on
+ * the same line (to its left, or to its right on a right-to-left page), or just above it,
+ * including a floating label that overlaps its top edge. Text after the field or below it is not
+ * a label for a menu.
  */
-export function hasTextBeside(field: Box, texts: readonly Box[]): boolean {
+export function hasTextBeside(field: Box, texts: readonly Box[], rtl = false): boolean {
   const top = field.y;
   const bottom = field.y + field.height;
   const left = field.x;
@@ -51,10 +53,14 @@ export function hasTextBeside(field: Box, texts: readonly Box[]): boolean {
     const tRight = t.x + t.width;
     const tBottom = t.y + t.height;
     const sameLine = t.y < bottom && tBottom > top;
-    const leftOf = tRight <= left + 2 && tRight >= left - LABEL_LEFT_GAP;
-    const overColumn = t.x < right && tRight > left - 8;
-    const above = tBottom <= top + 2 && tBottom >= top - LABEL_ABOVE_GAP;
-    return (sameLine && leftOf) || (above && overColumn);
+    const before = rtl
+      ? t.x >= right - 2 && t.x <= right + LABEL_LEFT_GAP
+      : tRight <= left + 2 && tRight >= left - LABEL_LEFT_GAP;
+    const overColumn = t.x < right + 8 && tRight > left - 8;
+    // Starts above the field and ends no lower than its middle (a floating label on the border).
+    const above =
+      t.y < top && tBottom <= top + field.height / 2 && tBottom >= top - LABEL_ABOVE_GAP;
+    return (sameLine && before) || (above && overColumn);
   });
 }
 

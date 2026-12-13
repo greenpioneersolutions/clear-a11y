@@ -16,7 +16,7 @@ A text field (textbox, searchbox, combobox, spinbutton) whose accessible name co
 
 axe-core accepts a placeholder as an accessible name, so `engine-static` passes these fields. Human auditors log them, which is why this rule exists.
 
-It also catches a menu (`<select>`) with no accessible name and no visible text beside it, where the option it shows ("Choose a topic", "QUICKMENU") is the only hint of what it is for. That option is the menu's placeholder: it is replaced as soon as someone picks another. "Beside" means where a sighted user looks for a label: visible text ending up to 320 px to its left on the same line, or up to 48 px above it. A menu with visible text next to it (`Country: <select>`) is labelled for sighted users and is not reported here; axe's `select-name` still reports its missing accessible name (4.1.2).
+It also catches a visible single-choice menu (`<select>`, not `multiple`) with no accessible name and no visible text beside it, where the option it shows ("Choose a topic", "QUICKMENU") is the only hint of what it is for. That option is the menu's placeholder: it is replaced as soon as someone picks another. "Beside" means where a sighted user looks for a label: visible text ending up to 320 px before it on the same line (to its left, or to its right when the menu's text direction is right-to-left), or up to 48 px above it, including a floating label over its top edge. A menu with visible text next to it (`Country: <select>`) is labelled for sighted users and is not reported here; axe's `select-name` still reports its missing accessible name (4.1.2). A native menu that is hidden or moved off screen behind a custom dropdown is skipped.
 
 ## Who it affects
 
