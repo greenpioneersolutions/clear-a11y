@@ -120,6 +120,7 @@ describe('enginesNarrowedByConfig', () => {
       'textSpacing',
       'contrast',
       'nonTextContrast',
+      'linkColor',
       'targetSize',
       'hover',
       'motion',

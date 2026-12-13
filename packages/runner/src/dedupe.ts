@@ -28,10 +28,14 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
  *   counterpart for elements with no text) both report a clickable element the accessibility
  *   tree doesn't expose as a control (4.1.2). `keyboard/click-not-focusable` on the
  *   same element is a different barrier (2.1.1, Tab never reaches it), so it is not in the group.
+ * - axe-core's `link-in-text-block` and engine-visual's `visual/link-color-only` both report a
+ *   link in a sentence that only a color under 3:1 against the text sets apart (1.4.1, F73).
+ *   axe's rule comes first so its finding id stays the same when both agree.
  */
 export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/label-content-name-mismatch', 'at/label-in-name', 'voice/no-match'],
   ['at/role-missing', 'voice/non-actionable-match', 'voice/hidden-from-numbers'],
+  ['static/link-in-text-block', 'visual/link-color-only'],
 ];
 
 /**

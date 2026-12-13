@@ -12,6 +12,7 @@ const OTHER_CHECKS = [
   'textSpacing',
   'contrast',
   'nonTextContrast',
+  'linkColor',
   'targetSize',
   'hover',
   'orientation',
@@ -55,6 +56,8 @@ const OK_PAGES = [
   'visual/details-closed-ok.html',
   'visual/motion-without-pause-ok.html',
   'visual/orientation-locked-ok.html',
+  'visual/link-color-only-ok.html',
+  'wcag/1-4-1-use-of-color-ok.html',
   'keyboard/ok.html',
   'static/ok.html',
 ];
@@ -277,6 +280,70 @@ describe('engine-visual (integration)', () => {
       await fx.close();
       expect(before).toEqual([1200, 0]);
       expect(after).toEqual(before);
+    });
+  });
+
+  describe('links told apart by color alone (1.4.1)', () => {
+    const only = {
+      ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+      motion: false,
+      linkColor: true,
+    };
+
+    it('reports each link that only color sets apart, with the tier the evidence allows', async () => {
+      const findings = await scan('visual/link-color-only.html', only);
+      const tiers = Object.fromEntries(
+        findings
+          .filter((f) => f.ruleId === 'visual/link-color-only')
+          .map((f) => [f.target.selector, [f.tier, f.evidence.data?.['kind']]]),
+      );
+      expect(tiers).toEqual({
+        '#inline-low-contrast': ['violation', 'low-contrast'],
+        '#own-line': ['needs-review', 'low-contrast'],
+        '#same-style': ['needs-review', 'same-style'],
+        '#no-hover-cue': ['needs-review', 'no-state-cue'],
+        '#after-label': ['violation', 'low-contrast'],
+      });
+      const g183 = findings.find((f) => f.target.selector === '#no-hover-cue');
+      expect(g183?.evidence.data).toMatchObject({ hoverCue: false, focusCue: true });
+      expect(g183?.question).toBeTruthy();
+    });
+
+    it('finds the seeded WCAG 1.4.1 page that axe also catches', async () => {
+      expectFinding(await scan('wcag/1-4-1-use-of-color.html', only), {
+        ruleId: 'visual/link-color-only',
+        selector: '#returns-link',
+        tier: 'violation',
+      });
+    });
+
+    it('records passes for links with a cue other than color (ADR 0003)', async () => {
+      const fx = await harness.open('visual/link-color-only-ok.html', {
+        config: { visual: only },
+      });
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+      await fx.close();
+      const cues = Object.fromEntries(
+        passes
+          .filter((p) => p.ruleId === 'visual/link-color-only')
+          .map((p) => [p.selector, p.evidence?.data?.['cues']]),
+      );
+      expect(cues).toEqual({
+        '#underlined': ['underline'],
+        '#own-line': ['underline'],
+        '#g183': [],
+        '#bold': ['weight'],
+        '#bordered': ['border'],
+        '#after-abbr': ['underline'],
+        '#in-bordered-cell': ['border'],
+        '#in-quote': ['border'],
+      });
+    });
+
+    it('can be turned off', async () => {
+      expectNoFinding(await scan('visual/link-color-only.html', { ...only, linkColor: false }));
     });
   });
 
