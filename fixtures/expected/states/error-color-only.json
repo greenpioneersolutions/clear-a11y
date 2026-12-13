@@ -1,0 +1,15 @@
+{
+  "page": "states/error-color-only.html",
+  "title": "Library card: errors marked only by a red border",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/error-color-only#1",
+      "wcag": ["1.4.1", "3.3.1"],
+      "selector": "#card-name | #card-street",
+      "layer": "states",
+      "description": "After submitting with empty fields, a message at the top says some answers need fixing but not which ones. The wrong fields only turn their border red.",
+      "ruleId": "states/error-color-only"
+    }
+  ]
+}
