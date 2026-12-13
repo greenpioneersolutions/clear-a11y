@@ -60,6 +60,14 @@ Guidepup Playwright, @guidepup/playwright (adapted in @clear-a11y/engine-at)
   not a dependency.
   Source: https://github.com/guidepup/guidepup-playwright
 
+Efficient Language Detector, eld (used by @clear-a11y/engine-at)
+  Copyright 2023-2025 Nito T.M.
+  Licensed under the Apache License, Version 2.0. The package ships no NOTICE
+  file. Its n-gram databases (src/ngrams/) carry the same copyright and
+  Apache-2.0 header as its code; engine-at loads the "small" database,
+  unmodified, to detect the language of page text offline.
+  Source: https://github.com/nitotm/efficient-language-detector-js
+
 zod
   Copyright (c) 2025 Colin McDonnell.
   Licensed under the MIT License.

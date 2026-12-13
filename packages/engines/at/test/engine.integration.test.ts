@@ -562,6 +562,50 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('content language', () => {
+    it('finds an English page whose <html lang> says German', async () => {
+      const findings = await scan('at/page-language-mismatch.html');
+      const f = expectFinding(findings, {
+        ruleId: 'at/page-language-mismatch',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['3.1.1']);
+      expect(f.evidence.data).toMatchObject({ declared: 'de', detected: 'en' });
+      expect(findings.filter((x) => x.ruleId === 'at/part-language-mismatch')).toEqual([]);
+      expect(await scan('at/page-language-mismatch-ok.html')).toEqual([]);
+    });
+
+    it('finds passages marked with the wrong lang or none, and leaves a mixed page alone', async () => {
+      const findings = await scan('at/part-language-mismatch.html');
+      const motto = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#motto',
+      });
+      expect(motto.evidence.data).toMatchObject({ declared: 'it', detected: 'de' });
+      const notice = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#notice-es',
+      });
+      expect(notice.evidence.data).toMatchObject({ declared: 'en', detected: 'es' });
+      const greeting = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#greeting',
+      });
+      expect(greeting.tier).toBe('needs-review');
+      expect(greeting.evidence.data?.['detected']).toBe('fr');
+      const image = expectFinding(findings, {
+        ruleId: 'at/part-language-mismatch',
+        selector: '#map-img',
+      });
+      expect(image.evidence.data).toMatchObject({ declared: 'nl', detected: 'en' });
+      for (const f of findings.filter((x) => x.ruleId.endsWith('language-mismatch')))
+        expect(f.tier).not.toBe('violation');
+      expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
+      expect(await scan('at/part-language-mismatch-ok.html')).toEqual([]);
+    });
+  });
+
   it('honors probe limits from config', async () => {
     const findings = await scan('at/status-message.html', {
       config: { at: { probeButtons: 0, probeForms: 0 } },

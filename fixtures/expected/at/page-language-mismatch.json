@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-mismatch.html",
+  "title": "Riverside Bakery: opening hours",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-mismatch#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page is written in English but <html lang> says German, so screen readers read it with German pronunciation.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}

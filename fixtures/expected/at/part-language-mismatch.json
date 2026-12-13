@@ -1,0 +1,39 @@
+{
+  "page": "at/part-language-mismatch.html",
+  "title": "City Museum: visiting",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/part-language-mismatch#1",
+      "wcag": ["3.1.2"],
+      "selector": "#motto",
+      "layer": "at",
+      "description": "A German motto is marked lang=\"it\", so screen readers read it with Italian pronunciation.",
+      "ruleId": "at/part-language-mismatch"
+    },
+    {
+      "id": "at/part-language-mismatch#2",
+      "wcag": ["3.1.2"],
+      "selector": "#notice-es",
+      "layer": "at",
+      "description": "A Spanish notice has no lang, so it is read with the page's English pronunciation.",
+      "ruleId": "at/part-language-mismatch"
+    },
+    {
+      "id": "at/part-language-mismatch#3",
+      "wcag": ["3.1.2"],
+      "selector": "#greeting",
+      "layer": "at",
+      "description": "A French greeting quoted in an English sentence has no lang.",
+      "ruleId": "at/part-language-mismatch"
+    },
+    {
+      "id": "at/part-language-mismatch#4",
+      "wcag": ["3.1.2"],
+      "selector": "#map-img",
+      "layer": "at",
+      "description": "An English image name sits inside a figure marked lang=\"nl\", so it is read with Dutch pronunciation.",
+      "ruleId": "at/part-language-mismatch"
+    }
+  ]
+}
