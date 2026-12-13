@@ -1,6 +1,7 @@
 import { ensureHelpers, type Page } from '@clear-a11y/browser';
 import type { ClipMeasure } from './clipping.js';
 import type { Box, TextBox } from './geometry.js';
+import type { LinkTextStyle } from '../rules/link-color-only.js';
 
 export interface ReflowCulprit {
   id: number;
@@ -70,6 +71,21 @@ export interface NonTextCandidate {
   kind: 'input' | 'icon-button';
 }
 
+/** A link inside a block of text, with its style and the style of the text around it (SC 1.4.1). */
+export interface LinkCandidate {
+  id: number;
+  selector: string;
+  /** The link's text, shortened. */
+  name: string;
+  /** Shares a line with text that is not a link: it sits inside a sentence. */
+  sameLine: boolean;
+  link: LinkTextStyle;
+  /** The text next to the link (on the same line when there is one). */
+  text: LinkTextStyle;
+  /** Holds an image or an icon drawn with ::before or ::after. */
+  icon: boolean;
+}
+
 export interface HoverTrigger {
   id: number;
   selector: string;
@@ -95,6 +111,15 @@ export interface VisualProbe {
   contrastCandidates(max: number): ContrastCandidate[];
   nonTextCandidates(max: number): NonTextCandidate[];
   hoverTriggers(max: number): HoverTrigger[];
+  /** Links inside text, up to `max`, with their resting style and that of the text around them. */
+  linkCandidates(max: number): LinkCandidate[];
+  /** A link's style as it is now (hovered or focused), measured like `linkCandidates` does. */
+  linkStyle(id: number): LinkTextStyle | undefined;
+  /**
+   * Scrolls the link into view and returns the center of its first line box, in viewport
+   * coordinates. Undefined when it is gone or something else is on top of it there.
+   */
+  linkPoint(id: number): { x: number; y: number } | undefined;
   /** Scrolls the element into view and returns its viewport box. */
   viewportBox(id: number): Box | undefined;
   /**
@@ -1051,6 +1076,151 @@ export function installVisualProbe(): void {
       return !!el && el.isConnected && shown(el);
     });
 
+  // --- SC 1.4.1: links told apart from the text around them by color alone ---------------------
+  const isInlineBox = (el: Element) => {
+    const d = getComputedStyle(el).display;
+    return d === 'inline' || d === 'contents';
+  };
+  /** The element itself when it is a block, else its nearest ancestor that is not inline. */
+  const blockFrom = (el: Element | null): Element | null => {
+    let n = el;
+    while (n && n !== document.body && isInlineBox(n)) n = n.parentElement;
+    return n;
+  };
+  const visibleSide = (width: string, style: string, color: string) =>
+    parseFloat(width) > 0 && style !== 'none' && style !== 'hidden' && !/^rgba\(.*,\s*0\)$/.test(color) && color !== 'transparent';
+  const hasBorder = (cs: CSSStyleDeclaration) =>
+    visibleSide(cs.borderTopWidth, cs.borderTopStyle, cs.borderTopColor) ||
+    visibleSide(cs.borderRightWidth, cs.borderRightStyle, cs.borderRightColor) ||
+    visibleSide(cs.borderBottomWidth, cs.borderBottomStyle, cs.borderBottomColor) ||
+    visibleSide(cs.borderLeftWidth, cs.borderLeftStyle, cs.borderLeftColor) ||
+    cs.outlineStyle === 'auto' ||
+    visibleSide(cs.outlineWidth, cs.outlineStyle, cs.outlineColor);
+  const decorates = (cs: CSSStyleDeclaration) =>
+    cs.textDecorationLine !== 'none' && cs.textDecorationLine !== '' &&
+    !/^rgba\(.*,\s*0\)$/.test(cs.textDecorationColor);
+  /** `from` and its ancestors below `block`. */
+  const chain = (from: Element, block: Element): Element[] => {
+    const out: Element[] = [];
+    for (let n: Element | null = from; n && n !== block; n = n.parentElement) out.push(n);
+    return out;
+  };
+  const textStyle = (el: Element, block: Element, withDescendants: boolean): LinkTextStyle => {
+    const cs = getComputedStyle(el);
+    const fill = cs.getPropertyValue('-webkit-text-fill-color');
+    const up = [...chain(el, block), block];
+    let decorated = up.some((n) => decorates(getComputedStyle(n)));
+    if (!decorated && withDescendants)
+      decorated = Array.from(el.querySelectorAll('*')).some((n) => decorates(getComputedStyle(n)));
+    return {
+      color: fill && fill !== cs.color && /^rgb/.test(fill) ? fill : cs.color,
+      decorated,
+      border: hasBorder(cs),
+      boxShadow: cs.boxShadow !== 'none',
+      textShadow: cs.textShadow !== 'none',
+      background: cs.backgroundColor,
+      backgroundImage: cs.backgroundImage !== 'none',
+      fontWeight: Number(cs.fontWeight) || 400,
+      fontStyle: cs.fontStyle,
+      fontFamily: cs.fontFamily,
+      fontSize: parseFloat(cs.fontSize) || 0,
+      textTransform: cs.textTransform,
+      fontVariantCaps: cs.fontVariantCaps,
+      repainted: chain(el, block).some((n) => {
+        const s = getComputedStyle(n);
+        return Number(s.opacity) < 1 || s.filter !== 'none' || s.mixBlendMode !== 'normal';
+      }),
+    };
+  };
+  const pseudoIcon = (el: Element, which: '::before' | '::after') => {
+    const ps = getComputedStyle(el, which);
+    const c = ps.content;
+    if (!c || c === 'none' || c === 'normal' || ps.display === 'none') return false;
+    if (c !== '""' && c !== "''") return true;
+    // An empty pseudo-element is a cue only when it paints something (a drawn underline or icon).
+    return (
+      ps.backgroundImage !== 'none' ||
+      !/^rgba\(.*,\s*0\)$/.test(ps.backgroundColor) ||
+      hasBorder(ps)
+    );
+  };
+  const hasIcon = (el: Element) =>
+    pseudoIcon(el, '::before') ||
+    pseudoIcon(el, '::after') ||
+    Array.from(el.querySelectorAll('img, svg, picture, canvas, [role="img"]')).some((i) => {
+      const r = i.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+  const WORD = /[\p{L}\p{N}]{2}/u;
+  const linkBlocks = new Map<number, Element>();
+
+  const linkCandidates = (max: number): LinkCandidate[] => {
+    renderCache.clear();
+    const out: LinkCandidate[] = [];
+    for (const a of Array.from(document.querySelectorAll('a[href], [role="link"]'))) {
+      if (out.length >= max) break;
+      if (getComputedStyle(a).display !== 'inline') continue;
+      if (a.parentElement?.closest(INTERACTIVE)) continue;
+      if (document.activeElement && a.contains(document.activeElement)) continue;
+      const name = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (!WORD.test(name) || !isRendered(a) || !H.isVisible(a)) continue;
+      const block = blockFrom(a.parentElement);
+      if (!block) continue;
+      // Text in the same block (the same run of lines) that is not part of any control.
+      const around: Text[] = [];
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const parent = n.parentElement;
+        if (!parent || SKIP_TEXT.has(parent.tagName) || parent.closest(INTERACTIVE)) continue;
+        if (!WORD.test(n.textContent ?? '') || blockFrom(parent) !== block) continue;
+        if (!isRendered(parent) || !H.isVisible(parent)) continue;
+        around.push(n as Text);
+      }
+      if (!around.length) continue;
+      const linkRects = Array.from(a.getClientRects());
+      const onLine = around.find((t) => {
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        return Array.from(range.getClientRects()).some((r) =>
+          linkRects.some((l) => {
+            const overlap = Math.min(r.bottom, l.bottom) - Math.max(r.top, l.top);
+            return overlap > 0.5 * Math.min(r.height, l.height);
+          }),
+        );
+      });
+      const ref = (onLine ?? around[0])?.parentElement;
+      if (!ref) continue;
+      const id = idOf(a);
+      linkBlocks.set(id, block);
+      out.push({
+        id,
+        selector: H.selector(a),
+        name: name.length > 60 ? `${name.slice(0, 59)}…` : name,
+        sameLine: !!onLine,
+        link: textStyle(a, block, true),
+        text: textStyle(ref, block, false),
+        icon: hasIcon(a),
+      });
+    }
+    return out;
+  };
+  const linkStyle = (id: number): LinkTextStyle | undefined => {
+    const el = byId.get(id);
+    const block = linkBlocks.get(id);
+    return el && block && el.isConnected ? textStyle(el, block, true) : undefined;
+  };
+  const linkPoint = (id: number): { x: number; y: number } | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const r = el.getClientRects()[0];
+    if (!r || r.width < 1 || r.height < 1) return undefined;
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return hit && el.contains(hit) ? { x, y } : undefined;
+  };
+
   const probe: VisualProbe = {
     clipping,
     textBoxes,
@@ -1059,6 +1229,9 @@ export function installVisualProbe(): void {
     contrastCandidates,
     nonTextCandidates,
     hoverTriggers,
+    linkCandidates,
+    linkStyle,
+    linkPoint,
     viewportBox,
     textViewportBox,
     viewportSize,

@@ -1,0 +1,39 @@
+{
+  "page": "visual/link-color-only.html",
+  "title": "Library opening times and events: links told apart by color alone",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/link-color-only#1",
+      "wcag": ["1.4.1"],
+      "selector": "#inline-low-contrast",
+      "layer": "visual",
+      "description": "An inline link has no underline or other cue, and its color is under 3:1 against the sentence around it (F73).",
+      "ruleId": "visual/link-color-only"
+    },
+    {
+      "id": "visual/link-color-only#2",
+      "wcag": ["1.4.1"],
+      "selector": "#own-line",
+      "layer": "visual",
+      "description": "A link on its own line inside a block of text lines is told apart from them by color alone.",
+      "ruleId": "visual/link-color-only"
+    },
+    {
+      "id": "visual/link-color-only#3",
+      "wcag": ["1.4.1"],
+      "selector": "#same-style",
+      "layer": "visual",
+      "description": "A link looks exactly like the sentence around it: same color, same weight, no underline.",
+      "ruleId": "visual/link-color-only"
+    },
+    {
+      "id": "visual/link-color-only#4",
+      "wcag": ["1.4.1"],
+      "selector": "#no-hover-cue",
+      "layer": "visual",
+      "description": "A link is 3:1 against the text but only changes color on hover, so G183 is not met.",
+      "ruleId": "visual/link-color-only"
+    }
+  ]
+}

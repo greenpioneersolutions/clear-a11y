@@ -32,6 +32,7 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 | `visual/text-overlap`                  | 1.4.4, 1.4.10 | likely                                  | Text running into other text or controls after resize or reflow   |
 | `visual/contrast-over-background`      | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of text over images, gradients, overlaps      |
 | `visual/non-text-contrast`             | 1.4.11        | likely                                  | Border, fill and icon contrast of fields and icon-only buttons    |
+| `visual/link-color-only`               | 1.4.1         | violation (under 3:1) / needs-review    | Links in text set apart from the text by color alone              |
 | `visual/target-size`                   | 2.5.8         | violation                               | Targets under 24 × 24 CSS px failing the 24px circle test         |
 | `visual/hover-content-not-dismissible` | 1.4.13        | violation                               | Covering hover/focus content that Escape doesn't close            |
 | `visual/hover-content-not-hoverable`   | 1.4.13        | likely                                  | Hover content that vanishes when the pointer moves onto it        |
@@ -53,6 +54,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
     "textSpacing": true,
     "contrast": true,
     "nonTextContrast": true,
+    "linkColor": true,
     "targetSize": true,
     "hover": true,
     "motion": true,

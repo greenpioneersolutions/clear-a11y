@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library opening times and events</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      /* Every link in the article loses its underline. */
+      .article a { text-decoration: none; }
+      #inline-low-contrast { color: #1f5f9e; }
+      #own-line { color: #2a5d8f; }
+      #same-style { color: inherit; font-weight: inherit; }
+      #no-hover-cue { color: #0a7a5a; }
+      #no-hover-cue:hover { color: #08573f; }
+    </style>
+  </head>
+  <body>
+    <main class="article">
+      <h1>Library opening times and events</h1>
+      <!-- Seeded barrier 1 (F73, measured): an inline link with no underline whose color is
+           less than 3:1 against the sentence around it. Only its hue tells it apart. -->
+      <p>
+        The reading room is closed on public holidays. Members can still
+        <a id="inline-low-contrast" href="#renew">renew books online</a> at any time of day.
+      </p>
+      <!-- Seeded barrier 2: a link on its own line inside a block of text lines, told apart from
+           the lines around it by color alone (no underline). Not "in a sentence", so a person
+           decides. -->
+      <p>
+        Central branch<br />
+        Monday to Saturday, 9:00 to 18:00<br />
+        <a id="own-line" href="#map">Show the branch on a map</a>
+      </p>
+      <!-- Seeded barrier 3: a link styled exactly like the sentence around it (same color, same
+           weight, no underline). Nothing at all shows it is a link. -->
+      <p>
+        Children's story time is every Wednesday. Places are limited, so please
+        <a id="same-style" href="#book">book a place</a> before you come.
+      </p>
+      <!-- Seeded barrier 4 (G183 not met): the link color is 3:1 against the text, but nothing
+           other than color changes when the link is hovered (no underline appears). -->
+      <p>
+        Our autumn talks cover local history and wildlife. See the
+        <a id="no-hover-cue" href="#talks">full list of talks</a> for dates and speakers.
+      </p>
+      <h2 id="renew">Renewals</h2>
+      <p>Books can be renewed up to three times.</p>
+      <h2 id="map">Map</h2>
+      <p>The branch is next to the station.</p>
+      <h2 id="book">Booking</h2>
+      <p>Ask at the front desk.</p>
+      <h2 id="talks">Talks</h2>
+      <p>Talks start at 19:00.</p>
+    </main>
+  </body>
+</html>

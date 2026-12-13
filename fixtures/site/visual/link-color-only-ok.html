@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library opening times and events</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      a { color: #1f5f9e; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* G183: 3:1 against the text, and an underline on hover and on focus. */
+      #g183 { color: #0a7a5a; text-decoration: none; }
+      #g183:hover, #g183:focus { text-decoration: underline; }
+      #bold { font-weight: 700; text-decoration: none; }
+      #bordered { text-decoration: none; border-bottom: 2px solid currentColor; }
+      .site-nav ul { list-style: none; padding: 0; display: flex; gap: 24px; }
+      .site-nav a { text-decoration: none; padding: 12px 0; display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Main">
+      <!-- Correct pattern: navigation links with no text around them are not links in text. -->
+      <ul>
+        <li><a href="#renew">Renewals</a></li>
+        <li><a href="#map">Map</a></li>
+        <li><a href="#talks">Talks</a></li>
+      </ul>
+    </nav>
+    <main>
+      <h1>Library opening times and events</h1>
+      <!-- Correct pattern: the inline link keeps its underline. -->
+      <p>
+        The reading room is closed on public holidays. Members can still
+        <a id="underlined" href="#renew">renew books online</a> at any time of day.
+      </p>
+      <!-- Correct pattern: a link on its own line, underlined. -->
+      <p>
+        Central branch<br />
+        Monday to Saturday, 9:00 to 18:00<br />
+        <a id="own-line" href="#map">Show the branch on a map</a>
+      </p>
+      <!-- Correct pattern (G183): 3:1 against the text, underlined on hover and focus. -->
+      <p>
+        Our autumn talks cover local history and wildlife. See the
+        <a id="g183" href="#talks">full list of talks</a> for dates and speakers.
+      </p>
+      <!-- Correct pattern: bold weight and a border tell these links apart without color. -->
+      <p>
+        Story time is every Wednesday:
+        <a id="bold" href="#book">book a place</a> or
+        <a id="bordered" href="#faq">read the questions parents ask</a> first.
+      </p>
+      <h2 id="renew">Renewals</h2>
+      <p>Books can be renewed up to three times.</p>
+      <h2 id="map">Map</h2>
+      <p>The branch is next to the station.</p>
+      <h2 id="book">Booking</h2>
+      <p>Ask at the front desk.</p>
+      <h2 id="faq">Questions</h2>
+      <p>Children under eight come with an adult.</p>
+      <h2 id="talks">Talks</h2>
+      <p>Talks start at 19:00.</p>
+    </main>
+  </body>
+</html>
