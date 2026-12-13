@@ -103,6 +103,17 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/placeholder-only-label-ok.html')).toEqual([]);
     });
 
+    it('finds a menu whose shown option is its only label (#129)', async () => {
+      const f = expectFinding(await scan('at/select-option-only-label.html'), {
+        ruleId: 'at/placeholder-only-label',
+        selector: '#topic',
+      });
+      expect(f.wcag).toContain('3.3.2');
+      expect(f.message).toContain('"Choose a topic"');
+      expect(f.evidence.data).toMatchObject({ shownOption: 'Choose a topic', textBeside: false });
+      expect(await scan('at/select-option-only-label-ok.html')).toEqual([]);
+    });
+
     it('finds a visible label missing from the accessible name', async () => {
       const f = expectFinding(await scan('at/label-in-name.html'), {
         ruleId: 'at/label-in-name',

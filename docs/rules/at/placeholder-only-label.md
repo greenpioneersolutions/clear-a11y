@@ -16,11 +16,13 @@ A text field (textbox, searchbox, combobox, spinbutton) whose accessible name co
 
 axe-core accepts a placeholder as an accessible name, so `engine-static` passes these fields. Human auditors log them, which is why this rule exists.
 
+It also catches a menu (`<select>`) with no accessible name and no visible text beside it, where the option it shows ("Choose a topic", "QUICKMENU") is the only hint of what it is for. That option is the menu's placeholder: it is replaced as soon as someone picks another. "Beside" means where a sighted user looks for a label: visible text ending up to 320 px to its left on the same line, or up to 48 px above it. A menu with visible text next to it (`Country: <select>`) is labelled for sighted users and is not reported here; axe's `select-name` still reports its missing accessible name (4.1.2).
+
 ## Who it affects
 
 - People with memory or attention difficulties: the hint disappears as soon as they start typing, and is gone when they review the form.
 - Low-vision users: placeholder text is usually light grey and hard to read.
-- Screen reader users: not every screen reader and browser combination reads placeholders reliably.
+- Screen reader users: not every screen reader and browser combination reads placeholders reliably, and a menu with no name is announced only as "combo box" and its value.
 
 ## Tier
 
@@ -35,7 +37,17 @@ Add a visible label and keep the placeholder for an example at most:
 <input id="site-search" type="search" placeholder="e.g. trail shoes" />
 ```
 
+For a menu, label it too, instead of relying on its first option:
+
+```html
+<label for="topic">Topic</label>
+<select id="topic" name="topic">
+  <option value="">Choose a topic</option>
+  <option value="music">Music</option>
+</select>
+```
+
 ## Examples
 
-- Barrier: [`fixtures/site/at/placeholder-only-label.html`](../../../fixtures/site/at/placeholder-only-label.html) and [`fixtures/site/static/form-missing-label.html`](../../../fixtures/site/static/form-missing-label.html)
-- Correct pattern: [`fixtures/site/at/placeholder-only-label-ok.html`](../../../fixtures/site/at/placeholder-only-label-ok.html)
+- Barrier: [`fixtures/site/at/placeholder-only-label.html`](../../../fixtures/site/at/placeholder-only-label.html), [`fixtures/site/static/form-missing-label.html`](../../../fixtures/site/static/form-missing-label.html) and, for a menu, [`fixtures/site/at/select-option-only-label.html`](../../../fixtures/site/at/select-option-only-label.html)
+- Correct pattern: [`fixtures/site/at/placeholder-only-label-ok.html`](../../../fixtures/site/at/placeholder-only-label-ok.html) and [`fixtures/site/at/select-option-only-label-ok.html`](../../../fixtures/site/at/select-option-only-label-ok.html)
