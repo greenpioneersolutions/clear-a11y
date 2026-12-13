@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/overlay-without-role.html",
+  "title": "Visit us: map panel without a dialog role",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/overlay-focus-not-moved#2",
+      "wcag": ["2.4.3"],
+      "selector": "#map-panel | #show-map",
+      "layer": "keyboard",
+      "description": "The map panel floats over the page without a dialog role. Opening it leaves focus on the Show the map link behind it.",
+      "ruleId": "keyboard/overlay-focus-not-moved"
+    },
+    {
+      "id": "keyboard/click-not-focusable#2",
+      "wcag": ["2.1.1"],
+      "selector": "#close-map",
+      "layer": "keyboard",
+      "description": "The map panel's close control is a span with a click listener: keyboard users cannot reach it.",
+      "ruleId": "keyboard/click-not-focusable"
+    }
+  ]
+}

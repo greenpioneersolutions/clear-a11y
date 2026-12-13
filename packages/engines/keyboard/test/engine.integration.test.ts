@@ -45,6 +45,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/escape-does-not-close-ok.html',
       'keyboard/focus-not-returned-ok.html',
       'keyboard/overlay-focus-not-moved-ok.html',
+      'keyboard/overlay-focus-not-contained-ok.html',
       'keyboard/skip-link-broken-ok.html',
       'keyboard/skip-link-missing-ok.html',
       'keyboard/skip-link-missing-layout-nav-ok.html',
@@ -567,6 +568,68 @@ describe('engine-keyboard (integration)', () => {
         dialogState('#open-help'),
       );
       expect(summary(findings)).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+    });
+  });
+
+  describe('overlays without a dialog role, recognized by behaviour (#132)', () => {
+    it('reports a fixed panel that leaves focus behind and closes only with the mouse', async () => {
+      const fx = await harness.open('keyboard/overlay-without-role.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      const moved = expectFinding(findings, {
+        ruleId: 'keyboard/overlay-focus-not-moved',
+        selector: '#map-panel',
+      });
+      expect(moved.tier).toBe('needs-review');
+      expect(moved.question).toBeTruthy();
+      expect(moved.evidence.data).toMatchObject({
+        trigger: '#show-map',
+        detectedBy: 'behavior',
+        position: 'fixed',
+        activeAfterOpen: '#show-map',
+      });
+      const close = expectFinding(findings, {
+        ruleId: 'keyboard/click-not-focusable',
+        selector: '#close-map',
+      });
+      expect(close.tier).toBe('likely');
+      expect(summary(findings)).toEqual([
+        'keyboard/overlay-focus-not-moved [needs-review] #map-panel',
+        'keyboard/click-not-focusable [likely] #close-map',
+      ]);
+      // The page is left as it was loaded: the panel is closed again.
+      expect(await fx.page.locator('#map-panel').isVisible()).toBe(false);
+    });
+
+    it('reports focus leaving an open fixed panel for the page behind it', async () => {
+      const findings = await scan('keyboard/overlay-focus-not-contained.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/overlay-focus-not-contained',
+        selector: '#photo-viewer',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.wcag).toEqual(['2.4.3']);
+      expect(f.evidence.data).toMatchObject({ trigger: '#view-photo', detectedBy: 'behavior' });
+      expect(summary(findings)).toEqual([
+        'keyboard/overlay-focus-not-contained [needs-review] #photo-viewer',
+      ]);
+    });
+
+    it('finds a declared dialog once: in its dialog state, never by the probe', async () => {
+      expect(summary(await scan('keyboard/overlay-focus-not-moved.html'))).toEqual([]);
+      expect(
+        summary(await scan('keyboard/overlay-focus-not-moved.html', dialogState('#open-help'))),
+      ).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+    });
+
+    it('never sends a form or leaves the page while probing', async () => {
+      const fx = await harness.open('keyboard/overlay-focus-not-contained.html');
+      const requests: string[] = [];
+      fx.page.on('request', (r) => {
+        if (r.method() !== 'GET') requests.push(`${r.method()} ${r.url()}`);
+      });
+      await createKeyboardEngine().run(fx.ctx);
+      expect(requests).toEqual([]);
+      expect(fx.page.url()).toContain('keyboard/overlay-focus-not-contained.html');
     });
   });
 });

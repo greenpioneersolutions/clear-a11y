@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visit us: map panel without a dialog role</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .map-panel { position: fixed; top: 25%; left: 50%; width: 380px; margin-left: -200px; padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
+      .is-hidden { display: none; }
+      .map-panel .close { float: right; cursor: pointer; font-size: 1.25rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit our office</h1>
+      <p>We are open Monday to Friday, 9am to 5pm.</p>
+      <p><a id="show-map" href="#">Show the map</a></p>
+      <p><a href="#parking">Parking and transport</a></p>
+      <!-- Seeded barriers: the map panel floats over the page (position: fixed) but has no dialog
+           role. Opening it leaves focus on "Show the map" behind it (2.4.3), and its close control
+           is a span that only reacts to the mouse (2.1.1). Once focus is inside, Tab stays inside,
+           and Escape closes the panel and returns focus to the link. -->
+      <div id="map-panel" class="map-panel is-hidden">
+        <span id="close-map" class="close" title="Close map">&times;</span>
+        <p>12 Example Street, Exampletown. The entrance is on the side of the building.</p>
+        <p><a id="directions" href="#directions">Get directions</a></p>
+      </div>
+    </main>
+    <script>
+      const panel = document.getElementById('map-panel');
+      const opener = document.getElementById('show-map');
+      const close = () => {
+        panel.classList.add('is-hidden');
+        opener.focus();
+      };
+      opener.addEventListener('click', (event) => {
+        event.preventDefault();
+        panel.classList.remove('is-hidden');
+      });
+      document.getElementById('close-map').addEventListener('click', close);
+      document.addEventListener('keydown', (event) => {
+        if (panel.classList.contains('is-hidden')) return;
+        if (event.key === 'Escape') close();
+        // Keep Tab inside once focus is in the panel: its only control is the directions link.
+        if (event.key === 'Tab' && panel.contains(document.activeElement)) event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

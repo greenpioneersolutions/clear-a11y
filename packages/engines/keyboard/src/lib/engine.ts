@@ -73,6 +73,7 @@ import { startContextWatch, type ContextWatch } from './context-watch.js';
 import { collectClickCandidates } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
 import { closeOverlay, findOverlay } from './overlay.js';
+import { probeOverlays } from './overlay-probe.js';
 import {
   countTabbable,
   describeActive,
@@ -366,6 +367,12 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
   await watch?.stop();
+  // Overlays without a dialog role (#132): presses triggers on fresh loads, so it runs last and
+  // after the context watch is gone. Its findings are about content hidden in this state, so no
+  // screenshot: the page is reloaded when the probe ends.
+  if (!meta || meta.kind === 'default') {
+    for (const draft of await probeOverlays(ctx, walk, options)) await out.add(draft, undefined);
+  }
   return out.list;
 }
 
