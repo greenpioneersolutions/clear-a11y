@@ -103,7 +103,12 @@ class ImageReader {
     }
     if (!/^https?:/i.test(url)) return null;
     // The browser context's request API shares its cookies, so signed-in images load too.
-    const res = await this.page.request.get(url, { timeout: FETCH_TIMEOUT_MS, maxRetries: 0 });
+    const res = await this.page.request.get(url, {
+      timeout: FETCH_TIMEOUT_MS,
+      maxRetries: 0,
+      // Only the first 8 MB are read; servers that ignore ranges send the whole file.
+      headers: { Range: `bytes=0-${MAX_BYTES - 1}` },
+    });
     if (!res.ok()) return null;
     const body = await res.body();
     return new Uint8Array(body.subarray(0, MAX_BYTES));
@@ -186,8 +191,13 @@ export async function checkAnimatedImages(run: VisualRun): Promise<void> {
   const clicked = new Set<string>();
   const startUrl = page.url();
   for (const f of found) {
-    if (!f.control || page.url() !== startUrl) continue;
+    if (!f.control) continue;
     let state: PauseControlState = 'unverified';
+    // An earlier click moved the page on: the control exists but can't be checked here.
+    if (page.url() !== startUrl) {
+      controls.set(f.selector, { state, selector: f.control, name: f.name });
+      continue;
+    }
     try {
       // One control may serve several images ("Pause all animations"): click it once.
       if (!clicked.has(f.control))
