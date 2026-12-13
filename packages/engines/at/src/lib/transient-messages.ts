@@ -358,7 +358,8 @@ function listTargets(max: { fields: number; buttons: number }): Target[] {
 const MAX_WATCH_MS = MAX_READING_MS + 1_500;
 
 /**
- * Transient message probe (default state, SC 2.2.1): on a fresh load, focus each field that has
+ * Transient message probe (default state, SC 2.2.1): on a fresh load (only when the page has such
+ * controls), focus each field that has
  * a focus handler and press each plain button that has a click handler, and watch for text that
  * appears and then disappears on its own before it could be read (`readingTimeMs`). The probe
  * has its own time budget (`at.transientBudgetMs`); when it runs out with controls left, the
@@ -371,12 +372,14 @@ export async function probeTransientMessages(
   if (config.transientMessages === 0) return [];
   const deadline = Date.now() + config.transientBudgetMs;
   const findings: Finding[] = [];
+  const max = { fields: config.transientMessages, buttons: config.transientMessages };
+  // Most pages have no control with a focus or click handler: look on the page as the earlier
+  // probes left it (the listener spy is already there) and reload only when there is work.
+  const any = await d.page.evaluate(listTargets, max).catch(() => [] as Target[]);
+  if (!any.length) return [];
   await d.fresh();
   await d.page.evaluate(installTransientWatcher);
-  const targets = await d.page.evaluate(listTargets, {
-    fields: config.transientMessages,
-    buttons: config.transientMessages,
-  });
+  const targets = await d.page.evaluate(listTargets, max);
   const reported = new Set<string>();
   const cut = () =>
     d.ctx.reportIncomplete?.('time-budget', { ruleId: messageDisappearsTooQuicklyRule.id });
