@@ -13,8 +13,8 @@
   </head>
   <body>
     <!-- Correct pattern: a site bar wraps the recipe app. The first skip link jumps past the site
-         bar to the app, and the app starts with its own skip link past the recipe menu, so
-         keyboard users reach the recipe in two key presses. -->
+         bar to the app, and the app starts with its own skip links: one to the recipe menu and
+         one past it, so keyboard users reach the recipe in two key presses. -->
     <a href="#page">Skip to the recipe app</a>
     <div class="bar" id="site-bar">
       <a href="#food">Food</a> &middot; <a href="#travel">Travel</a> &middot;
@@ -22,6 +22,7 @@
       <a href="#shop">Shop</a> &middot; <a href="#account">Account</a>
     </div>
     <div id="page">
+      <a href="#recipe-menu">Skip to the recipe menu</a>
       <a href="#recipe">Skip to the recipe</a>
       <div class="menu" id="recipe-menu">
         <a href="#breakfast">Breakfast</a> &middot; <a href="#lunch">Lunch</a> &middot;

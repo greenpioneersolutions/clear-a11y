@@ -346,8 +346,10 @@ describe('engine-keyboard (integration)', () => {
           selector: 'html',
         }),
       ]);
+      // From the app's two skip links it carries on from the one that gets furthest.
       expect(passes[0]?.evidence?.data).toMatchObject({
-        skipLinks: [{ href: '#page' }, { href: '#recipe' }],
+        skipLinks: [{ href: '#page' }, { href: '#recipe-menu' }, { href: '#recipe' }],
+        leadingNavStopsAfter: 1,
       });
     });
 
@@ -358,6 +360,19 @@ describe('engine-keyboard (integration)', () => {
         expect.objectContaining({ ruleId: 'keyboard/skip-link-missing', selector: 'html' }),
       ]);
       expect(passes[0]?.evidence?.data).toMatchObject({ skipLinks: [{ href: '#recipe' }] });
+    });
+
+    it('does not trust a fragment the URL already had when a skip button does nothing', async () => {
+      const fx = await harness.open('keyboard/skip-button-ok.html');
+      await fx.page.evaluate(() => {
+        document.querySelector('button')?.removeAttribute('onclick');
+        location.hash = 'recipe';
+      });
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      expect(summary(await createKeyboardEngine().run(fx.ctx))).toEqual([]);
+      await fx.close();
+      expect(passes).toEqual([]);
     });
 
     it('records no pass when headings, not a skip link, are the bypass', async () => {

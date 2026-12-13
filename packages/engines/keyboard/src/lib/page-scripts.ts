@@ -450,6 +450,7 @@ export function linkInfo(selector: string): LinkInfo | null {
     isButton: el.matches('button, [role=button], input[type=button]'),
     name: (
       el.getAttribute('aria-label') ||
+      (el instanceof HTMLInputElement ? el.value : '') ||
       (el as HTMLElement).innerText ||
       el.textContent ||
       ''
@@ -458,15 +459,36 @@ export function linkInfo(selector: string): LinkInfo | null {
   };
 }
 
+/** The page address without its fragment, and the fragment: to see what pressing a control did. */
+export function locationState(): { page: string; hash: string } {
+  return { page: location.href.replace(/#.*$/, ''), hash: location.hash };
+}
+
+/**
+ * True when pressing the button at `selector` can't submit a form or follow a link to another
+ * page: a `type=button` button, a submit button outside any form, `input[type=button]`, or a
+ * `[role=button]` that isn't a link to another address.
+ */
+export function safeToPress(selector: string): boolean {
+  const el = window.__clearA11y?.query(selector) ?? null;
+  if (!el) return false;
+  if (el instanceof HTMLButtonElement) return el.type === 'button' || !el.form;
+  if (el instanceof HTMLInputElement) return el.type === 'button';
+  if (el instanceof HTMLAnchorElement && el.hasAttribute('href'))
+    return (el.getAttribute('href') ?? '').startsWith('#');
+  return el.getAttribute('role') === 'button';
+}
+
 /**
  * After a skip button at `selector` was pressed: the id of where it sent the user, from the
- * element it focused or the fragment it navigated to. `null` when it did neither, or the place
- * has no id to measure from.
+ * element it focused or the fragment it navigated to (only when the fragment changed from
+ * `hashBefore`). `null` when it did neither, or the place has no id to measure from.
  */
-export function skipButtonTarget(selector: string): string | null {
+export function skipButtonTarget([selector, hashBefore]: readonly [string, string]): string | null {
   const button = window.__clearA11y?.query(selector) ?? null;
   const active = document.activeElement;
   if (active && active !== button && active !== document.body && active.id) return active.id;
+  if (location.hash === hashBefore) return null;
   const raw = location.hash.replace(/^#/, '');
   if (!raw) return null;
   let id = raw;
