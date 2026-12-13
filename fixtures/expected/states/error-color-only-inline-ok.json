@@ -1,0 +1,6 @@
+{
+  "page": "states/error-color-only-inline-ok.html",
+  "title": "Library card: a message next to each wrong field",
+  "correctPattern": true,
+  "issues": []
+}
