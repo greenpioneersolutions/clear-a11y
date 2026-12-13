@@ -37,12 +37,12 @@ dialog.addEventListener('keydown', (event) => {
 
 ## How it's detected
 
-Only in overlay states handed over by the state explorer (`ctx.stateMeta.kind` is `modal`, `dialog`, `alertdialog`, `menu`, `popover` or `overlay`). The engine finds the open overlay (the trigger's `aria-controls` target, or the visible `dialog[open]`, `[role=dialog]`, `[aria-modal=true]`, `[role=menu]`, `[role=listbox]` or open popover), moves focus inside it if needed, presses Escape and checks whether it is still visible.
+Only in overlay states handed over by the state explorer (`ctx.stateMeta.kind` is `modal`, `dialog`, `alertdialog`, `menu`, `popover` or `overlay`). The engine finds the open overlay (the trigger's `aria-controls` target, or the visible `dialog[open]`, `[role=dialog]`, `[aria-modal=true]`, `[role=menu]`, `[role=listbox]` or open popover), moves focus inside it if needed, presses Escape and checks whether it is still visible. The same check runs on panels without a dialog role that the engine recognizes by behaviour in the default state (see [`keyboard/overlay-focus-not-moved`](overlay-focus-not-moved.md#how-its-detected)).
 
 ## Limitations
 
 - Needs the state explorer (S03) to open the overlay; in the default state there is nothing to check.
-- Overlays without dialog/menu markup and without `aria-controls` on the trigger are not found.
+- Overlays without dialog/menu markup and without `aria-controls` on the trigger are found only by the behaviour probe: when the page holds them hidden, `position: fixed` (at least 3% of the viewport) or `absolute` (at least 50%), and a script-driven trigger opens them.
 
 ## Examples
 

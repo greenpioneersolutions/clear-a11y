@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recipe page: a skip button past the menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      .menu { margin: 8px 0 16px; }
+      .title { font-size: 24px; font-weight: 700; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: a scripted skip button moves past the recipe menu. There is no in-page
+         link, heading or main landmark, so axe-core can't tell and asks; the keyboard engine
+         presses the button, checks where Tab lands and records a pass that settles the question
+         (ADR 0003). -->
+    <button type="button" onclick="location.assign('#recipe')">Skip to main content</button>
+    <div class="menu" id="recipe-menu">
+      <a href="?menu=breakfast">Breakfast</a> &middot; <a href="?menu=lunch">Lunch</a> &middot;
+      <a href="?menu=dinner">Dinner</a> &middot; <a href="?menu=baking">Baking</a> &middot;
+      <a href="?menu=vegetarian">Vegetarian</a> &middot; <a href="?menu=desserts">Desserts</a>
+    </div>
+    <div class="recipe" id="recipe">
+      <p class="title">Lemon drizzle cake</p>
+      <p>
+        A light sponge soaked in lemon syrup while it is still warm, ready in under an hour. Serve it with cream or on its own.
+        <a href="?recipe=lemon-drizzle">Read the method</a>
+      </p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/iframe-excluded-from-tab-order.html",
+  "title": "Branch finder: the map's controls are taken out of the tab order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/iframe-excluded-from-tab-order#1",
+      "wcag": ["2.1.1"],
+      "selector": "#branch-map",
+      "layer": "keyboard",
+      "description": "The embedded map frame has tabindex=-1, so the zoom buttons and branch links inside it can't be reached with Tab.",
+      "ruleId": "keyboard/iframe-excluded-from-tab-order"
+    }
+  ]
+}

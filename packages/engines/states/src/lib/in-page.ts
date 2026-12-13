@@ -5,6 +5,7 @@
 import type { PageHelpers } from '@clear-a11y/browser';
 import type { Candidate, Revealed } from './classify.js';
 import type { FieldInfo } from './invalid-value.js';
+import type { RawLook, RenderedField } from '../rules/error-color-only.js';
 import type { Snapshot } from './visible-set-diff.js';
 
 interface StateRegistry {
@@ -13,6 +14,8 @@ interface StateRegistry {
   next: number;
   styles: Record<string, string>;
   invalid: Record<string, string | null>;
+  /** Icons next to each field before a submit (see `fieldCues`). */
+  icons?: Record<string, number>;
 }
 
 declare global {
@@ -453,4 +456,333 @@ export function expandedProbe(selector: string): ExpandedProbe {
 export function hasNativeInvalid(formSelector: string): boolean {
   const form = document.querySelector(formSelector) as HTMLFormElement | null;
   return Boolean(form && !form.noValidate && form.querySelector(':invalid'));
+}
+
+/** The computed styles of each control that can carry an error colour (see `toLook`). */
+export function readLooks(selectors: string[]): Record<string, RawLook> {
+  const out: Record<string, RawLook> = {};
+  for (const sel of selectors) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    const s = getComputedStyle(el);
+    out[sel] = {
+      border: (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) => ({
+        color: s.getPropertyValue(`border-${side.toLowerCase()}-color`),
+        style: s.getPropertyValue(`border-${side.toLowerCase()}-style`),
+        width: s.getPropertyValue(`border-${side.toLowerCase()}-width`),
+      })),
+      outline: { color: s.outlineColor, style: s.outlineStyle, width: s.outlineWidth },
+      backgroundColor: s.backgroundColor,
+      color: s.color,
+      boxShadow: s.boxShadow,
+      backgroundImage: s.backgroundImage,
+    };
+  }
+  return out;
+}
+
+/** What, other than colour, could identify a field's error (input to `detectErrorColorOnly`). */
+export interface FieldCues {
+  selector: string;
+  /** Label text (or another approximate accessible name). */
+  name: string;
+  ariaInvalid: string | null;
+  /** aria-describedby or aria-errormessage points at visible, non-empty text. */
+  linkedMessage: boolean;
+  /** Text next to the field, outside its label (phase "after": only text that appeared). */
+  nearbyText: boolean;
+  /** An icon next to the field (phase "after": only when more appeared). */
+  icon: boolean;
+  /** A visible link elsewhere points at the field (`href="#id"`), as error summaries do. */
+  linkedFromElsewhere: boolean;
+  /**
+   * Text elsewhere that may name the field: in phase "after" the text that appeared outside the
+   * field's container; in phase "rendered" the text of alerts and error, summary or message boxes.
+   */
+  elsewhereText: string;
+  focused: boolean;
+  html: string;
+}
+
+/**
+ * Looks for non-colour cues around form fields. Phase "before" only counts icons next to each
+ * field (a submit follows). Phase "after" compares with that and looks only at text that appeared
+ * (`newTextKeys`, snapshot keys). Phase "rendered" (a page that loads with its errors shown) counts
+ * everything visible, so any text or icon near the field counts as a cue.
+ */
+export function fieldCues(args: {
+  fields: string[];
+  phase: 'before' | 'after' | 'rendered';
+  newTextKeys: number[];
+}): FieldCues[] {
+  const S: StateRegistry = (window.__clearA11yStates ??= {
+    ids: new WeakMap(),
+    els: new Map(),
+    next: 1,
+    styles: {},
+    invalid: {},
+  });
+  const icons = (S.icons ??= {});
+  const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
+  const controlSel =
+    'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), select, textarea';
+  const visible = (el: Element): boolean => {
+    if (
+      typeof el.checkVisibility === 'function' &&
+      !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    )
+      return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const clean = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const containerOf = (el: Element): Element => {
+    const form = (el as HTMLInputElement).form;
+    let c = el;
+    while (c.parentElement && c.parentElement !== form && c.parentElement !== document.body) {
+      if (c.parentElement.querySelectorAll(controlSel).length > 1) break;
+      c = c.parentElement;
+    }
+    return c;
+  };
+  /** Visible text nodes under `root`, skipping subtrees for which `skip` is true. */
+  const textNodes = (root: Node, skip: (el: Element) => boolean): Text[] => {
+    const out: Text[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n && out.length < 2000; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || !clean(n.textContent ?? '')) continue;
+      if (['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'OPTION'].includes(parent.tagName)) continue;
+      if (skip(parent) || !visible(parent)) continue;
+      out.push(n as Text);
+    }
+    return out;
+  };
+  /** Within 40px of the field on both axes (for flat markup, where the container is the field). */
+  const close = (a: Element, b: Element): boolean => {
+    const r = a.getBoundingClientRect();
+    const f = b.getBoundingClientRect();
+    const dx = Math.max(0, r.left - f.right, f.left - r.right);
+    const dy = Math.max(0, r.top - f.bottom, f.top - r.bottom);
+    return dx <= 40 && dy <= 40;
+  };
+  const iconCount = (container: Element, el: Element): number => {
+    let n = 0;
+    const iconSel = 'img, svg, [role="img"]';
+    for (const i of Array.from(container.querySelectorAll(iconSel))) {
+      if (!el.contains(i) && visible(i)) n++;
+    }
+    const all = [container, ...Array.from(container.querySelectorAll('*'))].slice(0, 60);
+    for (const e of all) {
+      if (e === el || !visible(e)) continue;
+      for (const pseudo of ['::before', '::after']) {
+        const p = getComputedStyle(e, pseudo);
+        const content = p.content;
+        if (!content || content === 'none' || content === 'normal') continue;
+        if (content !== '""' || p.backgroundImage !== 'none' || p.maskImage !== 'none') n++;
+      }
+    }
+    return n;
+  };
+  const boxes =
+    '[role="alert"], [role="status"], [aria-live], [class*="error" i], [id*="error" i], [class*="summary" i], [class*="problem" i], [class*="alert" i], [class*="message" i], [class*="notice" i], [class*="validation" i], [class*="feedback" i]';
+  const out: FieldCues[] = [];
+  for (const sel of args.fields) {
+    const el = document.querySelector(sel) as HTMLInputElement | null;
+    if (!el) continue;
+    const container = containerOf(el);
+    if (args.phase === 'before') {
+      icons[sel] = iconCount(container, el);
+      continue;
+    }
+    const appeared =
+      args.phase === 'after'
+        ? args.newTextKeys
+            .map((k) => S.els.get(k))
+            .filter((t): t is Element => Boolean(t && t.isConnected))
+        : [];
+    const isNew = (n: Element) => appeared.some((t) => t.contains(n));
+    const labels = Array.from(el.labels ?? []);
+    const inLabel = (n: Element) => labels.some((l) => l.contains(n));
+    // The name comes from the label text that was already there (a library may add its message
+    // to the label, or add the message as a second label).
+    const labelText = clean(
+      labels
+        .flatMap((l) => textNodes(l, (p) => el.contains(p) || isNew(p)))
+        .map((t) => t.textContent ?? '')
+        .join(' '),
+    );
+    const labelledBy = (el.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .map((id) => (id ? (document.getElementById(id)?.textContent ?? '') : ''))
+      .join(' ');
+    const name = clean(
+      labelText ||
+        labelledBy ||
+        el.getAttribute('aria-label') ||
+        el.getAttribute('title') ||
+        el.getAttribute('placeholder') ||
+        '',
+    );
+    const refs = [
+      ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/),
+      ...(el.getAttribute('aria-errormessage') ?? '').split(/\s+/),
+    ]
+      .filter(Boolean)
+      .map((id) => document.getElementById(id))
+      .filter((r): r is HTMLElement => r !== null);
+    const linkedMessage = refs.some((r) => visible(r) && clean(r.textContent ?? '') !== '');
+    const linksHere = (a: Element) =>
+      Boolean(el.id) &&
+      a.matches('a[href]') &&
+      (a.getAttribute('href') ?? '').endsWith(`#${el.id}`) &&
+      !container.contains(a) &&
+      visible(a);
+    const flat = container === el;
+    let nearbyText: boolean;
+    let linkedFromElsewhere: boolean;
+    let elsewhereText: string;
+    let icon: boolean;
+    if (args.phase === 'after') {
+      const own = (t: Element) =>
+        (container.contains(t) || (flat && close(t, el))) && !el.contains(t);
+      // New text in the field's label counts too: it was not there before the submit.
+      nearbyText = appeared.some(own);
+      const elsewhere = appeared.filter((t) => !own(t) && !el.contains(t));
+      linkedFromElsewhere = elsewhere.some((t) => {
+        const a = t.closest('a[href]');
+        return (
+          (a !== null && linksHere(a)) || Array.from(t.querySelectorAll('a[href]')).some(linksHere)
+        );
+      });
+      elsewhereText = clean(elsewhere.map((t) => t.textContent ?? '').join(' ')).slice(0, 3000);
+      icon = iconCount(container, el) > (icons[sel] ?? 0);
+    } else {
+      const near = textNodes(container, (p) => el.contains(p) || inLabel(p));
+      // A label with more than one piece of text may hold the message too ("Postcode Enter a postcode").
+      const labelRuns = new Set(
+        labels.flatMap((l) => textNodes(l, (p) => el.contains(p))).map((t) => t.parentElement),
+      );
+      const beside =
+        flat &&
+        Array.from(el.parentElement?.children ?? []).some(
+          (c) =>
+            c !== el &&
+            !inLabel(c) &&
+            !c.contains(el) &&
+            visible(c) &&
+            close(c, el) &&
+            clean(c.textContent ?? '') !== '' &&
+            !labels.includes(c as HTMLLabelElement),
+        );
+      nearbyText = near.length > 0 || labelRuns.size > 1 || beside;
+      linkedFromElsewhere = Array.from(document.querySelectorAll('a[href]')).some(linksHere);
+      elsewhereText = clean(
+        Array.from(document.querySelectorAll(boxes))
+          .filter((b) => !b.contains(el) && !container.contains(b) && !inLabel(b) && visible(b))
+          .map((b) => b.textContent ?? '')
+          .join(' '),
+      ).slice(0, 3000);
+      icon = iconCount(container, el) > 0;
+    }
+    out.push({
+      selector: sel,
+      name,
+      ariaInvalid: el.getAttribute('aria-invalid'),
+      linkedMessage,
+      nearbyText,
+      icon,
+      linkedFromElsewhere,
+      elsewhereText,
+      focused: document.activeElement === el,
+      html: H.snippet(el),
+    });
+  }
+  return out;
+}
+
+/**
+ * Text-like fields, text areas and selects in visible forms, grouped by form and kind, with a
+ * sign of whether the page shows an error state. Used on the default page to find errors the page
+ * loads with (a form the server sent back). Looks are read separately with `readLooks`.
+ */
+export function collectRenderedFields(args: {
+  maxForms: number;
+  maxFields: number;
+}): Omit<RenderedField, 'look'>[] {
+  const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
+  const visible = (el: Element): boolean => {
+    if (
+      typeof el.checkVisibility === 'function' &&
+      !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    )
+      return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const TEXT_TYPES = new Set([
+    'text',
+    'email',
+    'tel',
+    'url',
+    'search',
+    'password',
+    'number',
+    'date',
+    'datetime-local',
+    'month',
+    'week',
+    'time',
+  ]);
+  const hint = /error|invalid/i;
+  const alerts = Array.from(
+    document.querySelectorAll('[role="alert"], [aria-live="assertive"]'),
+  ).filter((a) => visible(a) && (a.textContent ?? '').trim() !== '');
+  const out: Omit<RenderedField, 'look'>[] = [];
+  let forms = 0;
+  for (const form of Array.from(document.forms)) {
+    if (forms >= args.maxForms) break;
+    if (!visible(form) || form.method === 'dialog') continue;
+    forms++;
+    const formSel = H.selector(form);
+    // An alert inside the form, or before it (an error summary above the form).
+    const alertShown = alerts.some(
+      (a) =>
+        form.contains(a) ||
+        Boolean(a.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
+    );
+    let n = 0;
+    for (const e of Array.from(form.elements)) {
+      if (n >= args.maxFields) break;
+      let kind: string;
+      if (e instanceof HTMLInputElement) {
+        if (!TEXT_TYPES.has(e.type.toLowerCase())) continue;
+        kind = 'text';
+      } else if (e instanceof HTMLTextAreaElement) kind = 'textarea';
+      else if (e instanceof HTMLSelectElement) kind = 'select';
+      else continue;
+      const field = e as HTMLInputElement;
+      if (field.disabled || field.readOnly || !visible(field)) continue;
+      n++;
+      const wrapper = field.parentElement;
+      const fieldSign =
+        field.getAttribute('aria-invalid') === 'true' ||
+        hint.test(`${field.id} ${field.getAttribute('class') ?? ''}`) ||
+        Boolean(
+          wrapper &&
+          wrapper !== form &&
+          hint.test(`${wrapper.id} ${wrapper.getAttribute('class') ?? ''}`),
+        );
+      out.push({
+        selector: H.selector(field),
+        group: `${formSel}|${kind}`,
+        errorSign: alertShown || fieldSign,
+        // The browser describes these on submit; and CSS like input:invalid paints required
+        // fields red before anyone has typed, which is not an error the page reports.
+        nativeInvalid: field.matches(':invalid') && (!form.noValidate || !fieldSign),
+        focused: document.activeElement === field,
+      });
+    }
+  }
+  return out;
 }

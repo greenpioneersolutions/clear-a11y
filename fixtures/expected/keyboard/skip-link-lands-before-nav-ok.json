@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/skip-link-lands-before-nav-ok.html",
+  "title": "Recipe site: skip links that lead past every menu",
+  "correctPattern": true,
+  "issues": []
+}

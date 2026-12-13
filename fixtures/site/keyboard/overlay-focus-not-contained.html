@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gallery: photo viewer that lets focus out</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .viewer { position: fixed; top: 20%; left: 50%; width: 400px; margin-left: -210px; padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
+      .viewer[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Harbour photos</h1>
+      <p><button id="view-photo" type="button">View the sunrise photo</button></p>
+      <!-- Seeded barrier: the photo viewer floats over the page (position: fixed) without a dialog
+           role. Opening it moves focus to its Close button, but Tab goes on to the links behind it
+           while it stays open (2.4.3). Escape and Close both close it and return focus. -->
+      <div id="photo-viewer" class="viewer" hidden>
+        <p>Sunrise over the harbour wall, taken in early spring.</p>
+        <p>
+          <button id="close-viewer" type="button">Close</button>
+          <button id="next-photo" type="button">Next photo</button>
+        </p>
+      </div>
+      <h2>More from the archive</h2>
+      <ul>
+        <li><a href="#boats">Boats</a></li>
+        <li><a href="#lighthouse">Lighthouse</a></li>
+      </ul>
+    </main>
+    <script>
+      const viewer = document.getElementById('photo-viewer');
+      const opener = document.getElementById('view-photo');
+      const close = () => {
+        viewer.hidden = true;
+        opener.focus();
+      };
+      opener.addEventListener('click', () => {
+        viewer.hidden = false;
+        document.getElementById('close-viewer').focus();
+      });
+      document.getElementById('close-viewer').addEventListener('click', close);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !viewer.hidden) close();
+      });
+    </script>
+  </body>
+</html>

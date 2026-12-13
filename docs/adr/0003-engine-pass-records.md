@@ -83,3 +83,11 @@ engine-visual records a pass for each complete real-pixel text contrast measurem
 - **A runner rule special-casing `static/color-contrast` and engine-visual**: works for one pair, hides a contract inside the runner and doesn't generalize to other measured passes (target size, reflow).
 - **Matching passes to findings by element identity in a live page**: exact, but the runner would have to keep pages open after engines finish and re-query selectors; aligning selectors at the source is simpler and also fixes cross-engine dedupe.
 - **Letting AI passes resolve `needs-review`**: rejected by principle 2; an AI verdict never settles a question on its own.
+
+## Amendment 1 (2026-12-12, #127): page-level passes for bypass blocks
+
+engine-keyboard is the second producer. When it follows the page's skip controls (in-page skip links, and buttons named like them that can't submit a form or leave the page), sees Tab land past each target, and finds no block of five or more navigation stops left where the last one landed, it records a pass for `keyboard/skip-link-missing`, SC 2.4.1, on the document element. Its selector comes from `window.__clearA11y.selector(document.documentElement)` (`html`), the same shared selector engine-static gives axe's page-level `bypass` result, so the existing runner step settles `static/bypass` needs-review questions with no runner or schema change.
+
+What counts as "the whole success criterion for that element in that state" here: the pass says the keyboard engine operated a bypass mechanism and verified that it gets keyboard users past the leading repeated block of that page view. It is not recorded when any skip control along the way was broken, couldn't be operated, or goes somewhere other than the content (footer, search). Landmarks and headings alone never produce a pass, because the keyboard engine doesn't operate them (axe already passes `bypass` when they are present).
+
+axe asks about `bypass` only when a page has no in-page link, no heading and no `main` landmark, so in practice this pass settles pages whose skip control is scripted, such as a `<button>` that calls `location.assign('#main')` (ACT rule cf77f2, passed example 8). Other ways ACT accepts, such as a control that hides the navigation or content placed before the repeated block, are not measured yet and still ask.
