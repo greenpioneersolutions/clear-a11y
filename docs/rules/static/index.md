@@ -17,6 +17,7 @@ Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/c
 
 For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
 
+- [`button-name`](button-name.md): button without a name.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`image-alt`](image-alt.md): image without a text alternative.
 - [`input-image-alt`](input-image-alt.md): image button without alt text.
