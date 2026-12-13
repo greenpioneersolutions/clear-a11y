@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: links with names</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: links with names</h1>
+      <!-- Correct pattern for docs/rules/static/link-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <header>
+        <a href="/">
+          <img src="/_assets/trail-shop-logo.svg" alt="Trail Shop home" width="120" height="32" />
+        </a>
+        <nav aria-label="Account">
+          <a href="/basket" aria-label="Basket">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+              <path d="M3 4h3l3 11h10l2-8H7" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </a>
+          <a href="/account">Your account</a>
+        </nav>
+      </header>
+      <a href="/jackets/hooded-rain-jacket">
+        <img src="/_assets/image-set/jacket-front.svg" alt="" width="120" height="120" />
+        Hooded rain jacket
+      </a>
+    </main>
+  </body>
+</html>
