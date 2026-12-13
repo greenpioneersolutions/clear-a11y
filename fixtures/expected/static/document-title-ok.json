@@ -1,0 +1,6 @@
+{
+  "page": "static/document-title-ok.html",
+  "title": "Correct pattern: a page title",
+  "correctPattern": true,
+  "issues": []
+}

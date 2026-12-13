@@ -1,0 +1,6 @@
+{
+  "page": "static/list-ok.html",
+  "title": "Correct pattern: lists that contain only list items",
+  "correctPattern": true,
+  "issues": []
+}

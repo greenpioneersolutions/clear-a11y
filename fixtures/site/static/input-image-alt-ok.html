@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: an image button with alt text</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: an image button with alt text</h1>
+      <!-- Correct pattern for docs/rules/static/input-image-alt.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <form action="/search" role="search">
+        <label for="site-search">Search the shop</label>
+        <input id="site-search" name="q" type="search" />
+        <input type="image" src="/_assets/search-icon.svg" alt="Search" width="32" height="32" />
+      </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "page": "static/link-name-ok.html",
+  "title": "Correct pattern: links with names",
+  "correctPattern": true,
+  "issues": []
+}
