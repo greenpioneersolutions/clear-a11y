@@ -33,7 +33,8 @@ const mismatchLink = mismatchOurs
   ? { label: mismatch?.title ?? '', url: mismatch?.doc.url ?? '' }
   : {
       label: 'axe-core rule label-content-name-mismatch',
-      url: mismatch?.links.find((l) => l.url.includes('dequeuniversity.com'))?.url ?? '',
+      url:
+        mismatch?.links.find((l) => new URL(l.url).hostname === 'dequeuniversity.com')?.url ?? '',
     };
 
 describe('fixGuideFor', () => {

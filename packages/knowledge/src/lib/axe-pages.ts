@@ -37,7 +37,7 @@ export function markdownSection(markdown: string, heading: string): string {
       if (!fence) fence = marker;
       else if (marker.startsWith(fence)) fence = undefined;
     }
-    const h2 = fence || marker ? undefined : /^##\s+(.+?)\s*#*\s*$/.exec(line)?.[1];
+    const h2 = fence || marker ? undefined : h2Text(line);
     if (h2 !== undefined) {
       inside = h2.trim().toLowerCase() === want;
       continue;
@@ -47,7 +47,29 @@ export function markdownSection(markdown: string, heading: string): string {
   return out.join('\n').trim();
 }
 
-const normalizeUrl = (url: string) => url.replace(/[?#].*$/, '').replace(/[.,;:/]+$/, '');
+/** The text of a `## heading` line (closing `#`s removed), or undefined. Linear, no backtracking. */
+function h2Text(line: string): string | undefined {
+  const open = /^##\s+/.exec(line);
+  if (!open) return undefined;
+  const text = line.slice(open[0].length).trimEnd();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '#') end--;
+  return text.slice(0, end);
+}
+
+const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':', '/']);
+
+/**
+ * A URL without its query string or fragment and without trailing punctuation. Plain string
+ * scanning, so long runs of `#`, `?` or `,` in a page or in axe-core's data stay linear.
+ */
+export function normalizeUrl(url: string): string {
+  const query = url.indexOf('?');
+  const hash = url.indexOf('#');
+  let end = Math.min(query === -1 ? url.length : query, hash === -1 ? url.length : hash);
+  while (end > 0 && TRAILING_PUNCTUATION.has(url.charAt(end - 1))) end--;
+  return url.slice(0, end);
+}
 
 const list = (value: AxePageFacts['wcag']): string[] =>
   value === undefined ? [] : typeof value === 'string' ? [value] : [...value];

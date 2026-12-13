@@ -1,4 +1,4 @@
-import { axePageCatalogDrift, markdownSection } from './axe-pages.js';
+import { axePageCatalogDrift, markdownSection, normalizeUrl } from './axe-pages.js';
 
 const rule = {
   id: 'image-alt',
@@ -18,6 +18,52 @@ describe('markdownSection', () => {
     expect(markdownSection(md, 'further reading')).toBe('- [link](https://example.com)');
     expect(markdownSection(md, 'How to fix')).toContain('not a heading');
     expect(markdownSection(md, 'Retest')).toBe('');
+  });
+
+  it('reads closing hashes off a heading, and leaves h3 alone', () => {
+    const md = '## Further reading ##\n\nyes\n\n### Further reading\n\nstill inside\n';
+    expect(markdownSection(md, 'Further reading')).toBe(
+      'yes\n\n### Further reading\n\nstill inside',
+    );
+  });
+
+  it('stays fast on a heading line made of thousands of hashes', () => {
+    const md = `## ${'#'.repeat(200_000)}x\n`;
+    const start = performance.now();
+    expect(markdownSection(md, 'Further reading')).toBe('');
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe('normalizeUrl', () => {
+  it('drops the query string, the fragment and trailing punctuation', () => {
+    expect(normalizeUrl('https://dequeuniversity.com/rules/axe/4.14/image-alt?application=x')).toBe(
+      'https://dequeuniversity.com/rules/axe/4.14/image-alt',
+    );
+    expect(normalizeUrl('https://dequeuniversity.com/rules/axe/4.14/image-alt#top?x')).toBe(
+      'https://dequeuniversity.com/rules/axe/4.14/image-alt',
+    );
+    expect(normalizeUrl('https://dequeuniversity.com/rules/axe/4.14/image-alt/.,;:')).toBe(
+      'https://dequeuniversity.com/rules/axe/4.14/image-alt',
+    );
+  });
+
+  it('stays fast on long runs of # and , (no polynomial backtracking)', () => {
+    const url = 'https://dequeuniversity.com/rules/axe/4.14/image-alt';
+    const hashes = `${url}${'#'.repeat(200_000)}\n`;
+    const commas = `${url}${','.repeat(200_000)}x`;
+    const start = performance.now();
+    expect(normalizeUrl(hashes)).toBe(url);
+    expect(normalizeUrl(commas)).toBe(`${url}${','.repeat(200_000)}x`);
+    expect(normalizeUrl(`${url}${','.repeat(200_000)}`)).toBe(url);
+    expect(
+      axePageCatalogDrift(
+        page('1.1.1', `- [Deque](${url}${'#'.repeat(200_000)})`),
+        { ...rule, helpUrl: `${url}${','.repeat(200_000)}!` },
+        '4.14.0',
+      ),
+    ).toHaveLength(1);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
 
