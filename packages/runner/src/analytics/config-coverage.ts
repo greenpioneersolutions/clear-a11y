@@ -64,6 +64,7 @@ const VISUAL_CHECKS = [
   'textSpacing',
   'contrast',
   'nonTextContrast',
+  'linkColor',
   'targetSize',
   'hover',
   'motion',
