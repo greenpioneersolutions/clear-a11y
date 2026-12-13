@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>City Museum: visiting</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      img { max-width: 100%; height: auto; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visiting the City Museum</h1>
+      <!-- Seeded barriers (WCAG 3.1.2): passages whose lang doesn't match their language.
+           1. A German motto marked lang="it".
+           2. A Spanish notice with no lang, so it takes the page's English.
+           3. A French greeting quoted inside an English sentence, with no lang.
+           4. An English image name inside a figure marked lang="nl".
+           5. An image named by a hidden English caption, inside a section marked lang="de". -->
+      <p>
+        The motto carved over the main door reads
+        <span id="motto" lang="it">"Wer fremde Sprachen nicht kennt, weiß nichts von seiner eigenen"</span>.
+      </p>
+      <p id="notice-es">
+        Las visitas guiadas en español salen cada sábado a las once de la mañana desde la entrada
+        principal.
+      </p>
+      <p id="greeting">
+        At the door, the guide welcomes every group with "Bienvenue au musée, suivez-moi s'il vous
+        plaît" before the tour starts.
+      </p>
+      <figure lang="nl">
+        <img id="map-img" src="../_assets/image-set/sales-chart.svg" alt="Floor plan of the ground floor with the entrance and the cloakroom" width="320" height="200" />
+        <figcaption>Plattegrond van de begane grond met de ingang en de garderobe.</figcaption>
+      </figure>
+      <section id="gallery" lang="de">
+        <img src="../_assets/image-set/lamp-floor.svg" aria-labelledby="gallery-caption" width="200" height="200" />
+        <p id="gallery-caption" hidden>A tall floor lamp with a linen shade</p>
+      </section>
+    </main>
+  </body>
+</html>

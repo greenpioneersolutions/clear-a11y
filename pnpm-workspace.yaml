@@ -41,6 +41,9 @@ catalog:
   '@types/ws': ^8.18.2
   axe-core: 4.14.0
   '@guidepup/virtual-screen-reader': 0.33.0
+  # Offline language detection for engine-at's content-language rules (#136). Pinned: a new
+  # n-gram database changes what the rules report.
+  eld: 2.1.1
   commander: ^15.0.0
   '@modelcontextprotocol/sdk': ^1.32.2
   eslint-plugin-jsx-a11y: ^6.10.2

@@ -96,6 +96,9 @@ catalogs:
     commander:
       specifier: ^15.0.0
       version: 15.0.0
+    eld:
+      specifier: 2.1.1
+      version: 2.1.1
     electron:
       specifier: 45.2.1
       version: 45.2.1
@@ -650,6 +653,9 @@ importers:
       '@guidepup/virtual-screen-reader':
         specifier: 'catalog:'
         version: 0.33.0
+      eld:
+        specifier: 'catalog:'
+        version: 2.1.1
       tslib:
         specifier: 'catalog:'
         version: 2.9.1
@@ -4799,6 +4805,10 @@ packages:
     resolution: {integrity: sha512-COqBPFMxuPTPspXl2DkVYaDS3HtrD1GpzOGkNTJ1IYkifq/r9h8SVEFrjA3D9/VJGOEoMQcrlhpntcSUrM8k6A==}
     engines: {node: '>=0.12.18'}
     hasBin: true
+
+  eld@2.1.1:
+    resolution: {integrity: sha512-+WPgDcsV5rAuZR3BTW3rnnv03YvlP2JoHnFGDMLAp13XrDt7n58TBIL9hTmFs4VBVcozGxG/GC5WQILqRqd1pw==}
+    engines: {node: '>=14.17.0'}
 
   electron-builder-squirrel-windows@26.18.0:
     resolution: {integrity: sha512-a2elgTipboXNIsxqS1HOmHMGp4Pd3LJgIZOdIFTOskBSawvxKyZWYWQ1d7KKA4CtINSchYCYEKzhxRqiKZev9Q==}
@@ -12201,6 +12211,8 @@ snapshots:
       jake: 10.9.4
 
   ejs@5.0.1: {}
+
+  eld@2.1.1: {}
 
   electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0):
     dependencies:

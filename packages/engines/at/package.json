@@ -50,6 +50,7 @@
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
     "@guidepup/virtual-screen-reader": "catalog:",
+    "eld": "catalog:",
     "tslib": "catalog:",
     "zod": "catalog:"
   },
