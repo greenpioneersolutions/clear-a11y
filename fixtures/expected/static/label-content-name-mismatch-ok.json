@@ -1,0 +1,6 @@
+{
+  "page": "static/label-content-name-mismatch-ok.html",
+  "title": "Correct pattern: names that start with the visible text",
+  "correctPattern": true,
+  "issues": []
+}

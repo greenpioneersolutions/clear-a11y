@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a video with a captions track</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a video with a captions track</h1>
+      <!-- Correct pattern for docs/rules/static/video-caption.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <h2>Take the product tour</h2>
+      <video controls preload="none" width="280" height="158">
+        <source src="/_assets/media/product-tour.mp4" type="video/mp4" />
+        <track kind="captions" src="/_assets/media/product-tour.en.vtt" srclang="en" label="English" />
+        <track
+          kind="descriptions"
+          src="/_assets/media/product-tour.descriptions.vtt"
+          srclang="en"
+          label="Audio descriptions"
+        />
+      </video>
+      <p>Two minutes. <a href="#transcript">Read the transcript</a></p>
+      <h3 id="transcript">Transcript</h3>
+      <p>[Upbeat music] Narrator: Planner keeps every project in one place.</p>
+    </main>
+  </body>
+</html>
