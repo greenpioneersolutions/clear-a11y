@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/keyboard-trap-refocus-first.html",
+  "title": "Quiz: the first answer takes focus back",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/keyboard-trap-refocus-first#1",
+      "wcag": ["2.1.2"],
+      "selector": "#answer-a",
+      "layer": "keyboard",
+      "description": "The first control on the page puts focus back on itself a moment after it loses it, so Tab can't move on and Shift+Tab leaves the page only for focus to come straight back.",
+      "ruleId": "keyboard/keyboard-trap"
+    }
+  ]
+}

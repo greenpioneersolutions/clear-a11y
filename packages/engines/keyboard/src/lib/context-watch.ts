@@ -9,7 +9,9 @@ import type { FocusPressInput } from '../rules/context-change-on-focus.js';
  * `window.open()` calls (answered with `null`, so no window really opens), submit events,
  * modal dialogs that appeared and the start of a navigation (`beforeunload`). The log restarts
  * on every Tab keydown, so focus changes made by the engine itself between presses (the
- * focus-indicator measurements blur and refocus) are never attributed to a press.
+ * focus-indicator measurements blur and refocus) are never attributed to a press. A keydown
+ * inside an iframe never reaches the top document, so the engine also calls `discard()` after
+ * its own focus changes.
  *
  * Outside the page, a route answers every main-frame navigation with a local `204 No Content`,
  * so the browser stays on the page, the walk can continue and the request never reaches the
@@ -18,6 +20,8 @@ import type { FocusPressInput } from '../rules/context-change-on-focus.js';
 export interface ContextWatch {
   /** Reads and clears the log of the press that just happened. */
   take(): Promise<FocusPressInput | null>;
+  /** Clears the log without reading it: what the engine itself did between presses. */
+  discard(): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -37,6 +41,7 @@ interface RecorderLog {
 
 interface RecorderApi {
   take(): RecorderLog;
+  reset(): void;
 }
 
 declare global {
@@ -115,6 +120,7 @@ export function installContextRecorder(): void {
     return null;
   };
   window.__ca11yContextWatch = {
+    reset,
     take() {
       const active = h.deepActive();
       const final = !active;
@@ -157,6 +163,10 @@ export function installContextRecorder(): void {
 
 function takeLog(): RecorderLog | null {
   return window.__ca11yContextWatch?.take() ?? null;
+}
+
+function resetLog(): void {
+  window.__ca11yContextWatch?.reset();
 }
 
 /** Most time spent waiting for the route to report a navigation the page announced. */
@@ -212,6 +222,10 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
         submitted: log.submitted,
         modalsOpened: log.modalsOpened,
       };
+    },
+    async discard() {
+      await page.evaluate(resetLog).catch(() => undefined);
+      navigations.length = 0;
     },
     async stop() {
       await page.unroute('**/*', handler).catch(() => undefined);

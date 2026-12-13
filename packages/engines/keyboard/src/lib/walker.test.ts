@@ -1,11 +1,12 @@
 import type { Page } from '@clear-a11y/browser';
 import {
   clearFocusLog,
+  focusedSelector,
   installFocusLog,
   resetFocusToTop,
   type ActiveInfo,
 } from './page-scripts.js';
-import { escapesSet, walkFocus } from './walker.js';
+import { escapesSet, lateReturn, walkFocus } from './walker.js';
 
 const info = (selector: string): ActiveInfo => ({
   selector,
@@ -28,18 +29,37 @@ const info = (selector: string): ActiveInfo => ({
  * A page whose Tab order is `order`; `null` means focus left the document, and `{ dropped }` an
  * element that received focus and lost it again at once (nothing has focus).
  */
-function fakePage(order: readonly (string | null | { dropped: string } | { frame: string })[]) {
+function fakePage(
+  order: readonly (
+    string | null | { dropped: string } | { frame: string } | { back: [string | null, string] }
+  )[],
+  /** What has focus a moment after press n (1-based), as `focusedSelector` reads it. */
+  focusLater: Record<number, string | null> = {},
+  /** What has focus right before press n (1-based), as `clearFocusLog` reports it. */
+  focusBefore: Record<number, string | null> = {},
+) {
   let presses = 0;
+  let reads = 0;
   const page = {
     keyboard: {
       press: async () => {
         presses++;
+        reads = 0;
       },
     },
     evaluate: async (fn: unknown, arg?: unknown) => {
       if (fn === resetFocusToTop) return true;
-      if (fn === installFocusLog || fn === clearFocusLog) return undefined;
+      if (fn === installFocusLog) return undefined;
+      if (fn === clearFocusLog) return focusBefore[presses + 1];
+      if (fn === focusedSelector) return focusLater[presses];
+      reads++;
       const entry = order[presses - 1];
+      // `back`: the first read sees the first element, later reads the second (a script put
+      // focus back a moment after the press).
+      if (entry && typeof entry === 'object' && 'back' in entry) {
+        const shown = reads === 1 ? entry.back[0] : entry.back[1];
+        return shown === null ? null : info(shown);
+      }
       if (entry === undefined || entry === null) return null;
       if (typeof entry === 'string') return info(entry);
       if ('frame' in entry) return { ...info(entry.frame), frame: true };
@@ -56,6 +76,7 @@ describe('walkFocus when a script removes focus (F55)', () => {
     const { page } = fakePage(['#a', { dropped: '#blurs' }, '#b', null]);
     const measured: string[] = [];
     const walk = await walkFocus(page, {
+      pressGapMs: 0,
       maxStops: 10,
       onStop: async (s) => {
         measured.push(s.selector);
@@ -76,6 +97,7 @@ describe('walkFocus when a script removes focus (F55)', () => {
     const { page } = fakePage([{ dropped: '#blurs' }, null]);
     const pressed: (string | null)[] = [];
     await walkFocus(page, {
+      pressGapMs: 0,
       maxStops: 10,
       onPress: async (i) => {
         pressed.push(i ? `${i.selector}${i.dropped ? ' (dropped)' : ''}` : null);
@@ -95,7 +117,7 @@ describe('walkFocus when a script removes focus (F55)', () => {
       '#end',
       null,
     ]);
-    const walk = await walkFocus(page, { maxStops: 20 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 20 });
     expect(walk.end).toBe('wrapped');
     expect(walk.stops.map((s) => [s.selector, s.dropped ?? false])).toEqual([
       ['#frame', false],
@@ -108,7 +130,7 @@ describe('walkFocus when a script removes focus (F55)', () => {
 
   it("ends 'cycle' when Tab comes back to a dropped stop", async () => {
     const { page } = fakePage([{ dropped: '#blurs' }, '#a', { dropped: '#blurs' }]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('cycle');
   });
 });
@@ -116,7 +138,7 @@ describe('walkFocus when a script removes focus (F55)', () => {
 describe('walkFocus end', () => {
   it('walks on through an element that keeps focus for a few presses (built-in controls)', async () => {
     const { page } = fakePage(['#a', '#video', '#video', '#video', '#b', null]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('wrapped');
     expect(walk.stops.map((s) => s.selector)).toEqual(['#a', '#video', '#b']);
     expect(walk.sequence).toEqual(['#a', '#video', '#b', null]);
@@ -124,7 +146,7 @@ describe('walkFocus end', () => {
 
   it("still ends 'cycle' when one element keeps focus past the inner-press limit", async () => {
     const { page, presses } = fakePage(['#a', ...Array<string>(40).fill('#trap')]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('cycle');
     expect(walk.stops.map((s) => s.selector)).toEqual(['#a', '#trap']);
     expect(presses()).toBe(23); // #a, #trap, the repeat, then 20 inner presses
@@ -132,7 +154,7 @@ describe('walkFocus end', () => {
 
   it("ends 'max' only after using every press", async () => {
     const { page, presses } = fakePage(['#a', '#b', '#c', '#d', '#e']);
-    const walk = await walkFocus(page, { maxStops: 3 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 3 });
     expect(walk.end).toBe('max');
     expect(presses()).toBe(3);
     expect(walk.stops.map((s) => s.selector)).toEqual(['#a', '#b', '#c']);
@@ -140,20 +162,20 @@ describe('walkFocus end', () => {
 
   it("ends 'wrapped' when focus leaves the document before the limit", async () => {
     const { page } = fakePage(['#a', '#b', null]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('wrapped');
     expect(walk.stops).toHaveLength(2);
   });
 
   it("ends 'cycle' when a stop repeats before the limit", async () => {
     const { page } = fakePage(['#a', '#b', '#a']);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('cycle');
   });
 
   it("ends 'wrapped' on an empty Tab order", async () => {
     const { page } = fakePage([null]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('wrapped');
     expect(walk.stops).toEqual([]);
   });
@@ -162,14 +184,14 @@ describe('walkFocus end', () => {
 describe('walkFocus inner presses at the edges', () => {
   it("ends 'wrapped' when the element with built-in controls is the last stop", async () => {
     const { page } = fakePage(['#a', '#video', '#video', null]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('wrapped');
     expect(walk.stops.map((s) => s.selector)).toEqual(['#a', '#video']);
   });
 
   it("ends 'cycle' when the inner presses lead back to an earlier stop", async () => {
     const { page } = fakePage(['#a', '#b', '#b', '#a']);
-    const walk = await walkFocus(page, { maxStops: 10 });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
     expect(walk.end).toBe('cycle');
   });
 });
@@ -179,24 +201,126 @@ describe('escapesSet', () => {
 
   it("doesn't spend the budget on presses inside one element's built-in controls", async () => {
     const { page } = fakePage(['#video', '#video', '#video', '#close', '#outside']);
-    expect(await escapesSet(page, members, 'Tab', 3)).toBe(true);
+    expect(await escapesSet(page, members, 'Tab', 3, { gap: 0 })).toBe(true);
   });
 
   it('still reports a set that really traps focus', async () => {
     const { page, presses } = fakePage(['#a', '#b', '#a', '#b', '#a', '#b', '#a', '#b']);
-    expect(await escapesSet(page, new Set(['#a', '#b']), 'Tab', 4)).toBe(false);
+    expect(await escapesSet(page, new Set(['#a', '#b']), 'Tab', 4, { gap: 0 })).toBe(false);
     expect(presses()).toBe(4);
   });
 
   it('gives up on one element that repeats forever, within budget plus the inner limit', async () => {
     const { page, presses } = fakePage(Array<string>(100).fill('#video'));
-    expect(await escapesSet(page, members, 'Tab', 3)).toBe(false);
+    expect(await escapesSet(page, members, 'Tab', 3, { gap: 0 })).toBe(false);
     expect(presses()).toBeLessThanOrEqual(3 + 20);
   });
 
   it('returns true at once when focus leaves the document', async () => {
     const { page, presses } = fakePage(['#video', null]);
-    expect(await escapesSet(page, members, 'Tab', 5)).toBe(true);
+    expect(await escapesSet(page, members, 'Tab', 5, { gap: 0, lateMs: 0 })).toBe(true);
     expect(presses()).toBe(2);
+  });
+});
+
+describe('focus that a script puts back after the read (W3C ACT 80af7b)', () => {
+  it('lateReturn names a visited stop that took focus back after the read', () => {
+    const seen = new Set(['#a', '#b']);
+    expect(lateReturn({ selector: '#b', frame: false }, '#a', seen)).toBe('#a');
+    expect(lateReturn({ selector: '#b', frame: false }, '#b', seen)).toBeNull();
+    expect(lateReturn({ selector: '#b', frame: false }, '#new', seen)).toBeNull();
+    expect(lateReturn({ selector: '#b', frame: false }, null, seen)).toBeNull();
+    expect(lateReturn({ selector: '#b', frame: false }, undefined, seen)).toBeNull();
+    expect(lateReturn({ selector: '#b', frame: true }, '#a', seen)).toBeNull();
+    expect(lateReturn({ selector: '#b', frame: false, dropped: true }, '#a', seen)).toBeNull();
+    expect(lateReturn(null, '#a', seen)).toBeNull();
+  });
+
+  it("ends 'cycle' when focus is back on an earlier stop a moment after the press", async () => {
+    // Tab reaches #link2, then #button's blur handler puts focus back on #button.
+    const { page, presses } = fakePage(['#link1', '#button', '#link2', '#link2'], {
+      1: '#link1',
+      2: '#button',
+      3: '#button',
+    });
+    const measured: string[] = [];
+    const walk = await walkFocus(page, {
+      pressGapMs: 0,
+      maxStops: 10,
+      onStop: async (s) => {
+        measured.push(s.selector);
+      },
+    });
+    expect(walk.end).toBe('cycle');
+    expect(walk.sequence).toEqual(['#link1', '#button', '#link2', '#button']);
+    expect(walk.stops.map((s) => s.selector)).toEqual(['#link1', '#button', '#link2']);
+    expect(walk.lateReturn).toEqual({ from: '#link2', to: '#button' });
+    expect(presses()).toBe(3);
+    expect(measured).toEqual(['#link1', '#button']); // #link2 lost focus before it could be measured
+  });
+
+  it('does not read focus changes made while onStop ran (the engine blurs and refocuses)', async () => {
+    const later: Record<number, string | null> = { 1: '#link1', 2: '#button', 3: '#link2' };
+    const { page } = fakePage(['#link1', '#button', '#link2', '#after', null], later);
+    const walk = await walkFocus(page, {
+      pressGapMs: 0,
+      maxStops: 10,
+      onStop: async (s) => {
+        // A menu that closes on blur and focuses its trigger, during the focus measurement.
+        if (s.selector === '#link2') later[3] = '#button';
+      },
+    });
+    expect(walk.end).toBe('wrapped');
+    expect(walk.sequence).toEqual(['#link1', '#button', '#link2', '#after', null]);
+    expect(walk.lateReturn).toBeUndefined();
+  });
+
+  it('ignores focus a script moved to an element the walk has not seen', async () => {
+    const { page } = fakePage(['#a', '#b', '#c', null], { 3: '#elsewhere' });
+    const walk = await walkFocus(page, { pressGapMs: 0, maxStops: 10 });
+    expect(walk.end).toBe('wrapped');
+    expect(walk.sequence).toEqual(['#a', '#b', '#c', null]);
+  });
+
+  it('leaves at least pressGapMs between presses', async () => {
+    const { page } = fakePage(['#a', '#b', null]);
+    const start = Date.now();
+    await walkFocus(page, { pressGapMs: 30, maxStops: 10 });
+    expect(Date.now() - start).toBeGreaterThanOrEqual(55); // two gaps before the 2nd and 3rd press
+  });
+
+  it('escapesSet: a press that seems to leave is not a way out when focus comes back', async () => {
+    const members = new Set(['#button', '#link2']);
+    // Every Shift+Tab reaches #link1 and focus comes back to #button: each press counts.
+    const back: { back: [string, string] } = { back: ['#link1', '#button'] };
+    const { page, presses } = fakePage(Array(30).fill(back));
+    expect(await escapesSet(page, members, 'Shift+Tab', 3, { lateMs: 0, gap: 0 })).toBe(false);
+    expect(presses()).toBe(3);
+  });
+
+  it('escapesSet: focus that stays outside is still a way out', async () => {
+    const { page } = fakePage([{ back: ['#link1', '#link1'] }]);
+    expect(
+      await escapesSet(page, new Set(['#button']), 'Shift+Tab', 3, { lateMs: 0, gap: 0 }),
+    ).toBe(true);
+  });
+
+  it('escapesSet: a member that drops focus as Tab reaches it (F55) is not a way out', async () => {
+    const { page } = fakePage([{ dropped: '#blurs' }, '#a', { dropped: '#blurs' }, '#a']);
+    expect(await escapesSet(page, new Set(['#a', '#blurs']), 'Tab', 4, { lateMs: 0, gap: 0 })).toBe(
+      false,
+    );
+  });
+
+  it('escapesSet: after focus left the document, only the element it left from can take it back', async () => {
+    const members = new Set(['#one', '#two']);
+    // ACT 80af7b failed 2: the first button takes focus straight back from the browser UI.
+    const back: { back: [null, string] } = { back: [null, '#one'] };
+    const self = fakePage(Array(5).fill(back), {}, { 1: '#one', 2: '#one', 3: '#one' });
+    expect(await escapesSet(self.page, members, 'Shift+Tab', 3, { lateMs: 0, gap: 0 })).toBe(false);
+    // ACT 80af7b passed 7 with a link after it: Shift+Tab from #one leaves the page, and #one's
+    // blur handler focusing #two doesn't bring the keyboard back.
+    const other = fakePage([{ back: [null, '#two'] }], {}, { 1: '#one' });
+    expect(await escapesSet(other.page, members, 'Shift+Tab', 3, { lateMs: 0, gap: 0 })).toBe(true);
   });
 });
