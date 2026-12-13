@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recipe site: skip link that lands before the menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      .menu { margin: 8px 0 16px; }
+      .title { font-size: 24px; font-weight: 700; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier: the skip link works, but its target is the wrapper that starts with the
+         recipe menu, so after following it keyboard users still Tab through six menu links.
+         Nothing after the skip link helps: no further skip link, no main landmark and no
+         headings (2.4.1, needs review). -->
+    <a href="#page">Skip to content</a>
+    <div id="page">
+      <div class="menu" id="recipe-menu">
+        <a href="#breakfast">Breakfast</a> &middot; <a href="#lunch">Lunch</a> &middot;
+        <a href="#dinner">Dinner</a> &middot; <a href="#baking">Baking</a> &middot;
+        <a href="#vegetarian">Vegetarian</a> &middot; <a href="#desserts">Desserts</a>
+      </div>
+      <div class="recipe">
+        <p class="title">Lemon drizzle cake</p>
+        <p>
+          A light sponge soaked in lemon syrup while it is still warm, ready in under an hour.
+          <a href="#method">Read the method</a>
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

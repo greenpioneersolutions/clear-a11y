@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-lands-before-nav.html",
+  "title": "Recipe site: skip link that lands before the menu",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-lands-before-nav#1",
+      "wcag": ["2.4.1"],
+      "selector": "#recipe-menu",
+      "layer": "keyboard",
+      "description": "The skip link works, but its target is the wrapper that starts with the recipe menu, so keyboard users still Tab through the menu's links. Nothing after the skip link lets them jump past it.",
+      "ruleId": "keyboard/skip-link-missing"
+    }
+  ]
+}

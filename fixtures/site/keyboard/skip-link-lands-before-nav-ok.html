@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recipe site: skip links that lead past every menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      .bar, .menu { margin: 8px 0 16px; }
+      .title { font-size: 24px; font-weight: 700; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: a site bar wraps the recipe app. The first skip link jumps past the site
+         bar to the app, and the app starts with its own skip link past the recipe menu, so
+         keyboard users reach the recipe in two key presses. -->
+    <a href="#page">Skip to the recipe app</a>
+    <div class="bar" id="site-bar">
+      <a href="#food">Food</a> &middot; <a href="#travel">Travel</a> &middot;
+      <a href="#garden">Garden</a> &middot; <a href="#home-life">Home</a> &middot;
+      <a href="#shop">Shop</a> &middot; <a href="#account">Account</a>
+    </div>
+    <div id="page">
+      <a href="#recipe">Skip to the recipe</a>
+      <div class="menu" id="recipe-menu">
+        <a href="#breakfast">Breakfast</a> &middot; <a href="#lunch">Lunch</a> &middot;
+        <a href="#dinner">Dinner</a> &middot; <a href="#baking">Baking</a> &middot;
+        <a href="#vegetarian">Vegetarian</a> &middot; <a href="#desserts">Desserts</a>
+      </div>
+      <div class="recipe" id="recipe">
+        <p class="title">Lemon drizzle cake</p>
+        <p>
+          A light sponge soaked in lemon syrup while it is still warm, ready in under an hour.
+          <a href="#method">Read the method</a>
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

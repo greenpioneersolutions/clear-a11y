@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-missing-layout-nav.html",
+  "title": "Council news: table navigation and no way past it",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-missing-layout-nav#1",
+      "wcag": ["2.4.1"],
+      "selector": "#site-menu",
+      "layer": "keyboard",
+      "description": "Six navigation links laid out in a table come before the content. They aren't in a nav element, the only heading sits above them, and there is no skip link or main landmark.",
+      "ruleId": "keyboard/skip-link-missing"
+    }
+  ]
+}
