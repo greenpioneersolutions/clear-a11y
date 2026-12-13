@@ -1,0 +1,6 @@
+{
+  "page": "at/table-header-not-marked-ok.html",
+  "title": "Swimming pool: tables with header cells",
+  "correctPattern": true,
+  "issues": []
+}

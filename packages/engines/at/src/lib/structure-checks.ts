@@ -6,6 +6,11 @@ import {
   type FakeHeadingInput,
 } from '../rules/fake-heading.js';
 import { detectFakeList, fakeListRule } from '../rules/fake-list.js';
+import {
+  detectUnmarkedHeaderRow,
+  tableHeaderNotMarkedRule,
+  type UnmarkedHeaderRowInput,
+} from '../rules/table-header-not-marked.js';
 import { atFinding, quote } from './findings.js';
 
 /** Max elements read per page, so huge pages stay fast. */
@@ -23,6 +28,11 @@ interface RawLines {
   html: string;
   /** Lines as a sighted reader sees them; null where a nested block breaks the run. */
   lines: Array<string | null>;
+}
+
+interface RawTable extends UnmarkedHeaderRowInput {
+  selector: string;
+  html: string;
 }
 
 /**
@@ -228,6 +238,83 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
     if (findings.filter((f) => f.ruleId === fakeListRule.id).length >= MAX_FINDINGS) break;
+  }
+
+  // at/table-header-not-marked
+  const tables = await ctx.page.evaluate((): RawTable[] => {
+    const h = window.__clearA11y!;
+    const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    const CLEAR = new Set(['transparent', 'rgba(0, 0, 0, 0)']);
+    const backgroundOf = (cell: Element) => {
+      // The cell's own color, else its row's, else its row group's: what the cell shows.
+      for (let el: Element | null = cell; el && el.tagName !== 'TABLE'; el = el.parentElement) {
+        const bg = getComputedStyle(el).backgroundColor;
+        if (!CLEAR.has(bg)) return bg;
+      }
+      return 'transparent';
+    };
+    const weightOf = (cell: Element) => {
+      let weight = Infinity;
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.textContent?.trim() && n.parentElement)
+          weight = Math.min(weight, Number(getComputedStyle(n.parentElement).fontWeight) || 400);
+      }
+      return Number.isFinite(weight) ? weight : Number(getComputedStyle(cell).fontWeight) || 400;
+    };
+    const look = (cell: HTMLTableCellElement) => ({
+      text: clean(cell.innerText),
+      weight: weightOf(cell),
+      background: backgroundOf(cell),
+    });
+    return (
+      Array.from(document.querySelectorAll('table'))
+        .filter((t) => h.isVisible(t) && !t.closest('[aria-hidden=true], [inert]'))
+        // Presentation tables and tables holding tables are layout, not data.
+        .filter((t) => !/^\s*(presentation|none)\b/.test(t.getAttribute('role') ?? ''))
+        .filter((t) => !t.querySelector('table') && t.rows.length >= 2)
+        .slice(0, 50)
+        .map((t) => {
+          const rows = Array.from(t.rows);
+          return {
+            selector: h.selector(t),
+            html: h.snippet(t),
+            hasHeaders: rows.some((r) =>
+              Array.from(r.cells).some(
+                (c) =>
+                  c.tagName === 'TH' ||
+                  c.hasAttribute('scope') ||
+                  /^(columnheader|rowheader)$/.test(c.getAttribute('role') ?? ''),
+              ),
+            ),
+            firstRowInThead: rows[0]!.parentElement?.tagName === 'THEAD',
+            first: Array.from(rows[0]!.cells).map(look),
+            body: rows.slice(1, 21).flatMap((r) => Array.from(r.cells).map(look)),
+            bodyRows: rows.length - 1,
+          };
+        })
+    );
+  });
+  for (const t of tables) {
+    const why = detectUnmarkedHeaderRow(t);
+    if (!why) continue;
+    const names = t.first.map((c) => c.text).filter(Boolean);
+    const how = {
+      thead: 'is in <thead>',
+      bold: 'is bold',
+      background: 'has its own background color',
+    }[why];
+    findings.push(
+      atFinding(ctx, tableHeaderNotMarkedRule, {
+        selector: t.selector,
+        role: 'table',
+        confidence: why === 'thead' ? 0.8 : 0.7,
+        message: `This table's first row (${names.map((n) => quote(n, 30)).join(', ')}) ${how}, so it reads as the column headers, but its cells are <td> and the table has no <th>. Screen readers read each value without the column it belongs to.`,
+        evidence: { html: t.html, data: { reason: why, headers: names } },
+      }),
+    );
+    if (findings.filter((f) => f.ruleId === tableHeaderNotMarkedRule.id).length >= MAX_FINDINGS)
+      break;
   }
 
   return findings;

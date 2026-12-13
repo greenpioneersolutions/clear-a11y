@@ -510,6 +510,27 @@ describe('engine-at (integration)', () => {
       expect(steps.evidence.data?.['marker']).toBe('1.');
       expect(await scan('at/fake-list-ok.html')).toEqual([]);
     });
+
+    it('finds header rows made of <td> cells, in <thead>, bold or shaded', async () => {
+      const findings = await scan('at/table-header-not-marked.html');
+      const thead = expectFinding(findings, {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#sessions',
+      });
+      expect(thead.tier).toBe('likely');
+      expect(thead.evidence.data?.['reason']).toBe('thead');
+      const shaded = expectFinding(findings, {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#prices',
+      });
+      expect(shaded.evidence.data?.['reason']).toBe('background');
+      // The known seeded miss (PROGRESS.md): a bold first row of <td>.
+      expectFinding(await scan('wcag/1-3-1-info-relationships.html'), {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#delivery-table',
+      });
+      expect(await scan('at/table-header-not-marked-ok.html')).toEqual([]);
+    });
   });
 
   it('honors probe limits from config', async () => {
