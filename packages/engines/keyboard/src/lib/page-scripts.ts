@@ -318,9 +318,128 @@ export function pageStructure(): PageStructure {
   };
 }
 
+/**
+ * True when a heading comes after the element at `selector` in document order (or inside it), so
+ * heading navigation can jump past what starts there. Headings before it, or around it (a logo
+ * link inside the site's `h1`), don't help. Headings hidden from everyone (display: none,
+ * visibility: hidden) don't count; visually hidden ones do, since screen readers reach them.
+ */
+export function headingAfter(selector: string): boolean {
+  const start = window.__clearA11y?.query(selector) ?? null;
+  if (!start) return false;
+  return Array.from(
+    document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, [role=heading]'),
+  ).some((h) => {
+    if (h.contains(start)) return false;
+    const after =
+      start.contains(h) || !!(start.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (!after) return false;
+    const visible = (h as HTMLElement & { checkVisibility?: (o: object) => boolean })
+      .checkVisibility;
+    if (visible) return visible.call(h, { visibilityProperty: true });
+    const style = getComputedStyle(h);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  });
+}
+
+/**
+ * Facts per stop for `leadingBlockLength`: whether it sits in navigation markup, whether it's a
+ * link or select, and how much visible text separates it from the previous stop in the list.
+ * Mirrors `LeadingStopFacts` in rules/skip-link-missing.ts (page scripts can't import).
+ */
+export function leadingStopFacts(
+  selectors: string[],
+): { inNav: boolean; linkLike: boolean; gapChars: number | null }[] {
+  const NAV = 'nav, header, [role=navigation], [role=banner]';
+  const SKIP_PARENTS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  /** Visible text strictly between `a` and `b` (a before b in the document), capped. */
+  const textBetween = (a: Element, b: Element): number => {
+    const walker = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
+    // Start at a's last descendant, so the walk begins right after a's own text.
+    let last: Node = a;
+    while (last.lastChild) last = last.lastChild;
+    walker.currentNode = last;
+    let text = '';
+    for (let n = walker.nextNode(); n && text.length <= 200; n = walker.nextNode()) {
+      if (b.contains(n) || !!(b.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING))
+        break;
+      if (a.contains(n)) continue;
+      const parent = n.parentElement;
+      if (!parent || SKIP_PARENTS.has(parent.tagName)) continue;
+      const check = (parent as HTMLElement & { checkVisibility?: (o: object) => boolean })
+        .checkVisibility;
+      if (check && !check.call(parent, { visibilityProperty: true })) continue;
+      text += n.textContent ?? '';
+    }
+    return text.replace(/\s+/g, ' ').trim().length;
+  };
+  const els = selectors.map((s) => window.__clearA11y?.query(s) ?? null);
+  return els.map((el, i) => {
+    if (!el) return { inNav: false, linkLike: false, gapChars: null };
+    const prev = i > 0 ? els[i - 1] : null;
+    let gapChars: number | null = null;
+    if (prev && prev !== el && !prev.contains(el) && !el.contains(prev)) {
+      const forward = !!(prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      gapChars = forward ? textBetween(prev, el) : null;
+    }
+    return {
+      inNav: !!el.closest(NAV),
+      linkLike: el.matches('a[href], area[href], select'),
+      gapChars,
+    };
+  });
+}
+
+/**
+ * The finding target for a navigation block: the navigation container around its first stop, or
+ * else the nearest element that holds all its stops.
+ */
+export function blockContainer(selectors: string[]): string | null {
+  const els = selectors
+    .map((s) => window.__clearA11y?.query(s) ?? null)
+    .filter((el): el is Element => !!el);
+  const first = els[0];
+  if (!first) return null;
+  const nav = first.closest('nav, header, [role=navigation], [role=banner]');
+  if (nav) return window.__clearA11y?.selector(nav) ?? null;
+  const holdsAll = (c: Element) => els.every((el) => c.contains(el));
+  let common: Element | null = first.parentElement;
+  while (common && !holdsAll(common)) common = common.parentElement;
+  return common ? (window.__clearA11y?.selector(common) ?? null) : null;
+}
+
+/**
+ * Where Tab goes after the skip link to `#id` is followed: the index of the first stop inside or
+ * after the target (-1 when none), and whether that stop is past the target while the target
+ * holds visible text, i.e. the user went through the content to reach it.
+ */
+export function landingIndex([id, selectors]: readonly [string, string[]]): {
+  landing: number;
+  pastContent: boolean;
+} {
+  const target = document.getElementById(id) || document.getElementsByName(id)[0];
+  if (!target) return { landing: -1, pastContent: false };
+  let inside = false;
+  const landing = selectors.findIndex((s) => {
+    const el = window.__clearA11y?.query(s) ?? null;
+    if (!el) return false;
+    inside = el === target || target.contains(el);
+    return inside || !!(target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  const text = ((target as HTMLElement).innerText ?? '').trim();
+  return { landing, pastContent: landing >= 0 && !inside && text.length > 0 };
+}
+
+/** The shared selector of the document element: page-level findings (axe `bypass`) target it. */
+export function documentSelector(): string {
+  return window.__clearA11y?.selector(document.documentElement) ?? 'html';
+}
+
 /** Facts about one in-page link (skip-link candidate). */
 export interface LinkInfo {
   href: string | null;
+  /** A button (`button`, `[role=button]`, `input[type=button]`): a scripted skip control. */
+  isButton: boolean;
   name: string;
   /** Selector of the nearest nav/header container, used as a finding target. */
   navContainer: string | null;
@@ -332,8 +451,10 @@ export function linkInfo(selector: string): LinkInfo | null {
   const nav = el.closest('nav, header, [role=navigation], [role=banner]');
   return {
     href: el.tagName === 'A' ? el.getAttribute('href') : null,
+    isButton: el.matches('button, [role=button], input[type=button]'),
     name: (
       el.getAttribute('aria-label') ||
+      (el instanceof HTMLInputElement ? el.value : '') ||
       (el as HTMLElement).innerText ||
       el.textContent ||
       ''
@@ -342,22 +463,45 @@ export function linkInfo(selector: string): LinkInfo | null {
   };
 }
 
+/** The page address without its fragment, and the fragment: to see what pressing a control did. */
+export function locationState(): { page: string; hash: string } {
+  return { page: location.href.replace(/#.*$/, ''), hash: location.hash };
+}
+
 /**
- * How many of the first stops sit inside navigation or a banner, counted from the start until
- * the first stop outside, and the selector of the first such container.
+ * True when pressing the button at `selector` can't submit a form or follow a link to another
+ * page: a `type=button` button, a submit button outside any form, `input[type=button]`, or a
+ * `[role=button]` that isn't a link to another address.
  */
-export function leadingNavStops(selectors: string[]): { count: number; container: string | null } {
-  let count = 0;
-  let container: string | null = null;
-  for (const s of selectors) {
-    const nav = window.__clearA11y
-      ?.query(s)
-      ?.closest('nav, header, [role=navigation], [role=banner]');
-    if (!nav) break;
-    container ??= window.__clearA11y?.selector(nav) ?? null;
-    count++;
+export function safeToPress(selector: string): boolean {
+  const el = window.__clearA11y?.query(selector) ?? null;
+  if (!el) return false;
+  if (el instanceof HTMLButtonElement) return el.type === 'button' || !el.form;
+  if (el instanceof HTMLInputElement) return el.type === 'button';
+  if (el instanceof HTMLAnchorElement && el.hasAttribute('href'))
+    return (el.getAttribute('href') ?? '').startsWith('#');
+  return el.getAttribute('role') === 'button';
+}
+
+/**
+ * After a skip button at `selector` was pressed: the id of where it sent the user, from the
+ * element it focused or the fragment it navigated to (only when the fragment changed from
+ * `hashBefore`). `null` when it did neither, or the place has no id to measure from.
+ */
+export function skipButtonTarget([selector, hashBefore]: readonly [string, string]): string | null {
+  const button = window.__clearA11y?.query(selector) ?? null;
+  const active = document.activeElement;
+  if (active && active !== button && active !== document.body && active.id) return active.id;
+  if (location.hash === hashBefore) return null;
+  const raw = location.hash.replace(/^#/, '');
+  if (!raw) return null;
+  let id = raw;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    // keep the raw fragment
   }
-  return { count, container };
+  return document.getElementById(id) ? id : null;
 }
 
 /** True when the element with id/name `id` exists. */
