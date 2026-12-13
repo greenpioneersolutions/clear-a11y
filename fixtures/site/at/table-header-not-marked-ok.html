@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swimming pool: tables with header cells</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td, th { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      th { background: #dde7f3; }
+      .striped tr:nth-child(odd) td { background: #f2f2f2; }
+      .day { font-weight: bold; }
+      .layout td { border: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Swimming pool</h1>
+      <!-- Correct pattern: data tables use <th>. A striped table without a header row, a bold
+           first column, header cells marked with scope and a presentation table are left alone. -->
+      <table>
+        <caption>Session times</caption>
+        <thead>
+          <tr><th scope="col">Session</th><th scope="col">Weekdays</th><th scope="col">Weekends</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Lane swimming</td><td>7:00 to 9:00</td><td>8:00 to 10:00</td></tr>
+          <tr><td>Family swim</td><td>16:00 to 18:00</td><td>10:00 to 13:00</td></tr>
+        </tbody>
+      </table>
+      <h2>Lessons this term</h2>
+      <table class="striped">
+        <tr><td>Beginners</td><td>Mondays, 17:00</td></tr>
+        <tr><td>Improvers</td><td>Tuesdays, 17:00</td></tr>
+        <tr><td>Adults</td><td>Thursdays, 19:00</td></tr>
+      </table>
+      <h2>Opening hours</h2>
+      <table>
+        <tr><td class="day">Monday to Friday</td><td>6:30 to 22:00</td></tr>
+        <tr><td class="day">Saturday and Sunday</td><td>8:00 to 18:00</td></tr>
+      </table>
+      <table>
+        <thead>
+          <tr>
+            <td scope="col">Pool</td>
+            <td scope="col">Length</td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Main pool</td>
+            <td>25 m</td>
+          </tr>
+        </tbody>
+      </table>
+      <table class="layout" role="presentation">
+        <tr><td><strong>Call us</strong></td><td><strong>Visit us</strong></td></tr>
+        <tr><td>01632 960 000</td><td>1 Pool Lane</td></tr>
+      </table>
+    </main>
+  </body>
+</html>

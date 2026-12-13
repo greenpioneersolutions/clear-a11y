@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Allotment society: real headings</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      h2 { font-size: 1.6rem; margin: 1.5rem 0 0.5rem; }
+      .total { font-weight: bold; }
+      .field { display: block; font-weight: bold; }
+      .eyebrow { font-weight: bold; text-transform: uppercase; font-size: 0.875rem; }
+      .row { display: grid; grid-template-columns: 10rem 1fr; }
+      .key { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Allotment society</h1>
+      <!-- Correct pattern: section titles are real headings. Bold text that isn't a heading
+           (a lead-in, a sentence, a label, a link, an eyebrow above a real heading, the key in a
+           key and value row) is left alone. -->
+      <h2>Renting a plot</h2>
+      <p>Plots are let for a year at a time, from April to March, and the rent is due when you sign the agreement.</p>
+      <p><strong>Note:</strong> the waiting list is about six months long.</p>
+      <p class="total">Rent for a half plot is £45 a year.</p>
+      <p>Half plots are about 125 square metres, which is plenty for a family's vegetables.</p>
+      <h2>Water and tools</h2>
+      <p>Each site has a standpipe and a shared shed. Bring your own hand tools; the society lends out the mower.</p>
+      <p><strong><a href="#rules">Read the site rules</a></strong></p>
+      <p id="rules">Bonfires are allowed only in November, and dogs must be kept on a lead.</p>
+      <div class="eyebrow">Getting started</div>
+      <h2>Your first season</h2>
+      <p>Start small: a few beds of easy crops such as potatoes, beans and courgettes.</p>
+      <div class="row">
+        <div class="key">Site address</div>
+        <div>Allotment Lane, behind the community centre, gate code from the secretary</div>
+      </div>
+      <form>
+        <label class="field" for="plot">Plot number</label>
+        <input id="plot" name="plot" />
+      </form>
+    </main>
+  </body>
+</html>

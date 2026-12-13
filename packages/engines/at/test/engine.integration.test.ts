@@ -485,6 +485,83 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('structure shown only by styling (1.3.1)', () => {
+    it('finds text styled as headings, and leaves real headings and bold text alone', async () => {
+      const findings = await scan('at/fake-heading.html');
+      for (const selector of ['#plots-title', '#water-title']) {
+        const f = expectFinding(findings, { ruleId: 'at/fake-heading', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toBeTruthy();
+      }
+      expect(findings.filter((f) => f.ruleId === 'at/fake-heading')).toHaveLength(2);
+      expect(await scan('at/fake-heading-ok.html')).toEqual([]);
+    });
+
+    it('finds bullet lines split by <br> and numbered paragraphs, and leaves real lists alone', async () => {
+      const findings = await scan('at/fake-list.html');
+      const bullets = expectFinding(findings, { ruleId: 'at/fake-list', selector: '#ingredients' });
+      expect(bullets.tier).toBe('likely');
+      expect(bullets.evidence.data?.['items']).toEqual([
+        '• 100 g plain flour',
+        '• 2 large eggs',
+        '• 300 ml milk',
+      ]);
+      const steps = expectFinding(findings, { ruleId: 'at/fake-list', selector: '#method' });
+      expect(steps.evidence.data?.['marker']).toBe('1.');
+      expect(await scan('at/fake-list-ok.html')).toEqual([]);
+    });
+
+    it('finds header rows made of <td> cells, in <thead>, bold or shaded', async () => {
+      const findings = await scan('at/table-header-not-marked.html');
+      const thead = expectFinding(findings, {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#sessions',
+      });
+      expect(thead.tier).toBe('likely');
+      expect(thead.evidence.data?.['reason']).toBe('thead');
+      const shaded = expectFinding(findings, {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#prices',
+      });
+      expect(shaded.evidence.data?.['reason']).toBe('background');
+      // The known seeded miss (PROGRESS.md): a bold first row of <td>.
+      expectFinding(await scan('wcag/1-3-1-info-relationships.html'), {
+        ruleId: 'at/table-header-not-marked',
+        selector: '#delivery-table',
+      });
+      expect(await scan('at/table-header-not-marked-ok.html')).toEqual([]);
+    });
+
+    it('finds field hints the field does not reference, and accepts linked hints', async () => {
+      const findings = await scan('at/hint-not-associated.html');
+      const postcode = expectFinding(findings, {
+        ruleId: 'at/hint-not-associated',
+        selector: '#card-postcode',
+      });
+      expect(postcode.tier).toBe('needs-review');
+      expect(postcode.evidence.data?.['hint']).toBe('For example, AB1 2CD');
+      expectFinding(findings, { ruleId: 'at/hint-not-associated', selector: '#card-pin' });
+      expect(await scan('at/hint-not-associated-ok.html')).toEqual([]);
+    });
+
+    it('finds words inserted with CSS, once per text, and leaves decoration alone', async () => {
+      const findings = await scan('at/css-generated-content.html');
+      const opening = expectFinding(findings, {
+        ruleId: 'at/css-generated-content',
+        selector: '#opening',
+      });
+      expect(opening.tier).toBe('needs-review');
+      expect(opening.evidence.data?.['text']).toBe('8am, seven days a week');
+      const vegan = expectFinding(findings, {
+        ruleId: 'at/css-generated-content',
+        selector: '#soup',
+      });
+      expect(vegan.evidence.data?.['elements']).toHaveLength(2);
+      expect(findings.filter((f) => f.ruleId === 'at/css-generated-content')).toHaveLength(2);
+      expect(await scan('at/css-generated-content-ok.html')).toEqual([]);
+    });
+  });
+
   it('honors probe limits from config', async () => {
     const findings = await scan('at/status-message.html', {
       config: { at: { probeButtons: 0, probeForms: 0 } },

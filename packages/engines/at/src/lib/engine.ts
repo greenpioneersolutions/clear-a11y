@@ -3,6 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
 import { runContentChecks } from './content-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
+import { runStructureChecks } from './structure-checks.js';
 import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
@@ -41,6 +42,8 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *
  * 1. Tree checks read the CDP accessibility tree of the page in its current state; content checks
  *    flag alt text and link text that code can judge on its own (file names, generic duplicates);
+ *    structure checks compare computed styles with the markup (text styled as a heading or a list,
+ *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
  *    the virtual screen reader reads the page as a screen reader would and checks what it says
  *    (reading order, heading and landmark navigation, repeated announcements). Its findings are
  *    never `violation`.
@@ -64,6 +67,7 @@ export function createAtEngine(): Engine {
       }
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
+      findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);

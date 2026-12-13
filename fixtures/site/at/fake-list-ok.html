@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pancakes: real lists</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .ticks { list-style: none; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pancakes</h1>
+      <!-- Correct pattern: lists are <ul> and <ol>, even when they show typed bullets. Prose with
+           a dash, a temperature or a year at the start of a line, and masked card numbers, are left alone. -->
+      <h2>Ingredients</h2>
+      <ul>
+        <li>100 g plain flour</li>
+        <li>2 large eggs</li>
+        <li>300 ml milk</li>
+      </ul>
+      <h2>Method</h2>
+      <ol>
+        <li>Whisk the flour, eggs and milk into a smooth batter.</li>
+        <li>Leave it to rest for half an hour.</li>
+        <li>Fry ladles of batter in a hot, oiled pan for a minute on each side.</li>
+      </ol>
+      <ul class="ticks">
+        <li>• Suitable for vegetarians</li>
+        <li>• Ready in 45 minutes</li>
+      </ul>
+      <h2>Paying</h2>
+      <div>•••• 4242, expires 09/28</div>
+      <div>•••• 1881, expires 03/27</div>
+      <h2>Notes</h2>
+      <p>
+        - Keep the pan hot.<br />
+        Pancakes keep for a day in the fridge.
+      </p>
+      <p>-18 °C is cold enough to freeze them.<br />2019. That was the year we first made these.</p>
+    </main>
+  </body>
+</html>

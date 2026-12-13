@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library card: hints linked to their fields</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .group { margin-bottom: 1.25rem; }
+      label { display: block; font-weight: bold; }
+      .hint { display: block; color: #505a5f; font-weight: normal; margin: 0 0 0.25rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <form role="search" action="#">
+        <label for="site-search">Search the catalogue</label>
+        <input id="site-search" name="q" type="search" />
+        <button type="submit">Search</button>
+      </form>
+      <p>Borrow up to 12 books at a time, free of charge.</p>
+    </header>
+    <main>
+      <h1>Apply for a library card</h1>
+      <!-- Correct pattern: hints are referenced with aria-describedby or sit inside the label.
+           Text next to a field that isn't a hint, and a notice near
+           the search box in the page header, are left alone. -->
+      <form action="#">
+        <div class="group">
+          <label for="card-postcode">Postcode</label>
+          <p class="hint" id="postcode-hint">For example, AB1 2CD</p>
+          <input id="card-postcode" name="postcode" autocomplete="postal-code" aria-describedby="postcode-hint" />
+        </div>
+        <div class="group" id="pin-group">
+          <label for="card-pin">Choose a PIN</label>
+          <div id="pin-help">
+            <p class="hint">Must be 4 digits and not your year of birth</p>
+          </div>
+          <input id="card-pin" name="pin" inputmode="numeric" aria-describedby="pin-help" />
+        </div>
+        <div class="group">
+          <label for="card-dob">
+            Date of birth
+            <span class="hint">Use the format DD/MM/YYYY</span>
+          </label>
+          <input id="card-dob" name="dob" autocomplete="bday" />
+        </div>
+        <div class="group">
+          <label for="card-branch">Home branch</label>
+          <p class="hint">You can change this later.</p>
+          <select id="card-branch" name="branch">
+            <option>Central</option>
+            <option>Riverside</option>
+          </select>
+        </div>
+        <button type="submit">Apply</button>
+      </form>
+    </main>
+  </body>
+</html>

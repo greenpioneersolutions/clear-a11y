@@ -1,0 +1,23 @@
+{
+  "page": "at/hint-not-associated.html",
+  "title": "Library card: hints not linked to their fields",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/hint-not-associated#1",
+      "wcag": ["1.3.1"],
+      "selector": "#card-postcode",
+      "layer": "at",
+      "description": "The postcode hint (\"For example, AB1 2CD\") is not referenced by the field's aria-describedby.",
+      "ruleId": "at/hint-not-associated"
+    },
+    {
+      "id": "at/hint-not-associated#2",
+      "wcag": ["1.3.1"],
+      "selector": "#card-pin",
+      "layer": "at",
+      "description": "The PIN rule (\"Must be 4 digits…\") is not referenced by the field's aria-describedby.",
+      "ruleId": "at/hint-not-associated"
+    }
+  ]
+}
