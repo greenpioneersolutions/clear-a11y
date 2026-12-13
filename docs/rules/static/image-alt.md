@@ -67,8 +67,8 @@ A product card with an informative photo and a decorative icon next to text that
   <img
     src="/_assets/image-set/sales-chart.svg"
     alt="Bar chart: orders rose every quarter, from 50 to 80, 120 and 160"
-    width="280"
-    height="156"
+    width="200"
+    height="112"
   />
   <figcaption>Orders per quarter in 2026</figcaption>
 </figure>
