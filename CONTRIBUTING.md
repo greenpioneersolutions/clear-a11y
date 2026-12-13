@@ -114,6 +114,79 @@ Then:
 
 If a check can't be made deterministic, say so on the issue and propose it for the AI layer instead of shipping a flaky heuristic. When in doubt, use `needs-review` rather than `violation`.
 
+## Writing a page for an axe-core rule
+
+The static layer runs axe-core rules. They have no code of ours to change, but they can have a page of ours: `docs/rules/static/<axe-id>.md`, for example [`docs/rules/static/color-contrast.md`](docs/rules/static/color-contrast.md). The ranking in [`docs/rules/static/index.md`](docs/rules/static/index.md#which-axe-rules-fire-most) says which rules need one first. Comment on the batch issue to say which rule you're taking.
+
+**Our own words only.** Don't copy text from Deque University, the axe-core repository or the W3C, not even a sentence. Read them to understand the rule, then explain it yourself and link to them under "Further reading". Reviewers check this.
+
+1. **Look up the rule's facts.** The file name is the axe rule id, and it must be a rule the static layer runs. `axeRuleCatalog()` in `packages/engines/static/src/lib/catalog.ts` lists them, with each rule's WCAG criteria (from its tags) and its Deque University link. To print one:
+
+   ```sh
+   pnpm nx run @clear-a11y/engine-static:build
+   cd packages/knowledge
+   node -e "import('@clear-a11y/engine-static').then(m => console.log(m.axeRuleCatalog().find(r => r.id === 'image-alt')))"
+   ```
+
+2. **Write the correct-pattern fixture** with the fixture generator. It must produce no findings:
+
+   ```sh
+   pnpm nx g @clear-a11y/workspace-plugin:fixture static/<axe-id>-ok --correctPattern --title="Correct pattern: <short description>"
+   ```
+
+   Put the page's "Correct pattern" code in it, unchanged. The knowledge build checks that every code block under "Correct pattern" appears in the fixture (spacing aside), so the fixture proves the example. Prettier reformats code blocks in Markdown, so run `pnpm format` on the page before you copy its code into the fixture. If `fixtures/site/` has no barrier page for the rule yet, add one too (without `--correctPattern`, with `--layer=static --ruleId=static/<axe-id>`).
+
+3. **Write the page** in this format. Every section is required:
+
+   ````md
+   ---
+   axe: image-alt
+   title: Image without a text alternative
+   wcag: [1.1.1]
+   ---
+
+   # Image without a text alternative
+
+   **Rule:** `static/image-alt` · **WCAG:** 1.1.1 · **Tier:** `violation`, or `needs-review` when axe is unsure · **Engine:** `engine-static` (axe-core rule `image-alt`)
+
+   ## What it catches
+
+   What the rule finds, in plain words, with the common real-world causes. Say what axe can't decide (those findings are `needs-review`) and which Clear A11Y rule covers the rest, if one does.
+
+   ## Who it affects
+
+   Who can't use the page, and how.
+
+   ## How to fix
+
+   The fix in plain HTML, with a short before and after. Add React and Vue variants only where they differ (for example JSX attribute names, or a component library prop); otherwise say so in one line.
+
+   ## Correct pattern
+
+   ```html
+   <!-- The code the correct-pattern fixture contains. -->
+   ```
+
+   ## Retest
+
+   The `clear-a11y scan <url> --engines static` and `clear-a11y retest <report.json>` commands, and what counts as fixed.
+
+   ## Examples
+
+   - Barrier: [`fixtures/site/static/<page>.html`](../../../fixtures/site/static/<page>.html)
+   - Correct pattern: [`fixtures/site/static/<axe-id>-ok.html`](../../../fixtures/site/static/<axe-id>-ok.html)
+
+   ## Further reading
+
+   - [axe-core rule `image-alt` on Deque University](<helpUrl from axeRuleCatalog()>)
+   - [Understanding SC 1.1.1 Non-text Content](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) (W3C)
+   ````
+
+   - `axe` is the axe rule id and must match the file name. `wcag` is the rule's criteria from `axeRuleCatalog()`. There is no `tier`: every axe rule is `violation` when axe is certain and `needs-review` when it reports the element as incomplete.
+   - Write for a web developer who is new to accessibility. Keep it short, and link out for depth.
+
+4. **Check it.** `pnpm nx run knowledge:generate` checks the format, the rule id and the fixture code, and `pnpm nx run docs:build` builds the page into the rules reference. Run the benchmark (`pnpm nx run bench:run`) to show the new correct-pattern page adds no findings. Then add the rule to the "Pages so far" list in `docs/rules/static/index.md`.
+
 ## Adding a fixture
 
 Fixtures are how we measure. To add a page without a new rule (for example, to reproduce a missed issue):

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: text contrast</title>
+    <!-- Correct pattern for docs/rules/static/color-contrast.md: the CSS and HTML below are the
+         page's "Correct pattern" code, so this page proves the example produces no finding. -->
+    <style>
+      body { margin: 0; padding: 1rem; font: 16px/1.5 system-ui, sans-serif; }
+
+      .plan {
+        background: #ffffff;
+        color: #1a1a1a; /* 17.4:1 */
+      }
+      .plan .note {
+        color: #595959; /* 7.0:1 on white */
+      }
+      .plan .price {
+        /* Large text (32px bold) needs only 3:1. This is 3.03:1. */
+        color: #949494;
+        font-size: 2rem;
+        font-weight: 700;
+      }
+      .plan .badge {
+        background: #fff8e1;
+        color: #6b5300; /* 6.9:1 */
+      }
+      .plan button {
+        background: #1a5fb4;
+        color: #ffffff; /* 6.3:1 */
+        border: 0;
+        padding: 0.75rem 1.25rem;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: text contrast</h1>
+      <section class="plan" aria-labelledby="pro">
+        <h2 id="pro">Pro plan <span class="badge">Most popular</span></h2>
+        <p class="price">12 euros a month</p>
+        <p class="note">Prices exclude VAT. Cancel any time before renewal.</p>
+        <button type="button">Start free trial</button>
+      </section>
+    </main>
+  </body>
+</html>

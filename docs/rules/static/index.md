@@ -13,6 +13,23 @@ The static layer runs [axe-core](https://github.com/dequelabs/axe-core) on every
 
 Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/color-contrast`. Each finding links to the Deque University page for the rule in its `fix` text.
 
+## Our own pages for axe rules
+
+For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
+
+- [`color-contrast`](color-contrast.md): text with too little contrast against its background.
+
+[CONTRIBUTING.md](../../../CONTRIBUTING.md#writing-a-page-for-an-axe-core-rule) explains the page format. Rules without a page of their own link to Deque University.
+
+## Which axe rules fire most
+
+The table below ranks the axe rules the static layer runs by how often they fire on the pages we benchmark: the seeded fixtures, the three external sources (GDS, W3C BAD and the W3C ACT test cases) and the Playwright example's demo site. Rules are ordered by the number of sources they fire in, then by the number of pages, then by the number of findings. A rule that one source tests on purpose (the ACT test cases have many pages per rule) doesn't outrank a rule that shows up everywhere. The first 20 get a page first.
+
+This is test material, not real sites. A team that runs the analytics server can check the ranking against its own top rules (`GET /runs/summary`).
+
+<!-- axe-ranking:start -->
+<!-- axe-ranking:end -->
+
 ## Why axe isn't enough on its own
 
 axe checks what can be decided from the DOM and computed styles. It can't tell whether focus moves in a sensible order, whether a modal traps focus, whether content reflows at 320px or whether an error message is announced. Those are covered by the keyboard, states, visual, accessibility-tree and widget engines. The benchmark's "found by" table shows which layer caught each issue.

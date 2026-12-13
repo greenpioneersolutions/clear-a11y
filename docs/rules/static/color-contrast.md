@@ -1,0 +1,116 @@
+---
+axe: color-contrast
+title: Text with too little contrast against its background
+wcag: [1.4.3]
+---
+
+# Text with too little contrast against its background
+
+**Rule:** `static/color-contrast` · **WCAG:** 1.4.3 · **Tier:** `violation`, or `needs-review` when axe can't work out the background · **Engine:** `engine-static` (axe-core rule `color-contrast`)
+
+## What it catches
+
+Text whose color is too close to the color behind it. For each piece of visible text, axe-core works out the text color and the background color from the computed styles, including opacity, and compares them with the WCAG contrast formula:
+
+- normal text needs a ratio of at least **4.5:1**;
+- large text needs at least **3:1**. Large means at least 24px, or at least 18.66px when bold (18pt and 14pt).
+
+Light gray body text (`#999` on white is 2.85:1), white text on a bright orange or green button, and placeholder-style hints used as real text are the usual findings.
+
+When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. The visual layer then measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when the text passes, the question is dropped.
+
+Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
+
+## Who it affects
+
+People with low vision, people with color vision deficiencies, and older people, whose contrast sensitivity drops with age. It also affects anyone reading a phone in sunlight or on a dim, cheap screen. Low-contrast text is one of the most common barriers on the web, and it makes a page tiring or impossible to read.
+
+## How to fix
+
+Change the text color, the background color, or both, until the pair reaches the ratio. Check the pair with a contrast checker (browser devtools show the ratio when you inspect a color) and keep the brand hue but make it darker or lighter.
+
+```css
+/* Before: 2.85:1 */
+.note {
+  color: #999999;
+}
+/* After: 7.0:1 on white */
+.note {
+  color: #595959;
+}
+```
+
+Watch for these causes too:
+
+- **Opacity.** `opacity: 0.6` on text, or on a parent, fades the text into the background. axe includes it in the calculation, so pick a solid color that passes instead.
+- **Large text only gets 3:1 when it is really large.** A 20px heading in normal weight still needs 4.5:1.
+- **Buttons and badges.** White text on a light brand color often fails. Darken the background (or use dark text) for the button's normal, hover and focus states.
+
+**React and Vue:** nothing differs; the fix is in the CSS. When colors come from a design system or a theme (for example a "muted" or "secondary" text token), fix the token once so every component that uses it passes.
+
+## Correct pattern
+
+A pricing card where every piece of text passes. The large price uses the 3:1 large-text threshold; everything else reaches 4.5:1 or more.
+
+```css
+.plan {
+  background: #ffffff;
+  color: #1a1a1a; /* 17.4:1 */
+}
+.plan .note {
+  color: #595959; /* 7.0:1 on white */
+}
+.plan .price {
+  /* Large text (32px bold) needs only 3:1. This is 3.03:1. */
+  color: #949494;
+  font-size: 2rem;
+  font-weight: 700;
+}
+.plan .badge {
+  background: #fff8e1;
+  color: #6b5300; /* 6.9:1 */
+}
+.plan button {
+  background: #1a5fb4;
+  color: #ffffff; /* 6.3:1 */
+  border: 0;
+  padding: 0.75rem 1.25rem;
+  font: inherit;
+}
+```
+
+```html
+<section class="plan" aria-labelledby="pro">
+  <h2 id="pro">Pro plan <span class="badge">Most popular</span></h2>
+  <p class="price">12 euros a month</p>
+  <p class="note">Prices exclude VAT. Cancel any time before renewal.</p>
+  <button type="button">Start free trial</button>
+</section>
+```
+
+## Retest
+
+Scan the page again with only the static layer, which runs axe-core:
+
+```sh
+clear-a11y scan http://localhost:3000/pricing --engines static
+```
+
+Or check every finding from an earlier report, including this one ([Retest](../../retest.md)):
+
+```sh
+clear-a11y retest audit-1/report.json
+```
+
+A finding counts as fixed when `static/color-contrast` no longer fires on that element. For `needs-review` findings, include the visual layer (`--engines static,visual`) so the real pixels behind the text are measured.
+
+## Examples
+
+- Barrier: [`fixtures/site/static/low-contrast.html`](../../../fixtures/site/static/low-contrast.html) (fine print in `#b0b0b0` on white, about 2.1:1)
+- Correct pattern: [`fixtures/site/static/color-contrast-ok.html`](../../../fixtures/site/static/color-contrast-ok.html) (the code above)
+
+## Further reading
+
+- [axe-core rule `color-contrast` on Deque University](https://dequeuniversity.com/rules/axe/4.14/color-contrast)
+- [Understanding SC 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) (W3C)
+- Related Clear A11Y rules: [`visual/contrast-over-background`](../visual/contrast-over-background.md) (text over images and gradients) and [`visual/non-text-contrast`](../visual/non-text-contrast.md) (icons, borders and focus indicators, SC 1.4.11)
