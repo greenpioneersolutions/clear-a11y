@@ -125,6 +125,30 @@ describe('axeDrift', () => {
     ]);
   });
 
+  it('fails, naming the page, when an axe-core upgrade changes the WCAG criteria or Deque link', () => {
+    const upgraded = [
+      {
+        id: 'color-contrast',
+        wcag: ['1.4.3', '1.4.6'],
+        helpUrl: 'https://dequeuniversity.com/rules/axe/4.12/color-contrast',
+      },
+    ];
+    const page = doc(
+      'docs/rules/static/color-contrast.md',
+      { axe: 'color-contrast', title: 'Text contrast too low', wcag: ['1.4.3'] },
+      '# Text contrast too low\n\n## Further reading\n\n- [Deque](https://dequeuniversity.com/rules/axe/4.11/color-contrast)\n',
+    );
+    expect(axeDrift(upgraded, [page], '4.12.0')).toEqual([
+      expect.stringMatching(
+        /^docs\/rules\/static\/color-contrast\.md: the frontmatter lists WCAG 1\.4\.3, but axe-core 4\.12\.0 tags "color-contrast" with 1\.4\.3, 1\.4\.6\. Update "wcag"/,
+      ),
+      expect.stringMatching(
+        /^docs\/rules\/static\/color-contrast\.md: "Further reading" links https:\/\/dequeuniversity\.com\/rules\/axe\/4\.11\/color-contrast, but axe-core 4\.12\.0 documents "color-contrast" at https:\/\/dequeuniversity\.com\/rules\/axe\/4\.12\/color-contrast\. Update the link/,
+      ),
+    ]);
+    expect(axeDrift(axeRules, [page], '4.11.0')).toEqual([]);
+  });
+
   it('renders the page with the catalog facts and lists it on the index pages', () => {
     const out = buildRulePages({
       rules: [trap],

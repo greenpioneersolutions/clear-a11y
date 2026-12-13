@@ -37,6 +37,7 @@
           "{projectRoot}/scripts/**/*",
           "!{projectRoot}/scripts/**/*.test.ts",
           "{projectRoot}/src/lib/types.ts",
+          "{projectRoot}/src/lib/axe-pages.ts",
           "{projectRoot}/package.json",
           "{workspaceRoot}/docs/rules/**/*.md",
           "{workspaceRoot}/bench-results/latest.json",

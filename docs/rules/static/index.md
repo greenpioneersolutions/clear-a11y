@@ -19,7 +19,9 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 
-[CONTRIBUTING.md](../../../CONTRIBUTING.md#writing-a-page-for-an-axe-core-rule) explains the page format. Rules without a page of their own link to Deque University.
+When a rule has a page, `fix_guidance`, `fix_context`, `clear-a11y explain`, `clear-a11y fix` and the HTML report use it: its guidance, code and correct pattern, with the Deque University link kept under further reading. Rules without a page of their own link to Deque University. A finding that merged an axe rule with one of our rules ([ADR 0005](../../adr/0005-overlapping-rules.md)) shows our rule's page first.
+
+[CONTRIBUTING.md](../../../CONTRIBUTING.md#writing-a-page-for-an-axe-core-rule) explains the page format. When an axe-core upgrade removes a rule, changes its WCAG criteria or moves its Deque University page, the knowledge build and `docs:build` fail and name the page to update.
 
 ## Which axe rules fire most
 

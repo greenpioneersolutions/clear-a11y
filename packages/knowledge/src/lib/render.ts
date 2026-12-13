@@ -22,9 +22,25 @@ const fence = (ex: CodeExample) => {
 const fixtureList = (items: readonly FixtureLink[]) =>
   items.map((f) => `- [${f.path}](${f.url})`).join('\n');
 
-function verifySection(plan: VerifyPlan): string {
+/** "Correct pattern": the rule page's example with code when it has one, then the fixture pages. */
+function correctPatternSection(
+  example: string | undefined,
+  fixtures: readonly FixtureLink[],
+): string[] {
+  if (!example && !fixtures.length) return [];
+  const list = fixtures.length ? fixtureList(fixtures) : '';
+  return [
+    '## Correct pattern (no findings)',
+    example
+      ? `${example}${list ? `\n\nThis code is in the correct-pattern fixture, which produces no findings:\n\n${list}` : ''}`
+      : list,
+  ];
+}
+
+function verifySection(plan: VerifyPlan, retest?: string): string {
   return [
     '## How to verify the fix',
+    ...(retest ? [retest] : []),
     plan.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
     `> ${plan.note}`,
   ].join('\n\n');
@@ -47,11 +63,11 @@ export function renderRuleExplanation(e: RuleExplanation): string {
   if (e.tiers) out.push('## When it reports each tier', e.tiers);
   if (e.question) out.push('## Question to answer (needs-review)', e.question);
   out.push('## How to fix', e.howToFix);
-  if (e.correctPattern.length)
-    out.push('## Correct pattern (no findings)', fixtureList(e.correctPattern));
+  out.push(...correctPatternSection(e.correctPatternExample, e.correctPattern));
   if (e.barrierExamples.length) out.push('## Barrier examples', fixtureList(e.barrierExamples));
-  out.push(verifySection(e.howToVerify));
+  out.push(verifySection(e.howToVerify, e.retest));
   if (e.limitations) out.push('## Limitations', e.limitations);
+  if (e.furtherReading) out.push('## Further reading', e.furtherReading);
   out.push('## Links', e.links.map((l) => `- [${l.label}](${l.url})`).join('\n'));
   return out.join('\n\n');
 }
@@ -130,7 +146,11 @@ export function renderFixGuidance(g: FixGuidance, options: FixRenderOptions = {}
       ...(src
         ? [`- Source: ${src}${loc.source?.component ? ` (component ${loc.source.component})` : ''}`]
         : []),
-      ...(g.docUrl ? [`- Rule page: ${g.docUrl}`] : []),
+      ...(g.docUrl
+        ? [
+            `- Rule page: ${g.docUrl}${g.guideRuleId ? ` (\`${g.guideRuleId}\`, which found the same barrier on this element)` : ''}`,
+          ]
+        : []),
     ].join('\n'),
     quote(quoted),
     '## Why it matters',
@@ -138,8 +158,7 @@ export function renderFixGuidance(g: FixGuidance, options: FixRenderOptions = {}
     '## How to fix',
     g.howToFix,
   ];
-  if (g.correctPattern.length)
-    out.push('## Correct pattern (no findings)', fixtureList(g.correctPattern));
+  out.push(...correctPatternSection(g.correctPatternExample, g.correctPattern));
   out.push('## Steps', g.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'));
   out.push(`> ${g.note}`);
   out.push('## Links', g.links.map((l) => `- [${l.label}](${l.url})`).join('\n'));

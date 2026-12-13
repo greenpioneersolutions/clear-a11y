@@ -287,7 +287,8 @@ function fixBlocks(f: Finding, g: FixGuidance): Block[] {
   if (g.ruleKnown && g.howToFix !== f.fix) blocks.push(...markdownToBlocks(clip(g.howToFix, 3000)));
   const pattern = g.correctPattern.find((p) => p.kind === 'ok');
   const links: Inline[][] = [
-    ...(g.docUrl ? [[link(`Rule page: ${g.ruleId}`, g.docUrl)]] : []),
+    // A merged finding's guide can be another rule's page (ADR 0005): name the page's rule.
+    ...(g.docUrl ? [[link(`Rule page: ${g.guideRuleId ?? g.ruleId}`, g.docUrl)]] : []),
     ...(pattern ? [[link(`Correct pattern: ${pattern.path}`, pattern.url)]] : []),
     ...g.wcag.map((c) => [link(`W3C Understanding ${c.sc} ${c.title}`, c.understanding)]),
   ];

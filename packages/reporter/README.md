@@ -36,17 +36,17 @@ From the command line: `clear-a11y scan <url> --format json,sarif,html`, or re-r
 
 `toSarif(result, { rules?, toolVersion?, repoRoot? })` returns a SARIF 2.1.0 log object (`sarifToString(log)` gives the file contents). One run, `tool.driver.name` "Clear A11Y", one rule per rule id that has results.
 
-| Clear A11Y                                | SARIF                                                                                          |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `tier: violation / likely / needs-review` | `level: error / warning / note`                                                                |
-| `finding.id`                              | `partialFingerprints["clearA11y/v1"]` (stable across runs)                                     |
-| `message` + `fix`                         | `message.text`                                                                                 |
-| `source.file` + `source.line`             | `physicalLocation` with a repo-relative `artifactLocation.uri` and `region.startLine`          |
-| no `source`                               | `physicalLocation.artifactLocation.uri` = page URL, plus a `logicalLocation` (selector, state) |
-| `wcag`, `tier`, `engine`                  | rule `properties` and tags `wcag/2.4.3`, `tier/violation`                                      |
-| `confidence`, state, viewport, `question` | result `properties`                                                                            |
-| rule help                                 | `helpUri`: the URL in the rule's `fix` if any, else the W3C Understanding page of its first SC |
-| engine errors                             | `invocations[0].toolExecutionNotifications`                                                    |
+| Clear A11Y                                | SARIF                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tier: violation / likely / needs-review` | `level: error / warning / note`                                                                                                                     |
+| `finding.id`                              | `partialFingerprints["clearA11y/v1"]` (stable across runs)                                                                                          |
+| `message` + `fix`                         | `message.text`                                                                                                                                      |
+| `source.file` + `source.line`             | `physicalLocation` with a repo-relative `artifactLocation.uri` and `region.startLine`                                                               |
+| no `source`                               | `physicalLocation.artifactLocation.uri` = page URL, plus a `logicalLocation` (selector, state)                                                      |
+| `wcag`, `tier`, `engine`                  | rule `properties` and tags `wcag/2.4.3`, `tier/violation`                                                                                           |
+| `confidence`, state, viewport, `question` | result `properties`                                                                                                                                 |
+| rule help                                 | `helpUri`: our page for an axe rule we've written one for, else the URL in the rule's `fix` if any, else the W3C Understanding page of its first SC |
+| engine errors                             | `invocations[0].toolExecutionNotifications`                                                                                                         |
 
 GitHub code scanning only displays results that point at a file in the repository. Findings from a live-site scan carry a page URL instead; they stay in the SARIF file (and in IDE viewers) but GitHub will not show them until source mapping (`finding.source`) is available.
 
@@ -68,7 +68,8 @@ Page content is untrusted here too. Every page-derived string is escaped: HTML s
 
 - **No external requests.** CSS and JS are inline, screenshots are embedded as `data:` URIs, and a Content-Security-Policy (`default-src 'none'; img-src data:; ...`) blocks anything else. `artifactsDir` is the folder that `evidence.screenshot` paths are relative to (the scan's `--out` folder); `memory:` artifacts and paths outside it are skipped. At most 200 screenshots are embedded (`maxScreenshots`).
 - **Structure.** Skip link, `header`/`nav`/`main`/`footer`, one `h1`, h2 per tier, h3 per WCAG criterion, h4 per finding. A summary explains the tiers in plain words and counts findings by tier, by criterion (with W3C Understanding links) and by engine.
-- **Each finding.** Tier badge with text, message, who it affects, how to fix, selector, page URL with state and viewport, source location, engine and confidence, screenshot crop with descriptive alt text, and accessibility-tree, announcement, HTML and measurement evidence in `<details>`.
+- **Fix guidance from `@clear-a11y/knowledge`.** For an axe rule we've written a page for (`docs/rules/static/<axe-id>.md`), "How to fix" shows that page's summary instead of axe-core's one-line description. A finding that merged overlapping rules shows our rule's page first ([ADR 0005](../../docs/adr/0005-overlapping-rules.md)). `fixGuideFor(finding)` returns the guide.
+- **Each finding.** Tier badge with text, message, who it affects, how to fix, a fix guide link (the rule's page in our docs; for an axe rule without one, its Deque University page), selector, page URL with state and viewport, source location, engine and confidence, screenshot crop with descriptive alt text, and accessibility-tree, announcement, HTML and measurement evidence in `<details>`.
 - **Focus path.** A diagram scaled from the focus stops' rectangles: numbered stops and arrows between consecutive stops. Backward jumps are red **and** dashed **and** labelled "backward", and an ordered list gives the same path as text.
 - **Needs-review queue.** Every `needs-review` question as a fieldset with Yes/No radios. Answers are saved in the browser (`localStorage`, never sent anywhere) and can be exported with "Download answers (JSON)".
 - **Report app.** With JavaScript, the report becomes a sidebar app (from `@clear-a11y/ui`): Findings in three panes, paged and grouped by problem, page or WCAG criterion; ⌘K / Ctrl+K search over an index built when the report is written; Review, Pages, Focus paths and Since your last report as their own views. Old `#finding-N` links still work.

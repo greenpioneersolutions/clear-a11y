@@ -130,6 +130,16 @@ export interface BundleRule {
   ruleTitle: string;
   /** How to fix this kind of barrier (Markdown, Clear A11Y's own guidance). */
   howToFix: string;
+  /**
+   * The rule page's correct pattern with its code (Markdown), when the page has one (our axe rule
+   * pages). Its correct-pattern fixture contains the code and produces no findings.
+   */
+  correctPattern?: string;
+  /**
+   * The rule whose page the guidance comes from, when it is not `ruleId`: a merged finding shows
+   * our rule page first (ADR 0005).
+   */
+  guideRuleId?: string;
   docUrl?: string;
 }
 
@@ -216,6 +226,8 @@ export function fixBundle(
       ruleId: f.ruleId,
       ruleTitle: g.ruleTitle,
       howToFix: g.howToFix,
+      ...(g.correctPatternExample ? { correctPattern: g.correctPatternExample } : {}),
+      ...(g.guideRuleId ? { guideRuleId: g.guideRuleId } : {}),
       ...(g.docUrl ? { docUrl: g.docUrl } : {}),
     });
     for (const p of g.correctPattern)
@@ -291,7 +303,7 @@ export function renderFixBundle(
     b.rules
       .map(
         (r) =>
-          `### ${r.ruleTitle} (\`${r.ruleId}\`)\n\n${r.howToFix}${r.docUrl ? `\n\nRule page: ${r.docUrl}` : ''}`,
+          `### ${r.ruleTitle} (\`${r.ruleId}\`)\n\n${r.guideRuleId ? `Guidance from \`${r.guideRuleId}\`, which found the same barrier on this element.\n\n` : ''}${r.howToFix}${r.correctPattern ? `\n\n#### Correct pattern (no findings)\n\n${r.correctPattern}` : ''}${r.docUrl ? `\n\nRule page: ${r.docUrl}` : ''}`,
       )
       .join('\n\n'),
   ];

@@ -215,7 +215,7 @@ Example: `fix_guidance` on a real `keyboard/focus-not-visible` finding from scan
 
 ## Limits today
 
-- `explain_rule` and `fix_guidance` for axe-core rules (`static/*`) give the WCAG mapping, the finding's own fix text and a link to Deque University, not curated code examples.
+- `explain_rule` and `fix_guidance` for axe-core rules (`static/*`) give our own guidance, code and verified correct pattern only for the rules we have written a page for ([the list](rules/static/index.md#our-own-pages-for-axe-rules)). For the others they give the WCAG mapping, the finding's own fix text and a link to Deque University.
 - No authenticated scans through the MCP server yet (use the CLI with `auth.storageState`).
 - `retest` re-scans an app only from a `scan_app` scanId of the same session (a report.json doesn't record deep links). `scan_app` needs Appium and a device you set up yourself, and keyboard walks run on Android only.
 - The remote endpoint is stateless and single-tenant: one token, one shared scan list. There are no user accounts.

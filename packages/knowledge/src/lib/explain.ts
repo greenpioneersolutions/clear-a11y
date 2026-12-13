@@ -34,11 +34,21 @@ export interface RuleExplanation {
   codeExamples: CodeExample[];
   /** Correct-pattern pages: they produce no findings. */
   correctPattern: FixtureLink[];
+  /**
+   * The rule page's correct pattern, with its code (Markdown). The correct-pattern fixture contains
+   * that code, so it is proven to produce no findings. Only rule pages with a "Correct pattern"
+   * section have it (our axe rule pages).
+   */
+  correctPatternExample?: string;
   /** Pages with the seeded barrier. */
   barrierExamples: FixtureLink[];
   question?: string;
   howDetected?: string;
   limitations?: string;
+  /** The rule page's "Retest" section (Markdown), when it has one. */
+  retest?: string;
+  /** The rule page's "Further reading" section (Markdown), when it has one. */
+  furtherReading?: string;
   howToVerify: VerifyPlan;
   docUrl: string;
   links: Link[];
@@ -71,10 +81,13 @@ export function explainRuleEntry(rule: RuleEntry, target?: VerifyTarget): RuleEx
     howToFix: s.howToFix ?? rule.fix,
     codeExamples: rule.codeExamples,
     correctPattern: rule.fixtures.filter((f) => f.kind === 'ok'),
+    ...(s.correctPattern ? { correctPatternExample: s.correctPattern } : {}),
     barrierExamples: rule.fixtures.filter((f) => f.kind === 'barrier'),
     ...(rule.question ? { question: rule.question } : {}),
     ...(s.howDetected ? { howDetected: s.howDetected } : {}),
     ...(s.limitations ? { limitations: s.limitations } : {}),
+    ...(s.retest ? { retest: s.retest } : {}),
+    ...(s.furtherReading ? { furtherReading: s.furtherReading } : {}),
     howToVerify: verifyPlan(rule, rule.id, target),
     docUrl: rule.doc.url,
     links: [

@@ -45,6 +45,7 @@ export { escapeHtml, safeHttpUrl } from './html/escape.js';
 export { layoutFocusPath, type FocusPathLayout } from './html/focus-path.js';
 export { screenshotDataUri, MAX_SCREENSHOT_BYTES } from './html/screenshot.js';
 export { collectRules, helpUriFor, type RenderOptions, type RuleInfo } from './rules.js';
+export { fixGuideFor, type FixGuide, type GuideLink } from './guide.js';
 export {
   RETEST_LABEL,
   RETEST_MEANING,

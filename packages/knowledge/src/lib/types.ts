@@ -45,6 +45,12 @@ export interface RuleSections {
   /** "How it's detected" / "How it's measured". */
   howDetected?: string;
   limitations?: string;
+  /** "Correct pattern": code that the rule's correct-pattern fixture contains (axe rule pages). */
+  correctPattern?: string;
+  /** "Retest": how to check the fix (axe rule pages). */
+  retest?: string;
+  /** "Further reading": links to the axe rule, the W3C Understanding doc and related rules. */
+  furtherReading?: string;
 }
 
 export interface RuleEntry {
@@ -70,10 +76,13 @@ export interface RuleEntry {
   fix: string;
   /** Yes/no question for rules that report `needs-review`, when there is a fixed one. */
   question?: string;
-  /** The doc page: the rule's own page, or the shared overview of its family. */
+  /**
+   * The doc page: the rule's own page (`shared: false`), or the shared overview of its family. An
+   * axe rule has its own page when we wrote one (`docs/rules/static/<axe-id>.md`).
+   */
   doc: { path: string; url: string; shared: boolean };
   sections: RuleSections;
-  /** Code blocks from the "How to fix" section. */
+  /** Code blocks from the "How to fix" section, then the "Correct pattern" section. */
   codeExamples: CodeExample[];
   fixtures: FixtureLink[];
   /** Further reading: the axe or lint rule's own docs, the APG pattern, ADRs. */

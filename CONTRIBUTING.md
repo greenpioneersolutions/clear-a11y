@@ -184,7 +184,7 @@ The static layer runs axe-core rules. They have no code of ours to change, but t
    - `axe` is the axe rule id and must match the file name. `wcag` is the rule's criteria from `axeRuleCatalog()`. There is no `tier`: every axe rule is `violation` when axe is certain and `needs-review` when it reports the element as incomplete.
    - Write for a web developer who is new to accessibility. Keep it short, and link out for depth.
 
-4. **Check it.** `pnpm nx run knowledge:generate` checks the format, the rule id and the fixture code, and `pnpm nx run docs:build` builds the page into the rules reference. Run the benchmark (`pnpm nx run bench:run`) to show the new correct-pattern page adds no findings. Then add the rule to the "Pages so far" list in `docs/rules/static/index.md`.
+4. **Check it.** `pnpm nx run knowledge:generate` checks the format, the rule id, the fixture code, and that `wcag` and the Deque University link match `axeRuleCatalog()`, and `pnpm nx run docs:build` builds the page into the rules reference. Both fail with a message naming the page when they don't match, which is also what happens after an axe-core upgrade that changes or removes the rule: update the page (or delete it) as the message says. Run the benchmark (`pnpm nx run bench:run`) to show the new correct-pattern page adds no findings. Then add the rule to the "Pages so far" list in `docs/rules/static/index.md`.
 
 ## Adding a fixture
 

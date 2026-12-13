@@ -14,7 +14,8 @@
  * Fails (exit code 1) on drift: a registered rule without a doc page, a doc page without a rule,
  * a rule referencing a WCAG SC that is not in wcag.ts, a fixture link to a missing file, or an axe
  * rule page (`docs/rules/static/<axe-id>.md`) for a rule the static layer doesn't run, missing a
- * section, or whose correct-pattern code isn't in its fixture.
+ * section, whose correct-pattern code isn't in its fixture, or whose WCAG criteria or Deque link no
+ * longer match the installed axe-core (after an upgrade).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';

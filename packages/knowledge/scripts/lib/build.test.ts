@@ -5,7 +5,9 @@ import {
   lintAnchor,
   lintRuleDocUrl,
   MAX_FIXTURE_CODE,
+  plainText,
   repoFixturePairs,
+  summaryOf,
   type BuildInput,
 } from './build.ts';
 
@@ -327,13 +329,85 @@ const withAxePage = (
   });
 
 describe('axe rule pages', () => {
-  it('accepts a page keyed by an axe id and keeps the Deque link on the entry (wiring is #145)', () => {
+  it('fills the axe entry from its page and keeps the Deque link', () => {
     const { index, errors } = buildIndex(withAxePage());
     expect(errors).toEqual([]);
     const axe = index.rules.find((r) => r.id === 'static/image-alt');
-    expect(axe).toMatchObject({ source: 'axe', doc: { path: 'docs/rules/static/index.md' } });
-    expect(axe?.links[0]?.url).toBe('https://dequeuniversity.com/rules/axe/4.14/image-alt');
+    expect(axe).toMatchObject({
+      source: 'axe',
+      title: 'Image without a text alternative',
+      description: 'Images with no alt.',
+      wcag: ['1.1.1'],
+      fix: 'Add an alt attribute.',
+      doc: {
+        path: 'docs/rules/static/image-alt.md',
+        url: 'https://docs/reference/rules/static/image-alt/',
+        shared: false,
+      },
+      sections: {
+        whatItCatches: 'Images with no alt.',
+        whoItAffects: 'Screen reader users.',
+        howToFix: 'Add an alt attribute.',
+        retest: '`clear-a11y retest report.json`',
+      },
+      codeExamples: [{ lang: 'html', code: '<img src="shoe.png"\n     alt="Blue running shoe">' }],
+      fixtures: [
+        { path: 'fixtures/site/static/img-missing-alt.html', kind: 'barrier' },
+        { path: 'fixtures/site/static/image-alt-ok.html', kind: 'ok' },
+      ],
+      links: [
+        {
+          label: 'Deque University: image-alt (axe-core 4.14.0)',
+          url: 'https://dequeuniversity.com/rules/axe/4.14/image-alt',
+        },
+      ],
+    });
+    expect(axe?.sections.correctPattern).toContain('alt="Blue running shoe"');
+    expect(axe?.sections.furtherReading).toContain('dequeuniversity.com/rules/axe/4.14/image-alt');
+  });
+
+  it('keeps the catalog facts and the Deque link for an axe rule without a page', () => {
+    const { index, errors } = buildIndex(input());
+    expect(errors).toEqual([]);
+    const axe = index.rules.find((r) => r.id === 'static/image-alt');
+    expect(axe).toMatchObject({
+      title: 'axe-core rule image-alt',
+      doc: { path: 'docs/rules/static/index.md', shared: true },
+      sections: {},
+      codeExamples: [],
+      fixtures: [],
+    });
     expect(axe?.fix).toContain('https://dequeuniversity.com/rules/axe/4.14/image-alt');
+    expect(axe?.links[0]?.url).toBe('https://dequeuniversity.com/rules/axe/4.14/image-alt');
+  });
+
+  it('flags a page whose WCAG criteria an axe-core upgrade changed', () => {
+    const { errors } = buildIndex(
+      withAxePage(axePage.replace('wcag: [1.1.1]', 'wcag: [1.1.1, 4.1.2]')),
+    );
+    expect(errors).toEqual([
+      expect.stringMatching(
+        /^docs\/rules\/static\/image-alt\.md: the frontmatter lists WCAG 1\.1\.1, 4\.1\.2, but axe-core 4\.14\.0 tags "image-alt" with 1\.1\.1\. Update "wcag"/,
+      ),
+    ]);
+  });
+
+  it('flags a Deque link for another axe-core version, and a page without one', () => {
+    const old = axePage.replace('axe/4.14/image-alt', 'axe/4.10/image-alt');
+    expect(buildIndex(withAxePage(old)).errors).toEqual([
+      expect.stringMatching(
+        /^docs\/rules\/static\/image-alt\.md: "Further reading" links https:\/\/dequeuniversity\.com\/rules\/axe\/4\.10\/image-alt, but axe-core 4\.14\.0 documents "image-alt" at https:\/\/dequeuniversity\.com\/rules\/axe\/4\.14\/image-alt\. Update the link/,
+      ),
+    ]);
+    const none = axePage.replace(
+      /- \[Deque University: image-alt\]\(.*\)/,
+      '- [Understanding 1.1.1](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html)',
+    );
+    expect(buildIndex(withAxePage(none)).errors).toEqual([
+      expect.stringMatching(
+        /image-alt\.md: "Further reading" has no link to the axe-core rule on Deque University\. Add https:\/\/dequeuniversity\.com\/rules\/axe\/4\.14\/image-alt\./,
+      ),
+    ]);
   });
 
   it('rejects an id the static layer does not run', () => {
@@ -418,6 +492,20 @@ describe('axe rule pages', () => {
         /code block 1 under "Correct pattern" is not in its correct-pattern fixture/,
       ),
     ]);
+  });
+});
+
+describe('summaryOf', () => {
+  it('gives the first prose paragraph as plain text', () => {
+    expect(plainText('Use `alt` on **every** [image](https://x) and _say_ what it shows.')).toBe(
+      'Use alt on every image and say what it shows.',
+    );
+    expect(summaryOf('```html\n<img>\n```\n\n- a list\n\nAdd `alt`.\n\nMore.')).toBe('Add alt.');
+  });
+
+  it('drops a closing sentence that only introduces a list', () => {
+    expect(summaryOf('Pale text. axe compares the colors:\n\n- one\n- two')).toBe('Pale text.');
+    expect(summaryOf('It checks:\n\n- one')).toBe('It checks.');
   });
 });
 
