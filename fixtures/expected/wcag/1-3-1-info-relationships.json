@@ -7,7 +7,7 @@
       "id": "wcag/1-3-1-info-relationships#1",
       "wcag": ["1.3.1"],
       "selector": "#delivery-table",
-      "layer": "static",
+      "layer": "at",
       "description": "The delivery table has no header cells; the bold first row is made of <td>, so data cells are not associated with their column."
     }
   ]

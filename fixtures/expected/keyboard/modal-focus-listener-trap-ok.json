@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/modal-focus-listener-trap-ok.html",
+  "title": "Newsletter: modal whose focus listener keeps focus inside",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Council news: table navigation and no way past it</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      .masthead { font-size: 28px; margin: 0 0 8px; }
+      #site-menu td { padding: 4px 12px 4px 0; }
+      .notice { font-style: italic; }
+      .lead { font-size: 20px; font-weight: 700; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier: the site header is a layout table of links (home, accessibility, then a
+         short notice, then six menu links), with no nav element. The page's only heading sits
+         above it, and there is no skip link and no main landmark, so nothing lets keyboard or
+         screen reader users jump past it (2.4.1, needs review). -->
+    <h1 class="masthead">Riverside Council</h1>
+    <table id="site-menu" role="presentation">
+      <tr>
+        <td colspan="5"><a href="#home">Riverside Council home</a></td>
+        <td><a href="#accessibility">Accessibility</a></td>
+      </tr>
+      <tr>
+        <td colspan="6" class="notice">Bin collections are one day late this week.</td>
+      </tr>
+      <tr>
+        <td><a href="#home-page">Home</a></td>
+        <td><a href="#bins">Bins and recycling</a></td>
+        <td><a href="#parking">Parking</a></td>
+        <td><a href="#tax">Council tax</a></td>
+        <td><a href="#planning">Planning</a></td>
+        <td><a href="#contact">Contact us</a></td>
+      </tr>
+    </table>
+    <div class="content">
+      <p class="lead">Library opening hours change over the holidays</p>
+      <p>
+        From 23 December every library closes at 4pm, and all of them are closed on public
+        holidays. <a href="#hours">See the hours for each library</a>.
+      </p>
+    </div>
+  </body>
+</html>

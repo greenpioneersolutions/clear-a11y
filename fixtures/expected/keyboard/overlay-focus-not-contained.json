@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/overlay-focus-not-contained.html",
+  "title": "Gallery: photo viewer that lets focus out",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/overlay-focus-not-contained#1",
+      "wcag": ["2.4.3"],
+      "selector": "#photo-viewer",
+      "layer": "keyboard",
+      "description": "The photo viewer floats over the page without a dialog role. While it is open, Tab moves focus out of it to the links behind it.",
+      "ruleId": "keyboard/overlay-focus-not-contained"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "page": "at/css-generated-content.html",
+  "title": "Corner café: text inserted with CSS",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/css-generated-content#1",
+      "wcag": ["1.3.1"],
+      "selector": "#opening",
+      "layer": "at",
+      "description": "The opening time (\"8am, seven days a week\") is inserted with ::after and is not in the HTML.",
+      "ruleId": "at/css-generated-content"
+    },
+    {
+      "id": "at/css-generated-content#2",
+      "wcag": ["1.3.1"],
+      "selector": "#soup",
+      "layer": "at",
+      "description": "The \"Vegan:\" labels on menu items are inserted with ::before and are not in the HTML.",
+      "ruleId": "at/css-generated-content"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # @clear-a11y/engine-keyboard
 
-Keyboard-only testing for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It tests a page the way an auditor does with only a keyboard: it walks the real Tab order and compares it with the visual reading order, checks that focus is visible and never hidden, detects keyboard traps and mouse-only controls, checks Escape and focus return on overlays, verifies skip links, and notices when merely focusing an element changes the context (navigation, a new window, a dialog, focus moved away). Every finding carries the focus path as evidence.
+Keyboard-only testing for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It tests a page the way an auditor does with only a keyboard: it walks the real Tab order and compares it with the visual reading order, checks that focus is visible and never hidden or removed by script, detects keyboard traps, mouse-only controls and frames taken out of the Tab order, checks focus moving into, staying in and returning from overlays (including panels without a dialog role, found by what they do), verifies skip links, and notices when merely focusing an element changes the context (navigation, a new window, a dialog, focus moved away). Every finding carries the focus path as evidence.
 
 Engines are run by `@clear-a11y/runner`; you rarely use them directly.
 
@@ -28,41 +28,49 @@ const walk = await walkFocus(page, { maxStops: 150 });
 const focusPath = walk.stops.map((s) => toFocusStop(s)); // FocusStop[] for evidence.focusPath
 ```
 
+A stop with `dropped: true` received focus from Tab and lost it straight away to a script (nothing had focus one tick later). The walk keeps going after it, as the browser does.
+
+Presses are at least 50 ms apart (`pressGapMs`), as a person's would be, so a page's deferred focus code runs before the next press. When a script puts focus back on an earlier stop a moment after a press (a `blur` handler that refocuses its element), the walk ends as a `cycle` and `walk.lateReturn` says which stop took focus back.
+
 The walk follows focus into open shadow roots (web components). A stop inside one is named from the host down, with `>>>` between the host's selector and the path inside its shadow root, for example `body > main > qty-stepper:nth-of-type(2) >>> button:nth-of-type(1)`. This is the notation engine-static uses for axe targets. Each instance of a component therefore has its own stops, and the walk only ends as a cycle when the same element really comes round again. Stops in the light DOM keep their usual selectors. In-page code can turn a stop selector back into its element with `window.__clearA11y.query(selector)` (`@clear-a11y/browser`); evidence screenshots resolve them through Playwright, which reads open shadow roots.
 
 ## Rules
 
-| Rule                                                                                          | WCAG   | Tier                         |
-| --------------------------------------------------------------------------------------------- | ------ | ---------------------------- |
-| [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)       | 2.4.3  | likely                       |
-| [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)             | 2.4.7  | violation / needs-review     |
-| [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                   | 2.4.11 | violation                    |
-| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                     | 2.1.2  | violation / needs-review     |
-| [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)         | 2.1.1  | likely / needs-review        |
-| [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)     | 2.1.1  | needs-review (overlay state) |
-| [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)           | 2.4.3  | likely (overlay state)       |
-| [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md) | 2.4.3  | likely (dialog state)        |
-| [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)               | 2.4.1  | violation                    |
-| [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)             | 2.4.1  | needs-review                 |
-| [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md) | 3.2.1  | violation / likely           |
+| Rule                                                                                                        | WCAG                | Tier                         |
+| ----------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------- |
+| [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)                     | 2.4.3               | likely                       |
+| [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)                           | 2.4.7               | violation / needs-review     |
+| [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                                 | 2.4.11              | violation                    |
+| [`keyboard/focus-removed`](../../../docs/rules/keyboard/focus-removed.md)                                   | 2.4.7, 3.2.1, 2.1.1 | violation                    |
+| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                                   | 2.1.2               | violation / needs-review     |
+| [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)                       | 2.1.1               | likely / needs-review        |
+| [`keyboard/iframe-excluded-from-tab-order`](../../../docs/rules/keyboard/iframe-excluded-from-tab-order.md) | 2.1.1               | violation                    |
+| [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)                   | 2.1.1               | needs-review (overlay state) |
+| [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)                         | 2.4.3               | likely (overlay state)       |
+| [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md)               | 2.4.3               | likely (dialog state)        |
+| [`keyboard/overlay-focus-not-contained`](../../../docs/rules/keyboard/overlay-focus-not-contained.md)       | 2.4.3               | needs-review                 |
+| [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)                             | 2.4.1               | violation                    |
+| [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)                           | 2.4.1               | needs-review                 |
+| [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md)               | 3.2.1               | violation / likely           |
 
-Overlay rules run only when the runner hands over an overlay state from the state explorer (`ctx.stateMeta.kind` of `modal`, `dialog`, `alertdialog`, `menu`, `popover` or `overlay`, with `triggerSelector` and `replay`).
+Overlay rules run when the runner hands over an overlay state from the state explorer (`ctx.stateMeta.kind` of `modal`, `dialog`, `alertdialog`, `menu`, `popover` or `overlay`, with `triggerSelector` and `replay`). In the default state the engine also probes for panels without a dialog role (#132): when the page holds a hidden `position: fixed` element (or a hidden page-level `absolute` one), it presses Enter on up to `maxOverlayProbes` script-driven triggers, each on a fresh load, and runs the overlay checks on content that appears on top of the page (`fixed` and at least 3% of the viewport, or `absolute` and at least 50%). Those findings are `needs-review`, except `click-not-focusable`. While probing, requests other than GET and HEAD are aborted, navigations to another document get an empty `204` and `window.open` does nothing; afterwards cookies and storage are put back and the page is reloaded. The [`overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md#how-its-detected) page has the details.
 
 ## Options
 
 `config.keyboard` (validated with zod, all optional):
 
-| Option                 | Default | Meaning                                                  |
-| ---------------------- | ------- | -------------------------------------------------------- |
-| `maxStops`             | 150     | Most Tab presses in one walk. Reaching it is reported.   |
-| `focusVisibleMaxStops` | 40      | Stops whose focus indicator is checked with screenshots. |
-| `maxFindingsPerRule`   | 10      | Findings per rule per page state.                        |
-| `focusCropPadding`     | 8       | CSS px around the element in focus-indicator crops.      |
-| `maxClickCandidates`   | 300     | Mouse-only candidates inspected. Passing it is reported. |
+| Option                 | Default | Meaning                                                                             |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `maxStops`             | 150     | Most Tab presses in one walk. Reaching it is reported.                              |
+| `focusVisibleMaxStops` | 40      | Stops whose focus indicator is checked with screenshots.                            |
+| `maxFindingsPerRule`   | 10      | Findings per rule per page state.                                                   |
+| `focusCropPadding`     | 8       | CSS px around the element in focus-indicator crops.                                 |
+| `maxClickCandidates`   | 300     | Mouse-only candidates inspected. Passing it is reported.                            |
+| `maxOverlayProbes`     | 6       | Triggers pressed per page to find overlays without a dialog role. `0` turns it off. |
 
 When `maxFindingsPerRule` drops a finding, the scan report lists the page view and rule in `incompletePages` (reason `cap`), so diffs and retests don't call the dropped finding fixed.
 
-`maxStops` is a read cap: the walk is meant to see the whole Tab order. When a walk uses all `maxStops` presses without focus leaving the page or a stop repeating, the stops after the limit go unchecked, so the engine lists that page view in `incompletePages` with reason `cap` and no rule id. The same entry (`cap`) is written when the walk spends more than 50 presses inside one iframe it can't look into, because the stops after the iframe went unvisited. Tab steps inside a media player's or date input's own controls are followed (up to 20 presses on one element), so they don't end the walk. Those presses don't count toward `maxStops`, and the 3.2.1 check doesn't see them. The trap probe doesn't count them either. A walk that ends because a stop repeated (a Tab cycle) is listed with reason `incomplete` and no rule id when the cycle left tabbable elements unvisited. It is not listed when the cycle was the whole Tab order (every tabbable element outside shadow DOM is among the walk's stops, compared by selector, with one radio standing for its named group, and no shadow root on the page holds a tabbable element), or when the state is a dialog and every stop of the cycle is inside it, because a dialog keeps focus inside on purpose. A cycle that traps focus is reported as `keyboard/keyboard-trap` and also listed, since the stops after it went unvisited. That entry covers every keyboard finding on the page view. In run analytics it makes the run `partial` and leaves the page view out of the page hashes. Raise `maxStops` to trade that back. A frame or cycle end can't be traded back with an option: a page that traps focus, a widget that keeps Tab (even one with a documented exit, such as a code editor), or an iframe with more than 50 Tab stops leaves the page view partial. `maxClickCandidates` is a read cap too. Only elements that could be click-not-focusable findings count toward it (links, buttons, `tabindex` elements and anything inside or around them never do). When such elements were left unread past the limit, the page view is listed with reason `cap` for `keyboard/click-not-focusable` only, at the same cost; a page that exactly fills it is not. When the click-candidate read fails, the page view is listed with reason `incomplete` for `keyboard/click-not-focusable`. The same happens when only the DevTools read of click listeners fails: listener-only elements (no `onclick`, no pointer cursor) went unexamined, so their findings can't look fixed, while the `onclick` and pointer-cursor findings are still reported. `focusVisibleMaxStops` is a sampling cap: reaching it is not reported (ADR 0026, decision 51).
+`maxStops` is a read cap: the walk is meant to see the whole Tab order. When a walk uses all `maxStops` presses without focus leaving the page or a stop repeating, the stops after the limit go unchecked, so the engine lists that page view in `incompletePages` with reason `cap` and no rule id. The same entry (`cap`) is written when the walk spends more than 50 presses inside one iframe it can't look into, because the stops after the iframe went unvisited. Tab steps inside a media player's or date input's own controls are followed (up to 20 presses on one element), so they don't end the walk. Those presses don't count toward `maxStops`, and the 3.2.1 check doesn't see them. The trap probe doesn't count them either. A walk that ends because a stop repeated (a Tab cycle) is listed with reason `incomplete` and no rule id when the cycle left tabbable elements unvisited. It is not listed when the cycle was the whole Tab order (every tabbable element outside shadow DOM is among the walk's stops, compared by selector, with one radio standing for its named group, and no shadow root on the page holds a tabbable element), or when the state is a dialog and every stop of the cycle is inside it, because a dialog keeps focus inside on purpose. A cycle that traps focus is reported as `keyboard/keyboard-trap` and also listed, since the stops after it went unvisited. That entry covers every keyboard finding on the page view. In run analytics it makes the run `partial` and leaves the page view out of the page hashes. Raise `maxStops` to trade that back. A frame or cycle end can't be traded back with an option: a page that traps focus, a widget that keeps Tab (even one with a documented exit, such as a code editor), or an iframe with more than 50 Tab stops leaves the page view partial. `maxClickCandidates` is a read cap too. Only elements that could be click-not-focusable findings count toward it (links, buttons, `tabindex` elements and anything inside or around them never do). When such elements were left unread past the limit, the page view is listed with reason `cap` for `keyboard/click-not-focusable` only, at the same cost; a page that exactly fills it is not. When the click-candidate read fails, the page view is listed with reason `incomplete` for `keyboard/click-not-focusable`. The same happens when only the DevTools read of click listeners fails: listener-only elements (no `onclick`, no pointer cursor) went unexamined, so their findings can't look fixed, while the `onclick` and pointer-cursor findings are still reported. `focusVisibleMaxStops` is a sampling cap: reaching it is not reported (ADR 0026, decision 51). So is `maxOverlayProbes`; setting it to `0` turns a default check off, so the run counts as narrowed to engines.
 
 ## Development
 

@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/focus-removed.html",
+  "title": "Corner Bakery: menu links remove focus to hide the outline",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-removed#1",
+      "wcag": ["2.4.7", "2.1.1", "3.2.1"],
+      "selector": "#nav-bread | #nav-cakes",
+      "layer": "keyboard",
+      "description": "The Bread and Cakes menu links call blur() when they receive focus (F55), so keyboard users can't see focus on them or activate them with Enter.",
+      "ruleId": "keyboard/focus-removed"
+    },
+    {
+      "id": "keyboard/focus-removed#2",
+      "wcag": ["2.4.7", "2.1.1", "3.2.1"],
+      "selector": "#order",
+      "layer": "keyboard",
+      "description": "The Order for collection button removes its own focus on the next tick after receiving it (F55).",
+      "ruleId": "keyboard/focus-removed"
+    }
+  ]
+}

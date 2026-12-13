@@ -1,4 +1,4 @@
-import { ensureHelpers, type Page, type StateMeta } from '@clear-a11y/browser';
+import { ensureHelpers, type Page, type PassInput, type StateMeta } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createKeyboardEngine } from '../src/index.js';
@@ -40,13 +40,22 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/keyboard-trap-video-ok.html',
       'keyboard/keyboard-trap-advised-exit-ok.html',
       'keyboard/modal-contained-ok.html',
+      'keyboard/modal-focus-listener-trap-ok.html',
       'keyboard/click-not-focusable-ok.html',
       'keyboard/escape-does-not-close-ok.html',
       'keyboard/focus-not-returned-ok.html',
       'keyboard/overlay-focus-not-moved-ok.html',
+      'keyboard/overlay-focus-not-contained-ok.html',
       'keyboard/skip-link-broken-ok.html',
       'keyboard/skip-link-missing-ok.html',
+      'keyboard/skip-link-missing-layout-nav-ok.html',
+      'keyboard/skip-link-lands-before-nav-ok.html',
+      'keyboard/skip-button-ok.html',
       'keyboard/context-change-on-focus-ok.html',
+      'keyboard/context-change-on-focus-moved-ok.html',
+      'keyboard/focus-removed-ok.html',
+      'keyboard/keyboard-trap-refocus-ok.html',
+      'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
@@ -94,6 +103,51 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/context-change-on-focus [violation] #settings-link',
       ]);
       expect(fx.page.url()).toBe(fx.url);
+    });
+
+    it('sees a focus handler that moves focus to another field (#128)', async () => {
+      const findings = await scan('keyboard/context-change-on-focus-moved.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#country',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change: 'focus-moved', detail: '#postcode' });
+      expect(summary(findings)).toEqual(['keyboard/context-change-on-focus [likely] #country']);
+    });
+  });
+
+  describe('focus removed by script (F55, #130)', () => {
+    it('reports each control that loses focus when Tab reaches it, once, and walks on', async () => {
+      const fx = await harness.open('keyboard/focus-removed.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      // One owner: no focus-not-visible or context-change finding on the same elements.
+      expect(summary(findings)).toEqual([
+        'keyboard/focus-removed [violation] #nav-bread',
+        'keyboard/focus-removed [violation] #nav-cakes',
+        'keyboard/focus-removed [violation] #order',
+      ]);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/focus-removed',
+        selector: '#nav-bread',
+      });
+      expect(f.wcag).toEqual(['2.4.7', '2.1.1', '3.2.1']);
+      expect(f.target.name).toBe('Bread');
+      expect(f.evidence.focusPath?.map((s) => s.selector)).toContain('#nav-bread');
+    });
+
+    it('keeps walking past focus that was removed, to the end of the page', async () => {
+      const { page } = (await harness.open('keyboard/focus-removed.html')).ctx;
+      await ensureHelpers(page);
+      const walk = await walkFocus(page, { maxStops: 50 });
+      expect(walk.end).toBe('wrapped');
+      expect(walk.stops.map((s) => [s.selector, s.dropped ?? false])).toEqual([
+        ['#nav-bread', true],
+        ['#nav-cakes', true],
+        ['#nav-visit', false],
+        ['#order', true],
+        ['#opening-hours', false],
+      ]);
     });
   });
 
@@ -209,6 +263,68 @@ describe('engine-keyboard (integration)', () => {
     });
   });
 
+  describe('traps made by putting focus back a moment later (#142, W3C ACT 80af7b)', () => {
+    it('finds the field whose blur handler refocuses it', async () => {
+      const findings = await scan('keyboard/keyboard-trap-refocus.html');
+      expect(summary(findings)).toEqual(['keyboard/keyboard-trap [violation] #postcode']);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/keyboard-trap',
+        selector: '#postcode',
+      });
+      expect(f.evidence.data).toMatchObject({ escapedBackward: false, escapedAfterEscape: false });
+    });
+
+    it('finds it when the trapping control is the first on the page', async () => {
+      const findings = await scan('keyboard/keyboard-trap-refocus-first.html');
+      expect(summary(findings)).toEqual(['keyboard/keyboard-trap [violation] #answer-a']);
+    });
+
+    it('reports no trap when Shift+Tab can still leave (a forward-only loop)', async () => {
+      // Tab from the first or second button always lands back on the first, so the rest can't
+      // be reached going forward, but Shift+Tab from the first leaves the page and comes back in
+      // at the end. SC 2.1.2 asks for a way out, not for both directions.
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<main>
+        <button id="one" onblur="setTimeout(() => document.getElementById('two').focus(), 10)">One</button>
+        <button id="two" onblur="setTimeout(() => document.getElementById('one').focus(), 10)">Two</button>
+        <button id="three">Three</button>
+        <a id="four" href="#four">Four</a>
+      </main>`);
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expectNoFinding(findings, { ruleId: 'keyboard/keyboard-trap' });
+    });
+  });
+
+  describe('frames taken out of the Tab order (#133, W3C ACT akn7bn)', () => {
+    it('reports the frame with tabindex="-1" whose page has controls', async () => {
+      const findings = await scan('keyboard/iframe-excluded-from-tab-order.html');
+      expect(summary(findings)).toEqual([
+        'keyboard/iframe-excluded-from-tab-order [violation] #branch-map',
+      ]);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/iframe-excluded-from-tab-order',
+        selector: '#branch-map',
+      });
+      expect(f.target.name).toBe('Map of branches');
+      expect(f.evidence.data).toMatchObject({ tabIndex: -1, tabbableInFrame: 4 });
+      expect(f.message).toContain('button "Zoom in"');
+    });
+
+    it('reads a same-origin frame loaded with src', async () => {
+      const fx = await harness.open('blank.html');
+      const src = await harness.baseUrl();
+      await fx.page.setContent(
+        `<p><a href="#a">Before</a></p><iframe id="f" title="Embedded form" tabindex="-1" src="${src}keyboard/ok.html" style="width:400px;height:200px"></iframe>`,
+      );
+      await fx.page.waitForLoadState('load');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expectFinding(findings, {
+        ruleId: 'keyboard/iframe-excluded-from-tab-order',
+        selector: '#f',
+      });
+    });
+  });
+
   it('finds the keyboard trap', async () => {
     const findings = await scan('keyboard/keyboard-trap.html');
     const f = expectFinding(findings, { ruleId: 'keyboard/keyboard-trap', selector: '#editor' });
@@ -293,6 +409,118 @@ describe('engine-keyboard (integration)', () => {
     expect(f.tier).toBe('needs-review');
   });
 
+  describe('bypass blocks (2.4.1)', () => {
+    const scanWithPasses = async (path: string) => {
+      const fx = await harness.open(path);
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      return { findings, passes };
+    };
+
+    it('asks about a menu laid out in a table when the only heading is above it', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-layout-nav.html',
+      );
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#site-menu',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({
+        leadingNavStops: 8,
+        hasHeadingAfterBlockStart: false,
+      });
+      expect(passes).toEqual([]);
+    });
+
+    it('counts menu links that drop focus as part of the block (F55, #130)', async () => {
+      const fx = await harness.open('keyboard/skip-link-missing-layout-nav.html');
+      // Menu links that blur themselves on focus (F55). The walk records them as dropped stops
+      // and goes on, so it measures the whole block itself.
+      await fx.page.evaluate(() => {
+        for (const a of Array.from(document.querySelectorAll('#site-menu tr:nth-of-type(3) a')))
+          a.addEventListener('focus', () => (a as HTMLElement).blur());
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#site-menu',
+      });
+      expect(f.evidence.data).toMatchObject({ leadingNavStops: 8 });
+      expect(f.evidence.data).not.toHaveProperty('stopsAfterFocusLost');
+      expect(findings.filter((x) => x.ruleId === 'keyboard/focus-removed')).toHaveLength(6);
+    });
+
+    it('asks when the skip link lands before the menu it should skip', async () => {
+      const { findings, passes } = await scanWithPasses('keyboard/skip-link-lands-before-nav.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#recipe-menu',
+      });
+      expect(f.message).toContain('`#page`');
+      expect(f.evidence.data).toMatchObject({ leadingNavStops: 6, skipLinksFollowed: ['#page'] });
+      expect(f.evidence.focusPath?.[0]?.name).toBe('Breakfast');
+      expect(passes).toEqual([]);
+    });
+
+    it('records a page-level pass when skip links lead past every menu (ADR 0003)', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-lands-before-nav-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({
+          ruleId: 'keyboard/skip-link-missing',
+          wcag: ['2.4.1'],
+          selector: 'html',
+        }),
+      ]);
+      // From the app's two skip links it carries on from the one that gets furthest.
+      expect(passes[0]?.evidence?.data).toMatchObject({
+        skipLinks: [{ href: '#page' }, { href: '#recipe-menu' }, { href: '#recipe' }],
+        leadingNavStopsAfter: 1,
+      });
+    });
+
+    it('presses a scripted skip button and records the pass it verified', async () => {
+      const { findings, passes } = await scanWithPasses('keyboard/skip-button-ok.html');
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({ ruleId: 'keyboard/skip-link-missing', selector: 'html' }),
+      ]);
+      expect(passes[0]?.evidence?.data).toMatchObject({ skipLinks: [{ href: '#recipe' }] });
+    });
+
+    it('does not trust a fragment the URL already had when a skip button does nothing', async () => {
+      const fx = await harness.open('keyboard/skip-button-ok.html');
+      await fx.page.evaluate(() => {
+        document.querySelector('button')?.removeAttribute('onclick');
+        location.hash = 'recipe';
+      });
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      expect(summary(await createKeyboardEngine().run(fx.ctx))).toEqual([]);
+      await fx.close();
+      expect(passes).toEqual([]);
+    });
+
+    it('records no pass when headings, not a skip link, are the bypass', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-layout-nav-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([]);
+    });
+
+    it('records no pass when the only skip link is broken', async () => {
+      const { passes } = await scanWithPasses('keyboard/skip-link-broken.html');
+      expect(passes).toEqual([]);
+    });
+  });
+
   describe('overlay states (stateMeta from the state explorer)', () => {
     it('reports nothing about overlays in the default state', async () => {
       for (const path of [
@@ -340,6 +568,89 @@ describe('engine-keyboard (integration)', () => {
         dialogState('#open-help'),
       );
       expect(summary(findings)).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+    });
+  });
+
+  describe('overlays without a dialog role, recognized by behaviour (#132)', () => {
+    it('reports a fixed panel that leaves focus behind and closes only with the mouse', async () => {
+      const fx = await harness.open('keyboard/overlay-without-role.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      const moved = expectFinding(findings, {
+        ruleId: 'keyboard/overlay-focus-not-moved',
+        selector: '#map-panel',
+      });
+      expect(moved.tier).toBe('needs-review');
+      expect(moved.question).toBeTruthy();
+      expect(moved.evidence.data).toMatchObject({
+        trigger: '#show-map',
+        detectedBy: 'behavior',
+        position: 'fixed',
+        activeAfterOpen: '#show-map',
+      });
+      const close = expectFinding(findings, {
+        ruleId: 'keyboard/click-not-focusable',
+        selector: '#close-map',
+      });
+      expect(close.tier).toBe('likely');
+      expect(summary(findings)).toEqual([
+        'keyboard/overlay-focus-not-moved [needs-review] #map-panel',
+        'keyboard/click-not-focusable [likely] #close-map',
+      ]);
+      // The page is left as it was loaded: the panel is closed again.
+      expect(await fx.page.locator('#map-panel').isVisible()).toBe(false);
+    });
+
+    it('reports focus leaving an open fixed panel for the page behind it', async () => {
+      const findings = await scan('keyboard/overlay-focus-not-contained.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/overlay-focus-not-contained',
+        selector: '#photo-viewer',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.wcag).toEqual(['2.4.3']);
+      expect(f.evidence.data).toMatchObject({ trigger: '#view-photo', detectedBy: 'behavior' });
+      expect(summary(findings)).toEqual([
+        'keyboard/overlay-focus-not-contained [needs-review] #photo-viewer',
+      ]);
+    });
+
+    it('leaves the page as it was loaded', async () => {
+      const fx = await harness.open('keyboard/overlay-focus-not-contained.html');
+      await createKeyboardEngine().run(fx.ctx);
+      expect(await fx.page.locator('#photo-viewer').isVisible()).toBe(false);
+    });
+
+    it('finds a declared dialog once: in its dialog state, never by the probe', async () => {
+      expect(summary(await scan('keyboard/overlay-focus-not-moved.html'))).toEqual([]);
+      expect(
+        summary(await scan('keyboard/overlay-focus-not-moved.html', dialogState('#open-help'))),
+      ).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+    });
+
+    it('never sends data, leaves the page or keeps a written setting while probing', async () => {
+      const fx = await harness.open('keyboard/overlay-focus-not-contained-ok.html');
+      const sent: string[] = [];
+      fx.page.on('request', (r) => {
+        if (r.method() !== 'GET') sent.push(`${r.method()} ${r.url()}`);
+      });
+      const finished: string[] = [];
+      fx.page.on('requestfinished', (r) => {
+        if (r.method() !== 'GET') finished.push(r.url());
+      });
+      await fx.page.evaluate(() => localStorage.setItem('kept', 'yes'));
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expect(summary(findings)).toEqual([]);
+      // "Load more photos" was pressed (its POST was started), but nothing reached the server, and
+      // the setting it stored was put back.
+      expect(sent.some((s) => s.startsWith('POST'))).toBe(true);
+      expect(finished).toEqual([]);
+      expect(fx.page.url()).toContain('keyboard/overlay-focus-not-contained-ok.html');
+      expect(
+        await fx.page.evaluate(() => [
+          localStorage.getItem('kept'),
+          localStorage.getItem('photos-page'),
+        ]),
+      ).toEqual(['yes', null]);
     });
   });
 });

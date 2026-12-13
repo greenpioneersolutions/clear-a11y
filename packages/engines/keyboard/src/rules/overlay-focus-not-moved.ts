@@ -19,9 +19,22 @@ export interface FocusMovedInput {
   overlayVisible: boolean;
   /** document.activeElement is the overlay or inside it right after it opened. */
   focusInside: boolean;
+  /**
+   * The overlay was recognized by what it does (content shown on top of the page after a key
+   * press, #132), not declared as a dialog. Such overlays are checked too; the engine reports
+   * them as `needs-review`.
+   */
+  detected?: boolean;
 }
 
-/** Pure analysis for keyboard/overlay-focus-not-moved. Only dialogs are expected to take focus. */
+/**
+ * Pure analysis for keyboard/overlay-focus-not-moved. Only dialogs, declared or recognized by
+ * behaviour, are expected to take focus.
+ */
 export function detectOverlayFocusNotMoved(input: FocusMovedInput): boolean {
-  return isDialogKind(input.kind) && input.overlayVisible && !input.focusInside;
+  return (
+    (isDialogKind(input.kind) || input.detected === true) &&
+    input.overlayVisible &&
+    !input.focusInside
+  );
 }

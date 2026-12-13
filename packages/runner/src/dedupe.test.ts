@@ -141,6 +141,15 @@ describe('mergeOverlappingRules', () => {
     ]);
   });
 
+  it('merges a color-only link found by axe and by engine-visual, keeping the axe finding', () => {
+    const out = mergeOverlappingRules([
+      make('visual/link-color-only', 'violation', { engine: 'engine-visual', confidence: 0.95 }),
+      make('static/link-in-text-block', 'violation', { confidence: 0.95 }),
+    ]);
+    expect(out.map((f) => f.ruleId)).toEqual(['static/link-in-text-block']);
+    expect(out[0]!.evidence.data?.['alsoReportedBy']).toEqual(['visual/link-color-only']);
+  });
+
   it('merges a clickable element without a role found by engine-at and by voice control', () => {
     const out = mergeOverlappingRules([
       make('voice/non-actionable-match', 'likely', { engine: 'engine-voice' }),

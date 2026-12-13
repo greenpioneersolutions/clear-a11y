@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Events: topic menu labelled only by its first option</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 2px solid #1a4f8b; }
+      main { padding: 0 16px; }
+      select, button { font: inherit; padding: 4px 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="#">
+        <svg role="img" aria-label="Riverside Events, home" width="48" height="48" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="22" fill="#1a4f8b" />
+        </svg>
+      </a>
+      <form action="#">
+        <!-- Seeded barrier: no label and no text beside the menu. Its first option is the only hint
+             of what it is for, and it is replaced as soon as someone picks a topic (3.3.2). -->
+        <select id="topic" name="topic">
+          <option value="">Choose a topic</option>
+          <option value="music">Music</option>
+          <option value="markets">Markets</option>
+          <option value="workshops">Workshops</option>
+        </select>
+        <button type="submit">Go</button>
+      </form>
+    </header>
+    <main>
+      <h1>This week in Riverside</h1>
+      <p>Concerts, markets and workshops across town.</p>
+    </main>
+  </body>
+</html>

@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { errorColorOnlyRule } from './error-color-only.js';
 import { contextChangeOnInputRule } from './context-change-on-input.js';
 import { expandedStateMismatchRule } from './expanded-state-mismatch.js';
 import { errorNotInTextRule } from './error-not-in-text.js';
@@ -6,6 +7,7 @@ import { errorNotAssociatedRule } from './error-not-associated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  errorColorOnlyRule,
   contextChangeOnInputRule,
   expandedStateMismatchRule,
   errorNotInTextRule,

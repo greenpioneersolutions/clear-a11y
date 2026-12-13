@@ -1,9 +1,13 @@
 import type { Page } from '@clear-a11y/browser';
 import type { StateAction } from './descriptor.js';
+import type { RawLook } from '../rules/error-color-only.js';
 import {
   describeKeys,
+  fieldCues,
   hasNativeInvalid,
   observeFields,
+  readLooks,
+  type FieldCues,
   type FieldObservation,
   type FormInfo,
 } from './in-page.js';
@@ -49,6 +53,13 @@ export interface SubmitObservation {
   nativeInvalid: boolean;
   /** The page navigated away (the submit was not handled in the page). */
   navigated: boolean;
+  /** The first texts that appeared anywhere on the page. */
+  newText: string[];
+  /** Each field's computed look before and after submitting (states/error-color-only). */
+  looksBefore: Record<string, RawLook>;
+  looksAfter: Record<string, RawLook>;
+  /** Non-colour cues per field after submitting (states/error-color-only). */
+  cues: FieldCues[];
 }
 
 /** Submits `form` on a freshly loaded page and records what changed. */
@@ -66,9 +77,24 @@ export async function submitAndObserve(
     phase: 'before' as const,
     newTextKeys: [] as number[],
   });
+  const looksBefore = await page.evaluate(readLooks, fieldSelectors);
+  await page.evaluate(fieldCues, {
+    fields: fieldSelectors,
+    phase: 'before' as const,
+    newTextKeys: [] as number[],
+  });
   await performAction(page, action, opts).catch(() => undefined);
   if (!sameDocument(page.url(), url)) {
-    return { textSelectors: [], fields: [], nativeInvalid: false, navigated: true };
+    return {
+      textSelectors: [],
+      fields: [],
+      nativeInvalid: false,
+      navigated: true,
+      newText: [],
+      looksBefore,
+      looksAfter: {},
+      cues: [],
+    };
   }
   const after = await snapshot(page, opts.maxElements);
   const appeared = newTexts(before.texts, after.texts);
@@ -79,11 +105,21 @@ export async function submitAndObserve(
     newTextKeys: keys,
   });
   const described = keys.length ? await page.evaluate(describeKeys, keys.slice(0, 20)) : [];
+  const looksAfter = await page.evaluate(readLooks, fieldSelectors);
+  const cues = await page.evaluate(fieldCues, {
+    fields: fieldSelectors,
+    phase: 'after' as const,
+    newTextKeys: keys,
+  });
   return {
     textSelectors: described.map((d) => d.selector),
     fields,
     // Without novalidate, an invalid form blocks the submit event and shows browser bubbles.
     nativeInvalid: await page.evaluate(hasNativeInvalid, form.selector).catch(() => false),
     navigated: false,
+    newText: appeared.slice(0, 5).map(([, t]) => t),
+    looksBefore,
+    looksAfter,
+    cues,
   };
 }

@@ -13,7 +13,11 @@ import { collectInputs, inputWarned, probeInput } from './inputs.js';
 import {
   collectCandidates,
   collectForms,
+  collectRenderedFields,
   expandedProbe,
+  fieldCues,
+  readLooks,
+  type FieldCues,
   type FieldObservation,
 } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions } from './options.js';
@@ -22,6 +26,15 @@ import { stateId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import { detectErrorNotInText, errorNotInTextRule } from '../rules/error-not-in-text.js';
+import {
+  detectErrorColorOnly,
+  errorColorOnlyRule,
+  namesField,
+  pickRenderedErrors,
+  toLook,
+  type ErrorChannel,
+  type FieldLook,
+} from '../rules/error-color-only.js';
 import {
   contextChangeOnInputRule,
   describeInputChange,
@@ -189,6 +202,107 @@ function errorAssociationMessage(field: FieldObservation, tier: Tier): string {
     : `After submitting the form, "${label}" is marked aria-invalid but the message "${text}" next to it is not linked with aria-describedby or aria-errormessage, so screen reader users hear that the field is wrong but not why.`;
 }
 
+const CHANNEL_WORDS: Record<ErrorChannel, string> = {
+  border: 'border',
+  outline: 'outline',
+  background: 'background',
+  shadow: 'shadow',
+  text: 'text colour',
+};
+
+/** Evidence for states/error-color-only: the colours that changed, valid vs error. */
+function colorEvidence(valid: FieldLook, error: FieldLook): Record<string, unknown> {
+  const pick = (l: FieldLook) => ({
+    border: [...new Set(l.borderColors)],
+    outline: l.outlineColor,
+    background: l.backgroundColor,
+    shadow: l.shadowColors,
+    text: l.color,
+  });
+  return { validLook: pick(valid), errorLook: pick(error) };
+}
+
+/** Reports one field whose error is shown only by colour (states/error-color-only). */
+function reportColorOnly(
+  ex: Explorer,
+  cue: FieldCues,
+  channels: ErrorChannel[],
+  input: { state: string; lead: string; data: Record<string, unknown> },
+): void {
+  const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
+  const what = channels.map((c) => CHANNEL_WORDS[c]).join(', ');
+  keep(
+    ex,
+    finding(ex, errorColorOnlyRule, {
+      tier: 'likely',
+      state: input.state,
+      selector: cue.selector,
+      name: cue.name,
+      message: `${input.lead.replace('{field}', label).replace('{what}', what)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing.`,
+      html: cue.html,
+      data: { channels, ariaInvalid: cue.ariaInvalid, ...input.data },
+    }),
+  );
+}
+
+/**
+ * On the default page: fields the page loads with in an error colour (a form the server sent
+ * back), compared with the other fields of the same kind in the same form.
+ */
+async function checkRenderedErrors(ex: Explorer): Promise<void> {
+  if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
+  try {
+    await findRenderedErrors(ex);
+  } catch (err) {
+    // A navigation or a reload in the page can destroy the context: skip this check, keep the rest.
+    ex.ctx.log.debug('states: could not check errors shown on load', { error: String(err) });
+  }
+}
+
+/** Non-colour cues to the input of `detectErrorColorOnly`. */
+function cueInput(cue: FieldCues) {
+  return {
+    focused: cue.focused,
+    ariaInvalid: cue.ariaInvalid,
+    linkedMessage: cue.linkedMessage,
+    nearbyText: cue.nearbyText,
+    icon: cue.icon,
+    namedElsewhere: cue.linkedFromElsewhere || namesField(cue.name, cue.elsewhereText),
+  };
+}
+
+async function findRenderedErrors(ex: Explorer): Promise<void> {
+  const fields = await ex.page.evaluate(collectRenderedFields, {
+    maxForms: ex.opts.maxForms,
+    maxFields: 50,
+  });
+  if (fields.length < 2) return;
+  const looks = await ex.page.evaluate(
+    readLooks,
+    fields.map((f) => f.selector),
+  );
+  const candidates = pickRenderedErrors(
+    fields.flatMap((f) => (looks[f.selector] ? [{ ...f, look: looks[f.selector]! }] : [])),
+  );
+  if (candidates.length === 0) return;
+  const cues = await ex.page.evaluate(fieldCues, {
+    fields: candidates.map((c) => c.selector),
+    phase: 'rendered' as const,
+    newTextKeys: [] as number[],
+  });
+  for (const c of candidates) {
+    const cue = cues.find((q) => q.selector === c.selector);
+    if (!cue) continue;
+    const hit = detectErrorColorOnly({ ...cueInput(cue), valid: c.valid, error: c.error });
+    if (!hit) continue;
+    reportColorOnly(ex, cue, hit.channels, {
+      state: 'default',
+      lead: `{field} is shown in red ({what}), unlike the other fields of the form, which marks it as wrong.`,
+      data: { mode: 'rendered', reference: c.reference, ...colorEvidence(c.valid, c.error) },
+    });
+  }
+}
+
 /** Submits each form empty and with invalid values, then checks how errors are identified. */
 async function checkForms(ex: Explorer): Promise<void> {
   const { forms } = await ex.page.evaluate(collectForms, {
@@ -235,16 +349,40 @@ async function checkForms(ex: Explorer): Promise<void> {
           );
           continue;
         }
-        if (
-          detectErrorNotInText({
-            newTextOnPage: obs.textSelectors.length,
-            styleChanged: field.styleChanged,
-            focused: field.focused,
-            ariaInvalidBefore: field.ariaInvalidBefore,
-            ariaInvalid: field.ariaInvalid,
-            nativeInvalid: obs.nativeInvalid,
-          })
-        ) {
+        const notInText = detectErrorNotInText({
+          newTextOnPage: obs.textSelectors.length,
+          styleChanged: field.styleChanged,
+          focused: field.focused,
+          ariaInvalidBefore: field.ariaInvalidBefore,
+          ariaInvalid: field.ariaInvalid,
+          nativeInvalid: obs.nativeInvalid,
+        });
+        // Text appeared but none of it identifies this field (states/error-not-in-text covers the
+        // case where no text appeared at all, so the two never report the same field).
+        if (!notInText && obs.textSelectors.length > 0 && !obs.nativeInvalid) {
+          const cue = obs.cues.find((c) => c.selector === field.selector);
+          const before = obs.looksBefore[field.selector];
+          const after = obs.looksAfter[field.selector];
+          if (cue && before && after) {
+            const valid = toLook(before);
+            const error = toLook(after);
+            const hit = detectErrorColorOnly({ ...cueInput(cue), valid, error });
+            if (hit) {
+              const shown = obs.newText[0] ?? '';
+              reportColorOnly(ex, cue, hit.channels, {
+                state,
+                lead: `After submitting the form, {field} turns red ({what}). The text that appears${shown ? ` ("${shown.slice(0, 80)}")` : ''} doesn't say which field is wrong.`,
+                data: {
+                  mode: 'submitted',
+                  newText: obs.newText,
+                  filled: action.fill[field.selector] ?? null,
+                  ...colorEvidence(valid, error),
+                },
+              });
+            }
+          }
+        }
+        if (notInText) {
           keep(
             ex,
             finding(ex, errorNotInTextRule, {
@@ -341,7 +479,8 @@ async function checkInputs(ex: Explorer): Promise<void> {
 
 /**
  * State explorer engine. As an engine it reports barriers it observes while opening states from the
- * default page (aria-expanded mismatches, form errors that are not identified or not associated).
+ * default page (aria-expanded mismatches, form errors that are not identified, shown only by
+ * colour, or not associated), and form errors the default page loads with that only colour shows.
  * Discovery of states for other engines is the separate `discoverStates` export, which the runner
  * calls. In non-default states it does nothing: states are explored from the default page only.
  */
@@ -369,6 +508,7 @@ export function createStatesEngine(): Engine {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
       });
+      await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);
       ex.dirty = false;
