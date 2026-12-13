@@ -103,6 +103,17 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/placeholder-only-label-ok.html')).toEqual([]);
     });
 
+    it('finds a menu whose shown option is its only label (#129)', async () => {
+      const f = expectFinding(await scan('at/select-option-only-label.html'), {
+        ruleId: 'at/placeholder-only-label',
+        selector: '#topic',
+      });
+      expect(f.wcag).toContain('3.3.2');
+      expect(f.message).toContain('"Choose a topic"');
+      expect(f.evidence.data).toMatchObject({ shownOption: 'Choose a topic', textBeside: false });
+      expect(await scan('at/select-option-only-label-ok.html')).toEqual([]);
+    });
+
     it('finds a visible label missing from the accessible name', async () => {
       const f = expectFinding(await scan('at/label-in-name.html'), {
         ruleId: 'at/label-in-name',
@@ -302,6 +313,20 @@ describe('engine-at (integration)', () => {
       const keys = (f.evidence.data?.['keys'] as Array<{ key: string }>).map((k) => k.key);
       expect(keys).toEqual(expect.arrayContaining(['j', 'k', 's']));
       expect(await scan('wcag/2-1-4-character-key-shortcuts-ok.html')).toEqual([]);
+    });
+
+    it('presses punctuation shortcuts and tries the controls on the page (#141)', async () => {
+      const f = expectFinding(await scan('wcag/2-1-4-character-key-shortcuts-symbol.html'), {
+        ruleId: 'at/character-key-shortcut',
+        selector: 'html',
+      });
+      const keys = (f.evidence.data?.['keys'] as Array<{ key: string }>).map((k) => k.key);
+      expect(keys).toEqual(expect.arrayContaining(['+', '-']));
+      // "Show keyboard hints" sounds like a shortcut setting and was tried; it doesn't stop them.
+      // "Show room names" isn't about shortcuts, so it is never credited or tried.
+      expect(f.evidence.data?.['controlsTried']).toEqual(['Show keyboard hints']);
+      // A "Keyboard shortcuts" disclosure holds a working off switch and an Alt remap.
+      expect(await scan('wcag/2-1-4-character-key-shortcuts-settings-ok.html')).toEqual([]);
     });
 
     it('finds actions that fire on pointer down', async () => {

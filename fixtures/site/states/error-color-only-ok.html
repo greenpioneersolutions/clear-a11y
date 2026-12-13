@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library card: an error summary that names each field</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; }
+      input[aria-invalid='true'] { border-color: #b3261e; }
+      .summary { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 360px; }
+      .summary h2 { font-size: 18px; margin: 0 0 8px; }
+      .summary a { color: #a51d2d; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for a library card</h1>
+      <!-- Correct pattern: the red border comes with an error summary at the top that names each
+           wrong field in text and links to it. Each field is marked aria-invalid and points at its
+           summary entry with aria-describedby. -->
+      <form id="card" action="#" novalidate>
+        <div class="summary" id="card-summary" tabindex="-1" hidden>
+          <h2>There is a problem</h2>
+          <ul id="card-summary-list"></ul>
+        </div>
+        <div class="field">
+          <label for="card-name">Full name</label>
+          <input id="card-name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="card-street">Home address</label>
+          <input id="card-street" type="text" autocomplete="street-address" />
+        </div>
+        <button type="submit">Apply</button>
+      </form>
+    </main>
+    <script>
+      const messages = {
+        'card-name': 'Enter your full name',
+        'card-street': 'Enter your home address',
+      };
+      document.getElementById('card').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const list = document.getElementById('card-summary-list');
+        list.replaceChildren();
+        for (const input of document.querySelectorAll('#card input')) {
+          if (input.value.trim()) {
+            input.removeAttribute('aria-invalid');
+            input.removeAttribute('aria-describedby');
+            continue;
+          }
+          const link = document.createElement('a');
+          link.id = input.id + '-error';
+          link.href = '#' + input.id;
+          link.textContent = messages[input.id];
+          const item = document.createElement('li');
+          item.append(link);
+          list.append(item);
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', link.id);
+        }
+        const summary = document.getElementById('card-summary');
+        summary.hidden = list.children.length === 0;
+        if (!summary.hidden) summary.focus();
+      });
+    </script>
+  </body>
+</html>

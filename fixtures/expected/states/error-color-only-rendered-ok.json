@@ -1,0 +1,6 @@
+{
+  "page": "states/error-color-only-rendered-ok.html",
+  "title": "Parking permit: returned with errors named in text",
+  "correctPattern": true,
+  "issues": []
+}
