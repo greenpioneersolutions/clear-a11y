@@ -11,6 +11,7 @@ import {
   tableHeaderNotMarkedRule,
   type UnmarkedHeaderRowInput,
 } from '../rules/table-header-not-marked.js';
+import { detectHintNotAssociated, hintNotAssociatedRule } from '../rules/hint-not-associated.js';
 import { atFinding, quote } from './findings.js';
 
 /** Max elements read per page, so huge pages stay fast. */
@@ -33,6 +34,15 @@ interface RawLines {
 interface RawTable extends UnmarkedHeaderRowInput {
   selector: string;
   html: string;
+}
+
+interface RawField {
+  selector: string;
+  role: string;
+  label: string;
+  describedBy: string;
+  /** Text blocks near the field, in its own group and outside its label. */
+  candidates: Array<{ text: string; selector: string; associated: boolean }>;
 }
 
 /**
@@ -315,6 +325,121 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     );
     if (findings.filter((f) => f.ruleId === tableHeaderNotMarkedRule.id).length >= MAX_FINDINGS)
       break;
+  }
+
+  // at/hint-not-associated
+  const fields = await ctx.page.evaluate((): RawField[] => {
+    const h = window.__clearA11y!;
+    const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    const FIELDS =
+      'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=checkbox]):not([type=radio]), select, textarea';
+    const NOT_HINT =
+      'label, legend, button, a, select, option, textarea, [role=alert], [role=status], [aria-live], [aria-hidden=true], script, style, template, noscript';
+    // The group never reaches these, and stops at (but may be) a form, fieldset or search box.
+    const STOP = 'body, main, [role=main], header, nav, footer, dialog, [role=dialog]';
+    const BOUNDARY = 'form, fieldset, [role=search], [role=group], [role=form]';
+    const isBlock = (el: Element) => {
+      const d = getComputedStyle(el).display;
+      return d !== 'none' && d !== 'contents' && !d.startsWith('inline');
+    };
+    const out: RawField[] = [];
+    const all = Array.from(document.querySelectorAll<HTMLElement>(FIELDS))
+      .filter((f) => h.isVisible(f) && !f.closest('[aria-hidden=true], [inert]'))
+      .slice(0, 100);
+    for (const field of all) {
+      // The field's own group: the largest ancestor holding no other field, at most three levels
+      // up, never past a form or fieldset.
+      let group = field.parentElement;
+      if (!group || group.matches(STOP) || group.querySelectorAll(FIELDS).length > 1) continue;
+      for (
+        let up = 1;
+        up < 3 &&
+        !group.matches(BOUNDARY) &&
+        group.parentElement &&
+        !group.parentElement.matches(STOP) &&
+        group.parentElement.querySelectorAll(FIELDS).length === 1;
+        up++
+      )
+        group = group.parentElement;
+      const labels = Array.from((field as HTMLInputElement).labels ?? []);
+      const refs =
+        `${field.getAttribute('aria-describedby') ?? ''} ${field.getAttribute('aria-labelledby') ?? ''}`
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((id) => document.getElementById(id))
+          .filter((el): el is HTMLElement => !!el);
+      const fr = field.getBoundingClientRect();
+      // Blocks holding text in the group: the nearest block around each text node.
+      const blocks = new Set<HTMLElement>();
+      // A menu's options are its own text, not hints.
+      const walker = document.createTreeWalker(group, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) =>
+          n.parentElement?.closest('select, datalist, script, style, template')
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT,
+      });
+      for (let n = walker.nextNode(); n && blocks.size < 10; n = walker.nextNode()) {
+        if (!n.textContent?.trim()) continue;
+        let el = n.parentElement;
+        while (el && el !== group && !isBlock(el)) el = el.parentElement;
+        if (el) blocks.add(el);
+      }
+      const candidates: RawField['candidates'] = [];
+      for (const el of blocks) {
+        if (el.contains(field) || el.closest(NOT_HINT) || el.querySelector('label, legend'))
+          continue;
+        if (labels.some((l) => l.contains(el))) continue;
+        if (/error/i.test(`${el.id} ${el.getAttribute('class') ?? ''}`) || !h.isVisible(el))
+          continue;
+        // Close to the field: within about three lines above or below it.
+        const r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        const gapY = Math.max(fr.top - r.bottom, r.top - fr.bottom, 0);
+        const gapX = Math.max(fr.left - r.right, r.left - fr.right, 0);
+        if (gapY > 120 || gapX > 400) continue;
+        candidates.push({
+          text: clean(el.innerText),
+          selector: h.selector(el),
+          associated: refs.some((ref) => ref.contains(el) || el.contains(ref)),
+        });
+      }
+      if (candidates.length === 0) continue;
+      out.push({
+        selector: h.selector(field),
+        role:
+          field instanceof HTMLSelectElement
+            ? field.multiple || field.size > 1
+              ? 'listbox'
+              : 'combobox'
+            : (({ number: 'spinbutton', search: 'searchbox' } as Record<string, string>)[
+                (field as HTMLInputElement).type
+              ] ?? 'textbox'),
+        label: clean(labels.map((l) => l.innerText).join(' ')),
+        describedBy: field.getAttribute('aria-describedby') ?? '',
+        candidates,
+      });
+    }
+    return out;
+  });
+  for (const field of fields) {
+    const hint = field.candidates.find((c) =>
+      detectHintNotAssociated({ hint: c.text, associated: c.associated }),
+    );
+    if (!hint) continue;
+    findings.push(
+      atFinding(ctx, hintNotAssociatedRule, {
+        selector: field.selector,
+        role: field.role,
+        ...(field.label ? { name: field.label } : {}),
+        confidence: 0.65,
+        message: `The hint ${quote(hint.text)} sits next to ${field.label ? `the ${quote(field.label, 40)} field` : 'this field'}, but the field doesn't reference it (${field.describedBy ? `aria-describedby="${field.describedBy}" points elsewhere` : 'no aria-describedby'}). Screen reader users moving between fields don't hear it.`,
+        question: `Does ${quote(hint.text)} explain what to enter in this field? If yes, the field needs aria-describedby pointing to it.`,
+        evidence: {
+          data: { hint: hint.text, hintSelector: hint.selector, describedBy: field.describedBy },
+        },
+      }),
+    );
+    if (findings.filter((f) => f.ruleId === hintNotAssociatedRule.id).length >= MAX_FINDINGS) break;
   }
 
   return findings;

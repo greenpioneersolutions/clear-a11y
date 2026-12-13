@@ -531,6 +531,18 @@ describe('engine-at (integration)', () => {
       });
       expect(await scan('at/table-header-not-marked-ok.html')).toEqual([]);
     });
+
+    it('finds field hints the field does not reference, and accepts linked hints', async () => {
+      const findings = await scan('at/hint-not-associated.html');
+      const postcode = expectFinding(findings, {
+        ruleId: 'at/hint-not-associated',
+        selector: '#card-postcode',
+      });
+      expect(postcode.tier).toBe('needs-review');
+      expect(postcode.evidence.data?.['hint']).toBe('For example, AB1 2CD');
+      expectFinding(findings, { ruleId: 'at/hint-not-associated', selector: '#card-pin' });
+      expect(await scan('at/hint-not-associated-ok.html')).toEqual([]);
+    });
   });
 
   it('honors probe limits from config', async () => {
