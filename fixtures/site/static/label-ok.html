@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: form fields with labels</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: form fields with labels</h1>
+      <!-- Correct pattern for docs/rules/static/label.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <form action="/checkout" method="post">
+        <label for="full-name">Full name</label>
+        <input id="full-name" name="name" type="text" autocomplete="name" />
+
+        <label for="delivery-note">Delivery instructions (optional)</label>
+        <textarea id="delivery-note" name="note" rows="3"></textarea>
+
+        <fieldset>
+          <legend>Delivery speed</legend>
+          <input id="speed-standard" type="radio" name="speed" value="standard" checked />
+          <label for="speed-standard">Standard, 3 to 5 days</label>
+          <input id="speed-express" type="radio" name="speed" value="express" />
+          <label for="speed-express">Express, next day</label>
+        </fieldset>
+
+        <label><input type="checkbox" name="updates" /> Email me about my order</label>
+
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+  </body>
+</html>

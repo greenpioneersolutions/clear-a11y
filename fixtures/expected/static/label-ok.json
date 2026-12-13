@@ -1,0 +1,6 @@
+{
+  "page": "static/label-ok.html",
+  "title": "Correct pattern: form fields with labels",
+  "correctPattern": true,
+  "issues": []
+}

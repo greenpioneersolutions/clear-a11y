@@ -20,6 +20,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`image-alt`](image-alt.md): image without a text alternative.
 - [`input-image-alt`](input-image-alt.md): image button without alt text.
+- [`label`](label.md): form field without a label.
 
 When a rule has a page, `fix_guidance`, `fix_context`, `clear-a11y explain`, `clear-a11y fix` and the HTML report use it: its guidance, code and correct pattern, with the Deque University link kept under further reading. Rules without a page of their own link to Deque University. A finding that merged an axe rule with one of our rules ([ADR 0005](../../adr/0005-overlapping-rules.md)) shows our rule's page first.
 
