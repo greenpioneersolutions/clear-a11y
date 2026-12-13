@@ -1,0 +1,6 @@
+{
+  "page": "static/video-caption-ok.html",
+  "title": "Correct pattern: a video with a captions track",
+  "correctPattern": true,
+  "issues": []
+}

@@ -30,8 +30,13 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`label-content-name-mismatch`](label-content-name-mismatch.md): control whose name leaves out its visible text.
 - [`link-name`](link-name.md): link without a name.
 - [`list`](list.md): list with children that aren't list items.
+- [`meta-refresh`](meta-refresh.md): page that reloads or redirects on a timer.
+- [`no-autoplay-audio`](no-autoplay-audio.md): sound that plays on its own.
+- [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.
+- [`target-size`](target-size.md): small target too close to its neighbors.
 - [`valid-lang`](valid-lang.md): invalid language code on part of a page.
+- [`video-caption`](video-caption.md): video without a captions track.
 
 When a rule has a page, `fix_guidance`, `fix_context`, `clear-a11y explain`, `clear-a11y fix` and the HTML report use it: its guidance, code and correct pattern, with the Deque University link kept under further reading. Rules without a page of their own link to Deque University. A finding that merged an axe rule with one of our rules ([ADR 0005](../../adr/0005-overlapping-rules.md)) shows our rule's page first.
 

@@ -1,0 +1,6 @@
+{
+  "page": "static/scrollable-region-focusable-ok.html",
+  "title": "Correct pattern: a scrolling area the keyboard can reach",
+  "correctPattern": true,
+  "issues": []
+}
