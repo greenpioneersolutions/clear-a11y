@@ -86,6 +86,7 @@ When a limit is reached, the remaining candidates are logged as not explored.
 | ----------------------------------------------------------------------------------------- | ------------ | ------------------------- |
 | [`states/error-not-associated`](../../../docs/rules/states/error-not-associated.md)       | 3.3.1, 1.3.1 | `violation` / `likely`    |
 | [`states/error-not-in-text`](../../../docs/rules/states/error-not-in-text.md)             | 3.3.1, 1.4.1 | `likely`                  |
+| [`states/error-color-only`](../../../docs/rules/states/error-color-only.md)               | 1.4.1, 3.3.1 | `likely`                  |
 | [`states/expanded-state-mismatch`](../../../docs/rules/states/expanded-state-mismatch.md) | 4.1.2        | `violation` / `likely`    |
 | [`states/context-change-on-input`](../../../docs/rules/states/context-change-on-input.md) | 3.2.2        | `likely` / `needs-review` |
 

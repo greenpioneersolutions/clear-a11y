@@ -50,13 +50,13 @@ export function findOverlay(page: Page, triggerSelector: string | undefined) {
 }
 
 /** Runs in the page: is the element still on the page and visible? */
-function isOpen(selector: string): boolean {
+export function isOpen(selector: string): boolean {
   const el = window.__clearA11y?.query(selector) ?? null;
   return !!el && !!window.__clearA11y?.isVisible(el);
 }
 
 /** Runs in the page: focus the first focusable element inside the overlay (or the overlay). */
-function focusInto(selector: string): boolean {
+export function focusInto(selector: string): boolean {
   const overlay = (window.__clearA11y?.query(selector) ?? null) as HTMLElement | null;
   if (!overlay) return false;
   const first = Array.from(

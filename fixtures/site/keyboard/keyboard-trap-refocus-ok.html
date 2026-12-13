@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery slot: the postcode field checks itself without taking focus back</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      main { max-width: 40rem; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid #595959; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      a { color: #1a5fb4; }
+      .error { color: #b3261e; font-weight: 600; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Choose a delivery slot</h1>
+      <p><a id="basket" href="#basket-summary">Back to your basket</a></p>
+      <!-- Correct pattern: the postcode field still checks itself a moment after it loses focus,
+           but it only shows a message next to the field. Focus stays where the user moved it. -->
+      <label for="postcode">Postcode</label>
+      <input id="postcode" name="postcode" autocomplete="postal-code" aria-describedby="postcode-error" />
+      <p id="postcode-error" class="error"></p>
+      <p><button id="find-slots" type="button">Find slots</button></p>
+      <p><a id="help" href="#delivery-help">Delivery help</a></p>
+    </main>
+    <script>
+      const postcode = document.getElementById('postcode');
+      const error = document.getElementById('postcode-error');
+      postcode.addEventListener('blur', () => {
+        setTimeout(() => {
+          const ok = /^[A-Z]{1,2}\d/i.test(postcode.value.trim());
+          error.textContent = ok || postcode.value === '' ? '' : 'Enter a postcode, like SW1A 1AA.';
+        }, 10);
+      });
+    </script>
+  </body>
+</html>

@@ -49,6 +49,7 @@ For each stop of the Tab walk (up to `keyboard.focusVisibleMaxStops`, default 40
 - Elements smaller than 4 px or visually hidden are skipped; they can't be compared reliably.
 - Elements that grab focus back when blurred are skipped.
 - Stops completely covered by sticky content are reported by `keyboard/focus-obscured` instead.
+- Controls that lose focus as soon as Tab reaches them (a script calls `blur()`) are not measured: [`keyboard/focus-removed`](focus-removed.md) reports them (failure F55).
 - Inside an iframe, only the frame's box on the parent page is compared, so a missing indicator there is `needs-review`, never `violation`.
 
 ## Examples

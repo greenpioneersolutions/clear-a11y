@@ -1,0 +1,15 @@
+{
+  "page": "at/select-option-only-label.html",
+  "title": "Events: topic menu labelled only by its first option",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/select-option-only-label#1",
+      "wcag": ["3.3.2", "1.3.1", "4.1.2"],
+      "selector": "#topic",
+      "layer": "at",
+      "description": "The topic menu has no label and no text beside it; its first option \"Choose a topic\" is the only hint and is replaced as soon as someone picks one.",
+      "ruleId": "at/placeholder-only-label"
+    }
+  ]
+}

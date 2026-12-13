@@ -139,6 +139,7 @@ describe('enginesNarrowedByConfig', () => {
       ['at', 'probeButtons'],
       ['at', 'probeForms'],
       ['keyboard', 'focusVisibleMaxStops'],
+      ['keyboard', 'maxOverlayProbes'],
       ['states', 'maxStates'],
       ['states', 'maxForms'],
       ['states', 'maxInputs'],
