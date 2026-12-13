@@ -4,7 +4,8 @@ import type { FocusPressInput } from '../rules/context-change-on-focus.js';
 /**
  * Watches for changes of context during the focus walk (SC 3.2.1).
  *
- * In the page, a recorder logs what each Tab press caused: the elements that received focus,
+ * In the page, a recorder logs what each Tab press caused: the elements that received focus
+ * (from `focus` as well as `focusin`, which Chromium skips when a focus handler moves focus on),
  * `window.open()` calls (answered with `null`, so no window really opens), submit events,
  * modal dialogs that appeared and the start of a navigation (`beforeunload`). The log restarts
  * on every Tab keydown, so focus changes made by the engine itself between presses (the
@@ -25,6 +26,7 @@ interface RecorderLog {
   focused: { selector: string; tiny: boolean }[];
   finalSelector: string | null;
   finalRelated: boolean;
+  finalHeldByModal: boolean;
   windowsOpened: string[];
   submitted: string[];
   modalsOpened: string[];
@@ -80,15 +82,15 @@ export function installContextRecorder(): void {
     },
     true,
   );
-  document.addEventListener(
-    'focusin',
-    (e) => {
-      const t = e.composedPath()[0] ?? e.target;
-      if (!(t instanceof Element) || t.hasAttribute('data-clear-a11y-sentinel')) return;
-      if (focused[focused.length - 1] !== t) focused.push(t);
-    },
-    true,
-  );
+  const onFocus = (e: Event) => {
+    const t = e.composedPath()[0] ?? e.target;
+    if (!(t instanceof Element) || t.hasAttribute('data-clear-a11y-sentinel')) return;
+    if (focused[focused.length - 1] !== t) focused.push(t);
+  };
+  document.addEventListener('focusin', onFocus, true);
+  // `focus` too, captured on window so it runs before the page's own handler: when a `focus`
+  // handler moves or removes focus, Chromium never fires `focusin` for the element Tab reached.
+  window.addEventListener('focus', onFocus, true);
   document.addEventListener(
     'submit',
     (e) => {
@@ -117,16 +119,28 @@ export function installContextRecorder(): void {
       const active = h.deepActive();
       const final = !active;
       const first = focused[0];
+      // Node.contains stops at shadow roots: a host that hands focus to its own shadow content is
+      // still focus staying inside the element Tab reached.
+      const within = (outer: Node, inner: Node): boolean => {
+        for (let n: Node | null = inner; n; n = n.parentNode ?? (n as ShadowRoot).host ?? null) {
+          if (n === outer) return true;
+        }
+        return false;
+      };
       const related =
+        !!first && !!active && !final && (within(first, active) || within(active, first));
+      const now = modals();
+      // A focus trap that listens for `focus` itself (no sentinels) pulls focus back into a modal
+      // that was already open when Tab left it: the trap working, not a change of context.
+      const heldByModal =
         !!first &&
         !!active &&
-        !final &&
-        (first === active || first.contains(active) || active.contains(first));
-      const now = modals();
+        Array.from(now).some((d) => modalsBefore.has(d) && within(d, active) && !within(d, first));
       const log: RecorderLog = {
         focused: focused.map((el) => ({ selector: h.deepSelector(el), tiny: isTiny(el) })),
         finalSelector: final || !active ? null : h.deepSelector(active),
         finalRelated: related,
+        finalHeldByModal: heldByModal,
         windowsOpened: opened,
         submitted,
         modalsOpened: Array.from(now)
@@ -192,6 +206,7 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
         focused: log.focused,
         finalSelector: log.finalSelector,
         finalRelated: log.finalRelated,
+        finalHeldByModal: log.finalHeldByModal,
         navigations: navs,
         windowsOpened: log.windowsOpened,
         submitted: log.submitted,

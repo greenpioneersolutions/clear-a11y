@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-removed-ok.html",
+  "title": "Corner Bakery: a custom focus style instead of removing focus",
+  "correctPattern": true,
+  "issues": []
+}

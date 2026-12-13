@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/context-change-on-focus-moved-ok.html",
+  "title": "Delivery form: the address picker hands focus to its search field",
+  "correctPattern": true,
+  "issues": []
+}

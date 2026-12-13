@@ -1,6 +1,13 @@
 import type { Page } from '@clear-a11y/browser';
 import type { FocusStop } from '@clear-a11y/core';
-import { describeActive, resetFocusToTop, type ActiveInfo } from './page-scripts.js';
+import {
+  clearFocusLog,
+  describeActive,
+  installFocusLog,
+  resetFocusToTop,
+  type ActiveInfo,
+  type DescribeOptions,
+} from './page-scripts.js';
 
 /** One stop of a focus walk: the evidence shape (`FocusStop`) plus what the checks need. */
 export interface WalkStop extends ActiveInfo {
@@ -9,7 +16,10 @@ export interface WalkStop extends ActiveInfo {
 }
 
 export type WalkEnd =
-  /** Focus left the document (browser UI / body): the whole Tab order was seen. */
+  /**
+   * Focus left the document (browser UI / body) with nothing receiving it: the whole Tab order
+   * was seen. Focus that a script removed from the element Tab reached is a `dropped` stop instead.
+   */
   | 'wrapped'
   /** A stop repeated: Tab is circling. */
   | 'cycle'
@@ -33,11 +43,15 @@ export interface WalkOptions {
   overlaySelector?: string | null;
   /** 'Tab' (default) or 'Shift+Tab'. */
   key?: 'Tab' | 'Shift+Tab';
-  /** Called while each new stop has focus. It may blur, but must leave the stop focused. */
+  /**
+   * Called while each new stop has focus. It may blur, but must leave the stop focused. Not
+   * called for `dropped` stops: they lost focus before the walk read them.
+   */
   onStop?: (stop: WalkStop) => Promise<void>;
   /**
-   * Called right after every Tab press with what has focus (null = body / outside the document),
-   * before `onStop`. Used to see what the press itself caused (SC 3.2.1).
+   * Called after every Tab press with what has focus one tick later (null = body / outside the
+   * document; a `dropped` stop when a script removed focus from the element Tab reached), before
+   * `onStop`. Used to see what the press itself caused (SC 3.2.1).
    */
   onPress?: (info: ActiveInfo | null, press: number) => Promise<void>;
 }
@@ -72,25 +86,36 @@ export function toFocusStop(stop: WalkStop, backward = false): FocusStop {
  * Walks the Tab order with real key presses, from the top of the document, until focus leaves
  * the document, a stop repeats, or `maxStops` is reached. Never predicts the order from
  * tabindex or DOM order: shadow DOM, inert, iframes and CSS all change it.
+ *
+ * Each press is read one tick later (after one macrotask). When a script removed focus from the
+ * element Tab reached (failure F55), that element is recorded as a `dropped` stop and the walk
+ * goes on: the browser keeps its place in the Tab order, so the next Tab moves past it.
  */
 export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkResult> {
   const key = options.key ?? 'Tab';
   const overlay = options.overlaySelector ?? null;
+  await page.evaluate(installFocusLog);
   const fromTop = await page.evaluate(resetFocusToTop);
   const stops: WalkStop[] = [];
   const sequence: (string | null)[] = [];
   const seen = new Set<string>();
   let end: WalkEnd = 'max';
+  // Every press, including those inside a frame or an element's own controls, is read one tick
+  // later and sees focus that a script removed.
+  const read: DescribeOptions = { overlay, settle: true, lastFocused: true };
+  const pressAndRead = async (): Promise<ActiveInfo | null> => {
+    await page.evaluate(clearFocusLog);
+    await page.keyboard.press(key);
+    return page.evaluate(describeActive, read);
+  };
 
   for (let presses = 0; presses < options.maxStops; presses++) {
-    await page.keyboard.press(key);
-    let info = await page.evaluate(describeActive, overlay);
+    let info = await pressAndRead();
     if (info?.frame && seen.has(info.selector)) {
       // Tab is moving inside the iframe; keep pressing until focus comes back out.
       let inside = 0;
       while (info?.frame && seen.has(info.selector) && inside < MAX_FRAME_PRESSES) {
-        await page.keyboard.press(key);
-        info = await page.evaluate(describeActive, overlay);
+        info = await pressAndRead();
         inside++;
       }
       if (inside >= MAX_FRAME_PRESSES) {
@@ -111,8 +136,7 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
         info.selector === sequence.at(-1) &&
         inside < MAX_INNER_PRESSES
       ) {
-        await page.keyboard.press(key);
-        info = await page.evaluate(describeActive, overlay);
+        info = await pressAndRead();
         inside++;
       }
     }
@@ -130,7 +154,7 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
     seen.add(info.selector);
     const stop = toWalkStop(info, stops.length);
     stops.push(stop);
-    if (options.onStop) await options.onStop(stop);
+    if (options.onStop && !stop.dropped) await options.onStop(stop);
   }
   return { stops, sequence, end, fromTop };
 }

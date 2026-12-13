@@ -18,7 +18,9 @@ Something big happens just because keyboard focus moved onto an element, before 
 - a new window opens (`violation`);
 - a form is submitted (`likely`);
 - a modal dialog opens (`likely`);
-- a script moves focus to another element, or removes focus so it falls back to the page (`likely`).
+- a script moves focus to another element (`likely`).
+
+A script that removes focus altogether, so it falls back to the page, is failure F55 and is reported once, by [`keyboard/focus-removed`](focus-removed.md) (`violation`).
 
 Showing a hint, expanding a menu or highlighting a field on focus is a change of _content_, not of context, and is fine.
 
@@ -28,19 +30,19 @@ Keyboard-only users, switch users and screen reader users. They explore a page b
 
 ## How it's measured
 
-During the real Tab walk (the same one the other keyboard rules use), a recorder in the page logs what each Tab press caused. The log starts over on every Tab keydown, so the engine's own blur and refocus between presses are never blamed on a stop.
+During the real Tab walk (the same one the other keyboard rules use), a recorder in the page logs what each Tab press caused, and the walk reads it one tick after the press. The log starts over on every Tab keydown, so the engine's own blur and refocus between presses are never blamed on a stop.
 
 - **Navigation:** a route answers main-frame requests for another document with a local `204 No Content`, so the browser stays on the page, the walk continues and nothing reaches the server. A navigation counts only if the page also announced it (`beforeunload`) during that press. Changes of only the `#hash` are ignored.
 - **New window:** `window.open()` is replaced by a recorder that returns `null`, so no window really opens.
 - **Form submitted:** a `submit` event during the press.
 - **Modal opened:** a `<dialog>` opened with `showModal()` or a visible `aria-modal="true"` element that wasn't there before the press.
-- **Focus moved or removed:** the element Tab landed on is not what has focus at the end of the press. Focus moved into a descendant (composite widgets that delegate focus to their active item) and hidden 1-pixel sentinels (focus traps that wrap focus around a dialog) are not reported.
+- **Focus moved:** the element Tab landed on is not what has focus at the end of the press. The recorder listens for `focus` as well as `focusin`: when a `focus` handler moves focus on, Chromium never fires `focusin` for the element Tab reached. Focus moved into a descendant (composite widgets that delegate focus to their active item, including a web component's host handing focus to its shadow root), hidden 1-pixel sentinels (focus traps that wrap focus around a dialog) and a focus trap bringing focus back into a modal dialog that was already open are not reported.
 
-Navigation and new windows are certain changes of context, so they are `violation`. The others are `likely`: a submit handler may only validate, and moving focus is sometimes part of a pattern a person should confirm. Changes made later by a timer (after the press has finished) are not caught.
+Navigation and new windows are certain changes of context, so they are `violation`. The others are `likely`: a submit handler may only validate, and moving focus is sometimes part of a pattern a person should confirm. Changes made by a timer later than one tick after the press are not caught.
 
 ## How to fix
 
-Change context only when the user activates a control or submits a form. Show help inline instead of opening a window or dialog on focus, and never move or remove focus from a `focus` handler.
+Change context only when the user activates a control or submits a form. Show help inline instead of opening a window or dialog on focus, and never move focus away from a `focus` handler.
 
 ```html
 <!-- Before: tabbing onto the field opens a window -->
@@ -60,4 +62,6 @@ Change context only when the user activates a control or submits a form. Show he
 
 - Barrier: [`fixtures/site/keyboard/context-change-on-focus.html`](../../../fixtures/site/keyboard/context-change-on-focus.html) (the Email field opens a window on focus)
 - Barrier: [`fixtures/site/keyboard/context-change-on-focus-navigation.html`](../../../fixtures/site/keyboard/context-change-on-focus-navigation.html) (section links load their page on focus)
+- Barrier: [`fixtures/site/keyboard/context-change-on-focus-moved.html`](../../../fixtures/site/keyboard/context-change-on-focus-moved.html) (the Country field's focus handler moves focus to Postcode)
 - Correct pattern: [`fixtures/site/keyboard/context-change-on-focus-ok.html`](../../../fixtures/site/keyboard/context-change-on-focus-ok.html)
+- Correct pattern: [`fixtures/site/keyboard/context-change-on-focus-moved-ok.html`](../../../fixtures/site/keyboard/context-change-on-focus-moved-ok.html) (an address picker hands focus to its own search field)

@@ -1,5 +1,10 @@
 import type { Page } from '@clear-a11y/browser';
-import { resetFocusToTop, type ActiveInfo } from './page-scripts.js';
+import {
+  clearFocusLog,
+  installFocusLog,
+  resetFocusToTop,
+  type ActiveInfo,
+} from './page-scripts.js';
 import { escapesSet, walkFocus } from './walker.js';
 
 const info = (selector: string): ActiveInfo => ({
@@ -19,8 +24,11 @@ const info = (selector: string): ActiveInfo => ({
   hits: [],
 });
 
-/** A page whose Tab order is `order`; `null` means focus left the document. */
-function fakePage(order: readonly (string | null)[]) {
+/**
+ * A page whose Tab order is `order`; `null` means focus left the document, and `{ dropped }` an
+ * element that received focus and lost it again at once (nothing has focus).
+ */
+function fakePage(order: readonly (string | null | { dropped: string } | { frame: string })[]) {
   let presses = 0;
   const page = {
     keyboard: {
@@ -28,14 +36,82 @@ function fakePage(order: readonly (string | null)[]) {
         presses++;
       },
     },
-    evaluate: async (fn: unknown) => {
+    evaluate: async (fn: unknown, arg?: unknown) => {
       if (fn === resetFocusToTop) return true;
-      const selector = order[presses - 1];
-      return selector === undefined || selector === null ? null : info(selector);
+      if (fn === installFocusLog || fn === clearFocusLog) return undefined;
+      const entry = order[presses - 1];
+      if (entry === undefined || entry === null) return null;
+      if (typeof entry === 'string') return info(entry);
+      if ('frame' in entry) return { ...info(entry.frame), frame: true };
+      // Only the walker's after-press read asks for the element that last received focus.
+      const lastFocused = typeof arg === 'object' && arg !== null && 'lastFocused' in arg;
+      return lastFocused ? { ...info(entry.dropped), dropped: true } : null;
     },
   };
   return { page: page as unknown as Page, presses: () => presses };
 }
+
+describe('walkFocus when a script removes focus (F55)', () => {
+  it('records the stop as dropped and walks on to the rest of the page', async () => {
+    const { page } = fakePage(['#a', { dropped: '#blurs' }, '#b', null]);
+    const measured: string[] = [];
+    const walk = await walkFocus(page, {
+      maxStops: 10,
+      onStop: async (s) => {
+        measured.push(s.selector);
+      },
+    });
+    expect(walk.end).toBe('wrapped');
+    expect(walk.stops.map((s) => [s.selector, s.dropped ?? false])).toEqual([
+      ['#a', false],
+      ['#blurs', true],
+      ['#b', false],
+    ]);
+    expect(walk.sequence).toEqual(['#a', '#blurs', '#b', null]);
+    // onStop runs only while a stop has focus: a dropped stop has nothing to measure.
+    expect(measured).toEqual(['#a', '#b']);
+  });
+
+  it('passes the dropped stop to onPress', async () => {
+    const { page } = fakePage([{ dropped: '#blurs' }, null]);
+    const pressed: (string | null)[] = [];
+    await walkFocus(page, {
+      maxStops: 10,
+      onPress: async (i) => {
+        pressed.push(i ? `${i.selector}${i.dropped ? ' (dropped)' : ''}` : null);
+      },
+    });
+    expect(pressed).toEqual(['#blurs (dropped)', null]);
+  });
+
+  it('walks on after a dropped stop that follows an iframe or an element with its own controls', async () => {
+    const { page } = fakePage([
+      { frame: '#frame' },
+      { frame: '#frame' },
+      { dropped: '#after-frame' },
+      '#video',
+      '#video',
+      { dropped: '#after-video' },
+      '#end',
+      null,
+    ]);
+    const walk = await walkFocus(page, { maxStops: 20 });
+    expect(walk.end).toBe('wrapped');
+    expect(walk.stops.map((s) => [s.selector, s.dropped ?? false])).toEqual([
+      ['#frame', false],
+      ['#after-frame', true],
+      ['#video', false],
+      ['#after-video', true],
+      ['#end', false],
+    ]);
+  });
+
+  it("ends 'cycle' when Tab comes back to a dropped stop", async () => {
+    const { page } = fakePage([{ dropped: '#blurs' }, '#a', { dropped: '#blurs' }]);
+    const walk = await walkFocus(page, { maxStops: 10 });
+    expect(walk.end).toBe('cycle');
+  });
+});
 
 describe('walkFocus end', () => {
   it('walks on through an element that keeps focus for a few presses (built-in controls)', async () => {
