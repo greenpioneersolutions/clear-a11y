@@ -69,4 +69,4 @@ Each dropped stop is reported once, by this rule only:
 ## Examples
 
 - Barrier: [`fixtures/site/keyboard/focus-removed.html`](../../../fixtures/site/keyboard/focus-removed.html) (menu links call `blur()` on focus; a button blurs itself on the next tick)
-- Correct pattern: [`fixtures/site/keyboard/focus-removed-ok.html`](../../../fixtures/site/keyboard/focus-removed-ok.html) (a custom focus style, a hint shown on focus, and a mouse-only `mousedown` trick)
+- Correct pattern: [`fixtures/site/keyboard/focus-removed-ok.html`](../../../fixtures/site/keyboard/focus-removed-ok.html) (a custom focus style, a focus handler that only highlights a box, and a mouse-only `mousedown` trick)

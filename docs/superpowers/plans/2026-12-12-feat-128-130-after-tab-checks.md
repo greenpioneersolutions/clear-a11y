@@ -19,7 +19,7 @@ Walked `w3c-bad/before/home.html` with the walker and ran the engine on all four
 
 1. **Fixtures** (generators), with `fixtures/expected/keyboard/*.json`:
    - `keyboard/focus-removed.html`: two header links with `onfocus="this.blur()"` and a button whose focus listener blurs it in `setTimeout(0)`, then a normal link. Expected `keyboard/focus-removed` on the three, `violation`.
-   - `keyboard/focus-removed-ok.html`: a restyled focus indicator instead of a removed one, a focus handler that shows a hint, and the mouse-only `mousedown` + `preventDefault` trick. Zero findings.
+   - `keyboard/focus-removed-ok.html`: a restyled focus indicator instead of a removed one, a focus handler that only highlights a box, and the mouse-only `mousedown` + `preventDefault` trick. Zero findings.
    - `keyboard/context-change-on-focus-moved.html`: a Country field whose `focus` handler moves focus to Postcode. Expected `keyboard/context-change-on-focus` on `#country`.
    - `keyboard/context-change-on-focus-moved-ok.html`: a wrapper whose `focus` handler hands focus to its own search field, and a web component whose host does the same with its shadow root. Zero findings.
    - `keyboard/modal-focus-listener-trap-ok.html`: a modal open on load whose capture-phase `focus` listener brings focus back inside. Zero findings.

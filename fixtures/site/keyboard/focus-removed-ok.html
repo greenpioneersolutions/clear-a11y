@@ -11,8 +11,8 @@
       main { padding: 16px; max-width: 40rem; }
       a { color: #1a5fb4; }
       button { font: inherit; padding: 8px 16px; min-height: 44px; }
-      .hint { margin: 4px 0 0; color: #3d3d3d; }
-      .hint[hidden] { display: none; }
+      .order { padding: 8px; border: 2px solid transparent; }
+      .order.active { border-color: #1a5fb4; }
       a:focus { outline: none; }
       a:focus-visible { outline: none; background: #1a5fb4; color: #fff; box-shadow: 0 0 0 3px #1a5fb4; }
       button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
@@ -20,8 +20,9 @@
   </head>
   <body>
     <!-- Correct pattern: the menu replaces the default outline with its own focus style instead of
-         taking focus away. The Order button shows a hint on focus (a change of content), and the
-         mouse-only trick (preventDefault on mousedown) never runs for keyboard users. -->
+         taking focus away. The Order button's focus handler only highlights its box (a change of
+         presentation), and the mouse-only trick (preventDefault on mousedown) never runs for
+         keyboard users. -->
     <header>
       <nav aria-label="Main">
         <ul>
@@ -34,15 +35,16 @@
     <main>
       <h1>Fresh every morning</h1>
       <p>Sourdough, rye and seeded loaves come out of the oven at seven.</p>
-      <button id="order" type="button" aria-describedby="order-hint">Order for collection</button>
-      <p class="hint" id="order-hint" hidden>Orders placed before 4pm are ready the next morning.</p>
+      <div class="order" id="order-box">
+        <button id="order" type="button">Order for collection</button>
+      </div>
       <p><a id="opening-hours" href="#hours">Opening hours</a></p>
     </main>
     <script>
       const order = document.getElementById('order');
-      const hint = document.getElementById('order-hint');
-      order.addEventListener('focus', () => { hint.hidden = false; });
-      order.addEventListener('blur', () => { hint.hidden = true; });
+      const box = document.getElementById('order-box');
+      order.addEventListener('focus', () => box.classList.add('active'));
+      order.addEventListener('blur', () => box.classList.remove('active'));
     </script>
   </body>
 </html>
