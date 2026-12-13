@@ -1,4 +1,4 @@
-import { ensureHelpers, type Page, type StateMeta } from '@clear-a11y/browser';
+import { ensureHelpers, type Page, type PassInput, type StateMeta } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createKeyboardEngine } from '../src/index.js';
@@ -46,6 +46,9 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/overlay-focus-not-moved-ok.html',
       'keyboard/skip-link-broken-ok.html',
       'keyboard/skip-link-missing-ok.html',
+      'keyboard/skip-link-missing-layout-nav-ok.html',
+      'keyboard/skip-link-lands-before-nav-ok.html',
+      'keyboard/skip-button-ok.html',
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'wcag/1-2-2-captions-ok.html',
@@ -291,6 +294,84 @@ describe('engine-keyboard (integration)', () => {
       selector: '#site-header',
     });
     expect(f.tier).toBe('needs-review');
+  });
+
+  describe('bypass blocks (2.4.1)', () => {
+    const scanWithPasses = async (path: string) => {
+      const fx = await harness.open(path);
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      return { findings, passes };
+    };
+
+    it('asks about a menu laid out in a table when the only heading is above it', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-layout-nav.html',
+      );
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#site-menu',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({
+        leadingNavStops: 6,
+        hasHeadingAfterBlockStart: false,
+      });
+      expect(passes).toEqual([]);
+    });
+
+    it('asks when the skip link lands before the menu it should skip', async () => {
+      const { findings, passes } = await scanWithPasses('keyboard/skip-link-lands-before-nav.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#recipe-menu',
+      });
+      expect(f.message).toContain('`#page`');
+      expect(f.evidence.data).toMatchObject({ leadingNavStops: 6, skipLinksFollowed: ['#page'] });
+      expect(f.evidence.focusPath?.[0]?.name).toBe('Breakfast');
+      expect(passes).toEqual([]);
+    });
+
+    it('records a page-level pass when skip links lead past every menu (ADR 0003)', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-lands-before-nav-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({
+          ruleId: 'keyboard/skip-link-missing',
+          wcag: ['2.4.1'],
+          selector: 'html',
+        }),
+      ]);
+      expect(passes[0]?.evidence?.data).toMatchObject({
+        skipLinks: [{ href: '#page' }, { href: '#recipe' }],
+      });
+    });
+
+    it('presses a scripted skip button and records the pass it verified', async () => {
+      const { findings, passes } = await scanWithPasses('keyboard/skip-button-ok.html');
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({ ruleId: 'keyboard/skip-link-missing', selector: 'html' }),
+      ]);
+      expect(passes[0]?.evidence?.data).toMatchObject({ skipLinks: [{ href: '#recipe' }] });
+    });
+
+    it('records no pass when headings, not a skip link, are the bypass', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-layout-nav-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([]);
+    });
+
+    it('records no pass when the only skip link is broken', async () => {
+      const { passes } = await scanWithPasses('keyboard/skip-link-broken.html');
+      expect(passes).toEqual([]);
+    });
   });
 
   describe('overlay states (stateMeta from the state explorer)', () => {

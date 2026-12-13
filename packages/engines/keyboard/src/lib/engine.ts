@@ -1,4 +1,10 @@
-import { captureElement, gotoAndSettle, type Engine, type PageContext } from '@clear-a11y/browser';
+import {
+  captureElement,
+  gotoAndSettle,
+  type Engine,
+  type Page,
+  type PageContext,
+} from '@clear-a11y/browser';
 import {
   createFinding,
   type Evidence,
@@ -45,11 +51,18 @@ import {
 } from '../rules/overlay-focus-not-moved.js';
 import {
   detectSkipLinkBroken,
+  isSkipButtonCandidate,
   isSkipLinkCandidate,
   skipLinkBrokenRule,
   skipTargetId,
 } from '../rules/skip-link-broken.js';
-import { detectSkipLinkMissing, skipLinkMissingRule } from '../rules/skip-link-missing.js';
+import {
+  bypassVerified,
+  detectSkipLinkMissing,
+  leadingBlockLength,
+  MAX_SKIP_HOPS,
+  skipLinkMissingRule,
+} from '../rules/skip-link-missing.js';
 import { startContextWatch, type ContextWatch } from './context-watch.js';
 import { collectClickCandidates } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
@@ -61,12 +74,17 @@ import {
   inModalWithCloseControl,
   hasFocusableAfter,
   landedAfter,
-  leadingNavStops,
+  blockContainer,
+  documentSelector,
+  headingAfter,
+  landingIndex,
+  leadingStopFacts,
   linkInfo,
   listTabbable,
   nextFrames,
   pageStructure,
   refocus,
+  skipButtonTarget,
   skipTargetExists,
   visibleText,
 } from './page-scripts.js';
@@ -780,61 +798,167 @@ export async function checkClickable(
   }
 }
 
+/**
+ * SC 2.4.1. Follows the page's skip links from the top (a skip link can land on another one, as
+ * in a site header around an embedded app), reporting broken ones. From where the last working
+ * skip link lands (or the top of the page), a block of five or more navigation stops with no
+ * skip link, no main landmark and no heading after it is `skip-link-missing`. When the skip links
+ * leave no such block, the bypass is verified and recorded as a pass for the page (ADR 0003), so
+ * axe's page-level `bypass` question is settled by the runner.
+ */
 async function checkSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
   const { page } = ctx;
-  let hasSkipLink = false;
-  for (const stop of walk.stops.slice(0, 3)) {
-    const info = await page.evaluate(linkInfo, stop.selector);
-    if (!info || !isSkipLinkCandidate(info.name, info.href)) continue;
-    hasSkipLink = true;
-    const id = skipTargetId(info.href as string);
-    const targetExists = await page.evaluate(skipTargetExists, id);
-    let landedAfterTarget: boolean | undefined;
-    if (targetExists && (await page.evaluate(hasFocusableAfter, id))) {
-      await page.evaluate(refocus, stop.selector);
-      await page.keyboard.press('Enter');
-      await page.evaluate(nextFrames);
-      await page.keyboard.press('Tab');
-      landedAfterTarget = (await page.evaluate(landedAfter, id)) ?? undefined;
+  const selectors = walk.stops.map((s) => s.selector);
+  let start = 0;
+  let workingSkipLinks = 0;
+  let unverified = false;
+  const followed: { selector: string; href: string; landedAt: number }[] = [];
+  for (let hop = 0; hop < MAX_SKIP_HOPS; hop++) {
+    let next: number | null = null;
+    for (const stop of walk.stops.slice(start, start + 3)) {
+      const info = await page.evaluate(linkInfo, stop.selector);
+      if (!info) continue;
+      if (info.isButton && isSkipButtonCandidate(info.name)) {
+        // A scripted skip control: press it, then measure like a link. It has no href to check
+        // in advance, so a button that goes nowhere measurable is left unverified, not broken.
+        await page.evaluate(refocus, stop.selector);
+        await page.keyboard.press('Enter');
+        await page.evaluate(nextFrames);
+        const id = await page.evaluate(skipButtonTarget, stop.selector);
+        const landing =
+          id && (await page.evaluate(hasFocusableAfter, id))
+            ? await pressTabAndLand(page, id, selectors)
+            : -1;
+        if (landing <= stop.index) {
+          unverified = true;
+          continue;
+        }
+        workingSkipLinks++;
+        followed.push({ selector: stop.selector, href: `#${id}`, landedAt: landing });
+        next ??= landing;
+        continue;
+      }
+      if (!isSkipLinkCandidate(info.name, info.href)) continue;
+      const id = skipTargetId(info.href as string);
+      const targetExists = await page.evaluate(skipTargetExists, id);
+      let landedAfterTarget: boolean | undefined;
+      if (targetExists && (await page.evaluate(hasFocusableAfter, id))) {
+        await page.evaluate(refocus, stop.selector);
+        await page.keyboard.press('Enter');
+        await page.evaluate(nextFrames);
+        await page.keyboard.press('Tab');
+        landedAfterTarget = (await page.evaluate(landedAfter, id)) ?? undefined;
+      }
+      if (detectSkipLinkBroken({ targetExists, landedAfterTarget })) {
+        await out.add({
+          rule: skipLinkBrokenRule,
+          selector: stop.selector,
+          role: stop.role,
+          name: stop.name,
+          confidence: 0.95,
+          message: targetExists
+            ? `After activating the skip link ${label(stop)}, the next Tab does not land in or after \`#${id}\`. ${WHO} still have to Tab through the repeated content.`
+            : `The skip link ${label(stop)} points at \`#${id}\`, which does not exist on the page. ${WHO} still have to Tab through the repeated content.`,
+          evidence: {
+            focusPath: pathAround(walk.stops, stop.index),
+            data: { href: info.href, targetExists, landedAfterTarget: landedAfterTarget ?? null },
+          },
+        });
+        unverified = true;
+        continue;
+      }
+      if (landedAfterTarget !== true) {
+        // A skip link we couldn't operate (no focusable after its target): it may well work.
+        unverified = true;
+        continue;
+      }
+      const landing = await page.evaluate(landingIndex, [id, selectors] as [string, string[]]);
+      if (landing <= stop.index) {
+        unverified = true;
+        continue;
+      }
+      workingSkipLinks++;
+      followed.push({ selector: stop.selector, href: info.href as string, landedAt: landing });
+      next ??= landing;
     }
-    if (!detectSkipLinkBroken({ targetExists, landedAfterTarget })) continue;
-    await out.add({
-      rule: skipLinkBrokenRule,
-      selector: stop.selector,
-      role: stop.role,
-      name: stop.name,
-      confidence: 0.95,
-      message: targetExists
-        ? `After activating the skip link ${label(stop)}, the next Tab does not land in or after \`#${id}\`. ${WHO} still have to Tab through the repeated content.`
-        : `The skip link ${label(stop)} points at \`#${id}\`, which does not exist on the page. ${WHO} still have to Tab through the repeated content.`,
-      evidence: {
-        focusPath: pathAround(walk.stops, stop.index),
-        data: { href: info.href, targetExists, landedAfterTarget: landedAfterTarget ?? null },
-      },
-    });
+    if (next === null) break;
+    start = next;
   }
-
-  if (hasSkipLink) return;
-  const structure = await page.evaluate(pageStructure);
-  const nav = await page.evaluate(
-    leadingNavStops,
-    walk.stops.slice(0, 40).map((s) => s.selector),
-  );
-  if (
-    !detectSkipLinkMissing({ hasSkipLink, ...structure, leadingNavStops: nav.count }) ||
-    !nav.container
-  ) {
+  // A skip link that is broken or couldn't be checked: skip-link-broken reports the first, and a
+  // human can see the second. Don't also call the bypass missing.
+  if (unverified && workingSkipLinks === 0) return;
+  if (start >= walk.stops.length) {
+    if (!unverified) await recordBypassPass(ctx, workingSkipLinks, 0, followed);
     return;
   }
-  await out.add({
-    rule: skipLinkMissingRule,
-    selector: nav.container,
-    confidence: 0.5,
-    message: `${WHO} must press Tab ${nav.count} times to get past this navigation, and the page has no skip link, no main landmark and no headings to jump past it.`,
-    question: 'Can keyboard users skip this repeated navigation block some other way?',
+
+  const ahead = selectors.slice(start, start + 40);
+  const facts = await page.evaluate(leadingStopFacts, ahead);
+  const count = leadingBlockLength(facts);
+  const hasSkipLinkAhead = unverified;
+  const structure = await page.evaluate(pageStructure);
+  const hasHeadingAfter = await page.evaluate(headingAfter, ahead[0] as string);
+  if (
+    detectSkipLinkMissing({
+      hasSkipLink: hasSkipLinkAhead,
+      hasMainLandmark: structure.hasMainLandmark,
+      hasHeadings: hasHeadingAfter,
+      leadingNavStops: count,
+    })
+  ) {
+    const container = await page.evaluate(blockContainer, ahead.slice(0, count));
+    if (!container) return;
+    const after = followed.at(-1);
+    await out.add({
+      rule: skipLinkMissingRule,
+      selector: container,
+      confidence: 0.5,
+      message: after
+        ? `The skip link \`${after.href}\` lands before this block of navigation, and ${WHO_LOWER} must still press Tab ${count} times to get past it. Nothing after the skip link lets them jump past it: no further skip link, no main landmark and no heading after the block.`
+        : `${WHO} must press Tab ${count} times to get past this navigation, and the page has no skip link, no main landmark and no heading after it to jump past it.`,
+      question: 'Can keyboard users skip this repeated navigation block some other way?',
+      evidence: {
+        focusPath: walk.stops.slice(start, start + count + 1).map((s) => toFocusStop(s)),
+        data: {
+          leadingNavStops: count,
+          hasMainLandmark: structure.hasMainLandmark,
+          hasHeadings: structure.hasHeadings,
+          hasHeadingAfterBlockStart: hasHeadingAfter,
+          skipLinksFollowed: followed.map((f) => f.href),
+        },
+      },
+    });
+    return;
+  }
+  if (!unverified) await recordBypassPass(ctx, workingSkipLinks, count, followed);
+}
+
+/** Presses Tab and returns the walk index of the first stop in or after `#id` if focus got there, else -1. */
+async function pressTabAndLand(page: Page, id: string, selectors: string[]): Promise<number> {
+  await page.keyboard.press('Tab');
+  if ((await page.evaluate(landedAfter, id)) !== true) return -1;
+  return page.evaluate(landingIndex, [id, selectors] as [string, string[]]);
+}
+
+/** Records the verified bypass as a page-level 2.4.1 pass (ADR 0003), when it is verified. */
+async function recordBypassPass(
+  ctx: PageContext,
+  workingSkipLinks: number,
+  leadingNavStopsAfter: number,
+  followed: readonly { selector: string; href: string; landedAt: number }[],
+): Promise<void> {
+  if (!ctx.recordPass || !bypassVerified({ workingSkipLinks, leadingNavStopsAfter })) return;
+  const selector = await ctx.page.evaluate(documentSelector).catch(() => null);
+  if (!selector) return;
+  ctx.recordPass({
+    ruleId: skipLinkMissingRule.id,
+    wcag: [...skipLinkMissingRule.wcag],
+    selector,
     evidence: {
-      focusPath: walk.stops.slice(0, nav.count + 1).map((s) => toFocusStop(s)),
-      data: { leadingNavStops: nav.count, ...structure },
+      data: {
+        skipLinks: followed.map((f) => ({ selector: f.selector, href: f.href })),
+        leadingNavStopsAfter,
+      },
     },
   });
 }

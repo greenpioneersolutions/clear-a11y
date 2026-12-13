@@ -12,7 +12,9 @@ tier: needs-review
 
 ## What it catches
 
-A block of navigation links comes before the content (five or more Tab stops), and the page has no skip link, no `main` landmark and no headings to jump past it.
+A block of navigation links comes before the content (five or more Tab stops), and nothing lets users jump past it: no skip link, no `main` landmark and no heading after the block.
+
+It also catches a skip link that works but lands _before_ a block of navigation, for example one that points at a wrapper which starts with the site menu, or one that skips the site header of an embedded app but lands on the app's own menu.
 
 ## Who it affects
 
@@ -37,14 +39,27 @@ Keyboard-only and switch users press Tab through the same links on every page. S
 
 ## How it's detected
 
-Only in the default state. The engine counts the consecutive Tab stops from the start of the page that sit inside `nav`, `header`, `[role=navigation]` or `[role=banner]`. With five or more, no skip link among the first stops, no `main`/`[role=main]` and no headings, it asks for review. The finding targets the first navigation container.
+Only in the default state.
+
+1. **Follow the skip links.** If one of the first three Tab stops is a skip link (an in-page link whose name talks about skipping, jumping or going to the content), the engine activates it and presses Tab. When focus lands inside or after the target, it carries on from there, and does the same with any skip link among the first three stops at that point (up to three in a row). A skip link whose target is missing, or that doesn't move focus, is reported by [`keyboard/skip-link-broken`](skip-link-broken.md) instead.
+2. **Measure the block.** From where the last skip link landed (or the top of the page), it counts the run of Tab stops that form one navigation block: stops inside `nav`, `header`, `[role=navigation]` or `[role=banner]`, and links or selects packed together with no more than 30 characters of visible text between them. The second part catches menus laid out with tables or `div`s, which have no navigation markup to go by.
+3. **Ask.** With five or more stops in the block, no further skip link, no `main`/`[role=main]` and no heading after the start of the block, it asks for review. A heading above the block (a site title over the menu) doesn't count, because jumping to it doesn't get past the menu. The finding targets the navigation container around the first stop, or else the element that holds the whole block.
+
+### Verified passes
+
+When the engine followed at least one working skip link and found no block of five or more navigation stops where it landed, it records a verified pass for SC 2.4.1 on the page (`html`), as described in [ADR 0003](../../adr/0003-engine-pass-records.md). The runner uses it to settle axe's page-level `static/bypass` question on the same page view. Landmarks and headings alone don't produce a pass, since the keyboard engine doesn't operate them.
 
 ## Limitations
 
-- Navigation built without `nav`/`header` markup isn't recognized as navigation.
-- It cannot tell whether the block repeats across pages; it only sees one page.
+- It cannot tell whether the block repeats across pages; it only sees one page. That is why it asks instead of reporting a violation.
+- A run of links packed into the content (a long list of related articles with no heading) can look like navigation.
+- Headings count as a way past the block even though keyboard users without a screen reader can't use them; WCAG accepts headings ([H69](https://www.w3.org/WAI/WCAG22/Techniques/html/H69)).
 
 ## Examples
 
 - Barrier: [`fixtures/site/keyboard/skip-link-missing.html`](../../../fixtures/site/keyboard/skip-link-missing.html)
 - Correct pattern: [`fixtures/site/keyboard/skip-link-missing-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-ok.html)
+- Barrier, menu in a layout table with the only heading above it: [`fixtures/site/keyboard/skip-link-missing-layout-nav.html`](../../../fixtures/site/keyboard/skip-link-missing-layout-nav.html)
+- Correct pattern, the same menu with a heading after it: [`fixtures/site/keyboard/skip-link-missing-layout-nav-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-layout-nav-ok.html)
+- Barrier, skip link that lands before the menu: [`fixtures/site/keyboard/skip-link-lands-before-nav.html`](../../../fixtures/site/keyboard/skip-link-lands-before-nav.html)
+- Correct pattern, skip links that lead past every menu: [`fixtures/site/keyboard/skip-link-lands-before-nav-ok.html`](../../../fixtures/site/keyboard/skip-link-lands-before-nav-ok.html)
