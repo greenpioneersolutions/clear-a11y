@@ -12,7 +12,9 @@ tier: needs-review
 
 ## What it catches
 
-Only on pages with a key listener on `window`, `document`, `<html>` or `<body>`: the engine reloads the page, removes focus from everything and presses each letter, digit and `/ ? . ,` once, with no modifier. Browsers do nothing for these keys when the page body has focus, so a key that moves focus, changes the page, scrolls or changes the URL is a single-character shortcut. If the page changes on its own (timers, animations), DOM changes are ignored and only focus, scroll and URL changes count.
+Only on pages with a key listener on `window`, `document`, `<html>` or `<body>`: the engine reloads the page, removes focus from everything and presses each letter, digit and `/ ? . , + - = [ ]` once, with no modifier. Browsers do nothing for these keys when the page body has focus, so a key that moves focus, changes the page, scrolls or changes the URL is a single-character shortcut. If the page changes on its own (timers, animations), DOM changes are ignored and only focus, scroll and URL changes count.
+
+Then it looks for a setting on the page that turns the shortcuts off or remaps them, by trying it. From a fresh load it toggles each visible checkbox, switch or radio button (up to 6, those whose label mentions shortcuts or keys first) and presses the keys again (up to 8 of them, reloading after each key that still works; a control that leaves the first two keys working is not a shortcut setting, and the trial stops). It also opens up to 2 buttons or disclosures whose name says they are about shortcuts ("Keyboard shortcuts", "Shortcut settings", "Hotkeys") and tries the toggles they reveal. A key that no longer does anything after a toggle has a working off or remap setting, which 2.1.4 allows, and is not reported. Other buttons are never clicked, because they might submit, delete or navigate. A shortcut that only works while a component has focus never fires in this probe, because nothing is focused.
 
 ## Who it affects
 
@@ -21,7 +23,7 @@ Only on pages with a key listener on `window`, `document`, `<html>` or `<body>`:
 
 ## Tier
 
-`needs-review`. 2.1.4 allows single-key shortcuts that can be turned off, remapped to include a modifier, or that only work while a specific component has focus; a settings page elsewhere can't be seen from here. See [Understanding 2.1.4 Character Key Shortcuts](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html).
+`needs-review`. 2.1.4 allows single-key shortcuts that can be turned off, remapped to include a modifier, or that only work while a specific component has focus. The engine accepts a setting it can prove on the page; a settings page elsewhere on the site, or a setting behind a button whose name doesn't mention shortcuts, can't be seen from here. See [Understanding 2.1.4 Character Key Shortcuts](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html).
 
 ## How to fix
 
@@ -34,7 +36,14 @@ document.addEventListener('keydown', (event) => {
 });
 ```
 
+```html
+<details>
+  <summary>Keyboard shortcuts</summary>
+  <label><input type="checkbox" id="shortcuts-on" checked /> Use single-key shortcuts</label>
+</details>
+```
+
 ## Examples
 
-- Barrier: [`fixtures/site/wcag/2-1-4-character-key-shortcuts.html`](../../../fixtures/site/wcag/2-1-4-character-key-shortcuts.html)
-- Correct pattern: [`fixtures/site/wcag/2-1-4-character-key-shortcuts-ok.html`](../../../fixtures/site/wcag/2-1-4-character-key-shortcuts-ok.html)
+- Barrier: [`fixtures/site/wcag/2-1-4-character-key-shortcuts.html`](../../../fixtures/site/wcag/2-1-4-character-key-shortcuts.html) and [`fixtures/site/wcag/2-1-4-character-key-shortcuts-symbol.html`](../../../fixtures/site/wcag/2-1-4-character-key-shortcuts-symbol.html) (`+` and `-`, with an unrelated checkbox that doesn't turn them off)
+- Correct pattern: [`fixtures/site/wcag/2-1-4-character-key-shortcuts-ok.html`](../../../fixtures/site/wcag/2-1-4-character-key-shortcuts-ok.html) and [`fixtures/site/wcag/2-1-4-character-key-shortcuts-settings-ok.html`](../../../fixtures/site/wcag/2-1-4-character-key-shortcuts-settings-ok.html) (a "Keyboard shortcuts" disclosure with an off switch and an Alt remap)

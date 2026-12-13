@@ -7,7 +7,7 @@ export const characterKeyShortcutRule: RuleMeta = {
   tier: 'needs-review',
   title: 'Single-character keyboard shortcut',
   description:
-    'Pressing a single letter, digit or punctuation key (with no Ctrl, Alt or Meta) does something on the page even when no field or widget has focus. Speech input users trigger these shortcuts by accident when they dictate words, and keyboard users with tremors hit them by mistake. WCAG allows them only if they can be turned off, remapped to use a modifier, or only work while a specific component has focus; that needs a human to check.',
+    'Pressing a single letter, digit or punctuation key (with no Ctrl, Alt or Meta) does something on the page even when no field or widget has focus, and no control on the page turns it off. Speech input users trigger these shortcuts by accident when they dictate words, and keyboard users with tremors hit them by mistake. WCAG allows them only if they can be turned off, remapped to use a modifier, or only work while a specific component has focus; a setting elsewhere on the site needs a human to check.',
   fix: 'Use a modifier key (Ctrl/Alt/Meta) for shortcuts, offer a setting to turn single-key shortcuts off or remap them, or only listen while the related component has focus.',
 };
 
@@ -38,4 +38,44 @@ export function detectCharacterKeyShortcut(input: CharacterKeyShortcutInput): Ke
 }
 
 /** Keys the probe presses: letters, digits and the punctuation sites commonly bind. */
-export const SHORTCUT_KEYS = [...'abcdefghijklmnopqrstuvwxyz0123456789', '/', '?', '.', ','];
+export const SHORTCUT_KEYS = [
+  ...'abcdefghijklmnopqrstuvwxyz0123456789',
+  ...['/', '?', '.', ','],
+  // Zoom, add/remove and previous/next.
+  ...['+', '-', '=', '[', ']'],
+];
+
+/** One try at a control on the page that might turn single-key shortcuts off or remap them. */
+export interface ControlTrial {
+  /** The control's name (or selector). */
+  control: string;
+  /** Shortcut keys that did nothing any more after the control was toggled. */
+  stopped: string[];
+}
+
+/**
+ * Pure analysis for at/character-key-shortcut: the keys no control on the page turned off or
+ * remapped. For the others 2.1.4's exception applies: pressing the key alone does nothing once
+ * the person flips the control (turned off, or now needs a modifier).
+ */
+export function shortcutsLeftOn(
+  keys: readonly string[],
+  trials: readonly ControlTrial[],
+): string[] {
+  return keys.filter((k) => !trials.some((t) => t.stopped.includes(k)));
+}
+
+const OPENER_NAME = /\bshort\s?cuts?\b|\bhot\s?keys?\b|\baccess\s?keys?\b|\bkey\s?bindings?\b/i;
+
+/**
+ * True for a button whose name says it is about keyboard shortcuts ("Keyboard shortcuts",
+ * "Shortcut settings"): the probe clicks it to look for a setting behind it. Other buttons are
+ * never clicked, because they may submit, delete or navigate.
+ */
+export function isShortcutSettingsOpener(name: string): boolean {
+  return OPENER_NAME.test(name);
+}
+
+/** Toggles whose name mentions shortcuts or keys are tried first. */
+export const SHORTCUT_TOGGLE_NAME =
+  /short\s?cut|hot\s?key|\bkeys?\b|\bctrl\b|\balt\b|modifier|keyboard/i;

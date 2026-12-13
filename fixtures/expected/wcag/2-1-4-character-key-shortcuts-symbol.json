@@ -1,0 +1,15 @@
+{
+  "page": "wcag/2-1-4-character-key-shortcuts-symbol.html",
+  "title": "Floor plan viewer with + and - shortcuts",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "wcag/2-1-4-character-key-shortcuts-symbol#1",
+      "wcag": ["2.1.4"],
+      "selector": "html | body",
+      "layer": "at",
+      "description": "The + and - keys zoom the floor plan from anywhere on the page, with no modifier key and no way to turn them off or remap them.",
+      "ruleId": "at/character-key-shortcut"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Floor plan viewer with shortcuts you can turn off or remap</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .plan { width: 320px; height: 200px; border: 2px solid #1a4f8b; overflow: hidden; margin: 12px 0; }
+      .plan-inner { width: 100%; height: 100%; transform-origin: top left; display: grid; grid-template-columns: 1fr 1fr; }
+      .room { border: 1px solid #555; }
+      .plan:not(.named) .room span { display: none; }
+      label { display: block; margin: 8px 0; }
+      summary { cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Floor plan: Building A, level 2</h1>
+      <!-- Correct pattern: the single-key shortcuts can be turned off, or remapped to Alt+key,
+           from the "Keyboard shortcuts" settings on the page. WCAG 2.1.4's exception applies. -->
+      <p>Press + to zoom in and - to zoom out. You can turn these shortcuts off or change them.</p>
+      <p id="zoom-level">Zoom 100%</p>
+      <div class="plan" id="plan">
+        <div class="plan-inner" id="plan-inner">
+          <div class="room"><span>Meeting room</span></div>
+          <div class="room"><span>Kitchen</span></div>
+          <div class="room"><span>Open office</span></div>
+          <div class="room"><span>Quiet room</span></div>
+        </div>
+      </div>
+      <label><input type="checkbox" id="room-names" /> Show room names</label>
+      <details>
+        <summary>Keyboard shortcuts</summary>
+        <label><input type="checkbox" id="shortcuts-on" checked /> Use single-key shortcuts</label>
+        <label><input type="checkbox" id="shortcuts-alt" /> Use the Alt key with + and -</label>
+      </details>
+    </main>
+    <script>
+      let zoom = 100;
+      const settings = { enabled: true, needsAlt: false };
+      const setZoom = (z) => {
+        zoom = Math.max(50, Math.min(200, z));
+        document.getElementById('plan-inner').style.transform = `scale(${zoom / 100})`;
+        document.getElementById('zoom-level').textContent = `Zoom ${zoom}%`;
+      };
+      document.getElementById('room-names').addEventListener('change', (event) => {
+        document.getElementById('plan').classList.toggle('named', event.target.checked);
+      });
+      document.getElementById('shortcuts-on').addEventListener('change', (event) => {
+        settings.enabled = event.target.checked;
+      });
+      document.getElementById('shortcuts-alt').addEventListener('change', (event) => {
+        settings.needsAlt = event.target.checked;
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.target.closest('input, textarea, select')) return;
+        if (event.ctrlKey || event.metaKey) return;
+        if (!settings.enabled || event.altKey !== settings.needsAlt) return;
+        if (event.key === '+' || event.key === '=') setZoom(zoom + 25);
+        else if (event.key === '-') setZoom(zoom - 25);
+      });
+    </script>
+  </body>
+</html>
