@@ -337,7 +337,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   );
 
   await reportContextChanges(walk, contextChanges, out);
-  await reportFocusRemoved(walk, out);
+  await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(walk, out);
   await reportFocusVisible(walk, measures, out);
   await checkTrap(ctx, walk, tabbableCount, out);
@@ -388,8 +388,13 @@ async function reportContextChanges(
  * from it at once. The only owner of these stops: they are never measured for focus-not-visible
  * (the walk doesn't call `onStop` for them), and context-change-on-focus leaves removed focus here.
  */
-async function reportFocusRemoved(walk: WalkResult, out: Findings): Promise<void> {
+async function reportFocusRemoved(
+  walk: WalkResult,
+  overlaySelector: string | null,
+  out: Findings,
+): Promise<void> {
   for (const stop of walk.stops) {
+    if (overlaySelector && !stop.inOverlay) continue; // behind an open overlay: the default state reports it
     const result = detectFocusRemoved(stop);
     if (!result) continue;
     await out.add({
@@ -399,7 +404,7 @@ async function reportFocusRemoved(walk: WalkResult, out: Findings): Promise<void
       name: stop.name,
       wcag: result.wcag,
       confidence: 0.95,
-      message: `When ${label(stop)} receives keyboard focus, a script removes focus from it straight away, so focus falls back to the page. Sighted ${WHO_LOWER} cannot see where they are${result.control ? `, and ${WHO_LOWER} cannot activate it: Enter and Space have nothing to act on` : ''}.`,
+      message: `When ${label(stop)} receives keyboard focus, focus is lost straight away (a script blurs it or moves it in the page), so nothing has focus. Sighted ${WHO_LOWER} cannot see where they are${result.control ? `, and ${WHO_LOWER} cannot activate it: Enter and Space have nothing to act on` : ''}.`,
       evidence: {
         focusPath: pathAround(walk.stops, stop.index),
         data: { failure: 'F55', activeAfter: null, control: result.control },

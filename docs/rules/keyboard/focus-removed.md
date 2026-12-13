@@ -12,7 +12,7 @@ tier: violation
 
 ## What it catches
 
-Tab reaches a link, button or field, and a script takes focus away from it straight away, so nothing has focus. The usual cause is an old trick to hide the focus outline: `onfocus="this.blur()"`, or a `focus` listener that calls `blur()`, now or on the next tick. This is [failure F55](https://www.w3.org/WAI/WCAG22/Techniques/failures/F55).
+Tab reaches a link, button or field, and a script takes focus away from it straight away, so nothing has focus. The usual cause is an old trick to hide the focus outline: `onfocus="this.blur()"`, or a `focus` listener that calls `blur()`, now or on the next tick. This is [failure F55](https://www.w3.org/WAI/WCAG22/Techniques/failures/F55). A script that moves the focused element (or its container) to another place in the page, as some looping carousels do, loses focus the same way and is reported too: the user is left with nothing focused either way.
 
 ## Who it affects
 
@@ -50,7 +50,7 @@ To hide the outline only for mouse clicks, rely on `:focus-visible` (browsers do
 
 ## How it's detected
 
-During the Tab walk the engine reads each press one tick later (after one macrotask, so a `setTimeout(() => el.blur(), 0)` is caught too). A small listener in the page logs the element that received `focus` since the last Tab keydown. It is a capture listener on `window`, so it runs before the page's own handler. When nothing has focus at the read, the logged element is recorded as a dropped stop, and the walk carries on: the browser keeps its place in the Tab order, so the next Tab moves past it, as it does for a real user.
+During the Tab walk the engine reads each press one tick later (after one macrotask, so a `setTimeout(() => el.blur(), 0)` is caught too). A small listener in the page logs the elements that receive `focus`, and the walk clears the log right before each Tab press. It is a capture listener on `window`, so it runs before handlers on the element or the document. When nothing has focus at the read, the first element logged for that press (the one Tab reached, even if its handler passed focus on before it was lost) is recorded as a dropped stop, and the walk carries on: the browser keeps its place in the Tab order, so the next Tab moves past it, as it does for a real user.
 
 Each dropped stop is reported once, by this rule only:
 
@@ -59,10 +59,12 @@ Each dropped stop is reported once, by this rule only:
 
 ## Limitations
 
-- Elements that are hidden or smaller than 4 px when the walk reads them are not reported: a hidden element loses focus because it disappeared, and a 1-pixel sentinel is part of a focus trap.
+- Elements that are hidden, visually hidden (clipped, like an `sr-only` skip link that shows only while focused) or smaller than 4 px when the walk reads them are not reported: a hidden element loses focus because it disappeared, a 1-pixel sentinel is part of a focus trap, and a visually hidden one can't be told apart from either.
 - An element removed from the page when it receives focus is not reported.
 - Focus removed by a timer later than one tick is not caught.
 - Focus moved to another element, not removed, is `keyboard/context-change-on-focus` (`likely`).
+- In an overlay state, stops behind the open overlay are left to the page's default state.
+- A keyboard trap whose loop includes an element that drops focus isn't reported as a trap: the trap check sees the lost focus as a way out.
 
 ## Examples
 

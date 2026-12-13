@@ -93,6 +93,22 @@ describe('keyboard/context-change-on-focus', () => {
     ).toBeNull();
   });
 
+  it('does not flag a focus trap pulling focus back into a modal that was already open', () => {
+    expect(
+      detectContextChangeOnFocus(
+        press({
+          focused: [
+            { selector: '#behind', tiny: false },
+            { selector: '#dialog-first', tiny: false },
+          ],
+          finalSelector: '#dialog-first',
+          finalRelated: false,
+          finalHeldByModal: true,
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it('does not flag hidden focus-trap sentinels or presses where nothing got focus', () => {
     expect(
       detectContextChangeOnFocus(

@@ -36,7 +36,7 @@ During the real Tab walk (the same one the other keyboard rules use), a recorder
 - **New window:** `window.open()` is replaced by a recorder that returns `null`, so no window really opens.
 - **Form submitted:** a `submit` event during the press.
 - **Modal opened:** a `<dialog>` opened with `showModal()` or a visible `aria-modal="true"` element that wasn't there before the press.
-- **Focus moved:** the element Tab landed on is not what has focus at the end of the press. The recorder listens for `focus` as well as `focusin`: when a `focus` handler moves focus on, Chromium never fires `focusin` for the element Tab reached. Focus moved into a descendant (composite widgets that delegate focus to their active item) and hidden 1-pixel sentinels (focus traps that wrap focus around a dialog) are not reported.
+- **Focus moved:** the element Tab landed on is not what has focus at the end of the press. The recorder listens for `focus` as well as `focusin`: when a `focus` handler moves focus on, Chromium never fires `focusin` for the element Tab reached. Focus moved into a descendant (composite widgets that delegate focus to their active item, including a web component's host handing focus to its shadow root), hidden 1-pixel sentinels (focus traps that wrap focus around a dialog) and a focus trap bringing focus back into a modal dialog that was already open are not reported.
 
 Navigation and new windows are certain changes of context, so they are `violation`. The others are `likely`: a submit handler may only validate, and moving focus is sometimes part of a pattern a person should confirm. Changes made by a timer later than one tick after the press are not caught.
 

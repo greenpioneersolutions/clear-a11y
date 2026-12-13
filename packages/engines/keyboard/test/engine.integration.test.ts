@@ -40,6 +40,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/keyboard-trap-video-ok.html',
       'keyboard/keyboard-trap-advised-exit-ok.html',
       'keyboard/modal-contained-ok.html',
+      'keyboard/modal-focus-listener-trap-ok.html',
       'keyboard/click-not-focusable-ok.html',
       'keyboard/escape-does-not-close-ok.html',
       'keyboard/focus-not-returned-ok.html',

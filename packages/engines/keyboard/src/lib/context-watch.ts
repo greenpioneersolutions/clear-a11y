@@ -26,6 +26,7 @@ interface RecorderLog {
   focused: { selector: string; tiny: boolean }[];
   finalSelector: string | null;
   finalRelated: boolean;
+  finalHeldByModal: boolean;
   windowsOpened: string[];
   submitted: string[];
   modalsOpened: string[];
@@ -118,16 +119,28 @@ export function installContextRecorder(): void {
       const active = h.deepActive();
       const final = !active;
       const first = focused[0];
+      // Node.contains stops at shadow roots: a host that hands focus to its own shadow content is
+      // still focus staying inside the element Tab reached.
+      const within = (outer: Node, inner: Node): boolean => {
+        for (let n: Node | null = inner; n; n = n.parentNode ?? (n as ShadowRoot).host ?? null) {
+          if (n === outer) return true;
+        }
+        return false;
+      };
       const related =
+        !!first && !!active && !final && (within(first, active) || within(active, first));
+      const now = modals();
+      // A focus trap that listens for `focus` itself (no sentinels) pulls focus back into a modal
+      // that was already open when Tab left it: the trap working, not a change of context.
+      const heldByModal =
         !!first &&
         !!active &&
-        !final &&
-        (first === active || first.contains(active) || active.contains(first));
-      const now = modals();
+        Array.from(now).some((d) => modalsBefore.has(d) && within(d, active) && !within(d, first));
       const log: RecorderLog = {
         focused: focused.map((el) => ({ selector: h.deepSelector(el), tiny: isTiny(el) })),
         finalSelector: final || !active ? null : h.deepSelector(active),
         finalRelated: related,
+        finalHeldByModal: heldByModal,
         windowsOpened: opened,
         submitted,
         modalsOpened: Array.from(now)
@@ -193,6 +206,7 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
         focused: log.focused,
         finalSelector: log.finalSelector,
         finalRelated: log.finalRelated,
+        finalHeldByModal: log.finalHeldByModal,
         navigations: navs,
         windowsOpened: log.windowsOpened,
         submitted: log.submitted,

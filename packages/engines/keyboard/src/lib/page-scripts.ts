@@ -35,34 +35,38 @@ export interface ActiveInfo {
 
 declare global {
   interface Window {
-    __ca11yFocusLog?: { last: Element | null };
+    __ca11yFocusLog?: { first: Element | null; last: Element | null };
   }
 }
 
 /**
- * Records the element that last received focus since the last Tab keydown. A capture listener on
- * `window` runs before the page's own `focus` handler, so the element is logged even when that
- * handler removes focus at once (Chromium then never fires `focusin` for it). Idempotent.
+ * Records the elements that received focus since the walker last cleared the log (right before
+ * each Tab press). A capture listener on `window` runs before handlers on the element or the
+ * document, so the element Tab reached is logged even when its own `focus` handler removes or
+ * moves focus at once (Chromium then never fires `focusin` for it). Idempotent.
  */
 export function installFocusLog(): void {
   if (window.__ca11yFocusLog) return;
-  const log: { last: Element | null } = { last: null };
+  const log: { first: Element | null; last: Element | null } = { first: null, last: null };
   window.__ca11yFocusLog = log;
-  window.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Tab') log.last = null;
-    },
-    true,
-  );
   window.addEventListener(
     'focus',
     (e) => {
       const t = e.composedPath()[0];
-      if (t instanceof Element && !t.hasAttribute('data-clear-a11y-sentinel')) log.last = t;
+      if (!(t instanceof Element) || t.hasAttribute('data-clear-a11y-sentinel')) return;
+      log.first ??= t;
+      log.last = t;
     },
     true,
   );
+}
+
+/** Empties the focus log. The walker calls it right before each Tab press. */
+export function clearFocusLog(): void {
+  const log = window.__ca11yFocusLog;
+  if (!log) return;
+  log.first = null;
+  log.last = null;
 }
 
 /** Options for `describeActive`. A plain string or null is the overlay selector alone. */
@@ -72,8 +76,9 @@ export interface DescribeOptions {
   /** Wait one macrotask first, so focus handlers that defer their work with `setTimeout(0)` ran. */
   settle?: boolean;
   /**
-   * When nothing has focus, describe the element that last received focus (`installFocusLog`)
-   * instead, marked `dropped`. Frames are left out: focus inside one isn't seen from here.
+   * When nothing has focus, describe the element Tab reached instead (the first one logged by
+   * `installFocusLog` since the log was cleared; the last one if the first is gone), marked
+   * `dropped`. Frames are left out: focus inside one isn't seen from here.
    */
   lastFocused?: boolean;
 }
@@ -93,9 +98,12 @@ export async function describeActive(
   let el = h.deepActive();
   let dropped = false;
   if (!el && opts.lastFocused) {
-    const last = window.__ca11yFocusLog?.last ?? null;
-    if (last && last.isConnected && last.tagName !== 'IFRAME' && last.tagName !== 'FRAME') {
-      el = last;
+    const log = window.__ca11yFocusLog;
+    const usable = (e: Element | null | undefined): e is Element =>
+      !!e && e.isConnected && e.tagName !== 'IFRAME' && e.tagName !== 'FRAME';
+    const logged = usable(log?.first) ? log.first : usable(log?.last) ? log.last : null;
+    if (logged) {
+      el = logged;
       dropped = true;
     }
   }

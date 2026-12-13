@@ -1,5 +1,10 @@
 import type { Page } from '@clear-a11y/browser';
-import { installFocusLog, resetFocusToTop, type ActiveInfo } from './page-scripts.js';
+import {
+  clearFocusLog,
+  installFocusLog,
+  resetFocusToTop,
+  type ActiveInfo,
+} from './page-scripts.js';
 import { escapesSet, walkFocus } from './walker.js';
 
 const info = (selector: string): ActiveInfo => ({
@@ -23,7 +28,7 @@ const info = (selector: string): ActiveInfo => ({
  * A page whose Tab order is `order`; `null` means focus left the document, and `{ dropped }` an
  * element that received focus and lost it again at once (nothing has focus).
  */
-function fakePage(order: readonly (string | null | { dropped: string })[]) {
+function fakePage(order: readonly (string | null | { dropped: string } | { frame: string })[]) {
   let presses = 0;
   const page = {
     keyboard: {
@@ -33,10 +38,11 @@ function fakePage(order: readonly (string | null | { dropped: string })[]) {
     },
     evaluate: async (fn: unknown, arg?: unknown) => {
       if (fn === resetFocusToTop) return true;
-      if (fn === installFocusLog) return undefined;
+      if (fn === installFocusLog || fn === clearFocusLog) return undefined;
       const entry = order[presses - 1];
       if (entry === undefined || entry === null) return null;
       if (typeof entry === 'string') return info(entry);
+      if ('frame' in entry) return { ...info(entry.frame), frame: true };
       // Only the walker's after-press read asks for the element that last received focus.
       const lastFocused = typeof arg === 'object' && arg !== null && 'lastFocused' in arg;
       return lastFocused ? { ...info(entry.dropped), dropped: true } : null;
@@ -78,12 +84,26 @@ describe('walkFocus when a script removes focus (F55)', () => {
     expect(pressed).toEqual(['#blurs (dropped)', null]);
   });
 
-  it('treats a logged element equal to the previous stop as stale: focus left the document', async () => {
-    const { page } = fakePage(['#a', { dropped: '#a' }]);
-    const walk = await walkFocus(page, { maxStops: 10 });
+  it('walks on after a dropped stop that follows an iframe or an element with its own controls', async () => {
+    const { page } = fakePage([
+      { frame: '#frame' },
+      { frame: '#frame' },
+      { dropped: '#after-frame' },
+      '#video',
+      '#video',
+      { dropped: '#after-video' },
+      '#end',
+      null,
+    ]);
+    const walk = await walkFocus(page, { maxStops: 20 });
     expect(walk.end).toBe('wrapped');
-    expect(walk.stops.map((s) => s.selector)).toEqual(['#a']);
-    expect(walk.sequence).toEqual(['#a', null]);
+    expect(walk.stops.map((s) => [s.selector, s.dropped ?? false])).toEqual([
+      ['#frame', false],
+      ['#after-frame', true],
+      ['#video', false],
+      ['#after-video', true],
+      ['#end', false],
+    ]);
   });
 
   it("ends 'cycle' when Tab comes back to a dropped stop", async () => {

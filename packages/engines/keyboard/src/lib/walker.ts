@@ -1,10 +1,12 @@
 import type { Page } from '@clear-a11y/browser';
 import type { FocusStop } from '@clear-a11y/core';
 import {
+  clearFocusLog,
   describeActive,
   installFocusLog,
   resetFocusToTop,
   type ActiveInfo,
+  type DescribeOptions,
 } from './page-scripts.js';
 
 /** One stop of a focus walk: the evidence shape (`FocusStop`) plus what the checks need. */
@@ -98,19 +100,22 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
   const sequence: (string | null)[] = [];
   const seen = new Set<string>();
   let end: WalkEnd = 'max';
+  // Every press, including those inside a frame or an element's own controls, is read one tick
+  // later and sees focus that a script removed.
+  const read: DescribeOptions = { overlay, settle: true, lastFocused: true };
+  const pressAndRead = async (): Promise<ActiveInfo | null> => {
+    await page.evaluate(clearFocusLog);
+    await page.keyboard.press(key);
+    return page.evaluate(describeActive, read);
+  };
 
   for (let presses = 0; presses < options.maxStops; presses++) {
-    await page.keyboard.press(key);
-    let info = await page.evaluate(describeActive, { overlay, settle: true, lastFocused: true });
-    // The logged element is the stop focus was on before this press: the page never saw the Tab
-    // keydown (focus was inside a frame), so the log wasn't cleared. Nothing new got focus.
-    if (info?.dropped && info.selector === sequence.at(-1)) info = null;
+    let info = await pressAndRead();
     if (info?.frame && seen.has(info.selector)) {
       // Tab is moving inside the iframe; keep pressing until focus comes back out.
       let inside = 0;
       while (info?.frame && seen.has(info.selector) && inside < MAX_FRAME_PRESSES) {
-        await page.keyboard.press(key);
-        info = await page.evaluate(describeActive, overlay);
+        info = await pressAndRead();
         inside++;
       }
       if (inside >= MAX_FRAME_PRESSES) {
@@ -131,8 +136,7 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
         info.selector === sequence.at(-1) &&
         inside < MAX_INNER_PRESSES
       ) {
-        await page.keyboard.press(key);
-        info = await page.evaluate(describeActive, overlay);
+        info = await pressAndRead();
         inside++;
       }
     }

@@ -20,8 +20,13 @@ export interface FocusPressInput {
   focused: { selector: string; tiny: boolean }[];
   /** document.activeElement after the press, or null for body / outside the document. */
   finalSelector: string | null;
-  /** The final element is the first focused element, inside it, or contains it. */
+  /** The final element is the first focused element, inside it, or contains it (across shadow roots). */
   finalRelated: boolean;
+  /**
+   * The final element is inside a modal dialog that was already open and doesn't hold the first
+   * focused element: a focus trap brought focus back (optional; false when absent).
+   */
+  finalHeldByModal?: boolean;
   /** Main-frame navigations to another document that the press started. */
   navigations: string[];
   /** `window.open()` calls made during the press. */
@@ -64,6 +69,7 @@ export function detectContextChangeOnFocus(input: FocusPressInput): FocusContext
   if (modal !== undefined) return { kind: 'modal-opened', tier: 'likely', trigger, detail: modal };
   if (first.tiny) return null; // a visually hidden sentinel that forwards focus (focus traps)
   if (input.finalSelector === null) return null; // F55: keyboard/focus-removed reports it
+  if (input.finalHeldByModal) return null; // a focus trap keeping focus in an open modal
   if (!input.finalRelated && input.finalSelector !== trigger) {
     return { kind: 'focus-moved', tier: 'likely', trigger, detail: input.finalSelector };
   }

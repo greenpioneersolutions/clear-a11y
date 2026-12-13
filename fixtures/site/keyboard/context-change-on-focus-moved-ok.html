@@ -20,7 +20,8 @@
       <h1>Where should we deliver?</h1>
       <!-- Correct pattern: the address picker is one Tab stop that hands focus to its own search
            field when Tab reaches it. Focus moves into a descendant of the element Tab reached, so
-           the user stays where they expected to be: not a change of context. -->
+           the user stays where they expected to be: not a change of context. The delivery note
+           is a web component whose host does the same with the field in its shadow root. -->
       <form action="#" id="delivery">
         <div>
           <label for="name">Full name</label>
@@ -30,6 +31,7 @@
           <label id="address-label" for="address-search">Find your address</label>
           <input id="address-search" tabindex="-1" autocomplete="street-address" />
         </div>
+        <delivery-note tabindex="0"></delivery-note>
         <button type="submit">Continue</button>
       </form>
     </main>
@@ -40,6 +42,21 @@
         // Only when focus arrives from outside, so Shift+Tab from the field can leave the picker.
         if (!picker.contains(event.relatedTarget)) search.focus();
       });
+      customElements.define(
+        'delivery-note',
+        class extends HTMLElement {
+          connectedCallback() {
+            const root = this.attachShadow({ mode: 'open' });
+            root.innerHTML =
+              '<style>label { display: block; font-weight: 600; } input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; box-sizing: border-box; } input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }</style>' +
+              '<label for="note">Note for the driver</label><input id="note" tabindex="-1" />';
+            const input = root.getElementById('note');
+            this.addEventListener('focus', (event) => {
+              if (event.relatedTarget !== this) input.focus();
+            });
+          }
+        },
+      );
       document.getElementById('delivery').addEventListener('submit', (e) => e.preventDefault());
     </script>
   </body>
