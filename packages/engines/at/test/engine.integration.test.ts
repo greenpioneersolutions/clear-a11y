@@ -543,6 +543,23 @@ describe('engine-at (integration)', () => {
       expectFinding(findings, { ruleId: 'at/hint-not-associated', selector: '#card-pin' });
       expect(await scan('at/hint-not-associated-ok.html')).toEqual([]);
     });
+
+    it('finds words inserted with CSS, once per text, and leaves decoration alone', async () => {
+      const findings = await scan('at/css-generated-content.html');
+      const opening = expectFinding(findings, {
+        ruleId: 'at/css-generated-content',
+        selector: '#opening',
+      });
+      expect(opening.tier).toBe('needs-review');
+      expect(opening.evidence.data?.['text']).toBe('8am, seven days a week');
+      const vegan = expectFinding(findings, {
+        ruleId: 'at/css-generated-content',
+        selector: '#soup',
+      });
+      expect(vegan.evidence.data?.['elements']).toHaveLength(2);
+      expect(findings.filter((f) => f.ruleId === 'at/css-generated-content')).toHaveLength(2);
+      expect(await scan('at/css-generated-content-ok.html')).toEqual([]);
+    });
   });
 
   it('honors probe limits from config', async () => {

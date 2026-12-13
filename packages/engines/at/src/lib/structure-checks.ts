@@ -12,6 +12,7 @@ import {
   type UnmarkedHeaderRowInput,
 } from '../rules/table-header-not-marked.js';
 import { detectHintNotAssociated, hintNotAssociatedRule } from '../rules/hint-not-associated.js';
+import { cssContentText, cssGeneratedContentRule } from '../rules/css-generated-content.js';
 import { atFinding, quote } from './findings.js';
 
 /** Max elements read per page, so huge pages stay fast. */
@@ -43,6 +44,13 @@ interface RawField {
   describedBy: string;
   /** Text blocks near the field, in its own group and outside its label. */
   candidates: Array<{ text: string; selector: string; associated: boolean }>;
+}
+
+interface RawPseudo {
+  selector: string;
+  pseudo: '::before' | '::after';
+  content: string;
+  fontFamily: string;
 }
 
 /**
@@ -440,6 +448,61 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
     if (findings.filter((f) => f.ruleId === hintNotAssociatedRule.id).length >= MAX_FINDINGS) break;
+  }
+
+  // at/css-generated-content
+  const pseudos = await ctx.page.evaluate((max: number): RawPseudo[] => {
+    const h = window.__clearA11y!;
+    const out: RawPseudo[] = [];
+    // Hidden subtrees aren't walked and don't use up the element budget.
+    const tree = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (n) =>
+        (n as Element).matches('[aria-hidden=true], [inert], script, style, template, noscript') ||
+        getComputedStyle(n as Element).display === 'none'
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    });
+    let seen = 0;
+    for (let n = tree.nextNode(); n && seen < max; n = tree.nextNode(), seen++) {
+      if (out.length >= 200) break;
+      const el = n as Element;
+      for (const pseudo of ['::before', '::after'] as const) {
+        const cs = getComputedStyle(el, pseudo);
+        const content = cs.content;
+        // Only a string with a letter or digit in it can hold words. Most elements have none, and
+        // empty strings (clearfix, arrows, shapes) would fill the budget.
+        if (!content || !/["'][^"']*[\p{L}\p{N}]/u.test(content)) continue;
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        if (!h.isVisible(el)) break;
+        out.push({ selector: h.selector(el), pseudo, content, fontFamily: cs.fontFamily });
+      }
+    }
+    return out;
+  }, MAX_ELEMENTS);
+  // One finding per distinct text: a rule applied to many elements is one thing to fix.
+  const byText = new Map<string, RawPseudo[]>();
+  for (const p of pseudos) {
+    const words = cssContentText(p);
+    if (words) byText.set(words, [...(byText.get(words) ?? []), p]);
+  }
+  for (const [words, els] of [...byText.entries()].slice(0, MAX_FINDINGS)) {
+    const first = els[0]!;
+    findings.push(
+      atFinding(ctx, cssGeneratedContentRule, {
+        selector: first.selector,
+        confidence: 0.6,
+        message: `CSS inserts the text ${quote(words)} with ${first.pseudo}${els.length > 1 ? ` on ${els.length} elements` : ''}. It isn't in the HTML, so it is lost when styles are turned off or replaced, and some assistive technology doesn't read it.`,
+        question: `Does ${quote(words)} carry meaning people need (not just decoration)? If yes, it belongs in the HTML.`,
+        evidence: {
+          data: {
+            text: words,
+            pseudo: first.pseudo,
+            content: first.content,
+            elements: els.slice(0, 10).map((e) => e.selector),
+          },
+        },
+      }),
+    );
   }
 
   return findings;

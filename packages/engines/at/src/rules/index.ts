@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { cssGeneratedContentRule } from './css-generated-content.js';
 import { hintNotAssociatedRule } from './hint-not-associated.js';
 import { tableHeaderNotMarkedRule } from './table-header-not-marked.js';
 import { fakeListRule } from './fake-list.js';
@@ -32,6 +33,7 @@ import { expandedStateMissingRule } from './expanded-state-missing.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  cssGeneratedContentRule,
   hintNotAssociatedRule,
   tableHeaderNotMarkedRule,
   fakeListRule,
