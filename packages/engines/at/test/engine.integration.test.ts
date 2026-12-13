@@ -193,6 +193,43 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('messages that disappear too quickly (2.2.1, #143)', () => {
+    it('finds a notice shown on focus and a toast that vanish before they can be read', async () => {
+      const findings = await scan('at/message-disappears-too-quickly.html');
+      const notice = expectFinding(findings, {
+        ruleId: 'at/message-disappears-too-quickly',
+        selector: '#time-notice',
+      });
+      expect(notice.tier).toBe('likely');
+      expect(notice.wcag).toEqual(['2.2.1']);
+      expect(notice.evidence.data).toMatchObject({ action: 'focus', trigger: '#visit-reference' });
+      expect(notice.evidence.data?.['visibleMs']).toBeLessThan(2_000);
+      // The toast is added to, and removed from, a status region: the region is the message.
+      const toast = expectFinding(findings, {
+        ruleId: 'at/message-disappears-too-quickly',
+        selector: '#toast-area',
+      });
+      expect(toast.evidence.data).toMatchObject({ action: 'press', inLiveRegion: true });
+      expect(toast.evidence.announcement).toBe('Booking code copied to your clipboard');
+      expect(findings.filter((f) => f.ruleId === 'at/message-disappears-too-quickly')).toHaveLength(
+        2,
+      );
+    });
+
+    it('accepts messages that stay, loading text and a toast that stays its reading time', async () => {
+      expect(await scan('at/message-disappears-too-quickly-ok.html')).toEqual([]);
+    });
+
+    it('turns off with at.transientMessages: 0', async () => {
+      expectNoFinding(
+        await scan('at/message-disappears-too-quickly.html', {
+          config: { at: { transientMessages: 0 } },
+        }),
+        { ruleId: 'at/message-disappears-too-quickly' },
+      );
+    });
+  });
+
   describe('form errors (engine submits the form itself in the default state)', () => {
     it('finds silent, unassociated errors on the sign-up form', async () => {
       const findings = await scan('states/form-errors.html');

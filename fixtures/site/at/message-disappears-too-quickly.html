@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a visit: messages that vanish before you can read them</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; margin: 16px 0 4px; }
+      input, button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      .notice { margin: 8px 0; padding: 8px; border-left: 4px solid #1d70b8; background: #f3f2f1; }
+      [hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Book a visit</h1>
+      <!-- Seeded barriers (WCAG 2.2.1). Expected findings live in
+           fixtures/expected/at/message-disappears-too-quickly.json
+           1. Focusing the reference field shows a time-limit notice for 600 ms, then hides it.
+           2. Pressing "Copy booking code" shows a confirmation for 800 ms, then removes it. -->
+      <p id="time-notice" class="notice" hidden>This booking is held for 15 minutes only.</p>
+      <label for="visit-reference">Visit reference</label>
+      <input id="visit-reference" type="text" autocomplete="off" />
+
+      <p>Your booking code is <strong>VX-4471</strong>.</p>
+      <button type="button" id="copy-code">Copy booking code</button>
+      <div id="toast-area" role="status"></div>
+    </main>
+    <script>
+      const notice = document.getElementById('time-notice');
+      document.getElementById('visit-reference').addEventListener('focus', () => {
+        notice.hidden = false;
+        setTimeout(() => {
+          notice.hidden = true;
+        }, 600);
+      });
+      document.getElementById('copy-code').addEventListener('click', () => {
+        const toast = document.createElement('p');
+        toast.id = 'copy-toast';
+        toast.className = 'notice';
+        toast.textContent = 'Booking code copied to your clipboard';
+        document.getElementById('toast-area').append(toast);
+        setTimeout(() => toast.remove(), 800);
+      });
+    </script>
+  </body>
+</html>

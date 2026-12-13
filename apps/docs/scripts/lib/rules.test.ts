@@ -111,6 +111,7 @@ describe('axeDrift', () => {
           doc('docs/rules/static/nope.md', { axe: 'nope', title: 'Nope', wcag: ['1.1.1'] }),
           doc('docs/rules/static/label.md', { axe: 'color-contrast' }),
           doc('docs/rules/static/region.md', {}),
+          doc('docs/rules/static/own-rule.md', { id: 'static/own-rule' }),
           doc('docs/rules/static/color-contrast.md', { axe: 'color-contrast', tier: 'violation' }),
           doc('docs/rules/keyboard/x.md', { axe: 'color-contrast' }),
         ],
