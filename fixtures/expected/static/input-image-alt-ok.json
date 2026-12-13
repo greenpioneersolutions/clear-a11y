@@ -1,0 +1,6 @@
+{
+  "page": "static/input-image-alt-ok.html",
+  "title": "Correct pattern: an image button with alt text",
+  "correctPattern": true,
+  "issues": []
+}
