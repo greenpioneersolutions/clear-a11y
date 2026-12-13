@@ -1,0 +1,15 @@
+{
+  "page": "static/select-no-label.html",
+  "title": "Search results: sort order dropdown without a label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/select-no-label#1",
+      "wcag": ["4.1.2"],
+      "selector": "#sort",
+      "layer": "static",
+      "description": "The sort order dropdown has no label: the text next to it is not connected, so screen readers announce only 'combo box'.",
+      "ruleId": "static/select-name"
+    }
+  ]
+}

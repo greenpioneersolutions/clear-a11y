@@ -1,0 +1,15 @@
+{
+  "page": "static/aria-invalid-value.html",
+  "title": "Settings: toggle button with an invalid ARIA value",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/aria-invalid-value#1",
+      "wcag": ["4.1.2"],
+      "selector": "#mute",
+      "layer": "static",
+      "description": "The mute toggle uses aria-pressed=\"yes\", which is not a valid value, so screen readers never announce it as pressed and users can't tell whether notifications are muted.",
+      "ruleId": "static/aria-valid-attr-value"
+    }
+  ]
+}

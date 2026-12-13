@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings: toggle button with an invalid ARIA value</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; min-height: 44px; padding: 8px 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Notification settings</h1>
+      <p>Turn off sounds while you work.</p>
+      <!-- Seeded barrier: aria-pressed takes "true", "false" or "mixed". "yes" is not a valid
+           value, so browsers ignore it and screen readers never announce the button as pressed:
+           users can't tell whether notifications are muted (WCAG 4.1.2). -->
+      <button id="mute" type="button" aria-pressed="yes">Mute notifications</button>
+    </main>
+  </body>
+</html>
