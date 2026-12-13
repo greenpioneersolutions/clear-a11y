@@ -3,6 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import { authPasteBlockedRule, detectAuthPasteBlocked } from '../rules/auth-paste-blocked.js';
 import {
   characterKeyShortcutRule,
+  continueTrial,
   detectCharacterKeyShortcut,
   isShortcutSettingsOpener,
   SHORTCUT_KEYS,
@@ -153,7 +154,10 @@ export async function probeInteractions(d: ProbeDriver): Promise<Finding[]> {
   if (read.documentKeys && !d.outOfTime()) {
     const probe = await probeShortcutKeys(d);
     const found = probe.hits.map((h) => h.key);
-    const trials = found.length ? await probeShortcutControls(d, found, probe.baselineChanges) : [];
+    // If looking for a setting fails (the page broke on reload), report every key.
+    const trials = found.length
+      ? await probeShortcutControls(d, found, probe.baselineChanges).catch(() => [])
+      : [];
     const left = new Set(shortcutsLeftOn(found, trials));
     const hits = probe.hits.filter((h) => left.has(h.key));
     if (hits.length) {
@@ -162,7 +166,7 @@ export async function probeInteractions(d: ProbeDriver): Promise<Finding[]> {
         atFinding(d.ctx, characterKeyShortcutRule, {
           selector: 'html',
           confidence: 0.6,
-          message: `Pressing ${keys.map((k) => `"${k}"`).join(', ')} with nothing focused does something on the page (${describeEffects(hits)})${trials.length ? `, and toggling ${trials.length > 1 ? `the ${trials.length} checkboxes and switches` : 'the checkbox or switch'} on the page did not turn ${keys.length > 1 ? 'them' : 'it'} off` : ''}. Speech input users trigger single-key shortcuts by accident when they dictate.`,
+          message: `Pressing ${keys.map((k) => `"${k}"`).join(', ')} with nothing focused does something on the page (${describeEffects(hits)})${trials.length ? `; flipping ${trials.length > 1 ? 'the shortcut checkboxes or switches' : 'the shortcut checkbox or switch'} the engine tried on the page did not stop ${keys.length > 1 ? 'them' : 'it'}` : ''}. Speech input users trigger single-key shortcuts by accident when they dictate.`,
           question: `Can the single-key shortcut${keys.length > 1 ? 's' : ''} ${keys.join(', ')} be turned off or remapped to use Ctrl/Alt/Meta, or do ${keys.length > 1 ? 'they' : 'it'} only work while a specific component has focus?`,
           evidence: {
             data: {
@@ -389,81 +393,101 @@ interface ShortcutKeyResult {
   hits: KeyPressEffect[];
 }
 
-/** At most this many checkboxes, switches and radios are tried as a shortcut setting. */
+/** At most this many checkboxes and switches are tried as a shortcut setting. */
 const MAX_SHORTCUT_TOGGLES = 6;
 /** At most this many "Keyboard shortcuts" buttons are opened to look for a setting behind them. */
 const MAX_SHORTCUT_OPENERS = 2;
-/** At most this many keys are pressed again per control; the rest stay reported. */
-const MAX_KEYS_PER_TRIAL = 8;
 
 interface PageControl {
   selector: string;
   name: string;
+  /** Selector to click: the control, or its label when the native input is visually replaced. */
+  click: string;
 }
 
-/** Visible, enabled checkboxes, switches and unchecked radios; those about shortcuts first. */
-function readToggles(page: Page): Promise<PageControl[]> {
+/**
+ * Visible, enabled checkboxes and switches whose name is about shortcuts, keys or modifiers
+ * (`isShortcutToggle`), leaving out `exclude`. Radios are left out: picking one sets a state
+ * (a view, a filter) that can make a key a no-op without being a shortcut setting.
+ */
+function readToggles(page: Page, exclude: readonly string[]): Promise<PageControl[]> {
   return page.evaluate(
-    ({ pattern, max }) => {
+    ({ pattern, max, exclude }) => {
       const h = window.__clearA11y;
       if (!h) return [];
       const re = new RegExp(pattern, 'i');
+      const skip = new Set(exclude);
       // checkVisibility also catches content of a closed <details>, which still has a box.
       const shown = (el: Element) => h.isVisible(el) && (el.checkVisibility?.() ?? true);
       const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+      const labelsOf = (el: HTMLElement) => Array.from((el as HTMLInputElement).labels ?? []);
       const nameOf = (el: HTMLElement) =>
         clean(el.getAttribute('aria-label')) ||
         clean(
-          Array.from((el as HTMLInputElement).labels ?? [])
+          labelsOf(el)
             .map((l) => l.innerText)
             .join(' '),
         ) ||
         clean(el.innerText);
-      const toggles = Array.from(
+      const out: Array<{ selector: string; name: string; click: string }> = [];
+      for (const el of Array.from(
         document.querySelectorAll<HTMLElement>(
-          'input[type=checkbox], input[type=radio]:not(:checked), [role=switch], [role=checkbox]',
+          'input[type=checkbox], [role=switch], [role=checkbox]',
         ),
-      )
-        .filter(
-          (el) =>
-            !(el as HTMLInputElement).disabled &&
-            el.getAttribute('aria-disabled') !== 'true' &&
-            !el.closest('[aria-hidden=true], [inert]') &&
-            // A native checkbox may be visually replaced by its styled label.
-            (shown(el) || Array.from((el as HTMLInputElement).labels ?? []).some(shown)),
-        )
-        .map((el) => ({ selector: h.selector(el), name: nameOf(el).slice(0, 80) }));
-      return [
-        ...toggles.filter((t) => re.test(t.name)),
-        ...toggles.filter((t) => !re.test(t.name)),
-      ].slice(0, max);
+      )) {
+        if (out.length >= max) break;
+        if ((el as HTMLInputElement).disabled || el.getAttribute('aria-disabled') === 'true')
+          continue;
+        if (el.closest('[aria-hidden=true], [inert]')) continue;
+        const selector = h.selector(el);
+        const name = nameOf(el).slice(0, 80);
+        if (skip.has(selector) || !re.test(name)) continue;
+        // A native checkbox may be visually replaced by its styled label: click the label then.
+        const label = shown(el) ? undefined : labelsOf(el).find(shown);
+        if (!shown(el) && !label) continue;
+        out.push({ selector, name, click: label ? h.selector(label) : selector });
+      }
+      return out;
     },
-    { pattern: SHORTCUT_TOGGLE_NAME.source, max: MAX_SHORTCUT_TOGGLES },
+    { pattern: SHORTCUT_TOGGLE_NAME.source, max: MAX_SHORTCUT_TOGGLES, exclude },
   );
 }
 
-/** Visible buttons and disclosure summaries, with their names. */
+/** Visible buttons and disclosure summaries (not form submit buttons), with their names. */
 function readButtons(page: Page): Promise<PageControl[]> {
   return page.evaluate(() => {
     const h = window.__clearA11y;
     if (!h) return [];
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     return Array.from(
-      document.querySelectorAll<HTMLElement>('button, [role=button], input[type=button], summary'),
+      document.querySelectorAll<HTMLElement>(
+        'button[type=button], button:not([type]), [role=button], input[type=button], summary',
+      ),
     )
-      .filter((el) => h.isVisible(el) && !el.closest('[aria-hidden=true], [inert]'))
-      .map((el) => ({
-        selector: h.selector(el),
-        name: (
+      .filter(
+        (el) =>
+          h.isVisible(el) &&
+          !el.closest('[aria-hidden=true], [inert]') &&
+          // A button with no type submits its form.
+          !(el instanceof HTMLButtonElement && el.type === 'submit' && el.form),
+      )
+      .map((el) => {
+        const selector = h.selector(el);
+        const name = (
           clean(el.getAttribute('aria-label')) ||
           clean(el.innerText) ||
           (el instanceof HTMLInputElement ? clean(el.value) : '')
-        ).slice(0, 80),
-      }));
+        ).slice(0, 80);
+        return { selector, name, click: selector };
+      });
   });
 }
 
-/** Clicks a control; false if it could not be clicked or the click left the page. */
+/**
+ * Clicks a control, then scrolls everything back to the top-left (where a fresh load starts), so
+ * a scroll shortcut isn't judged against a page Playwright scrolled to reach the control. False if
+ * it could not be clicked or the click left the page.
+ */
 async function clickControl(d: ProbeDriver, selector: string): Promise<boolean> {
   const ok = await d.page
     .locator(selector)
@@ -471,14 +495,23 @@ async function clickControl(d: ProbeDriver, selector: string): Promise<boolean> 
     .click({ timeout: 1_000 })
     .then(() => true)
     .catch(() => false);
-  return ok && !d.navigatedSinceFresh();
+  if (!ok || d.navigatedSinceFresh()) return false;
+  await d.page
+    .evaluate(() => {
+      window.scrollTo(0, 0);
+      for (const el of Array.from(document.querySelectorAll('*')))
+        if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0);
+    })
+    .catch(() => undefined);
+  return !d.navigatedSinceFresh();
 }
 
 /**
  * Looks for a control on the page that turns the shortcuts off or remaps them (2.1.4's
- * exceptions), by trying it: from a fresh load, toggle each visible checkbox, switch or radio
- * (and those behind a "Keyboard shortcuts" button), then press the keys again. A key that no
- * longer does anything has a working setting.
+ * exceptions), by trying it: from a fresh load, flip each visible checkbox or switch about
+ * shortcuts (and those behind a "Keyboard shortcuts" button), then press the keys again. A key
+ * that no longer does anything has a working setting. Controls are not flipped back; the probe
+ * reloads before each try.
  */
 async function probeShortcutControls(
   d: ProbeDriver,
@@ -491,52 +524,46 @@ async function probeShortcutControls(
   // tried again behind an opener.
   const tried = new Set<string>();
   const tryToggle = async (control: PageControl, opener?: PageControl) => {
-    const left = still().slice(0, MAX_KEYS_PER_TRIAL);
+    const left = still();
     if (!left.length || d.outOfTime()) return;
     // From a fresh load: open the settings (if any), then flip the control.
     const establish = async () => {
       await d.fresh();
-      if (opener && !(await clickControl(d, opener.selector))) return false;
-      return clickControl(d, control.selector);
+      if (opener && !(await clickControl(d, opener.click))) return false;
+      return clickControl(d, control.click);
     };
     if (!(await establish())) return;
     tried.add(control.selector);
     const stopped: string[] = [];
-    let active = 0;
-    for (const [i, key] of left.entries()) {
-      if (d.outOfTime()) break;
+    let pressed = 0;
+    for (const key of left) {
+      if (d.outOfTime() || !continueTrial({ pressed, stopped: stopped.length })) break;
       const press = await pressAndWatch(d, key);
       if (!press || press.navigated) break;
+      pressed++;
       if (!detectCharacterKeyShortcut({ baselineChanges, presses: [press] }).length) {
         stopped.push(key);
         continue;
       }
-      // The first keys still work: this control is not a shortcut setting.
-      if (++active >= 2 && !stopped.length) break;
       // The key changed the page; start the next one from the same state, as the key probe does.
-      if (i < left.length - 1 && !(await establish())) break;
+      if (!(await establish())) break;
     }
-    trials.push({
-      control: opener
-        ? `${opener.name} > ${control.name || control.selector}`
-        : control.name || control.selector,
-      stopped,
-    });
+    trials.push({ control: opener ? `${opener.name} > ${control.name}` : control.name, stopped });
   };
 
   await d.fresh();
-  const toggles = await readToggles(d.page);
+  const visible = await readToggles(d.page, []);
   const openers = (await readButtons(d.page))
     .filter((b) => isShortcutSettingsOpener(b.name))
     .slice(0, MAX_SHORTCUT_OPENERS);
-  for (const toggle of toggles) await tryToggle(toggle);
+  for (const toggle of visible) await tryToggle(toggle);
 
   for (const opener of openers) {
     if (!still().length || d.outOfTime()) break;
     await d.fresh();
-    if (!(await clickControl(d, opener.selector))) continue;
-    const revealed = (await readToggles(d.page)).filter((t) => !tried.has(t.selector));
-    for (const toggle of revealed) await tryToggle(toggle, opener);
+    if (!(await clickControl(d, opener.click))) continue;
+    // Only what the opener revealed: toggles not already tried.
+    for (const toggle of await readToggles(d.page, [...tried])) await tryToggle(toggle, opener);
   }
   return trials;
 }

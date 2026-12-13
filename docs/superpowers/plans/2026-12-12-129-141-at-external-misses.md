@@ -1,6 +1,6 @@
 # P3: accessibility-tree rules that miss external patterns (#129, #141)
 
-> Per-PR plan for P3 in [2026-12-12-external-gaps-and-axe-guidance.md](2026-12-12-external-gaps-and-axe-guidance.md). One PR, one commit per issue.
+> Per-PR plan for P3 of the #115/#120 build plan (the program plan is not committed). One PR, one commit per issue.
 
 **Goal:** catch 3.3.2 on the four W3C BAD "before" pages (#129), and make `at/character-key-shortcut` catch ACT's two failing examples without asking about the passing ones (#141).
 
@@ -22,7 +22,7 @@
 - Passed example 5 is a focus-only shortcut: the probe presses keys with nothing focused, so it already passes.
 - **Fix:**
   1. Press more punctuation: `+ - = [ ]` (and keep the existing keys).
-  2. When keys fire, test whether the page itself offers a way to turn them off or remap them: toggle each visible checkbox, switch or radio (at most 6, labels that mention shortcuts or keys first), and open buttons whose name mentions shortcuts (at most 2) to toggle what they reveal. After each toggle, press the keys again. A key that no longer does anything has a working off or remap control; only keys no control stops are reported. This is measured behaviour, not reading meaning from text; the only text used is to choose which buttons are safe to click.
+  2. When keys fire, test whether the page itself offers a way to turn them off or remap them: flip each visible checkbox or switch named for shortcuts, keys or modifiers (at most 6), and open buttons whose name says they open shortcut settings (at most 2) to flip what they reveal. After each flip, press the keys again. A key that no longer does anything has a working off or remap control; only keys no control stops are reported. The flip is measured; names only choose which controls are safe and relevant to try (review found unrelated radios and scrolled-to checkboxes making keys no-ops).
   3. Fail 2 keeps its finding: its opener is named "Open modal", which says nothing about shortcuts, so it's not clicked, and no visible control stops `+`.
 
 ## Files
@@ -42,7 +42,8 @@
 - `hasTextBeside`: text left on the same line, text above, text far away, text to the right, no text.
 - `detectSelectOptionOnlyLabel`: unnamed select with no text beside (true); named, text beside, not a select (false).
 - `shortcutsLeftOn`: no trials, a control that stops one of two keys, controls that stop each key.
-- `isShortcutSettingsOpener`: "Control shortcuts", "Keyboard shortcuts", "Hotkeys" (true); "Open modal", "Submit" (false).
+- `isShortcutSettingsOpener`: "Control shortcuts", "Keyboard shortcuts", "Hotkeys" (true); "Open modal", "Submit", "Delete shortcut" (false).
+- `isShortcutToggle`, `continueTrial`: which toggles are tried, when a trial stops.
 - Integration: the four new fixtures, plus the existing ones.
 
 ## Benchmarks

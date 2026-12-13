@@ -1,7 +1,10 @@
 import {
   characterKeyShortcutRule,
   detectCharacterKeyShortcut,
+  continueTrial,
   isShortcutSettingsOpener,
+  isShortcutToggle,
+  MAX_KEYS_PER_TRIAL,
   shortcutsLeftOn,
   SHORTCUT_KEYS,
   type KeyPressEffect,
@@ -86,6 +89,31 @@ describe('at/character-key-shortcut', () => {
       expect(isShortcutSettingsOpener('Open modal')).toBe(false);
       expect(isShortcutSettingsOpener('Submit')).toBe(false);
       expect(isShortcutSettingsOpener('Keyboard')).toBe(false);
+      // Actions on a shortcut, not its settings.
+      expect(isShortcutSettingsOpener('Delete shortcut')).toBe(false);
+      expect(isShortcutSettingsOpener('Add shortcut to Drive')).toBe(false);
+      expect(isShortcutSettingsOpener('Create shortcut')).toBe(false);
+    });
+
+    it('tries only toggles whose name is about shortcuts, keys or modifiers', () => {
+      expect(isShortcutToggle('Use single-key shortcuts')).toBe(true);
+      expect(isShortcutToggle('Use "ctrl" key together with the "+" key')).toBe(true);
+      expect(isShortcutToggle('Toggle single character keyboard shortcut')).toBe(true);
+      expect(isShortcutToggle('Use the Alt key with + and -')).toBe(true);
+      expect(isShortcutToggle('List view')).toBe(false);
+      expect(isShortcutToggle('Email me replies')).toBe(false);
+      expect(isShortcutToggle('Show room names')).toBe(false);
+    });
+
+    it('stops a trial once a control leaves the first two keys working', () => {
+      expect(continueTrial({ pressed: 0, stopped: 0 })).toBe(true);
+      expect(continueTrial({ pressed: 1, stopped: 0 })).toBe(true);
+      expect(continueTrial({ pressed: 2, stopped: 0 })).toBe(false);
+      // It stopped one key (a per-key remap): keep pressing the others.
+      expect(continueTrial({ pressed: 3, stopped: 1 })).toBe(true);
+      expect(continueTrial({ pressed: MAX_KEYS_PER_TRIAL, stopped: MAX_KEYS_PER_TRIAL })).toBe(
+        false,
+      );
     });
   });
 });

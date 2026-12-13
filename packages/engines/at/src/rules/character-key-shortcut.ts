@@ -66,16 +66,38 @@ export function shortcutsLeftOn(
 }
 
 const OPENER_NAME = /\bshort\s?cuts?\b|\bhot\s?keys?\b|\baccess\s?keys?\b|\bkey\s?bindings?\b/i;
+/** Names that act on a shortcut ("Delete shortcut", "Add shortcut to Drive") rather than open settings. */
+const ACTION_NAME = /\b(delete|remove|add|create|new|save|submit|send|buy|pay|clear|reset)\b/i;
 
 /**
- * True for a button whose name says it is about keyboard shortcuts ("Keyboard shortcuts",
- * "Shortcut settings"): the probe clicks it to look for a setting behind it. Other buttons are
- * never clicked, because they may submit, delete or navigate.
+ * True for a button whose name says it opens keyboard shortcut settings ("Keyboard shortcuts",
+ * "Shortcut settings"): the probe clicks it to look for a setting behind it. Buttons whose name
+ * is an action on a shortcut ("Delete shortcut") are not clicked.
  */
 export function isShortcutSettingsOpener(name: string): boolean {
-  return OPENER_NAME.test(name);
+  return OPENER_NAME.test(name) && !ACTION_NAME.test(name);
 }
 
-/** Toggles whose name mentions shortcuts or keys are tried first. */
+/**
+ * Toggles the probe tries as a shortcut setting: their name must mention shortcuts, keys or a
+ * modifier. Flipping one is still measured; the name only keeps unrelated controls (a "List view"
+ * radio, a "Email me replies" checkbox) from being credited with a key that happens to stop.
+ */
 export const SHORTCUT_TOGGLE_NAME =
-  /short\s?cut|hot\s?key|\bkeys?\b|\bctrl\b|\balt\b|modifier|keyboard/i;
+  /short\s?cut|hot\s?key|\bkeys?\b|\bctrl\b|\balt\b|\bmeta\b|\bcmd\b|modifier|keyboard/i;
+
+export function isShortcutToggle(name: string): boolean {
+  return SHORTCUT_TOGGLE_NAME.test(name);
+}
+
+/** At most this many keys are pressed again per control; the rest stay reported. */
+export const MAX_KEYS_PER_TRIAL = 8;
+
+/**
+ * Pure decision for one control trial: whether to press the next key. A control that left the
+ * first two keys working and stopped none is not a shortcut setting, so the trial ends there.
+ */
+export function continueTrial(trial: { pressed: number; stopped: number }): boolean {
+  if (trial.pressed >= MAX_KEYS_PER_TRIAL) return false;
+  return !(trial.pressed - trial.stopped >= 2 && trial.stopped === 0);
+}

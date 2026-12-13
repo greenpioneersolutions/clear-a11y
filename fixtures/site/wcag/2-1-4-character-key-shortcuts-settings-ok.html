@@ -7,7 +7,7 @@
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
-      .plan { width: 320px; height: 200px; border: 2px solid #1a4f8b; overflow: hidden; margin: 12px 0; }
+      .plan { width: 320px; max-width: 100%; box-sizing: border-box; height: 200px; border: 2px solid #1a4f8b; overflow: hidden; margin: 12px 0; }
       .plan-inner { width: 100%; height: 100%; transform-origin: top left; display: grid; grid-template-columns: 1fr 1fr; }
       .room { border: 1px solid #555; }
       .plan:not(.named) .room span { display: none; }
@@ -31,6 +31,8 @@
         </div>
       </div>
       <label><input type="checkbox" id="room-names" /> Show room names</label>
+      <label><input type="checkbox" id="key-hints" /> Show keyboard hints</label>
+      <p id="hints" hidden>+ zooms in, - zooms out.</p>
       <details>
         <summary>Keyboard shortcuts</summary>
         <label><input type="checkbox" id="shortcuts-on" checked /> Use single-key shortcuts</label>
@@ -45,6 +47,9 @@
         document.getElementById('plan-inner').style.transform = `scale(${zoom / 100})`;
         document.getElementById('zoom-level').textContent = `Zoom ${zoom}%`;
       };
+      document.getElementById('key-hints').addEventListener('change', (event) => {
+        document.getElementById('hints').hidden = !event.target.checked;
+      });
       document.getElementById('room-names').addEventListener('change', (event) => {
         document.getElementById('plan').classList.toggle('named', event.target.checked);
       });

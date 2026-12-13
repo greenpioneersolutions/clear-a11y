@@ -322,8 +322,9 @@ describe('engine-at (integration)', () => {
       });
       const keys = (f.evidence.data?.['keys'] as Array<{ key: string }>).map((k) => k.key);
       expect(keys).toEqual(expect.arrayContaining(['+', '-']));
-      // The room-names checkbox was toggled and did not turn the shortcuts off.
-      expect(f.evidence.data?.['controlsTried']).toEqual(['Show room names']);
+      // "Show keyboard hints" sounds like a shortcut setting and was tried; it doesn't stop them.
+      // "Show room names" isn't about shortcuts, so it is never credited or tried.
+      expect(f.evidence.data?.['controlsTried']).toEqual(['Show keyboard hints']);
       // A "Keyboard shortcuts" disclosure holds a working off switch and an Alt remap.
       expect(await scan('wcag/2-1-4-character-key-shortcuts-settings-ok.html')).toEqual([]);
     });
