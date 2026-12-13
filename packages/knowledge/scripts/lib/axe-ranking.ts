@@ -29,8 +29,6 @@ export interface AxeRuleTally {
   pages: number;
   /** Findings (elements), over all sources. */
   findings: number;
-  /** Findings that were `violation` (the rest are `needs-review`, axe's "incomplete"). */
-  violations: number;
 }
 
 /** Collects the static layer's findings of one source, per axe rule. */
@@ -49,10 +47,8 @@ export function tallySource(
       sources: 0,
       pages: 0,
       findings: 0,
-      violations: 0,
     };
     t.findings += 1;
-    if (f.tier === 'violation') t.violations += 1;
     into.set(id, t);
     const pages = pagesByRule.get(id) ?? new Set<string>();
     pages.add(f.page);

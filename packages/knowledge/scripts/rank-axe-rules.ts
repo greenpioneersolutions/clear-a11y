@@ -25,6 +25,7 @@ import {
   loadExpected,
   loadExternalSuites,
   offlineEgress,
+  type Scanner,
 } from '@clear-a11y/runner';
 import {
   rankAxeRules,
@@ -47,6 +48,8 @@ const write = process.argv.includes('--write');
 const concurrency = Number(
   process.argv.find((a) => a.startsWith('--concurrency='))?.split('=')[1] ?? 4,
 );
+if (!Number.isInteger(concurrency) || concurrency < 1)
+  throw new Error('--concurrency must be a whole number of at least 1.');
 
 interface Plan {
   source: RankingSource;
@@ -92,13 +95,15 @@ const tallies = new Map<string, AxeRuleTally>();
 for (const plan of plans) {
   const server = await startStaticServer({ root: plan.root });
   const egress: EgressOptions | undefined = plan.offline ? offlineEgress(server.origin) : undefined;
-  const scanner = await createScanner({
-    only: ['static'],
-    states: false,
-    ...(egress ? { egress } : {}),
-    config: { output: { screenshots: false } },
-  });
+  let scanner: Scanner | undefined;
   try {
+    scanner = await createScanner({
+      only: ['static'],
+      states: false,
+      ...(egress ? { egress } : {}),
+      config: { output: { screenshots: false } },
+    });
+    const open = scanner;
     const byPage = await collectFindings({
       expected: plan.pages.map((page) => ({
         page,
@@ -108,7 +113,7 @@ for (const plan of plans) {
       })),
       baseUrl: server.url('/'),
       concurrency,
-      scan: async (url) => (await scanner.scanUrl(url)).findings,
+      scan: async (url) => (await open.scanUrl(url)).findings,
     });
     const findings: RankingFinding[] = [];
     for (const [page, list] of byPage)
@@ -116,7 +121,7 @@ for (const plan of plans) {
     tallySource(plan.source.id, findings, tallies);
     process.stderr.write(`${plan.source.id}: ${plan.pages.length} pages scanned\n`);
   } finally {
-    await scanner.close();
+    await scanner?.close();
     await server.close();
   }
 }

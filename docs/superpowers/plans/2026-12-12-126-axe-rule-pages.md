@@ -1,6 +1,6 @@
 # Q1 (#126): axe rule page format, ranking and the color-contrast page
 
-Part of the [#115/#120 build plan](2026-12-12-external-gaps-and-axe-guidance.md), knowledge lane, step 1 of #120.
+Part of the #115/#120 build (knowledge lane), step 1 of #120. Q2 (#145, #146) and the page batches (#147 to #150) build on it.
 
 **Goal:** our own pages for axe-core rules can live at `docs/rules/static/<axe-id>.md`, the knowledge generator and the docs site build check them, the first page (`color-contrast`) ships with a correct-pattern fixture, and the 20 rules to write first are ranked by a committed, rerunnable script.
 

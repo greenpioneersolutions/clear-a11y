@@ -103,7 +103,7 @@ describe('axeDrift', () => {
     expect(ruleDrift([trap], [trapDoc, axeDoc])).toEqual([]);
   });
 
-  it('fails for an id the static layer does not run, a name mismatch or a missing axe key', () => {
+  it('fails for an unknown id, a name mismatch, a missing axe key or a tier', () => {
     expect(
       axeDrift(
         axeRules,
@@ -111,6 +111,7 @@ describe('axeDrift', () => {
           doc('docs/rules/static/nope.md', { axe: 'nope', title: 'Nope', wcag: ['1.1.1'] }),
           doc('docs/rules/static/label.md', { axe: 'color-contrast' }),
           doc('docs/rules/static/region.md', {}),
+          doc('docs/rules/static/color-contrast.md', { axe: 'color-contrast', tier: 'violation' }),
           doc('docs/rules/keyboard/x.md', { axe: 'color-contrast' }),
         ],
         '4.11.0',
@@ -119,6 +120,7 @@ describe('axeDrift', () => {
       'docs/rules/static/nope.md: axe-core 4.11.0 has no rule "nope" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.',
       'docs/rules/static/label.md: frontmatter "axe: color-contrast" must match the file name (label).',
       'docs/rules/static/region.md: a page in docs/rules/static/ documents an axe-core rule, so its frontmatter needs "axe: region".',
+      'docs/rules/static/color-contrast.md: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).',
       'docs/rules/keyboard/x.md has "axe" in its frontmatter, but axe rule pages live at docs/rules/static/<axe-id>.md.',
     ]);
   });

@@ -17,7 +17,7 @@ Text whose color is too close to the color behind it. For each piece of visible 
 
 Light gray body text (`#999` on white is 2.85:1), white text on a bright orange or green button, and placeholder-style hints used as real text are the usual findings.
 
-When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. The visual layer then measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when the text passes, the question is dropped.
+When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. When the visual layer runs, it measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when it can verify that the text passes, the question is dropped.
 
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
@@ -106,7 +106,7 @@ A finding counts as fixed when `static/color-contrast` no longer fires on that e
 
 ## Examples
 
-- Barrier: [`fixtures/site/static/low-contrast.html`](../../../fixtures/site/static/low-contrast.html) (fine print in `#b0b0b0` on white, about 2.1:1)
+- Barrier: [`fixtures/site/static/low-contrast.html`](../../../fixtures/site/static/low-contrast.html) (fine print in `#b0b0b0` on white, about 2.2:1)
 - Correct pattern: [`fixtures/site/static/color-contrast-ok.html`](../../../fixtures/site/static/color-contrast-ok.html) (the code above)
 
 ## Further reading

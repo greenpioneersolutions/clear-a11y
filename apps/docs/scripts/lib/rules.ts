@@ -115,6 +115,10 @@ export function axeDrift(
       );
       continue;
     }
+    if (doc.data['tier'] !== undefined)
+      errors.push(
+        `${doc.path}: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).`,
+      );
     if (!known.has(file))
       errors.push(
         `${doc.path}: axe-core ${axeVersion} has no rule "${file}" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.`,
@@ -387,7 +391,8 @@ function repoLintPage(input: RulesInput): Page {
 export function buildRulePages(input: RulesInput): RulesOutput {
   const errors = [
     ...ruleDrift(input.rules, input.docs),
-    ...axeDrift(input.axeRules ?? [], input.docs, input.axeVersion),
+    // Without the catalog (a caller that renders no axe pages), only engine-rule drift is checked.
+    ...(input.axeRules ? axeDrift(input.axeRules, input.docs, input.axeVersion) : []),
   ];
   const docsByKey = new Map(input.docs.map((d) => [docKey(d.path), d]));
   const overviews = input.docs.filter(

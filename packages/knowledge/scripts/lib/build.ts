@@ -264,7 +264,7 @@ function sectionsOf(doc: ParsedDoc): { sections: RuleSections; examples: string 
 }
 
 /**
- * Sections every axe rule page (`docs/rules/static/<axe-id>.md`) has, in this order. See
+ * Sections every axe rule page (`docs/rules/static/<axe-id>.md`) has. See
  * CONTRIBUTING.md, "Writing a page for an axe-core rule".
  */
 export const AXE_PAGE_SECTIONS = [
@@ -284,6 +284,7 @@ const collapse = (code: string) => code.replace(/\s+/g, ' ').trim();
  * in the frontmatter. The id must be one the static layer runs (`axeRuleCatalog()`), the page has
  * every section in AXE_PAGE_SECTIONS, its Examples link a correct-pattern fixture that exists, and
  * each code block under "Correct pattern" is in that fixture (so the fixture proves the example).
+ * The static overview page (docs/rules/static/index.md) links every axe page.
  */
 function checkAxePages(
   docs: readonly ParsedDoc[],
@@ -292,6 +293,7 @@ function checkAxePages(
   errors: string[],
 ): void {
   const known = new Set(input.axeRules.map((r) => r.id));
+  const overview = input.docs.find((d) => d.path === FAMILY_DOCS.static)?.source ?? '';
   for (const doc of docs) {
     const file = /^docs\/rules\/static\/([^/]+)\.md$/.exec(doc.path)?.[1];
     const inStatic = file !== undefined && doc.path !== FAMILY_DOCS.static;
@@ -309,10 +311,12 @@ function checkAxePages(
       );
       continue;
     }
-    if (axe !== file)
+    if (axe !== file) {
       errors.push(
         `${doc.path}: frontmatter "axe: ${String(axe)}" must match the file name (${file}).`,
       );
+      continue;
+    }
     if (!known.has(file))
       errors.push(
         `${doc.path}: axe-core ${input.axeVersion} has no rule "${file}" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.`,
@@ -334,9 +338,16 @@ function checkAxePages(
     const oks = fixtures.filter((f) => f.kind === 'ok' && input.exists(f.path));
     if (!fixtures.some((f) => f.kind === 'ok'))
       errors.push(`${doc.path}: the Examples section links no correct-pattern fixture.`);
+    if (!overview.includes(`](${file}.md)`))
+      errors.push(
+        `${FAMILY_DOCS.static} does not link ${doc.path}: add it to the "Pages so far" list.`,
+      );
+    const examples = codeBlocks(byHeading.get('correct pattern')?.raw ?? '');
+    if (byHeading.get('correct pattern')?.body && examples.length === 0)
+      errors.push(`${doc.path}: the "Correct pattern" section has no code block.`);
     if (!input.readFile || oks.length === 0) continue;
     const okCode = oks.map((f) => collapse(input.readFile?.(f.path) ?? ''));
-    codeBlocks(byHeading.get('correct pattern')?.raw ?? '').forEach((block, i) => {
+    examples.forEach((block, i) => {
       if (!okCode.some((code) => code.includes(collapse(block.code))))
         errors.push(
           `${doc.path}: code block ${i + 1} under "Correct pattern" is not in its correct-pattern fixture (${oks.map((f) => f.path).join(', ')}). Put the example in the fixture, so the fixture proves it produces no finding.`,

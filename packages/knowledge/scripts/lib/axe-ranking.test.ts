@@ -13,7 +13,7 @@ const f = (ruleId: string, page: string, tier = 'violation'): RankingFinding => 
 });
 
 describe('axe rule ranking', () => {
-  it('counts pages, findings and violations per axe rule and source, ignoring other layers', () => {
+  it('counts pages and findings per axe rule and source, ignoring other layers', () => {
     const t = tallySource('seeded', [
       f('static/color-contrast', 'a.html'),
       f('static/color-contrast', 'a.html'),
@@ -28,7 +28,6 @@ describe('axe rule ranking', () => {
       sources: 2,
       pages: 3,
       findings: 4,
-      violations: 3,
     });
   });
 

@@ -124,8 +124,7 @@ The static layer runs axe-core rules. They have no code of ours to change, but t
 
    ```sh
    pnpm nx run @clear-a11y/engine-static:build
-   cd packages/knowledge
-   node -e "import('@clear-a11y/engine-static').then(m => console.log(m.axeRuleCatalog().find(r => r.id === 'image-alt')))"
+   (cd packages/knowledge && node -e "import('@clear-a11y/engine-static').then(m => console.log(m.axeRuleCatalog().find(r => r.id === 'image-alt')))")
    ```
 
 2. **Write the correct-pattern fixture** with the fixture generator. It must produce no findings:
@@ -134,7 +133,7 @@ The static layer runs axe-core rules. They have no code of ours to change, but t
    pnpm nx g @clear-a11y/workspace-plugin:fixture static/<axe-id>-ok --correctPattern --title="Correct pattern: <short description>"
    ```
 
-   Put the page's "Correct pattern" code in it, unchanged. The knowledge build checks that every code block under "Correct pattern" appears in the fixture (spacing aside), so the fixture proves the example. Prettier reformats code blocks in Markdown, so run `pnpm format` on the page before you copy its code into the fixture. If `fixtures/site/` has no barrier page for the rule yet, add one too (without `--correctPattern`, with `--layer=static --ruleId=static/<axe-id>`).
+   Put the page's "Correct pattern" code in it, unchanged. The knowledge build checks that every code block under "Correct pattern" appears in the fixture (runs of whitespace and line breaks don't matter), so the fixture proves the example. Prettier reformats code blocks in Markdown, so run `pnpm format` on the page before you copy its code into the fixture. If `fixtures/site/` has no barrier page for the rule yet, add one too: `pnpm nx g @clear-a11y/workspace-plugin:fixture static/<page> --layer=static --ruleId=static/<axe-id> --wcag=<sc> --description="<what an auditor would log>"`.
 
 3. **Write the page** in this format. Every section is required:
 

@@ -310,9 +310,17 @@ const withAxePage = (
   page = axePage,
   path = 'docs/rules/static/image-alt.md',
   files: Record<string, string> = { 'fixtures/site/static/image-alt-ok.html': okFixture },
+  linked = ['image-alt', 'nope'],
 ) =>
   input({
-    docs: [...input().docs, { path, source: page }],
+    docs: [
+      ...input().docs.filter((d) => d.path !== 'docs/rules/static/index.md'),
+      {
+        path: 'docs/rules/static/index.md',
+        source: family('Static', linked.map((id) => `\n- [\`${id}\`](${id}.md)`).join('')),
+      },
+      { path, source: page },
+    ],
     exists: (p) =>
       !p.startsWith('fixtures/site/static/') || p in files || p.endsWith('img-missing-alt.html'),
     readFile: (p) => files[p],
@@ -340,13 +348,13 @@ describe('axe rule pages', () => {
   });
 
   it('needs the axe key to match the file name, and no tier', () => {
-    const { errors } = buildIndex(
-      withAxePage(axePage.replace('axe: image-alt', 'axe: link-name\ntier: violation')),
-    );
-    expect(errors).toEqual([
-      expect.stringMatching(/"axe: link-name" must match the file name \(image-alt\)/),
-      expect.stringMatching(/have no "tier"/),
-    ]);
+    expect(
+      buildIndex(withAxePage(axePage.replace('axe: image-alt', 'axe: link-name'))).errors,
+    ).toEqual([expect.stringMatching(/"axe: link-name" must match the file name \(image-alt\)/)]);
+    expect(
+      buildIndex(withAxePage(axePage.replace('axe: image-alt', 'axe: image-alt\ntier: violation')))
+        .errors,
+    ).toEqual([expect.stringMatching(/have no "tier"/)]);
   });
 
   it('flags a page in docs/rules/static/ without the axe key, and the key anywhere else', () => {
@@ -362,6 +370,20 @@ describe('axe rule pages', () => {
     expect(errors).toEqual([
       expect.stringMatching(/static\/label\.md: .*needs "axe: label"/),
       expect.stringMatching(/keyboard\/axe\.md has "axe".*docs\/rules\/static\/<axe-id>\.md/),
+    ]);
+  });
+
+  it('needs the static overview page to link the page', () => {
+    const { errors } = buildIndex(withAxePage(axePage, undefined, undefined, []));
+    expect(errors).toEqual([
+      expect.stringMatching(/index\.md does not link docs\/rules\/static\/image-alt\.md/),
+    ]);
+  });
+
+  it('needs a code block under Correct pattern', () => {
+    const page = axePage.replace(/```html\n<img[\s\S]*?```/, 'An image with alt text.');
+    expect(buildIndex(withAxePage(page)).errors).toEqual([
+      expect.stringMatching(/"Correct pattern" section has no code block/),
     ]);
   });
 
