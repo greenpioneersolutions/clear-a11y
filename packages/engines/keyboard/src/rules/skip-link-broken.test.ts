@@ -1,6 +1,7 @@
 import {
   detectSkipLinkBroken,
   isSkipLinkCandidate,
+  isSkipButtonCandidate,
   skipLinkBrokenRule,
   skipTargetId,
 } from './skip-link-broken.js';
@@ -36,5 +37,14 @@ describe('keyboard/skip-link-broken', () => {
     expect(skipTargetId('#main')).toBe('main');
     expect(skipTargetId('#main%20content')).toBe('main content');
     expect(skipTargetId('#%E0%A4%A')).toBe('%E0%A4%A');
+  });
+
+  it('recognizes skip buttons only by skip-to wording', () => {
+    expect(isSkipButtonCandidate('Skip to main content')).toBe(true);
+    expect(isSkipButtonCandidate('Jump past the menu')).toBe(true);
+    expect(isSkipButtonCandidate('Go to content')).toBe(true);
+    expect(isSkipButtonCandidate('Skip this step')).toBe(false);
+    expect(isSkipButtonCandidate('Skip intro')).toBe(false);
+    expect(isSkipButtonCandidate('Menu')).toBe(false);
   });
 });

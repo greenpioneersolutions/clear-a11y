@@ -1,0 +1,6 @@
+{
+  "page": "static/html-lang-valid-ok.html",
+  "title": "Correct pattern: a valid page language code",
+  "correctPattern": true,
+  "issues": []
+}

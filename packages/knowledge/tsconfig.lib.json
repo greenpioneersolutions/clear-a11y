@@ -27,6 +27,9 @@
       "path": "../engines/static/tsconfig.lib.json"
     },
     {
+      "path": "../browser/tsconfig.lib.json"
+    },
+    {
       "path": "../ai/tsconfig.lib.json"
     }
   ],

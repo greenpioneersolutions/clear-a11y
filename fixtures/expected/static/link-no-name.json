@@ -1,0 +1,15 @@
+{
+  "page": "static/link-no-name.html",
+  "title": "Header: icon link without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/link-no-name#1",
+      "wcag": ["2.4.4", "4.1.2"],
+      "selector": "#basket-link",
+      "layer": "static",
+      "description": "The basket link is an icon with no text alternative, so screen readers announce only 'link' and its purpose is unknown.",
+      "ruleId": "static/link-name"
+    }
+  ]
+}

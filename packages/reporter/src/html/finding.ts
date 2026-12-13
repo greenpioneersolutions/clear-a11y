@@ -1,7 +1,8 @@
 import { getSuccessCriterion, recommendationOf, type Finding, type Tier } from '@clear-a11y/core';
+import type { FixGuide } from '../guide.js';
 import type { RuleInfo } from '../rules.js';
 import { whoItAffects } from './affects.js';
-import { escapeHtml, linkOrText } from './escape.js';
+import { escapeHtml, linkOrText, safeHttpUrl } from './escape.js';
 import { renderFocusPath } from './focus-path.js';
 
 export const TIER_LABEL: Record<Tier, string> = {
@@ -51,6 +52,8 @@ export interface RenderedFinding {
   /** Position in the report (1-based); used for ids so they stay unique and stable. */
   n: number;
   rule: RuleInfo | undefined;
+  /** Where to read how to fix it (our rule page, or the Deque page of an axe rule). */
+  guide?: FixGuide;
   /** Data URI of the screenshot crop, when embedded. */
   screenshot?: string;
   /** Why a screenshot was not embedded, when there was one. */
@@ -82,19 +85,49 @@ function evidenceDetails(f: Finding): string {
 }
 
 /**
- * "How to fix", plus a separate, labelled "AI-generated suggestion" when the user turned on
- * `ai.recommend` (ADR 0020). The suggestion is never presented as Clear A11Y's own advice.
+ * The fix text a report shows: our rule page's summary for an axe finding we have a page for,
+ * else the finding's own fix, else the rule's.
  */
-function fixFacts(f: Finding, rule: RenderedFinding['rule']): string[] {
+export const fixTextOf = ({ finding, rule, guide }: RenderedFinding): string | undefined =>
+  guide?.fix ?? finding.fix ?? rule?.fix;
+
+const guideLink = (link: { label: string; url: string }, ours: boolean) => {
+  const url = safeHttpUrl(link.url);
+  const text = escapeHtml(link.label);
+  return `${url ? `<a href="${escapeHtml(url)}">${text}</a>` : text}${ours ? ' (Clear A11Y rule page)' : ' on Deque University'}`;
+};
+
+/**
+ * "Fix guide": our rule page, or the axe rule's Deque page when we have none. A merged finding
+ * (ADR 0005) shows our rule page first, then its own rule's page.
+ */
+function guideFact(guide: FixGuide | undefined): string[] {
+  if (!guide) return [];
+  const m = guide.merged;
+  const value = m
+    ? `${guideLink(guide.link, guide.ours)}: <code>${escapeHtml(guide.ruleId)}</code> found the same barrier.<br>This finding's rule: ${m.link ? guideLink(m.link, m.ours) : `<code>${escapeHtml(m.ruleId)}</code>`}`
+    : guideLink(guide.link, guide.ours);
+  return [fact('Fix guide', value)];
+}
+
+/**
+ * "How to fix" and "Fix guide", plus a separate, labelled "AI-generated suggestion" when the user
+ * turned on `ai.recommend` (ADR 0020). The suggestion is never presented as Clear A11Y's own advice.
+ */
+function fixFacts(item: RenderedFinding): string[] {
+  const { finding: f, rule, guide } = item;
   const rec = recommendationOf(f);
-  if (!rec) return f.fix || rule?.fix ? [fact('How to fix', escapeHtml(f.fix ?? rule?.fix))] : [];
+  const fixText = fixTextOf(item);
+  if (!rec)
+    return [...(fixText ? [fact('How to fix', escapeHtml(fixText))] : []), ...guideFact(guide)];
   const from = [rec.provider, rec.model]
     .filter(Boolean)
     .map((s) => `<code>${escapeHtml(s)}</code>`);
   const text =
     rec.text === '' ? 'Make it decorative: <code>alt=""</code>.' : `“${escapeHtml(rec.text)}”`;
   return [
-    fact('How to fix', escapeHtml(rule?.fix ?? f.fix)),
+    fact('How to fix', escapeHtml(guide?.fix ?? rule?.fix ?? f.fix)),
+    ...guideFact(guide),
     fact(
       'AI-generated suggestion',
       `${text}<br>Written by ${from.join(' ')}. Check it before you use it; it does not change the tier.`,
@@ -115,7 +148,7 @@ export function renderFinding(item: RenderedFinding): string {
   ].join('');
   const facts = [
     fact('Who it affects', escapeHtml(whoItAffects(f.wcag))),
-    ...fixFacts(f, rule),
+    ...fixFacts(item),
     fact('Element', target),
     fact(
       'Page',

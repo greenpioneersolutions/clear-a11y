@@ -1,4 +1,10 @@
-import { captureElement, gotoAndSettle, type Engine, type PageContext } from '@clear-a11y/browser';
+import {
+  captureElement,
+  gotoAndSettle,
+  type Engine,
+  type Page,
+  type PageContext,
+} from '@clear-a11y/browser';
 import {
   createFinding,
   type Evidence,
@@ -33,6 +39,11 @@ import {
   userCanRevealByEscape,
 } from '../rules/focus-obscured.js';
 import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
+import { detectFocusRemoved, focusRemovedRule } from '../rules/focus-removed.js';
+import {
+  detectIframeExcluded,
+  iframeExcludedFromTabOrderRule,
+} from '../rules/iframe-excluded-from-tab-order.js';
 import {
   detectKeyboardTrap,
   helpControlInCycle,
@@ -45,28 +56,46 @@ import {
 } from '../rules/overlay-focus-not-moved.js';
 import {
   detectSkipLinkBroken,
+  isSkipButtonCandidate,
   isSkipLinkCandidate,
   skipLinkBrokenRule,
   skipTargetId,
 } from '../rules/skip-link-broken.js';
-import { detectSkipLinkMissing, skipLinkMissingRule } from '../rules/skip-link-missing.js';
+import {
+  bypassVerified,
+  continueInDocumentOrder,
+  detectSkipLinkMissing,
+  leadingBlockLength,
+  MAX_SKIP_HOPS,
+  skipLinkMissingRule,
+} from '../rules/skip-link-missing.js';
 import { startContextWatch, type ContextWatch } from './context-watch.js';
 import { collectClickCandidates } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
 import { closeOverlay, findOverlay } from './overlay.js';
+import { probeOverlays } from './overlay-probe.js';
 import {
   countTabbable,
   describeActive,
   focusInView,
+  frameTabbable,
+  framesOutOfTabOrder,
   inModalWithCloseControl,
   hasFocusableAfter,
   landedAfter,
-  leadingNavStops,
+  blockContainer,
+  documentSelector,
+  headingAfter,
+  landingIndex,
+  leadingStopFacts,
   linkInfo,
   listTabbable,
   nextFrames,
   pageStructure,
+  locationState,
   refocus,
+  safeToPress,
+  skipButtonTarget,
   skipTargetExists,
   visibleText,
 } from './page-scripts.js';
@@ -296,6 +325,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
         ctx.log.debug('focus measure failed', { selector: stop.selector, error: String(err) });
         return null;
       });
+      // The measurement blurred and refocused the stop: never blame that on the next press.
+      await watch?.discard();
       if (m) measures.set(stop.index, m);
     },
   });
@@ -314,15 +345,38 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     }),
   );
 
-  await reportContextChanges(walk, contextChanges, out);
+  // The trap check runs first so that 3.2.1 can leave it a focus move it reported as a trap.
+  const trapped = await checkTrap(ctx, walk, tabbableCount, out);
+  // Focus that a script put back on an earlier stop a moment after Tab moved on, reported as a
+  // trap, is not also a focus handler on the stop Tab reached (3.2.1).
+  const late = trapped ? walk.lateReturn : undefined;
+  await reportContextChanges(
+    walk,
+    late
+      ? contextChanges.filter((c) => !(c.trigger === late.from && c.detail === late.to))
+      : contextChanges,
+    out,
+  );
+  await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(walk, out);
   await reportFocusVisible(walk, measures, out);
-  await checkTrap(ctx, walk, tabbableCount, out);
+  // Default state only, like the skip links: the frames are the same in every state.
+  if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
   await checkClickable(ctx, walk, options, out);
   if (!meta || meta.kind === 'default') await checkSkipLinks(ctx, walk, out);
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
   await watch?.stop();
+  // Overlays without a dialog role (#132): presses triggers on fresh loads, so it runs last and
+  // after the context watch is gone. Its findings are about content hidden in this state, so no
+  // screenshot: the page is reloaded when the probe ends.
+  if ((!meta || meta.kind === 'default') && options.maxOverlayProbes > 0) {
+    const drafts = await probeOverlays(ctx, walk, options).catch((err: unknown) => {
+      ctx.log.debug('overlay probe failed', { error: String(err) });
+      return [];
+    });
+    for (const draft of drafts) await out.add(draft, undefined);
+  }
   return out.list;
 }
 
@@ -339,7 +393,7 @@ async function reportContextChanges(
     const stop = walk.stops.find((s) => s.selector === change.trigger);
     const target = stop ?? { selector: change.trigger, name: '' };
     const who =
-      change.kind === 'focus-moved' || change.kind === 'focus-removed'
+      change.kind === 'focus-moved'
         ? `${WHO} lose their place and may not be able to reach or use this control.`
         : `${WHO} and screen reader users explore a page by tabbing through it and are taken somewhere they did not ask to go.`;
     await out.add(
@@ -357,6 +411,36 @@ async function reportContextChanges(
       },
       undefined,
     );
+  }
+}
+
+/**
+ * F55 (2.4.7, 3.2.1, and 2.1.1 for controls): Tab reached the element and a script removed focus
+ * from it at once. The only owner of these stops: they are never measured for focus-not-visible
+ * (the walk doesn't call `onStop` for them), and context-change-on-focus leaves removed focus here.
+ */
+async function reportFocusRemoved(
+  walk: WalkResult,
+  overlaySelector: string | null,
+  out: Findings,
+): Promise<void> {
+  for (const stop of walk.stops) {
+    if (overlaySelector && !stop.inOverlay) continue; // behind an open overlay: the default state reports it
+    const result = detectFocusRemoved(stop);
+    if (!result) continue;
+    await out.add({
+      rule: focusRemovedRule,
+      selector: stop.selector,
+      role: stop.role,
+      name: stop.name,
+      wcag: result.wcag,
+      confidence: 0.95,
+      message: `When ${label(stop)} receives keyboard focus, focus is lost straight away (a script blurs it or moves it in the page), so nothing has focus. Sighted ${WHO_LOWER} cannot see where they are${result.control ? `, and ${WHO_LOWER} cannot activate it: Enter and Space have nothing to act on` : ''}.`,
+      evidence: {
+        focusPath: pathAround(walk.stops, stop.index),
+        data: { failure: 'F55', activeAfter: null, control: result.control },
+      },
+    });
   }
 }
 
@@ -612,6 +696,8 @@ async function reportObscured(
   for (const stop of walk.stops) {
     // Behind an open overlay the real problem is focus leaving it, not the overlay covering it.
     if (overlaySelector && !stop.inOverlay) continue;
+    // Focus was removed from it at once (focus-removed reports that): nothing focused to hide.
+    if (stop.dropped) continue;
     if (!isEntirelyObscured(stop.hits)) continue;
     if (dismissChecks < MAX_DISMISS_CHECKS) {
       dismissChecks++;
@@ -637,18 +723,91 @@ async function reportObscured(
   }
 }
 
+/**
+ * SC 2.1.1 (W3C ACT akn7bn): a frame with a negative tabindex whose document has elements in its
+ * own Tab order. Each frame's document is read through Playwright's `Frame`, so cross-origin
+ * frames are read too; a frame that can't be read is reported `incomplete` for the rule.
+ * Exported for tests.
+ */
+export async function checkFramesOutOfTabOrder(
+  ctx: PageContext,
+  walk: Pick<WalkResult, 'stops'>,
+  out: Findings,
+): Promise<void> {
+  const { page } = ctx;
+  const read = await page.evaluate(framesOutOfTabOrder).catch((err) => {
+    ctx.log.debug('frame read failed', { error: String(err) });
+    ctx.reportIncomplete?.('incomplete', { ruleId: iframeExcludedFromTabOrderRule.id });
+    return { frames: [], truncated: false };
+  });
+  if (read.truncated) ctx.reportIncomplete?.('cap', { ruleId: iframeExcludedFromTabOrderRule.id });
+  for (const c of read.frames) {
+    const reachedByWalk = walk.stops.some((s) => s.frame && s.selector === c.selector);
+    const applies = c.tabIndex < 0 && !c.inert && c.visible && !reachedByWalk;
+    const inside = applies ? await readFrameTabbable(ctx, c.selector) : null;
+    const verdict = detectIframeExcluded({
+      tabIndex: c.tabIndex,
+      inert: c.inert,
+      visible: c.visible,
+      innerTabbable: inside ? inside.count : null,
+      reachedByWalk,
+    });
+    if (verdict === 'unknown') {
+      ctx.reportIncomplete?.('incomplete', { ruleId: iframeExcludedFromTabOrderRule.id });
+      continue;
+    }
+    if (verdict !== 'violation' || !inside) continue;
+    const frameLabel = c.name
+      ? `The frame "${c.name.slice(0, 60)}"`
+      : `The frame \`${c.selector}\``;
+    const what = inside.examples.join(', ');
+    await out.add({
+      rule: iframeExcludedFromTabOrderRule,
+      selector: c.selector,
+      role: 'iframe',
+      ...(c.name ? { name: c.name } : {}),
+      confidence: 0.95,
+      message: `${frameLabel} has tabindex="${c.tabIndex}", which takes everything inside it out of the Tab order, but its page has ${inside.count} element${inside.count === 1 ? '' : 's'} keyboard users would Tab to (${what}${inside.count > inside.examples.length ? ', ...' : ''}). ${WHO} and screen reader users who move with Tab can't reach them.`,
+      evidence: {
+        html: c.html,
+        data: { tabIndex: c.tabIndex, tabbableInFrame: inside.count, examples: inside.examples },
+      },
+    });
+  }
+}
+
+/** Reads the Tab order of the frame `selector` names, or null when its document can't be read. */
+async function readFrameTabbable(
+  ctx: PageContext,
+  selector: string,
+): Promise<{ count: number; examples: string[] } | null> {
+  const handle = await ctx.page.$(selector).catch(() => null);
+  if (!handle) return null;
+  try {
+    const frame = await handle.contentFrame();
+    if (!frame) return null;
+    return await frame.evaluate(frameTabbable);
+  } catch (err) {
+    ctx.log.debug('frame document read failed', { selector, error: String(err) });
+    return null;
+  } finally {
+    await handle.dispose().catch(() => undefined);
+  }
+}
+
+/** SC 2.1.2: a Tab loop that Shift+Tab, Escape and advised exit keys can't leave. True when reported. */
 async function checkTrap(
   ctx: PageContext,
   walk: WalkResult,
   knownTabbableCount: number | null,
   out: Findings,
-): Promise<void> {
-  if (walk.end !== 'cycle') return;
+): Promise<boolean> {
+  if (walk.end !== 'cycle') return false;
   const cycle = detectCycle(walk.sequence);
-  if (!cycle) return;
+  if (!cycle) return false;
   const { page } = ctx;
   const tabbableCount = knownTabbableCount ?? (await page.evaluate(countTabbable));
-  if (!isStrictSubset(cycle, tabbableCount)) return;
+  if (!isStrictSubset(cycle, tabbableCount)) return false;
   const members = new Set(cycle.members);
   const presses = cycle.members.length + 2;
   const first = cycle.members[0] as string;
@@ -690,7 +849,7 @@ async function checkTrap(
     modalWithCloseControl,
     escapedByAdvisedKey,
   };
-  if (!detectKeyboardTrap(input)) return;
+  if (!detectKeyboardTrap(input)) return false;
   const stop = walk.stops[cycle.start] as WalkStop;
   // The page may explain the exit behind a help control in the loop, which a scan can't read.
   const helpSelector = helpControlInCycle(walk.stops, members);
@@ -717,6 +876,7 @@ async function checkTrap(
       data: { cycle: cycle.members, ...input, ...(advisedKeys.length ? { advisedKeys } : {}) },
     },
   });
+  return true;
 }
 
 /**
@@ -780,25 +940,173 @@ export async function checkClickable(
   }
 }
 
+/**
+ * SC 2.4.1. Follows the page's skip links from the top (a skip link can land on another one, as
+ * in a site header around an embedded app), reporting broken ones among the first stops. From
+ * where the skip links get furthest (or the top of the page), a block of five or more navigation
+ * stops with no skip link, no main landmark and no heading after it is `skip-link-missing`. When
+ * the skip links leave no such block, the bypass is verified and recorded as a pass for the page
+ * (ADR 0003), so axe's page-level `bypass` question is settled by the runner.
+ */
 async function checkSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
+  try {
+    await followSkipLinks(ctx, walk, out);
+  } catch (err) {
+    // A skip control that navigated or reloaded the page: keep the walk's other findings.
+    ctx.log.debug('skip link check failed', { error: String(err) });
+  }
+}
+
+/** Where a skip control sent focus: the walk index of the stop Tab reached, or why it didn't. */
+type SkipResult =
+  { landing: number; pastContent: boolean } | { unverified: true } | { navigated: true };
+
+async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
   const { page } = ctx;
-  let hasSkipLink = false;
-  for (const stop of walk.stops.slice(0, 3)) {
-    const info = await page.evaluate(linkInfo, stop.selector);
-    if (!info || !isSkipLinkCandidate(info.name, info.href)) continue;
-    hasSkipLink = true;
-    const id = skipTargetId(info.href as string);
-    const targetExists = await page.evaluate(skipTargetExists, id);
-    let landedAfterTarget: boolean | undefined;
-    if (targetExists && (await page.evaluate(hasFocusableAfter, id))) {
-      await page.evaluate(refocus, stop.selector);
-      await page.keyboard.press('Enter');
-      await page.evaluate(nextFrames);
-      await page.keyboard.press('Tab');
-      landedAfterTarget = (await page.evaluate(landedAfter, id)) ?? undefined;
+  const selectors = walk.stops.map((s) => s.selector);
+  const checked = new Set<number>();
+  let start = 0;
+  let workingSkipLinks = 0;
+  let unverified = false;
+  let sawSkipControl = false;
+  // Tab left the skip target's content behind (it holds text but nothing focusable): the user
+  // reached the content, and what follows (a footer) isn't a block in front of it.
+  let pastContent = false;
+  const followed: { selector: string; href: string; landedAt: number }[] = [];
+  for (let hop = 0; hop < MAX_SKIP_HOPS; hop++) {
+    let next: { landing: number; pastContent: boolean } | null = null;
+    for (const stop of walk.stops.slice(start, start + 3)) {
+      if (checked.has(stop.index)) continue;
+      checked.add(stop.index);
+      const info = await page.evaluate(linkInfo, stop.selector);
+      if (!info) continue;
+      let result: SkipResult | null = null;
+      let href = info.href ?? '';
+      if (info.isButton && isSkipButtonCandidate(info.name)) {
+        const pressed = await pressSkipButton(page, stop.selector, selectors);
+        if ('id' in pressed) href = `#${pressed.id}`;
+        result = pressed.result;
+      } else if (isSkipLinkCandidate(info.name, info.href)) {
+        result = await followSkipLink(page, walk, stop, info.href as string, selectors, {
+          // Broken links are reported among the page's first stops only: further in, an in-page
+          // link named "Jump to comments" is not the page's bypass mechanism.
+          report: hop === 0 ? out : null,
+        });
+      }
+      if (!result) continue;
+      sawSkipControl = true;
+      if ('navigated' in result) return;
+      if ('unverified' in result || result.landing <= stop.index) {
+        unverified = true;
+        continue;
+      }
+      // "Skip to footer" or "Skip to navigation" works but doesn't bypass to the content: it's
+      // not followed and counts for neither a pass nor "no skip link".
+      if (!isContentSkip(info.name)) continue;
+      workingSkipLinks++;
+      followed.push({ selector: stop.selector, href, landedAt: result.landing });
+      if (!next || result.landing > next.landing) next = result;
     }
-    if (!detectSkipLinkBroken({ targetExists, landedAfterTarget })) continue;
+    if (next === null) break;
+    start = next.landing;
+    pastContent = next.pastContent;
+  }
+  // A skip control that is broken, couldn't be checked or goes elsewhere: skip-link-broken reports
+  // the first, and a human can see the others. Don't also call the bypass missing.
+  if (workingSkipLinks === 0 && sawSkipControl) return;
+  if (start >= walk.stops.length) return;
+  if (pastContent) {
+    if (!unverified) await recordBypassPass(ctx, workingSkipLinks, 0, followed);
+    return;
+  }
+
+  let ahead = selectors.slice(start, start + 40);
+  let facts = await page.evaluate(leadingStopFacts, ahead);
+  let count = leadingBlockLength(facts);
+  if (count === ahead.length && walk.end === 'wrapped') {
+    // The walk ended inside the block: focus was lost (a link that blurs itself on focus) before
+    // Tab reached the end of the page. The rest of the block is still in the Tab order, so carry
+    // on in document order.
+    const tabbable = await page.evaluate(listTabbable).catch(() => null);
+    const rest = tabbable ? continueInDocumentOrder(selectors, tabbable.selectors) : [];
+    if (rest.length) {
+      ahead = [...ahead, ...rest].slice(0, 40);
+      facts = await page.evaluate(leadingStopFacts, ahead);
+      count = leadingBlockLength(facts);
+    }
+  }
+  const walked = Math.min(count, walk.stops.length - start);
+  const hasSkipLinkAhead = unverified;
+  const structure = await page.evaluate(pageStructure);
+  const hasHeadingAfter = await page.evaluate(headingAfter, ahead[0] as string);
+  if (
+    detectSkipLinkMissing({
+      hasSkipLink: hasSkipLinkAhead,
+      hasMainLandmark: structure.hasMainLandmark,
+      hasHeadings: hasHeadingAfter,
+      leadingNavStops: count,
+    })
+  ) {
+    const container = await page.evaluate(blockContainer, ahead.slice(0, count));
+    if (!container) return;
+    const after = followed.at(-1);
     await out.add({
+      rule: skipLinkMissingRule,
+      selector: container,
+      confidence: 0.5,
+      message: after
+        ? `The skip link \`${after.href}\` lands before this block of navigation, and ${WHO_LOWER} must still press Tab ${count} times to get past it. Nothing after the skip link lets them jump past it: no further skip link, no main landmark and no heading after the block.`
+        : `${WHO} must press Tab ${count} times to get past this navigation, and the page has no skip link, no main landmark and no heading after it to jump past it.`,
+      question: 'Can keyboard users skip this repeated navigation block some other way?',
+      evidence: {
+        focusPath: walk.stops.slice(start, start + walked + 1).map((s) => toFocusStop(s)),
+        data: {
+          leadingNavStops: count,
+          ...(walked < count ? { stopsAfterFocusLost: count - walked } : {}),
+          hasMainLandmark: structure.hasMainLandmark,
+          hasHeadings: structure.hasHeadings,
+          hasHeadingAfterBlockStart: hasHeadingAfter,
+          skipLinksFollowed: followed.map((f) => f.href),
+        },
+      },
+    });
+    return;
+  }
+  if (!unverified) await recordBypassPass(ctx, workingSkipLinks, count, followed);
+}
+
+/** Skip controls whose name says where they go, when that isn't the content. */
+const NOT_CONTENT_SKIP = /\b(footer|bottom|end of (the )?page|top|search|nav|navigation|menu)\b/i;
+
+/** True when a working skip control counts as a way past the repeated block to the content. */
+function isContentSkip(name: string): boolean {
+  return !NOT_CONTENT_SKIP.test(name);
+}
+
+/**
+ * Activates the in-page skip link at `stop` and measures where Tab goes next. Reports it as
+ * broken to `report` when its target is missing or Tab doesn't land in or after it.
+ */
+async function followSkipLink(
+  page: Page,
+  walk: WalkResult,
+  stop: WalkStop,
+  href: string,
+  selectors: string[],
+  { report }: { report: Findings | null },
+): Promise<SkipResult> {
+  const id = skipTargetId(href);
+  const targetExists = await page.evaluate(skipTargetExists, id);
+  let landedAfterTarget: boolean | undefined;
+  if (targetExists && (await page.evaluate(hasFocusableAfter, id))) {
+    await page.evaluate(refocus, stop.selector);
+    await page.keyboard.press('Enter');
+    await page.evaluate(nextFrames);
+    await page.keyboard.press('Tab');
+    landedAfterTarget = (await page.evaluate(landedAfter, id)) ?? undefined;
+  }
+  if (detectSkipLinkBroken({ targetExists, landedAfterTarget })) {
+    await report?.add({
       rule: skipLinkBrokenRule,
       selector: stop.selector,
       role: stop.role,
@@ -809,32 +1117,60 @@ async function checkSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings)
         : `The skip link ${label(stop)} points at \`#${id}\`, which does not exist on the page. ${WHO} still have to Tab through the repeated content.`,
       evidence: {
         focusPath: pathAround(walk.stops, stop.index),
-        data: { href: info.href, targetExists, landedAfterTarget: landedAfterTarget ?? null },
+        data: { href, targetExists, landedAfterTarget: landedAfterTarget ?? null },
       },
     });
+    return { unverified: true };
   }
+  // A skip link we couldn't operate (no focusable after its target): it may well work.
+  if (landedAfterTarget !== true) return { unverified: true };
+  return page.evaluate(landingIndex, [id, selectors] as [string, string[]]);
+}
 
-  if (hasSkipLink) return;
-  const structure = await page.evaluate(pageStructure);
-  const nav = await page.evaluate(
-    leadingNavStops,
-    walk.stops.slice(0, 40).map((s) => s.selector),
-  );
-  if (
-    !detectSkipLinkMissing({ hasSkipLink, ...structure, leadingNavStops: nav.count }) ||
-    !nav.container
-  ) {
-    return;
-  }
-  await out.add({
-    rule: skipLinkMissingRule,
-    selector: nav.container,
-    confidence: 0.5,
-    message: `${WHO} must press Tab ${nav.count} times to get past this navigation, and the page has no skip link, no main landmark and no headings to jump past it.`,
-    question: 'Can keyboard users skip this repeated navigation block some other way?',
+/**
+ * Presses a scripted skip button and measures where Tab goes next. It has no href to check in
+ * advance, so a button that goes nowhere measurable is left unverified, never reported broken.
+ * Buttons that would submit a form are not pressed; if pressing one leaves the page anyway, the
+ * check stops.
+ */
+async function pressSkipButton(
+  page: Page,
+  selector: string,
+  selectors: string[],
+): Promise<{ result: SkipResult; id?: string }> {
+  if (!(await page.evaluate(safeToPress, selector))) return { result: { unverified: true } };
+  const before = await page.evaluate(locationState);
+  await page.evaluate(refocus, selector);
+  await page.keyboard.press('Enter');
+  await page.evaluate(nextFrames);
+  const after = await page.evaluate(locationState).catch(() => null);
+  if (!after || after.page !== before.page) return { result: { navigated: true } };
+  const id = await page.evaluate(skipButtonTarget, [selector, before.hash] as [string, string]);
+  if (!id || !(await page.evaluate(hasFocusableAfter, id))) return { result: { unverified: true } };
+  await page.keyboard.press('Tab');
+  if ((await page.evaluate(landedAfter, id)) !== true) return { result: { unverified: true }, id };
+  return { result: await page.evaluate(landingIndex, [id, selectors] as [string, string[]]), id };
+}
+
+/** Records the verified bypass as a page-level 2.4.1 pass (ADR 0003), when it is verified. */
+async function recordBypassPass(
+  ctx: PageContext,
+  workingSkipLinks: number,
+  leadingNavStopsAfter: number,
+  followed: readonly { selector: string; href: string; landedAt: number }[],
+): Promise<void> {
+  if (!ctx.recordPass || !bypassVerified({ workingSkipLinks, leadingNavStopsAfter })) return;
+  const selector = await ctx.page.evaluate(documentSelector).catch(() => null);
+  if (!selector) return;
+  ctx.recordPass({
+    ruleId: skipLinkMissingRule.id,
+    wcag: [...skipLinkMissingRule.wcag],
+    selector,
     evidence: {
-      focusPath: walk.stops.slice(0, nav.count + 1).map((s) => toFocusStop(s)),
-      data: { leadingNavStops: nav.count, ...structure },
+      data: {
+        skipLinks: followed.map((f) => ({ selector: f.selector, href: f.href })),
+        leadingNavStopsAfter,
+      },
     },
   });
 }

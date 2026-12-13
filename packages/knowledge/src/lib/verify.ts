@@ -80,7 +80,7 @@ export function appTargetOfUrl(url: string): { appId: string; screen?: string } 
 /** A manual check per layer, for what a re-scan can't confirm on its own. */
 const MANUAL_CHECK: Record<string, string> = {
   static:
-    'Read the linked axe-core rule page for what the check needs, and confirm the fix holds on every page that shares the component.',
+    'Read the linked axe-core rule page on Deque University for what the check needs, and confirm the fix holds on every page that shares the component.',
   keyboard:
     'Put the mouse aside and use Tab, Shift+Tab, Enter, Space and Escape through the changed area: focus should stay visible, move in a logical order and never get stuck.',
   states:
@@ -97,6 +97,10 @@ const MANUAL_CHECK: Record<string, string> = {
   native:
     'Check the screen on a device or emulator yourself: move through it with TalkBack (Android) or VoiceOver (iOS), set the largest text size, turn the device to landscape, and use it with an external keyboard (Tab, arrow keys, Enter).',
 };
+
+/** The static layer's manual check for an axe rule that has a page of ours. */
+const staticPageCheck = (url: string) =>
+  `Read the rule page (${url}) for what the check needs and the correct pattern, and confirm the fix holds on every page that shares the component.`;
 
 /** Single-quotes a value for POSIX shells. */
 export const shellQuote = (value: string) =>
@@ -234,7 +238,10 @@ export function verifyPlan(
   // App findings also get the device check (native AI judges get the AI note first).
   const manualKeys = app ? [...new Set([layer, 'native'])] : [layer];
   for (const key of manualKeys) {
-    const manual = MANUAL_CHECK[key];
+    const manual =
+      key === 'static' && rule?.source === 'axe' && !rule.doc.shared
+        ? staticPageCheck(rule.doc.url)
+        : MANUAL_CHECK[key];
     if (manual) steps.push(manual);
   }
   return { rescan, thenFilter, cli, steps, note: NOT_CONFORMANCE };

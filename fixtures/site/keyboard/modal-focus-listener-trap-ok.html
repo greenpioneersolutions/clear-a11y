@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter: modal whose focus listener keeps focus inside</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
+      .backdrop[hidden] { display: none; }
+      [role='dialog'] { background: #fff; padding: 24px; border-radius: 8px; width: min(420px, 90vw); }
+      .field { display: flex; flex-direction: column; margin-bottom: 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the modal is open on load. Instead of handling Tab itself, a `focus`
+         listener in the capture phase sends focus back to the dialog's first field whenever focus
+         lands behind it (how several dialog libraries keep focus inside). That is the dialog
+         keeping focus, not a change of context, and Escape and Close both close it (2.1.2). The
+         dialog comes first in the page, so Tab from Close lands on the article link behind it. -->
+    <div class="backdrop" id="backdrop">
+      <div id="newsletter-dialog" role="dialog" aria-modal="true" aria-labelledby="newsletter-title">
+        <h2 id="newsletter-title">Get the newsletter</h2>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" />
+        </div>
+        <p>
+          <button id="subscribe" type="button">Subscribe</button>
+          <button id="close-newsletter" type="button">Close</button>
+        </p>
+      </div>
+    </div>
+    <main>
+      <h1>Trail running in winter</h1>
+      <p><a href="#article">Read the article</a> or <a href="#archive">browse the archive</a>.</p>
+    </main>
+    <script>
+      const backdrop = document.getElementById('backdrop');
+      const dialog = document.getElementById('newsletter-dialog');
+      const close = () => { backdrop.hidden = true; };
+      document.getElementById('close-newsletter').addEventListener('click', close);
+      document.getElementById('subscribe').addEventListener('click', close);
+      document.addEventListener('keydown', (event) => {
+        if (!backdrop.hidden && event.key === 'Escape') close();
+      });
+      document.addEventListener(
+        'focus',
+        (event) => {
+          if (backdrop.hidden || dialog.contains(event.target)) return;
+          document.getElementById('email').focus();
+        },
+        true,
+      );
+    </script>
+  </body>
+</html>

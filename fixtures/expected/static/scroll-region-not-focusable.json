@@ -1,0 +1,15 @@
+{
+  "page": "static/scroll-region-not-focusable.html",
+  "title": "Sign up: scrolling terms box that keyboard users can't reach",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/scroll-region-not-focusable#1",
+      "wcag": ["2.1.1"],
+      "selector": "#terms",
+      "layer": "static",
+      "description": "The terms box scrolls but holds only text and can't be focused, so keyboard users can't scroll it to read the rest.",
+      "ruleId": "static/scrollable-region-focusable"
+    }
+  ]
+}

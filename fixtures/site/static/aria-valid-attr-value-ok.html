@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: ARIA attributes with valid values</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: ARIA attributes with valid values</h1>
+      <!-- Correct pattern for docs/rules/static/aria-valid-attr-value.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <p>
+        <button type="button" id="mute" aria-pressed="false">Mute notifications</button>
+      </p>
+      <p>
+        <button type="button" id="filters-toggle" aria-expanded="false" aria-controls="filters">
+          Filters
+        </button>
+      </p>
+      <div id="filters" hidden>
+        <label><input type="checkbox" name="in-stock" /> In stock only</label>
+      </div>
+
+      <script>
+        const mute = document.getElementById('mute');
+        mute.addEventListener('click', () => {
+          const pressed = mute.getAttribute('aria-pressed') === 'true';
+          mute.setAttribute('aria-pressed', String(!pressed));
+        });
+
+        const toggle = document.getElementById('filters-toggle');
+        const filters = document.getElementById('filters');
+        toggle.addEventListener('click', () => {
+          const open = toggle.getAttribute('aria-expanded') === 'true';
+          toggle.setAttribute('aria-expanded', String(!open));
+          filters.hidden = open;
+        });
+      </script>
+    </main>
+  </body>
+</html>

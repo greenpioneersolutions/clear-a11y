@@ -11,7 +11,7 @@ import {
   recordingsDir,
 } from '@clear-a11y/test-utils';
 import { join } from 'node:path';
-import { runFixtureBenchmark, scan } from '../src/index.js';
+import { loadExpected, runFixtureBenchmark, scan } from '../src/index.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -141,6 +141,30 @@ describe('scan (integration)', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it("settles axe's bypass question with the keyboard engine's verified skip control", async () => {
+    // No in-page link, heading or main landmark: axe asks. The keyboard engine presses the skip
+    // button, sees Tab land past the menu, and records a page-level 2.4.1 pass (ADR 0003).
+    const url = new URL('keyboard/skip-button-ok.html', await harness.baseUrl()).href;
+    const result = await scan({
+      targets: [url],
+      only: ['static', 'keyboard'],
+      states: false,
+      config: { output: { screenshots: false } },
+    });
+    expectNoFinding(result.findings, { ruleId: 'static/bypass' });
+    expect(result.resolved).toEqual([
+      expect.objectContaining({
+        finding: expect.objectContaining({ ruleId: 'static/bypass', tier: 'needs-review' }),
+        resolvedBy: expect.objectContaining({
+          engine: 'engine-keyboard',
+          ruleId: 'keyboard/skip-link-missing',
+          selector: 'html',
+          wcag: ['2.4.1'],
+        }),
+      }),
+    ]);
+  });
+
   it('drops needs-review findings that another engine verified as passes (ADR 0003)', async () => {
     const url = new URL('blank.html', await harness.baseUrl()).href;
     const review = (engine: string, selector: string, tier: 'needs-review' | 'likely') =>
@@ -202,13 +226,19 @@ describe('scan (integration)', () => {
   });
 
   it('benchmarks a fixture subset end to end', async () => {
+    // Count the static pages the same way runFixtureBenchmark selects them, so adding a fixture
+    // page doesn't break this test.
+    const staticPages = (await loadExpected(fixturesExpectedDir())).filter((p) =>
+      p.page.startsWith('static/'),
+    );
+    expect(staticPages.length).toBeGreaterThanOrEqual(7);
     const r = await runFixtureBenchmark({
       siteDir: fixturesSiteDir(),
       expectedDir: fixturesExpectedDir(),
       filter: 'static/',
       only: ['static'],
     });
-    expect(r.pages).toBe(7);
+    expect(r.pages).toBe(staticPages.length);
     // axe accepts a placeholder as a label; that issue belongs to the at layer.
     expect(r.missed.map((m) => m.id)).toEqual(['static/form-missing-label#1']);
     expect(r.violation.precision).toBe(1);

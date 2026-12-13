@@ -81,6 +81,31 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, { ruleId: 'states/error-not-associated' });
   });
 
+  it('finds errors marked only in red when the message at the top names no field', async () => {
+    const findings = await run('states/error-color-only.html');
+    for (const selector of ['#card-name', '#card-street']) {
+      const f = expectFinding(findings, { ruleId: 'states/error-color-only', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['1.4.1', '3.3.1']);
+      expect(f.page.state).toBe('form-empty#card');
+      expect(f.evidence.data?.['channels']).toEqual(['border']);
+      expect(f.evidence.data?.['mode']).toBe('submitted');
+    }
+    expectNoFinding(findings, { ruleId: 'states/error-not-in-text' });
+    expectNoFinding(findings, { ruleId: 'states/error-not-associated' });
+  });
+
+  it('finds errors a page loads with, marked only in red', async () => {
+    const findings = await run('states/error-color-only-rendered.html');
+    for (const selector of ['#permit-reg', '#permit-postcode']) {
+      const f = expectFinding(findings, { ruleId: 'states/error-color-only', selector });
+      expect(f.page.state).toBe('default');
+      expect(f.evidence.data?.['channels']).toEqual(['border', 'background']);
+      expect(f.evidence.data?.['reference']).toBe('#permit-email');
+    }
+    expectNoFinding(findings, { ruleId: 'states/error-color-only', selector: '#permit-email' });
+  });
+
   it('finds aria-expanded that never updates', async () => {
     const findings = await run('states/expanded-state-mismatch.html');
     for (const selector of ['#acc-returns', '#acc-delivery']) {

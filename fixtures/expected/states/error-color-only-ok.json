@@ -1,0 +1,6 @@
+{
+  "page": "states/error-color-only-ok.html",
+  "title": "Library card: an error summary that names each field",
+  "correctPattern": true,
+  "issues": []
+}

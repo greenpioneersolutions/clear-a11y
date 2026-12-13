@@ -12,9 +12,12 @@
  *   rules; small correct-pattern files are embedded).
  *
  * Fails (exit code 1) on drift: a registered rule without a doc page, a doc page without a rule,
- * a rule referencing a WCAG SC that is not in wcag.ts, or a fixture link to a missing file.
+ * a rule referencing a WCAG SC that is not in wcag.ts, a fixture link to a missing file, or an axe
+ * rule page (`docs/rules/static/<axe-id>.md`) for a rule the static layer doesn't run, missing a
+ * section, whose correct-pattern code isn't in its fixture, or whose WCAG criteria or Deque link no
+ * longer match the installed axe-core (after an upgrade).
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,6 +107,13 @@ const { index, errors } = buildIndex({
   docsUrl,
   repoUrl,
   exists: (p) => existsSync(join(repoRoot, p)),
+  readFile: (p) => {
+    try {
+      return readFileSync(join(repoRoot, p), 'utf-8');
+    } catch {
+      return undefined;
+    }
+  },
   isSc: (sc) => getSuccessCriterion(sc) !== undefined,
 });
 

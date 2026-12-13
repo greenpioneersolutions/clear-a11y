@@ -124,7 +124,12 @@ export function draftInput(bundle: FixBundle): FixDraftInput {
       message: f.message,
       ...(f.fix ? { fix: f.fix } : {}),
     })),
-    howToFix: bundle.rules.map((r) => `${r.ruleTitle} (${r.ruleId}): ${r.howToFix}`).join('\n\n'),
+    howToFix: bundle.rules
+      .map(
+        (r) =>
+          `${r.ruleTitle} (${r.ruleId}${r.guideRuleId ? `, guidance from ${r.guideRuleId}, which found the same barrier` : ''}): ${r.howToFix}${r.correctPattern ? `\n\nCorrect pattern (produces no findings):\n\n${r.correctPattern}` : ''}`,
+      )
+      .join('\n\n'),
     correctPattern: bundle.correctPattern
       .filter((p): p is typeof p & { code: string } => Boolean(p.code))
       .slice(0, 3)

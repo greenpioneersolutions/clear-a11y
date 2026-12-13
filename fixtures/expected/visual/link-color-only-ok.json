@@ -1,0 +1,6 @@
+{
+  "page": "visual/link-color-only-ok.html",
+  "title": "Library opening times and events: links with a cue other than color",
+  "correctPattern": true,
+  "issues": []
+}

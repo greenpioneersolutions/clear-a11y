@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search results: sort order dropdown without a label</title>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoes</h1>
+      <p>24 results</p>
+      <!-- Seeded barrier: the text "Sort by" sits next to the dropdown but is not connected to it,
+           so the dropdown has no accessible name (WCAG 4.1.2). -->
+      <span>Sort by</span>
+      <select id="sort" name="sort">
+        <option value="popular">Most popular</option>
+        <option value="price-asc">Price, low to high</option>
+        <option value="price-desc">Price, high to low</option>
+      </select>
+    </main>
+  </body>
+</html>

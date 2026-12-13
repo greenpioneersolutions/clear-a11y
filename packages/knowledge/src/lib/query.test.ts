@@ -6,6 +6,7 @@ import {
   explainRule,
   findRule,
   fixGuidance,
+  hasOwnPage,
   KNOWLEDGE,
   listPatterns,
   listRules,
@@ -501,5 +502,139 @@ describe('verifyPlan and explain', () => {
     expect(text).toContain('keyboard/focus-not-visible');
     expect(text).toContain('https://');
     expect(renderRuleList([], { total: 0, offset: 0 })).toMatch(/No rules match/);
+  });
+});
+
+describe('axe rules: our page when we have one, the Deque link when we do not', () => {
+  const axeFinding = (ruleId: string, over: Partial<Parameters<typeof createFinding>[0]> = {}) =>
+    createFinding({
+      ruleId,
+      wcag: ['1.4.3'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: 'engine-static',
+      page: { url: 'http://127.0.0.1:4173/static/low-contrast.html' },
+      target: { selector: '.fine-print' },
+      message: 'Element has insufficient color contrast.',
+      fix: 'Ensure the contrast between text and background is high enough. See https://dequeuniversity.com/rules/axe/4.14/color-contrast',
+      ...over,
+    });
+  const isDeque = (url: string) => new URL(url).hostname === 'dequeuniversity.com';
+  // An axe rule without a page of ours yet. Picked from the index, so new pages don't break it.
+  const noPage = KNOWLEDGE.rules.find((r) => r.source === 'axe' && r.doc.shared);
+
+  it('has at least one axe rule with no page of ours', () => {
+    expect(noPage).toBeDefined();
+  });
+
+  it('explains color-contrast from our page: code, the correct pattern and how to retest', () => {
+    const e = explainRule('static/color-contrast');
+    expect(e).toMatchObject({
+      source: 'axe',
+      title: 'Text with too little contrast against its background',
+      docUrl: expect.stringMatching(/reference\/rules\/static\/color-contrast\/$/),
+      correctPattern: [{ path: 'fixtures/site/static/color-contrast-ok.html', kind: 'ok' }],
+    });
+    expect(e?.howToFix).toMatch(/Change the text color, the background color, or both/);
+    expect(e?.codeExamples.some((c) => c.code.includes('.plan .note'))).toBe(true);
+    expect(e?.correctPatternExample).toContain('.plan .note');
+    expect(e?.retest).toContain('--engines static');
+    expect(e?.links.some((l) => isDeque(l.url))).toBe(true);
+    expect(e?.howToVerify.steps.join(' ')).toContain(`Read the rule page (${e?.docUrl})`);
+    expect(e?.howToVerify.steps.join(' ')).not.toMatch(/Deque/);
+    const text = renderRuleExplanation(e as NonNullable<typeof e>);
+    expect(text).toContain('## Correct pattern (no findings)');
+    expect(text).toContain('.plan .note');
+    expect(text).toContain('## Further reading');
+    expectNoClaim(text);
+    const via = explain('color-contrast');
+    expect(via.kind === 'rule' && via.rule.id).toBe('static/color-contrast');
+  });
+
+  it('explains an axe rule without a page from the static overview and the Deque link', () => {
+    const e = explainRule(noPage?.id ?? '');
+    expect(e?.docUrl).toMatch(/reference\/rules\/static\/$/);
+    expect(e?.codeExamples).toEqual([]);
+    expect(e?.correctPatternExample).toBeUndefined();
+    expect(e?.links.some((l) => isDeque(l.url))).toBe(true);
+    expect(e?.howToVerify.steps.join(' ')).toMatch(/axe-core rule page on Deque University/);
+  });
+
+  it('gives fix guidance for color-contrast from our page', () => {
+    const g = fixGuidance(axeFinding('static/color-contrast'), { scanKind: 'url' });
+    expect(g).toMatchObject({
+      ruleKnown: true,
+      ruleTitle: 'Text with too little contrast against its background',
+      docUrl: expect.stringMatching(/reference\/rules\/static\/color-contrast\/$/),
+      verify: { rescan: { tool: 'scan_url', args: { engines: ['static'] } } },
+    });
+    expect(g.guideRuleId).toBeUndefined();
+    expect(g.howToFix).toMatch(/Change the text color/);
+    expect(g.codeExamples.length).toBeGreaterThanOrEqual(2);
+    expect(g.correctPattern[0]?.path).toBe('fixtures/site/static/color-contrast-ok.html');
+    expect(g.correctPatternExample).toContain('.plan .note');
+    expect(g.links.some((l) => isDeque(l.url))).toBe(true);
+    const text = renderFixGuidance(g);
+    expect(text).toContain('## Correct pattern (no findings)');
+    expect(text).toContain('color-contrast-ok.html');
+    expectNoClaim(text);
+  });
+
+  it('gives fix guidance for an axe rule without a page: the finding fix and the Deque link', () => {
+    const id = noPage?.id ?? '';
+    const g = fixGuidance(axeFinding(id, { fix: `Fix it. See ${noPage?.links[0]?.url}` }), {
+      scanKind: 'url',
+    });
+    expect(g.ruleKnown).toBe(true);
+    expect(g.docUrl).toMatch(/reference\/rules\/static\/$/);
+    expect(g.codeExamples).toEqual([]);
+    expect(g.correctPattern).toEqual([]);
+    expect(g.correctPatternExample).toBeUndefined();
+    expect(g.howToFix).toContain('dequeuniversity.com');
+    expect(g.links.some((l) => isDeque(l.url))).toBe(true);
+    expect(renderFixGuidance(g)).not.toContain('## Correct pattern');
+  });
+
+  it('shows our rule page first for a merged finding, and links the axe rule (ADR 0005)', () => {
+    const merged = axeFinding('static/label-content-name-mismatch', {
+      wcag: ['2.5.3'],
+      target: { selector: '#search-button' },
+      evidence: { data: { alsoReportedBy: ['at/label-in-name'] } },
+    });
+    const g = fixGuidance(merged, { scanKind: 'url' });
+    const ours = explainRule('at/label-in-name');
+    expect(g.ruleId).toBe('static/label-content-name-mismatch');
+    expect(g.guideRuleId).toBe('at/label-in-name');
+    expect(g.docUrl).toBe(ours?.docUrl);
+    expect(g.howToFix).toBe(ours?.howToFix);
+    // The finding's own axe rule is still linked: our page for it when the index has one, and
+    // Deque University either way. Read from the index, so the test holds with or without a page.
+    const mismatch = KNOWLEDGE.rules.find((r) => r.id === 'static/label-content-name-mismatch');
+    expect(mismatch).toBeDefined();
+    if (mismatch && hasOwnPage(mismatch)) {
+      expect(g.links).toContainEqual({
+        label: 'Clear A11Y rule page: static/label-content-name-mismatch',
+        url: mismatch.doc.url,
+      });
+      // Our page for the axe rule is linked, but the guidance still comes from at/label-in-name.
+      expect(g.docUrl).not.toBe(mismatch.doc.url);
+    }
+    expect(
+      g.links.some((l) => isDeque(l.url) && l.url.endsWith('label-content-name-mismatch')),
+    ).toBe(true);
+    // The finding is still the axe one: re-scan the static layer and filter to its rule.
+    expect(g.verify.rescan?.args).toMatchObject({ engines: ['static'] });
+    expect(g.verify.thenFilter?.args).toMatchObject({
+      ruleId: 'static/label-content-name-mismatch',
+    });
+    expect(renderFixGuidance(g)).toMatch(/`at\/label-in-name`, which found the same barrier/);
+    // Unknown folded ids are ignored.
+    const odd = fixGuidance(
+      axeFinding('static/color-contrast', {
+        evidence: { data: { alsoReportedBy: ['x/nope', 3] } },
+      }),
+      { scanKind: 'url' },
+    );
+    expect(odd.guideRuleId).toBeUndefined();
   });
 });

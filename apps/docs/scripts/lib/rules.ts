@@ -1,5 +1,6 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
 import { compareSc, layerOf } from '@clear-a11y/core';
+import { axePageCatalogDrift } from '@clear-a11y/knowledge';
 import {
   dropParagraphStartingWith,
   extractTitle,
@@ -31,9 +32,19 @@ export interface RepoLintRule {
   fix: string;
 }
 
+/** One axe-core rule the static layer runs (`axeRuleCatalog()` from @clear-a11y/engine-static). */
+export interface AxeRule {
+  id: string;
+  wcag: string[];
+  helpUrl: string;
+}
+
 export interface RulesInput {
   rules: readonly RuleMeta[];
   docs: readonly RuleDoc[];
+  /** The axe rules the static layer runs; our own pages for them live at docs/rules/static/<id>.md. */
+  axeRules?: readonly AxeRule[];
+  axeVersion?: string;
   repoRules?: readonly RepoLintRule[];
   skippedRepoRules?: Readonly<Record<string, string>>;
   lookup: ScLookup;
@@ -66,8 +77,67 @@ const scHtml = (sc: string, lookup: ScLookup) => {
     : html(sc);
 };
 
+/** A page for an axe-core rule: `axe: <axe-id>` in the frontmatter. */
+const isAxeDoc = (doc: RuleDoc) => doc.data['axe'] !== undefined;
 /** A doc declares a rule when its frontmatter has a tier; other docs are layer overviews. */
-const isRuleDoc = (doc: RuleDoc) => doc.data['tier'] !== undefined;
+const isRuleDoc = (doc: RuleDoc) => doc.data['tier'] !== undefined && !isAxeDoc(doc);
+const STATIC_OVERVIEW = 'docs/rules/static/index.md';
+/** "docs/rules/static/color-contrast.md" -> "color-contrast"; undefined elsewhere and for index.md. */
+const axeFileId = (path: string) =>
+  path === STATIC_OVERVIEW ? undefined : /^docs\/rules\/static\/([^/]+)\.md$/.exec(path)?.[1];
+
+/**
+ * Checks our pages for axe-core rules: each page in docs/rules/static/ (other than index.md) has
+ * `axe: <its file name>`, the id is a rule the static layer runs (`axeRuleCatalog()`), and its WCAG
+ * criteria and Deque link match the installed axe-core (`axePageCatalogDrift`, shared with the
+ * knowledge generator, so an axe-core upgrade fails both builds with the same message).
+ * The knowledge generator checks their sections and fixtures.
+ */
+export function axeDrift(
+  axeRules: readonly AxeRule[],
+  docs: readonly RuleDoc[],
+  axeVersion = 'installed',
+): string[] {
+  const errors: string[] = [];
+  const known = new Map(axeRules.map((r) => [r.id, r]));
+  for (const doc of docs) {
+    const file = axeFileId(doc.path);
+    const axe = doc.data['axe'];
+    if (file === undefined) {
+      if (axe !== undefined)
+        errors.push(
+          `${doc.path} has "axe" in its frontmatter, but axe rule pages live at docs/rules/static/<axe-id>.md.`,
+        );
+      continue;
+    }
+    if (axe !== file) {
+      errors.push(
+        axe === undefined
+          ? `${doc.path}: a page in docs/rules/static/ documents an axe-core rule, so its frontmatter needs "axe: ${file}".`
+          : `${doc.path}: frontmatter "axe: ${String(axe)}" must match the file name (${file}).`,
+      );
+      continue;
+    }
+    if (doc.data['tier'] !== undefined)
+      errors.push(
+        `${doc.path}: axe rule pages have no "tier" in their frontmatter (axe findings are violation, or needs-review when axe is unsure).`,
+      );
+    const rule = known.get(file);
+    if (!rule)
+      errors.push(
+        `${doc.path}: axe-core ${axeVersion} has no rule "${file}" among the rules the static layer runs (axeRuleCatalog()). Rename the page to a rule id from the catalog, or delete it.`,
+      );
+    else
+      errors.push(
+        ...axePageCatalogDrift(
+          { path: doc.path, wcag: doc.data['wcag'], markdown: doc.body },
+          rule,
+          axeVersion,
+        ),
+      );
+  }
+  return errors;
+}
 
 /** Checks rule metadata against docs/rules in both directions. */
 export function ruleDrift(rules: readonly RuleMeta[], docs: readonly RuleDoc[]): string[] {
@@ -128,6 +198,46 @@ function rulePage(rule: RuleMeta, doc: RuleDoc | undefined, lookup: ScLookup): P
   };
 }
 
+const AXE_TIER =
+  '<code>violation</code> when axe-core is certain; <code>needs-review</code>, with a yes/no question, when axe reports the element as incomplete.';
+
+/** Our page for an axe-core rule, with the rule's facts from the axe catalog. */
+function axePage(axe: AxeRule, doc: RuleDoc, input: RulesInput): Page {
+  const title = String(doc.data['title'] ?? extractTitle(doc.body).title ?? axe.id);
+  const version = input.axeVersion ? ` (axe-core ${html(input.axeVersion)})` : '';
+  const meta = [
+    '<dl class="rule-meta">',
+    `<dt>Rule id</dt> <dd><code>static/${html(axe.id)}</code></dd>`,
+    `<dt>WCAG</dt> <dd>${axe.wcag.map((sc) => scHtml(sc, input.lookup)).join(', ')}</dd>`,
+    `<dt>Tier</dt> <dd>${AXE_TIER}</dd>`,
+    `<dt>Engine</dt> <dd><code>engine-static</code>, axe-core rule <a href="${html(axe.helpUrl)}"><code>${html(axe.id)}</code></a>${version}</dd>`,
+    '</dl>',
+  ].join('\n');
+  return {
+    slug: ruleSlug(`static/${axe.id}`),
+    title,
+    description: `Our guide to the axe-core rule ${axe.id}: what it catches, who it affects and how to fix it.`,
+    body: `${meta}\n\n${dropParagraphStartingWith(extractTitle(doc.body).body, '**Rule:**')}`,
+  };
+}
+
+/** Axe rules that have a page of ours, with the page's title. */
+function axePages(input: RulesInput): { axe: AxeRule; doc: RuleDoc; title: string }[] {
+  const byId = new Map((input.axeRules ?? []).map((r) => [r.id, r]));
+  const out: { axe: AxeRule; doc: RuleDoc; title: string }[] = [];
+  for (const doc of input.docs) {
+    const id = axeFileId(doc.path);
+    const axe = id !== undefined && doc.data['axe'] === id ? byId.get(id) : undefined;
+    if (axe)
+      out.push({
+        axe,
+        doc,
+        title: String(doc.data['title'] ?? extractTitle(doc.body).title ?? id),
+      });
+  }
+  return out.sort((a, b) => a.axe.id.localeCompare(b.axe.id));
+}
+
 function overviewPage(doc: RuleDoc): Page {
   const { title, body } = extractTitle(doc.body);
   const key = docKey(doc.path);
@@ -161,6 +271,19 @@ function indexPage(input: RulesInput, overviews: readonly RuleDoc[]): Page {
       const page = overviewPage(d);
       parts.push(`Overview: [${page.title}](${href(page.slug)}).`);
     }
+    const axe = layer === 'static' ? axePages(input) : [];
+    if (axe.length > 0)
+      parts.push(
+        [
+          'Our pages for axe-core rules (other axe rules link to Deque University):',
+          '| Rule | Id | WCAG |',
+          '| --- | --- | --- |',
+          ...axe.map(
+            (a) =>
+              `| [${prose(a.title)}](${href(ruleSlug(`static/${a.axe.id}`))}) | \`static/${a.axe.id}\` | ${a.axe.wcag.map((sc) => scLink(sc, input.lookup, false)).join(', ')} |`,
+          ),
+        ].join('\n'),
+      );
     if (layer === 'repo' && input.repoRules?.length)
       parts.push(
         `All ${input.repoRules.length} mapped lint rules: [Repo lint rules](${href(`${RULES_SLUG}/repo/lint-rules`)}).`,
@@ -197,6 +320,8 @@ function byWcagPage(input: RulesInput): Page {
   const scs = new Set<string>();
   for (const r of input.rules) r.wcag.forEach((sc) => scs.add(sc));
   for (const r of input.repoRules ?? []) r.wcag.forEach((sc) => scs.add(sc));
+  const axe = axePages(input);
+  for (const a of axe) a.axe.wcag.forEach((sc) => scs.add(sc));
   const sections = [...scs].sort(compareSc).map((sc) => {
     const c = input.lookup(sc);
     const heading = c ? `## ${c.sc} ${c.title} (Level ${c.level})` : `## ${sc}`;
@@ -207,6 +332,16 @@ function byWcagPage(input: RulesInput): Page {
       parts.push(
         rules
           .map((r) => `- [${r.title}](${href(ruleSlug(r.id))}) (\`${r.id}\`, \`${r.tier}\`)`)
+          .join('\n'),
+      );
+    const axeHere = axe.filter((a) => a.axe.wcag.includes(sc));
+    if (axeHere.length > 0)
+      parts.push(
+        axeHere
+          .map(
+            (a) =>
+              `- [${a.title}](${href(ruleSlug(`static/${a.axe.id}`))}) (\`static/${a.axe.id}\`, axe-core)`,
+          )
           .join('\n'),
       );
     const lint = (input.repoRules ?? []).filter((r) => r.wcag.includes(sc));
@@ -266,13 +401,20 @@ function repoLintPage(input: RulesInput): Page {
 
 /** Builds the rules reference: one page per rule, overview pages, and the two index pages. */
 export function buildRulePages(input: RulesInput): RulesOutput {
-  const errors = ruleDrift(input.rules, input.docs);
+  const errors = [
+    ...ruleDrift(input.rules, input.docs),
+    // Without the catalog (a caller that renders no axe pages), only engine-rule drift is checked.
+    ...(input.axeRules ? axeDrift(input.axeRules, input.docs, input.axeVersion) : []),
+  ];
   const docsByKey = new Map(input.docs.map((d) => [docKey(d.path), d]));
-  const overviews = input.docs.filter((d) => !isRuleDoc(d));
+  const overviews = input.docs.filter(
+    (d) => !isRuleDoc(d) && !isAxeDoc(d) && axeFileId(d.path) === undefined,
+  );
   const pages: Page[] = [
     indexPage(input, overviews),
     byWcagPage(input),
     ...input.rules.map((r) => rulePage(r, docsByKey.get(r.id), input.lookup)),
+    ...axePages(input).map((a) => axePage(a.axe, a.doc, input)),
     ...overviews.map(overviewPage),
     ...(input.repoRules?.length ? [repoLintPage(input)] : []),
   ];

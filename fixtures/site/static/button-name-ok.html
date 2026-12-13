@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: buttons with names</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: buttons with names</h1>
+      <!-- Correct pattern for docs/rules/static/button-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <div class="notice">
+        <p>Your trial ends in 3 days.</p>
+        <button type="button" aria-label="Close">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16">
+            <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </button>
+      </div>
+      <button type="button">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16">
+          <path d="M8 2v9M4 7l4 4 4-4M2 14h12" fill="none" stroke="currentColor" stroke-width="2" />
+        </svg>
+        Download invoice
+      </button>
+    </main>
+  </body>
+</html>

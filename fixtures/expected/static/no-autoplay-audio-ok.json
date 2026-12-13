@@ -1,0 +1,6 @@
+{
+  "page": "static/no-autoplay-audio-ok.html",
+  "title": "Correct pattern: audio that plays only when asked",
+  "correctPattern": true,
+  "issues": []
+}

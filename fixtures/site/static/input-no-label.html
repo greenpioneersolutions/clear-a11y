@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Basket: quantity field without a label</title>
+  </head>
+  <body>
+    <main>
+      <h1>Your basket</h1>
+      <p>Trail running shoe, size 42</p>
+      <!-- Seeded barrier: the text "Quantity" sits next to the field but is not connected to it,
+           so the field has no accessible name (WCAG 4.1.2). -->
+      <span>Quantity</span>
+      <input id="quantity" type="number" min="1" value="1" />
+    </main>
+  </body>
+</html>

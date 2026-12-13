@@ -5,7 +5,7 @@ Accessibility knowledge tied to [Clear A11Y](https://github.com/greenpioneersolu
 It powers the MCP server's knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) and the CLI's `clear-a11y explain`. It runs offline: no browser, no network, no AI.
 
 - **Grounded in our own docs.** The data is an index generated at build time from the rule pages in [`docs/rules/`](../../docs/rules/), the rule metadata of every engine, the repo lint rule map, the axe-core rule list, the widget keyboard contracts and `bench-results/latest.json`. It ships inside the package.
-- **Linked, not copied.** Answers name their WCAG success criteria with a link to the W3C Understanding document, link to the ARIA Authoring Practices patterns and to Deque University for axe-core rules, and never include W3C, APG or Deque prose.
+- **Linked, not copied.** Answers name their WCAG success criteria with a link to the W3C Understanding document, link to the ARIA Authoring Practices patterns and to Deque University for axe-core rules, and never include W3C, APG or Deque prose. The axe-core rules we have written our own page for (`docs/rules/static/<axe-id>.md`) get that page's guidance, code and correct pattern instead of only a link.
 - **No conformance claims.** Answers never say a page passes or conforms to WCAG. Each one carries `NOT_CONFORMANCE`: a clean result means these checks found nothing.
 
 ## Install

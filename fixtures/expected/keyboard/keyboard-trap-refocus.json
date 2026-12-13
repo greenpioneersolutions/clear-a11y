@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/keyboard-trap-refocus.html",
+  "title": "Delivery slot: the postcode field takes focus back",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/keyboard-trap-refocus#1",
+      "wcag": ["2.1.2"],
+      "selector": "#postcode",
+      "layer": "keyboard",
+      "description": "The postcode field's blur handler puts focus back on it a moment later, so Tab and Shift+Tab can't leave it.",
+      "ruleId": "keyboard/keyboard-trap"
+    }
+  ]
+}
