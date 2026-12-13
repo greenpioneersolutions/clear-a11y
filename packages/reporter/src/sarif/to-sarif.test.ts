@@ -1,3 +1,4 @@
+import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import { z } from 'zod';
 import { sampleFindings, sampleResult } from '../../test/sample.js';
 import { sarifLevel } from './levels.js';
@@ -141,10 +142,11 @@ describe('toSarif', () => {
       engine: 'engine-keyboard',
       tags: ['accessibility', 'wcag/2.4.3', 'wcag/1.3.2', 'tier/likely'],
     });
+    // image-alt has a page of ours (docs/rules/static/image-alt.md), so help points there rather
+    // than at the Deque link in the finding's fix text. guide.test.ts covers rules without one.
     const img = run.tool.driver.rules[2]!;
-    expect(img.helpUri).toBe(
-      'https://dequeuniversity.com/rules/axe/4.10/image-alt?application=axeAPI',
-    );
+    expect(img.helpUri).toBe(KNOWLEDGE.rules.find((r) => r.id === 'static/image-alt')?.doc.url);
+    expect(img.helpUri).toMatch(/reference\/rules\/static\/image-alt\/$/);
   });
 
   it('uses rule metadata titles when given', () => {
