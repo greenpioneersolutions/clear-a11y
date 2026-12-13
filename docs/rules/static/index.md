@@ -19,6 +19,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 
 - [`button-name`](button-name.md): button without a name.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
+- [`document-title`](document-title.md): page without a title.
 - [`frame-title`](frame-title.md): frame without a title.
 - [`html-has-lang`](html-has-lang.md): page without a language.
 - [`html-lang-valid`](html-lang-valid.md): page language is not a valid language code.
