@@ -262,6 +262,143 @@ describe('buildIndex', () => {
   });
 });
 
+const axePage = `---
+axe: image-alt
+title: Image without a text alternative
+wcag: [1.1.1]
+---
+
+# Image without a text alternative
+
+## What it catches
+
+Images with no alt.
+
+## Who it affects
+
+Screen reader users.
+
+## How to fix
+
+Add an alt attribute.
+
+## Correct pattern
+
+\`\`\`html
+<img src="shoe.png"
+     alt="Blue running shoe">
+\`\`\`
+
+## Retest
+
+\`clear-a11y retest report.json\`
+
+## Examples
+
+- Barrier: [\`img-missing-alt.html\`](../../../fixtures/site/static/img-missing-alt.html)
+- Correct pattern: [\`image-alt-ok.html\`](../../../fixtures/site/static/image-alt-ok.html)
+
+## Further reading
+
+- [Deque University: image-alt](https://dequeuniversity.com/rules/axe/4.14/image-alt)
+`;
+
+const okFixture = '<main>\n  <img src="shoe.png" alt="Blue running shoe">\n</main>';
+
+/** Input with an axe page; `page` and `files` override the page source and the fixture files. */
+const withAxePage = (
+  page = axePage,
+  path = 'docs/rules/static/image-alt.md',
+  files: Record<string, string> = { 'fixtures/site/static/image-alt-ok.html': okFixture },
+) =>
+  input({
+    docs: [...input().docs, { path, source: page }],
+    exists: (p) =>
+      !p.startsWith('fixtures/site/static/') || p in files || p.endsWith('img-missing-alt.html'),
+    readFile: (p) => files[p],
+  });
+
+describe('axe rule pages', () => {
+  it('accepts a page keyed by an axe id and keeps the Deque link on the entry (wiring is #145)', () => {
+    const { index, errors } = buildIndex(withAxePage());
+    expect(errors).toEqual([]);
+    const axe = index.rules.find((r) => r.id === 'static/image-alt');
+    expect(axe).toMatchObject({ source: 'axe', doc: { path: 'docs/rules/static/index.md' } });
+    expect(axe?.links[0]?.url).toBe('https://dequeuniversity.com/rules/axe/4.14/image-alt');
+    expect(axe?.fix).toContain('https://dequeuniversity.com/rules/axe/4.14/image-alt');
+  });
+
+  it('rejects an id the static layer does not run', () => {
+    const { errors } = buildIndex(
+      withAxePage(axePage.replace('axe: image-alt', 'axe: nope'), 'docs/rules/static/nope.md'),
+    );
+    expect(errors).toEqual([
+      expect.stringMatching(
+        /static\/nope\.md: axe-core 4\.14\.0 has no rule "nope".*axeRuleCatalog/,
+      ),
+    ]);
+  });
+
+  it('needs the axe key to match the file name, and no tier', () => {
+    const { errors } = buildIndex(
+      withAxePage(axePage.replace('axe: image-alt', 'axe: link-name\ntier: violation')),
+    );
+    expect(errors).toEqual([
+      expect.stringMatching(/"axe: link-name" must match the file name \(image-alt\)/),
+      expect.stringMatching(/have no "tier"/),
+    ]);
+  });
+
+  it('flags a page in docs/rules/static/ without the axe key, and the key anywhere else', () => {
+    const { errors } = buildIndex(
+      input({
+        docs: [
+          ...input().docs,
+          { path: 'docs/rules/static/label.md', source: '# Label\n' },
+          { path: 'docs/rules/keyboard/axe.md', source: '---\naxe: label\n---\n# Label\n' },
+        ],
+      }),
+    );
+    expect(errors).toEqual([
+      expect.stringMatching(/static\/label\.md: .*needs "axe: label"/),
+      expect.stringMatching(/keyboard\/axe\.md has "axe".*docs\/rules\/static\/<axe-id>\.md/),
+    ]);
+  });
+
+  it('needs every section and frontmatter field', () => {
+    const page = axePage
+      .replace('title: Image without a text alternative\n', '')
+      .replace(/## Retest[\s\S]*?## Examples/, '## Examples');
+    const { errors } = buildIndex(withAxePage(page));
+    expect(errors).toEqual([
+      expect.stringMatching(/frontmatter needs "title"/),
+      expect.stringMatching(/has no "Retest" section/),
+    ]);
+  });
+
+  it('needs a correct-pattern fixture that exists and contains the Correct pattern code', () => {
+    expect(buildIndex(withAxePage(axePage, undefined, {})).errors).toEqual([
+      expect.stringMatching(
+        /fixture link fixtures\/site\/static\/image-alt-ok\.html does not exist/,
+      ),
+    ]);
+    expect(buildIndex(withAxePage(axePage.replace(/- Correct pattern:.*\n/, ''))).errors).toEqual([
+      expect.stringMatching(/links no correct-pattern fixture/),
+    ]);
+    expect(
+      buildIndex(
+        withAxePage(axePage, undefined, {
+          'fixtures/site/static/image-alt-ok.html': '<img src="shoe.png" alt="Shoe">',
+        }),
+      ).errors,
+    ).toEqual([
+      expect.stringMatching(
+        /code block 1 under "Correct pattern" is not in its correct-pattern fixture/,
+      ),
+    ]);
+  });
+});
+
 describe('repo fixtures', () => {
   it('pairs a sample-repo barrier file with its Ok file when it is a correct file', () => {
     expect(
