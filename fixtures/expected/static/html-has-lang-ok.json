@@ -1,0 +1,6 @@
+{
+  "page": "static/html-has-lang-ok.html",
+  "title": "Correct pattern: the page language is set",
+  "correctPattern": true,
+  "issues": []
+}

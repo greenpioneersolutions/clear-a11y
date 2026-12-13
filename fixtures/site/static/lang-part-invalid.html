@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Footer: language link with a wrong language code</title>
+  </head>
+  <body>
+    <main>
+      <h1>Help centre</h1>
+      <p>Find answers about orders, delivery and returns.</p>
+    </main>
+    <footer>
+      <p>
+        This page in other languages:
+        <a href="/fr/" lang="fr" hreflang="fr">Français</a>,
+        <!-- Seeded barrier: "sp" is not a language code (Spanish is "es"), so screen readers
+             can't switch to a Spanish voice for this link (WCAG 3.1.2). -->
+        <a id="spanish" href="/es/" lang="sp" hreflang="es">Español</a>
+      </p>
+    </footer>
+  </body>
+</html>

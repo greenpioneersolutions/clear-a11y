@@ -1,0 +1,15 @@
+{
+  "page": "static/lang-invalid.html",
+  "title": "Delivery page: page language is not a language code",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/lang-invalid#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "static",
+      "description": "The html element has lang=\"english\", which is not a language code, so screen readers can't pick the right voice for the page.",
+      "ruleId": "static/html-lang-valid"
+    }
+  ]
+}
