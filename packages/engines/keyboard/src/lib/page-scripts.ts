@@ -409,21 +409,25 @@ export function blockContainer(selectors: string[]): string | null {
 }
 
 /**
- * Index of the first stop inside or after the element with id/name `id`: where Tab goes after
- * the skip link to it is followed. -1 when none.
+ * Where Tab goes after the skip link to `#id` is followed: the index of the first stop inside or
+ * after the target (-1 when none), and whether that stop is past the target while the target
+ * holds visible text, i.e. the user went through the content to reach it.
  */
-export function landingIndex([id, selectors]: readonly [string, string[]]): number {
+export function landingIndex([id, selectors]: readonly [string, string[]]): {
+  landing: number;
+  pastContent: boolean;
+} {
   const target = document.getElementById(id) || document.getElementsByName(id)[0];
-  if (!target) return -1;
-  return selectors.findIndex((s) => {
+  if (!target) return { landing: -1, pastContent: false };
+  let inside = false;
+  const landing = selectors.findIndex((s) => {
     const el = window.__clearA11y?.query(s) ?? null;
     if (!el) return false;
-    return (
-      el === target ||
-      target.contains(el) ||
-      !!(target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
-    );
+    inside = el === target || target.contains(el);
+    return inside || !!(target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
+  const text = ((target as HTMLElement).innerText ?? '').trim();
+  return { landing, pastContent: landing >= 0 && !inside && text.length > 0 };
 }
 
 /** The shared selector of the document element: page-level findings (axe `bypass`) target it. */

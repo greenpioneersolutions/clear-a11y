@@ -8,17 +8,25 @@
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
       .masthead { font-size: 28px; margin: 0 0 8px; }
       #site-menu td { padding: 4px 12px 4px 0; }
+      .notice { font-style: italic; }
       h2 { font-size: 20px; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>
   </head>
   <body>
-    <!-- Correct pattern: the same table menu, but the content starts with a heading after it, so
-         screen reader users can jump past the menu with heading navigation (H69). -->
+    <!-- Correct pattern: the same table header and menu, but the content starts with a heading
+         after it, so screen reader users can jump past the menu with heading navigation (H69). -->
     <h1 class="masthead">Riverside Council</h1>
     <table id="site-menu" role="presentation">
       <tr>
-        <td><a href="#home">Home</a></td>
+        <td colspan="5"><a href="#home">Riverside Council home</a></td>
+        <td><a href="#accessibility">Accessibility</a></td>
+      </tr>
+      <tr>
+        <td colspan="6" class="notice">Bin collections are one day late this week.</td>
+      </tr>
+      <tr>
+        <td><a href="#home-page">Home</a></td>
         <td><a href="#bins">Bins and recycling</a></td>
         <td><a href="#parking">Parking</a></td>
         <td><a href="#tax">Council tax</a></td>

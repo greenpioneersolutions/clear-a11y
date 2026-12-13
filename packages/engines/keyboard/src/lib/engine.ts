@@ -58,6 +58,7 @@ import {
 } from '../rules/skip-link-broken.js';
 import {
   bypassVerified,
+  continueInDocumentOrder,
   detectSkipLinkMissing,
   leadingBlockLength,
   MAX_SKIP_HOPS,
@@ -818,7 +819,8 @@ async function checkSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings)
 }
 
 /** Where a skip control sent focus: the walk index of the stop Tab reached, or why it didn't. */
-type SkipResult = { landing: number } | { unverified: true } | { navigated: true };
+type SkipResult =
+  { landing: number; pastContent: boolean } | { unverified: true } | { navigated: true };
 
 async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
   const { page } = ctx;
@@ -827,9 +829,13 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
   let start = 0;
   let workingSkipLinks = 0;
   let unverified = false;
+  let sawSkipControl = false;
+  // Tab left the skip target's content behind (it holds text but nothing focusable): the user
+  // reached the content, and what follows (a footer) isn't a block in front of it.
+  let pastContent = false;
   const followed: { selector: string; href: string; landedAt: number }[] = [];
   for (let hop = 0; hop < MAX_SKIP_HOPS; hop++) {
-    let next: number | null = null;
+    let next: { landing: number; pastContent: boolean } | null = null;
     for (const stop of walk.stops.slice(start, start + 3)) {
       if (checked.has(stop.index)) continue;
       checked.add(stop.index);
@@ -849,32 +855,48 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
         });
       }
       if (!result) continue;
+      sawSkipControl = true;
       if ('navigated' in result) return;
       if ('unverified' in result || result.landing <= stop.index) {
         unverified = true;
         continue;
       }
-      // "Skip to footer" or "Skip to search" works but doesn't bypass to the content: neither a
-      // pass nor "no skip link".
-      if (!isContentSkip(info.name)) {
-        unverified = true;
-        continue;
-      }
+      // "Skip to footer" or "Skip to navigation" works but doesn't bypass to the content: it's
+      // not followed and counts for neither a pass nor "no skip link".
+      if (!isContentSkip(info.name)) continue;
       workingSkipLinks++;
       followed.push({ selector: stop.selector, href, landedAt: result.landing });
-      next = Math.max(next ?? -1, result.landing);
+      if (!next || result.landing > next.landing) next = result;
     }
     if (next === null) break;
-    start = next;
+    start = next.landing;
+    pastContent = next.pastContent;
   }
-  // A skip link that is broken or couldn't be checked: skip-link-broken reports the first, and a
-  // human can see the second. Don't also call the bypass missing.
-  if (unverified && workingSkipLinks === 0) return;
+  // A skip control that is broken, couldn't be checked or goes elsewhere: skip-link-broken reports
+  // the first, and a human can see the others. Don't also call the bypass missing.
+  if (workingSkipLinks === 0 && sawSkipControl) return;
   if (start >= walk.stops.length) return;
+  if (pastContent) {
+    if (!unverified) await recordBypassPass(ctx, workingSkipLinks, 0, followed);
+    return;
+  }
 
-  const ahead = selectors.slice(start, start + 40);
-  const facts = await page.evaluate(leadingStopFacts, ahead);
-  const count = leadingBlockLength(facts);
+  let ahead = selectors.slice(start, start + 40);
+  let facts = await page.evaluate(leadingStopFacts, ahead);
+  let count = leadingBlockLength(facts);
+  if (count === ahead.length && walk.end === 'wrapped') {
+    // The walk ended inside the block: focus was lost (a link that blurs itself on focus) before
+    // Tab reached the end of the page. The rest of the block is still in the Tab order, so carry
+    // on in document order.
+    const tabbable = await page.evaluate(listTabbable).catch(() => null);
+    const rest = tabbable ? continueInDocumentOrder(selectors, tabbable.selectors) : [];
+    if (rest.length) {
+      ahead = [...ahead, ...rest].slice(0, 40);
+      facts = await page.evaluate(leadingStopFacts, ahead);
+      count = leadingBlockLength(facts);
+    }
+  }
+  const walked = Math.min(count, walk.stops.length - start);
   const hasSkipLinkAhead = unverified;
   const structure = await page.evaluate(pageStructure);
   const hasHeadingAfter = await page.evaluate(headingAfter, ahead[0] as string);
@@ -898,9 +920,10 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
         : `${WHO} must press Tab ${count} times to get past this navigation, and the page has no skip link, no main landmark and no heading after it to jump past it.`,
       question: 'Can keyboard users skip this repeated navigation block some other way?',
       evidence: {
-        focusPath: walk.stops.slice(start, start + count + 1).map((s) => toFocusStop(s)),
+        focusPath: walk.stops.slice(start, start + walked + 1).map((s) => toFocusStop(s)),
         data: {
           leadingNavStops: count,
+          ...(walked < count ? { stopsAfterFocusLost: count - walked } : {}),
           hasMainLandmark: structure.hasMainLandmark,
           hasHeadings: structure.hasHeadings,
           hasHeadingAfterBlockStart: hasHeadingAfter,
@@ -914,7 +937,7 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
 }
 
 /** Skip controls whose name says where they go, when that isn't the content. */
-const NOT_CONTENT_SKIP = /\b(footer|bottom|end of (the )?page|top|search)\b/i;
+const NOT_CONTENT_SKIP = /\b(footer|bottom|end of (the )?page|top|search|nav|navigation|menu)\b/i;
 
 /** True when a working skip control counts as a way past the repeated block to the content. */
 function isContentSkip(name: string): boolean {
@@ -962,7 +985,7 @@ async function followSkipLink(
   }
   // A skip link we couldn't operate (no focusable after its target): it may well work.
   if (landedAfterTarget !== true) return { unverified: true };
-  return { landing: await page.evaluate(landingIndex, [id, selectors] as [string, string[]]) };
+  return page.evaluate(landingIndex, [id, selectors] as [string, string[]]);
 }
 
 /**
@@ -987,10 +1010,7 @@ async function pressSkipButton(
   if (!id || !(await page.evaluate(hasFocusableAfter, id))) return { result: { unverified: true } };
   await page.keyboard.press('Tab');
   if ((await page.evaluate(landedAfter, id)) !== true) return { result: { unverified: true }, id };
-  return {
-    result: { landing: await page.evaluate(landingIndex, [id, selectors] as [string, string[]]) },
-    id,
-  };
+  return { result: await page.evaluate(landingIndex, [id, selectors] as [string, string[]]), id };
 }
 
 /** Records the verified bypass as a page-level 2.4.1 pass (ADR 0003), when it is verified. */

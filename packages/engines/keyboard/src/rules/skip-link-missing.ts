@@ -48,10 +48,12 @@ export interface LeadingStopFacts {
 }
 
 /**
- * Visible text allowed between two links of one navigation block. Menus separate their links with
- * nothing, a bullet or a short label; content puts sentences between its links.
+ * Visible text allowed between two stops of one navigation block: about one short sentence.
+ * Menus separate their links with nothing, a bullet or a short label, and site headers often put
+ * a tagline, the date or a notice between the logo and the menu; content puts paragraphs between
+ * its links.
  */
-export const MAX_GAP_CHARS = 30;
+export const MAX_GAP_CHARS = 100;
 
 /**
  * How many stops, from the first one given, form one navigation block: stops inside navigation
@@ -83,4 +85,20 @@ export function bypassVerified(input: {
   leadingNavStopsAfter: number;
 }): boolean {
   return input.workingSkipLinks > 0 && input.leadingNavStopsAfter < MIN_REPEATED_STOPS;
+}
+
+/**
+ * The tabbable elements after the last walked stop, in document order, that the walk didn't
+ * reach: where the Tab order goes on when the walk ended early because focus was lost.
+ * `tabbable` lists the page's tabbable elements in document order.
+ */
+export function continueInDocumentOrder(
+  walked: readonly string[],
+  tabbable: readonly string[],
+): string[] {
+  const last = walked.at(-1);
+  const from = last === undefined ? -1 : tabbable.indexOf(last);
+  if (from < 0) return [];
+  const seen = new Set(walked);
+  return tabbable.slice(from + 1).filter((s) => !seen.has(s));
 }

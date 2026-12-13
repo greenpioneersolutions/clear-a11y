@@ -1,5 +1,6 @@
 import {
   bypassVerified,
+  continueInDocumentOrder,
   detectSkipLinkMissing,
   leadingBlockLength,
   MAX_GAP_CHARS,
@@ -83,5 +84,31 @@ describe('bypassVerified', () => {
 
   it('is not verified without a skip link the engine operated (landmarks and headings alone)', () => {
     expect(bypassVerified({ workingSkipLinks: 0, leadingNavStopsAfter: 0 })).toBe(false);
+  });
+});
+
+describe('continueInDocumentOrder', () => {
+  const tabbable = ['#skip', '#logo', '#menu-1', '#menu-2', '#menu-3', '#story'];
+
+  it('returns the tabbable elements after the last walked stop', () => {
+    expect(continueInDocumentOrder(['#skip', '#logo'], tabbable)).toEqual([
+      '#menu-1',
+      '#menu-2',
+      '#menu-3',
+      '#story',
+    ]);
+  });
+
+  it('leaves out stops the walk already visited', () => {
+    expect(continueInDocumentOrder(['#skip', '#menu-3', '#logo'], tabbable)).toEqual([
+      '#menu-1',
+      '#menu-2',
+      '#story',
+    ]);
+  });
+
+  it('returns nothing when the last stop is not a light-DOM tabbable element, or nothing was walked', () => {
+    expect(continueInDocumentOrder(['#skip', 'my-widget >>> button'], tabbable)).toEqual([]);
+    expect(continueInDocumentOrder([], tabbable)).toEqual([]);
   });
 });

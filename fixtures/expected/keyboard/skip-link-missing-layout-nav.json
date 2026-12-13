@@ -8,7 +8,7 @@
       "wcag": ["2.4.1"],
       "selector": "#site-menu",
       "layer": "keyboard",
-      "description": "Six navigation links laid out in a table come before the content. They aren't in a nav element, the only heading sits above them, and there is no skip link or main landmark.",
+      "description": "Eight header and menu links laid out in a table, with a short notice between them, come before the content. They aren't in a nav element, the only heading sits above them, and there is no skip link or main landmark.",
       "ruleId": "keyboard/skip-link-missing"
     }
   ]

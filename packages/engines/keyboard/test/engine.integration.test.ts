@@ -316,10 +316,26 @@ describe('engine-keyboard (integration)', () => {
       });
       expect(f.tier).toBe('needs-review');
       expect(f.evidence.data).toMatchObject({
-        leadingNavStops: 6,
+        leadingNavStops: 8,
         hasHeadingAfterBlockStart: false,
       });
       expect(passes).toEqual([]);
+    });
+
+    it('counts the rest of the block in document order when its links drop focus', async () => {
+      const fx = await harness.open('keyboard/skip-link-missing-layout-nav.html');
+      // Menu links that blur themselves on focus (F55) end the focus walk early.
+      await fx.page.evaluate(() => {
+        for (const a of Array.from(document.querySelectorAll('#site-menu tr:nth-of-type(3) a')))
+          a.addEventListener('focus', () => (a as HTMLElement).blur());
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#site-menu',
+      });
+      expect(f.evidence.data).toMatchObject({ leadingNavStops: 8, stopsAfterFocusLost: 6 });
     });
 
     it('asks when the skip link lands before the menu it should skip', async () => {
