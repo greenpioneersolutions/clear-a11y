@@ -193,7 +193,8 @@ export type LinkColorOnlyVerdict =
  * - No cue and the same color as the text: `needs-review` (nothing marks it as a link; whether that
  *   fails 1.4.1 or another criterion is a person's call).
  * - No cue and 3:1 or more: G183 also needs a cue other than color on hover and focus. Both
- *   present passes; either missing is `needs-review`; not measured says nothing.
+ *   present passes; either measured without a cue is `needs-review` (even when the other state
+ *   couldn't be measured, for example a link that blurs itself on focus); otherwise nothing.
  * - Colors that can't be compared (translucent, opacity, filter): `needs-review`.
  */
 export function detectLinkColorOnly(input: LinkColorOnlyInput): LinkColorOnlyVerdict {
@@ -210,7 +211,9 @@ export function detectLinkColorOnly(input: LinkColorOnlyInput): LinkColorOnlyVer
       tier: input.inSentence ? 'violation' : 'needs-review',
       kind: 'low-contrast',
     };
-  if (input.hover === undefined || input.focus === undefined) return undefined;
+  // One state measured without a cue is enough to miss G183; a pass needs both.
+  if (input.hover === false || input.focus === false)
+    return { pass: false, tier: 'needs-review', kind: 'no-state-cue' };
   if (input.hover && input.focus) return { pass: true, cues: [] };
-  return { pass: false, tier: 'needs-review', kind: 'no-state-cue' };
+  return undefined;
 }

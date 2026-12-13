@@ -175,7 +175,19 @@ describe('visual/link-color-only', () => {
       ).toEqual({ pass: true, cues: [] });
     });
 
-    it('says nothing about a 3:1 link whose hover was not measured', () => {
+    it('asks a person when hover adds no cue, even if focus could not be measured', () => {
+      expect(
+        detectLinkColorOnly({ inSentence: true, cues: [[]], ratio: 3.6, hover: false }),
+      ).toEqual({ pass: false, tier: 'needs-review', kind: 'no-state-cue' });
+    });
+
+    it('says nothing when one state has a cue and the other was not measured', () => {
+      expect(
+        detectLinkColorOnly({ inSentence: true, cues: [[]], ratio: 3.6, hover: true }),
+      ).toBeUndefined();
+    });
+
+    it('says nothing about a 3:1 link when neither state was measured', () => {
       expect(detectLinkColorOnly({ inSentence: true, cues: [[]], ratio: 3.3 })).toBeUndefined();
     });
 
