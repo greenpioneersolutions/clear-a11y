@@ -158,6 +158,20 @@ describe('isProbeTrigger', () => {
       expect(isProbeTrigger({ ...link, name })).toBe(false);
     }
   });
+
+  it('skips controls that record a setting the site keeps', () => {
+    for (const name of [
+      'Accept all cookies',
+      'Reject',
+      'I agree',
+      'Dismiss',
+      'Dark mode',
+      'Change language',
+      'Currency: EUR',
+    ]) {
+      expect(isProbeTrigger({ ...link, name })).toBe(false);
+    }
+  });
 });
 
 describe('orderTriggers', () => {

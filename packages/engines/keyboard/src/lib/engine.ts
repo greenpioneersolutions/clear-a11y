@@ -370,8 +370,12 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // Overlays without a dialog role (#132): presses triggers on fresh loads, so it runs last and
   // after the context watch is gone. Its findings are about content hidden in this state, so no
   // screenshot: the page is reloaded when the probe ends.
-  if (!meta || meta.kind === 'default') {
-    for (const draft of await probeOverlays(ctx, walk, options)) await out.add(draft, undefined);
+  if ((!meta || meta.kind === 'default') && options.maxOverlayProbes > 0) {
+    const drafts = await probeOverlays(ctx, walk, options).catch((err: unknown) => {
+      ctx.log.debug('overlay probe failed', { error: String(err) });
+      return [];
+    });
+    for (const draft of drafts) await out.add(draft, undefined);
   }
   return out.list;
 }

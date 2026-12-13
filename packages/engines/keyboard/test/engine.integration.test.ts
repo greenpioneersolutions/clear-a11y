@@ -614,6 +614,12 @@ describe('engine-keyboard (integration)', () => {
       ]);
     });
 
+    it('leaves the page as it was loaded', async () => {
+      const fx = await harness.open('keyboard/overlay-focus-not-contained.html');
+      await createKeyboardEngine().run(fx.ctx);
+      expect(await fx.page.locator('#photo-viewer').isVisible()).toBe(false);
+    });
+
     it('finds a declared dialog once: in its dialog state, never by the probe', async () => {
       expect(summary(await scan('keyboard/overlay-focus-not-moved.html'))).toEqual([]);
       expect(
@@ -621,15 +627,30 @@ describe('engine-keyboard (integration)', () => {
       ).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
     });
 
-    it('never sends a form or leaves the page while probing', async () => {
-      const fx = await harness.open('keyboard/overlay-focus-not-contained.html');
-      const requests: string[] = [];
+    it('never sends data, leaves the page or keeps a written setting while probing', async () => {
+      const fx = await harness.open('keyboard/overlay-focus-not-contained-ok.html');
+      const sent: string[] = [];
       fx.page.on('request', (r) => {
-        if (r.method() !== 'GET') requests.push(`${r.method()} ${r.url()}`);
+        if (r.method() !== 'GET') sent.push(`${r.method()} ${r.url()}`);
       });
-      await createKeyboardEngine().run(fx.ctx);
-      expect(requests).toEqual([]);
-      expect(fx.page.url()).toContain('keyboard/overlay-focus-not-contained.html');
+      const finished: string[] = [];
+      fx.page.on('requestfinished', (r) => {
+        if (r.method() !== 'GET') finished.push(r.url());
+      });
+      await fx.page.evaluate(() => localStorage.setItem('kept', 'yes'));
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expect(summary(findings)).toEqual([]);
+      // "Load more photos" was pressed (its POST was started), but nothing reached the server, and
+      // the setting it stored was put back.
+      expect(sent.some((s) => s.startsWith('POST'))).toBe(true);
+      expect(finished).toEqual([]);
+      expect(fx.page.url()).toContain('keyboard/overlay-focus-not-contained-ok.html');
+      expect(
+        await fx.page.evaluate(() => [
+          localStorage.getItem('kept'),
+          localStorage.getItem('photos-page'),
+        ]),
+      ).toEqual(['yes', null]);
     });
   });
 });

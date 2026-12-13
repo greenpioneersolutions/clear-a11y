@@ -17,8 +17,6 @@ export const MIN_FIXED_COVERAGE = 0.03;
  * their trigger with `absolute`, so only a layer that covers most of the viewport counts.
  */
 export const MIN_ABSOLUTE_COVERAGE = 0.5;
-/** Most triggers pressed per page (a sampling cap: each press costs a page load). */
-export const MAX_OVERLAY_PROBES = 6;
 /** Wait after the press before reading: overlays often move focus in a timeout or transition. */
 export const OVERLAY_OPEN_WAIT_MS = 200;
 
@@ -104,6 +102,14 @@ export interface TriggerFacts {
 const DESTRUCTIVE_NAME =
   /\b(delete|remove|erase|destroy|deactivate|close\s+account|log\s*-?\s*out|sign\s*-?\s*out|buy|pay|purchase|checkout|check\s+out|place\s+order|order\s+now|subscribe\s+now|unsubscribe|cancel\s+(my\s+)?(account|subscription|order|membership)|reset|transfer|send\s+money|donate)\b/i;
 
+/**
+ * Names of controls that record a choice the site keeps (consent banners, theme, language and
+ * currency switches, dismissals). Pressing them changes cookies or storage that later pages and
+ * states would see, and they don't open overlays.
+ */
+const SETTING_NAME =
+  /\b(accept|reject|agree|consent|allow\s+all|deny|decline|dismiss|got\s+it|dark|light\s+mode|theme|language|currency|region|country)\b/i;
+
 /** Roles of controls that toggle or select, where pressing Enter changes a setting. */
 const NOT_TRIGGER_ROLES = new Set([
   'switch',
@@ -122,13 +128,15 @@ const NOT_TRIGGER_ROLES = new Set([
  * can't submit a form or leave it: links that go nowhere (`#`, empty, `javascript:`) or to the
  * hidden overlay itself, buttons that can't submit, and `role=button`. Disclosure, toggle and
  * popover controls are left out: focus correctly stays on them, and the state explorer opens them.
+ * So are destructive names and controls that record a setting (consent, theme, language).
  * Pure.
  */
 export function isProbeTrigger(t: TriggerFacts): boolean {
   if (t.disabled || t.expanded || t.pressed || t.checked || t.popovertarget) return false;
   if (t.haspopup !== '' && t.haspopup !== 'false' && t.haspopup !== 'dialog') return false;
   if (NOT_TRIGGER_ROLES.has(t.role)) return false;
-  if (DESTRUCTIVE_NAME.test(t.name.replace(/\s+/g, ' '))) return false;
+  const name = t.name.replace(/\s+/g, ' ');
+  if (DESTRUCTIVE_NAME.test(name) || SETTING_NAME.test(name)) return false;
   if (t.tag === 'a') {
     if (t.href === null) return t.role === 'button';
     const href = t.href.trim();

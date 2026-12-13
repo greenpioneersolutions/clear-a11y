@@ -18,7 +18,6 @@ import {
 import {
   isBehaviorOverlay,
   isProbeTrigger,
-  MAX_OVERLAY_PROBES,
   OVERLAY_OPEN_WAIT_MS,
   orderTriggers,
   viewportCoverage,
@@ -150,19 +149,33 @@ declare global {
   }
 }
 
+declare global {
+  interface Window {
+    __ca11yOverlaySeen?: string[];
+  }
+}
+
 /**
- * Runs in the page, right after a fresh load: remembers which positioned elements are already
- * showing, and replaces `window.open` so a pressed control can't open a window.
+ * Runs in the page with the trigger already focused (focusing scrolls it into view, which can
+ * show scroll-driven bars): remembers which positioned elements are showing, by identity and by
+ * selector and size, so a node a framework re-renders unchanged doesn't count as revealed. Also
+ * replaces `window.open`, so a pressed control can't open a window.
  */
 export function markOverlayBaseline(): void {
   const h = window.__clearA11y;
   if (!h || !document.body) return;
   const seen = new WeakSet<Element>();
+  const keys: string[] = [];
   for (const el of Array.from(document.body.querySelectorAll('*'))) {
     const position = getComputedStyle(el).position;
-    if ((position === 'fixed' || position === 'absolute') && h.isVisible(el)) seen.add(el);
+    if ((position === 'fixed' || position === 'absolute') && h.isVisible(el)) {
+      seen.add(el);
+      const r = el.getBoundingClientRect();
+      keys.push(`${h.selector(el)}|${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
   }
   window.__ca11yOverlayBaseline = seen;
+  window.__ca11yOverlaySeen = keys;
   window.open = () => null;
 }
 
@@ -184,12 +197,23 @@ export function revealedOverlays(args: Selectors & { trigger: string }): Reveale
   const h = window.__clearA11y;
   const before = window.__ca11yOverlayBaseline;
   if (!h || !before || !document.body) return [];
-  const fresh = Array.from(document.body.querySelectorAll('*')).filter((el) => {
-    if (before.has(el)) return false;
+  const seenKeys = new Set(window.__ca11yOverlaySeen ?? []);
+  const fresh: Element[] = [];
+  for (const el of Array.from(document.body.querySelectorAll('*'))) {
+    if (before.has(el)) continue;
     const position = getComputedStyle(el).position;
-    return (position === 'fixed' || position === 'absolute') && h.isVisible(el);
+    if ((position !== 'fixed' && position !== 'absolute') || !h.isVisible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (seenKeys.has(`${h.selector(el)}|${Math.round(r.width)}x${Math.round(r.height)}`)) continue;
+    fresh.push(el);
+    // A re-render of a large part of the page is not an overlay opening: stop reading.
+    if (fresh.length >= 500) break;
+  }
+  const freshSet = new Set(fresh);
+  const roots = fresh.filter((el) => {
+    for (let p = el.parentElement; p; p = p.parentElement) if (freshSet.has(p)) return false;
+    return true;
   });
-  const roots = fresh.filter((el) => !fresh.some((other) => other !== el && other.contains(el)));
   const trigger = h.query(args.trigger);
   const active = h.deepActive();
   const viewport = { width: window.innerWidth, height: window.innerHeight };
@@ -300,18 +324,34 @@ async function containSteps(
  */
 async function probeTrigger(
   ctx: PageContext,
-  trigger: string,
+  base: string,
+  trigger: TriggerFacts & { selector: string },
   options: KeyboardOptions,
 ): Promise<{ overlay: string; drafts: Draft[] } | null> {
   const { page } = ctx;
-  await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
+  await gotoAndSettle(page, base, ctx.config.timeoutMs);
   await preparePage(page);
+  // Focus first and let the page react (scrolling the trigger into view can show bars that
+  // appear on scroll, timers can show promos), then take the baseline and press.
+  if (!(await page.evaluate(focusInView, trigger.selector))) return null;
+  await page.waitForTimeout(OVERLAY_OPEN_WAIT_MS);
+  await page.evaluate(nextFrames);
   await page.evaluate(markOverlayBaseline);
-  if (!(await page.evaluate(focusInView, trigger))) return null;
   await page.keyboard.press('Enter');
   await page.waitForTimeout(OVERLAY_OPEN_WAIT_MS);
   await page.evaluate(nextFrames);
-  if (!isSameDocument(page.url(), ctx.url)) return null;
+  if (!isSameDocument(page.url(), base)) return null;
+  return checkRevealed(ctx, trigger, options);
+}
+
+/** The overlay checks on what one press revealed. */
+async function checkRevealed(
+  ctx: PageContext,
+  t: TriggerFacts & { selector: string },
+  options: KeyboardOptions,
+): Promise<{ overlay: string; drafts: Draft[] } | null> {
+  const { page } = ctx;
+  const trigger = t.selector;
   const revealed = await page.evaluate(revealedOverlays, {
     trigger,
     declared: DECLARED,
@@ -357,8 +397,12 @@ async function probeTrigger(
   }
 
   // 2. Mouse-only controls inside the overlay, such as a close "button" that is a span (2.1.1).
-  // The default state never saw them: the overlay was hidden.
-  const clicks = await collectClickCandidates(page, options.maxClickCandidates).catch(() => null);
+  // The default state never saw them: the overlay was hidden. Skipped when the state explorer
+  // clicks this trigger itself: it opens the panel as a state, where the keyboard engine's own
+  // click-not-focusable check sees them.
+  const clicks = explorerClicks(t)
+    ? null
+    : await collectClickCandidates(page, options.maxClickCandidates).catch(() => null);
   if (clicks?.candidates.length) {
     const inside = new Set(
       await page.evaluate(insideOverlay, [
@@ -476,14 +520,66 @@ async function probeTrigger(
   return { overlay: o.overlay, drafts };
 }
 
+/** Would the state explorer click this trigger itself (engine-states `collectCandidates`)? */
+function explorerClicks(t: TriggerFacts): boolean {
+  return t.tag === 'button' || t.role === 'button';
+}
+
+interface SavedStorage {
+  cookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>>;
+  local: [string, string][];
+  session: [string, string][];
+}
+
+/** Runs in the page: the origin's localStorage and sessionStorage entries. */
+function readStorage(): { local: [string, string][]; session: [string, string][] } {
+  const entries = (s: Storage): [string, string][] => {
+    const out: [string, string][] = [];
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i);
+      if (k !== null) out.push([k, s.getItem(k) ?? '']);
+    }
+    return out;
+  };
+  try {
+    return { local: entries(localStorage), session: entries(sessionStorage) };
+  } catch {
+    return { local: [], session: [] };
+  }
+}
+
+/** Runs in the page: replaces the origin's storage with what was saved. */
+function writeStorage(saved: { local: [string, string][]; session: [string, string][] }): void {
+  try {
+    localStorage.clear();
+    for (const [k, v] of saved.local) localStorage.setItem(k, v);
+    sessionStorage.clear();
+    for (const [k, v] of saved.session) sessionStorage.setItem(k, v);
+  } catch {
+    // Storage blocked (sandboxed or opaque origin): nothing was written either.
+  }
+}
+
+async function saveStorage(page: Page): Promise<SavedStorage> {
+  const cookies = await page.context().cookies();
+  return { cookies, ...(await page.evaluate(readStorage)) };
+}
+
+async function restoreStorage(page: Page, saved: SavedStorage): Promise<void> {
+  await page.context().clearCookies();
+  if (saved.cookies.length) await page.context().addCookies(saved.cookies);
+  await page.evaluate(writeStorage, { local: saved.local, session: saved.session });
+}
+
 /**
  * Overlays recognized by behaviour (#132), default state only. When the page holds a hidden
  * element that could be an overlay (`hiddenOverlayCandidates`), presses Enter on up to
- * `MAX_OVERLAY_PROBES` Tab stops that look like script-driven triggers (`isProbeTrigger`), each on
+ * `keyboard.maxOverlayProbes` Tab stops (default 6) that look like script-driven triggers (`isProbeTrigger`), each on
  * a fresh load, and runs the overlay checks on what opens (`isBehaviorOverlay`). While probing, a
  * route aborts every request that isn't GET or HEAD and answers navigations to another document
  * with `204`, and `window.open` does nothing, so a press can't send data, leave the page or open a
- * window. The page is loaded once more at the end, so it is left as it was.
+ * window. Afterwards cookies, localStorage and sessionStorage are put back as they were and the
+ * page is loaded once more, so it is left as it was.
  */
 export async function probeOverlays(
   ctx: PageContext,
@@ -503,8 +599,10 @@ export async function probeOverlays(
   const facts = await page
     .evaluate(triggerFacts, { selectors, candidateIds: gate.ids })
     .catch(() => []);
-  const triggers = orderTriggers(facts.filter(isProbeTrigger)).slice(0, MAX_OVERLAY_PROBES);
+  const triggers = orderTriggers(facts.filter(isProbeTrigger)).slice(0, options.maxOverlayProbes);
   if (!triggers.length) return [];
+  // The address the page landed on: after a redirect it differs from the one requested.
+  const base = page.url();
 
   const guard: Parameters<Page['route']>[1] = async (route) => {
     const req = route.request();
@@ -519,19 +617,20 @@ export async function probeOverlays(
     } catch {
       // Service worker requests have no frame.
     }
-    if (req.isNavigationRequest() && mainFrame && !isSameDocument(req.url(), ctx.url)) {
+    if (req.isNavigationRequest() && mainFrame && !isSameDocument(req.url(), base)) {
       await route.fulfill({ status: 204, body: '' }).catch(() => undefined);
       return;
     }
     await route.fallback().catch(() => undefined);
   };
-  await page.route('**/*', guard);
   const drafts: Draft[] = [];
   const seen = new Set<string>();
+  const saved = await saveStorage(page).catch(() => null);
   try {
+    await page.route('**/*', guard);
     for (const t of triggers) {
       if (seen.size >= gate.count) break;
-      const result = await probeTrigger(ctx, t.selector, options).catch((err: unknown) => {
+      const result = await probeTrigger(ctx, base, t, options).catch((err: unknown) => {
         ctx.log.debug('overlay probe failed', { trigger: t.selector, error: String(err) });
         return null;
       });
@@ -541,8 +640,10 @@ export async function probeOverlays(
     }
   } finally {
     await page.unroute('**/*', guard).catch(() => undefined);
-    // Leave the page as it was loaded, whatever the last probe opened.
-    await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs)
+    // Put back cookies and storage a pressed control may have written (a consent or theme
+    // choice), then leave the page as it was loaded, whatever the last probe opened.
+    if (saved) await restoreStorage(page, saved).catch(() => undefined);
+    await gotoAndSettle(page, base, ctx.config.timeoutMs)
       .then(() => preparePage(page))
       .catch((err: unknown) =>
         ctx.log.debug('reload after overlay probe failed', { error: String(err) }),
