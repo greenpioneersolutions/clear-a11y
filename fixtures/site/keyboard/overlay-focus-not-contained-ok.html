@@ -37,7 +37,7 @@
       </div>
       <!-- A bar that appears once the page is scrolled: fixed and larger than a toast, but nobody
            opened it. Not an overlay that should take focus. -->
-      <p id="promo" class="promo" hidden>Prints of every photo are available from the harbour shop.</p>
+      <p id="promo" class="promo" hidden>Prints of every photo are available from the <a href="#shop">harbour shop</a>.</p>
       <!-- Correct pattern for focus: the photo viewer floats over the page (position: fixed) and
            behaves like a modal dialog for keyboard users. Opening it moves focus to Close, Tab and
            Shift+Tab stay inside, and Escape or Close return focus to the button that opened it.
@@ -92,10 +92,15 @@
       });
       const menu = document.getElementById('menu-button');
       const drawer = document.getElementById('site-drawer');
-      menu.addEventListener('click', () => {
-        const open = menu.getAttribute('aria-expanded') !== 'true';
+      const setDrawer = (open) => {
         menu.setAttribute('aria-expanded', String(open));
         drawer.hidden = !open;
+      };
+      menu.addEventListener('click', () => setDrawer(menu.getAttribute('aria-expanded') !== 'true'));
+      drawer.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        setDrawer(false);
+        menu.focus();
       });
       document.getElementById('load-more').addEventListener('click', () => {
         localStorage.setItem('photos-page', '2');
