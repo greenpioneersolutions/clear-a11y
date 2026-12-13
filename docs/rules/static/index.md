@@ -19,6 +19,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 
 - [`button-name`](button-name.md): button without a name.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
+- [`frame-title`](frame-title.md): frame without a title.
 - [`image-alt`](image-alt.md): image without a text alternative.
 - [`input-image-alt`](input-image-alt.md): image button without alt text.
 - [`label`](label.md): form field without a label.
