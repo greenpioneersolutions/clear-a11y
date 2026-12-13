@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Corner Bakery: a custom focus style instead of removing focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 16px; border-bottom: 1px solid #595959; }
+      header ul { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0; }
+      main { padding: 16px; max-width: 40rem; }
+      a { color: #1a5fb4; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      .hint { margin: 4px 0 0; color: #3d3d3d; }
+      .hint[hidden] { display: none; }
+      a:focus { outline: none; }
+      a:focus-visible { outline: none; background: #1a5fb4; color: #fff; box-shadow: 0 0 0 3px #1a5fb4; }
+      button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the menu replaces the default outline with its own focus style instead of
+         taking focus away. The Order button shows a hint on focus (a change of content), and the
+         mouse-only trick (preventDefault on mousedown) never runs for keyboard users. -->
+    <header>
+      <nav aria-label="Main">
+        <ul>
+          <li><a id="nav-bread" href="#bread">Bread</a></li>
+          <li><a id="nav-cakes" href="#cakes">Cakes</a></li>
+          <li><a id="nav-visit" href="#visit" onmousedown="event.preventDefault()">Visit us</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Fresh every morning</h1>
+      <p>Sourdough, rye and seeded loaves come out of the oven at seven.</p>
+      <button id="order" type="button" aria-describedby="order-hint">Order for collection</button>
+      <p class="hint" id="order-hint" hidden>Orders placed before 4pm are ready the next morning.</p>
+      <p><a id="opening-hours" href="#hours">Opening hours</a></p>
+    </main>
+    <script>
+      const order = document.getElementById('order');
+      const hint = document.getElementById('order-hint');
+      order.addEventListener('focus', () => { hint.hidden = false; });
+      order.addEventListener('blur', () => { hint.hidden = true; });
+    </script>
+  </body>
+</html>

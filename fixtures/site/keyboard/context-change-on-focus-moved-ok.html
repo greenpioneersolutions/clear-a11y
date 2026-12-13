@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery form: the address picker hands focus to its search field</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { display: grid; gap: 12px; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      .picker { padding: 8px; border: 1px solid #595959; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Where should we deliver?</h1>
+      <!-- Correct pattern: the address picker is one Tab stop that hands focus to its own search
+           field when Tab reaches it. Focus moves into a descendant of the element Tab reached, so
+           the user stays where they expected to be: not a change of context. -->
+      <form action="#" id="delivery">
+        <div>
+          <label for="name">Full name</label>
+          <input id="name" autocomplete="name" />
+        </div>
+        <div class="picker" id="address-picker" tabindex="0" role="group" aria-labelledby="address-label">
+          <label id="address-label" for="address-search">Find your address</label>
+          <input id="address-search" tabindex="-1" autocomplete="street-address" />
+        </div>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+    <script>
+      const picker = document.getElementById('address-picker');
+      const search = document.getElementById('address-search');
+      picker.addEventListener('focus', (event) => {
+        // Only when focus arrives from outside, so Shift+Tab from the field can leave the picker.
+        if (!picker.contains(event.relatedTarget)) search.focus();
+      });
+      document.getElementById('delivery').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>
