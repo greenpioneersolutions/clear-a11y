@@ -64,7 +64,6 @@ Each dropped stop is reported once, by this rule only:
 - Focus removed by a timer later than one tick is not caught.
 - Focus moved to another element, not removed, is `keyboard/context-change-on-focus` (`likely`).
 - In an overlay state, stops behind the open overlay are left to the page's default state.
-- A keyboard trap whose loop includes an element that drops focus isn't reported as a trap: the trap check sees the lost focus as a way out.
 
 ## Examples
 

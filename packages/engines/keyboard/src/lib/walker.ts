@@ -3,6 +3,7 @@ import type { FocusStop } from '@clear-a11y/core';
 import {
   clearFocusLog,
   describeActive,
+  focusedSelector,
   installFocusLog,
   resetFocusToTop,
   type ActiveInfo,
@@ -21,7 +22,10 @@ export type WalkEnd =
    * was seen. Focus that a script removed from the element Tab reached is a `dropped` stop instead.
    */
   | 'wrapped'
-  /** A stop repeated: Tab is circling. */
+  /**
+   * A stop repeated: Tab is circling. Also when a script moved focus back to a stop the walk had
+   * already visited, a moment after a press (the repeat is the last `sequence` entry).
+   */
   | 'cycle'
   /** Used all `maxStops` presses without wrapping, cycling or getting stuck in a frame. */
   | 'max'
@@ -35,6 +39,11 @@ export interface WalkResult {
   end: WalkEnd;
   /** The walk started from the top of the document (false when the page behind a modal is inert). */
   fromTop: boolean;
+  /**
+   * A script put focus back on an earlier stop (`to`) a moment after Tab reached `from` (or after
+   * the walk left `from` focused): the walk ended there as a `cycle`.
+   */
+  lateReturn?: { from: string; to: string };
 }
 
 export interface WalkOptions {
@@ -54,12 +63,31 @@ export interface WalkOptions {
    * `onStop`. Used to see what the press itself caused (SC 3.2.1).
    */
   onPress?: (info: ActiveInfo | null, press: number) => Promise<void>;
+  /**
+   * Least time between two presses, in ms (default `MIN_PRESS_GAP_MS`). Only the part the
+   * callbacks didn't already use is waited.
+   */
+  pressGapMs?: number;
 }
 
 /** Most Tab presses spent inside one iframe before giving up on it. */
 const MAX_FRAME_PRESSES = 50;
 /** Most extra Tab presses spent inside one element's own controls (a media player, a date input) before calling it a cycle. */
 const MAX_INNER_PRESSES = 20;
+/**
+ * Least time between two Tab presses of the walk. A person presses Tab at most every ~100 ms, so
+ * a page's deferred focus code (a blur handler that puts focus back with `setTimeout`, a focus
+ * move on the next animation frame) has run before the next press. Pressing faster would reach
+ * stops a person never can and miss traps built that way (W3C ACT 80af7b).
+ */
+export const MIN_PRESS_GAP_MS = 50;
+/**
+ * How long the trap check waits, after a press that seems to leave the loop, for a script to put
+ * focus back before it calls it a way out.
+ */
+export const LATE_FOCUS_MS = 100;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function toWalkStop(info: ActiveInfo, index: number): WalkStop {
   return { ...info, index };
@@ -90,6 +118,12 @@ export function toFocusStop(stop: WalkStop, backward = false): FocusStop {
  * Each press is read one tick later (after one macrotask). When a script removed focus from the
  * element Tab reached (failure F55), that element is recorded as a `dropped` stop and the walk
  * goes on: the browser keeps its place in the Tab order, so the next Tab moves past it.
+ *
+ * Presses are at least `pressGapMs` apart. Each new stop is looked at again once that time has
+ * passed since its press (before `onStop`), and again right before the next press: when a script
+ * moved focus back to a stop already visited (a blur handler that refocuses its element a moment
+ * later), that stop is added to `sequence` and the walk ends as a `cycle`, because Tab can't get
+ * past it.
  */
 export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkResult> {
   const key = options.key ?? 'Tab';
@@ -103,14 +137,34 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
   // Every press, including those inside a frame or an element's own controls, is read one tick
   // later and sees focus that a script removed.
   const read: DescribeOptions = { overlay, settle: true, lastFocused: true };
+  const gap = options.pressGapMs ?? MIN_PRESS_GAP_MS;
+  let lastPress = 0;
+  /** What had focus right before the latest press (undefined when the page couldn't say). */
+  let before: string | null | undefined;
+  const settle = async () => {
+    const wait = lastPress + gap - Date.now();
+    if (wait > 0) await sleep(wait);
+  };
   const pressAndRead = async (): Promise<ActiveInfo | null> => {
-    await page.evaluate(clearFocusLog);
+    await settle();
+    before = await page.evaluate(clearFocusLog);
+    lastPress = Date.now();
     await page.keyboard.press(key);
     return page.evaluate(describeActive, read);
   };
+  let last: ActiveInfo | null = null;
+  let late: WalkResult['lateReturn'];
 
   for (let presses = 0; presses < options.maxStops; presses++) {
     let info = await pressAndRead();
+    // A script put focus back on a stop already visited while `onStop` ran: Tab is circling.
+    const backBefore = lateReturn(last, before, seen);
+    if (backBefore && last) {
+      sequence.push(backBefore);
+      late = { from: last.selector, to: backBefore };
+      end = 'cycle';
+      break;
+    }
     if (info?.frame && seen.has(info.selector)) {
       // Tab is moving inside the iframe; keep pressing until focus comes back out.
       let inside = 0;
@@ -152,12 +206,42 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
       break;
     }
     seen.add(info.selector);
+    last = info;
     const stop = toWalkStop(info, stops.length);
     stops.push(stop);
+    // Give deferred focus code its moment, then look again: focus put back on an earlier stop
+    // means Tab can't get past it.
+    await settle();
+    const now = info.frame || info.dropped ? undefined : await page.evaluate(focusedSelector);
+    const back = lateReturn(info, now, seen);
+    if (back) {
+      sequence.push(back);
+      late = { from: info.selector, to: back };
+      end = 'cycle';
+      break;
+    }
     if (options.onStop && !stop.dropped) await options.onStop(stop);
   }
-  return { stops, sequence, end, fromTop };
+  return { stops, sequence, end, fromTop, ...(late ? { lateReturn: late } : {}) };
 }
+
+/**
+ * The stop a script moved focus back to after the walk's last read, or null. `last` is the stop
+ * that read found, `before` what had focus right before the next press. Only a move back to a
+ * stop already `seen` counts; frames (focus inside them isn't seen from the top document) and
+ * dropped stops (focus was already gone) are left out. Pure; exported for tests.
+ */
+export function lateReturn(
+  last: Pick<ActiveInfo, 'selector' | 'frame' | 'dropped'> | null,
+  before: string | null | undefined,
+  seen: ReadonlySet<string>,
+): string | null {
+  if (!last || last.frame || last.dropped || typeof before !== 'string') return null;
+  return before !== last.selector && seen.has(before) ? before : null;
+}
+
+const ESCAPE_READ: DescribeOptions = { overlay: null, settle: true, lastFocused: true };
+const LATE_READ: DescribeOptions = { overlay: null, lastFocused: true };
 
 /**
  * Presses `key` until `presses` presses have been counted, and reports whether focus ever left
@@ -166,21 +250,41 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
  * through its built-in controls) is skipped, for up to `MAX_INNER_PRESSES` repeats in a row per
  * element. The first press always counts (nothing came before it), and repeats past the limit
  * count as usual.
+ *
+ * Presses are at least `gap` ms apart, as in the walk. A press that seems to leave is read again
+ * after `lateMs`: focus that a script put back inside
+ * (a blur handler that refocuses its element a moment later) is not a way out, and the press
+ * counts. A member that
+ * loses focus as Tab reaches it (F55) still holds the place Tab continues from, so it counts as
+ * inside, read from the focus log the walk installed.
  */
 export async function escapesSet(
   page: Page,
   members: ReadonlySet<string>,
   key: 'Tab' | 'Shift+Tab',
   presses: number,
+  { lateMs = LATE_FOCUS_MS, gap = MIN_PRESS_GAP_MS }: { lateMs?: number; gap?: number } = {},
 ): Promise<boolean> {
   let counted = 0;
   let inner = 0;
   let previous: string | null = null;
+  let lastPress = 0;
   while (counted < presses) {
+    const wait = lastPress + gap - Date.now();
+    if (wait > 0) await sleep(wait);
+    await page.evaluate(clearFocusLog);
+    lastPress = Date.now();
     await page.keyboard.press(key);
-    const info = await page.evaluate(describeActive, null);
-    if (!info || !members.has(info.selector)) return true;
-    if (info.selector === previous) {
+    let info = await page.evaluate(describeActive, ESCAPE_READ);
+    let cameBack = false;
+    if (!info || !members.has(info.selector)) {
+      await sleep(lateMs);
+      info = await page.evaluate(describeActive, LATE_READ);
+      if (!info || !members.has(info.selector)) return true;
+      cameBack = true;
+    }
+    // Focus put back by a script is a press like any other, not a step inside built-in controls.
+    if (info.selector === previous && !cameBack) {
       if (inner < MAX_INNER_PRESSES) {
         inner++;
         continue;

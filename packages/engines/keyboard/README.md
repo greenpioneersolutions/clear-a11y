@@ -1,6 +1,6 @@
 # @clear-a11y/engine-keyboard
 
-Keyboard-only testing for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It tests a page the way an auditor does with only a keyboard: it walks the real Tab order and compares it with the visual reading order, checks that focus is visible and never hidden or removed by script, detects keyboard traps and mouse-only controls, checks Escape and focus return on overlays, verifies skip links, and notices when merely focusing an element changes the context (navigation, a new window, a dialog, focus moved away). Every finding carries the focus path as evidence.
+Keyboard-only testing for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). It tests a page the way an auditor does with only a keyboard: it walks the real Tab order and compares it with the visual reading order, checks that focus is visible and never hidden or removed by script, detects keyboard traps, mouse-only controls and frames taken out of the Tab order, checks Escape and focus return on overlays, verifies skip links, and notices when merely focusing an element changes the context (navigation, a new window, a dialog, focus moved away). Every finding carries the focus path as evidence.
 
 Engines are run by `@clear-a11y/runner`; you rarely use them directly.
 
@@ -30,24 +30,27 @@ const focusPath = walk.stops.map((s) => toFocusStop(s)); // FocusStop[] for evid
 
 A stop with `dropped: true` received focus from Tab and lost it straight away to a script (nothing had focus one tick later). The walk keeps going after it, as the browser does.
 
+Presses are at least 50 ms apart (`pressGapMs`), as a person's would be, so a page's deferred focus code runs before the next press. When a script puts focus back on an earlier stop a moment after a press (a `blur` handler that refocuses its element), the walk ends as a `cycle` and `walk.lateReturn` says which stop took focus back.
+
 The walk follows focus into open shadow roots (web components). A stop inside one is named from the host down, with `>>>` between the host's selector and the path inside its shadow root, for example `body > main > qty-stepper:nth-of-type(2) >>> button:nth-of-type(1)`. This is the notation engine-static uses for axe targets. Each instance of a component therefore has its own stops, and the walk only ends as a cycle when the same element really comes round again. Stops in the light DOM keep their usual selectors. In-page code can turn a stop selector back into its element with `window.__clearA11y.query(selector)` (`@clear-a11y/browser`); evidence screenshots resolve them through Playwright, which reads open shadow roots.
 
 ## Rules
 
-| Rule                                                                                          | WCAG                | Tier                         |
-| --------------------------------------------------------------------------------------------- | ------------------- | ---------------------------- |
-| [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)       | 2.4.3               | likely                       |
-| [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)             | 2.4.7               | violation / needs-review     |
-| [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                   | 2.4.11              | violation                    |
-| [`keyboard/focus-removed`](../../../docs/rules/keyboard/focus-removed.md)                     | 2.4.7, 3.2.1, 2.1.1 | violation                    |
-| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                     | 2.1.2               | violation / needs-review     |
-| [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)         | 2.1.1               | likely / needs-review        |
-| [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)     | 2.1.1               | needs-review (overlay state) |
-| [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)           | 2.4.3               | likely (overlay state)       |
-| [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md) | 2.4.3               | likely (dialog state)        |
-| [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)               | 2.4.1               | violation                    |
-| [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)             | 2.4.1               | needs-review                 |
-| [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md) | 3.2.1               | violation / likely           |
+| Rule                                                                                                        | WCAG                | Tier                         |
+| ----------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------- |
+| [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)                     | 2.4.3               | likely                       |
+| [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)                           | 2.4.7               | violation / needs-review     |
+| [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                                 | 2.4.11              | violation                    |
+| [`keyboard/focus-removed`](../../../docs/rules/keyboard/focus-removed.md)                                   | 2.4.7, 3.2.1, 2.1.1 | violation                    |
+| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                                   | 2.1.2               | violation / needs-review     |
+| [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)                       | 2.1.1               | likely / needs-review        |
+| [`keyboard/iframe-excluded-from-tab-order`](../../../docs/rules/keyboard/iframe-excluded-from-tab-order.md) | 2.1.1               | violation                    |
+| [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)                   | 2.1.1               | needs-review (overlay state) |
+| [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)                         | 2.4.3               | likely (overlay state)       |
+| [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md)               | 2.4.3               | likely (dialog state)        |
+| [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)                             | 2.4.1               | violation                    |
+| [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)                           | 2.4.1               | needs-review                 |
+| [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md)               | 3.2.1               | violation / likely           |
 
 Overlay rules run only when the runner hands over an overlay state from the state explorer (`ctx.stateMeta.kind` of `modal`, `dialog`, `alertdialog`, `menu`, `popover` or `overlay`, with `triggerSelector` and `replay`).
 

@@ -61,12 +61,34 @@ export function installFocusLog(): void {
   );
 }
 
-/** Empties the focus log. The walker calls it right before each Tab press. */
-export function clearFocusLog(): void {
+/**
+ * Empties the focus log. The walker calls it right before each Tab press. Returns the selector of
+ * the element that has focus now (null for none), so the walker can see focus that a script moved
+ * after its last read (a blur handler that puts focus back a moment later).
+ */
+export function clearFocusLog(): string | null {
   const log = window.__ca11yFocusLog;
-  if (!log) return;
-  log.first = null;
-  log.last = null;
+  if (log) {
+    log.first = null;
+    log.last = null;
+  }
+  const h = window.__clearA11y;
+  const active = h?.deepActive() ?? null;
+  return active && h ? h.deepSelector(active) : null;
+}
+
+/** Selector of the element that has focus now (as `describeActive` builds it), or null for none. */
+export function focusedSelector(): string | null {
+  const h = window.__clearA11y;
+  const active = h?.deepActive() ?? null;
+  return active && h ? h.deepSelector(active) : null;
+}
+
+/** True when the element `selector` names has focus now. */
+export function hasFocus(selector: string): boolean {
+  const h = window.__clearA11y;
+  const active = h?.deepActive() ?? null;
+  return !!active && !!h && h.deepSelector(active) === selector;
 }
 
 /** Options for `describeActive`. A plain string or null is the overlay selector alone. */
@@ -366,6 +388,88 @@ export function listTabbable(): TabbableList {
     return false;
   };
   return { selectors, radioGroups: [...groups.values()], inShadow: shadowHasTabbable(document) };
+}
+
+/** A frame in the top document with a negative tabindex (`framesOutOfTabOrder`). */
+export interface FrameCandidate {
+  selector: string;
+  tabIndex: number;
+  /** The frame or an ancestor has `inert`, or an open modal dialog that doesn't hold it blocks it. */
+  inert: boolean;
+  /** Rendered and larger than 1x1 CSS px. */
+  visible: boolean;
+  /** `title` or `aria-label`, for the message. */
+  name: string;
+  html: string;
+}
+
+/**
+ * The `iframe` and `frame` elements in the top document whose tabindex is negative, which takes
+ * their whole document out of the page's Tab order (W3C ACT akn7bn). Light DOM only, at most 20.
+ */
+export function framesOutOfTabOrder(): FrameCandidate[] {
+  const h = window.__clearA11y;
+  if (!h) throw new Error('helpers not installed');
+  let modal: Element | null = null;
+  try {
+    modal = document.querySelector('dialog:modal');
+  } catch {
+    // `:modal` not supported: no modal blocks anything.
+  }
+  return Array.from(document.querySelectorAll<HTMLElement>('iframe[tabindex], frame[tabindex]'))
+    .filter((f) => f.tabIndex < 0)
+    .slice(0, 20)
+    .map((f) => {
+      const r = f.getBoundingClientRect();
+      return {
+        selector: h.selector(f),
+        tabIndex: f.tabIndex,
+        inert: !!f.closest('[inert]') || (!!modal && !modal.contains(f)),
+        visible: h.isVisible(f) && r.width > 1 && r.height > 1,
+        name: (f.getAttribute('title') ?? f.getAttribute('aria-label') ?? '').trim(),
+        html: h.snippet(f),
+      };
+    });
+}
+
+/** What `frameTabbable` found in one frame's document. */
+export interface FrameTabbable {
+  /** Visible elements in the frame document's own Tab order. */
+  count: number;
+  /** Short descriptions of the first three ("button \"Zoom in\""), for the message. */
+  examples: string[];
+}
+
+/**
+ * Runs inside a frame's document (no helpers there): the visible, enabled elements with
+ * `tabIndex >= 0` that aren't inert, the ones Tab would reach if the frame were in the page's Tab
+ * order. Frames inside the frame aren't counted. Keep the filter in step with `countTabbable`.
+ */
+export function frameTabbable(): FrameTabbable {
+  const TABBABLE =
+    'a[href], area[href], button, input, select, textarea, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+  const examples: string[] = [];
+  let count = 0;
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))) {
+    if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) continue;
+    if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') continue;
+    if (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'hidden') continue;
+    if (el.closest('[inert]')) continue;
+    const style = getComputedStyle(el);
+    if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0)
+      continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    count++;
+    if (examples.length < 3) {
+      const text = (el.getAttribute('aria-label') ?? el.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 40);
+      examples.push(`${el.tagName.toLowerCase()}${text ? ` "${text}"` : ''}`);
+    }
+  }
+  return { count, examples };
 }
 
 /** True when `selector` is inside an open modal dialog that has a button-like control. */

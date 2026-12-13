@@ -53,6 +53,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/context-change-on-focus-moved-ok.html',
       'keyboard/focus-removed-ok.html',
+      'keyboard/keyboard-trap-refocus-ok.html',
+      'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
@@ -257,6 +259,67 @@ describe('engine-keyboard (integration)', () => {
         selector: '#scan-guide',
       });
       expect(f.tier).toBe('violation');
+    });
+  });
+
+  describe('traps made by putting focus back a moment later (#142, W3C ACT 80af7b)', () => {
+    it('finds the field whose blur handler refocuses it', async () => {
+      const findings = await scan('keyboard/keyboard-trap-refocus.html');
+      expect(summary(findings)).toEqual(['keyboard/keyboard-trap [violation] #postcode']);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/keyboard-trap',
+        selector: '#postcode',
+      });
+      expect(f.evidence.data).toMatchObject({ escapedBackward: false, escapedAfterEscape: false });
+    });
+
+    it('finds it when the trapping control is the first on the page', async () => {
+      const findings = await scan('keyboard/keyboard-trap-refocus-first.html');
+      expect(summary(findings)).toEqual(['keyboard/keyboard-trap [violation] #answer-a']);
+    });
+
+    it('reports no trap when Shift+Tab can still leave (a forward-only loop)', async () => {
+      // Tab from the first or second button always lands back on the first, so the third can't
+      // be reached going forward, but Shift+Tab reaches everything. SC 2.1.2 asks for a way out,
+      // not for both directions.
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<main>
+        <button id="one" onblur="setTimeout(() => document.getElementById('two').focus(), 10)">One</button>
+        <button id="two" onblur="setTimeout(() => document.getElementById('one').focus(), 10)">Two</button>
+        <button id="three">Three</button>
+      </main>`);
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expectNoFinding(findings, { ruleId: 'keyboard/keyboard-trap' });
+    });
+  });
+
+  describe('frames taken out of the Tab order (#133, W3C ACT akn7bn)', () => {
+    it('reports the frame with tabindex="-1" whose page has controls', async () => {
+      const findings = await scan('keyboard/iframe-excluded-from-tab-order.html');
+      expect(summary(findings)).toEqual([
+        'keyboard/iframe-excluded-from-tab-order [violation] #branch-map',
+      ]);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/iframe-excluded-from-tab-order',
+        selector: '#branch-map',
+      });
+      expect(f.target.name).toBe('Map of branches');
+      expect(f.evidence.data).toMatchObject({ tabIndex: -1, tabbableInFrame: 4 });
+      expect(f.message).toContain('button "Zoom in"');
+    });
+
+    it('reads a same-origin frame loaded with src', async () => {
+      const fx = await harness.open('blank.html');
+      const src = await harness.baseUrl();
+      await fx.page.setContent(
+        `<p><a href="#a">Before</a></p><iframe id="f" title="Embedded form" tabindex="-1" src="${src}keyboard/ok.html" style="width:400px;height:200px"></iframe>`,
+      );
+      await fx.page.waitForLoadState('load');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expectFinding(findings, {
+        ruleId: 'keyboard/iframe-excluded-from-tab-order',
+        selector: '#f',
+      });
     });
   });
 
