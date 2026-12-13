@@ -20,6 +20,12 @@ export const KeyboardOptionsSchema = z.object({
    * page view becomes partial and loses its page hash. Raising it trades that back.
    */
   maxClickCandidates: z.number().int().positive().default(300),
+  /**
+   * Most triggers pressed per page to find overlays without a dialog role (#132), each on a fresh
+   * load. Only pages that hold a hidden fixed (or page-level absolute) element are probed. A
+   * sampling cap: reaching it is not reported. `0` turns the probe off.
+   */
+  maxOverlayProbes: z.number().int().nonnegative().default(6),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;
 

@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { overlayFocusNotContainedRule } from './overlay-focus-not-contained.js';
 import { iframeExcludedFromTabOrderRule } from './iframe-excluded-from-tab-order.js';
 import { focusRemovedRule } from './focus-removed.js';
 import { contextChangeOnFocusRule } from './context-change-on-focus.js';
@@ -15,6 +16,7 @@ import { focusOrderBackwardRule } from './focus-order-backward.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  overlayFocusNotContainedRule,
   iframeExcludedFromTabOrderRule,
   focusRemovedRule,
   contextChangeOnFocusRule,

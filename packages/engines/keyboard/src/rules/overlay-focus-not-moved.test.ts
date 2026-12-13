@@ -26,4 +26,23 @@ describe('keyboard/overlay-focus-not-moved', () => {
       detectOverlayFocusNotMoved({ kind: 'modal', overlayVisible: false, focusInside: false }),
     ).toBe(false);
   });
+
+  it('checks overlays recognized by behaviour, whatever the state kind', () => {
+    expect(
+      detectOverlayFocusNotMoved({
+        kind: 'default',
+        overlayVisible: true,
+        focusInside: false,
+        detected: true,
+      }),
+    ).toBe(true);
+    expect(
+      detectOverlayFocusNotMoved({
+        kind: undefined,
+        overlayVisible: true,
+        focusInside: true,
+        detected: true,
+      }),
+    ).toBe(false);
+  });
 });

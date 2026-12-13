@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/overlay-focus-not-contained-ok.html",
+  "title": "Gallery: photo viewer that keeps focus inside",
+  "correctPattern": true,
+  "issues": []
+}
