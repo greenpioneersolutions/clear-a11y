@@ -1,29 +1,29 @@
 {
-  "generatedAt": "2026-12-11T09:38:06.398Z",
-  "pages": 278,
-  "correctPatternPages": 146,
-  "expectedIssues": 157,
-  "matchedIssues": 131,
-  "recall": 0.834,
+  "generatedAt": "2026-12-14T13:24:07.015Z",
+  "pages": 352,
+  "correctPatternPages": 189,
+  "expectedIssues": 203,
+  "matchedIssues": 179,
+  "recall": 0.882,
   "violation": {
-    "total": 79,
-    "truePositive": 79,
+    "total": 98,
+    "truePositive": 98,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 215,
+    "total": 277,
     "byTier": {
-      "violation": 79,
-      "likely": 91,
-      "needs-review": 45
+      "violation": 98,
+      "likely": 109,
+      "needs-review": 70
     }
   },
   "bySc": {
     "1.1.1": {
-      "expected": 15,
-      "matched": 9,
-      "recall": 0.6
+      "expected": 16,
+      "matched": 10,
+      "recall": 0.625
     },
     "1.2.1": {
       "expected": 1,
@@ -51,9 +51,9 @@
       "recall": 1
     },
     "1.3.1": {
-      "expected": 4,
-      "matched": 3,
-      "recall": 0.75
+      "expected": 15,
+      "matched": 15,
+      "recall": 1
     },
     "1.3.2": {
       "expected": 3,
@@ -76,8 +76,8 @@
       "recall": 1
     },
     "1.4.1": {
-      "expected": 1,
-      "matched": 1,
+      "expected": 8,
+      "matched": 8,
       "recall": 1
     },
     "1.4.2": {
@@ -121,18 +121,18 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 21,
-      "matched": 20,
-      "recall": 0.952
+      "expected": 24,
+      "matched": 23,
+      "recall": 0.958
     },
     "2.1.2": {
-      "expected": 3,
-      "matched": 3,
+      "expected": 5,
+      "matched": 5,
       "recall": 1
     },
     "2.1.4": {
-      "expected": 1,
-      "matched": 1,
+      "expected": 2,
+      "matched": 2,
       "recall": 1
     },
     "2.2.1": {
@@ -151,8 +151,8 @@
       "recall": 0
     },
     "2.4.1": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 4,
+      "matched": 4,
       "recall": 1
     },
     "2.4.2": {
@@ -161,14 +161,14 @@
       "recall": 1
     },
     "2.4.3": {
-      "expected": 6,
-      "matched": 6,
+      "expected": 8,
+      "matched": 8,
       "recall": 1
     },
     "2.4.4": {
-      "expected": 4,
-      "matched": 3,
-      "recall": 0.75
+      "expected": 5,
+      "matched": 4,
+      "recall": 0.8
     },
     "2.4.5": {
       "expected": 1,
@@ -181,8 +181,8 @@
       "recall": 0.2
     },
     "2.4.7": {
-      "expected": 3,
-      "matched": 3,
+      "expected": 5,
+      "matched": 5,
       "recall": 1
     },
     "2.4.11": {
@@ -221,18 +221,18 @@
       "recall": 1
     },
     "3.1.1": {
-      "expected": 1,
-      "matched": 1,
+      "expected": 3,
+      "matched": 3,
       "recall": 1
     },
     "3.1.2": {
-      "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "expected": 7,
+      "matched": 7,
+      "recall": 1
     },
     "3.2.1": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 3,
+      "matched": 3,
       "recall": 1
     },
     "3.2.2": {
@@ -261,8 +261,8 @@
       "recall": 1
     },
     "3.3.2": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 3,
+      "matched": 3,
       "recall": 1
     },
     "3.3.3": {
@@ -286,8 +286,8 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 18,
-      "matched": 18,
+      "expected": 22,
+      "matched": 22,
       "recall": 1
     },
     "4.1.3": {
@@ -299,18 +299,18 @@
   "byLayer": {
     "ai": {
       "expected": 20,
-      "matched": 3,
-      "recall": 0.15
+      "matched": 4,
+      "recall": 0.2
     },
     "at": {
-      "expected": 40,
-      "matched": 40,
+      "expected": 59,
+      "matched": 59,
       "recall": 1
     },
     "keyboard": {
-      "expected": 27,
-      "matched": 26,
-      "recall": 0.963
+      "expected": 38,
+      "matched": 37,
+      "recall": 0.974
     },
     "persona": {
       "expected": 10,
@@ -318,19 +318,19 @@
       "recall": 0.4
     },
     "states": {
-      "expected": 8,
-      "matched": 8,
+      "expected": 10,
+      "matched": 10,
       "recall": 1
     },
     "static": {
-      "expected": 10,
-      "matched": 9,
-      "recall": 0.9
+      "expected": 19,
+      "matched": 19,
+      "recall": 1
     },
     "visual": {
-      "expected": 23,
-      "matched": 22,
-      "recall": 0.957
+      "expected": 28,
+      "matched": 27,
+      "recall": 0.964
     },
     "voice": {
       "expected": 5,
@@ -344,12 +344,12 @@
     }
   },
   "foundBy": {
-    "at": 43,
-    "keyboard": 30,
+    "at": 63,
+    "keyboard": 41,
     "persona": 4,
-    "states": 8,
-    "static": 21,
-    "visual": 21,
+    "states": 10,
+    "static": 34,
+    "visual": 24,
     "voice": 18,
     "widgets": 17
   },
@@ -474,15 +474,6 @@
       "description": "Notify me now has tabindex and role=\"button\", but Enter and Space do nothing: keyboard users still cannot activate it."
     },
     {
-      "page": "wcag/1-3-1-info-relationships.html",
-      "id": "wcag/1-3-1-info-relationships#1",
-      "wcag": [
-        "1.3.1"
-      ],
-      "layer": "static",
-      "description": "The delivery table has no header cells; the bold first row is made of <td>, so data cells are not associated with their column."
-    },
-    {
       "page": "wcag/1-3-3-sensory-characteristics.html",
       "id": "wcag/1-3-3-sensory-characteristics#1",
       "wcag": [
@@ -526,15 +517,6 @@
       ],
       "layer": "ai",
       "description": "The headings \"Section 1\", \"Section 2\" and \"More\" do not describe the topics of their sections (delivery, returns, contact)."
-    },
-    {
-      "page": "wcag/3-1-2-language-of-parts.html",
-      "id": "wcag/3-1-2-language-of-parts#1",
-      "wcag": [
-        "3.1.2"
-      ],
-      "layer": "ai",
-      "description": "The French review has no lang=\"fr\", so assistive technology reads it with English pronunciation rules."
     },
     {
       "page": "wcag/3-2-3-consistent-navigation/products.html",
@@ -593,19 +575,44 @@
     }
   ],
   "falsePositives": [],
-  "correctPatternNoise": [],
-  "correctPatternPagesWithNoise": 0,
+  "correctPatternNoise": [
+    {
+      "page": "keyboard/skip-button-ok.html",
+      "ruleId": "at/fake-heading",
+      "selector": "#recipe > p:nth-of-type(1)",
+      "tier": "needs-review"
+    },
+    {
+      "page": "keyboard/skip-link-lands-before-nav-ok.html",
+      "ruleId": "at/fake-heading",
+      "selector": "#recipe > p:nth-of-type(1)",
+      "tier": "needs-review"
+    },
+    {
+      "page": "static/color-contrast-ok.html",
+      "ruleId": "at/fake-heading",
+      "selector": "body > main > section > p:nth-of-type(1)",
+      "tier": "needs-review"
+    },
+    {
+      "page": "static/scrollable-region-focusable-ok.html",
+      "ruleId": "at/fake-list",
+      "selector": "body > main > div",
+      "tier": "likely"
+    }
+  ],
+  "correctPatternPagesWithNoise": 4,
   "gaps": {
-    "scans": 278,
-    "scansPartial": 7,
-    "pageViews": 396,
-    "pageViewsWithGap": 7,
-    "pageViewsPartial": 7,
+    "scans": 352,
+    "scansPartial": 11,
+    "pageViews": 481,
+    "pageViewsWithGap": 11,
+    "pageViewsPartial": 11,
     "entries": [
       {
         "engine": "engine-keyboard",
         "reason": "incomplete",
-        "pageViews": 7,
+        "pageViews": 11,
         "views": [
           {
             "page": "keyboard/keyboard-trap-advised-exit-broken.html",
@@ -628,6 +635,16 @@
             "viewport": "desktop"
           },
           {
+            "page": "keyboard/keyboard-trap-refocus-first.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "keyboard/keyboard-trap-refocus.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
             "page": "keyboard/keyboard-trap-video-ok.html",
             "state": "default",
             "viewport": "desktop"
@@ -640,6 +657,16 @@
           {
             "page": "keyboard/modal-contained-ok.html",
             "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "keyboard/modal-focus-listener-trap-ok.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "keyboard/overlay-focus-not-contained-ok.html",
+            "state": "disclosure:open#promo",
             "viewport": "desktop"
           }
         ]
