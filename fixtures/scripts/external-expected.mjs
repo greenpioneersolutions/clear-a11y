@@ -324,12 +324,54 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   const site = join(dir, 'site');
   const prefix = 'WAI/content-assets/wcag-act-rules/';
   const { testcases } = readJson(join(dir, 'testcases.json'));
+  // Per-example scoring notes, keyed by relativePath, in the same shape as the GDS wcag-map.json:
+  // `unlisted` (real barriers the example doesn't list, each checked by a person) and `outOfScope`.
+  const notes = existsSync(join(dir, 'scoring.json')) ? readJson(join(dir, 'scoring.json')) : {};
+  const used = new Set();
   const pages = [];
+  const excluded = [];
   const excludedRules = new Map();
   let inapplicable = 0;
   const inapplicableRules = new Set();
   for (const t of testcases) {
-    const scope = actScope(t);
+    let scope = actScope(t);
+    const note = notes[t.relativePath];
+    if (note) {
+      const item = `ACT rule ${t.ruleId} "${t.ruleName}": ${t.testcaseTitle}`;
+      if (note.rule !== t.ruleId || note.example !== t.testcaseTitle)
+        throw new Error(`act-rules: scoring.json ${t.relativePath} names the wrong example`);
+      if (!scope.length || t.expected === 'inapplicable')
+        throw new Error(`act-rules: scoring.json ${t.relativePath} is not a scored example`);
+      used.add(t.relativePath);
+      const source = `${t.rulePage}#${slug(t.testcaseTitle)}`;
+      if (note.outOfScope) {
+        excluded.push({ item, reason: note.outOfScope, source });
+        continue;
+      }
+      if (note.unlisted) {
+        if (t.expected !== 'passed')
+          throw new Error(`act-rules: ${item}: unlisted barriers go on passed examples only`);
+        for (const u of note.unlisted) {
+          for (const sc of u.wcag) layerOf(sc);
+          if (!u.selector || !(u.checked?.length > 20))
+            throw new Error(
+              `act-rules: ${item} unlisted barrier needs a selector and a check note`,
+            );
+        }
+        // Scored like GDS: every criterion of the rule except the unlisted ones. When none is
+        // left, the example can't measure noise, so it is listed as excluded instead.
+        const unlisted = new Set(note.unlisted.flatMap((u) => u.wcag));
+        scope = scope.filter((sc) => !unlisted.has(sc));
+        if (!scope.length) {
+          excluded.push({
+            item,
+            reason: `A real barrier the example doesn't list, on the rule's own criteria (${[...unlisted].join(', ')}), so the example can't be scored: ${note.unlisted.map((u) => `${u.selector}: ${u.checked}`).join(' ')}`,
+            source,
+          });
+          continue;
+        }
+      }
+    }
     if (!scope.length) {
       const reqs = Object.keys(t.ruleAccessibilityRequirements ?? {});
       const aaaOnly = reqs.some((k) => /^wcag2\d?:/.test(k) && AAA.has(k.split(':')[1]));
@@ -375,10 +417,14 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
       source,
     });
   }
-  const excluded = [...excludedRules.values()].map(({ n, ...e }) => ({
-    ...e,
-    item: `${e.item} (${n} examples)`,
-  }));
+  for (const key of Object.keys(notes))
+    if (!used.has(key)) throw new Error(`act-rules: scoring.json ${key} matches no scored example`);
+  excluded.unshift(
+    ...[...excludedRules.values()].map(({ n, ...e }) => ({
+      ...e,
+      item: `${e.item} (${n} examples)`,
+    })),
+  );
   excluded.push({
     item: `Inapplicable examples of the scored rules (${inapplicable} examples across ${inapplicableRules.size} rules)`,
     reason:
@@ -397,7 +443,7 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
       retrieved: '2026-12-05',
       siteDir: 'site',
       method:
-        "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else.",
+        "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else. A passed example with a real barrier it doesn't list, checked by a person (scoring.json), is not scored on that barrier's criteria.",
     },
     pages: pages.sort((a, b) => a.page.localeCompare(b.page)),
     excluded,

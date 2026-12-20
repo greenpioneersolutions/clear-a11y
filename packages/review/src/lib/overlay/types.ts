@@ -100,6 +100,14 @@ export interface OverlayApi {
   manualDone(text: string): void;
   /** The element chosen for a new issue (read by Node through a handle). */
   picked(): Element | null;
+  /**
+   * The page elements that had focus, oldest first, up to and including the last visit to `el`,
+   * with how focus got there (#182). Empty when `el` never had focus. A click on the page starts
+   * a new trail.
+   */
+  focusTrail(el: Element | null): { elements: Element[]; via: ('key' | 'pointer' | 'other')[] };
+  /** Hides (`true`) or shows the overlay, for screenshots of the page; resolves once painted. */
+  capturing(on: boolean): Promise<void>;
   /** Removes everything the overlay added. */
   destroy(): void;
 }

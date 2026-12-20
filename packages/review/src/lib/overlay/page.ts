@@ -41,6 +41,15 @@ export function reviewOverlay(config: OverlayConfig): void {
   let target: Element | null = null;
   let picked: Element | null = null;
   let lastPageFocus: Element | null = null;
+  /**
+   * Page elements in the order they got focus, with how (#182): `key` after a key press, `pointer`
+   * for a click on the page (which starts a new trail), `other` for focus moved before any input.
+   * Read when an issue is logged, for the keyboard path to the element.
+   */
+  let trail: Element[] = [];
+  let trailVia: ('key' | 'pointer' | 'other')[] = [];
+  let lastInput: 'key' | 'pointer' | null = null;
+  const TRAIL_MAX = 100;
   let view: 'item' | 'manual' = 'item';
   let picking = false;
   let busy = false;
@@ -52,6 +61,7 @@ export function reviewOverlay(config: OverlayConfig): void {
   const q = <T extends Element = HTMLElement>(sel: string) => root?.querySelector(sel) as T | null;
 
   const STYLE = `
+:host([data-capturing]) *{opacity:0!important;transition:none!important}
 :host{all:initial!important;position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;contain:none!important}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -160,6 +170,7 @@ ul{margin:6px 0 0;padding-left:18px}
     <section class="manual-view" hidden aria-labelledby="cr-manual-h">
       <h3 id="cr-manual-h" tabindex="-1">New issue</h3>
       <p class="picked-text">No element chosen yet.</p>
+      <p class="capture-note">Saved with the issue: a screenshot of the element and of the page, its accessibility tree, and your keyboard path to it if you reached it with Tab.</p>
       <div class="more">
         <button type="button" data-act="pick">Choose element on page</button>
         <button type="button" data-act="use-focused">Use last focused element</button>
@@ -614,6 +625,7 @@ ul{margin:6px 0 0;padding-left:18px}
   };
 
   const onKey = (e: KeyboardEvent) => {
+    if (e.isTrusted) lastInput = 'key';
     if (!e.isTrusted || !root) return;
     if (picking && e.key === 'Escape') {
       e.preventDefault();
@@ -665,10 +677,30 @@ ul{margin:6px 0 0;padding-left:18px}
     schedule();
   };
 
+  /** A real click on the page starts a new focus trail. Clicks to choose an element don't. */
+  const onPointerDown = (e: PointerEvent) => {
+    if (!e.isTrusted || picking || inOverlay(e)) return;
+    lastInput = 'pointer';
+  };
+
   const onFocusIn = (e: FocusEvent) => {
     if (inOverlay(e)) return;
     const el = e.composedPath()[0];
-    if (el instanceof Element) lastPageFocus = el;
+    if (el instanceof Element) {
+      lastPageFocus = el;
+      const via = lastInput ?? 'other';
+      if (via === 'pointer') {
+        trail = [];
+        trailVia = [];
+        lastInput = null;
+      }
+      trail.push(el);
+      trailVia.push(via);
+      if (trail.length > TRAIL_MAX) {
+        trail = trail.slice(-TRAIL_MAX);
+        trailVia = trailVia.slice(-TRAIL_MAX);
+      }
+    }
     // Move out of the way before anything measures where focus is.
     placePanel();
   };
@@ -802,8 +834,23 @@ ul{margin:6px 0 0;padding-left:18px}
       announce(value);
     },
     picked: () => picked,
+    focusTrail(el) {
+      const i = el ? trail.lastIndexOf(el) : -1;
+      return { elements: trail.slice(0, i + 1), via: trailVia.slice(0, i + 1) };
+    },
+    capturing(on) {
+      if (!host) return Promise.resolve();
+      host.toggleAttribute('data-capturing', on);
+      // Two frames: the hidden overlay is painted before the screenshot is taken. The timer covers
+      // windows that don't paint (in the background), where animation frames never come.
+      return new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 200);
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+      });
+    },
     destroy() {
       window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', onResize);
@@ -818,6 +865,7 @@ ul{margin:6px 0 0;padding-left:18px}
   };
 
   window.addEventListener('keydown', onKey, true);
+  window.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('scroll', schedule, true);
   window.addEventListener('resize', onResize);

@@ -72,4 +72,6 @@ Each run that scanned pages also adds one line to the project's scan index, `.cl
 
 Only engines that read the page run on your test's page: `static` (axe-core), `voice`, `pdf` when turned on (`engines.pdf`, needs veraPDF) and, if you configured an AI provider, `ai`. The engines that press keys, click or resize (`keyboard`, `states`, `visual`, `at`, `widgets`, `personas`) are off by default. With `interactive: true` they run on a new tab in the same browser context, so they are signed in like your test but never touch its page.
 
+With `at` among the engines (the default), the fixture also records the title of each view the test goes through, read-only: after every scan and, with `autoScan: 'navigation'`, on every navigation. A client-side route change that keeps the previous view's title is reported as `at/page-title-route-unchanged`, and the reporter asks one `at/page-title-duplicate` question per title shared by different pages across all tests (WCAG 2.4.2). See [page titles across a test](../../docs/playwright.md#page-titles-across-a-test).
+
 Full guide: [Playwright tests](https://greenpioneersolutions.github.io/clear-a11y/guides/playwright/) ([source](../../docs/playwright.md)). Example project: [fixtures/playwright-example](../../fixtures/playwright-example/README.md). Design: [ADR 0021](../../docs/adr/0021-playwright-fixture.md).

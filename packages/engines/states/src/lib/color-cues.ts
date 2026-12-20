@@ -1,4 +1,4 @@
-import { parseColor } from '../rules/error-color-only.js';
+import { contrastRatio, parseColor, type HueName, type Rgb } from '@clear-a11y/core';
 
 /**
  * How one item (a tab, a nav link, a label, a list item) looks, as far as telling it apart from
@@ -90,7 +90,6 @@ export function withoutBox(s: ItemStyle): ItemStyle {
   return { ...s, height: 0 };
 }
 
-type Rgb = { r: number; g: number; b: number };
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
 /** A colour made opaque over `under` (white by default). Undefined when it can't be parsed. */
@@ -103,21 +102,6 @@ export function opaque(color: string, under: Rgb = WHITE): Rgb | undefined {
     g: c.g * a + under.g * (1 - a),
     b: c.b * a + under.b * (1 - a),
   };
-}
-
-// Relative luminance and contrast ratio, as in engine-visual's lib/color.ts (copied: engines
-// don't import each other; a follow-up moves the colour helpers into core).
-const channel = (v: number) => {
-  const s = v / 255;
-  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-};
-export function relativeLuminance(c: Rgb): number {
-  return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
-}
-export function contrastRatio(a: Rgb, b: Rgb): number {
-  const la = relativeLuminance(a);
-  const lb = relativeLuminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
 /** Two colours a person with full colour vision tells apart (some channel 16 or more apart). */
@@ -164,39 +148,6 @@ export function colorDifferences(
 /** A stable key for "these items look the same". */
 export function lookKey(s: ItemStyle): string {
   return JSON.stringify(s);
-}
-
-/** Colour names people use in instructions and legends. */
-export type HueName = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'brown';
-
-/**
- * Pure: the everyday name of a colour's hue, or undefined for greys, black, white, nearly
- * transparent and colours too dull to name. Hue bands: red 345°-15°, orange to 40°, yellow to 70°,
- * green to 170°, blue to 255°, purple to 290°, pink to 345°. Dark oranges and reds (lightness under
- * 0.3, saturation under 0.75) are brown.
- */
-export function hueName(color: string): HueName | undefined {
-  const c = parseColor(color);
-  if (!c || c.a < 0.3) return undefined;
-  const max = Math.max(c.r, c.g, c.b);
-  const min = Math.min(c.r, c.g, c.b);
-  const chroma = max - min;
-  if (chroma < 24) return undefined;
-  const light = (max + min) / 2 / 255;
-  const saturation = chroma / 255 / (1 - Math.abs(2 * light - 1) || 1);
-  if (saturation < 0.2) return undefined;
-  let hue: number;
-  if (max === c.r) hue = (60 * (c.g - c.b)) / chroma;
-  else if (max === c.g) hue = 60 * ((c.b - c.r) / chroma) + 120;
-  else hue = 60 * ((c.r - c.g) / chroma) + 240;
-  if (hue < 0) hue += 360;
-  if (hue >= 345 || hue <= 15) return 'red';
-  if (hue <= 40) return light < 0.3 && saturation < 0.75 ? 'brown' : 'orange';
-  if (hue <= 70) return 'yellow';
-  if (hue <= 170) return 'green';
-  if (hue <= 255) return 'blue';
-  if (hue <= 290) return 'purple';
-  return 'pink';
 }
 
 /** English colour words and the hue names they can mean. */

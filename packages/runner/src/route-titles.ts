@@ -1,6 +1,12 @@
-import { createHash } from 'node:crypto';
 import type { Engine, Page, PageContext } from '@clear-a11y/browser';
 import { createFinding, type Finding } from '@clear-a11y/core';
+import {
+  readRawTitleView,
+  TITLE_SETTLE_MS,
+  TITLE_TEXT_CHARS,
+  toTitleSnapshot,
+  type RawTitleView,
+} from '@clear-a11y/crawler';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import type { CrossEngineStep } from './hover-links.js';
 import {
@@ -14,14 +20,12 @@ import {
   type RouteView,
 } from './page-titles.js';
 
-/** Characters of the main content's text hashed into `PageTitleView.contentKey`. */
-const CONTENT_CHARS = 2000;
 /** Links tried per page before giving up on finding a client-side route. */
 export const MAX_ROUTE_LINKS = 5;
 /** Longest wait for the address to change after the app took a click, in ms. */
 const URL_WAIT_MS = 2_000;
 /** Longest wait for the title (and heading) to follow the new route, in ms. */
-const SETTLE_MS = 1_500;
+const SETTLE_MS = TITLE_SETTLE_MS;
 const POLL_MS = 100;
 /** Longest the route step may take on one page, in ms, whatever `timeoutMs` is. */
 export const ROUTE_STEP_MAX_MS = 10_000;
@@ -30,48 +34,15 @@ export const ROUTE_STEP_MAX_MS = 10_000;
 export const routeStepBudgetMs = (timeoutMs: number): number =>
   Math.min(ROUTE_STEP_MAX_MS, Math.floor(timeoutMs * 0.25));
 
-interface RawView {
-  url: string;
-  title: string;
-  heading?: string;
-  text: string;
-}
-
-/**
- * Runs in the page: the address, title, main heading (the first visible `<h1>` in `<main>`, else
- * the first visible `<h1>`) and the start of the main content's text.
- */
-function readView(maxChars: number): RawView {
-  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
-  const visible = (el: Element) => el.getClientRects().length > 0;
-  const main = document.querySelector('main, [role=main]');
-  const pick = (root: ParentNode | null) =>
-    root
-      ? [...root.querySelectorAll('h1, [role=heading][aria-level="1"]')].find(
-          (el) => visible(el) && clean(el.textContent),
-        )
-      : undefined;
-  const h1 = pick(main) ?? pick(document);
-  const scope = (main ?? document.body) as HTMLElement | null;
-  return {
-    url: location.href,
-    title: document.title,
-    ...(h1 ? { heading: clean(h1.textContent).slice(0, 200) } : {}),
-    text: clean(scope?.innerText).slice(0, maxChars),
-  };
-}
-
 /** Reads a page's title view for the site-level title checks (one per page, default state). */
 export async function readTitleView(page: Page, viewport: string): Promise<PageTitleView> {
-  const raw = await page.evaluate(readView, CONTENT_CHARS);
+  const snap = toTitleSnapshot(await page.evaluate(readRawTitleView, TITLE_TEXT_CHARS));
   return {
-    url: raw.url,
+    url: snap.url,
     viewport,
-    title: raw.title,
-    ...(raw.heading ? { heading: raw.heading } : {}),
-    ...(raw.text
-      ? { contentKey: createHash('sha256').update(raw.text).digest('hex').slice(0, 16) }
-      : {}),
+    title: snap.title,
+    ...(snap.heading ? { heading: snap.heading } : {}),
+    ...(snap.contentKey ? { contentKey: snap.contentKey } : {}),
   };
 }
 
@@ -167,7 +138,7 @@ const probeAlive = (page: Page) =>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const toRouteView = (raw: RawView): RouteView => ({
+const toRouteView = (raw: RawTitleView): RouteView => ({
   url: raw.url,
   title: raw.title,
   ...(raw.heading ? { heading: raw.heading } : {}),
@@ -203,7 +174,7 @@ async function followRoute(
   const candidates = routeCandidates(page.url(), await page.evaluate(listLinks));
   for (const link of candidates) {
     if (Date.now() >= deadline) return undefined;
-    const before = toRouteView(await page.evaluate(readView, 0));
+    const before = toRouteView(await page.evaluate(readRawTitleView, 0));
     const handled = await page.evaluate(clickLink, link.index).catch(() => 'unseen' as const);
     if (handled === 'plain' || handled === 'missing') continue;
     // 'unseen': the page stopped the click before our listener, and may be loading a document.
@@ -221,10 +192,10 @@ async function followRoute(
     if (!url || !routeChange(before.url, url) || !(await probeAlive(page))) return undefined;
     // Give the app time to set the new title and render the new view.
     const settleBy = Math.min(deadline, Date.now() + SETTLE_MS);
-    let after = toRouteView(await page.evaluate(readView, 0));
+    let after = toRouteView(await page.evaluate(readRawTitleView, 0));
     while (Date.now() < settleBy && !isSettled(before, after)) {
       await sleep(POLL_MS);
-      after = toRouteView(await page.evaluate(readView, 0));
+      after = toRouteView(await page.evaluate(readRawTitleView, 0));
     }
     if (!(await probeAlive(page))) return undefined;
     return { before, after, link: link.href };
@@ -237,14 +208,19 @@ const isSettled = (before: RouteView, after: RouteView) => before.title !== afte
 
 const defaultDeps: RouteTitleDeps = { precheck: hasRouteLinks, follow: followRoute };
 
-/** The finding for a route change that left the title as it was. Pure. */
+/**
+ * The finding for a route change that left the title as it was, on the page the route change
+ * started from. `link` is the link followed, when one is known (the route step clicks one; a
+ * recorded flow or a test may get there another way). Pure.
+ */
 export function routeTitleFinding(
-  ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
+  ctx: { url: string; state: string; viewport: { name: string } },
   before: RouteView,
   after: RouteView,
-  link: string,
+  link?: string,
 ): Finding {
   const title = quote(before.title);
+  const how = link ? 'Following a link to' : 'Going to';
   return createFinding({
     ruleId: pageTitleRouteUnchangedRule.id,
     wcag: pageTitleRouteUnchangedRule.wcag,
@@ -253,7 +229,7 @@ export function routeTitleFinding(
     engine: RUNNER_ENGINE,
     page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
     target: { selector: 'title' },
-    message: `Following a link to ${shortPath(after.url)} changed the address and the main heading (from ${quote(before.heading ?? '', 60)} to ${quote(after.heading ?? '', 60)}) without loading a new page, but the title stayed ${title}. The browser tab, history and the title a screen reader announces still name the page you came from.`,
+    message: `${how} ${shortPath(after.url)} changed the address and the main heading (from ${quote(before.heading ?? '', 60)} to ${quote(after.heading ?? '', 60)}) without loading a new page, but the title stayed ${title}. The browser tab, history and the title a screen reader announces still name the page you came from.`,
     fix: `${pageTitleRouteUnchangedRule.fix} Here the new view's heading suggests something like "${(after.heading ?? '').trim()}" followed by the site name.`,
     evidence: {
       html: `<title>${before.title.replace(/\s+/g, ' ').trim()}</title>`,
@@ -261,7 +237,7 @@ export function routeTitleFinding(
         title: before.title,
         from: before.url,
         to: after.url,
-        link,
+        ...(link ? { link } : {}),
         ...(before.heading ? { headingBefore: before.heading } : {}),
         ...(after.heading ? { headingAfter: after.heading } : {}),
       },

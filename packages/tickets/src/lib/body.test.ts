@@ -73,6 +73,45 @@ describe('ticket body', () => {
     ]);
   });
 
+  it("shows a logged issue's captured evidence, without dumping embedded images as measurements", () => {
+    // A tester's issue from guided review (#182): crop and page screenshot as data URIs.
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const f = finding({
+      ruleId: 'human/manual',
+      engine: 'human',
+      wcag: ['2.4.4'],
+      confidence: 1,
+      target: { selector: '#site-header a', name: 'Trail Shop' },
+      message: 'The site name link does not say it goes to the home page.',
+      evidence: {
+        screenshot: png,
+        focusPath: [
+          { index: 0, selector: '#site-nav a', name: 'Shoes' },
+          { index: 1, selector: '#site-header a', name: 'Trail Shop' },
+        ],
+        axTree: '- link "Trail Shop":\n  - /url: "#home"',
+        data: { tester: 'Sam', loggedAt: '2026-12-05T10:00:00.000Z', viewportScreenshot: png },
+      },
+    });
+    const [ticket] = buildTickets(inputOf([f]), {
+      config: config(),
+      reportPath: 'report.json',
+      attachScreenshots: false,
+    });
+    const md = toMarkdown(ticket!.doc, keyMarker(ticket!.key));
+    for (const part of [
+      '**Screenshot:** embedded in the report',
+      '1. `#site-nav a` "Shoes"',
+      '2. `#site-header a` "Trail Shop"',
+      '**Accessibility tree:**',
+      '- link "Trail Shop":',
+      '"tester": "Sam"',
+    ])
+      expect(md).toContain(part);
+    expect(md).not.toContain('viewportScreenshot');
+    expect(md).not.toContain('iVBORw0KGgo');
+  });
+
   it('filters by tier: violation and likely by default', () => {
     const findings = [
       finding(),

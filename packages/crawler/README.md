@@ -76,6 +76,28 @@ const sample = proposeSample(shapes, {
 - `proposeSample(shapes, options)` picks the sample. The same pages and `seed` always give the same sample; the random pages are drawn from the remaining pages sorted by URL.
 - `captureSkeleton`, `templateSignature`, `skeletonPaths`, `urlPattern`, `commonPageKind` and `seededPick` are exported for other callers.
 
+## Title recording
+
+Record the title of each page view in a flow someone drives (a test, a recorded flow), with how the view was reached:
+
+```ts
+import { TitleRecorder } from '@clear-a11y/crawler';
+
+const titles = new TitleRecorder();
+await page.goto('https://shop.example.com/orders');
+await titles.record(page, { viewport: 'desktop' });
+await page.getByRole('link', { name: 'Account settings' }).click(); // a client-side route
+await titles.record(page, { viewport: 'desktop' });
+titles.steps();
+// [{ url: '.../orders', title: 'Orders – Shop', heading: 'Orders', load: 'document', ... },
+//  { url: '.../settings', title: 'Orders – Shop', heading: 'Account settings', load: 'same-document', ... }]
+```
+
+- Each step has the address, `document.title`, the main heading (the first visible `<h1>` in `<main>`, else the first visible `<h1>`), a short hash of the start of the main text (`contentKey`; the text itself is never kept), the state name you gave (default `default`), the viewport name and `load`: `document` for a new document, `same-document` for a client-side route change. The load type comes from the document's `performance.timeOrigin`, so recording only reads the page.
+- After a client-side route change that kept the previous title, `record` reads again for up to 1.5 s (`TITLE_SETTLE_MS`), because routers often set the title after the new view renders.
+- The same view read twice in a row is one step, a read that fails (the page navigated or closed) records nothing, and a recorder keeps at most 500 steps.
+- The checks are not here: `@clear-a11y/runner`'s `staleTitleFindings(steps)` reports `at/page-title-route-unchanged`, and `titleViewsOfSteps(steps)` feeds `siteTitlePass`. `@clear-a11y/playwright` records one recorder per page of a test. `readTitleSnapshot`, `titleLoadOf` and `mayBeUnsettled` are exported for other callers.
+
 ## Documentation
 
 - Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (CLI guide, configuration reference)

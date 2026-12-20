@@ -7,6 +7,8 @@ export * from './lib/decided.js';
 export * from './lib/calibration.js';
 export * from './lib/import.js';
 export * from './lib/manual.js';
+export * from './lib/evidence.js';
+export { captureLoggedEvidence, type CaptureEvidenceOptions } from './lib/evidence-capture.js';
 export * from './lib/snapshot.js';
 export * from './lib/missed.js';
 export * from './lib/audit.js';

@@ -1,7 +1,8 @@
 /**
  * Colour families that mark a form field's state (red and amber for errors, green for success),
  * shared by engine-states (`states/error-color-only`, `states/valid-color-only`) and engine-at
- * (`at/error-not-identified`), which may not import each other. Pure: no browser or AI deps.
+ * (`at/error-not-identified`), which may not import each other, and the everyday hue names
+ * engine-states uses for colour-coded content (`hueName`). Pure: no browser or AI deps.
  */
 
 /** A colour as channels 0..255 and alpha 0..1. */
@@ -81,6 +82,30 @@ export function parseColor(color: string): Rgba | undefined {
   return { r, g, b, a };
 }
 
+/**
+ * HSL-style measures of a colour: the largest channel, chroma (largest minus smallest channel,
+ * 0..255), hue in degrees 0..360 (NaN when chroma is 0), lightness 0..1 and HSL saturation 0..1.
+ */
+function hsl(c: Rgba): {
+  max: number;
+  chroma: number;
+  hue: number;
+  light: number;
+  saturation: number;
+} {
+  const max = Math.max(c.r, c.g, c.b);
+  const min = Math.min(c.r, c.g, c.b);
+  const chroma = max - min;
+  let hue: number;
+  if (max === c.r) hue = (60 * (c.g - c.b)) / chroma;
+  else if (max === c.g) hue = 60 * ((c.b - c.r) / chroma) + 120;
+  else hue = 60 * ((c.r - c.g) / chroma) + 240;
+  if (hue < 0) hue += 360;
+  const light = (max + min) / 2 / 255;
+  const saturation = chroma / 255 / (1 - Math.abs(2 * light - 1) || 1);
+  return { max, chroma, hue, light, saturation };
+}
+
 /** The colour families that mark a field's state: errors (red, orange, amber) and success (green). */
 export type ColorFamily = 'red' | 'amber' | 'green';
 
@@ -90,17 +115,8 @@ export type ColorFamily = 'red' | 'amber' | 'green';
  */
 export function rgbaColorFamily(c: Rgba): ColorFamily | undefined {
   if (c.a < 0.3) return undefined;
-  const max = Math.max(c.r, c.g, c.b);
-  const min = Math.min(c.r, c.g, c.b);
-  const chroma = max - min;
+  const { max, chroma, hue, saturation } = hsl(c);
   if (chroma === 0) return undefined;
-  let hue: number;
-  if (max === c.r) hue = (60 * (c.g - c.b)) / chroma;
-  else if (max === c.g) hue = 60 * ((c.b - c.r) / chroma) + 120;
-  else hue = 60 * ((c.r - c.g) / chroma) + 240;
-  if (hue < 0) hue += 360;
-  const light = (max + min) / 2 / 255;
-  const saturation = chroma / 255 / (1 - Math.abs(2 * light - 1) || 1);
   if (max === c.r && c.r - Math.max(c.g, c.b) >= 16 && (hue <= 15 || hue >= 340)) return 'red';
   if (max === c.r && hue > 15 && hue <= 45 && chroma >= 40 && saturation >= 0.6) return 'amber';
   if (max === c.g && hue >= 75 && hue <= 165 && chroma >= 24 && saturation >= 0.25) return 'green';
@@ -123,4 +139,30 @@ export function rgbaColorFamily(c: Rgba): ColorFamily | undefined {
 export function colorFamily(color: string): ColorFamily | undefined {
   const c = parseColor(color);
   return c ? rgbaColorFamily(c) : undefined;
+}
+
+/** Colour names people use in instructions and legends. */
+export type HueName = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'brown';
+
+/**
+ * The everyday name of a computed colour's hue (any form `parseColor` reads), or `undefined` for
+ * greys, black, white, nearly transparent and colours too dull to name (channels less than 24
+ * apart or HSL saturation under 0.2). Hue bands: red 345° to 15°, orange to 40°, yellow to 70°,
+ * green to 170°, blue to 255°, purple to 290°, pink to 345°. Dark oranges and reds (lightness
+ * under 0.3, saturation under 0.75) are brown. Used by engine-states to match colour-coded content
+ * with the colour words that explain it.
+ */
+export function hueName(color: string): HueName | undefined {
+  const c = parseColor(color);
+  if (!c || c.a < 0.3) return undefined;
+  const { chroma, hue, light, saturation } = hsl(c);
+  if (chroma < 24) return undefined;
+  if (saturation < 0.2) return undefined;
+  if (hue >= 345 || hue <= 15) return 'red';
+  if (hue <= 40) return light < 0.3 && saturation < 0.75 ? 'brown' : 'orange';
+  if (hue <= 70) return 'yellow';
+  if (hue <= 170) return 'green';
+  if (hue <= 255) return 'blue';
+  if (hue <= 290) return 'purple';
+  return 'pink';
 }
