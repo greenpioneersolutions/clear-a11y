@@ -48,9 +48,10 @@ describe('fixtures', () => {
       if (!page.endsWith('wcag/2-4-2-page-titled.html'))
         expect(html, page).toMatch(/<title>[^<]+<\/title>/);
       // Any letters, digits and hyphens: "en", "en-GB" and "es-419" are language tags, and the
-      // html-lang-valid barrier's "english" is meant to be checked by axe, not here.
+      // html-lang-valid barrier's "english" is meant to be checked by axe, not here. An xml:lang
+      // may follow (the html-xml-lang-mismatch pages).
       if (!page.endsWith('missing-lang.html'))
-        expect(html, page).toMatch(/<html lang="[A-Za-z0-9-]+">/);
+        expect(html, page).toMatch(/<html lang="[A-Za-z0-9-]+"(?: xml:lang="[A-Za-z0-9-]+")?>/);
     }
   });
 

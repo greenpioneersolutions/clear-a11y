@@ -73,7 +73,7 @@ Expected files in `fixtures/expected/visual/`, `layer: "visual"`, real selectors
 
 ## Docs to update
 
-`docs/rules/visual/<rule>.md` for each rule (include the measurement method and its limits), `packages/engines/visual/README.md`, `docs/DECISIONS.md` (thresholds, text-only resize method, why solid-color contrast is left to axe).
+`docs/rules/visual/<rule>.md` for each rule (include the measurement method and its limits), `packages/engines/visual/README.md`, `docs/decisions/` (thresholds, text-only resize method, why solid-color contrast is left to axe).
 
 ## Acceptance criteria
 
@@ -93,7 +93,7 @@ Expected files in `fixtures/expected/visual/`, `layer: "visual"`, real selectors
 - **Tiers:** `violation` deterministic, high certainty; `likely`; `needs-review` with a yes/no `question`. Ambiguous SC exceptions → `needs-review`.
 - **Generators:** `nx g @clear-a11y/workspace-plugin:engine visual`, `:rule <name> --engine=visual --wcag=...`. Run `pnpm nx sync`.
 - **Offline:** localhost fixtures, local images and fonts only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`. Only one line in `runner/src/engines.ts`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`. Only one line in `runner/src/engines.ts`.
 
 ### Pitfalls and hints
 

@@ -44,5 +44,5 @@ The two runtimes run the same images, but they differ in ways that break copied 
 - **Docker only, and tell Podman users to use the `docker` alias.** Rejected: the alias passes commands through unchanged, so the health check, bind-mount and short-name problems above still hit those users.
 - **Podman only.** Rejected: Docker is still what most developers have, and it would break existing users.
 - **A separate `Containerfile` for Podman.** Rejected: two files drift; one file used by both is the point.
-- **A root `.dockerignore` or `.containerignore` instead of `--ignorefile`.** Rejected for the same reason as in the original Docker decision (docs/DECISIONS.md, 2026-10-31): one root file would apply to every future image, and the two images need different rules.
+- **A root `.dockerignore` or `.containerignore` instead of `--ignorefile`.** Rejected for the same reason as in the original Docker decision ([`docs/decisions/2026-10-31-docker.md`](../decisions/2026-10-31-docker.md)): one root file would apply to every future image, and the two images need different rules.
 - **Docs only, no CI.** Rejected: nothing built the images before, and the docs were already wrong for Podman without anyone noticing. Only a test keeps two runtimes in step.

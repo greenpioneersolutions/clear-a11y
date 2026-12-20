@@ -115,6 +115,72 @@ describe('scoreBenchmark', () => {
     expect(r.findings.byTier).toEqual({ violation: 2, likely: 1, 'needs-review': 1 });
   });
 
+  it('counts a multi-criterion issue once in totals and under each criterion it is cited for', () => {
+    const tooltip: ExpectedPage[] = [
+      {
+        page: 'states/tooltip.html',
+        title: 'tooltip',
+        correctPattern: false,
+        issues: [
+          {
+            id: 'tooltip#1',
+            wcag: ['2.1.1', '1.4.13'],
+            selector: '#tip',
+            layer: 'states',
+            description: 'tooltip on hover only',
+          },
+        ],
+      },
+    ];
+    const r = scoreBenchmark(
+      tooltip,
+      new Map([
+        [
+          'states/tooltip.html',
+          [finding('states/tooltip.html', '#tip', ['1.4.13'], 'likely', 'engine-states')],
+        ],
+      ]),
+    );
+    expect(r.expectedIssues).toBe(1);
+    expect(r.matchedIssues).toBe(1);
+    expect(r.byLayer['states']).toEqual({ expected: 1, matched: 1, recall: 1 });
+    expect(r.bySc).toEqual({
+      '1.4.13': { expected: 1, matched: 1, recall: 1 },
+      '2.1.1': { expected: 1, matched: 0, recall: 0 },
+    });
+    expect(r.matched).toEqual([
+      {
+        page: 'states/tooltip.html',
+        id: 'tooltip#1',
+        wcag: ['2.1.1', '1.4.13'],
+        layer: 'states',
+        description: 'tooltip on hover only',
+        rules: ['states/rule'],
+        uncited: ['2.1.1'],
+      },
+    ]);
+    expect(r.missed).toEqual([]);
+  });
+
+  it('lists matched issues with the rules that matched them', () => {
+    const r = scoreBenchmark(
+      expected,
+      new Map([['static/img.html', [finding('static/img.html', 'img#hero', ['1.1.1'])]]]),
+    );
+    expect(r.matched).toEqual([
+      {
+        page: 'static/img.html',
+        id: 'img#1',
+        wcag: ['1.1.1'],
+        layer: 'static',
+        description: 'no alt',
+        rules: ['static/rule'],
+      },
+    ]);
+    // A missed issue counts as expected under each criterion it lists.
+    expect(r.bySc['2.4.11']).toEqual({ expected: 1, matched: 0, recall: 0 });
+  });
+
   it('reports null precision with no violations and zero recall with no findings', () => {
     const r = scoreBenchmark(expected, new Map());
     expect(r.recall).toBe(0);
@@ -128,6 +194,8 @@ describe('scoreBenchmark', () => {
     expect(md).toContain('# Clear A11Y benchmark: empty');
     expect(md).toContain('| Recall (any tier) | 0.0% (0/3) |');
     expect(md).toContain('| 2.4.3 | Focus Order | 0.0% | 0/1 |');
+    expect(md).toContain('An issue counts under every success criterion it lists');
+    expect(md).toContain('| 2.4.11 |');
     expect(md).toContain('## Missed issues');
   });
 });

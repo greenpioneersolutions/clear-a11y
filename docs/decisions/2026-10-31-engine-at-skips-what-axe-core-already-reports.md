@@ -1,0 +1,5 @@
+## 2026-10-31: engine-at skips what axe-core already reports
+
+- **Decision:** engine-at has no `at/name-missing` rule. `at/state-missing` checks only tab lists (no tab `aria-selected="true"`). The full required-state table (`required-states.ts`) marks checkbox, switch, menuitemcheckbox, menuitemradio, combobox and slider as `coveredByAxe`, and the engine leaves those to `engine-static`.
+- **Why:** axe's `button-name`, `link-name`, `aria-command-name`, `aria-input-field-name`, `aria-toggle-field-name` and `aria-required-attr` already report the same nodes (open shadow DOM and every state included, since the runner runs axe per state). The runner's dedupe is by finding id (rule + target + state), so an engine-at copy under another rule id would be a duplicate in reports. engine-at spends its effort on what axe can't see: behavior (toggles, announcements, errors), name sources (placeholder) and label-in-name (experimental in axe, not run).
+- **Alternatives:** Implement the slice's `at/name-missing` for "custom roles / shadow DOM / names emptied after state changes". Rejected for now: no fixture showed a case axe misses. Revisit with a real false negative.

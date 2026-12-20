@@ -1,0 +1,5 @@
+## 2026-12-05: Desktop live review keeps one session per scan and writes verdicts to calibration
+
+- **Decision:** **Review live** in the desktop app runs `runLiveReview` from `@clear-a11y/review` in a headed window with the app's installed Chromium. The session lives in `<dataDir>/review/<scan id>/` and resumes there. Each verdict is saved as a `calibration_answers` row keyed by finding id with the desktop scan id. The table gains a nullable `verdict` column, added in place to older databases. Answers from the Review questions view now record `verdict` too (`no` → `confirmed`, `yes` → `rejected`).
+- **Why:** One place for human decisions, so the question view and live review agree. Keying sessions by scan makes resuming obvious and needs no new picker. The desktop stores the shared `CalibrationAnswerSchema`, so the format can't drift from the CLI's `calibration.json`.
+- **Alternatives:** A separate live-review table (two sources of truth for the same finding); a new session on every press (loses work, and verdicts already given would be asked again).

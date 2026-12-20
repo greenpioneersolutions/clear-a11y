@@ -5,6 +5,12 @@ description: >-
   version and browser list. Needs no secrets.
 
 inputs:
+  dependencies:
+    description: >-
+      Set up pnpm and Node.js and install dependencies ('true' or 'false'). 'false' is for a second
+      call in the same job that only adds Playwright browsers.
+    required: false
+    default: 'true'
   playwright:
     description: Also install Playwright browsers and their system dependencies ('true' or 'false').
     required: false
@@ -24,9 +30,11 @@ runs:
   using: composite
   steps:
     - name: Set up pnpm (version from packageManager)
+      if: inputs.dependencies == 'true'
       uses: pnpm/action-setup@v4
 
     - name: Set up Node.js (version from .nvmrc)
+      if: inputs.dependencies == 'true'
       uses: actions/setup-node@v4
       with:
         node-version-file: .nvmrc
@@ -34,6 +42,7 @@ runs:
         registry-url: ${{ inputs.registry-url }}
 
     - name: Install dependencies
+      if: inputs.dependencies == 'true'
       shell: bash
       run: pnpm install --frozen-lockfile
 
