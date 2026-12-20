@@ -216,6 +216,45 @@ const ATTR_PURPOSES: ReadonlyArray<readonly [token: string, pattern: RegExp]> = 
   ['name', /^(full ?)?name$/],
 ];
 
+/**
+ * Purposes a typed field can hold. A number field holds only digits, a date field a date, a month
+ * field a year and month, a URL field a web address (the HTML autofill control groups, widened for
+ * digits that sites often put in number fields: card, postal and phone numbers). A label word that
+ * names any other purpose is not what the field asks: "Most pages per website scan" on a number
+ * field is a setting, not the user's website. Text, select, textarea, email, tel and password
+ * fields hold free text, so every purpose fits them.
+ */
+const TYPE_FITS: Readonly<Record<string, ReadonlySet<string>>> = {
+  number: new Set([
+    'cc-number',
+    'cc-csc',
+    'cc-exp-month',
+    'cc-exp-year',
+    'bday-day',
+    'bday-month',
+    'bday-year',
+    'postal-code',
+    'one-time-code',
+    'transaction-amount',
+    'tel',
+    'tel-country-code',
+    'tel-national',
+    'tel-area-code',
+    'tel-local',
+    'tel-local-prefix',
+    'tel-local-suffix',
+    'tel-extension',
+  ]),
+  date: new Set(['bday', 'cc-exp']),
+  month: new Set(['cc-exp', 'bday']),
+  url: new Set(['url', 'photo', 'impp']),
+};
+
+/** True when a field of this type can hold a value for the purpose. */
+export function fitsType(token: string, type: string): boolean {
+  return TYPE_FITS[type]?.has(token) ?? true;
+}
+
 const passwordToken = (input: Pick<AutocompleteInput, 'passwordFields'>) =>
   (input.passwordFields ?? 0) >= 2 ? 'new-password' : 'current-password';
 
@@ -276,6 +315,7 @@ function fromWord(w: PurposeWord, input: Pick<AutocompleteInput, 'passwordFields
  * The autofill purpose a human auditor would infer from the field, if any, and where it came
  * from. Reads, in order: the group question (split fields), title options, the label in the
  * field's language and then in English, the field type, and name/id when there is no label.
+ * Only purposes the field's type can hold count (`fitsType`).
  * Fields about someone else, and labels in a language with no word list that match nothing,
  * give no guess.
  */
@@ -290,12 +330,13 @@ export function inferPurposeDetail(
   if (NOT_PERSONAL.test(label)) return undefined;
 
   const part = inferSplitPart(input);
-  if (part) return part;
+  if (part && fitsType(part.token, input.type)) return part;
   if (hasHonorificOptions(input.options)) return guess('honorific-prefix', 'options');
   if (label) {
     for (const lang of langs) {
       for (const w of LABEL_WORDS[lang] ?? []) {
         if (w.types && !w.types.includes(input.type)) continue;
+        if (!fitsType(w.token, input.type)) continue;
         if (w.pattern.test(label)) return fromWord(w, input);
       }
     }
@@ -310,7 +351,8 @@ export function inferPurposeDetail(
   const attrs = [input.name, input.id].map(normalizeAttr).filter(Boolean);
   if (attrs.some((a) => NOT_PERSONAL.test(a))) return password;
   for (const [token, pattern] of ATTR_PURPOSES) {
-    if (attrs.some((a) => pattern.test(a))) return guess(token, 'attr');
+    if (fitsType(token, input.type) && attrs.some((a) => pattern.test(a)))
+      return guess(token, 'attr');
   }
   return password;
 }

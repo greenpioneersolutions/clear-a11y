@@ -467,9 +467,21 @@ export const SOMEONE_ELSE: Readonly<Record<string, RegExp>> = {
   ),
 };
 
-/** Labels that contain a purpose word but ask for something else ("IP address"). */
+/**
+ * Labels that contain a purpose word but ask for something else ("IP address"), and fields for a
+ * service's credentials or settings (an API key in a password field, a server URL): 1.3.5 covers
+ * only information about the user, from the WCAG list of input purposes.
+ */
 export const NOT_PERSONAL = words(
   'ip address',
+  'api ?key',
+  '(api|access|auth|bearer|personal access) token',
+  'client (id|secret)',
+  'secret key',
+  'license key',
+  'server (url|address)',
+  'endpoint( url)?',
+  'webhook( url)?',
   'mac address',
   'wallet address',
   'search',

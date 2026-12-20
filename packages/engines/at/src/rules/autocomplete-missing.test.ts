@@ -115,6 +115,39 @@ describe('at/autocomplete-missing', () => {
     expect(inferPurpose(field({ type: 'tel', label: 'Card number' }))).toBe('cc-number');
   });
 
+  it("doesn't infer a purpose the field's type can't hold", () => {
+    // A settings field: "website" names what is scanned, and a number field can't hold a URL.
+    const maxPages = field({
+      type: 'number',
+      label: 'Most pages per website scan',
+      id: 'max-pages',
+    });
+    expect(inferPurpose(maxPages)).toBeUndefined();
+    expect(detectAutocompleteMissing(maxPages)).toBeUndefined();
+    expect(inferPurpose(field({ type: 'number', label: 'Website' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'number', name: 'website_count' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'date', label: 'Website launch date' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'month', label: 'Phone contract start' }))).toBeUndefined();
+    // A URL field takes the purpose that fits it, not the first word ("company").
+    expect(inferPurpose(field({ type: 'url', label: 'Company website' }))).toBe('url');
+    // Numeric purposes still fit a number field.
+    expect(inferPurpose(field({ type: 'number', label: 'Postal code' }))).toBe('postal-code');
+    expect(inferPurpose(field({ type: 'number', label: 'Year', group: 'Date of birth' }))).toBe(
+      'bday-year',
+    );
+    expect(inferPurpose(field({ type: 'date', label: 'Date of birth' }))).toBe('bday');
+  });
+
+  it('skips fields for service credentials and settings, which are not about the user', () => {
+    expect(inferPurpose(field({ type: 'password', label: 'API key' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'password', label: 'Access token' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'password', label: 'Client secret' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'url', label: 'Server URL' }))).toBeUndefined();
+    expect(inferPurpose(field({ label: 'Model name' }))).toBeUndefined();
+    // A real password field is still read.
+    expect(inferPurpose(field({ type: 'password', label: 'Password' }))).toBe('current-password');
+  });
+
   it('infers the parts of split fields from their group', () => {
     const dob = { group: 'Date of birth' };
     expect(inferPurpose(field({ ...dob, label: 'Day' }))).toBe('bday-day');

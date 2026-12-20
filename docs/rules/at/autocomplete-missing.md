@@ -22,6 +22,8 @@ The purpose is worked out the way an auditor would:
 4. **The field type:** `email`, `tel` and `password`.
 5. **`name` and `id`**, only when there is no label.
 
+Only purposes the field's type can hold count. A number field holds digits (card, postal and phone numbers, the parts of a date), a date field a birthday or expiry date, a month field an expiry date, and a URL field a web address. So "Most pages per website scan" on a number field is a setting, not the user's website, and "Company website" on a URL field is `url`, not `organization`. Text, select, textarea, email, phone and password fields can hold any purpose.
+
 A plain "Password" label is `current-password` on a form with one password field and `new-password` when the form has two or more (sign-up and change-password forms).
 
 ### Languages
@@ -31,6 +33,7 @@ Labels are matched with word lists for English, German, French and Spanish, pick
 ### What it skips
 
 - Fields inside a search landmark, and labels about searching, coupons, vouchers or IP addresses.
+- Fields that set up a service rather than ask about the user: an API key, access token, client secret, licence key, server URL, endpoint or webhook. 1.3.5 covers only information about the user, from the WCAG list of input purposes, so an API key in a password field is not a `current-password`.
 - Custom comboboxes (`role="combobox"` or `aria-autocomplete`), which switch browser autofill off so it doesn't fight their own suggestion list.
 - Fields about someone else: labels or groups that mention a recipient, friend, gift, colleague, partner, child, dependant, emergency contact, next of kin, beneficiary, employee, staff member, patient or new user (staff and admin forms about other people), with the same words in German, French and Spanish.
 - One-time codes (`one-time-code`). They are not in the WCAG list of input purposes, so turning autofill off on them is fine.
@@ -74,4 +77,5 @@ Add the matching token from the HTML autofill list. Each finding names the token
 - Correct pattern: [`fixtures/site/wcag/1-3-5-input-purpose-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-ok.html)
 - More purposes, split fields, password and number fields: [`1-3-5-input-purpose-more.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-more.html) and [`1-3-5-input-purpose-more-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-more-ok.html)
 - `autocomplete="off"` (needs-review): [`1-3-5-input-purpose-off.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-off.html) and [`1-3-5-input-purpose-off-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-off-ok.html) (a one-time code with `off` stays quiet)
+- Settings fields that are not about the user (stay quiet): [`1-3-5-input-purpose-settings-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-settings-ok.html)
 - German, French and Spanish labels: [`1-3-5-input-purpose-de.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-de.html), [`-fr`](../../../fixtures/site/wcag/1-3-5-input-purpose-fr.html) and [`-es`](../../../fixtures/site/wcag/1-3-5-input-purpose-es.html), each with an `-ok` page

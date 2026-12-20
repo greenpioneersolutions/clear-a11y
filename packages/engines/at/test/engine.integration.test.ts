@@ -511,6 +511,10 @@ describe('engine-at (integration)', () => {
       expect(await scan('wcag/1-3-5-input-purpose-off-ok.html')).toEqual([]);
     });
 
+    it('stays quiet on settings fields that are not about the user (1.3.5)', async () => {
+      expect(await scan('wcag/1-3-5-input-purpose-settings-ok.html')).toEqual([]);
+    });
+
     it('reports tokens that name the wrong purpose (F107)', async () => {
       const findings = await scan('at/autocomplete-wrong-purpose.html');
       expect(findings.map((f) => f.target.selector).sort()).toEqual([
