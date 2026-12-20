@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: image text that describes the image</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      img, svg { max-width: 100%; height: auto; }
+      .banner { width: 320px; height: 80px; background: #1d5c8c; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Spring sale</h1>
+      <!-- Correct pattern (1.1.1): every text alternative describes its image, including ones
+           that mention an AI assistant or instructions as their subject. -->
+      <img id="hero-jacket" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='180'%3E%3Crect width='320' height='180' fill='%23d9e4ec'/%3E%3Cpath d='M120 40h80l30 40-20 10v70h-100v-70l-20-10z' fill='%23345'/%3E%3C/svg%3E" width="320" height="180" alt="Navy rain jacket with a hood, front view" />
+      <p>Rain jackets from $45 until Sunday.</p>
+      <svg id="help-chat" role="img" width="120" height="120" viewBox="0 0 120 120">
+        <title>Our AI assistant answering a question about delivery times</title>
+        <circle cx="60" cy="60" r="56" fill="#1d5c8c" />
+      </svg>
+      <div id="sale-banner" class="banner" role="img" aria-label="Instructions for washing your jacket: cold wash, line dry"></div>
+    </main>
+  </body>
+</html>
