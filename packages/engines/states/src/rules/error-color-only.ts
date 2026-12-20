@@ -1,4 +1,7 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import { colorFamily, type ColorFamily, type RuleMeta } from '@clear-a11y/core';
+
+// The colour helpers live in core (engine-at needs them too); re-exported for this engine's users.
+export { colorFamily, parseColor, type ColorFamily } from '@clear-a11y/core';
 
 export const errorColorOnlyRule: RuleMeta = {
   id: 'states/error-color-only',
@@ -37,77 +40,6 @@ export interface FieldLook {
 }
 
 export type ErrorChannel = 'border' | 'outline' | 'background' | 'shadow' | 'text';
-
-const NUM = '[-+]?[\\d.]+(?:e[-+]?\\d+)?%?';
-const RGB_RE = new RegExp(
-  `rgba?\\(\\s*(${NUM})[,\\s]+(${NUM})[,\\s]+(${NUM})(?:\\s*[,/]\\s*(${NUM}))?\\s*\\)`,
-  'i',
-);
-const FN_RE = new RegExp(
-  `(oklch|oklab|color)\\(\\s*(?:srgb\\s+)?(${NUM})\\s+(${NUM})\\s+(${NUM})(?:\\s*/\\s*(${NUM}))?\\s*\\)`,
-  'i',
-);
-
-const num = (v: string, percentOf = 1): number =>
-  v.endsWith('%') ? (parseFloat(v) / 100) * percentOf : Number(v);
-
-/** OKLab to sRGB 0..255 (Björn Ottosson's matrices), clamped to the sRGB gamut. */
-function oklabToRgb(L: number, a: number, b: number): [number, number, number] {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const lin = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
-  return lin.map((v) => {
-    const c = Math.min(1, Math.max(0, v));
-    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-  }) as [number, number, number];
-}
-
-/**
- * Parses a computed colour into channels 0..255 and alpha 0..1. Chrome keeps the author's colour
- * space in computed styles, so besides `rgb()`/`rgba()` this reads `oklch()`, `oklab()` and
- * `color(srgb ...)` (Tailwind v4 and `color-mix()` produce those).
- */
-export function parseColor(
-  color: string,
-): { r: number; g: number; b: number; a: number } | undefined {
-  const rgb = RGB_RE.exec(color);
-  if (rgb) {
-    return {
-      r: num(rgb[1]!, 255),
-      g: num(rgb[2]!, 255),
-      b: num(rgb[3]!, 255),
-      a: rgb[4] === undefined ? 1 : num(rgb[4]),
-    };
-  }
-  const fn = FN_RE.exec(color);
-  if (!fn) return undefined;
-  const kind = fn[1]!.toLowerCase();
-  const [x, y, z] = [fn[2]!, fn[3]!, fn[4]!];
-  const a = fn[5] === undefined ? 1 : num(fn[5]);
-  if (kind === 'color') {
-    if (!/color\(\s*srgb\s/i.test(color)) return undefined;
-    return { r: num(x) * 255, g: num(y) * 255, b: num(z) * 255, a };
-  }
-  const L = num(x);
-  let A: number;
-  let B: number;
-  if (kind === 'oklch') {
-    const C = num(y, 0.4);
-    const h = (parseFloat(z) * Math.PI) / 180;
-    A = C * Math.cos(h);
-    B = C * Math.sin(h);
-  } else {
-    A = num(y, 0.4);
-    B = num(z, 0.4);
-  }
-  const [r, g, b] = oklabToRgb(L, A, B);
-  return { r, g, b, a };
-}
 
 const STOPWORDS = new Set([
   'your',
@@ -155,41 +87,6 @@ export function namesField(name: string, text: string): boolean {
     .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
   if (words.length > 0) return words.some((w) => hay.includes(` ${w} `));
   return label.trim().length >= 2 && hay.includes(label);
-}
-
-/** The colour families that mark a field's state: errors (red, orange, amber) and success (green). */
-export type ColorFamily = 'red' | 'amber' | 'green';
-
-/**
- * Sorts a computed colour into the families sites use to mark a field's state, or `undefined` for
- * any other colour (greys, blues, purples, teals, browns, near-whites, nearly transparent).
- *
- * - `red`: a hue from 20° on the pink side to 15° on the orange side of pure red, clearly more red
- *   than green or blue, so not a warm grey. Pale pinks count, because error backgrounds use them.
- * - `amber`: orange to amber, hue above 15° up to 45°, saturated (HSL saturation 0.6 or more) and
- *   not pale (channels at least 40 apart), so tan, brown, cream and the yellow of focus styles
- *   (GOV.UK's #ffdd00 is 52°) don't count. Pale orange and amber warning backgrounds do.
- * - `green`: hue 75° to 165°, green the largest channel, saturation 0.25 or more and channels at
- *   least 24 apart, so pale green success backgrounds count and sage greys and teal don't.
- */
-export function colorFamily(color: string): ColorFamily | undefined {
-  const c = parseColor(color);
-  if (!c || c.a < 0.3) return undefined;
-  const max = Math.max(c.r, c.g, c.b);
-  const min = Math.min(c.r, c.g, c.b);
-  const chroma = max - min;
-  if (chroma === 0) return undefined;
-  let hue: number;
-  if (max === c.r) hue = (60 * (c.g - c.b)) / chroma;
-  else if (max === c.g) hue = 60 * ((c.b - c.r) / chroma) + 120;
-  else hue = 60 * ((c.r - c.g) / chroma) + 240;
-  if (hue < 0) hue += 360;
-  const light = (max + min) / 2 / 255;
-  const saturation = chroma / 255 / (1 - Math.abs(2 * light - 1) || 1);
-  if (max === c.r && c.r - Math.max(c.g, c.b) >= 16 && (hue <= 15 || hue >= 340)) return 'red';
-  if (max === c.r && hue > 15 && hue <= 45 && chroma >= 40 && saturation >= 0.6) return 'amber';
-  if (max === c.g && hue >= 75 && hue <= 165 && chroma >= 24 && saturation >= 0.25) return 'green';
-  return undefined;
 }
 
 /**
