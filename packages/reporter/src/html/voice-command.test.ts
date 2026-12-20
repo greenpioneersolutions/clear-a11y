@@ -148,9 +148,11 @@ describe('reachedHtml', () => {
     ];
     expect(
       reachedHtml({ said: 'click A', reaches: ['#news'], reachedControls: reachedControls }),
-    ).toBe('Another control instead of this one: link “Email me offers and news”');
+    ).toBe(
+      'Another control instead of this one: link “Email me offers and news” <code>#news</code>',
+    );
     expect(reachedHtml({ said: 'click A', reaches: ['#news', '#tips'], reachedControls })).toBe(
-      '2 other controls instead of this one:<ul class="voice-reached"><li>link “Email me offers and news”</li><li>button “Search tips”</li></ul>',
+      '2 other controls instead of this one:<ul class="voice-reached"><li>link “Email me offers and news” <code>#news</code></li><li>button “Search tips” <code>#tips</code></li></ul>',
     );
   });
 
@@ -248,7 +250,7 @@ describe('renderFinding with voice evidence', () => {
     const html = renderFinding({ finding: f, n: 4, rule: undefined });
     expect(html).not.toContain('<img');
     expect(html).toContain(
-      'Another control instead of this one: link&quot;&lt;img src=x onerror=alert(1)&gt; “News &lt;img src=x onerror=alert(1)&gt;”',
+      'Another control instead of this one: link&quot;&lt;img src=x onerror=alert(1)&gt; “News &lt;img src=x onerror=alert(1)&gt;” <code>#news</code>',
     );
   });
 });

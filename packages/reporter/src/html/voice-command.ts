@@ -102,14 +102,15 @@ export const suggestedNameOf = (f: Finding): string | undefined =>
 const selectorHtml = (selector: string): string => `<code>${escapeHtml(selector)}</code>`;
 
 /**
- * How the report names a reached control: its role and accessible name ("link “Email me offers
- * and news”") when the evidence has both, otherwise its selector. Both are escaped: the name is
+ * How the report names a reached control: its role and accessible name followed by its selector
+ * ("link “Email me offers and news” <code>#news</code>") when the evidence has both, otherwise
+ * just its selector. Both are escaped: the name is
  * page text.
  */
 function controlHtml(selector: string, controls: readonly ReachedControl[] | undefined): string {
   const c = controls?.find((x) => x.selector === selector);
   return c?.role && c.name
-    ? `${escapeHtml(c.role)} “${escapeHtml(c.name)}”`
+    ? `${escapeHtml(c.role)} “${escapeHtml(c.name)}” ${selectorHtml(selector)}`
     : selectorHtml(selector);
 }
 
