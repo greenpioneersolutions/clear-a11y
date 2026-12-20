@@ -28,6 +28,7 @@ import {
   type OverlayItem,
   type OverlayMessage,
 } from './overlay/types.js';
+import { carriedCount, describeCarried, describeEarlier } from './carry.js';
 import { decideItem, groupModesFor } from './groups.js';
 import { buildQueue, groupOf, nextIndex, startIndex } from './queue.js';
 import {
@@ -117,6 +118,7 @@ export function toOverlayItem(
 ): OverlayItem {
   const f = item.finding;
   const group = overlayGroup(item, extras.mode ?? 'all');
+  const carried = item.verdict ? describeCarried(item.verdict) : undefined;
   const criteria = f.wcag.length
     ? f.wcag
         .map((sc) => {
@@ -144,9 +146,11 @@ export function toOverlayItem(
           verdict: {
             verdict: item.verdict.verdict,
             ...(item.verdict.note ? { note: item.verdict.note } : {}),
+            ...(carried ? { carried } : {}),
           },
         }
       : {}),
+    ...(item.earlier ? { earlier: describeEarlier(item.earlier) } : {}),
     ...(f.evidence.focusPath?.length
       ? {
           focusPath: f.evidence.focusPath.map((s) => ({
@@ -162,6 +166,17 @@ export function toOverlayItem(
     ...(group ? { group } : {}),
     ...(extras.notice ? { notice: extras.notice } : {}),
   };
+}
+
+/**
+ * What the first item says when verdicts were carried from an earlier review (#178): how many, and
+ * how to see or change them. Undefined when none were carried or the session was opened before.
+ */
+export function carriedNotice(session: ReviewSession): string | undefined {
+  if (session.runs.length) return undefined;
+  const n = carriedCount(session);
+  if (!n) return undefined;
+  return `${n === 1 ? '1 verdict was' : `${n} verdicts were`} carried from an earlier review because nothing ${n === 1 ? 'it depends' : 'they depend'} on has changed, so ${n === 1 ? 'it is' : 'they are'} not asked again. Go back with Previous to see or change ${n === 1 ? 'it' : 'them'}.`;
 }
 
 /**
@@ -326,7 +341,7 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   /** The group mode chosen last, offered again for the next group. */
   let lastMode: GroupMode = 'all';
   /** What the last verdict did to other instances, shown with the next item. */
-  let notice: string | undefined;
+  let notice: string | undefined = carriedNotice(session);
   const loop = async (): Promise<LiveReviewResult['reason']> => {
     for (;;) {
       const item = queue[index] as QueueItem;

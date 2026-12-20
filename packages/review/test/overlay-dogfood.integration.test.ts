@@ -14,6 +14,7 @@ import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
   addManualFinding,
   applyVerdict,
+  carryVerdicts,
   createManualFinding,
   createSession,
   recordRun,
@@ -59,14 +60,35 @@ const GROUP_ITEM: OverlayItem = {
   },
 };
 
-type View = 'item' | 'manual' | 'group';
+/** An item whose earlier verdict was carried forward, and one asked again (#178), in one view. */
+const CARRIED_ITEM: OverlayItem = {
+  ...ITEM,
+  notice:
+    '12 verdicts were carried from an earlier review because nothing they depend on has changed, so they are not asked again. Go back with Previous to see or change them.',
+  verdict: {
+    verdict: 'confirmed',
+    carried:
+      'Agreed, carried from the review by Sam on 2026-12-04 (session 20261204-101500-1a2b3c4d): nothing it depends on has changed.',
+  },
+  earlier:
+    'Earlier verdict by Sam on 2026-12-04: Agreed. Asked again because the HTML and the measured values changed.',
+};
+
+type View = 'item' | 'manual' | 'group' | 'carried';
+
+const ITEMS: Record<View, OverlayItem> = {
+  item: ITEM,
+  manual: ITEM,
+  group: GROUP_ITEM,
+  carried: CARRIED_ITEM,
+};
 
 async function showOverlay(page: Page, view: View) {
   await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
   await page.evaluate(
     ([g, item]) =>
       (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(item),
-    [OVERLAY_GLOBAL, view === 'group' ? GROUP_ITEM : ITEM] as const,
+    [OVERLAY_GLOBAL, ITEMS[view]] as const,
   );
   if (view === 'manual') {
     // A real (trusted) click, like a tester's.
@@ -88,7 +110,8 @@ const isOverlay = (f: Finding) => f.target.selector.includes(OVERLAY_TAG);
  * 1. The overlay itself passes Clear A11Y with zero findings of any tier: every engine scans
  *    `blank.html` (a page that has no findings of its own) with the overlay showing, in the item
  *    view with a focus path, in the new-issue form, and for a repeated problem (group count,
- *    the "apply your verdict to" radio group and the notice about the last group verdict).
+ *    the "apply your verdict to" radio group and the notice about the last group verdict), and
+ *    with a verdict carried from an earlier review and an earlier verdict asked again.
  * 2. The overlay doesn't change the results being judged: on real fixture pages, the page's own
  *    findings with the overlay showing equal the findings without it.
  *
@@ -140,7 +163,7 @@ describe('review overlay dogfood (integration)', () => {
     expect(describeAll(await scanWith(fixtures.url('blank.html')))).toEqual([]);
   }, 240_000);
 
-  for (const view of ['item', 'manual', 'group'] as const) {
+  for (const view of ['item', 'manual', 'group', 'carried'] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
       const findings = await scanWith(fixtures.url('blank.html'), view);
       expect(describeAll(findings)).toEqual([]);
@@ -161,7 +184,16 @@ describe('review overlay dogfood (integration)', () => {
     const pages = ['keyboard/skip-link-missing.html', 'keyboard/focus-order-backward.html'];
     const result = await scan({ targets: pages.map((p) => fixtures.url(p)), session: browser });
     let session = createSession({ result, reportPath: 'report.json', tester: 'Demo Tester' });
-    const [first, second, third] = session.findings;
+    const [first, second, third, fourth] = session.findings;
+    if (fourth) {
+      // A verdict carried from an earlier review of the same pages (#178).
+      const earlier = applyVerdict(
+        createSession({ result, reportPath: 'report.json', tester: 'Sam', id: 'earlier' }),
+        { findingId: fourth.id, verdict: 'confirmed', timeSpentMs: 5000 },
+      );
+      session = carryVerdicts(session, [earlier]).session;
+      expect(session.verdicts[fourth.id]?.carried).toBeDefined();
+    }
     if (first)
       session = applyVerdict(session, {
         findingId: first.id,
