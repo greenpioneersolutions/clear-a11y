@@ -6,6 +6,7 @@ import {
   labelMismatchSelectors,
   refineLabelMismatches,
 } from './lib/label-mismatch.js';
+import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './lib/frames.js';
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { collectMetaViewports, metaViewportFindings } from './lib/meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
@@ -40,5 +41,18 @@ export async function scanDocument(page: {
     shared,
     new Map(selectors.map((s, i) => [s, pieces[i] ?? null])),
   );
-  return [...refined, ...metaViewportFindings(collectMetaViewports(), ref, refined)];
+  const frameSelectors = frameTitleUniqueSelectors(refined);
+  const frames = collectFrames(frameSelectors);
+  const settled =
+    frames.frames.length < 2
+      ? refined
+      : refineFrameFindings(
+          refined,
+          {
+            frames: frames.frames,
+            targets: new Map(frameSelectors.map((s, i) => [s, frames.targets[i] ?? null])),
+          },
+          ref,
+        );
+  return [...settled, ...metaViewportFindings(collectMetaViewports(), ref, settled)];
 }

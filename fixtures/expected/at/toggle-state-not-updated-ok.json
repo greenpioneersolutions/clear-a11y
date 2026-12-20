@@ -1,0 +1,6 @@
+{
+  "page": "at/toggle-state-not-updated-ok.html",
+  "title": "Correct pattern: toggles whose state follows their look",
+  "correctPattern": true,
+  "issues": []
+}
