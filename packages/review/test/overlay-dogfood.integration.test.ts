@@ -46,12 +46,27 @@ const ITEM: OverlayItem = {
   ],
 };
 
-async function showOverlay(page: Page, view: 'item' | 'manual') {
+/** The same item as the representative of a repeated problem, after an earlier group verdict. */
+const GROUP_ITEM: OverlayItem = {
+  ...ITEM,
+  notice: 'Agreed for 22 other instances of this problem.',
+  group: {
+    instances: 23,
+    pages: 9,
+    role: 'representative',
+    modes: ['all', 'spot-check', 'one-by-one'],
+    mode: 'spot-check',
+  },
+};
+
+type View = 'item' | 'manual' | 'group';
+
+async function showOverlay(page: Page, view: View) {
   await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
   await page.evaluate(
     ([g, item]) =>
       (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(item),
-    [OVERLAY_GLOBAL, ITEM] as const,
+    [OVERLAY_GLOBAL, view === 'group' ? GROUP_ITEM : ITEM] as const,
   );
   if (view === 'manual') {
     // A real (trusted) click, like a tester's.
@@ -72,7 +87,8 @@ const isOverlay = (f: Finding) => f.target.selector.includes(OVERLAY_TAG);
  *
  * 1. The overlay itself passes Clear A11Y with zero findings of any tier: every engine scans
  *    `blank.html` (a page that has no findings of its own) with the overlay showing, in the item
- *    view with a focus path and in the new-issue form.
+ *    view with a focus path, in the new-issue form, and for a repeated problem (group count,
+ *    the "apply your verdict to" radio group and the notice about the last group verdict).
  * 2. The overlay doesn't change the results being judged: on real fixture pages, the page's own
  *    findings with the overlay showing equal the findings without it.
  *
@@ -97,7 +113,7 @@ describe('review overlay dogfood (integration)', () => {
     await fixtures?.close();
   });
 
-  async function scanWith(url: string, view?: 'item' | 'manual'): Promise<Finding[]> {
+  async function scanWith(url: string, view?: View): Promise<Finding[]> {
     let prepared = 0;
     const scanner = await createScanner({
       session: browser,
@@ -124,7 +140,7 @@ describe('review overlay dogfood (integration)', () => {
     expect(describeAll(await scanWith(fixtures.url('blank.html')))).toEqual([]);
   }, 240_000);
 
-  for (const view of ['item', 'manual'] as const) {
+  for (const view of ['item', 'manual', 'group'] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
       const findings = await scanWith(fixtures.url('blank.html'), view);
       expect(describeAll(findings)).toEqual([]);

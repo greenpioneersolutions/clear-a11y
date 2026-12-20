@@ -35,7 +35,8 @@ await writeSessionOutputs(dir, out.session, tool); // session.json, calibration.
 ## What it provides
 
 - **Session model** (`createSession`, `applyVerdict`, `addManualFinding`): tester, source report, scope, per-item verdict and time, saved as JSON after every action and resumable.
-- **Queue** (`buildQueue`, `orderFindings`): needs-review first, then likely, then violation, grouped by page and state so each page loads once.
+- **Queue** (`buildQueue`, `orderFindings`): needs-review first, then likely, then violation, grouped by page and state so each page loads once. The same problem repeated across pages (one instance key from `@clear-a11y/core`) is queued once.
+- **Group verdicts** (`decideItem`, `applyGroupVerdict`, `applySpotCheck`): judge a repeated problem once and apply the verdict to all instances, to all with two spot-checks, or judge them one by one. Each instance keeps its own verdict record pointing to the group decision; a spot-check that disagrees withdraws the group verdict.
 - **Live review** (`runLiveReview`): a headed Playwright browser with the scan's storage state, state replay from the states engine, the states engine's route guard (no form posts, no navigation away), and an accessible overlay in a shadow root.
 - **Verdicts** are `confirmed`, `rejected` or `skipped`. They never change a finding's tier and never remove a finding (ADR 0019).
 - **Calibration** (`sessionCalibration`): every verdict in the desktop app's calibration format.
