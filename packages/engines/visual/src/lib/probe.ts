@@ -3,6 +3,7 @@ import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
 import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
+import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-important.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
 import type { FixedItem, FixedMeasure } from '../rules/reflow-fixed-cut-off.js';
@@ -143,7 +144,21 @@ export interface VisualProbe {
    * NaN when the browser doesn't know that keyword).
    */
   defaultFontSizes(): { standard: number; fixed: number; control: number };
+  /**
+   * Line boxes of text elements and controls, in page coordinates, for the overlap checks. Walks
+   * open shadow roots and same-origin frames (`__ca11yComposed`); text in a frame is placed in the
+   * top page and cut to where the frame shows it.
+   */
   textBoxes(maxText: number, maxControls: number): TextBox[];
+  /**
+   * Up to `max` spacing properties (letter-spacing, word-spacing, line-height) that a style
+   * attribute declares with `!important` on an element with visible text of its own, with the used
+   * value, the font size and how many lines the element's own text takes (SC 1.4.12; W3C ACT
+   * 24afc2, 9e45ec, 78fd32). Walks open shadow roots and same-origin frames.
+   */
+  inlineSpacing(max: number): InlineSpacingMeasure[];
+  /** The element with this probe id (for CDP lookups), or undefined when it is gone. */
+  element(id: number): Element | undefined;
   reflow(): ReflowMeasure;
   /** Links, buttons and form controls shown now (SC 1.4.10, F102), top document and shadow roots. */
   contentItems(max: number): ContentItem[];
@@ -209,6 +224,13 @@ export interface VisualProbe {
   setHidden(id: number, hidden: boolean): void;
   scaleFonts(factor: number): void;
   restoreFonts(): void;
+  /**
+   * Applies (true) or removes (false) the WCAG 1.4.12 text spacing: the W3C bookmarklet's style in
+   * the document, in every open shadow root and in every same-origin frame, and on elements whose
+   * style attribute sets one of the properties with `!important` (which beats any style sheet), the
+   * same values as `!important` inline styles. Removing it puts back each changed style attribute
+   * exactly as it was.
+   */
   setTextSpacing(on: boolean): void;
   snapshotVisible(): void;
   newlyVisible(): NewContent[];
@@ -466,17 +488,6 @@ export function installVisualProbe(): void {
     };
   };
 
-  /** Nearest ancestor (or self) that clips or scrolls its content, excluding the viewport. */
-  const clipBoxOf = (el: Element): Box | undefined => {
-    for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
-      const cs = getComputedStyle(n);
-      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
-        const r = n.getBoundingClientRect();
-        return pageBox(r);
-      }
-    }
-    return undefined;
-  };
   const intersect = (a: Box, b: Box): Box | undefined => {
     const x = Math.max(a.x, b.x);
     const y = Math.max(a.y, b.y);
@@ -484,88 +495,165 @@ export function installVisualProbe(): void {
     const h = Math.min(a.y + a.height, b.y + b.height) - y;
     return w > 0 && h > 0 ? { x, y, width: w, height: h } : undefined;
   };
+  /**
+   * A box from the element's own viewport (`getBoundingClientRect`, ranges) in top-page
+   * coordinates: moved by its frames' offset and cut to where its frame shows it. Undefined when
+   * the frame doesn't show that part.
+   */
+  const topPageBox = (el: Element, r: DOMRect | DOMRectReadOnly): Box | undefined => {
+    const f = C.frame(el);
+    const b: Box = { x: r.x + f.x, y: r.y + f.y, width: r.width, height: r.height };
+    const shown = f.bounds ? intersect(b, f.bounds) : b;
+    return shown && { ...shown, x: shown.x + window.scrollX, y: shown.y + window.scrollY };
+  };
+  /** The top document's `<html>` and `<body>`: where composed walks up the page stop. */
+  const isTopRoot = (el: Element) => el === document.body || el === document.documentElement;
+  /** A frame's own `<html>` or `<body>`: passed over (the frame's bounds already cut its content). */
+  const isFrameRoot = (el: Element) => el.localName === 'html' || el.localName === 'body';
+
+  /**
+   * Nearest composed ancestor (or self) that clips or scrolls its content, excluding the viewport,
+   * in page coordinates.
+   */
+  const clipBoxOf = (el: Element): Box | undefined => {
+    for (let n: Element | null = el; n && !isTopRoot(n); n = C.parent(n)) {
+      if (isFrameRoot(n)) continue;
+      const cs = C.style(n);
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')
+        return topPageBox(n, n.getBoundingClientRect()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    }
+    return undefined;
+  };
   const fixedCache = new Map<Element, boolean>();
   const inFixed = (el: Element | null): boolean => {
-    if (!el || el === document.body) return false;
+    if (!el || isTopRoot(el)) return false;
     const c = fixedCache.get(el);
     if (c !== undefined) return c;
-    const p = getComputedStyle(el).position;
-    const v = p === 'fixed' || p === 'sticky' || inFixed(el.parentElement);
+    const p = C.style(el).position;
+    const v = p === 'fixed' || p === 'sticky' || inFixed(C.parent(el));
     fixedCache.set(el, v);
     return v;
   };
   const ancestorIds = (el: Element): number[] => {
     const out: number[] = [];
-    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) out.push(idOf(n));
+    for (let n = C.parent(el); n && !isTopRoot(n); n = C.parent(n)) out.push(idOf(n));
     return out;
+  };
+  /** Boxes of the element's own visible text nodes' line fragments, in page coordinates. */
+  const ownTextRects = (el: Element, texts: Text[], clip: Box | undefined): Box[] => {
+    const rects: Box[] = [];
+    for (const t of texts) {
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(t);
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.width < 1 || r.height < 1) continue;
+        const b = topPageBox(el, r);
+        const c = b && clip ? intersect(b, clip) : b;
+        if (c) rects.push(c);
+      }
+    }
+    return rects;
   };
 
   const textBoxes = (maxText: number, maxControls: number): TextBox[] => {
     renderCache.clear();
     fixedCache.clear();
     const out: TextBox[] = [];
-    const parents = new Map<Element, Text[]>();
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const p = n.parentElement;
-      if (!p || SKIP_TEXT.has(p.tagName) || p.closest('svg')) continue;
-      if (!(n.textContent ?? '').trim()) continue;
-      const list = parents.get(p) ?? [];
-      list.push(n as Text);
-      parents.set(p, list);
-    }
+    // Composed (#212): text in open shadow roots and same-origin frames is laid out too. Text
+    // directly in <body> first, as a tree walk would find it.
+    const composed = C.elements();
     let count = 0;
-    for (const [el, texts] of parents) {
+    for (const el of [document.body, ...composed]) {
       if (count >= maxText) break;
+      if (SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
+      const texts = ownText(el);
+      if (!texts.length) continue;
       if (!isRendered(el) || inFixed(el)) continue;
-      const clip = clipBoxOf(el);
-      const rects: Box[] = [];
-      for (const t of texts) {
-        const range = document.createRange();
-        range.selectNodeContents(t);
-        for (const r of Array.from(range.getClientRects())) {
-          if (r.width < 1 || r.height < 1) continue;
-          const b = pageBox(r);
-          const c = clip ? intersect(b, clip) : b;
-          if (c) rects.push(c);
-        }
-      }
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const rects = ownTextRects(el, texts, clipBoxOf(el));
       if (!rects.length) continue;
       count++;
-      out.push({
-        id: idOf(el),
-        selector: H.selector(el),
-        kind: 'text',
-        rects,
-        ancestors: ancestorIds(el),
-      });
+      out.push({ id: idOf(el), selector, kind: 'text', rects, ancestors: ancestorIds(el) });
     }
     let controls = 0;
-    for (const el of Array.from(document.body.querySelectorAll(INTERACTIVE))) {
+    for (const el of composed) {
       if (controls >= maxControls) break;
+      if (!el.matches(INTERACTIVE)) continue;
       if (!isRendered(el) || inFixed(el) || !H.isVisible(el)) continue;
-      const clip = clipBoxOf(el.parentElement ?? el);
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const clip = clipBoxOf(C.parent(el) ?? el);
       // One box per line fragment: an inline link that wraps onto a second line has a bounding box
       // spanning both lines' full width, which would "overlap" the text beside it on each line.
       const rects = Array.from(el.getClientRects())
         .filter((r) => r.width >= 1 && r.height >= 1)
         .map((r) => {
-          const b = pageBox(r);
-          return clip ? intersect(b, clip) : b;
+          const b = topPageBox(el, r);
+          return b && clip ? intersect(b, clip) : b;
         })
         .filter((c): c is Box => !!c);
       if (!rects.length) continue;
       controls++;
-      out.push({
-        id: idOf(el),
-        selector: H.selector(el),
-        kind: 'control',
-        rects,
-        ancestors: ancestorIds(el),
-      });
+      out.push({ id: idOf(el), selector, kind: 'control', rects, ancestors: ancestorIds(el) });
     }
     return out;
   };
+
+  const SPACING_PROPS = ['letter-spacing', 'word-spacing', 'line-height'] as const;
+  /** Tops of the element's own text lines, in its viewport, sorted, one per line. */
+  const lineTops = (el: Element, texts: Text[]): number[] => {
+    const tops: number[] = [];
+    for (const t of texts) {
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(t);
+      for (const r of Array.from(range.getClientRects()))
+        if (r.width >= 1 && r.height >= 1) tops.push(r.top);
+    }
+    tops.sort((a, b) => a - b);
+    // Fragments of one line share their top (to within a pixel or two).
+    return tops.filter((t, i) => i === 0 || t - (tops[i - 1] as number) > 2);
+  };
+  const inlineSpacing = (max: number): InlineSpacingMeasure[] => {
+    renderCache.clear();
+    const out: InlineSpacingMeasure[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (!isHtml(el) || !el.hasAttribute('style')) continue;
+      const inline = el.style;
+      const props = SPACING_PROPS.filter((p) => inline.getPropertyPriority(p) === 'important');
+      if (!props.length || !hasOwnVisibleText(el) || !isRendered(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const cs = C.style(el);
+      const fontSize = parseFloat(cs.fontSize);
+      if (!(fontSize > 0)) continue;
+      const tops = lineTops(el, ownText(el));
+      for (const property of props) {
+        const value = cs.getPropertyValue(property);
+        let used: number;
+        if (property !== 'line-height') used = value === 'normal' ? 0 : parseFloat(value);
+        else if (value !== 'normal') used = parseFloat(value);
+        else {
+          // `normal` has no computed length: the distance between lines is the used value.
+          const gaps = tops.slice(1).map((t, i) => t - (tops[i] as number));
+          used = gaps.length ? Math.min(...gaps) : NaN;
+        }
+        if (!Number.isFinite(used)) continue;
+        out.push({
+          id: idOf(el),
+          selector,
+          property,
+          declared: inline.getPropertyValue(property),
+          fontSize,
+          used,
+          lines: tops.length,
+        });
+      }
+    }
+    return out;
+  };
+  const element = (id: number): Element | undefined => byId.get(id);
 
   const EXEMPT_2D =
     'table, pre, code, [role="grid"], [role="table"], [role="treegrid"], [role="toolbar"], [role="application"], math';
@@ -1494,7 +1582,9 @@ export function installVisualProbe(): void {
     else el.removeAttribute('data-ca11y-hide');
   };
 
-  const savedFonts = new Map<HTMLElement, { value: string; priority: string }>();
+  // The raw style attribute (null when there was none), so restoring puts back the exact text:
+  // a CSSOM round trip rewrites it (adds ';', leaves an empty style="") and pages can notice.
+  const savedFonts = new Map<HTMLElement, string | null>();
   const scaleFonts = (factor: number) => {
     // Root and body too, so rem-based sizes grow like they do with the browser's text size setting.
     const els = [document.documentElement, document.body, ...all()].filter(
@@ -1504,32 +1594,76 @@ export function installVisualProbe(): void {
     els.forEach((e, i) => {
       const size = sizes[i];
       if (!size) return;
-      savedFonts.set(e, {
-        value: e.style.getPropertyValue('font-size'),
-        priority: e.style.getPropertyPriority('font-size'),
-      });
+      if (!savedFonts.has(e)) savedFonts.set(e, e.getAttribute('style'));
       e.style.setProperty('font-size', `${size * factor}px`, 'important');
     });
   };
   const restoreFonts = () => {
-    for (const [e, v] of savedFonts) {
-      if (v.value) e.style.setProperty('font-size', v.value, v.priority);
-      else e.style.removeProperty('font-size');
+    for (const [e, attr] of savedFonts) {
+      if (attr === null) e.removeAttribute('style');
+      else e.setAttribute('style', attr);
     }
     savedFonts.clear();
   };
 
   const SPACING_ID = 'ca11y-visual-text-spacing';
+  // WCAG 1.4.12 metrics, as in the W3C-referenced text spacing bookmarklet.
+  const SPACING_CSS =
+    '*,*::before,*::after{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}' +
+    'p{margin-bottom:2em!important}';
+  /** The same values, for style attributes that set a property with !important ([property, value, only on]). */
+  const SPACING_INLINE: [string, string, string?][] = [
+    ['line-height', '1.5'],
+    ['letter-spacing', '0.12em'],
+    ['word-spacing', '0.16em'],
+    ['margin-bottom', '2em', 'p'],
+  ];
+  const spacingStyles: Element[] = [];
+  const spacingSheets: { root: ShadowRoot; sheet: CSSStyleSheet }[] = [];
+  const spacingAttrs = new Map<HTMLElement, string>();
   const setTextSpacing = (on: boolean) => {
     document.getElementById(SPACING_ID)?.remove();
+    for (const s of spacingStyles.splice(0)) s.remove();
+    for (const { root, sheet } of spacingSheets.splice(0))
+      root.adoptedStyleSheets = root.adoptedStyleSheets.filter((x) => x !== sheet);
+    for (const [el, attr] of spacingAttrs) el.setAttribute('style', attr);
+    spacingAttrs.clear();
     if (!on) return;
     const s = document.createElement('style');
     s.id = SPACING_ID;
-    // WCAG 1.4.12 metrics, as in the W3C-referenced text spacing bookmarklet.
-    s.textContent =
-      '*,*::before,*::after{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}' +
-      'p{margin-bottom:2em!important}';
+    s.textContent = SPACING_CSS;
     document.head.appendChild(s);
+    // A document's style sheet doesn't reach into shadow roots, and each frame has its own (#212).
+    for (const doc of C.frameDocuments()) {
+      const fs = doc.createElement('style');
+      fs.textContent = SPACING_CSS;
+      (doc.head ?? doc.documentElement).appendChild(fs);
+      spacingStyles.push(fs);
+    }
+    for (const el of C.elements()) {
+      const root = el.shadowRoot;
+      if (root) {
+        try {
+          const sheet = new (el.ownerDocument.defaultView ?? window).CSSStyleSheet();
+          sheet.replaceSync(SPACING_CSS);
+          root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+          spacingSheets.push({ root, sheet });
+        } catch {
+          const rs = el.ownerDocument.createElement('style');
+          rs.textContent = SPACING_CSS;
+          root.appendChild(rs);
+          spacingStyles.push(rs);
+        }
+      }
+      // An inline !important beats every style sheet, ours too, so it gets the values inline.
+      if (!isHtml(el) || !el.hasAttribute('style')) continue;
+      for (const [prop, value, only] of SPACING_INLINE) {
+        if (only && el.localName !== only) continue;
+        if (el.style.getPropertyPriority(prop) !== 'important') continue;
+        if (!spacingAttrs.has(el)) spacingAttrs.set(el, el.getAttribute('style') ?? '');
+        el.style.setProperty(prop, value, 'important');
+      }
+    }
   };
 
   let visible = new Set<Element>();
@@ -1771,6 +1905,8 @@ export function installVisualProbe(): void {
     fontSizes,
     defaultFontSizes,
     textBoxes,
+    inlineSpacing,
+    element,
     reflow,
     contentItems,
     click,

@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-clipped-inline.html",
+  "title": "Product page: stock note clipped once its inline line height is overridden",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-clipped-inline#1",
+      "wcag": ["1.4.12"],
+      "selector": "#stock-note",
+      "layer": "visual",
+      "description": "The one-line stock note has a fixed height sized for its inline line height of 1.2; with a line height of 1.5 the line is taller than the box and the text is cut off.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

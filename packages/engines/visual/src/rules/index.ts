@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { textSpacingInlineImportantRule } from './text-spacing-inline-important.js';
 import { reflowStickyBarsRule } from './reflow-sticky-bars.js';
 import { reflowFixedCutOffRule } from './reflow-fixed-cut-off.js';
 import { reflowContentLostRule } from './reflow-content-lost.js';
@@ -23,6 +24,7 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  textSpacingInlineImportantRule,
   reflowStickyBarsRule,
   reflowFixedCutOffRule,
   reflowContentLostRule,

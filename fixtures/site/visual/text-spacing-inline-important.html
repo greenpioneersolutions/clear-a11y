@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store notices: text spacing locked in style attributes</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .notice { max-width: 220px; font-size: 20px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Store notices</h1>
+      <!-- Seeded barriers (1.4.12; W3C ACT 24afc2, 9e45ec and 78fd32): each style attribute sets a
+           spacing property below the WCAG minimum with !important. Text-spacing bookmarklets and
+           extensions add their own !important style sheet, which an inline !important beats, so
+           people can't widen the spacing on this text. -->
+      <p id="opening-hours" style="letter-spacing: 0.05em !important">
+        We are open every day from nine in the morning until six in the evening.
+      </p>
+      <p id="returns-note" style="word-spacing: 1px !important">
+        Returns are free within sixty days of delivery, with or without a receipt.
+      </p>
+      <!-- 20px line height on 20px text, wrapping onto several lines (ACT 78fd32 Failed Example 2). -->
+      <p id="pickup-note" class="notice" style="line-height: 20px !important">
+        Orders placed before noon can be picked up at the front desk the same afternoon.
+      </p>
+    </main>
+  </body>
+</html>

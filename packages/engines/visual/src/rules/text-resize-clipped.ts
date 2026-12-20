@@ -1,9 +1,8 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
 import {
-  isCleanTruncation,
-  newlyClipped,
+  classifyNewClips,
+  type ClassifiedClip,
   type ClipMeasure,
-  type NewClip,
   type NewClipOptions,
 } from '../lib/clipping.js';
 
@@ -41,10 +40,7 @@ export function detectTextResizeClipped(
   after: readonly ClipMeasure[],
   mode: ResizeMode,
   options: Pick<NewClipOptions, 'renderedBefore'> = {},
-): (NewClip & { tier: Tier; truncated: boolean })[] {
-  return newlyClipped(before, after, options).map((c) => {
-    const truncated = isCleanTruncation(c);
-    const tier: Tier = truncated ? 'needs-review' : mode === 'zoom' ? 'violation' : 'likely';
-    return { ...c, tier, truncated };
-  });
+): ClassifiedClip[] {
+  const cutTier: Tier = mode === 'zoom' ? 'violation' : 'likely';
+  return classifyNewClips(before, after, { ...options, cutTier });
 }
