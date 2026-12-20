@@ -1,0 +1,6 @@
+{
+  "page": "static/autocomplete-valid-ok.html",
+  "title": "Correct pattern: contact form with valid autocomplete tokens",
+  "correctPattern": true,
+  "issues": []
+}

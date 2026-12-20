@@ -21,6 +21,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
 - [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
+- [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`button-name`](button-name.md): button without a name.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`document-title`](document-title.md): page without a title.
