@@ -31,4 +31,20 @@ describe('keyboard/focus-order-backward', () => {
     const stops = [box(8, 100), box(8, 180), box(8, 260), box(336, 100), box(336, 180)];
     expect(detectFocusOrderBackward(stops)).toEqual([]);
   });
+
+  it('does not flag Tab returning from a nested sub-panel to the next menu item', () => {
+    const level = (item: string, pos: number, branch: number, list = 'ul.menu') => ({
+      item,
+      list,
+      pos,
+      branch,
+    });
+    const stops = [
+      { ...box(8, 10, 100), nest: [level('li.overview', 0, 0)] },
+      { ...box(8, 60, 120), nest: [level('li.current', 1, 1), level('li.a', 0, 0, 'ul.sub')] },
+      { ...box(200, 60, 120), nest: [level('li.current', 1, 1), level('li.b', 1, 0, 'ul.sub')] },
+      { ...box(220, 10, 100), nest: [level('li.news', 2, 0)] },
+    ];
+    expect(detectFocusOrderBackward(stops)).toEqual([]);
+  });
 });

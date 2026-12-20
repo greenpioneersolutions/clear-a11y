@@ -1,56 +1,24 @@
 import type { BenchmarkResult, ExternalBenchmarkResult } from '@clear-a11y/runner';
 import { compareSc } from '@clear-a11y/core';
+import { historyLabel, type BenchmarkFile, type HistoryEntry } from './bench-data.ts';
 import { cell, prose } from './markdown.ts';
 import { layerName, layerRank, type ScLookup } from './wcag.ts';
+
+// The types and helpers that read bench-results/ live in bench-data.ts (no runtime workspace
+// imports, so the README writer runs without a build). Re-exported for the existing callers.
+export {
+  historyLabel,
+  isHistoryFile,
+  type BenchmarkFile,
+  type HistoryEntry,
+  type PdfBenchmark,
+  type RepoBenchmark,
+} from './bench-data.ts';
 
 interface Ratio {
   expected: number;
   matched: number;
   recall: number;
-}
-
-/** The repo-layer block bench:run appends to latest.json. */
-export interface RepoBenchmark {
-  repos: number;
-  files: number;
-  stories?: number;
-  expectedIssues: number;
-  matchedIssues: number;
-  recall: number;
-  violation: {
-    total: number;
-    truePositive: number;
-    falsePositive: number;
-    precision: number | null;
-  };
-  findings: { total: number };
-  correctPatternNoise?: unknown[];
-  byLayer?: Record<string, Ratio>;
-}
-
-/** The PDF-layer block bench:run appends to latest.json (`skipped` without veraPDF). */
-export interface PdfBenchmark {
-  skipped?: string;
-  documents: number;
-  expectedIssues: number;
-  matchedIssues: number;
-  recall: number;
-  violation: {
-    total: number;
-    truePositive: number;
-    falsePositive: number;
-    precision: number | null;
-  };
-  findings: { total: number };
-  correctPatternNoise: unknown[];
-}
-
-export type BenchmarkFile = BenchmarkResult & { repo?: RepoBenchmark; pdf?: PdfBenchmark };
-
-export interface HistoryEntry {
-  /** File name without extension, e.g. "wave3" or "s01-axe-baseline". */
-  name: string;
-  result: BenchmarkFile;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
@@ -77,18 +45,6 @@ export function delta(current: number, previous: number | undefined): string {
   if (pts === 0) return '±0 pts';
   return `${pts > 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)} pts`;
 }
-
-/** Human label for a saved benchmark file name. */
-export function historyLabel(name: string): string {
-  const wave = /^wave(\d+)$/.exec(name);
-  if (wave) return `Wave ${wave[1]}`;
-  if (name === 's01-axe-baseline') return 'S01 baseline (axe-core only)';
-  return name;
-}
-
-/** The files that make up the progression table: the S01 baseline and each wave's result. */
-export const isHistoryFile = (name: string) =>
-  name === 's01-axe-baseline' || /^wave\d+$/.test(name);
 
 function table(header: string[], rows: string[][]): string {
   return [
@@ -198,7 +154,7 @@ export function renderBenchmark(
           ['Findings', String(r.findings.total)],
           [
             'Noise in correct-pattern files and stories',
-            String(r.correctPatternNoise?.length ?? 0),
+            String((r.correctFileNoise ?? r.correctPatternNoise ?? []).length),
           ],
         ],
       ),

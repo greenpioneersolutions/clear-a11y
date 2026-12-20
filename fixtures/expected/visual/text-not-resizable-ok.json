@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-not-resizable-ok.html",
+  "title": "Summer sale: banner text sized in rem",
+  "correctPattern": true,
+  "issues": []
+}

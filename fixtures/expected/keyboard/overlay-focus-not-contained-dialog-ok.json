@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/overlay-focus-not-contained-dialog-ok.html",
+  "title": "Delivery: modal dialog that keeps focus inside",
+  "correctPattern": true,
+  "issues": []
+}

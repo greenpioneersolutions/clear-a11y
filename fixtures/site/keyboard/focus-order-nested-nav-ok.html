@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Site menu: Tab returns from the open sub-menu to the next item</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 8px; }
+      nav { position: relative; padding-bottom: 3em; border-bottom: 1px solid #595959; }
+      .menu, .subnav ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+      .menu a, .menu .here { display: block; padding: 0.25em 0.75em; color: #1a1a1a; }
+      .menu .here { font-weight: bold; background: #e6e6e6; }
+      .subnav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+      .subnav a { padding: 0.25em 0.75em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern, after the W3C "Before and After" demo header: the current item ("Shop",
+           not a link) holds a sub-menu drawn below the menu row. Tab goes Home, the sub-menu's
+           links, then back up to News, the item after Shop. The jump up follows the menu's
+           structure, so it is not a backward jump (2.4.3). -->
+      <nav aria-label="Site">
+        <ul class="menu">
+          <li><a id="home" href="#home-page">Home</a></li>
+          <li>
+            <span class="here" aria-current="page">Shop</span>
+            <div class="subnav">
+              <ul>
+                <li><a id="shoes" href="#shoes-page">Shoes</a></li>
+                <li><a id="jackets" href="#jackets-page">Jackets</a></li>
+              </ul>
+              <a id="sale" href="#sale-page">Sale</a>
+            </div>
+          </li>
+          <li><a id="news" href="#news-page">News</a></li>
+          <li><a id="help" href="#help-page">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Shop</h1>
+      <p>Trail running shoes and jackets for every season.</p>
+    </main>
+  </body>
+</html>

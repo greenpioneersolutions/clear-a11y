@@ -14,7 +14,7 @@ A page with no `<title>` element, or with a `<title>` that is empty or only spac
 
 Only the top-level page is checked, not the pages inside its frames. The usual causes are templates and pages built outside the main layout (error pages, prototypes, generated reports), and single-page apps whose `index.html` has an empty `<title>` that is meant to be filled in by script.
 
-axe only checks that a title exists. It can't tell whether the title describes the page, or whether every page of a site has the same title ("Home", or just the company name), so a person needs to check that. It also sees only the title the page has at the moment of the scan: in a single-page app, scan each view (each URL or state) to check that the title changes with it.
+axe only checks that a title exists. It can't tell whether the title describes the page, or whether every page of a site has the same title ("Home", or just the company name), so a person needs to check that. engine-at catches some of these on its own: a framework default or placeholder title ([`at/page-title-default`](../at/page-title-default.md)), a second `<title>` that fits the page better than the first ([`at/page-title-multiple`](../at/page-title-multiple.md)), and an inner page titled with only the site name ([`at/page-title-site-name-only`](../at/page-title-site-name-only.md)). axe also sees only the title the page has at the moment of the scan: in a single-page app, scan each view (each URL or state) to check that the title changes with it.
 
 ## Who it affects
 

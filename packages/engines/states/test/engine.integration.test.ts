@@ -160,6 +160,39 @@ describe('engine-states (integration)', () => {
     ]);
   });
 
+  it('finds custom ARIA controls that change the context when their value changes (3.2.2)', async () => {
+    const findings = await run('states/context-change-on-input-custom.html');
+    const expected = {
+      '#language': { change: 'navigation', control: 'combobox' },
+      '#store-list': { change: 'navigation', control: 'listbox' },
+      '#prices-vat': { change: 'form-submit', control: 'switch' },
+      '#currency-usd': { change: 'navigation', control: 'radio' },
+    };
+    for (const [selector, data] of Object.entries(expected)) {
+      const f = expectFinding(findings, { ruleId: 'states/context-change-on-input', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ ...data, aria: true });
+    }
+    const language = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#language',
+    });
+    expect(language.evidence.data).toMatchObject({
+      value: 'Nederlands',
+      keys: ['ArrowDown', 'ArrowDown', 'Enter'],
+    });
+    expect(String(language.evidence.data?.['detail'])).toMatch(/\?lang=nl$/);
+    expect(
+      expectFinding(findings, { ruleId: 'states/context-change-on-input', selector: '#store-list' })
+        .evidence.data,
+    ).toMatchObject({ keys: ['ArrowDown'] });
+    expect(findings.map((x) => `${x.ruleId} ${x.target.selector}`).sort()).toEqual(
+      Object.keys(expected)
+        .map((s) => `states/context-change-on-input ${s}`)
+        .sort(),
+    );
+  });
+
   it.each(correctPatternPages)('reports nothing on the correct-pattern page %s', async (page) => {
     expectNoFinding(await run(page));
   });

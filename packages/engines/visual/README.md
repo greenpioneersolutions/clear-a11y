@@ -27,7 +27,9 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 | -------------------------------------- | ------------- | --------------------------------------- | -------------------------------------------------------------------- |
 | `visual/reflow-horizontal-scroll`      | 1.4.10        | violation                               | Page scrolls sideways at 320 × 256 CSS px; reports root causes       |
 | `visual/reflow-two-dimensional`        | 1.4.10        | needs-review                            | Sideways-scrolling regions that aren't tables, code, maps, media     |
-| `visual/text-resize-clipped`           | 1.4.4         | violation (zoom) / likely (text-only)   | Text cut off at the 200% zoom layout or with font sizes doubled      |
+| `visual/text-resize-clipped`           | 1.4.4         | violation (zoom) / likely (text-only)   | Text cut off at the 200% zoom layouts or with font sizes doubled     |
+| `visual/text-not-resizable`            | 1.4.4         | violation / needs-review                | Text that doesn't grow with zoom or text size (F94, `vw` text)       |
+| `visual/control-text-not-resized`      | 1.4.4         | likely                                  | Form control text fixed in px/pt while the page text grows (F80)     |
 | `visual/text-spacing-clipped`          | 1.4.12        | violation (clipped) / likely (overlap)  | Text cut off or overlapping with the WCAG text-spacing overrides     |
 | `visual/text-overlap`                  | 1.4.4, 1.4.10 | likely                                  | Text running into other text or controls after resize or reflow      |
 | `visual/contrast-over-background`      | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of text over images, gradients, overlaps         |
@@ -43,7 +45,9 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 
 Each rule has a page in [`docs/rules/visual/`](../../../docs/rules/visual/) with the measurement method and its limits. Plain solid-color text contrast is left to axe-core in `@clear-a11y/engine-static`, so findings are never duplicated.
 
-Text contrast reads the text color in any CSS Color 4 form the browser reports (`oklch()`, `lab()`, `color(display-p3 ...)` and the rest; `parseCssColor`), and it measures text inside open shadow roots and same-origin frames. The page walk behind that is `src/lib/composed.ts`, installed in the page as `window.__ca11yComposed` next to the probe; the other checks still walk the top document only and can switch to it.
+Text contrast reads the text color in any CSS Color 4 form the browser reports (`oklch()`, `lab()`, `color(display-p3 ...)` and the rest; `parseCssColor`), and it measures text inside open shadow roots and same-origin frames. The page walk behind that is `src/lib/composed.ts`, installed in the page as `window.__ca11yComposed` next to the probe. The text resize checks use it too: clipping boxes (shared with text spacing and reflow) and text sizes are measured in open shadow roots and same-origin frames. The other checks still walk the top document only and can switch to it.
+
+Text resize (1.4.4) lays the page out at half the viewport and, from viewports wider than 1024 px, at 512 × 320 (200% zoom of a 1024 × 640 window). It counts boxes that only start clipping in those layouts (a fixed height from a media query), compares font sizes across the layouts and with the browser's default text size doubled (Chromium's font size setting, through CDP `Page.setFontSizes`), and restores the viewport and the setting afterwards.
 
 ## Configuration
 
@@ -76,7 +80,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
 
 `targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review`. Slow checks (contrast, non-text contrast, hover) stop early when the engine's time budget (80% of `timeoutMs`, at least 5 seconds) is nearly used up. The engine then reports the page view as cut short, and the scan result lists it in `incompletePages`, so findings missing there don't count as fixed (ADR 0026).
 
-The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `glyphContrast`, `decodePng`, `readImageAnimation` and more.
+The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `effectiveGrowth`, `zoomLayouts`, `glyphContrast`, `decodePng`, `readImageAnimation` and more.
 
 ## Development
 

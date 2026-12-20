@@ -54,6 +54,49 @@ describe('states/context-change-on-input', () => {
     ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
   });
 
+  it('asks for review when Enter on a suggestion in an editable combobox loads a page or submits', () => {
+    expect(
+      detectContextChangeOnInput(obs({ navigations: ['http://x/?q=a'], acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
+    expect(
+      detectContextChangeOnInput(obs({ submitted: ['#search'], acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'form-submit', tier: 'needs-review' });
+    // Other changes after a suggestion stay likely: Enter doesn't explain a window or moved focus.
+    expect(
+      detectContextChangeOnInput(obs({ focusMovedTo: '#next', acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'focus-moved', tier: 'likely' });
+    // ...unless the combobox closed with it: Enter opened a result (a search or command palette),
+    // like a link, and no setting persists in a control that is gone.
+    expect(
+      detectContextChangeOnInput(
+        obs({ focusMovedTo: '#result-h', acceptedSuggestion: true, controlHidden: true }),
+      ),
+    ).toBeNull();
+    expect(
+      detectContextChangeOnInput(
+        obs({
+          visibleBefore: 50,
+          visibleRemoved: 40,
+          acceptedSuggestion: true,
+          controlHidden: true,
+        }),
+      ),
+    ).toBeNull();
+    // A closed control doesn't excuse moved focus without Enter on a suggestion, or a page load.
+    expect(
+      detectContextChangeOnInput(obs({ focusMovedTo: '#next', controlHidden: true })),
+    ).toMatchObject({ kind: 'focus-moved', tier: 'likely' });
+    expect(
+      detectContextChangeOnInput(
+        obs({ navigations: ['http://x/?q=a'], acceptedSuggestion: true, controlHidden: true }),
+      ),
+    ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
+    // A select-only combobox (no suggestion) that loads a page is likely, as a native select is.
+    expect(detectContextChangeOnInput(obs({ navigations: ['http://x/?lang=nl'] }))).toMatchObject({
+      tier: 'likely',
+    });
+  });
+
   it('asks for review when most of the page is replaced', () => {
     expect(detectContextChangeOnInput(obs({ visibleBefore: 50, visibleRemoved: 40 }))).toEqual({
       kind: 'content-replaced',

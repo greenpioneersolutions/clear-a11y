@@ -27,6 +27,42 @@ export interface DisclosureObservation {
   after: Record<'Enter' | 'Space' | 'click', DisclosureState>;
 }
 
+/** Where the controlled region was drawn, read in the page. */
+export interface RegionPlacement {
+  /** Client-rect edges in CSS pixels. */
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  /** The region or an ancestor is `position: fixed`, so scrolling never brings it into view. */
+  fixed: boolean;
+  viewport: { width: number; height: number };
+  scroll: { x: number; y: number };
+  /** The page's scrollable size (`scrollWidth` and `scrollHeight` of the root). */
+  page: { width: number; height: number };
+}
+
+/**
+ * True when the region is rendered but placed where nobody can see it: an off-canvas drawer moved
+ * past the viewport edge (for a fixed box), or a box beyond the page's scrollable area. Such a
+ * region is closed for sighted users, so aria-expanded="false" is correct for it.
+ */
+export function isOffCanvas(p: RegionPlacement): boolean {
+  if (p.fixed) {
+    return (
+      p.right <= 0 || p.bottom <= 0 || p.left >= p.viewport.width || p.top >= p.viewport.height
+    );
+  }
+  const left = p.left + p.scroll.x;
+  const top = p.top + p.scroll.y;
+  return (
+    p.right + p.scroll.x <= 0 ||
+    p.bottom + p.scroll.y <= 0 ||
+    left >= p.page.width ||
+    top >= p.page.height
+  );
+}
+
 const base = { ruleId: disclosureKeyboardRule.id };
 
 const toggled = (initial: DisclosureState, s: DisclosureState) =>

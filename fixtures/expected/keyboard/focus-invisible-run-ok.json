@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-invisible-run-ok.html",
+  "title": "Harbour photos: a closed menu that leaves the Tab order",
+  "correctPattern": true,
+  "issues": []
+}

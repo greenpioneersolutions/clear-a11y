@@ -30,6 +30,7 @@ const findings = await engine.run(pageContext); // PageContext from @clear-a11y/
 7. **Virtual screen reader** (every state). [Guidepup's Virtual Screen Reader](https://github.com/guidepup/virtual-screen-reader) (MIT) is loaded into the page from its installed browser bundle over the DevTools protocol (so a strict Content-Security-Policy doesn't block it). It reads the page item by item, then navigates by heading and by landmark, and records the phrase it would speak at each stop. Pure functions in `src/lib/spoken.ts` check that reading for content shown in another order than it is read, holes in the heading outline, landmarks that sound the same, and repeated or long announcements. It never focuses or clicks, and its findings are never `violation` (`capVirtualTier`): it is a model of a screen reader. Each finding has the spoken phrase in `evidence.announcement` and `evidence.data.source: "virtual-screen-reader"`.
 8. **Interaction probes** (default state). A listener spy, installed before the page's scripts, records which event types have listeners on which elements. On a fresh load the engine reads motion listeners and drag/swipe targets, dispatches a cancelable `paste` on password and code fields, presses (without releasing) elements that only listen for pointer down, and, when the page has a document-level key listener, presses single-character keys with nothing focused. Keys that do something are pressed again after flipping each visible checkbox or switch named for shortcuts (and those behind a "Keyboard shortcuts" button), so a working off or remap setting is not reported.
 9. **Transient message probe** (default state). On a fresh load, the engine focuses fields that have a focus handler and presses plain buttons that have a click handler, and watches for text that appears and then hides itself before it could be read (2 s plus 0.5 s per word). It only waits while a timer started by the action is pending or an animation or transition is running, and it ignores text that goes when the action moves the view on (the next question or step).
+10. **Page-title checks** (default state, once per page). Reads every HTML `<title>`, `document.title`, the first `<h1>` that isn't only a logo link, the first heading in `<main>` and the links to the home page, and judges them with pure functions (2.4.2): a title that is a starter template's default, an editor placeholder, a web address, a file name or an unfilled template value; a second `<title>` that fits the page better than the first, the one browsers use; and an inner page titled with only the site name. A missing or empty title is `engine-static`'s. Titles compared across pages and routes need more than one page view and belong to `runner`; whether a title describes its page in other words is left to the AI layer.
 
 The engine mutates the page, so the runner gives it a fresh page load per state. What its announcement recorder hears after presses, form submits and replays is also shared as observations, so the AI `aria-communication` judge can review what the messages say ([ADR 0018](../../docs/adr/0018-engine-observations.md)).
 
@@ -85,6 +86,14 @@ The engine mutates the page, so the runner gives it a fresh page load per state.
 | `at/announcement-order`                | 1.3.2               | `likely`                  | The pieces of a control's name are read in another order than shown                |
 
 Rule pages: [`docs/rules/at/`](../../../docs/rules/at/). Roles that axe-core's `aria-required-attr`, `button-name` and similar rules already report are left to `engine-static`.
+
+Page title (2.4.2), read once per page:
+
+| Rule                           | WCAG  | Tier           | Catches                                                                                                     |
+| ------------------------------ | ----- | -------------- | ----------------------------------------------------------------------------------------------------------- |
+| `at/page-title-default`        | 2.4.2 | `likely`       | Title is a framework default, a placeholder, a URL, a file name or an unfilled template value ("React App") |
+| `at/page-title-multiple`       | 2.4.2 | `needs-review` | More than one `<title>`, and a later one fits the page better than the first (the one browsers use)         |
+| `at/page-title-site-name-only` | 2.4.2 | `needs-review` | Inner page titled with only the site name, or only the site part of its heading                             |
 
 ## Configuration
 

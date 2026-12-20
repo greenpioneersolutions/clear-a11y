@@ -1,0 +1,15 @@
+{
+  "page": "visual/control-text-not-resized.html",
+  "title": "Contact us: the email field keeps a fixed text size",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/control-text-not-resized#1",
+      "wcag": ["1.4.4"],
+      "selector": "#contact-email",
+      "layer": "visual",
+      "description": "The email field's text is fixed at 12pt, so it doesn't grow when the text size is raised while the labels around it double (F80).",
+      "ruleId": "visual/control-text-not-resized"
+    }
+  ]
+}

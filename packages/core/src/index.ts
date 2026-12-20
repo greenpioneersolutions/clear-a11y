@@ -17,3 +17,4 @@ export * from './recommendation.js';
 export * from './tickets.js';
 export * from './fix.js';
 export * from './instruction-text.js';
+export * from './instance-key.js';

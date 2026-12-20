@@ -38,6 +38,7 @@ import {
   isEntirelyObscured,
   userCanRevealByEscape,
 } from '../rules/focus-obscured.js';
+import { detectFocusInvisibleRun, focusInvisibleRunRule } from '../rules/focus-invisible-run.js';
 import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
 import { detectFocusRemoved, focusRemovedRule } from '../rules/focus-removed.js';
 import {
@@ -50,6 +51,12 @@ import {
   keyboardTrapRule,
   parseAdvisedExitKeys,
 } from '../rules/keyboard-trap.js';
+import {
+  detectDialogFocusNotContained,
+  detectOverlayFocusNotContained,
+  dialogContainTier,
+  overlayFocusNotContainedRule,
+} from '../rules/overlay-focus-not-contained.js';
 import {
   detectOverlayFocusNotMoved,
   overlayFocusNotMovedRule,
@@ -72,7 +79,7 @@ import {
 import { startContextWatch, type ContextWatch } from './context-watch.js';
 import { collectClickCandidates } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
-import { closeOverlay, findOverlay } from './overlay.js';
+import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
 import { probeOverlays } from './overlay-probe.js';
 import {
   countTabbable,
@@ -376,6 +383,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(walk, out);
   await reportFocusVisible(walk, measures, out);
+  await reportInvisibleRuns(walk, measures, out);
   // Default state only, like the skip links: the frames are the same in every state.
   if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
   await checkClickable(ctx, walk, options, out);
@@ -577,22 +585,102 @@ async function checkOverlay(
 
   // Re-open the state so the walk and the other checks see the overlay. The reload drops the
   // helpers, so a failed replay must never fall through to the walk.
-  if (!meta?.replay) return null;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
-      await meta.replay(page);
-      await preparePage(page);
-      return (await findOverlay(page, trigger))?.selector ?? null;
-    } catch (err) {
-      ctx.log.warn('could not replay overlay state', {
-        state: ctx.state,
-        attempt,
-        error: String(err),
-      });
-      if (attempt >= REOPEN_ATTEMPTS) return STATE_LOST;
+  const replay = meta?.replay;
+  if (!replay) return null;
+  const reopen = async (): Promise<OverlayInfo | null | typeof STATE_LOST> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
+        await replay(page);
+        await preparePage(page);
+        return await findOverlay(page, trigger);
+      } catch (err) {
+        ctx.log.warn('could not replay overlay state', {
+          state: ctx.state,
+          attempt,
+          error: String(err),
+        });
+        if (attempt >= REOPEN_ATTEMPTS) return STATE_LOST;
+      }
     }
+  };
+  const reopened = await reopen();
+  if (reopened === STATE_LOST || reopened === null) return reopened;
+  // Declared dialogs: Tab and Shift+Tab stay inside while it is open (#196). Runs on the reopened
+  // dialog, after the close checks, so its presses can't change where focus lands on close.
+  if (!isDialogKind(meta?.kind)) return reopened.selector;
+  const stillOpen = await checkDialogContained(ctx, reopened, trail, out);
+  if (stillOpen) return reopened.selector;
+  // The presses closed the dialog (it closes when focus leaves): open it again for the walk.
+  const again = await reopen();
+  return again === STATE_LOST || again === null ? again : again.selector;
+}
+
+/**
+ * keyboard/overlay-focus-not-contained on a dialog the state explorer opened: from its first
+ * control, press Tab, then Shift+Tab, and report the first press that puts focus on the page
+ * behind it while it is open. One finding per dialog. Returns whether the dialog is still open.
+ */
+async function checkDialogContained(
+  ctx: PageContext,
+  overlay: OverlayInfo,
+  trail: readonly FocusStop[],
+  out: Findings,
+): Promise<boolean> {
+  const { page } = ctx;
+  const kind = ctx.stateMeta?.kind;
+  const forward = await containSteps(page, overlay.selector, overlay.focusables, 'Tab');
+  const forwardEscaped = detectOverlayFocusNotContained(forward) !== null;
+  const backward =
+    forward.length > 0 && !forwardEscaped && (await page.evaluate(isOpen, overlay.selector))
+      ? await containSteps(page, overlay.selector, overlay.focusables, 'Shift+Tab')
+      : [];
+  const escaped = detectDialogFocusNotContained(forward, backward);
+  if (escaped) {
+    const tier = dialogContainTier(overlay.modal);
+    const promise =
+      overlay.modal === 'native'
+        ? 'opened with `showModal()`'
+        : overlay.modal === 'aria'
+          ? 'marked `aria-modal="true"`'
+          : null;
+    await out.add(
+      {
+        rule: overlayFocusNotContainedRule,
+        selector: overlay.selector,
+        tier,
+        confidence: tier === 'likely' ? 0.8 : 0.55,
+        message: `While this ${kind ?? 'dialog'}${promise ? `, ${promise},` : ''} is open, ${escaped.key} moves keyboard focus out of it to ${escaped.selector ? `\`${escaped.selector}\`` : 'the page'} behind it. ${WHO} lose their place under the dialog, and screen reader users may read the page it covers.`,
+        ...(tier === 'needs-review'
+          ? {
+              question:
+                'Is this dialog modal, meant to be dealt with before the rest of the page? If so, focus should stay inside it until it is closed.',
+            }
+          : {}),
+        evidence: {
+          focusPath: [
+            ...trail,
+            { index: trail.length, selector: overlay.selector, name: 'inside the dialog' },
+            {
+              index: trail.length + 1,
+              selector: escaped.selector ?? 'body',
+              name: `focus after ${escaped.key}`,
+            },
+          ],
+          data: {
+            overlay: overlay.selector,
+            kind,
+            modal: overlay.modal,
+            key: escaped.key,
+            presses: escaped.index + 1,
+            escapedTo: escaped.selector,
+          },
+        },
+      },
+      undefined,
+    );
   }
+  return page.evaluate(isOpen, overlay.selector);
 }
 
 async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> {
@@ -614,6 +702,47 @@ async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> 
         evidence: {
           focusPath: path,
           data: { from: prev.selector, to: next.selector, fromRect: prev.rect, toRect: next.rect },
+        },
+      },
+      undefined,
+    );
+  }
+}
+
+/**
+ * 2.4.3: two or more Tab presses in a row land on stops nobody can see (#196). One finding per run,
+ * about the order; each stop keeps its own keyboard/focus-not-visible finding (2.4.7), so this one
+ * claims 2.4.3 only (docs/decisions/2026-12-19-invisible-focus-one-finding.md).
+ */
+async function reportInvisibleRuns(
+  walk: WalkResult,
+  measures: ReadonlyMap<number, FocusMeasure>,
+  out: Findings,
+): Promise<void> {
+  const hidden = walk.stops.map((s) => measures.get(s.index)?.indicator === 'hidden');
+  for (const [first, last] of detectFocusInvisibleRun(hidden)) {
+    const run = walk.stops.slice(first, last + 1);
+    const start = run[0] as WalkStop;
+    const before = first > 0 ? (walk.stops[first - 1] as WalkStop) : undefined;
+    const after = walk.stops[last + 1];
+    await out.add(
+      {
+        rule: focusInvisibleRunRule,
+        selector: start.selector,
+        role: start.role,
+        name: start.name,
+        confidence: 0.75,
+        message: `${run.length} Tab presses in a row${before ? ` after ${label(before)}` : ''} put focus on elements nobody can see (${run.map(label).join(', ')}), before it ${after ? `reaches ${label(after)}` : 'leaves the page'}. ${WHO} press Tab and focus seems to vanish, so they lose their place.`,
+        evidence: {
+          focusPath: pathAround(walk.stops, first).concat(
+            walk.stops.slice(first + PATH_WINDOW + 1, last + 2).map((s) => toFocusStop(s)),
+          ),
+          data: {
+            stops: run.map((s) => ({
+              selector: s.selector,
+              hidden: measures.get(s.index)?.hidden ?? 'clipped',
+            })),
+          },
         },
       },
       undefined,

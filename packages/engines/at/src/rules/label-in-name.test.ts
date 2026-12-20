@@ -26,6 +26,29 @@ describe('at/label-in-name', () => {
     expect(detectLabelInName({ ...base, nameSource: 'contents', name: 'Search' })).toBe(false);
   });
 
+  it('does not take the value a combobox, slider or text box shows for its label', () => {
+    // APG select-only combobox: "Region" labels it (aria-labelledby), "All regions" is its value.
+    const combo = { role: 'combobox', name: 'Region', nameSource: 'aria-labelledby' };
+    expect(
+      detectLabelInName({ ...combo, visibleLabel: 'All regions', labelFromContent: true }),
+    ).toBe(false);
+    expect(
+      detectLabelInName({
+        role: 'slider',
+        name: 'Distance',
+        nameSource: 'aria-label',
+        visibleLabel: '25 km',
+        labelFromContent: true,
+      }),
+    ).toBe(false);
+    // A <label> is still the label of a text field or combobox.
+    expect(detectLabelInName({ ...combo, visibleLabel: 'Area', labelFromContent: false })).toBe(
+      true,
+    );
+    // Roles named from content still have their label in their own text.
+    expect(detectLabelInName({ ...base, labelFromContent: true })).toBe(true);
+  });
+
   it('skips icon-only controls and one-character symbols', () => {
     expect(detectLabelInName({ ...base, visibleLabel: '' })).toBe(false);
     expect(detectLabelInName({ ...base, visibleLabel: 'X', name: 'Close' })).toBe(false);

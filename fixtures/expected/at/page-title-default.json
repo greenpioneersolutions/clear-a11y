@@ -1,0 +1,15 @@
+{
+  "page": "at/page-title-default.html",
+  "title": "Order history titled with the React App default",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-title-default#1",
+      "wcag": ["2.4.2"],
+      "selector": "title",
+      "layer": "at",
+      "description": "The page title is \"React App\", the Create React App default, so it doesn't say this is the order history page (F25).",
+      "ruleId": "at/page-title-default"
+    }
+  ]
+}
