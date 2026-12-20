@@ -115,7 +115,7 @@ On two BAD "before" pages, W3C fails 1.4.3 because of technique F24: a foregroun
 
 ### Fixed after the first run
 
-The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in `docs/DECISIONS.md`, 2026-12-07):
+The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in [`docs/decisions/2026-12-07-false-violations-found-by-the-external-benchmark.md`](decisions/2026-12-07-false-violations-found-by-the-external-benchmark.md)):
 
 - **`keyboard/keyboard-trap` (2, ACT passed examples).** The page tells users which key leaves the widget ("Press Ctrl+M to exit"). ACT rule 80af7b accepts that. The engine now reads modifier key combinations from the page text, presses them, and reports a trap only if focus still can't leave. [Rule page](rules/keyboard/keyboard-trap.md).
 - **`visual/text-resize-clipped` (3).** Two ACT examples shorten text on purpose (`white-space: nowrap` with an ellipsis, or a box exactly one line tall). ACT rule 59br37 lists both as exceptions, but the full text may still be missing, so these are now `needs-review` with a question. The GDS marquee page was measured mid-scroll; `<marquee>` and endlessly scrolling text are now skipped. [Rule page](rules/visual/text-resize-clipped.md).

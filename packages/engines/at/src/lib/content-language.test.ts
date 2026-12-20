@@ -85,8 +85,8 @@ describe('text helpers', () => {
 });
 
 describe('judgeLanguage with eld', () => {
-  // The strings docs/DECISIONS.md relies on, through the real detector, so a threshold or eld
-  // change that brings them back shows up here.
+  // The strings the decision relies on (docs/decisions/2026-12-13-content-language-is-checked-with-an-offline-n-gram-detector.md),
+  // through the real detector, so a threshold or eld change that brings them back shows up here.
   it('keeps the ACT failing strings detectable from 10 letters', async () => {
     const d = await loadLanguageDetector();
     expect(judgeLanguage('Bonne année !', 'nl', d, { minLetters: 10 })?.detected).toBe('fr');

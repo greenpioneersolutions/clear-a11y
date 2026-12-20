@@ -1,0 +1,5 @@
+## 2026-12-04: Scheduled scans: SQLite schedules, UTC cron, diffs per run (ADR 0010)
+
+- **Decision:** Schedules and their run history live in SQLite (`createScheduleStore` in `@clear-a11y/queue`), also when the queue is BullMQ. Cron is five fields or a macro, UTC only, at most once every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES` (15), at most `CLEAR_A11Y_MAX_SCHEDULES` (50). A scheduler loop in the server claims due schedules atomically; missed run times collapse into one run; a slot is skipped while the previous run is in progress. Each successful run is diffed against the schedule's previous successful run and the diff is stored next to the report.
+- **Why:** Works in the default setup with no Redis; atomic claims let several processes share the file; the limits keep an API client from turning the server into a load generator.
+- **Alternatives:** BullMQ repeatable jobs (Redis only); a cron library (a dependency for ~150 lines we test ourselves); local time zones (ambiguous around DST; later).

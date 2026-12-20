@@ -1,0 +1,8 @@
+## 2026-12-04: Retest details
+
+- **Decision:** ADR number 0016. ADRs 0004 to 0015 are on `main` (run analytics, overlapping rules, run diff, watch mode, finding-linked knowledge, voice control, scheduled scans, remote MCP, browser egress guard, virtual screen reader, keyboard widget contracts, real screen reader confirmation).
+- **Decision:** Retest fixtures live in `fixtures/site/retest/` (`before.html`, `after.html`, `ok.html`) and are part of the benchmark like any other page. `after.html` expects one issue no engine catches today: `#notify` has `tabindex` and `role="button"` but Enter and Space do nothing. Retest's fix checks catch it; a keyboard rule that runs the same activation check on every page is a follow-up.
+- **Decision:** `clear-a11y retest` writes to `.clear-a11y/retest` by default, so it never overwrites the report it reads. `scan --previous` keeps scan's default and prints a note when it replaces the previous report.
+- **Decision:** The guided-review export is read loosely: only its `manual` array of findings is used. The export format is still on an unmerged branch, so retest ignores every other field. Manual findings that name an automated rule are re-checked with that rule's engine; others become `not-verifiable` questions.
+- **Decision:** The HTML report draws retest check marks with CSS generated content on an empty `aria-hidden` span. As text, axe-core reported each mark as a `needs-review` contrast item ("only non-text characters"), and the dogfood scan requires zero findings.
+- **Why:** Each keeps a fresh fork offline and deterministic, and keeps our own UI at zero findings.

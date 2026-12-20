@@ -56,7 +56,7 @@ Scanning (S01), browser/PageContext types (S01), engines, HTML/SARIF reports, CI
 
 ## Files to create/change
 
-`packages/core/**`, `packages/test-utils/**`, `packages/runner/{package.json,src/index.ts,src/benchmark/**}`, `fixtures/{package.json,site/**,expected/**,scripts/serve.mjs,README.md}`, `tools/bench/**`, `nx.json` (`bench:run` target default: inputs `fixtures/**`, `^production`; outputs `{workspaceRoot}/bench-results/latest.*`), `bench-results/.gitkeep`, `docs/DECISIONS.md`.
+`packages/core/**`, `packages/test-utils/**`, `packages/runner/{package.json,src/index.ts,src/benchmark/**}`, `fixtures/{package.json,site/**,expected/**,scripts/serve.mjs,README.md}`, `tools/bench/**`, `nx.json` (`bench:run` target default: inputs `fixtures/**`, `^production`; outputs `{workspaceRoot}/bench-results/latest.*`), `bench-results/.gitkeep`, `docs/decisions/`.
 
 ## Tests
 
@@ -84,7 +84,7 @@ Later slices may refine these pages but must keep ids stable.
 
 ## Docs to update
 
-`packages/core/README.md`, `packages/test-utils/README.md`, `fixtures/README.md` (how to add a fixture, schema, matching rule), `tools/bench/README.md` (metrics, matching, how to read deltas), `docs/DECISIONS.md` (hash choice, evidence `html` field and repo-finding convention as S00 refinements of the Finding shape per ADR 0001).
+`packages/core/README.md`, `packages/test-utils/README.md`, `fixtures/README.md` (how to add a fixture, schema, matching rule), `tools/bench/README.md` (metrics, matching, how to read deltas), `docs/decisions/` (hash choice, evidence `html` field and repo-finding convention as S00 refinements of the Finding shape per ADR 0001).
 
 ## Acceptance criteria
 

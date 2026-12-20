@@ -42,7 +42,7 @@ Thresholds are chosen against the seeded correct-pattern pages and ACT's passing
 - `packages/engines/at/test/engine.integration.test.ts`: a test per rule.
 - `packages/engines/at/README.md`: rule rows.
 - Fixtures (rule generator): `fixtures/site/at/<rule>.html` and `<rule>-ok.html`, with `fixtures/expected/at/*.json`. `fixtures/expected/wcag/1-3-1-info-relationships.json`: layer `static` → `at` (engine-at is what catches it now).
-- Docs: `docs/rules/at/<rule>.md` (generator stub, filled in); `docs/DECISIONS.md` (append).
+- Docs: `docs/rules/at/<rule>.md` (generator stub, filled in); `docs/decisions/` (new file).
 
 ## Tests
 

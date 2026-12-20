@@ -1,0 +1,46 @@
+name: PR title
+
+# Pull requests are squash-merged, so the title becomes the commit message on main and, through
+# nx release, the changelog line. This checks that it is a Conventional Commit.
+#
+# Fork-safe: runs on pull_request (never pull_request_target), uses no secrets and no third-party
+# actions, and only needs read access. The title is passed through an environment variable and is
+# never interpolated into the script, so a crafted title can't inject shell commands.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-title:
+    name: Conventional Commits title
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        shell: bash
+        run: |
+          # <type>(<optional scope, or scopes separated by commas>)<optional !>: <summary>
+          scope='[a-z0-9][a-z0-9._/-]*'
+          pattern="^(feat|fix|docs|chore|refactor|test|perf|ci|build|style|revert)(\\(${scope}(, ?${scope})*\\))?!?: [^[:space:]].*\$"
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "PR title is a Conventional Commit."
+            exit 0
+          fi
+          {
+            echo "### PR title is not a Conventional Commit"
+            echo
+            echo "Expected \`<type>(<scope>): <summary>\`, for example \`feat(engine-keyboard): detect focus traps in modal dialogs\`."
+            echo "Types: feat, fix, docs, chore, refactor, test, perf, ci, build, style, revert. The scope and a \`!\` for breaking changes are optional."
+            echo "PRs are squash-merged, so the title becomes the changelog line. See CONTRIBUTING.md, \"Pull request titles and squash merges\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=PR title::The PR title is not a Conventional Commit: <type>(<scope>): <summary>. See CONTRIBUTING.md."
+          exit 1
