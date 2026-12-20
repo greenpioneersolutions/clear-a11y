@@ -32,9 +32,11 @@ import {
   namesField,
   pickRenderedErrors,
   toLook,
+  type ColorFamily,
   type ErrorChannel,
   type FieldLook,
 } from '../rules/error-color-only.js';
+import { detectValidColorOnly, validColorOnlyRule } from '../rules/valid-color-only.js';
 import {
   contextChangeOnInputRule,
   describeInputChange,
@@ -210,6 +212,12 @@ const CHANNEL_WORDS: Record<ErrorChannel, string> = {
   text: 'text colour',
 };
 
+const FAMILY_WORDS: Record<ColorFamily, string> = {
+  red: 'red',
+  amber: 'orange',
+  green: 'green',
+};
+
 /** Evidence for states/error-color-only: the colours that changed, valid vs error. */
 function colorEvidence(valid: FieldLook, error: FieldLook): Record<string, unknown> {
   const pick = (l: FieldLook) => ({
@@ -226,11 +234,12 @@ function colorEvidence(valid: FieldLook, error: FieldLook): Record<string, unkno
 function reportColorOnly(
   ex: Explorer,
   cue: FieldCues,
-  channels: ErrorChannel[],
+  hit: { channels: ErrorChannel[]; family: ColorFamily },
   input: { state: string; lead: string; data: Record<string, unknown> },
 ): void {
   const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
-  const what = channels.map((c) => CHANNEL_WORDS[c]).join(', ');
+  const what = hit.channels.map((c) => CHANNEL_WORDS[c]).join(', ');
+  const color = FAMILY_WORDS[hit.family];
   keep(
     ex,
     finding(ex, errorColorOnlyRule, {
@@ -238,9 +247,41 @@ function reportColorOnly(
       state: input.state,
       selector: cue.selector,
       name: cue.name,
-      message: `${input.lead.replace('{field}', label).replace('{what}', what)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing.`,
+      message: `${input.lead.replace('{field}', label).replace('{what}', what).replace('{color}', color)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell ${color} from other colours, and screen reader users, can't find the field that needs fixing.`,
       html: cue.html,
-      data: { channels, ariaInvalid: cue.ariaInvalid, ...input.data },
+      data: {
+        channels: hit.channels,
+        color: hit.family,
+        ariaInvalid: cue.ariaInvalid,
+        ...input.data,
+      },
+    }),
+  );
+}
+
+/** Reports one field marked as accepted only by turning green (states/valid-color-only). */
+function reportValidColorOnly(
+  ex: Explorer,
+  cue: FieldCues,
+  channels: ErrorChannel[],
+  state: string,
+  before: FieldLook,
+  after: FieldLook,
+  newText: string[],
+): void {
+  const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
+  const what = channels.map((c) => CHANNEL_WORDS[c]).join(', ');
+  keep(
+    ex,
+    finding(ex, validColorOnlyRule, {
+      tier: 'needs-review',
+      state,
+      selector: cue.selector,
+      name: cue.name,
+      message: `After submitting the form, ${label} turns green (${what}), which seems to mark the answer as accepted. Nothing but colour says so: no text next to it or naming it, no icon. People who can't tell green from red can't tell which answers were accepted and which still need fixing.`,
+      html: cue.html,
+      question: `After submitting, ${label} turns green and nothing else changes. Does the green tell people something they need, such as which answers were accepted, that no text or icon on the page also tells them?`,
+      data: { mode: 'submitted', channels, newText, ...colorEvidence(before, after) },
     }),
   );
 }
@@ -295,9 +336,9 @@ async function findRenderedErrors(ex: Explorer): Promise<void> {
     if (!cue) continue;
     const hit = detectErrorColorOnly({ ...cueInput(cue), valid: c.valid, error: c.error });
     if (!hit) continue;
-    reportColorOnly(ex, cue, hit.channels, {
+    reportColorOnly(ex, cue, hit, {
       state: 'default',
-      lead: `{field} is shown in red ({what}), unlike the other fields of the form, which marks it as wrong.`,
+      lead: `{field} is shown in {color} ({what}), unlike the other fields of the form, which marks it as wrong.`,
       data: { mode: 'rendered', reference: c.reference, ...colorEvidence(c.valid, c.error) },
     });
   }
@@ -366,12 +407,13 @@ async function checkForms(ex: Explorer): Promise<void> {
           if (cue && before && after) {
             const valid = toLook(before);
             const error = toLook(after);
-            const hit = detectErrorColorOnly({ ...cueInput(cue), valid, error });
+            const seen = { ...cueInput(cue), valid, error };
+            const hit = detectErrorColorOnly(seen);
+            const shown = obs.newText[0] ?? '';
             if (hit) {
-              const shown = obs.newText[0] ?? '';
-              reportColorOnly(ex, cue, hit.channels, {
+              reportColorOnly(ex, cue, hit, {
                 state,
-                lead: `After submitting the form, {field} turns red ({what}). The text that appears${shown ? ` ("${shown.slice(0, 80)}")` : ''} doesn't say which field is wrong.`,
+                lead: `After submitting the form, {field} turns {color} ({what}). The text that appears${shown ? ` ("${shown.slice(0, 80)}")` : ''} doesn't say which field is wrong.`,
                 data: {
                   mode: 'submitted',
                   newText: obs.newText,
@@ -379,6 +421,9 @@ async function checkForms(ex: Explorer): Promise<void> {
                   ...colorEvidence(valid, error),
                 },
               });
+            } else {
+              const ok = detectValidColorOnly(seen);
+              if (ok) reportValidColorOnly(ex, cue, ok.channels, state, valid, error, obs.newText);
             }
           }
         }
