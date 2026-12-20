@@ -7,8 +7,12 @@ export const KeyboardOptionsSchema = z.object({
    * so the page view becomes partial and loses its page hash. Raising it trades that back.
    */
   maxStops: z.number().int().positive().default(150),
-  /** Stops whose focus indicator is checked with screenshots (two crops each). */
-  focusVisibleMaxStops: z.number().int().nonnegative().default(40),
+  /**
+   * Stops whose focus indicator is checked with screenshots (two crops each), in Tab order. A
+   * sampling cap: reaching it is not reported. 100 covers the whole Tab order of most pages
+   * (footers included) while keeping the screenshot work per page state bounded.
+   */
+  focusVisibleMaxStops: z.number().int().nonnegative().default(100),
   /** Most findings per rule per page state, so one broken pattern doesn't flood the report. */
   maxFindingsPerRule: z.number().int().positive().default(10),
   /** Padding in CSS px around the element for focus-indicator crops (outlines sit outside the box). */

@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-invisible-stop-ok.html",
+  "title": "Correct pattern: hidden content shows focus or leaves the Tab order",
+  "correctPattern": true,
+  "issues": []
+}

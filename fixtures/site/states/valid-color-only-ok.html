@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Update your details: accepted answers marked in text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; }
+      input.ok { border-color: #1a7f37; }
+      input[aria-invalid='true'] { border-color: #b3261e; }
+      .error { color: #a51d2d; font-size: 14px; margin: 4px 0 0; }
+      .accepted { color: #1a7f37; font-size: 14px; margin: 4px 0 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Update your details</h1>
+      <!-- Correct pattern: an accepted answer turns its border green and also gets the text
+           "Accepted" next to it, so the green is an extra cue. A wrong answer gets a red border and
+           a message next to it. A status region, there from page load, announces the result
+           (4.1.3), so screen reader users hear that the form was checked. -->
+      <p id="details-status" role="status"></p>
+      <form id="details" action="#" novalidate>
+        <div class="field">
+          <label for="details-name">Full name</label>
+          <input
+            id="details-name"
+            type="text"
+            autocomplete="name"
+            value="Jo Bloggs"
+            aria-describedby="details-name-msg"
+          />
+          <p id="details-name-msg" hidden></p>
+        </div>
+        <div class="field">
+          <label for="details-email">Email address</label>
+          <input
+            id="details-email"
+            type="email"
+            autocomplete="email"
+            value="jo@example.com"
+            aria-describedby="details-email-msg"
+          />
+          <p id="details-email-msg" hidden></p>
+        </div>
+        <button type="submit">Save</button>
+      </form>
+    </main>
+    <script>
+      const check = {
+        'details-name': (v) => (v.trim() ? '' : 'Enter your full name'),
+        'details-email': (v) =>
+          !v.trim()
+            ? 'Enter your email address'
+            : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
+              ? ''
+              : 'Enter an email address in the correct format',
+      };
+      document.getElementById('details').addEventListener('submit', (event) => {
+        event.preventDefault();
+        let problems = 0;
+        for (const [id, rule] of Object.entries(check)) {
+          const input = document.getElementById(id);
+          const msg = document.getElementById(id + '-msg');
+          const text = rule(input.value);
+          msg.textContent = text || 'Accepted';
+          msg.className = text ? 'error' : 'accepted';
+          msg.hidden = false;
+          input.classList.toggle('ok', !text);
+          if (text) input.setAttribute('aria-invalid', 'true');
+          else input.removeAttribute('aria-invalid');
+          if (text) problems += 1;
+        }
+        document.getElementById('details-status').textContent = problems
+          ? `There is a problem: ${problems} ${problems === 1 ? 'answer needs' : 'answers need'} fixing.`
+          : 'Your details were saved.';
+      });
+    </script>
+  </body>
+</html>

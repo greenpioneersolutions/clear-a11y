@@ -1,0 +1,31 @@
+{
+  "page": "at/layout-table-header-markup.html",
+  "title": "Concert hall: layout tables with data table markup",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/layout-table-header-markup#1",
+      "wcag": ["1.3.1"],
+      "selector": "#signup-layout",
+      "layer": "at",
+      "description": "A layout table around the sign-up form uses a <th> as its title, beside a spacer image (F46).",
+      "ruleId": "at/layout-table-header-markup"
+    },
+    {
+      "id": "at/layout-table-header-markup#2",
+      "wcag": ["1.3.1"],
+      "selector": "#season-banner",
+      "layer": "at",
+      "description": "A one-cell table uses a <th> as a banner (F46).",
+      "ruleId": "at/layout-table-header-markup"
+    },
+    {
+      "id": "at/layout-table-header-markup#3",
+      "wcag": ["1.3.1"],
+      "selector": "#visit-layout",
+      "layer": "at",
+      "description": "A table marked role=\"presentation\" keeps a <caption> (F46).",
+      "ruleId": "at/layout-table-header-markup"
+    }
+  ]
+}

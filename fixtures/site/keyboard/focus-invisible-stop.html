@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: focus lands on things nobody can see</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      a { color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier 1 (2.4.7): a visually hidden skip link with no :focus style. Tab reaches
+         it first, but it stays clipped to nothing, so nobody can see where focus is. */
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      /* Seeded barrier 2 (2.4.7): a closed off-canvas menu, moved off the left edge but still in
+         the Tab order. Its links take focus while they are out of sight. */
+      .drawer {
+        position: fixed; top: 0; left: 0; width: 260px; height: 100%; padding: 16px;
+        box-sizing: border-box; background: #fff; border-right: 2px solid #1a1a1a;
+        transform: translateX(-100%);
+      }
+      .drawer ul { list-style: none; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <a id="skip" class="sr-only" href="#content">Skip to main content</a>
+    <nav id="drawer" class="drawer" aria-label="Menu">
+      <ul>
+        <li><a id="drawer-home" href="#home">Home</a></li>
+        <li><a id="drawer-shop" href="#shop">Shop</a></li>
+        <li><a id="drawer-contact" href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+    <main id="content" tabindex="-1">
+      <h1>Garden tools</h1>
+      <p>Tab through the page: focus disappears at the start, then again three times.</p>
+      <p><a id="spades" href="#spades">Spades</a> and <a id="rakes" href="#rakes">rakes</a> are in stock.</p>
+    </main>
+  </body>
+</html>

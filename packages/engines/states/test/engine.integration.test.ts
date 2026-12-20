@@ -106,6 +106,33 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, { ruleId: 'states/error-color-only', selector: '#permit-email' });
   });
 
+  it('finds errors marked only in orange (#200)', async () => {
+    const findings = await run('states/error-color-only-amber.html');
+    for (const selector of ['#swim-name', '#swim-phone']) {
+      const f = expectFinding(findings, { ruleId: 'states/error-color-only', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.page.state).toBe('form-empty#swim');
+      expect(f.evidence.data?.['channels']).toEqual(['border', 'background']);
+      expect(f.evidence.data?.['color']).toBe('amber');
+      expect(f.message).toContain('turns orange');
+    }
+  });
+
+  it('asks about an accepted answer marked only in green (#200)', async () => {
+    const findings = await run('states/valid-color-only.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/valid-color-only',
+      selector: '#details-name',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['1.4.1']);
+    expect(f.page.state).toBe('form-invalid#details');
+    expect(f.evidence.data?.['channels']).toEqual(['border']);
+    expect(f.question).toBeTruthy();
+    expectNoFinding(findings, { ruleId: 'states/valid-color-only', selector: '#details-email' });
+    expectNoFinding(findings, { ruleId: 'states/error-color-only' });
+  });
+
   it('finds aria-expanded that never updates', async () => {
     const findings = await run('states/expanded-state-mismatch.html');
     for (const selector of ['#acc-returns', '#acc-delivery']) {

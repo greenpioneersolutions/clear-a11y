@@ -1,0 +1,6 @@
+{
+  "page": "states/error-color-only-brand-ok.html",
+  "title": "Event sign-up: an orange brand form with errors named in text",
+  "correctPattern": true,
+  "issues": []
+}

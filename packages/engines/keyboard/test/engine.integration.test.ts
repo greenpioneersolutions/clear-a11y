@@ -35,6 +35,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-order-backward-ok.html',
       'keyboard/focus-order-two-column-ok.html',
       'keyboard/focus-not-visible-ok.html',
+      'keyboard/focus-shift-only-ok.html',
+      'keyboard/focus-invisible-stop-ok.html',
       'keyboard/focus-obscured-ok.html',
       'keyboard/keyboard-trap-ok.html',
       'keyboard/keyboard-trap-video-ok.html',
@@ -256,6 +258,40 @@ describe('engine-keyboard (integration)', () => {
     expect(f.tier).toBe('needs-review');
     expect(f.wcag).toContain('1.4.11');
     expectNoFinding(findings, { tier: 'violation' });
+  });
+
+  it('asks for review when the focus style only moves the label (border swap)', async () => {
+    const findings = await scan('keyboard/focus-shift-only.html');
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#search',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['2.4.7']);
+    expect(f.evidence.data).toMatchObject({ onlyShift: true });
+    expect(summary(findings)).toEqual(['keyboard/focus-not-visible [needs-review] #search']);
+  });
+
+  it('reports focus that lands on something nobody can see, once per element', async () => {
+    const findings = await scan('keyboard/focus-invisible-stop.html');
+    const skip = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#skip',
+    });
+    expect(skip.tier).toBe('likely');
+    expect(skip.evidence.data).toMatchObject({ hidden: 'clipped', viewportChangedPixels: 0 });
+    for (const selector of ['#drawer-home', '#drawer-shop', '#drawer-contact']) {
+      const f = expectFinding(findings, { ruleId: 'keyboard/focus-not-visible', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ hidden: 'off-screen' });
+    }
+    // One element, one finding: the skip link works, so no skip-link rule reports it as well.
+    expect(summary(findings)).toEqual([
+      'keyboard/focus-not-visible [likely] #skip',
+      'keyboard/focus-not-visible [likely] #drawer-home',
+      'keyboard/focus-not-visible [likely] #drawer-shop',
+      'keyboard/focus-not-visible [likely] #drawer-contact',
+    ]);
   });
 
   it('finds links hidden under a sticky footer', async () => {

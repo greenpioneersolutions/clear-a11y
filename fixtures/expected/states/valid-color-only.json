@@ -1,0 +1,15 @@
+{
+  "page": "states/valid-color-only.html",
+  "title": "Update your details: accepted answers marked only in green",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/valid-color-only#1",
+      "wcag": ["1.4.1"],
+      "selector": "#details-name",
+      "layer": "states",
+      "description": "After submitting with an email address in the wrong format, the email field gets a message, but the accepted name field only turns its border green. Nothing but colour says which answer was accepted.",
+      "ruleId": "states/valid-color-only"
+    }
+  ]
+}

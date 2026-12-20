@@ -1,5 +1,6 @@
-import { ensureHelpers, type Page } from '@clear-a11y/browser';
+import { ensureHelpers, installHelpers, type Page } from '@clear-a11y/browser';
 import type { ClipMeasure } from './clipping.js';
+import { installComposedTree } from './composed.js';
 import type { Box, TextBox } from './geometry.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 
@@ -134,9 +135,15 @@ export interface VisualProbe {
   viewportBox(id: number): Box | undefined;
   /**
    * Scrolls the element into view and returns the box around its own text, in viewport
-   * coordinates. Undefined when it is gone or has no rendered text.
+   * coordinates (the top viewport, for text in a frame). Undefined when it is gone or has no
+   * rendered text.
    */
   textViewportBox(id: number): Box | undefined;
+  /**
+   * For an element in a same-origin frame: the part of the top viewport where that frame shows
+   * its content. Undefined for an element of the top document.
+   */
+  frameBounds(id: number): Box | undefined;
   /** The viewport's size without scrollbars, in CSS pixels. */
   viewportSize(): { width: number; height: number };
   /**
@@ -174,12 +181,14 @@ declare global {
 
 /**
  * Runs inside the page. Must be self-contained: no imports, no closures over module scope.
- * Requires `window.__clearA11y` (ensureHelpers) for selectors and visibility.
+ * Requires `window.__clearA11y` (ensureHelpers) for selectors and visibility, and
+ * `window.__ca11yComposed` (installComposedTree) to reach shadow roots and frames.
  */
 export function installVisualProbe(): void {
   if (Object.prototype.hasOwnProperty.call(window, '__ca11yVisual')) return;
-  // ensureProbe() installs the shared helpers first.
+  // ensureProbe() installs the shared helpers and the composed tree first.
   const H = window.__clearA11y as NonNullable<Window['__clearA11y']>;
+  const C = window.__ca11yComposed;
   const ids = new WeakMap<Element, number>();
   const byId = new Map<number, Element>();
   let next = 1;
@@ -222,10 +231,11 @@ export function installVisualProbe(): void {
       }) ?? null
     );
   };
+  // Composed (C.*) so content in shadow roots and frames is judged by its hosts and frames too.
   const isRendered = (el: Element | null): boolean => {
-    if (el && el.closest('[inert]')) return false;
+    if (el && C.closest(el, '[inert]')) return false;
     const modal = el ? openModal() : null;
-    if (el && modal && !modal.contains(el) && !el.contains(modal)) return false;
+    if (el && modal && !C.contains(modal, el) && !C.contains(el, modal)) return false;
     return isRenderedInPage(el);
   };
   /**
@@ -235,15 +245,16 @@ export function installVisualProbe(): void {
    */
   const contentsSkipped = (parent: Element | null, child: Element): boolean => {
     if (!parent) return false;
-    if (parent instanceof HTMLDetailsElement && !parent.open)
+    // Not `instanceof`: an element in a frame belongs to the frame's realm.
+    if (parent.localName === 'details' && !(parent as HTMLDetailsElement).open)
       return parent.querySelector(':scope > summary') !== child;
-    return getComputedStyle(parent).contentVisibility === 'hidden';
+    return C.style(parent).contentVisibility === 'hidden';
   };
   const isRenderedInPage = (el: Element | null): boolean => {
     if (!el || el === document.documentElement) return true;
     const cached = renderCache.get(el);
     if (cached !== undefined) return cached;
-    const cs = getComputedStyle(el);
+    const cs = C.style(el);
     let ok = true;
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) ok = false;
     else if (
@@ -254,8 +265,8 @@ export function installVisualProbe(): void {
       ok = false;
     else if (cs.clip && cs.clip !== 'auto' && /rect\(\s*0/.test(cs.clip)) ok = false;
     else if (/inset\(\s*50%/.test(cs.clipPath)) ok = false;
-    else if (contentsSkipped(el.parentElement, el)) ok = false;
-    else ok = isRenderedInPage(el.parentElement);
+    else if (contentsSkipped(C.parent(el), el)) ok = false;
+    else ok = isRenderedInPage(C.parent(el));
     renderCache.set(el, ok);
     return ok;
   };
@@ -576,7 +587,12 @@ export function installVisualProbe(): void {
     cs.backgroundImage && cs.backgroundImage !== 'none';
   const alphaOf = (color: string): number => {
     const m = /rgba?\(([^)]+)\)/.exec(color);
-    if (!m) return color === 'transparent' ? 0 : 1;
+    if (!m) {
+      if (color === 'transparent') return 0;
+      // `oklch(... / 0.5)`, `color(srgb ... / 0)`: modern syntax puts alpha after a slash.
+      const slash = /\/\s*([\d.e+-]+)(%?)\s*\)\s*$/i.exec(color);
+      return slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : 1;
+    }
     const a = (m[1] ?? '').split(/[\s,/]+/).filter(Boolean)[3];
     return a === undefined ? 1 : Number(a.replace('%', '')) / (a.endsWith('%') ? 100 : 1);
   };
@@ -586,17 +602,19 @@ export function installVisualProbe(): void {
     el: Element,
     at: { x: number; y: number },
   ): ContrastCandidate['reason'] | undefined => {
-    for (let n: Element | null = el; n; n = n.parentElement) {
-      const cs = getComputedStyle(n);
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const cs = C.style(n);
       if (hasBgImage(cs)) return 'background-image';
       if (alphaOf(cs.backgroundColor) >= 1) break;
     }
-    const stack = document.elementsFromPoint(at.x, at.y);
+    // The element's own root: a shadow root's hit test returns its content and the page around
+    // it; `at` is in the coordinates of the element's own (frame's) viewport.
+    const stack = C.root(el).elementsFromPoint(at.x, at.y);
     const start = stack.indexOf(el);
     if (start < 0) return undefined;
     for (const n of stack.slice(start + 1)) {
-      const cs = getComputedStyle(n);
-      if (n.contains(el)) {
+      const cs = C.style(n);
+      if (C.contains(n, el)) {
         if (hasBgImage(cs)) return 'background-image';
         if (alphaOf(cs.backgroundColor) >= 1) return undefined;
         continue;
@@ -606,24 +624,26 @@ export function installVisualProbe(): void {
     return undefined;
   };
 
-  const inViewport = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+  const inViewport = (x: number, y: number, view: Window = window) =>
+    x >= 0 && y >= 0 && x < view.innerWidth && y < view.innerHeight;
 
   /** True when another element (not the text's own element, content or ancestors) covers part of its text. */
   const textObscured = (el: Element, texts: Text[]): boolean => {
     let samples = 0;
+    const root = C.root(el);
+    const view = C.view(el);
     for (const t of texts) {
-      const range = document.createRange();
+      const range = el.ownerDocument.createRange();
       range.selectNodeContents(t);
       for (const r of Array.from(range.getClientRects())) {
         if (r.width < 1 || r.height < 1) continue;
         for (const fx of [0.1, 0.5, 0.9]) {
           const x = r.left + r.width * fx;
           const y = r.top + r.height / 2;
-          if (!inViewport(x, y)) continue;
+          if (!inViewport(x, y, view)) continue;
           if (++samples > 30) return false;
-          const top = document.elementFromPoint(x, y);
-          if (top && top !== el && !el.contains(top) && !top.contains(el)) return true;
+          const top = root.elementFromPoint(x, y);
+          if (top && top !== el && !C.contains(el, top) && !C.contains(top, el)) return true;
         }
       }
     }
@@ -637,6 +657,8 @@ export function installVisualProbe(): void {
    */
   const drawnOverContent = (el: Element): boolean => {
     const r = el.getBoundingClientRect();
+    const root = C.root(el);
+    const view = C.view(el);
     for (const [fx, fy] of [
       [0.1, 0.1],
       [0.9, 0.1],
@@ -646,11 +668,11 @@ export function installVisualProbe(): void {
     ] as const) {
       const x = r.left + r.width * fx;
       const y = r.top + r.height * fy;
-      if (!inViewport(x, y)) continue;
-      const stack = document.elementsFromPoint(x, y);
+      if (!inViewport(x, y, view)) continue;
+      const stack = root.elementsFromPoint(x, y);
       const i = stack.indexOf(el);
       if (i < 0) continue;
-      if (stack.slice(i + 1).some((n) => !n.contains(el) && !el.contains(n))) return true;
+      if (stack.slice(i + 1).some((n) => !C.contains(n, el) && !C.contains(el, n))) return true;
     }
     return false;
   };
@@ -660,21 +682,28 @@ export function installVisualProbe(): void {
     const out: ContrastCandidate[] = [];
     const sx = window.scrollX;
     const sy = window.scrollY;
-    for (const el of all()) {
+    // Text in open shadow roots and same-origin frames too (#188): C.elements() walks into them.
+    for (const el of C.elements()) {
       if (out.length >= max) break;
       if (SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
       const texts = ownText(el);
       if (!texts.length || !H.isVisible(el) || !isRendered(el)) continue;
-      const cs = getComputedStyle(el);
+      const cs = C.style(el);
       if (alphaOf(cs.color) === 0 || alphaOf(cs.webkitTextFillColor || cs.color) === 0) continue;
       if (cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text') continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      // Ranges and rects of text in a frame are in the frame's viewport: shift them to the top's.
+      const shift = C.frame(el);
       let union: Box | undefined;
       for (const t of texts) {
-        const range = document.createRange();
+        const range = el.ownerDocument.createRange();
         range.selectNodeContents(t);
         for (const r of Array.from(range.getClientRects())) {
           if (r.width < 1 || r.height < 1) continue;
           const b = pageBox(r);
+          b.x += shift.x;
+          b.y += shift.y;
           union = union
             ? {
                 x: Math.min(union.x, b.x),
@@ -686,7 +715,7 @@ export function installVisualProbe(): void {
         }
       }
       if (!union) continue;
-      const first = document.createRange();
+      const first = el.ownerDocument.createRange();
       first.selectNodeContents(texts[0] as Text);
       const fr = first.getClientRects()[0];
       if (!fr) continue;
@@ -697,11 +726,10 @@ export function installVisualProbe(): void {
         (textObscured(el, texts) ? 'obscured' : drawnOverContent(el) ? 'overlap' : undefined);
       if (!reason) continue;
       let opacity = 1;
-      for (let n: Element | null = el; n; n = n.parentElement)
-        opacity *= Number(getComputedStyle(n).opacity);
+      for (let n: Element | null = el; n; n = C.parent(n)) opacity *= Number(C.style(n).opacity);
       out.push({
         id: idOf(el),
-        selector: H.selector(el),
+        selector,
         clip: union,
         color: cs.webkitTextFillColor || cs.color,
         opacity,
@@ -881,12 +909,15 @@ export function installVisualProbe(): void {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    // Scrolling moves the frames too, so their offset is read after it.
+    const shift = C.frame(el);
     let union: Box | undefined;
     for (const t of ownText(el)) {
-      const range = document.createRange();
+      const range = el.ownerDocument.createRange();
       range.selectNodeContents(t);
-      for (const r of Array.from(range.getClientRects())) {
-        if (r.width < 1 || r.height < 1) continue;
+      for (const fr of Array.from(range.getClientRects())) {
+        if (fr.width < 1 || fr.height < 1) continue;
+        const r = { x: fr.x + shift.x, y: fr.y + shift.y, width: fr.width, height: fr.height };
         union = union
           ? {
               x: Math.min(union.x, r.x),
@@ -894,10 +925,15 @@ export function installVisualProbe(): void {
               width: Math.max(union.x + union.width, r.x + r.width) - Math.min(union.x, r.x),
               height: Math.max(union.y + union.height, r.y + r.height) - Math.min(union.y, r.y),
             }
-          : { x: r.x, y: r.y, width: r.width, height: r.height };
+          : r;
       }
     }
     return union;
+  };
+
+  const frameBounds = (id: number): Box | undefined => {
+    const el = byId.get(id);
+    return el && el.isConnected ? C.frame(el).bounds : undefined;
   };
 
   const viewportSize = () => ({
@@ -961,12 +997,23 @@ export function installVisualProbe(): void {
 
   let savedScroll: Array<[Element, number, number]> = [];
   let savedWindowScroll: [number, number] = [0, 0];
+  let savedFrameScroll: Array<[Window, number, number]> = [];
   const saveScroll = () => {
     savedWindowScroll = [window.scrollX, window.scrollY];
     savedScroll = [];
-    for (const el of Array.from(document.querySelectorAll('*'))) {
+    // Scrollers in shadow roots and frames too: text there is scrolled into view as well.
+    const els = new Set([
+      ...Array.from(document.querySelectorAll('*')),
+      ...C.elements().filter((el) => C.root(el) !== document),
+    ]);
+    for (const el of els) {
       if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
         savedScroll.push([el, el.scrollLeft, el.scrollTop]);
+    }
+    savedFrameScroll = [];
+    for (const d of C.frameDocuments()) {
+      const v = d.defaultView;
+      if (v) savedFrameScroll.push([v, v.scrollX, v.scrollY]);
     }
   };
   const restoreScroll = () => {
@@ -974,23 +1021,53 @@ export function installVisualProbe(): void {
       if (el.isConnected && (el.scrollLeft !== left || el.scrollTop !== top))
         el.scrollTo({ left, top, behavior: 'instant' });
     }
+    for (const [v, x, y] of savedFrameScroll) {
+      if (!v.closed && (v.scrollX !== x || v.scrollY !== y))
+        v.scrollTo({ left: x, top: y, behavior: 'instant' });
+    }
     const [x, y] = savedWindowScroll;
     if (window.scrollX !== x || window.scrollY !== y)
       window.scrollTo({ left: x, top: y, behavior: 'instant' });
   };
 
   const HIDE_STYLE_ID = 'ca11y-visual-hide';
+  const HIDE_CSS =
+    '[data-ca11y-hide]{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
+    'text-decoration-color:transparent!important;transition:none!important}';
+  /** Shadow roots and frame documents that already have the hide rule. */
+  const hideRoots = new WeakSet<Node>();
+  /**
+   * A document's style sheet doesn't reach into shadow roots, and each frame has its own, so the
+   * rule is added to the root the element is in. Adopted, not a <style> element, so no node is
+   * added next to the component's own content (where it could change `:last-child` and the like
+   * between the two shots).
+   */
+  const addHideRule = (root: Document | ShadowRoot) => {
+    if (hideRoots.has(root)) return;
+    hideRoots.add(root);
+    const doc = root.nodeType === 9 ? (root as Document) : (root.ownerDocument ?? document);
+    try {
+      const Sheet = (doc.defaultView ?? window).CSSStyleSheet;
+      const sheet = new Sheet();
+      sheet.replaceSync(HIDE_CSS);
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    } catch {
+      const s = doc.createElement('style');
+      s.textContent = HIDE_CSS;
+      (root.nodeType === 9 ? (doc.head ?? doc.documentElement) : root).appendChild(s);
+    }
+  };
   const setHidden = (id: number, hidden: boolean) => {
     if (!document.getElementById(HIDE_STYLE_ID)) {
       const s = document.createElement('style');
       s.id = HIDE_STYLE_ID;
-      s.textContent =
-        '[data-ca11y-hide]{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
-        'text-decoration-color:transparent!important;transition:none!important}';
+      s.textContent = HIDE_CSS;
       document.head.appendChild(s);
     }
     const el = byId.get(id);
     if (!el) return;
+    const root = C.root(el);
+    if (root !== document) addHideRule(root);
     if (hidden) el.setAttribute('data-ca11y-hide', '');
     else el.removeAttribute('data-ca11y-hide');
   };
@@ -1279,6 +1356,7 @@ export function installVisualProbe(): void {
     linkPoint,
     viewportBox,
     textViewportBox,
+    frameBounds,
     viewportSize,
     controlView,
     focus,
@@ -1297,8 +1375,20 @@ export function installVisualProbe(): void {
   Object.defineProperty(window, '__ca11yVisual', { value: probe, configurable: true });
 }
 
-/** Installs `window.__clearA11y` and `window.__ca11yVisual` (idempotent). */
+/**
+ * Installs `window.__clearA11y`, `window.__ca11yComposed` and `window.__ca11yVisual` (idempotent).
+ * Each child frame gets the shared helpers too, so elements in a same-origin frame get selectors
+ * built the same way as the top document's. A frame that can't take them (detached, cross-origin
+ * and gone) is skipped; its elements then have no selector and are not measured.
+ */
 export async function ensureProbe(page: Page): Promise<void> {
   await ensureHelpers(page);
+  await Promise.all(
+    page
+      .frames()
+      .filter((f) => f !== page.mainFrame())
+      .map((f) => f.evaluate(installHelpers).catch(() => undefined)),
+  );
+  await page.evaluate(installComposedTree);
   await page.evaluate(installVisualProbe);
 }

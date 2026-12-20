@@ -1,0 +1,6 @@
+{
+  "page": "at/table-header-empty-ok.html",
+  "title": "Your orders: header cells that name their column",
+  "correctPattern": true,
+  "issues": []
+}

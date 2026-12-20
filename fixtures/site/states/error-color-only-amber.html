@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swimming lessons: errors marked only in orange</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; background: #fff; }
+      input.check { border-color: #c64600; background: #ffedd5; }
+      .notice { border: 2px solid #c64600; padding: 8px 12px; margin-bottom: 16px; max-width: 360px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Book a swimming lesson</h1>
+      <!-- Seeded barrier (1.4.1, 3.3.1): submitting with empty fields shows a message at the top
+           that doesn't say which answers are wrong, and turns the wrong fields' border orange and
+           their background pale orange. The orange is the only thing that identifies them: no
+           text, icon or thicker border.
+           Expected findings: fixtures/expected/states/error-color-only-amber.json -->
+      <form id="swim" action="#" novalidate>
+        <div class="notice" id="swim-notice" role="alert" hidden></div>
+        <div class="field">
+          <label for="swim-name">Swimmer's name</label>
+          <input id="swim-name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="swim-phone">Phone number</label>
+          <input id="swim-phone" type="tel" autocomplete="tel" />
+        </div>
+        <button type="submit">Book</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById('swim').addEventListener('submit', (event) => {
+        event.preventDefault();
+        let wrong = 0;
+        for (const input of document.querySelectorAll('#swim input')) {
+          const empty = !input.value.trim();
+          input.classList.toggle('check', empty);
+          if (empty) wrong++;
+        }
+        const notice = document.getElementById('swim-notice');
+        notice.textContent = wrong ? 'Please check the highlighted answers.' : '';
+        notice.hidden = !wrong;
+      });
+    </script>
+  </body>
+</html>

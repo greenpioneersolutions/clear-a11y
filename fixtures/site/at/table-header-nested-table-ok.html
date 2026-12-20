@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trip costs: header cells with short names</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1rem; }
+      td, th { border: 1px solid #767676; padding: 4px 8px; text-align: left; vertical-align: top; }
+      th { background: #dde7f3; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trip costs</h1>
+      <!-- Correct pattern: header cells hold a short name. The holiday's breakdown is a table of
+           its own after the first, with its own caption, and a table inside a data cell is left
+           to other checks. -->
+      <table>
+        <caption>Spending this month</caption>
+        <tr><th scope="col">Item</th><th scope="col">Cost</th></tr>
+        <tr><th scope="row">Lunch</th><td>£6.99</td></tr>
+        <tr><th scope="row">Holiday</th><td>£609.98</td></tr>
+      </table>
+      <table>
+        <caption>Holiday costs</caption>
+        <tr><th scope="col">Item</th><th scope="col">Cost</th></tr>
+        <tr><th scope="row">Hotel</th><td>£499.99</td></tr>
+        <tr><th scope="row">Train</th><td>£109.99</td></tr>
+      </table>
+      <table>
+        <caption>Spending last month</caption>
+        <tr><th scope="col">Item</th><th scope="col">Cost</th></tr>
+        <tr><th scope="row">Lunch</th><td>£5.49</td></tr>
+        <tr>
+          <th scope="row">Weekend away</th>
+          <td>
+            <table>
+              <caption>Weekend away costs</caption>
+              <tr><th scope="col">Item</th><th scope="col">Cost</th></tr>
+              <tr><th scope="row">Hostel</th><td>£60.00</td></tr>
+              <tr><th scope="row">Bus</th><td>£18.00</td></tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </main>
+  </body>
+</html>

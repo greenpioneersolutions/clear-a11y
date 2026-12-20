@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your orders: header cells with no text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td, th { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      th { background: #dde7f3; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your orders</h1>
+      <!-- Seeded barrier: two column headers have no text. The last column of the orders table
+           holds the Cancel buttons under an empty <th>; the stock column's header is only a tick
+           hidden from screen readers. The cells under them are announced with no column name.
+           WCAG 1.3.1. -->
+      <table id="orders">
+        <caption>Recent orders</caption>
+        <thead>
+          <tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Total</th><th scope="col" id="orders-actions"></th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1042</td><td>3 May</td><td>£18.40</td><td><button type="button">Cancel order 1042</button></td></tr>
+          <tr><td>1043</td><td>9 May</td><td>£7.95</td><td><button type="button">Cancel order 1043</button></td></tr>
+        </tbody>
+      </table>
+      <table id="saved">
+        <caption>Saved items</caption>
+        <thead>
+          <tr><th scope="col">Item</th><th scope="col">Price</th><th scope="col" id="stock-head"><span aria-hidden="true">✓</span></th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Garden kneeler</td><td>£12.00</td><td>Yes</td></tr>
+          <tr><td>Hose reel</td><td>£24.50</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

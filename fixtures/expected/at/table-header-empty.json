@@ -1,0 +1,23 @@
+{
+  "page": "at/table-header-empty.html",
+  "title": "Your orders: header cells with no text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/table-header-empty#1",
+      "wcag": ["1.3.1"],
+      "selector": "#orders-actions",
+      "layer": "at",
+      "description": "The column of Cancel buttons has an empty <th>, so the buttons are announced with no column name.",
+      "ruleId": "at/table-header-empty"
+    },
+    {
+      "id": "at/table-header-empty#2",
+      "wcag": ["1.3.1"],
+      "selector": "#stock-head",
+      "layer": "at",
+      "description": "The stock column's header is only a tick hidden from screen readers, so Yes and No are announced with no column name.",
+      "ruleId": "at/table-header-empty"
+    }
+  ]
+}

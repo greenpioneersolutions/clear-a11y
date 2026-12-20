@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert hall: layout tables with data table markup</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      th { text-align: left; font-size: 1.25rem; padding-bottom: 8px; }
+      td { padding: 4px 8px 4px 0; vertical-align: top; }
+      caption { text-align: left; font-weight: bold; }
+      input, button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Concert hall</h1>
+      <!-- Seeded barrier (F46): three tables lay the page out, and each carries data table markup.
+           The first uses a <th> as the title over a sign-up form, beside a spacer image. The second
+           is a single <th> used as a banner. The third says it is presentation but keeps a
+           <caption>. WCAG 1.3.1. -->
+      <table id="signup-layout">
+        <tr>
+          <th colspan="2">Get our newsletter</th>
+          <td><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="5" height="25" /></td>
+        </tr>
+        <tr>
+          <td><label for="signup-email">Email address</label></td>
+          <td><input type="email" id="signup-email" autocomplete="email" /></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td><button type="button">Sign up</button></td>
+          <td></td>
+        </tr>
+      </table>
+      <table id="season-banner">
+        <tr><th>Spring season on sale now</th></tr>
+      </table>
+      <table id="visit-layout" role="presentation">
+        <caption>Plan your visit</caption>
+        <tr>
+          <td>Doors open an hour before each concert.</td>
+          <td>The bar stays open until midnight.</td>
+        </tr>
+      </table>
+    </main>
+  </body>
+</html>

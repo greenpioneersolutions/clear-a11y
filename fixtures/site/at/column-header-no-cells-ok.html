@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guest house: every column header has cells</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      [role=table] { display: table; border-collapse: collapse; margin-bottom: 1.5rem; }
+      [role=rowgroup] { display: table-row-group; }
+      [role=row] { display: table-row; }
+      [role=columnheader], [role=rowheader], [role=cell] { display: table-cell; border: 1px solid #767676; padding: 4px 8px; }
+      [role=columnheader] { font-weight: bold; background: #dde7f3; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Guest house</h1>
+      <!-- Correct pattern: every row has a cell for every column, even an empty one, and a row
+           saying there is nothing to show spans the columns with aria-colspan. -->
+      <h2 id="rooms-title">Rooms tonight</h2>
+      <div role="table" aria-labelledby="rooms-title">
+        <div role="rowgroup">
+          <div role="row">
+            <span role="columnheader">Room</span>
+            <span role="columnheader">Guest</span>
+            <span role="columnheader">Check-out</span>
+          </div>
+        </div>
+        <div role="rowgroup">
+          <div role="row">
+            <span role="rowheader">1A</span>
+            <span role="cell">A. Okafor</span>
+            <span role="cell">Friday</span>
+          </div>
+          <div role="row">
+            <span role="rowheader">2B</span>
+            <span role="cell">M. Lindqvist</span>
+            <span role="cell"></span>
+          </div>
+        </div>
+      </div>
+      <h2 id="waiting-title">Waiting list</h2>
+      <div role="table" aria-labelledby="waiting-title">
+        <div role="row">
+          <span role="columnheader">Name</span>
+          <span role="columnheader">Nights</span>
+          <span role="columnheader">Since</span>
+        </div>
+        <div role="row">
+          <span role="cell" aria-colspan="3">Nobody is waiting.</span>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

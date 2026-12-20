@@ -79,6 +79,16 @@ describe('engine-visual time budget', () => {
     expect(reports).toEqual(['time-budget']);
   });
 
+  it('counts text in a modern color syntax as work, not as skipped (#188)', async () => {
+    const { run, reports } = fakeRun(spent(), [
+      SAVE,
+      [textCandidate('oklch(0.97 0.01 90)')],
+      RESTORE,
+    ]);
+    await checkTextContrast(run);
+    expect(reports).toEqual(['time-budget']);
+  });
+
   it('does not report a contrast candidate that would be skipped anyway', async () => {
     const { run, reports } = fakeRun(spent(), [SAVE, [textCandidate('transparent')], RESTORE]);
     await checkTextContrast(run);

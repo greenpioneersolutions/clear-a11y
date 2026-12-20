@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guest house: a column header with no cells</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      [role=table] { display: table; border-collapse: collapse; margin-bottom: 1.5rem; }
+      [role=row] { display: table-row; }
+      [role=columnheader], [role=cell] { display: table-cell; border: 1px solid #767676; padding: 4px 8px; }
+      [role=columnheader] { font-weight: bold; background: #dde7f3; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Guest house</h1>
+      <!-- Seeded barrier (ACT rule d0f69e): a table built from ARIA roles has three column headers,
+           but every row has only two cells, so "Check-out" has no cell under it. WCAG 1.3.1. -->
+      <h2 id="rooms-title">Rooms tonight</h2>
+      <div role="table" id="rooms" aria-labelledby="rooms-title">
+        <div role="row">
+          <span role="columnheader">Room</span>
+          <span role="columnheader">Guest</span>
+          <span role="columnheader" id="checkout-head">Check-out</span>
+        </div>
+        <div role="row">
+          <span role="cell">1A</span>
+          <span role="cell">A. Okafor</span>
+        </div>
+        <div role="row">
+          <span role="cell">2B</span>
+          <span role="cell">M. Lindqvist</span>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

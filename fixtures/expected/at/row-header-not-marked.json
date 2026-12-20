@@ -1,0 +1,23 @@
+{
+  "page": "at/row-header-not-marked.html",
+  "title": "Leisure centre: row names made of data cells",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/row-header-not-marked#1",
+      "wcag": ["1.3.1"],
+      "selector": "#fares",
+      "layer": "at",
+      "description": "The price table's first column (Adult, Child, Family) is bold <td> cells; it names each row but has no <th scope=\"row\"> (F91).",
+      "ruleId": "at/row-header-not-marked"
+    },
+    {
+      "id": "at/row-header-not-marked#2",
+      "wcag": ["1.3.1"],
+      "selector": "#timetable",
+      "layer": "at",
+      "description": "The opening times table's first column (Pool, Gym, Sauna) is shaded <td> cells; it names each row but has no <th scope=\"row\"> (F91).",
+      "ruleId": "at/row-header-not-marked"
+    }
+  ]
+}

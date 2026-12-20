@@ -3,6 +3,7 @@ import { parseVisualConfig } from './config.js';
 import { VisualRun } from './context.js';
 import {
   checkNonTextContrast,
+  clampClip,
   isVerifiedPass,
   measureBoundary as measureOrUndefined,
   unmeasuredSidesMatch,
@@ -210,6 +211,57 @@ describe('viewportClip', () => {
   it('returns undefined when the box is off screen', () => {
     expect(viewportClip({ x: 37, y: -158, width: 246, height: 44 }, 4, viewport)).toBeUndefined();
     expect(viewportClip({ x: 400, y: 10, width: 40, height: 20 }, 4, viewport)).toBeUndefined();
+  });
+});
+
+describe('clampClip', () => {
+  const viewport = { width: 1280, height: 800 };
+  const max = { width: 1200, height: 300 };
+
+  it('pads the text box and keeps it inside the viewport', () => {
+    expect(clampClip({ x: 10.4, y: 20.6, width: 100, height: 18 }, 2, viewport)).toEqual({
+      x: 8,
+      y: 18,
+      width: 105,
+      height: 23,
+    });
+    expect(clampClip({ x: 1270, y: 790, width: 40, height: 40 }, 2, viewport)).toEqual({
+      x: 1268,
+      y: 788,
+      width: 12,
+      height: 12,
+    });
+  });
+
+  it('samples long text from the top, up to the largest region', () => {
+    expect(clampClip({ x: 0, y: 0, width: 1280, height: 700 }, 2, viewport, max)).toEqual({
+      x: 0,
+      y: 0,
+      width: 1200,
+      height: 300,
+    });
+  });
+
+  it('cuts text in a frame to the part of the viewport the frame shows (#188)', () => {
+    const frame = { x: 100.5, y: 200, width: 300, height: 100 };
+    // The text runs past the frame's right and bottom edges: only the part seen is captured.
+    expect(clampClip({ x: 110, y: 280, width: 400, height: 40 }, 2, viewport, max, frame)).toEqual({
+      x: 108,
+      y: 278,
+      width: 292,
+      height: 22,
+    });
+    // Padding stops at the frame's edge, where the page around the frame starts.
+    expect(clampClip({ x: 100.5, y: 200, width: 50, height: 20 }, 2, viewport, max, frame)).toEqual(
+      { x: 101, y: 200, width: 52, height: 22 },
+    );
+  });
+
+  it('is undefined when the text is outside the frame it is in', () => {
+    const frame = { x: 100, y: 200, width: 300, height: 100 };
+    expect(clampClip({ x: 110, y: 400, width: 100, height: 20 }, 2, viewport, max, frame)).toBe(
+      undefined,
+    );
   });
 });
 

@@ -1,0 +1,15 @@
+{
+  "page": "states/error-color-only-amber.html",
+  "title": "Swimming lessons: errors marked only in orange",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/error-color-only-amber#1",
+      "wcag": ["1.4.1", "3.3.1"],
+      "selector": "#swim-name | #swim-phone",
+      "layer": "states",
+      "description": "After submitting with empty fields, a message at the top asks to check the highlighted answers but doesn't name them. The wrong fields only turn their border orange and their background pale orange.",
+      "ruleId": "states/error-color-only"
+    }
+  ]
+}
