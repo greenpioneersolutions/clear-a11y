@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Web Studio: submenu that opens only on hover</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .site-nav > ul { display: flex; align-items: flex-start; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .site-nav a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .site-nav ul ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+      /* The barrier: the submenu is shown only while the pointer is over the item. Nothing shows
+         it when focus is on the item, and the top-level link goes to another page. */
+      .site-nav > ul > li > ul { display: none; }
+      .site-nav > ul > li:hover > ul { display: block; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier (SC 2.1.1): the Services submenu appears when the pointer rests on its
+         item, and keyboard users never reach its links. Tab goes from "Services" straight to
+         "About", and Space or the arrow keys on "Services" do nothing. Enter follows the link to
+         the Services page. The submenu sits in the page flow, so it pushes content down instead
+         of covering it (no 1.4.13 issue). -->
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li id="nav-services">
+            <a href="/services/">Services</a>
+            <ul>
+              <li><a id="sub-web" href="/services/web-design/">Web design</a></li>
+              <li><a id="sub-hosting" href="/services/hosting/">Hosting</a></li>
+              <li><a id="sub-support" href="/services/support/">Support plans</a></li>
+            </ul>
+          </li>
+          <li><a href="/about/">About</a></li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Websites for small harbours and marinas</h1>
+      <p>We design, host and look after websites for boat clubs, chandlers and marinas.</p>
+    </main>
+  </body>
+</html>

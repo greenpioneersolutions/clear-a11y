@@ -31,6 +31,22 @@ export {
 } from './label-text.js';
 export type { ClipBox, LabelPiece } from './label-text.js';
 export { installAtRecorder } from './recorder.js';
+export {
+  cssHoverTargets,
+  findHoverTriggers,
+  HOVER_TRIGGER_SOURCES,
+  parseHoverSelector,
+  readRevealRules,
+  resolveHoverTriggers,
+  splitSelectorList,
+} from './hover-triggers.js';
+export type {
+  CssHoverTarget,
+  HoverTrigger,
+  HoverTriggerEvent,
+  HoverTriggerOptions,
+  HoverTriggerSource,
+} from './hover-triggers.js';
 export type {
   Announcement,
   AtRecorder,

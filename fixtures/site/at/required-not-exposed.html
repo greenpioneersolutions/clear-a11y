@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery details: required markers screen readers don't get</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .field { margin-bottom: 1rem; }
+      .field label { display: block; }
+      .star { color: #a4001d; }
+      fieldset { border: 1px solid #767676; margin: 0 0 1rem; }
+      fieldset label { margin-right: 1rem; }
+      input, button { font: inherit; }
+      input[type='text'], input[type='email'] { padding: 6px 8px; border: 1px solid #595959; }
+      button { padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery details</h1>
+      <p>Fields marked <span class="star">*</span> are required.</p>
+      <form action="#">
+        <!-- Seeded barrier 1 (1.3.1): the asterisk is hidden from screen readers and the field
+             has no required attribute, so it is announced as an optional field. -->
+        <div class="field">
+          <label for="full-name">Full name <span class="star" aria-hidden="true">*</span></label>
+          <input id="full-name" name="full-name" type="text" autocomplete="name" />
+        </div>
+        <!-- Seeded barrier 2 (1.3.1, needs review): the asterisk is read as "star" in the name and
+             the page explains it, but the field is not required in code. -->
+        <div class="field">
+          <label for="email">Email address <span class="star">*</span></label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <!-- Seeded barrier 3 (1.3.1): the legend marks the radio group as required with a hidden
+             asterisk; no radio button is required. -->
+        <fieldset id="speed">
+          <legend>Delivery speed <span class="star" aria-hidden="true">*</span></legend>
+          <label><input type="radio" name="speed" value="standard" /> Standard</label>
+          <label><input type="radio" name="speed" value="express" /> Express</label>
+        </fieldset>
+        <div class="field">
+          <label for="company">Company (optional)</label>
+          <input id="company" name="company" type="text" autocomplete="organization" />
+        </div>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+  </body>
+</html>
