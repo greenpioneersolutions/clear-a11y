@@ -193,6 +193,45 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('messages that disappear too quickly (2.2.1, #143)', () => {
+    it('finds a notice shown on focus and a toast that vanish before they can be read', async () => {
+      const findings = await scan('at/message-disappears-too-quickly.html');
+      const notice = expectFinding(findings, {
+        ruleId: 'at/message-disappears-too-quickly',
+        selector: '#time-notice',
+      });
+      expect(notice.tier).toBe('likely');
+      expect(notice.wcag).toEqual(['2.2.1']);
+      expect(notice.evidence.data).toMatchObject({ action: 'focus', trigger: '#visit-reference' });
+      expect(notice.evidence.data?.['visibleMs']).toBeLessThan(2_000);
+      // The toast is added to, and removed from, a status region: the region is the message.
+      const toast = expectFinding(findings, {
+        ruleId: 'at/message-disappears-too-quickly',
+        selector: '#toast-area',
+      });
+      expect(toast.evidence.data).toMatchObject({ action: 'press', inLiveRegion: true });
+      expect(toast.evidence.announcement).toBe('Booking code copied to your clipboard');
+      expect(findings.filter((f) => f.ruleId === 'at/message-disappears-too-quickly')).toHaveLength(
+        2,
+      );
+    });
+
+    it('accepts messages that stay, loading text, a toast that stays its reading time and a view the user moved on', async () => {
+      // The page's question card shows "Your answer: Yes" and then the next question replaces
+      // the card: the user moved on, so it is not a time limit (SC 2.2.1).
+      expect(await scan('at/message-disappears-too-quickly-ok.html')).toEqual([]);
+    });
+
+    it('turns off with at.transientMessages: 0', async () => {
+      expectNoFinding(
+        await scan('at/message-disappears-too-quickly.html', {
+          config: { at: { transientMessages: 0 } },
+        }),
+        { ruleId: 'at/message-disappears-too-quickly' },
+      );
+    });
+  });
+
   describe('form errors (engine submits the form itself in the default state)', () => {
     it('finds silent, unassociated errors on the sign-up form', async () => {
       const findings = await scan('states/form-errors.html');
@@ -691,26 +730,41 @@ describe('engine-at (integration)', () => {
     expect(findings).toEqual([]);
   });
 
-  it('reports nothing on any correct-pattern page and no stray violations elsewhere', async () => {
+  // One test per page: a single sweep over every fixture page outgrew any sensible timeout, and a
+  // failure now names the page.
+  describe('reports nothing on any correct-pattern page and no stray violations elsewhere', () => {
     const pages = expectedPages();
-    expect(pages.length).toBeGreaterThan(20);
-    const problems: string[] = [];
-    for (const { page, correctPattern } of pages) {
-      const findings = await scan(page);
-      const flagged = correctPattern ? findings : findings.filter((f) => f.tier === 'violation');
-      const expected = correctPattern
-        ? []
-        : (JSON.parse(readFileSync(join(expectedDir, page.replace(/\.html$/, '.json')), 'utf-8'))
-            .issues as Array<{ selector: string; wcag: string[] }>);
-      for (const f of flagged) {
-        const matched = expected.some(
-          (i) =>
-            i.wcag.some((sc) => f.wcag.includes(sc)) &&
-            i.selector.split(' | ').some((s) => s === f.target.selector || s === '*'),
-        );
-        if (!matched) problems.push(`${page}: ${f.ruleId} [${f.tier}] on ${f.target.selector}`);
-      }
-    }
-    expect(problems, relative(process.cwd(), expectedDir)).toEqual([]);
-  }, 900_000);
+
+    it('covers the fixture site', () => {
+      expect(pages.length).toBeGreaterThan(20);
+    });
+
+    it.each(pages.map((p): [string, boolean] => [p.page, p.correctPattern]))(
+      '%s',
+      async (page, correctPattern) => {
+        const findings = await scan(page);
+        const flagged = correctPattern ? findings : findings.filter((f) => f.tier === 'violation');
+        const expected = correctPattern
+          ? []
+          : (JSON.parse(readFileSync(join(expectedDir, page.replace(/\.html$/, '.json')), 'utf-8'))
+              .issues as Array<{ selector: string; wcag: string[] }>);
+        const problems = flagged
+          .filter(
+            (f) =>
+              !expected.some(
+                (i) =>
+                  i.wcag.some((sc) => f.wcag.includes(sc)) &&
+                  i.selector.split(' | ').some((s) => s === f.target.selector || s === '*'),
+              ),
+          )
+          .map((f) => `${f.ruleId} [${f.tier}] on ${f.target.selector}`);
+        // Name the findings in the message: vitest folds an array diff to `Array(n)`.
+        expect(
+          problems,
+          `${page} (expected findings in ${relative(process.cwd(), expectedDir)}): unexpected ${problems.join('; ')}`,
+        ).toEqual([]);
+      },
+      120_000,
+    );
+  });
 });

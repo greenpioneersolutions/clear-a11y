@@ -16,6 +16,7 @@ const OTHER_CHECKS = [
   'targetSize',
   'hover',
   'orientation',
+  'animatedImages',
 ];
 afterAll(() => harness.close());
 
@@ -56,6 +57,7 @@ const OK_PAGES = [
   'visual/details-closed-ok.html',
   'visual/motion-without-pause-ok.html',
   'visual/orientation-locked-ok.html',
+  'visual/animated-image-without-pause-ok.html',
   'visual/link-color-only-ok.html',
   'wcag/1-4-1-use-of-color-ok.html',
   'keyboard/ok.html',
@@ -429,6 +431,55 @@ describe('engine-visual (integration)', () => {
 
     it('accepts moving content whose pause buttons really stop it', async () => {
       expect(await scan('visual/motion-without-pause-ok.html', only)).toEqual([]);
+    });
+
+    describe('animated images (#144)', () => {
+      const images = {
+        motion: false,
+        ...Object.fromEntries(OTHER_CHECKS.map((k) => [k, false])),
+        animatedImages: true,
+      };
+
+      it('finds a GIF that loops forever with no pause control (likely)', async () => {
+        const findings = await scan('visual/animated-image-without-pause.html', images);
+        const f = expectFinding(findings, {
+          ruleId: 'visual/animated-image-without-pause',
+          selector: '#sale-animation',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.wcag).toEqual(['2.2.2']);
+        expect(f.evidence.data).toMatchObject({
+          format: 'gif',
+          frames: 4,
+          loopMs: 1600,
+          plays: 'forever',
+          pauseControl: null,
+          stopsWithReducedMotion: false,
+        });
+        expect(findings).toHaveLength(1);
+      });
+
+      it('asks for review when only a reduced-motion <picture> source stops it', async () => {
+        const fx = await harness.open('visual/animated-image-without-pause-picture.html', {
+          config: { visual: images },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const f = expectFinding(findings, {
+          ruleId: 'visual/animated-image-without-pause',
+          selector: '#sale-animation',
+        });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({ stopsWithReducedMotion: true });
+        // The page is back on reduced motion afterwards.
+        expect(
+          await fx.page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches),
+        ).toBe(true);
+        await fx.close();
+      });
+
+      it('accepts a GIF that stops within five seconds and one with a working Pause button', async () => {
+        expect(await scan('visual/animated-image-without-pause-ok.html', images)).toEqual([]);
+      });
     });
 
     it('leaves the scanned page alone: no extra pages, reduced motion still emulated', async () => {

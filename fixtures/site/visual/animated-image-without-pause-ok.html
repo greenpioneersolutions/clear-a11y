@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Winter sale: animations that stop or can be paused</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      figure { margin: 0 0 16px; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Winter sale</h1>
+      <!-- Correct pattern 1: the GIF plays once, for two seconds, then stops (technique G152). -->
+      <figure>
+        <img id="intro-animation" src="../_assets/animated/plays-once.gif" width="96" height="96" alt="A blue square moving around the corners of a box" />
+      </figure>
+      <!-- Correct pattern 2: a looping GIF with a Pause button right next to it that swaps in a
+           still image. -->
+      <figure id="sale-figure">
+        <img id="sale-animation" src="../_assets/animated/loop-forever.gif" width="96" height="96" alt="A blue square moving around the corners of a box" />
+        <figcaption>
+          <button type="button" id="pause-animation" aria-pressed="false">Pause animation</button>
+        </figcaption>
+      </figure>
+      <p>Everything in the shop is 20% off until the end of the month. Orders over £30 ship free.</p>
+    </main>
+    <script>
+      const img = document.getElementById('sale-animation');
+      const button = document.getElementById('pause-animation');
+      button.addEventListener('click', () => {
+        const paused = button.getAttribute('aria-pressed') !== 'true';
+        img.src = paused ? '../_assets/animated/still.gif' : '../_assets/animated/loop-forever.gif';
+        button.setAttribute('aria-pressed', String(paused));
+        button.textContent = paused ? 'Play animation' : 'Pause animation';
+      });
+    </script>
+  </body>
+</html>

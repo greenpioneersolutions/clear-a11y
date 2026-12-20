@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { partLanguageMismatchRule } from './part-language-mismatch.js';
 import { pageLanguageMismatchRule } from './page-language-mismatch.js';
 import { cssGeneratedContentRule } from './css-generated-content.js';
@@ -40,6 +41,7 @@ import { layoutTableHeaderMarkupRule } from './layout-table-header-markup.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  messageDisappearsTooQuicklyRule,
   partLanguageMismatchRule,
   pageLanguageMismatchRule,
   cssGeneratedContentRule,
