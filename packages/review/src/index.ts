@@ -3,6 +3,7 @@ export * from './lib/session.js';
 export * from './lib/queue.js';
 export * from './lib/groups.js';
 export * from './lib/carry.js';
+export * from './lib/decided.js';
 export * from './lib/calibration.js';
 export * from './lib/import.js';
 export * from './lib/manual.js';

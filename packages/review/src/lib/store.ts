@@ -96,6 +96,60 @@ export async function findEarlierSessions(
   return out;
 }
 
+export interface ReportSessions {
+  /** Sessions of the scan, the most recently saved first, with their folders. */
+  sessions: { session: ReviewSession; dir: string }[];
+  /** Folders with a session.json that could not be read (skipped). */
+  unreadable: string[];
+}
+
+/**
+ * Review sessions of one scan (#177: ticket export reads their verdicts): every
+ * `<root>/<id>/session.json`, in any of `roots`, whose source is the scan that finished at
+ * `scan.finishedAt` with the same targets. Most recently saved first. Only the tester's own
+ * folders are read; missing roots give no sessions.
+ */
+export async function findReportSessions(
+  roots: readonly string[],
+  scan: { finishedAt: string; targets: readonly string[] },
+): Promise<ReportSessions> {
+  const out: ReportSessions = { sessions: [], unreadable: [] };
+  const targets = JSON.stringify([...scan.targets].sort());
+  const seen = new Set<string>();
+  for (const root of roots) {
+    let entries: string[];
+    try {
+      entries = (await readdir(root, { withFileTypes: true }))
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name);
+    } catch {
+      continue;
+    }
+    for (const name of entries.sort()) {
+      const dir = join(root, name);
+      if (!existsSync(join(dir, SESSION_FILE))) continue;
+      try {
+        const { session } = await loadSession(dir);
+        if (seen.has(session.id)) continue;
+        if (session.source.scannedAt !== scan.finishedAt) continue;
+        if (JSON.stringify([...session.source.targets].sort()) !== targets) continue;
+        seen.add(session.id);
+        out.sessions.push({ session, dir });
+      } catch {
+        out.unreadable.push(dir);
+      }
+    }
+  }
+  out.sessions.sort((a, b) =>
+    a.session.updatedAt < b.session.updatedAt
+      ? 1
+      : a.session.updatedAt > b.session.updatedAt
+        ? -1
+        : 0,
+  );
+  return out;
+}
+
 export interface WrittenOutputs {
   session: string;
   calibration: string;
