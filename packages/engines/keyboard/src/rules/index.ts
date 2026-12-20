@@ -1,4 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { doubleClickOnlyRule } from './double-click-only.js';
+import { hoverOnlyContentRule } from './hover-only-content.js';
 import { skipLinkLateRule } from './skip-link-late.js';
 import { focusInvisibleRunRule } from './focus-invisible-run.js';
 import { hoverLinkUnreachableRule } from './hover-link-unreachable.js';
@@ -19,6 +21,8 @@ import { focusOrderBackwardRule } from './focus-order-backward.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  doubleClickOnlyRule,
+  hoverOnlyContentRule,
   skipLinkLateRule,
   focusInvisibleRunRule,
   hoverLinkUnreachableRule,

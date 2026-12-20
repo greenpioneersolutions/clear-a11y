@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apply for a parking permit: help shown on hover and on focus</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      label { display: block; font-weight: 600; margin-top: 16px; }
+      input { font: inherit; padding: 4px 8px; border: 2px solid #1a1a1a; }
+      .hint-button { font: inherit; min-width: 32px; min-height: 32px; margin-left: 4px; border: 2px solid #1a1a1a; border-radius: 50%; background: #1a1a1a; color: #fff; }
+      /* Correct pattern: the hint shows on hover and while focus is inside the wrapper. */
+      .hint-text { display: none; padding: 4px 8px; background: #f3f2f1; border-left: 4px solid #1a1a1a; }
+      .hint-wrap:hover .hint-text,
+      .hint-wrap:focus-within .hint-text { display: block; }
+      .term { font: inherit; color: inherit; background: none; border: 0; border-bottom: 2px dotted #1a1a1a; padding: 0; cursor: help; position: relative; }
+      .tooltip { position: absolute; left: 0; top: 100%; z-index: 1; width: 260px; padding: 8px; background: #1a1a1a; color: #fff; font-size: 14px; text-align: left; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for a parking permit</h1>
+      <form action="#" onsubmit="return false">
+        <label for="licence">Driving licence number</label>
+        <!-- Correct pattern: the "?" is a button; focusing it shows the same hint. -->
+        <span id="licence-hint" class="hint-wrap"
+          ><button type="button" class="hint-button" aria-label="Where to find your licence number" aria-describedby="licence-hint-text">?</button
+          ><span id="licence-hint-text" class="hint-text">You can find it in section 5 of your photocard driving licence.</span></span
+        >
+        <input id="licence" name="licence" type="text" autocomplete="off" />
+
+        <!-- Correct pattern: Bootstrap-style tooltip on a button, shown on mouseenter and focus. -->
+        <p>
+          Your street is in a
+          <button id="cpz-term" type="button" class="term" data-bs-toggle="tooltip" data-bs-title="A controlled parking zone is an area where you can only park in marked bays during the hours on the signs.">CPZ</button>,
+          so you need a permit to park there on weekdays.
+        </p>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+    <script>
+      for (const el of document.querySelectorAll('[data-bs-toggle="tooltip"]')) {
+        let tip = null;
+        const show = () => {
+          if (tip) return;
+          tip = document.createElement('span');
+          tip.className = 'tooltip';
+          tip.setAttribute('role', 'tooltip');
+          tip.textContent = el.getAttribute('data-bs-title');
+          el.append(tip);
+        };
+        const hide = () => {
+          tip?.remove();
+          tip = null;
+        };
+        el.addEventListener('mouseenter', show);
+        el.addEventListener('mouseleave', hide);
+        el.addEventListener('focus', show);
+        el.addEventListener('blur', hide);
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') hide();
+        });
+      }
+    </script>
+  </body>
+</html>

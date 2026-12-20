@@ -21,15 +21,31 @@ export interface ClickCandidate {
   /** The element, an ancestor or a descendant can receive focus. */
   focusableNearby: boolean;
   visible: boolean;
+  /**
+   * A click listener on a container (often `document`) tests targets with a selector this element
+   * matches (`event.target.closest('.card')`): event delegation (F54).
+   */
+  delegated?: boolean;
+  /**
+   * A click on a fresh load changed the page (`true`), changed nothing (`false`), or was not
+   * tried (undefined: over `keyboard.maxPointerProbes`, a risky name, or a page that kept changing).
+   */
+  clickChanged?: boolean;
 }
 
 /**
  * Pure analysis for keyboard/click-not-focusable. Returns the tier, or null when not a barrier:
- * `likely` with a click handler, `needs-review` with only a pointer cursor.
+ * `likely` with a click handler on the element, or when a click on a fresh load changed the page;
+ * `needs-review` with only a pointer cursor. A delegated handler's match (no pointer cursor)
+ * counts only when its click changed the page: such handlers often only test where a click landed
+ * (to close a menu on a click outside it), so a match alone proves nothing. A pointer cursor whose
+ * click changed nothing keeps its question, since some effects (a sound, a download) can't be
+ * seen in the page.
  */
 export function classifyClickCandidate(c: ClickCandidate): Tier | null {
   if (!c.visible || c.focusableNearby) return null;
   if (c.hasListener || c.hasOnclick) return 'likely';
+  if (c.clickChanged === true) return 'likely';
   if (c.pointerCursor) return 'needs-review';
   return null;
 }

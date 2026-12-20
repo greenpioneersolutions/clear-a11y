@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tasks and files: double-click to edit or open</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      ul { list-style: none; padding: 0; }
+      li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+      .file { padding: 4px 8px; border: 1px solid #767676; }
+      .edit { font: inherit; padding: 2px 6px; }
+      #preview { border: 2px solid #1a1a1a; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>My tasks</h1>
+      <!-- Seeded barrier (2.1.1), TodoMVC-style: one dblclick listener on the list renames a task
+           (event delegation with closest('.todo-text')). The task text can't take focus and there
+           is no Edit button, so keyboard users can't rename tasks.
+           Expected: keyboard/double-click-only on #todo-text-1 and #todo-text-2. -->
+      <ul id="todo-list">
+        <li><input type="checkbox" aria-label="Done: Pick up oat milk" /><span id="todo-text-1" class="todo-text">Pick up oat milk</span></li>
+        <li><input type="checkbox" aria-label="Done: Book the dentist" /><span id="todo-text-2" class="todo-text">Book the dentist</span></li>
+      </ul>
+
+      <h2>Shared files</h2>
+      <!-- Seeded barrier (2.1.1), file-manager style: the file opens on double-click
+           (ondblclick). It takes focus, but Enter, F2 and Space do nothing.
+           Expected: keyboard/double-click-only on #file-report. -->
+      <ul>
+        <li id="file-report" class="file" tabindex="0" ondblclick="openFile(this)">Annual report 2026.pdf</li>
+      </ul>
+      <section id="preview" aria-label="Preview" hidden></section>
+    </main>
+    <script>
+      function openFile(item) {
+        const preview = document.getElementById('preview');
+        preview.textContent = `${item.textContent}: 12 pages, updated 3 December 2026.`;
+        preview.hidden = false;
+      }
+      document.getElementById('todo-list').addEventListener('dblclick', (event) => {
+        const text = event.target.closest('.todo-text');
+        if (!text) return;
+        const input = document.createElement('input');
+        input.className = 'edit';
+        input.value = text.textContent;
+        input.setAttribute('aria-label', 'Task name');
+        text.replaceWith(input);
+        input.focus();
+        input.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          text.textContent = input.value;
+          input.replaceWith(text);
+        });
+      });
+    </script>
+  </body>
+</html>
