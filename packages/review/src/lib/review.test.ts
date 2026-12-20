@@ -290,7 +290,13 @@ describe('importReportAnswers', () => {
       timeSpentMs: 0,
     });
     expect(session.verdicts[other.id]).toMatchObject({ verdict: 'rejected', source: 'import' });
-    expect(summary).toEqual({ imported: 2, unanswered: 0, unknown: [], keptLive: 0 });
+    expect(summary).toEqual({
+      imported: 2,
+      unanswered: 0,
+      unknown: [],
+      keptLive: 0,
+      replacedCarried: 0,
+    });
   });
 
   it('skips unanswered and unknown findings and keeps live verdicts', () => {
@@ -310,6 +316,7 @@ describe('importReportAnswers', () => {
       unanswered: 1,
       unknown: ['from-another-scan'],
       keptLive: 1,
+      replacedCarried: 0,
     });
   });
 
@@ -391,6 +398,7 @@ describe('audit report', () => {
       rejected: 1,
       skipped: 1,
       notReviewed: 1,
+      carried: 0,
     });
     expect(a.criteria.map((x) => [x.sc, x.issues, x.rejected])).toEqual([
       ['1.1.1', 1, 0],

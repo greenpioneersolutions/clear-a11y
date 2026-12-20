@@ -145,10 +145,15 @@ export interface SessionStats {
   totalTimeMs: number;
   /** Sum of time on screen of items decided live. */
   itemTimeMs: number;
-  /** Items decided live (confirmed, rejected or skipped), not counting verdicts applied from a group. */
+  /**
+   * Items decided live in this session (confirmed, rejected or skipped), not counting verdicts
+   * applied from a group or carried from an earlier session.
+   */
   liveDecided: number;
   /** Verdicts applied from a group decision to instances the tester did not see. */
   groupApplied: number;
+  /** Verdicts carried from an earlier session because nothing they depend on changed (#178). */
+  carried: number;
   /** itemTimeMs / liveDecided, or 0. */
   averageItemMs: number;
 }
@@ -161,13 +166,15 @@ export function sessionStats(session: ReviewSession): SessionStats {
   let itemTimeMs = 0;
   let liveDecided = 0;
   let groupApplied = 0;
+  let carried = 0;
   for (const f of findings) {
     const v = session.verdicts[f.id];
     if (!v) continue;
     if (v.verdict === 'confirmed') confirmed++;
     else if (v.verdict === 'rejected') rejected++;
     else skipped++;
-    if (v.group?.applied) groupApplied++;
+    if (v.carried) carried++;
+    else if (v.group?.applied) groupApplied++;
     else if (v.source === 'live') {
       liveDecided++;
       itemTimeMs += v.timeSpentMs;
@@ -188,6 +195,7 @@ export function sessionStats(session: ReviewSession): SessionStats {
     itemTimeMs,
     liveDecided,
     groupApplied,
+    carried,
     averageItemMs: liveDecided ? Math.round(itemTimeMs / liveDecided) : 0,
   };
 }
