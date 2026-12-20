@@ -25,14 +25,18 @@ const BUTTON_CHANGED = `export function Button({ label }: { label: string }) {
   );
 }
 `;
+// Rendered into #storybook-root like a real Storybook iframe, so the runner's wait for the story
+// to render returns at once instead of running out its 10 seconds on every page load.
 const STORY_IFRAME = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Components / Button: Icon only</title></head>
   <body>
-    <main>
-      <h1>Button</h1>
-      <button id="icon-button" type="button"><svg aria-hidden="true" width="16" height="16"></svg></button>
-    </main>
+    <div id="storybook-root">
+      <main>
+        <h1>Button</h1>
+        <button id="icon-button" type="button"><svg aria-hidden="true" width="16" height="16"></svg></button>
+      </main>
+    </div>
   </body>
 </html>
 `;
