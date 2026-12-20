@@ -9,7 +9,7 @@ import { buildTickets, ticketKey } from './ticket.js';
 import { CsvTracker, parseCsv, safeCell } from './trackers/csv.js';
 import type { ExistingTicket, TrackerAdapter } from './trackers/types.js';
 import { MissingCredentialError } from './http.js';
-import { config, diffOf, finding, report } from '../test/samples.js';
+import { config, diffOf, finding, PAGE, report } from '../test/samples.js';
 
 /** An in-memory tracker that records what it was asked to do. */
 function memoryTracker(existing: ExistingTicket[] = [], opts: { noCredentials?: boolean } = {}) {
@@ -157,6 +157,50 @@ describe('--close-resolved', () => {
     expect(closed.p.actions.filter((x) => x.kind === 'close').map((x) => x.existing!.id)).toEqual([
       '#7',
     ]);
+  });
+
+  it('closes an instance ticket only when every instance is fixed', async () => {
+    const CART = 'https://shop.example.com/cart';
+    const other = finding({ page: { url: CART } });
+    const key = ticketKey(a, 'instance');
+    expect(ticketKey(other, 'instance')).toBe(key);
+    const bothPages = {
+      targets: [PAGE, CART],
+      pages: [PAGE, CART].map((url) => ({ url, viewport: 'desktop', states: ['default'] })),
+    };
+    const existing = [{ key, id: '#9', open: true, project: 'acme/web' }];
+    const closes = async (after: ReturnType<typeof report>) =>
+      (
+        await plan(
+          [],
+          existing,
+          { group: 'instance' },
+          {
+            closeResolved: true,
+            json: JSON.stringify(diffOf(report([a, other], bothPages), after)),
+          },
+        )
+      ).p.actions
+        .filter((x) => x.kind === 'close')
+        .map((x) => x.existing!.id);
+    // One page fixed, the other still has the problem.
+    expect(await closes(report([other], bothPages))).toEqual([]);
+    // One page fixed, the other not scanned again: unverified keeps the ticket open.
+    expect(await closes(report([]))).toEqual([]);
+    // Both pages scanned again and fixed.
+    expect(await closes(report([], bothPages))).toEqual(['#9']);
+  });
+
+  it('skips or updates an existing instance ticket instead of filing it again', async () => {
+    const pages = [a, finding({ page: { url: 'https://shop.example.com/cart' } })];
+    const key = ticketKey(a, 'instance');
+    const existing = [{ key, id: '#11', open: true, project: 'acme/web' }];
+    const skipped = await plan(pages, existing, { group: 'instance' });
+    expect(skipped.p.actions.map((x) => [x.kind, x.key])).toEqual([['skip', key]]);
+    const updated = await plan(pages, existing, { group: 'instance', existing: 'update' });
+    expect(updated.p.actions.map((x) => [x.kind, x.key])).toEqual([['update', key]]);
+    await applyPlan(updated.p, updated.adapter, {});
+    expect(updated.done).toEqual(['update #11']);
   });
 
   it('never closes without the flag', async () => {
