@@ -8,7 +8,7 @@ const box = (x: number, y: number, width = 300, height = 40, region = 'main') =>
 describe('keyboard/focus-order-backward', () => {
   it('has rule metadata', () => {
     expect(focusOrderBackwardRule.id).toBe('keyboard/focus-order-backward');
-    expect(focusOrderBackwardRule.wcag).toEqual(['2.4.3', '1.3.2']);
+    expect(focusOrderBackwardRule.wcag).toEqual(['2.4.3']);
     expect(focusOrderBackwardRule.tier).toBe('likely');
   });
 

@@ -1,4 +1,4 @@
-import type { TicketsConfig, TicketTracker } from '@clear-a11y/core';
+import { TICKET_GROUPINGS, type TicketsConfig, type TicketTracker } from '@clear-a11y/core';
 import { loadAttachment, type Attachment } from './attachments.js';
 import { code, text, type TicketDoc } from './doc.js';
 import { MissingCredentialError } from './http.js';
@@ -153,15 +153,15 @@ export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
 
   if (options.closeResolved) {
     const stillOpen = new Set<string>();
-    for (const f of input.current) {
-      stillOpen.add(ticketKey(f, 'finding'));
-      stillOpen.add(ticketKey(f, 'rule-page'));
-    }
+    // Findings still present, and earlier ones the input could not check, keep their tickets open.
+    for (const f of [...input.current, ...input.unsettled])
+      for (const g of TICKET_GROUPINGS) stillOpen.add(ticketKey(f, g));
     const closing = new Set<string>();
     for (const r of input.resolved) {
       const project = routeFor(r.finding, config).project ?? adapter.defaultProject;
-      // A ticket may have been filed per finding or per rule and page: check both keys.
-      for (const key of [ticketKey(r.finding, 'finding'), ticketKey(r.finding, 'rule-page')]) {
+      // A ticket may have been filed under any grouping (per finding, per rule and page, or per
+      // instance key): check every key. An instance ticket stays open while any instance remains.
+      for (const key of TICKET_GROUPINGS.map((g) => ticketKey(r.finding, g))) {
         const found = existing.get(`${project}\n${key}`);
         if (!found?.open || stillOpen.has(key) || closing.has(`${project}\n${key}`)) continue;
         closing.add(`${project}\n${key}`);

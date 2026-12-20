@@ -2,13 +2,13 @@
 id: keyboard/focus-order-backward
 title: Focus order jumps backward
 engine: engine-keyboard
-wcag: [2.4.3, 1.3.2]
+wcag: [2.4.3]
 tier: likely
 ---
 
 # Focus order jumps backward
 
-**Rule:** `keyboard/focus-order-backward` · **WCAG:** 2.4.3, 1.3.2 · **Tier:** `likely` · **Engine:** `engine-keyboard`
+**Rule:** `keyboard/focus-order-backward` · **WCAG:** 2.4.3 · **Tier:** `likely` · **Engine:** `engine-keyboard`
 
 ## What it catches
 
@@ -20,7 +20,9 @@ Keyboard-only and switch users lose their place and may skip fields. Screen magn
 
 ## WCAG and tier
 
-[2.4.3 Focus Order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html) requires that focusable components receive focus in an order that preserves meaning and operability. [1.3.2 Meaningful Sequence](https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html) is the related reading-order criterion.
+[2.4.3 Focus Order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html) requires that focusable components receive focus in an order that preserves meaning and operability.
+
+The rule claims 2.4.3 only. [1.3.2 Meaningful Sequence](https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html) is about the order a screen reader reads content in, and Tab order is not that order: a positive `tabindex` (failure F44) changes where Tab goes but not what a screen reader reads, and two reversed buttons change Tab order without changing what the page means. Reading order is checked by the virtual screen reader in engine-at: [`at/reading-order`](../at/reading-order.md) and [`at/layout-table-reading-order`](../at/layout-table-reading-order.md). Until December 2026 this rule also cited 1.3.2, so on the W3C "Before and After" pages, which are scored per page, a focus-order finding could count as a 1.3.2 match without finding the reading-order barrier (#199).
 
 The tier is `likely`, not `violation`: auditors disagree on borderline layouts, and an order can differ from the visual order and still make sense. The AI focus-order judge (S07) reviews the focus path for sense.
 
@@ -54,6 +56,7 @@ Also not flagged: a return from nested navigation. Each stop records the list it
 - Masonry and multi-column layouts where a column wrap lands partly to the left can be flagged.
 - The return from nested navigation is read from list items and `<details>`. A sub-panel built from plain `<div>`s, outside any list, is still flagged when Tab leaves it for the next item above.
 - Content placed far from its trigger in the page (a menu appended at the end of `<body>`, failure F85) is not checked: Tab still moves down the page, so the jump is not backward.
+- A sequence made only of controls whose order carries meaning (numbered step links moved by CSS) is reported here under 2.4.3. `at/reading-order` leaves controls to this rule, so the 1.3.2 side of such a sequence is not reported on its own.
 
 ## Examples
 

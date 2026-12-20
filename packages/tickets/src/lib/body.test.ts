@@ -1,6 +1,14 @@
+import { instanceKey } from '@clear-a11y/core';
 import { parseTicketInput } from './input.js';
 import { codeSpan, escapeMarkdown, toAdf, toHtml, toMarkdown, toPlainText } from './render.js';
-import { buildTickets, keyMarker, parseKeyMarker, routeFor, ticketKey } from './ticket.js';
+import {
+  buildTickets,
+  keyMarker,
+  MAX_INSTANCES_PER_TICKET,
+  parseKeyMarker,
+  routeFor,
+  ticketKey,
+} from './ticket.js';
 import { code, codeSpansOnly, link, markdownToBlocks, parseInline, strong, text } from './doc.js';
 import { trimTrailingSlashes } from './http.js';
 import { config, finding, PAGE, report, repoFinding } from '../test/samples.js';
@@ -101,6 +109,87 @@ describe('ticket body', () => {
     const text = toPlainText(grouped.doc);
     expect(text).toContain('ELEMENT 1 OF 2');
     expect(text).toContain('ELEMENT 2 OF 2');
+  });
+
+  it('groups one ticket per instance key: the same problem on every page it appears on', () => {
+    const findings = [
+      finding(),
+      finding({ page: { url: `${PAGE}?step=2` } }),
+      finding({ page: { url: 'https://shop.example.com/cart', state: 'menu-open' } }),
+      // Same rule, different element: its own ticket.
+      finding({
+        target: { selector: '#back', role: 'button', name: 'Back' },
+        evidence: { html: '<button id="back" class="link">Back</button>' },
+      }),
+    ];
+    const tickets = buildTickets(inputOf(findings), {
+      config: config({ group: 'instance' }),
+      reportPath: 'audit-1/report.json',
+      attachScreenshots: true,
+    });
+    expect(tickets).toHaveLength(2);
+    const grouped = tickets.find((t) => t.findings.length === 3)!;
+    expect(grouped.key).toBe(`i${instanceKey(findings[0]!)}`);
+    expect(grouped.key).toMatch(/^i[0-9a-f]{14}$/);
+    for (const f of findings.slice(0, 3)) expect(ticketKey(f, 'instance')).toBe(grouped.key);
+    expect(parseKeyMarker(toMarkdown(grouped.doc, keyMarker(grouped.key)))).toBe(grouped.key);
+    expect(grouped.title).toBe('Focus indicator not visible: "Pay now" in 3 places on 3 pages');
+    const body = toPlainText(grouped.doc);
+    for (const part of [
+      'This problem appears 3 times on 3 pages: Focus indicator not visible.',
+      'Instances: 3 instances on 3 pages, grouped by same rule and same selector',
+      'FIRST INSTANCE',
+      'EVERY INSTANCE (3)',
+      `1. https://shop.example.com/cart, state menu-open, viewport desktop: #pay (violation, finding ${findings[2]!.id})`,
+      `2. ${PAGE}, state default, viewport desktop: #pay (violation, finding ${findings[0]!.id})`,
+      `3. ${PAGE}?step=2, state default, viewport desktop: #pay`,
+      'clear-a11y retest audit-1/report.json',
+      '(3 findings)',
+    ])
+      expect(body).toContain(part);
+    // One screenshot: the other instances show the same problem.
+    expect(grouped.attachments).toEqual([
+      { source: 'artifacts/pay.png', findingId: findings[2]!.id },
+    ]);
+
+    const single = tickets.find((t) => t.findings.length === 1)!;
+    expect(single.key).toBe(ticketKey(findings[3]!, 'instance'));
+    expect(single.key).not.toBe(grouped.key);
+    expect(single.title).toBe('Focus indicator not visible: "Back" on /checkout');
+    expect(toPlainText(single.doc)).not.toContain('EVERY INSTANCE');
+  });
+
+  it('keeps an instance ticket key when the problem shows up on more pages', () => {
+    const one = buildTickets(inputOf([finding()]), {
+      config: config({ group: 'instance' }),
+      attachScreenshots: false,
+    });
+    const more = buildTickets(
+      inputOf([
+        finding({ page: { url: 'https://shop.example.com/a' } }),
+        finding(),
+        finding({ tier: 'likely', page: { url: 'https://shop.example.com/b' } }),
+      ]),
+      { config: config({ group: 'instance' }), attachScreenshots: false },
+    );
+    expect(more).toHaveLength(1);
+    expect(more[0]!.key).toBe(one[0]!.key);
+    expect(more[0]!.tier).toBe('violation');
+  });
+
+  it('lists at most MAX_INSTANCES_PER_TICKET instances and counts the rest', () => {
+    const findings = Array.from({ length: MAX_INSTANCES_PER_TICKET + 3 }, (_, i) =>
+      finding({ page: { url: `${PAGE}?p=${i}` } }),
+    );
+    const [ticket] = buildTickets(inputOf(findings), {
+      config: config({ group: 'instance' }),
+      attachScreenshots: false,
+    });
+    expect(ticket!.findings).toHaveLength(findings.length);
+    const body = toPlainText(ticket!.doc);
+    expect(body).toContain(`${MAX_INSTANCES_PER_TICKET}. ${PAGE}?p=`);
+    expect(body).not.toContain(`${MAX_INSTANCES_PER_TICKET + 1}. ${PAGE}?p=`);
+    expect(body).toContain('…and 3 more instance(s); see the report.');
   });
 
   it('routes labels, assignee and project by rule, page and file', () => {

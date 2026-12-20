@@ -81,14 +81,18 @@ export function toCalibrationAnswer(
   });
 }
 
-/** Every verdict of a session as a calibration export (scan id = the session id). */
+/**
+ * Every verdict given in a session as a calibration export (scan id = the session id). Verdicts
+ * carried from an earlier session (#178) are left out: they are in that session's export already,
+ * and counting them again would weigh one decision twice.
+ */
 export function sessionCalibration(
   session: ReviewSession,
   appVersion: string,
   now = new Date(),
 ): CalibrationExport {
   const answers = inScope(session)
-    .filter((f) => session.verdicts[f.id])
+    .filter((f) => session.verdicts[f.id] && !session.verdicts[f.id]?.carried)
     .map((f) => toCalibrationAnswer(f, session.verdicts[f.id] as Verdict, session.id, appVersion));
   return {
     format: CALIBRATION_FORMAT,
