@@ -58,6 +58,8 @@ pnpm nx g @clear-a11y/workspace-plugin:fixture at/popover-menu-ok --correctPatte
 
 Keep fixtures minimal. Anything derived from a real audit must be sanitized: no real names, brands, URLs or screenshots. `pnpm nx test fixtures` validates every expected file.
 
+If you logged the barrier in guided review, `clear-a11y review <session> --export-missed <dir>` writes a sanitized fixture draft, its expected entry and a missed-issue report for each issue you logged. Check them, set the `layer`, and add them here. See [Guided review](/guides/review/#export-missed-issues-as-fixture-drafts).
+
 ## Run the benchmark
 
 ```sh

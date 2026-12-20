@@ -187,6 +187,7 @@ clear-a11y review .clear-a11y/report.json --tester "Sam Rivera"
 clear-a11y review http://localhost:3000/                       # scan first, then review
 clear-a11y review .clear-a11y/review/<session id>              # resume
 clear-a11y review .clear-a11y/report.json --import-answers clear-a11y-review-answers.json --no-browser
+clear-a11y review .clear-a11y/review/<session id> --export-missed missed-drafts   # fixture drafts of issues you logged
 ```
 
 See [Guided review](/guides/review/).
