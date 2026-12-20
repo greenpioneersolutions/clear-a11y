@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert tickets: messages announced with the wrong urgency</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Harbour Hall: Friday concert</h1>
+      <p>Doors open at seven. Standing tickets, no booking fee.</p>
+      <!-- Seeded barriers (WCAG 4.1.3, needs-review). Expected findings live in
+           fixtures/expected/at/status-message-politeness.json.
+           1. "Add a ticket to your basket" writes the routine confirmation "Ticket added to your
+              basket" into a role="alert" region, which cuts off whatever a screen reader is
+              reading. A routine message belongs in role="status" (ARIA22).
+           2. "Hold my place in the queue" confirms in a status region, then a moment later warns
+              "Your place in the queue expires in 1 minute" in another role="status" region. A
+              time-sensitive warning waits there until the screen reader has finished; it
+              belongs in role="alert" (ARIA19). -->
+      <p><button type="button" id="add-ticket">Add a ticket to your basket</button></p>
+      <div id="basket-alert" role="alert"></div>
+
+      <p><button type="button" id="hold-place">Hold my place in the queue</button></p>
+      <p id="hold-status" role="status"></p>
+      <p id="hold-warning" role="status"></p>
+    </main>
+    <script>
+      document.getElementById('add-ticket').addEventListener('click', () => {
+        document.getElementById('basket-alert').textContent = 'Ticket added to your basket';
+      });
+      document.getElementById('hold-place').addEventListener('click', () => {
+        document.getElementById('hold-status').textContent = 'Your place in the queue is held';
+        setTimeout(() => {
+          document.getElementById('hold-warning').textContent =
+            'Your place in the queue expires in 1 minute';
+        }, 1200);
+      });
+    </script>
+  </body>
+</html>
