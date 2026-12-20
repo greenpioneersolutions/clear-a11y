@@ -14,6 +14,7 @@ import {
 import { detectHintNotAssociated, hintNotAssociatedRule } from '../rules/hint-not-associated.js';
 import { cssContentText, cssGeneratedContentRule } from '../rules/css-generated-content.js';
 import { atFinding, quote } from './findings.js';
+import { runTableChecks } from './table-checks.js';
 
 /** Max elements read per page, so huge pages stay fast. */
 const MAX_ELEMENTS = 3000;
@@ -56,7 +57,8 @@ interface RawPseudo {
 /**
  * Structure that exists only in styling (1.3.1): text styled as a heading, lines styled as a
  * list, header rows made of data cells, hints not linked to their field, and text inserted with
- * CSS. Each page read collects facts; the rule files decide.
+ * CSS; then table structure (`table-checks.ts`). Each page read collects facts; the rule files
+ * decide.
  */
 export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
@@ -504,6 +506,10 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
   }
+
+  // at/row-header-not-marked, at/table-header-empty, at/table-header-nested-table,
+  // at/column-header-no-cells, at/layout-table-header-markup
+  findings.push(...(await runTableChecks(ctx)));
 
   return findings;
 }

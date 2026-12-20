@@ -1,0 +1,15 @@
+{
+  "page": "at/table-header-nested-table.html",
+  "title": "Trip costs: a table inside a header cell",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/table-header-nested-table#1",
+      "wcag": ["1.3.1"],
+      "selector": "#holiday-head",
+      "layer": "at",
+      "description": "The holiday's row header holds a whole table of costs, so the header is read with the inner table and the inner rows lose their place.",
+      "ruleId": "at/table-header-nested-table"
+    }
+  ]
+}
