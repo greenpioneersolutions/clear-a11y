@@ -1,4 +1,6 @@
 import {
+  channelFamily,
+  colorFamily,
   detectErrorColorOnly,
   errorColorChannels,
   errorColorOnlyRule,
@@ -6,6 +8,7 @@ import {
   namesField,
   parseColor,
   pickRenderedErrors,
+  stateColorChannels,
   toLook,
   type ErrorColorOnlyInput,
   type RawLook,
@@ -14,6 +17,8 @@ import {
 
 const GREY = 'rgb(94, 92, 100)';
 const RED = 'rgb(179, 38, 30)';
+const ORANGE = 'rgb(198, 70, 0)';
+const GREEN = 'rgb(26, 127, 55)';
 const WHITE = 'rgb(255, 255, 255)';
 const INK = 'rgb(26, 26, 26)';
 
@@ -68,7 +73,17 @@ describe('states/error-color-only', () => {
       ['rgb(255, 255, 255)', false],
       ['rgb(26, 95, 180)', false], // blue
       ['rgb(38, 162, 105)', false], // green
-      ['rgb(230, 97, 0)', false], // orange
+      ['rgb(230, 97, 0)', true], // orange
+      ['rgb(198, 70, 0)', true], // dark orange
+      ['rgb(245, 158, 11)', true], // amber (Tailwind v3 amber-500)
+      ['rgb(217, 119, 6)', true], // amber-600
+      ['rgb(255, 237, 213)', true], // pale orange warning background (orange-100)
+      ['rgb(255, 247, 237)', false], // orange-50: too pale to tell from white
+      ['rgb(255, 221, 0)', false], // GOV.UK focus yellow
+      ['rgb(234, 179, 8)', false], // yellow-500
+      ['rgb(210, 180, 140)', false], // tan
+      ['rgb(120, 80, 40)', false], // brown
+      ['rgb(245, 240, 230)', false], // warm off-white
       ['rgb(145, 65, 172)', false], // purple
       ['transparent', false],
       ['rgb(179 38 30 / 50%)', true],
@@ -77,13 +92,33 @@ describe('states/error-color-only', () => {
       ['oklch(0.936 0.032 17.717)', true], // Tailwind v4 red-100 background
       ['oklch(0.971 0.013 17.38)', false], // red-50: too pale to tell from white
       ['oklch(0.623 0.214 259.815)', false], // Tailwind v4 blue-500
-      ['oklch(0.646 0.222 41.116)', false], // Tailwind v4 orange-600
-      ['rgb(234, 88, 12)', false], // Tailwind v3 orange-600
+      ['oklch(0.646 0.222 41.116)', true], // Tailwind v4 orange-600
+      ['oklch(0.769 0.188 70.08)', true], // Tailwind v4 amber-500
+      ['rgb(234, 88, 12)', true], // Tailwind v3 orange-600
       ['oklch(0.577 0.245 27.325 / 0.1)', false],
       ['color(srgb 0.8 0.1 0.1)', true],
       ['color(display-p3 0.8 0.1 0.1)', false], // not read: unknown colour space
     ])('%s is an error colour: %s', (color, expected) => {
       expect(isErrorColor(color)).toBe(expected);
+    });
+
+    it.each([
+      ['rgb(179, 38, 30)', 'red'],
+      ['rgb(212, 53, 28)', 'red'],
+      ['rgb(230, 97, 0)', 'amber'],
+      ['rgb(245, 158, 11)', 'amber'],
+      ['rgb(26, 127, 55)', 'green'], // dark green
+      ['rgb(38, 162, 105)', 'green'],
+      ['rgb(0, 112, 60)', 'green'], // GOV.UK green
+      ['rgb(220, 252, 231)', 'green'], // pale green success background (green-100)
+      ['oklch(0.627 0.194 149.214)', 'green'], // Tailwind v4 green-600
+      ['rgb(240, 253, 244)', undefined], // green-50: too pale
+      ['rgb(140, 160, 140)', undefined], // sage grey
+      ['rgb(13, 148, 136)', undefined], // teal
+      ['rgb(26, 95, 180)', undefined], // blue
+      ['rgb(94, 92, 100)', undefined], // grey
+    ])('%s is in the colour family %s', (color, family) => {
+      expect(colorFamily(color)).toBe(family);
     });
 
     it('reads percentages and alpha', () => {
@@ -161,23 +196,73 @@ describe('states/error-color-only', () => {
         errorColorChannels(toLook(raw()), toLook(raw({ borderColor: 'rgb(38, 162, 105)' }))),
       ).toEqual([]);
     });
+
+    it('finds an orange or amber error look', () => {
+      const error = toLook(raw({ borderColor: ORANGE, backgroundColor: 'rgb(255, 237, 213)' }));
+      expect(errorColorChannels(toLook(raw()), error)).toEqual(['border', 'background']);
+    });
+
+    it('ignores an orange brand colour the valid look already has', () => {
+      const valid = toLook(raw({ borderColor: ORANGE }));
+      expect(errorColorChannels(valid, toLook(raw({ borderColor: RED })))).toEqual([]);
+    });
+
+    it('is empty for a blue brand accent', () => {
+      expect(
+        errorColorChannels(toLook(raw()), toLook(raw({ borderColor: 'rgb(26, 95, 180)' }))),
+      ).toEqual([]);
+    });
+  });
+
+  describe('stateColorChannels and channelFamily', () => {
+    it('finds the channels that turned green for success', () => {
+      const after = toLook(raw({ borderColor: GREEN }));
+      expect(stateColorChannels(toLook(raw()), after, 'success')).toEqual(['border']);
+      expect(stateColorChannels(toLook(raw()), after, 'error')).toEqual([]);
+    });
+
+    it('names the family of the first changed channel', () => {
+      const error = toLook(raw({ borderColor: ORANGE, backgroundColor: 'rgb(253, 236, 234)' }));
+      expect(channelFamily(error, ['border', 'background'], 'error')).toBe('amber');
+      expect(channelFamily(error, ['background'], 'error')).toBe('red');
+    });
   });
 
   describe('detectErrorColorOnly', () => {
     it('reports a field that only turned red', () => {
-      expect(detectErrorColorOnly(input())).toEqual({ channels: ['border'] });
+      expect(detectErrorColorOnly(input())).toEqual({ channels: ['border'], family: 'red' });
+    });
+
+    it('reports a field that only turned orange or amber', () => {
+      expect(detectErrorColorOnly(input({ error: toLook(raw({ borderColor: ORANGE })) }))).toEqual({
+        channels: ['border'],
+        family: 'amber',
+      });
+      expect(
+        detectErrorColorOnly(input({ error: toLook(raw({ borderColor: 'rgb(245, 158, 11)' })) })),
+      ).toEqual({ channels: ['border'], family: 'amber' });
+    });
+
+    it('does not treat a green "valid" look as an error', () => {
+      expect(
+        detectErrorColorOnly(input({ error: toLook(raw({ borderColor: GREEN })) })),
+      ).toBeUndefined();
     });
 
     it('still reports when the field is aria-invalid but no message is linked', () => {
       expect(detectErrorColorOnly(input({ ariaInvalid: 'true' }))).toEqual({
         channels: ['border'],
+        family: 'red',
       });
     });
 
     it('reports a ring that only changes colour (same spread)', () => {
       const valid = toLook(raw({ boxShadow: 'rgb(209, 213, 219) 0px 0px 0px 1px inset' }));
       const error = toLook(raw({ boxShadow: `${RED} 0px 0px 0px 1px inset` }));
-      expect(detectErrorColorOnly(input({ valid, error }))).toEqual({ channels: ['shadow'] });
+      expect(detectErrorColorOnly(input({ valid, error }))).toEqual({
+        channels: ['shadow'],
+        family: 'red',
+      });
     });
 
     it('treats a new outline as a shape change', () => {
@@ -187,7 +272,10 @@ describe('states/error-color-only', () => {
 
     it('still reports when the border gets thinner (a lighter border is not a cue)', () => {
       const error = toLook(raw({ borderColor: RED, borderWidth: '1px' }));
-      expect(detectErrorColorOnly(input({ error }))).toEqual({ channels: ['border'] });
+      expect(detectErrorColorOnly(input({ error }))).toEqual({
+        channels: ['border'],
+        family: 'red',
+      });
     });
 
     it.each<[string, Partial<ErrorColorOnlyInput>]>([
@@ -200,6 +288,13 @@ describe('states/error-color-only', () => {
         { ariaInvalid: 'true', linkedMessage: true },
       ],
       ['nothing turned red', { error: toLook(raw()) }],
+      [
+        'the orange was already there (a brand colour)',
+        {
+          valid: toLook(raw({ borderColor: ORANGE })),
+          error: toLook(raw({ borderColor: ORANGE })),
+        },
+      ],
       [
         'the border also got thicker',
         { error: toLook(raw({ borderColor: RED, borderWidth: '3px' })) },
@@ -241,6 +336,14 @@ describe('states/error-color-only', () => {
         ['#c', '#b'],
       ]);
       expect(picked[0]?.valid).toEqual(toLook(raw()));
+    });
+
+    it('picks fields shown in orange too', () => {
+      const picked = pickRenderedErrors([
+        field('#a', raw({ borderColor: ORANGE })),
+        field('#b', raw()),
+      ]);
+      expect(picked.map((p) => [p.selector, p.reference])).toEqual([['#a', '#b']]);
     });
 
     it('needs a field without the error colour in the same group', () => {
