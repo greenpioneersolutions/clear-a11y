@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inbox: a toast close button next to its action</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .toast {
+        display: inline-flex; align-items: center; gap: 12px; padding: 8px 12px;
+        border: 1px solid #1a1a1a; border-radius: 6px; background: #fff;
+      }
+      .toast .action {
+        min-height: 32px; padding: 0 12px; border: 1px solid #1a1a1a; border-radius: 4px;
+        background: #fff; color: #1a1a1a; font: inherit;
+      }
+      /* Seeded barrier (#207 item 6): a 14px close button 2px from the 32px Undo button. The 24px
+         circle around it reaches into Undo, so a slip undoes instead of closing (2.5.8). */
+      .toast .close {
+        width: 14px; height: 14px; margin-left: -10px; padding: 0; border: 0; background: none;
+        color: #1a1a1a; font-size: 12px; line-height: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Inbox</h1>
+      <div class="toast" role="status">
+        <span>Message archived.</span>
+        <button class="action" type="button">Undo</button>
+        <button id="toast-close" class="close" type="button" aria-label="Close">&#x2715;</button>
+      </div>
+    </main>
+  </body>
+</html>

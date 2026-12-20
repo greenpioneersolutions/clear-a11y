@@ -6,6 +6,7 @@ describe('parseVisualConfig', () => {
     expect(c.reflow).toBe(true);
     expect(c.maxHoverTriggers).toBe(6);
     expect(c.targetSizeEquivalent).toEqual([]);
+    expect(c.targetSizeNarrow).toBe(false);
   });
 
   it('accepts overrides and rejects bad values', () => {

@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-phone-toolbar.html",
+  "title": "Notes: a toolbar that shrinks on phones",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-phone-toolbar#1",
+      "wcag": ["2.5.8"],
+      "selector": "#tool-bold | #tool-italic | #tool-list",
+      "layer": "visual",
+      "description": "At a phone width the toolbar buttons shrink to 16px squares 2px apart, below the 24px minimum with no spacing. They are 32px at desktop width, so only a narrow-width check finds them (visual.targetSizeNarrow).",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

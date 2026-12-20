@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-user-agent-ok.html",
+  "title": "Correct pattern: browser-default checkboxes",
+  "correctPattern": true,
+  "issues": []
+}

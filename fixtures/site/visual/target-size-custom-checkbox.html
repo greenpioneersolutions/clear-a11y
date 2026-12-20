@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoices: custom checkboxes drawn by their labels</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .visually-hidden {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      /* Seeded barrier (#207 item 3): the real checkboxes are hidden and each label draws a 14px
+         box before its text. The labels are the targets; they are 16px tall and stacked with no
+         gap, so the 24px circles around them overlap (2.5.8). */
+      .rows { list-style: none; margin: 0; padding: 0; }
+      .rows label { display: flex; align-items: center; gap: 12px; height: 16px; line-height: 16px; }
+      .rows label::before {
+        content: ''; width: 14px; height: 14px; box-sizing: border-box;
+        border: 2px solid #1a1a1a; border-radius: 2px; background: #fff;
+      }
+      .rows input:checked + label::before { background: #1a1a1a; }
+      .rows input:focus-visible + label { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Invoices</h1>
+      <p>Select the invoices to download.</p>
+      <ul class="rows">
+        <li><input id="invoice-1" class="visually-hidden" type="checkbox" /><label id="pick-1" for="invoice-1">Invoice 1041</label></li>
+        <li><input id="invoice-2" class="visually-hidden" type="checkbox" /><label id="pick-2" for="invoice-2">Invoice 1042</label></li>
+        <li><input id="invoice-3" class="visually-hidden" type="checkbox" /><label id="pick-3" for="invoice-3">Invoice 1043</label></li>
+      </ul>
+    </main>
+  </body>
+</html>

@@ -33,6 +33,12 @@ export const VisualConfigSchema = z.looseObject({
    * page (SC 2.5.8 "equivalent" exception). Matching failures become needs-review.
    */
   targetSizeEquivalent: z.array(z.string()).default([]),
+  /**
+   * SC 2.5.8: measure targets again at a phone width (375 x 812 CSS px), where many layouts
+   * shrink or pack their controls. Off by default until its cost is benchmarked (#207). Pages
+   * scanned at 480 px wide or less skip it: they are already that narrow.
+   */
+  targetSizeNarrow: z.boolean().default(false),
 });
 
 export type VisualConfig = z.infer<typeof VisualConfigSchema>;

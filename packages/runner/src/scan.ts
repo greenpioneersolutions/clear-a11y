@@ -37,7 +37,12 @@ import {
   type Viewport,
 } from '@clear-a11y/core';
 import { browserLinkSource, browserTextSource, crawl } from '@clear-a11y/crawler';
-import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import {
+  dropStateDuplicates,
+  finalizeFindings,
+  mergeOverlappingRules,
+  settleOverlapsWithPasses,
+} from './dedupe.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
@@ -324,11 +329,17 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const viewport of config.viewports) await scanViewport(url, viewport, out);
       out.pages.push(...takeDocuments(engines));
       const passes = out.passes ?? [];
-      const { findings, resolved } = resolveWithPasses(
+      const settled = settleOverlapsWithPasses(
         mergeOverlappingRules(dropStateDuplicates(out.findings)),
         passes,
       );
-      return { ...out, passes, resolved, findings: finalizeFindings(findings) };
+      const { findings, resolved } = resolveWithPasses(settled.findings, passes);
+      return {
+        ...out,
+        passes,
+        resolved: [...settled.resolved, ...resolved],
+        findings: finalizeFindings(findings),
+      };
     },
     async close() {
       if (ownSession) await session.close();

@@ -22,6 +22,8 @@ export {
   finalizeFindings,
   mergeOverlappingRules,
   OVERLAPPING_RULES,
+  settleOverlapsWithPasses,
+  SETTLING_RULES,
 } from './dedupe.js';
 export { allRules } from './rules.js';
 export {
