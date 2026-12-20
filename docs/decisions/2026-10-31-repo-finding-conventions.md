@@ -1,0 +1,5 @@
+## 2026-10-31: Repo finding conventions
+
+- **Decision:** `ruleId` `repo/<plugin>/<rule>` (`repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/...`, `repo/angular-template/...`), engine `repo-eslint` (as the coordinator brief and core's `layerOf` test use; the slice text said `repo-static`), `page { url: 'repo:<relative path>', state: 'source', viewport: 'none' }`, `target.selector` a short element description (`<img className="hero" src={…}>`, `:src` for Vue, `[src]` for Angular), `source { file, line, column, component }`. The finding id is `stableHash(ruleId, file, selector, occurrence)`, not the line, so ids survive edits above the element. Messages and fixes are plain-language text from the rule map; the raw lint text is kept in `evidence.data.lintMessage`.
+- **Why:** Matches S00c's repo-finding conventions and keeps SARIF (`partialFingerprints`) stable across unrelated edits.
+- **Alternatives:** Including `file:line` in the selector (simpler ids, but every line shift makes a "new" finding).

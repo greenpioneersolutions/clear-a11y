@@ -1,4 +1,5 @@
 export * from './match.js';
+export * from './criteria.js';
 export * from './score.js';
 export * from './report.js';
 export * from './load.js';

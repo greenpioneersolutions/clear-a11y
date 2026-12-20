@@ -1,0 +1,3 @@
+## 2026-10-31: Tests are offline by construction
+
+- **Decision:** Adapters get a stubbed `fetch`; recorded responses live in `packages/test-utils/recordings/ai/*.json` (`"source": "synthetic"`), loaded with `loadRecording` and matched by exact input hash (`recordingKey(judge, normalizedInput)`) or partial `match`; the mock provider answers unknown input with a deterministic `uncertain`. `packages/ai/test/no-network.ts` (vitest `setupFiles`, unit and integration) rejects any `fetch` that would leave localhost. Judge integration tests that need page shapes not in `fixtures/` use `page.setContent` on `blank.html`, so they add no benchmark pages.

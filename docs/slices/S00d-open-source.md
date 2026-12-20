@@ -39,7 +39,7 @@ S00a (commands exist), S00c (`bench:run`, `fixtures:serve`, `test-integration` e
 - Issue forms (YAML): `bug.yml`, `false-positive.yml` (rule id, finding JSON, minimal HTML repro **required**, why it's wrong with WCAG reference), `missed-issue.yml` (WCAG SC, minimal HTML repro **required**, how a human found it), `rule-proposal.yml` (SC, detection approach, deterministic or AI, expected tier, fixture idea), `feature-request.yml`. Apply labels automatically.
 - `PULL_REQUEST_TEMPLATE.md`: checklist — tests added; barrier fixture + correct-pattern fixture + expected entries; benchmark delta pasted (precision of violation, recall); docs updated (rule page, README, CLI ref, ADR if decision); conventional commit title; DCO sign-off; no `violation` from AI.
 - `CODEOWNERS`: placeholder team `@clear-a11y/maintainers` (commented as placeholder); extra owners for `packages/core/` and `packages/ai/`.
-- Dependency updates: **Renovate** (`renovate.json`) is recommended because it understands pnpm catalogs and can group Nx and Playwright packages (Playwright npm version and the server's Docker image tag must move together). If you pick Dependabot instead, justify in `docs/DECISIONS.md`.
+- Dependency updates: **Renovate** (`renovate.json`) is recommended because it understands pnpm catalogs and can group Nx and Playwright packages (Playwright npm version and the server's Docker image tag must move together). If you pick Dependabot instead, justify in `docs/decisions/`.
 - `labels.yml`: `good first issue`, `help wanted`, `rule-proposal`, `false-positive`, `false-negative`, `needs-repro`, `bug`, `enhancement`, `security`, `docs`, `benchmark`.
 - `workflows/ci.yml`:
   - Triggers `pull_request` and `push` to `main`; **never** `pull_request_target`. `permissions: contents: read`. `concurrency` with cancel-in-progress per ref.
@@ -58,7 +58,7 @@ S00a (commands exist), S00c (`bench:run`, `fixtures:serve`, `test-integration` e
 
 ## Files to create/change
 
-`README.md`, `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `GOVERNANCE.md`, `SUPPORT.md`, `.nvmrc`, `.github/ISSUE_TEMPLATE/*.yml`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/CODEOWNERS`, `.github/labels.yml`, `renovate.json` (or `.github/dependabot.yml`), `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `AGENTS.md` (Commands block only), `docs/DECISIONS.md`.
+`README.md`, `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `GOVERNANCE.md`, `SUPPORT.md`, `.nvmrc`, `.github/ISSUE_TEMPLATE/*.yml`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/CODEOWNERS`, `.github/labels.yml`, `renovate.json` (or `.github/dependabot.yml`), `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `AGENTS.md` (Commands block only), `docs/decisions/`.
 
 ## Tests
 
@@ -72,7 +72,7 @@ None. The issue forms are designed so reports become fixtures under `fixtures/si
 
 ## Docs to update
 
-All of the files above; `docs/DECISIONS.md` (Renovate vs Dependabot, Node version in `.nvmrc`).
+All of the files above; `docs/decisions/` (Renovate vs Dependabot, Node version in `.nvmrc`).
 
 ## Acceptance criteria
 

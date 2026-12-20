@@ -45,7 +45,7 @@ Installers/signing/auto-update, multi-user sync, cloud storage, scheduling recur
 
 ## Files to create/change
 
-`apps/desktop/{package.json,README.md,electron-builder.yml (or forge.config),src/main/{main.ts,ipc.ts,worker.ts,settings.ts,secrets.ts,browsers.ts,calibration.ts,security.ts},src/preload/preload.ts,src/renderer/{index.html,main.tsx,views/*,components/*,styles.css},src/shared/{api-types.ts,ipc-schemas.ts},test/{unit/**,smoke.e2e.ts,dogfood.integration.test.ts}}`; root catalog (electron, builder, UI lib); `docs/DECISIONS.md`.
+`apps/desktop/{package.json,README.md,electron-builder.yml (or forge.config),src/main/{main.ts,ipc.ts,worker.ts,settings.ts,secrets.ts,browsers.ts,calibration.ts,security.ts},src/preload/preload.ts,src/renderer/{index.html,main.tsx,views/*,components/*,styles.css},src/shared/{api-types.ts,ipc-schemas.ts},test/{unit/**,smoke.e2e.ts,dogfood.integration.test.ts}}`; root catalog (electron, builder, UI lib); `docs/decisions/`.
 
 ## Tests
 
@@ -59,7 +59,7 @@ No new barrier pages. Add `fixtures/site/desktop/` only if you need a demo targe
 
 ## Docs to update
 
-`apps/desktop/README.md` (run in dev, build, first-run browser download, where data and keys live, smoke test requirements), `docs/DECISIONS.md` (bundler/packager choice, UI library, SQLite driver works in Electron), user docs stub for S15 (`apps/docs` page content can be drafted in the README).
+`apps/desktop/README.md` (run in dev, build, first-run browser download, where data and keys live, smoke test requirements), `docs/decisions/` (bundler/packager choice, UI library, SQLite driver works in Electron), user docs stub for S15 (`apps/docs` page content can be drafted in the README).
 
 ## Acceptance criteria
 
@@ -82,7 +82,7 @@ No new barrier pages. Add `fixtures/site/desktop/` only if you need a demo targe
 - **Provider policy:** API keys, cloud credentials, or local Ollama; never consumer chat-subscription login. Default `none`. Nothing is sent to a remote model unless the user configured a provider.
 - **Practice what we test:** the UI must pass Clear A11Y with zero `violation`s.
 - **Offline:** tests use stubbed browser install and localhost fixtures; Electron's own binary download happens at `pnpm install` time (set `ELECTRON_SKIP_BINARY_DOWNLOAD=1` in CI jobs that don't run the smoke test).
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

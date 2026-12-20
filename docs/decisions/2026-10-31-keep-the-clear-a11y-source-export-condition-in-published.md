@@ -1,0 +1,5 @@
+## 2026-10-31: Keep the `@clear-a11y/source` export condition in published manifests
+
+- **Decision:** Published `exports` maps keep the workspace-only `@clear-a11y/source` condition (pointing at `./src/index.ts`, which is not in the tarball). Nothing strips it at release time.
+- **Why:** Node, TypeScript and bundlers only apply a custom condition when the consumer opts into that exact name, which no consumer does, so resolution falls through to `types`/`import`/`default` (verified: every one of those targets exists in each packed tarball). Stripping it would need either a duplicated `publishConfig.exports` in every manifest (drifts) or a script that rewrites manifests between `nx release version` and `publish` (a second moving part in the release). This is the setup Nx's TypeScript solution style uses.
+- **Alternatives:** `publishConfig.exports` per package (pnpm applies it at pack time); a pre-publish rewrite step. Revisit if a tool (for example publint in CI) starts failing on the dangling condition.

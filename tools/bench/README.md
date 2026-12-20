@@ -16,7 +16,8 @@ Metrics:
 
 - **Recall**: expected issues matched by a finding of any tier / all expected issues.
 - **Precision of `violation`**: `violation` findings that match an expected issue / all `violation` findings. Target: at least 0.95.
-- **Recall by WCAG SC** (primary SC of each issue) and **by layer** (the layer we expect to catch it), plus **found by** (which layers actually caught it).
+- **Recall by WCAG SC** and **by layer** (the layer we expect to catch it), plus **found by** (which layers actually caught it). An issue that lists several criteria counts under each of them, and as matched under a criterion only when a matching finding cites that criterion; overall recall and the layer table count each issue once, so the SC rows can add up to more than the totals. The rule lives in `packages/runner/src/benchmark/criteria.ts` and every scorer uses it (seeded, external, native, PDF, repo and audit import).
+- **Matched issues**: `latest.json` lists every matched issue under `matched`, with the rules whose findings matched it and the criteria it lists that no matching finding cites (`uncited`). The external report turns this into a "Results by page" table (found / expected, the rules that matched, missed criteria), so a match can be traced to the rule that earned it.
 - **Gaps (ADR 0026)**: how many page views had an engine report an unfinished check, and how many scans would come out `partial`, with the top 10 engine, reason and rule rows. Each row has an Examples column naming up to 3 of its page views (state in brackets, viewport only when the views differ) and `+N more`; in `latest.json` the full list is each entry's `views`. Only counted, never scored. In `latest.json` it is the optional `gaps` field (the external suite has one for each source and one overall).
 - **Noise**: any finding on a correct-pattern page (also reported as the number of correct-pattern pages with at least one finding).
 

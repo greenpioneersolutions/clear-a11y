@@ -1,0 +1,4 @@
+## 2026-10-31: Deterministic first: two new engine-at rules cover the ai/* fixtures without a model
+
+- **Decision:** `at/alt-text-suspicious` (1.1.1, likely): alt text that is a file name (`IMG_2041.jpg`, `DSC01234`, the image's own file stem), a URL, or a placeholder word alone (image, photo, picture, graphic, spacer, icon, logo, untitled...). `at/link-text-generic` (2.4.4, likely): generic link names grouped by name + context (rest of the enclosing p/li/td text, else the nearest heading); a group with two or more destinations is reported, one finding per link; links with `aria-describedby` are skipped. Both run in engine-at's tree phase as "content checks".
+- **Why:** The two existing ai-layer issues (`ai/alt-filename`, `ai/link-purpose`) are decidable by code, so the default benchmark (provider `none`) finds them. The AI judges then handle only real judgment calls.

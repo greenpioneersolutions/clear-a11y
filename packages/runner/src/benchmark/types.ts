@@ -55,12 +55,31 @@ export interface BenchmarkResult {
     precision: number | null;
   };
   findings: { total: number; byTier: Record<Tier, number> };
-  /** Recall keyed by the issue's primary SC. */
+  /**
+   * Recall per WCAG success criterion. An issue counts under every criterion it lists, and as
+   * matched under a criterion only when a matching finding cites it (see `criteria.ts`), so these
+   * rows can add up to more than `expectedIssues`. Results recorded before #187 counted only the
+   * issue's first criterion.
+   */
   bySc: Record<string, Ratio>;
   /** Recall keyed by the layer we expect to catch the issue. */
   byLayer: Record<string, Ratio>;
   /** For matched issues: which layers actually found them (an issue can count for several). */
   foundBy: Record<string, number>;
+  /**
+   * Matched expected issues, page by page, with the rules whose findings matched them and the
+   * criteria they list that no matching finding cites (`uncited`, omitted when empty). Absent in
+   * results recorded before it existed.
+   */
+  matched?: Array<{
+    page: string;
+    id: string;
+    wcag: string[];
+    layer: string;
+    description: string;
+    rules: string[];
+    uncited?: string[];
+  }>;
   missed: Array<{ page: string; id: string; wcag: string[]; layer: string; description: string }>;
   falsePositives: Array<{
     page: string;

@@ -1,6 +1,6 @@
 # Build-plan slices
 
-Each slice is a standalone prompt for a coding agent: it restates the constraints from `AGENTS.md` and ADR 0001/0002 it needs, and ends with testable acceptance criteria. The format is defined in `docs/DECISIONS.md` ("Slice file format"). Progress is tracked in [`docs/PROGRESS.md`](../PROGRESS.md); the milestone view is in [`docs/ROADMAP.md`](../ROADMAP.md).
+Each slice is a standalone prompt for a coding agent: it restates the constraints from `AGENTS.md` and ADR 0001/0002 it needs, and ends with testable acceptance criteria. The format is defined in [`docs/decisions/2026-10-31-slice-file-format.md`](../decisions/2026-10-31-slice-file-format.md). Progress is tracked in [`docs/PROGRESS.md`](../PROGRESS.md); the milestone view is in [`docs/ROADMAP.md`](../ROADMAP.md).
 
 | Slice                               | Wave | Mode                        | Goal                                                                                                                                              |
 | ----------------------------------- | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,5 +32,5 @@ Wave 0 (planning) and wave 7 (hardening, release readiness) have no slice files;
 
 - Read `AGENTS.md` and the slice file fully before writing code. Start with a short plan.
 - Fixture and failing test first, then detection, then `pnpm nx run bench:run`; record the precision/recall delta in the PR and `docs/PROGRESS.md`.
-- In parallel waves, never change `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md` for a serial follow-up.
+- In parallel waves, never change `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/` for a serial follow-up.
 - Each wave ends with a merge + bench step. Recall must hold or improve against the S01 axe-only baseline; precision of `violation` must stay at or above 0.95.

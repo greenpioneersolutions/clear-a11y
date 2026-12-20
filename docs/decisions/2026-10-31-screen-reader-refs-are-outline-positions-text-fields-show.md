@@ -1,0 +1,5 @@
+## 2026-10-31: Screen-reader refs are outline positions; text fields show their value
+
+- **Decision:** The screen reader's view is CDP `Accessibility.getFullAXTree` flattened in document order (ignored and `generic`/`none` nodes dropped, children kept; text nodes repeating the parent's name dropped; only the deepest focused node marked focused). Refs are `n<position>` in the current outline, mapped internally to DOM backend ids. Text fields (`textbox`, `searchbox`, `combobox`, `spinbutton`) show `value="…"` and their inner text nodes are not listed. `activate` focuses the node and calls `click()` (a screen reader's default action in browse mode); `type` focuses it and types with the keyboard. Small AX helpers are copied from engine-at, not imported.
+- **Why:** Backend ids differ between page loads, so recordings for the AI planner could never match them; positions are deterministic for a given page state. Typing into a field otherwise adds a text node and renumbers every later ref (found by the mock-provider integration test).
+- **Alternatives:** Backend ids as refs (non-reproducible); accessible-name refs (ambiguous for unnamed or duplicate controls).
