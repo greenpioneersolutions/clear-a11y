@@ -9,6 +9,7 @@ import { rules as widgetsRules } from '@clear-a11y/engine-widgets';
 import { rules as voiceRules } from '@clear-a11y/engine-voice';
 import { rules as pdfRules } from '@clear-a11y/engine-pdf';
 import { rules as nativeRules } from '@clear-a11y/engine-native';
+import { pageTitleSiteRules } from './page-titles.js';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -21,6 +22,8 @@ export function allRules(): RuleMeta[] {
     ...statesRules,
     ...visualRules,
     ...atRules,
+    // Title rules that compare pages: the runner's site pass, run when engine-at runs (#203).
+    ...pageTitleSiteRules,
     ...widgetsRules,
     ...voiceRules,
     ...pdfRules,

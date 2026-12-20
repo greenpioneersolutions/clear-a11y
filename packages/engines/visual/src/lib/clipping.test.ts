@@ -1,4 +1,10 @@
-import { hiddenOverflow, isCleanTruncation, newlyClipped, type ClipMeasure } from './clipping.js';
+import {
+  classifyNewClips,
+  hiddenOverflow,
+  isCleanTruncation,
+  newlyClipped,
+  type ClipMeasure,
+} from './clipping.js';
 
 const m = (
   id: number,
@@ -109,5 +115,51 @@ describe('isCleanTruncation (ACT 59br37 exceptions)', () => {
         clip({ nowrap: true, ellipsis: true, lineHeight: 16, boxHeight: 40 }, { x: 500, y: 20 }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('isCleanTruncation with wholeLine (text spacing)', () => {
+  const clip = (after: Partial<ClipMeasure>) => ({
+    before: m(1, 16, 16),
+    after: { ...m(1, 16, 16), ...after },
+    extra: { x: 0, y: 20 },
+  });
+
+  it('accepts a one-line box that still shows its whole line', () => {
+    const c = clip({ clientHeight: 24, lineHeight: 24, boxHeight: 24 });
+    expect(isCleanTruncation(c, { wholeLine: true })).toBe(true);
+  });
+
+  it('rejects a one-line box whose line grew taller than the box', () => {
+    const c = clip({ clientHeight: 19, lineHeight: 24, boxHeight: 19.2 });
+    expect(isCleanTruncation(c)).toBe(true);
+    expect(isCleanTruncation(c, { wholeLine: true })).toBe(false);
+  });
+});
+
+describe('classifyNewClips (shared by 1.4.4, 1.4.10 and 1.4.12)', () => {
+  it('gives mid-line cuts the tier asked for and clean truncation needs-review', () => {
+    const cut = { ...m(1, 48, 48), lineHeight: 16, boxHeight: 48 };
+    const oneLine = { ...m(2, 16, 16), lineHeight: 16, boxHeight: 16 };
+    const r = classifyNewClips(
+      [cut, oneLine],
+      [
+        { ...cut, scrollHeight: 96 },
+        { ...oneLine, scrollHeight: 48 },
+      ],
+      { cutTier: 'likely' },
+    );
+    expect(r.map((c) => [c.after.id, c.tier, c.truncated])).toEqual([
+      [1, 'likely', false],
+      [2, 'needs-review', true],
+    ]);
+  });
+
+  it('passes renderedBefore on, so boxes that start clipping count', () => {
+    const after = [{ ...m(3, 48, 96), lineHeight: 16, boxHeight: 48 }];
+    expect(classifyNewClips([], after, { cutTier: 'violation' })).toEqual([]);
+    expect(
+      classifyNewClips([], after, { cutTier: 'violation', renderedBefore: new Set([3]) })[0],
+    ).toMatchObject({ tier: 'violation', startedClipping: true });
   });
 });

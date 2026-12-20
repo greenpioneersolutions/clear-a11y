@@ -1,0 +1,92 @@
+import { createFinding, type Finding } from '@clear-a11y/core';
+import type { PageTitleView } from '../page-titles.js';
+import { applySitePasses, pageSets } from './page-sets.js';
+
+const BASE = 'http://127.0.0.1:4173/';
+
+const siteNameOnly = (page: string): Finding =>
+  createFinding({
+    ruleId: 'at/page-title-site-name-only',
+    wcag: ['2.4.2'],
+    tier: 'needs-review',
+    confidence: 0.6,
+    engine: 'engine-at',
+    page: { url: `${BASE}${page}` },
+    target: { selector: 'title' },
+    message: 'Only the site name.',
+    question: 'Does the title say what this page is?',
+    evidence: { data: { title: 'Northwind Gardens' } },
+  });
+
+const view = (page: string, title: string, heading: string): PageTitleView => ({
+  url: `${BASE}${page}`,
+  viewport: 'desktop',
+  title,
+  heading,
+});
+
+describe('pageSets', () => {
+  it('groups pages in a folder inside an area, in order, and leaves flat pages out', () => {
+    const sets = pageSets([
+      { page: 'at/page-title-default.html' },
+      { page: 'at/page-title-duplicate/delivery.html' },
+      { page: 'at/page-title-duplicate/index.html' },
+      { page: 'wcag/3-2-3-consistent-navigation/index.html' },
+      { page: 'blank.html' },
+    ]);
+    expect([...sets]).toEqual([
+      [
+        'at/page-title-duplicate',
+        ['at/page-title-duplicate/delivery.html', 'at/page-title-duplicate/index.html'],
+      ],
+      ['wcag/3-2-3-consistent-navigation', ['wcag/3-2-3-consistent-navigation/index.html']],
+    ]);
+  });
+});
+
+describe('applySitePasses', () => {
+  const set = [
+    { page: 'at/set/delivery.html' },
+    { page: 'at/set/index.html' },
+    { page: 'at/set/returns.html' },
+  ];
+
+  it('adds the duplicate-title question to the first page of a set', () => {
+    const views = new Map([
+      ['at/set/delivery.html', [view('at/set/delivery.html', 'Help', 'Delivery')]],
+      ['at/set/index.html', [view('at/set/index.html', 'Help centre', 'Help centre')]],
+      ['at/set/returns.html', [view('at/set/returns.html', 'Help', 'Returns')]],
+    ]);
+    const byPage = new Map<string, Finding[]>(set.map((p) => [p.page, []]));
+    const out = applySitePasses(byPage, set, views, BASE);
+    expect(out.get('at/set/delivery.html')?.map((f) => f.ruleId)).toEqual([
+      'at/page-title-duplicate',
+    ]);
+    expect(out.get('at/set/index.html')).toEqual([]);
+    expect(out.get('at/set/returns.html')).toEqual([]);
+  });
+
+  it('moves a question repeated across a set onto its first page', () => {
+    const byPage = new Map<string, Finding[]>([
+      ['at/set/delivery.html', [siteNameOnly('at/set/delivery.html')]],
+      ['at/set/index.html', []],
+      ['at/set/returns.html', [siteNameOnly('at/set/returns.html')]],
+    ]);
+    const out = applySitePasses(byPage, set, new Map(), BASE);
+    expect(out.get('at/set/delivery.html')).toHaveLength(1);
+    expect(out.get('at/set/returns.html')).toEqual([]);
+    // The input map is not changed.
+    expect(byPage.get('at/set/returns.html')).toHaveLength(1);
+  });
+
+  it('leaves pages outside sets as they are', () => {
+    const flat = [{ page: 'at/a.html' }, { page: 'at/b.html' }];
+    const byPage = new Map<string, Finding[]>([
+      ['at/a.html', [siteNameOnly('at/a.html')]],
+      ['at/b.html', [siteNameOnly('at/b.html')]],
+    ]);
+    const out = applySitePasses(byPage, flat, new Map(), BASE);
+    expect(out.get('at/a.html')).toHaveLength(1);
+    expect(out.get('at/b.html')).toHaveLength(1);
+  });
+});

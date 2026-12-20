@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-duplicate/returns.html",
+  "title": "Returns help page sharing its title with the delivery page, where the issue is logged",
+  "correctPattern": true,
+  "issues": []
+}

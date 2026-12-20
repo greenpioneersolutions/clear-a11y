@@ -20,12 +20,20 @@ export {
   type TextBox,
 } from './lib/geometry.js';
 export {
+  classifyNewClips,
   hiddenOverflow,
+  isCleanTruncation,
   newlyClipped,
+  type ClassifiedClip,
   type ClipMeasure,
   type NewClip,
   type NewClipOptions,
 } from './lib/clipping.js';
+export { clipCause, type ClipCause, type Declarations } from './lib/clip-cause.js';
+export {
+  detectTextSpacingInlineImportant,
+  type InlineSpacingMeasure,
+} from './rules/text-spacing-inline-important.js';
 export { effectiveGrowth, type FontMeasure, type TextSizeSample } from './lib/text-size.js';
 export { zoomLayouts, type ZoomLayout } from './lib/resize.js';
 export {

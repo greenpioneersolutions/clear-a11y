@@ -1,9 +1,8 @@
-import type { RuleMeta, Tier } from '@clear-a11y/core';
+import type { RuleMeta } from '@clear-a11y/core';
 import {
-  isCleanTruncation,
-  newlyClipped,
+  classifyNewClips,
+  type ClassifiedClip,
   type ClipMeasure,
-  type NewClip,
   type NewClipOptions,
 } from '../lib/clipping.js';
 
@@ -22,7 +21,7 @@ export const reflowClippedRule: RuleMeta = {
 export const REFLOW_TRUNCATED_QUESTION =
   'At 320 CSS px wide this text is shortened to fit its box (it ends in an ellipsis or shows only its first line). Can people still get the full text another way, such as a link to it, the same text elsewhere on the page, or a control that expands it?';
 
-export type ReflowClip = NewClip & { tier: Tier; truncated: boolean };
+export type ReflowClip = ClassifiedClip;
 
 /**
  * Pure analysis for visual/reflow-clipped: boxes that hide more text at 320 CSS px wide than in
@@ -39,10 +38,7 @@ export function detectReflowClipped(
   after: readonly ClipMeasure[],
   options: Pick<NewClipOptions, 'renderedBefore'> = {},
 ): ReflowClip[] {
-  return newlyClipped(before, after, options).map((c) => {
-    const truncated = isCleanTruncation(c);
-    return { ...c, tier: truncated ? 'needs-review' : 'violation', truncated };
-  });
+  return classifyNewClips(before, after, { ...options, cutTier: 'violation' });
 }
 
 /**

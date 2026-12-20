@@ -22,6 +22,8 @@ const PAGES = [
   'keyboard/skip-link-missing.html', // needs-review finding (review queue)
   'static/img-missing-alt.html', // violation with a screenshot crop
   'visual/low-contrast.html',
+  'voice/no-match.html', // voice command that reaches nothing, with a suggested name
+  'voice/ambiguous-name.html', // voice command that reaches several controls (a list)
 ];
 
 /** A problem group the scanned fixtures produce (static/img-missing-alt.html), for a drill-in. */
@@ -72,6 +74,8 @@ describe('HTML report dogfood (integration)', () => {
     expect(html).toContain('backward jump</strong>');
     expect(html).toContain('<fieldset class="question"');
     expect(html).toContain('src="data:image/png;base64,');
+    expect(html).toContain('<dt>Voice command</dt>');
+    expect(html).toContain('<ul class="voice-reached">');
     const sarif = JSON.parse(await readFile(join(out, 'report.sarif'), 'utf-8'));
     expect(sarif.runs[0].results).toHaveLength(source.findings.length);
   });

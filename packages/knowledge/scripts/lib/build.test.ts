@@ -256,6 +256,8 @@ describe('buildIndex', () => {
     expect(engineKeyOf('engine-visual')).toBe('visual');
     expect(engineKeyOf('persona-keyboard')).toBe('personas');
     expect(engineKeyOf('repo-eslint')).toBeNull();
+    // The runner's site pass runs when engine-at does.
+    expect(engineKeyOf('runner')).toBe('at');
     expect(lintAnchor('jsx-a11y/alt-text')).toBe('jsx-a11y-alt-text');
     expect(new URL(lintRuleDocUrl('vuejs-accessibility/alt-text') ?? '').hostname).toBe(
       'vue-a11y.github.io',

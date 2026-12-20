@@ -1,0 +1,15 @@
+{
+  "page": "at/page-title-duplicate/delivery.html",
+  "title": "Delivery help page with the same title as the returns page",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-title-duplicate/delivery#1",
+      "wcag": ["2.4.2"],
+      "selector": "title",
+      "layer": "at",
+      "description": "The delivery and returns pages are both titled \"Help – Northwind Gardens\", so their tabs, history entries and announced titles don't tell them apart. Logged once for the set, on the first of the two pages.",
+      "ruleId": "at/page-title-duplicate"
+    }
+  ]
+}

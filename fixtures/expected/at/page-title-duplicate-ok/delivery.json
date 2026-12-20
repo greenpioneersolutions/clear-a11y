@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-duplicate-ok/delivery.html",
+  "title": "Delivery help page with its own title",
+  "correctPattern": true,
+  "issues": []
+}
