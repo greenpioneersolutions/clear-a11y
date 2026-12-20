@@ -56,7 +56,9 @@ interface Component {
   unit: '' | '%' | 'deg' | 'grad' | 'rad' | 'turn';
 }
 
-const COMPONENT = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg|grad|rad|turn)?$/i;
+// `\d+(?:\.\d*)?` rather than `\d+\.?\d*`: the two digit runs must not overlap, or a long run of
+// digits backtracks in quadratic time (page CSS is untrusted input).
+const COMPONENT = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(%|deg|grad|rad|turn)?$/i;
 
 function parseComponent(token: string): Component | undefined {
   if (token.toLowerCase() === 'none') return { value: 0, unit: '' };
@@ -108,6 +110,19 @@ function splitArgs(inner: string): { channels: string[]; alpha?: string } | unde
   return { channels: tokens };
 }
 
+/**
+ * Splits `name( inner )` by hand, in linear time. A regex such as `^([a-z]+)\(\s*(.*?)\s*\)$`
+ * backtracks in quadratic time on a long run of whitespace with no closing parenthesis, and page
+ * CSS is untrusted input.
+ */
+function splitFunction(v: string): { name: string; inner: string } | undefined {
+  const open = v.indexOf('(');
+  if (open <= 0 || !v.endsWith(')')) return undefined;
+  const name = v.slice(0, open);
+  if (!/^[a-z]+$/.test(name)) return undefined;
+  return { name, inner: v.slice(open + 1, -1).trim() };
+}
+
 function parseHex(hex: string): Rgba | undefined {
   if (!/^[\da-f]+$/i.test(hex) || ![3, 4, 6, 8].includes(hex.length)) return undefined;
   const full = hex.length <= 4 ? [...hex].map((c) => c + c).join('') : hex;
@@ -128,10 +143,10 @@ export function parseCssColor(value: string): Rgba | undefined {
   const v = value.trim().toLowerCase();
   if (v === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
   if (v.startsWith('#')) return parseHex(v.slice(1));
-  const fn = /^([a-z]+)\(\s*(.*?)\s*\)$/.exec(v);
+  const fn = splitFunction(v);
   if (!fn) return undefined;
-  const name = fn[1] as string;
-  const args = splitArgs(fn[2] as string);
+  const { name } = fn;
+  const args = splitArgs(fn.inner);
   if (!args) return undefined;
   let alpha = 1;
   if (args.alpha !== undefined) {

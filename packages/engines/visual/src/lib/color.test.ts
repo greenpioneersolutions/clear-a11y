@@ -190,6 +190,26 @@ describe('color', () => {
     ])('returns undefined for %j, so the caller skips it', (value) => {
       expect(parseCssColor(value)).toBeUndefined();
     });
+
+    it('parses hostile input in linear time (page CSS is untrusted)', () => {
+      const hostile = [
+        'a(' + '\t'.repeat(50_000),
+        'a(' + ' '.repeat(50_000) + 'x',
+        'rgb(' + '1'.repeat(50_000) + 'x 0 0)',
+        'rgb(' + ' 1'.repeat(50_000) + ')',
+        'a'.repeat(50_000) + '(',
+      ];
+      const start = performance.now();
+      for (const h of hostile) expect(parseCssColor(h)).toBeUndefined();
+      expect(performance.now() - start).toBeLessThan(1_000);
+    });
+
+    it('still trims whitespace inside the parentheses', () => {
+      expect(parseCssColor('rgb(  1 2 3  )')).toEqual({ r: 1, g: 2, b: 3, a: 1 });
+      expect(parseCssColor('rgb(\n1, 2, 3\n)')).toEqual({ r: 1, g: 2, b: 3, a: 1 });
+      expect(parseCssColor('rgb (1 2 3)')).toBeUndefined();
+      expect(parseCssColor('(1 2 3)')).toBeUndefined();
+    });
   });
 
   it('applies the large-text boundary', () => {
