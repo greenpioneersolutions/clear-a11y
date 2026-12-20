@@ -2,6 +2,7 @@ import { startStaticServer } from '@clear-a11y/browser';
 import type { ClearA11yConfigInput } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
 import type { PageTitleView } from '../page-titles.js';
+import type { PageControlNames } from '../repeated-blocks.js';
 import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
 import { pagePathOf } from './match.js';
@@ -51,6 +52,8 @@ export async function runFixtureBenchmark(
     });
     // Title views per page, for the checks that compare the pages of a fixture set.
     const views = new Map<string, PageTitleView[]>();
+    // Control names per page, for the repeated-block check across a fixture set.
+    const names = new Map<string, PageControlNames[]>();
     const byPage = await collectFindings({
       expected,
       baseUrl: base,
@@ -59,11 +62,12 @@ export async function runFixtureBenchmark(
         const scan = await scanner.scanUrl(url);
         tally.add(scan);
         if (scan.titleViews?.length) views.set(pagePathOf(url, base), scan.titleViews);
+        if (scan.controlNames?.length) names.set(pagePathOf(url, base), scan.controlNames);
         return scan.findings;
       },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
     });
-    const result = scoreBenchmark(expected, applySitePasses(byPage, expected, views, base), {
+    const result = scoreBenchmark(expected, applySitePasses(byPage, expected, views, base, names), {
       label: options.label,
     });
     return { ...result, gaps: tally.summary() };

@@ -61,3 +61,11 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     ...(get('engines') ? { engines: (get('engines') as string).split(',').filter(Boolean) } : {}),
   };
 }
+
+/**
+ * True when an external run also runs the unscored 2.4.1 diagnostic (#206): with the ACT source,
+ * unless a filter points elsewhere. Its examples live in fixtures/external/act-rules.
+ */
+export const runsBypassDiagnostic = (args: Pick<BenchArgs, 'sources' | 'filter'>): boolean =>
+  (!args.sources?.length || args.sources.includes('act-rules')) &&
+  (!args.filter || args.filter.startsWith('act-rules'));

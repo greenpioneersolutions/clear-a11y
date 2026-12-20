@@ -4,6 +4,7 @@ import type { RuleInfo } from '../rules.js';
 import { whoItAffects } from './affects.js';
 import { escapeHtml, linkOrText, safeHttpUrl } from './escape.js';
 import { renderFocusPath } from './focus-path.js';
+import { tabPressesOf, tabPressesText } from './tab-presses.js';
 import {
   reachedHtml,
   suggestedNameOf,
@@ -159,6 +160,12 @@ function voiceFacts(f: Finding, voice: VoiceCommand | undefined): string[] {
   return out;
 }
 
+/** "Key presses": what reaching the content costs a keyboard user (2.4.1 findings, #206). */
+function keyPressFacts(f: Finding): string[] {
+  const p = tabPressesOf(f);
+  return p ? [fact('Key presses', escapeHtml(tabPressesText(p)))] : [];
+}
+
 /** One finding as an `<article>` with an h4 heading. */
 export function renderFinding(item: RenderedFinding): string {
   const { finding: f, n, rule } = item;
@@ -176,6 +183,7 @@ export function renderFinding(item: RenderedFinding): string {
     ...fixFacts(item),
     fact('Element', target),
     ...voiceFacts(f, voice),
+    ...keyPressFacts(f),
     fact(
       'Page',
       `${linkOrText(page.url)}<br>State: ${escapeHtml(page.state)} · Viewport: ${escapeHtml(page.viewport)}`,

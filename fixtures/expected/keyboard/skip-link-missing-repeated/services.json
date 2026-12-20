@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-missing-repeated/services.html",
+  "title": "Repairs page: the same header and menu as every page, with no way past it",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-missing-repeated/services#1",
+      "wcag": ["2.4.1"],
+      "selector": "#site-header | #site-nav | html",
+      "layer": "keyboard",
+      "description": "The header and its eight links come first on every page of the shop, and there is no skip link, no main landmark and no heading after them, so keyboard users Tab through the same menu on every page. Repeated on all three pages of the set.",
+      "ruleId": "keyboard/skip-link-missing"
+    }
+  ]
+}

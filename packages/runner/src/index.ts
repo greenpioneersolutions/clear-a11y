@@ -16,7 +16,14 @@ export {
   type EngineRegistration,
   type EngineShared,
 } from './engines.js';
-export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+export {
+  createStateExplorer,
+  exploreStates,
+  noStates,
+  type DiscoveredState,
+  type StateDiscoverer,
+  type StateExplorerOptions,
+} from './states.js';
 export {
   dropStateDuplicates,
   finalizeFindings,
@@ -33,6 +40,12 @@ export {
   siteTitlePass,
   type PageTitleView,
 } from './page-titles.js';
+export {
+  blockRepetition,
+  repeatedBlockPass,
+  type BlockRepetition,
+  type PageControlNames,
+} from './repeated-blocks.js';
 export { staleTitleFindings, titleChecksSelected, titleViewsOfSteps } from './title-steps.js';
 export { readConfigFile } from './config-file.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';

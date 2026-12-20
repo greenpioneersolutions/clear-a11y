@@ -3,10 +3,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import {
   benchmarkToMarkdown,
+  bypassDiagnosticToMarkdown,
   externalBenchmarkToMarkdown,
   nativeBenchmarkToMarkdown,
   pdfBenchmarkToMarkdown,
   repoBenchmarkToMarkdown,
+  runBypassDiagnostic,
   runExternalBenchmark,
   runFixtureBenchmark,
   runNativeBenchmark,
@@ -27,7 +29,7 @@ import {
   fixturesSiteDir,
   recordingsDir,
 } from '@clear-a11y/test-utils';
-import { parseArgs, type BenchArgs } from './args.js';
+import { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
 
 /** One console line for the gap tally (ADR 0026, decision 54). */
 const gapsLine = (g: BenchmarkGaps) =>
@@ -78,6 +80,31 @@ async function external(args: BenchArgs, outDir: string) {
   }
   if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));
   console.log(`Report: ${join(dir, 'latest.md')}`);
+  if (runsBypassDiagnostic(args)) await bypassDiagnostic(args, dir);
+}
+
+/**
+ * The unscored 2.4.1 diagnostic (#206 item 6): the ACT atomic rules for each bypass mechanism,
+ * reported per mechanism apart from recall, to <out>/external/bypass-diagnostic.{json,md}.
+ */
+async function bypassDiagnostic(args: BenchArgs, dir: string) {
+  const result = await runBypassDiagnostic({
+    externalDir: fixturesExternalDir(),
+    label: args.label,
+    only: args.engines,
+    onPage: (page, outcome) => console.log(`  act-rules/${page}: ${outcome}`),
+  });
+  await writeFile(join(dir, 'bypass-diagnostic.json'), JSON.stringify(result, null, 2) + '\n');
+  await writeFile(join(dir, 'bypass-diagnostic.md'), bypassDiagnosticToMarkdown(result));
+  for (const r of result.rows) {
+    const passed = r.passed.verified + r.passed.silent + r.passed.asked + r.passed.flagged;
+    const failed = r.failed.verified + r.failed.silent + r.failed.asked + r.failed.flagged;
+    console.log(
+      `2.4.1 diagnostic ${r.ruleId}: passed examples asked ${r.passed.asked + r.passed.flagged}/${passed} · ` +
+        `failed examples caught ${r.failed.flagged + r.failed.asked}/${failed}`,
+    );
+  }
+  console.log(`Diagnostic: ${join(dir, 'bypass-diagnostic.md')}`);
 }
 
 async function main() {

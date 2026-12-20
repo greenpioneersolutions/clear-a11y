@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: Trail Shop</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: a campaign landing page. Its list of offers comes before the text, with
+         no skip link, main landmark or heading after it, so on this page alone the keyboard engine
+         asks whether people can get past it. But the list is on this page only: the shop's other
+         pages (shoes, help) have the site menu instead, with a skip link. Bypass Blocks is about
+         blocks repeated on several pages, so the runner compares the scanned pages and settles the
+         question (2.4.1, not repeated). -->
+    <header>
+      <h1>Spring sale</h1>
+      <nav aria-label="Offers">
+        <ul>
+          <li><a href="shoes.html?offer=trail">Trail shoes, 30% off</a></li>
+          <li><a href="shoes.html?offer=walking">Walking boots, 20% off</a></li>
+          <li><a href="shoes.html?offer=sandals">Sandals, 2 for 1</a></li>
+          <li><a href="help.html?offer=jackets">Rain jackets, 25% off</a></li>
+          <li><a href="help.html?offer=tents">Tents from 99 euros</a></li>
+          <li><a href="help.html?offer=delivery">Free delivery this week</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content">
+      <p>
+        The sale runs until the end of the month in every store and online. Prices are already
+        reduced in the basket, and you can return anything you buy in the sale within 60 days.
+      </p>
+      <p><a href="help.html">Delivery and returns</a></p>
+    </div>
+  </body>
+</html>

@@ -46,6 +46,16 @@ Some 2.4.2 checks need more than one page view, so the runner runs them (#203). 
 
 `scanUrl` alone (live mode, repo story scans) never compares pages. The benchmark runs the comparison on each fixture page set (pages in a folder inside an area, `at/page-title-duplicate/*.html`), as if the set were one scan (`applySitePasses`).
 
+## Blocks repeated across pages
+
+2.4.1 Bypass Blocks is about blocks repeated on several pages, and engine-keyboard sees one page, so its [`keyboard/skip-link-missing`](../../docs/rules/keyboard/skip-link-missing.md) stays a question (#206). When engine-keyboard is part of a scan, the runner reads the names of each page's links and controls once, in the default state of the first viewport (`PageScanResult.controlNames`). After the last page, `repeatedBlockPass` (in `collectScan`, next to the title pass) compares each question's block with the other pages of the same origin:
+
+- on another page too (80% of its distinct names): `likely`, with `evidence.data.repeatedOn`; the finding keeps engine-keyboard as its engine;
+- on none of two or more other pages that share a site template (`templatePages`: three or more names in common with another of them, so unrelated pages on one origin don't count): dropped and listed in `resolved`, settled by a pass record from engine `runner` (`mechanism: 'not-repeated'`, [ADR 0003 Amendment 3](../../docs/adr/0003-engine-pass-records.md));
+- otherwise unchanged.
+
+The benchmark runs it on fixture page sets too (`applySitePasses`). `runBypassDiagnostic` runs the W3C ACT atomic rules for each bypass mechanism as an unscored diagnostic (`bench:run -- --suite=external` writes `bench-results/external/bypass-diagnostic.md`).
+
 ## Repo scans
 
 `scanRepo({ path, config, repo })` scans a source repo: static lint from `@clear-a11y/repo`, then the runtime layer. With a built Storybook (or `repo.storybookUrl` on localhost) every story's `iframe.html?id=<id>&viewMode=story` goes through the same pipeline (the scanner waits for `#storybook-root` to render via the `prepare` hook); with `repo.boot: true` the dev server is started, crawled same-origin and always stopped. Runtime findings are mapped to source (attributes and React debug info read from the live page, then literal search, then the story file) and merged with the static ones into one `ScanResult`. `result.runtime` says what ran. See [docs/repo-scanning.md](../../docs/repo-scanning.md).
