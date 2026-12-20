@@ -12,7 +12,7 @@ tier: likely
 
 ## What it catches
 
-Pressing Tab moves focus back up the page, or to the left on the same row, instead of following the order people read the page in. A typical case: a form shows First name and Last name side by side with Country below, but Tab goes First name, Country, then back up to Last name.
+Pressing Tab moves focus back up the page, or against the reading direction on the same row (to the left on a left-to-right page, to the right on a right-to-left page), instead of following the order people read the page in. A typical case: a form shows First name and Last name side by side with Country below, but Tab goes First name, Country, then back up to Last name.
 
 ## Who it affects
 
@@ -42,9 +42,24 @@ Make the DOM order match the visual order. Avoid positive `tabindex` and CSS tha
 <div class="wide">Country</div>
 ```
 
+The finding names the cause when the page sets one, and the fix guidance (`fix_guidance` in the MCP server, tickets) leads with the fix for that cause:
+
+| `evidence.data.cause` | What the page does                                                              | Fix                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `positive-tabindex`   | `tabindex` above 0 on either stop (failure F44)                                 | Remove it, or use `tabindex="0"`, and order the HTML.                                              |
+| `css-order`           | CSS `order` on a flex or grid item                                              | Move the element in the HTML and remove `order`.                                                   |
+| `flex-reverse`        | `flex-direction: row-reverse` or `column-reverse`, or `flex-wrap: wrap-reverse` | Put the items in the HTML in drawn order; use `justify-content: flex-end` to push them to the end. |
+| `grid-placement`      | `grid-area`, `grid-row`, `grid-column` or `grid-auto-flow: dense`               | Reorder the HTML to match the grid, or change the placement.                                       |
+| `absolute-position`   | `position: absolute`                                                            | Move the element in the HTML next to what it is drawn with.                                        |
+| `float`               | A floated box                                                                   | Move it in the HTML, or use flexbox or grid in source order.                                       |
+
+`evidence.data.causeSelector` is the element that carries the property (a stop, one of its containers, or the flex container) and `causeProperty` the property as computed, such as `flex-direction: row-reverse`. The message names both. With no cause, the rule's own fix applies.
+
 ## How it's detected
 
-The engine walks the real Tab order with key presses (never predicted from `tabindex`) and records each stop's box in page coordinates. `isBackwardJump(prev, next)` flags a stop that is a row above the previous one (vertical centers further apart than half the smaller height) or on the same row but more than 8 px to the left. The finding's `evidence.focusPath` is the full walk with `backward: true` on each flagged stop.
+The engine walks the real Tab order with key presses (never predicted from `tabindex`) and records each stop's box in page coordinates. `isBackwardJump(prev, next)` flags a stop that is a row above the previous one (vertical centers further apart than half the smaller height) or on the same row but more than 8 px against the reading direction. Each stop carries its own computed `direction`: on a left-to-right row the check compares left edges, on a right-to-left row it compares right edges, mirrored. Two stops on one row that read in different directions (an English phrase in an Arabic page) are not compared. The finding's `evidence.focusPath` is the full walk with `backward: true` on each flagged stop, and `evidence.data.direction` is `ltr` or `rtl`.
+
+For each backward jump the engine reads the two stops and their containers up to the nearest element that holds both, and records the cause (above). Only properties on that path count, so a `row-reverse` elsewhere on the page is never named.
 
 Not flagged: jumps between landmarks, dialogs or fixed/sticky bars; stops without a visible box; and a column wrap (moving up to a column that lies entirely to the right, such as the top of the second column in a two-column form).
 
@@ -52,13 +67,14 @@ Also not flagged: a return from nested navigation. Each stop records the list it
 
 ## Limitations
 
-- Right-to-left pages only get the vertical check; same-row order is left to the AI judge and humans.
+- On one row, stops that read in different directions (mixed `dir`) are not compared; the AI judge and people decide.
+- A cause is named only when a property on the two stops' path explains it. Other ways of moving boxes (negative margins, `transform`, `direction` set on one container) give a finding with no cause, and the rule's own fix.
 - Masonry and multi-column layouts where a column wrap lands partly to the left can be flagged.
 - The return from nested navigation is read from list items and `<details>`. A sub-panel built from plain `<div>`s, outside any list, is still flagged when Tab leaves it for the next item above.
-- Content placed far from its trigger in the page (a menu appended at the end of `<body>`, failure F85) is not checked: Tab still moves down the page, so the jump is not backward.
+- Content placed far from its trigger in the page (a menu appended at the end of `<body>`, failure F85) is not a backward jump: Tab still moves down the page. [`keyboard/focus-order-opened-content`](focus-order-opened-content.md) checks it in the states the state explorer opens.
 - A sequence made only of controls whose order carries meaning (numbered step links moved by CSS) is reported here under 2.4.3. `at/reading-order` leaves controls to this rule, so the 1.3.2 side of such a sequence is not reported on its own.
 
 ## Examples
 
-- Barrier: [`fixtures/site/keyboard/focus-order-backward.html`](../../../fixtures/site/keyboard/focus-order-backward.html) (CSS grid placement), [`focus-order-row-reverse.html`](../../../fixtures/site/keyboard/focus-order-row-reverse.html) (`flex-direction: row-reverse`), [`focus-order-positive-tabindex.html`](../../../fixtures/site/keyboard/focus-order-positive-tabindex.html) (positive `tabindex`, failure F44), [`focus-order-nested-nav.html`](../../../fixtures/site/keyboard/focus-order-nested-nav.html) (a menu item drawn before the open one)
-- Correct pattern: [`fixtures/site/keyboard/focus-order-backward-ok.html`](../../../fixtures/site/keyboard/focus-order-backward-ok.html), [`focus-order-two-column-ok.html`](../../../fixtures/site/keyboard/focus-order-two-column-ok.html), [`focus-order-row-reverse-ok.html`](../../../fixtures/site/keyboard/focus-order-row-reverse-ok.html), [`focus-order-positive-tabindex-ok.html`](../../../fixtures/site/keyboard/focus-order-positive-tabindex-ok.html), [`focus-order-nested-nav-ok.html`](../../../fixtures/site/keyboard/focus-order-nested-nav-ok.html) (Tab returns from a sub-menu to the next item)
+- Barrier: [`fixtures/site/keyboard/focus-order-backward.html`](../../../fixtures/site/keyboard/focus-order-backward.html) (CSS grid placement), [`focus-order-row-reverse.html`](../../../fixtures/site/keyboard/focus-order-row-reverse.html) (`flex-direction: row-reverse`), [`focus-order-positive-tabindex.html`](../../../fixtures/site/keyboard/focus-order-positive-tabindex.html) (positive `tabindex`, failure F44), [`focus-order-nested-nav.html`](../../../fixtures/site/keyboard/focus-order-nested-nav.html) (a menu item drawn before the open one), [`focus-order-rtl.html`](../../../fixtures/site/keyboard/focus-order-rtl.html) (an Arabic page whose buttons `row-reverse` draws left to right)
+- Correct pattern: [`fixtures/site/keyboard/focus-order-backward-ok.html`](../../../fixtures/site/keyboard/focus-order-backward-ok.html), [`focus-order-two-column-ok.html`](../../../fixtures/site/keyboard/focus-order-two-column-ok.html), [`focus-order-row-reverse-ok.html`](../../../fixtures/site/keyboard/focus-order-row-reverse-ok.html), [`focus-order-positive-tabindex-ok.html`](../../../fixtures/site/keyboard/focus-order-positive-tabindex-ok.html), [`focus-order-nested-nav-ok.html`](../../../fixtures/site/keyboard/focus-order-nested-nav-ok.html) (Tab returns from a sub-menu to the next item), [`focus-order-rtl-ok.html`](../../../fixtures/site/keyboard/focus-order-rtl-ok.html) (right-to-left, in source order)

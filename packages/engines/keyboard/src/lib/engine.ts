@@ -40,7 +40,19 @@ import {
   userCanRevealByEscape,
 } from '../rules/focus-obscured.js';
 import { detectFocusInvisibleRun, focusInvisibleRunRule } from '../rules/focus-invisible-run.js';
-import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
+import {
+  describeOrderCause,
+  detectFocusOrderBackward,
+  focusOrderBackwardRule,
+  pickOrderCause,
+} from '../rules/focus-order-backward.js';
+import {
+  detectFocusOrderOpenedContent,
+  focusOrderOpenedContentRule,
+  isOpenedContentKind,
+  MAX_REACH_PRESSES,
+  stopsUntilContent,
+} from '../rules/focus-order-opened-content.js';
 import { detectFocusRemoved, focusRemovedRule } from '../rules/focus-removed.js';
 import {
   detectIframeExcluded,
@@ -93,8 +105,10 @@ import {
 } from '../rules/skip-link-missing.js';
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
 import { startContextWatch, type ContextWatch } from './context-watch.js';
+import { sameRow } from './geometry.js';
 import { collectClickCandidates } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
+import { openedContent, reachSteps } from './opened-content.js';
 import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
 import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
 import {
@@ -117,6 +131,7 @@ import {
   linkInfo,
   listTabbable,
   nextFrames,
+  orderCauseFacts,
   pageStructure,
   locationState,
   refocus,
@@ -331,6 +346,21 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await preparePage(page);
 
   const meta = ctx.stateMeta;
+  // F85 (#196): content a control opened should come next in the Tab order. Runs first, on the
+  // state as it opened; when its presses moved far or closed the content, the state is opened
+  // again for the other checks.
+  if (isOpenedContentKind(meta?.kind) && meta?.triggerSelector) {
+    const disturbed = await checkOpenedContent(ctx, meta.triggerSelector, out).catch(
+      (err: unknown) => {
+        ctx.log.debug('opened content check failed', { error: String(err) });
+        return true;
+      },
+    );
+    if (disturbed && meta.replay && !(await replayState(ctx))) {
+      ctx.reportIncomplete?.('incomplete');
+      return out.list;
+    }
+  }
   const overlayState = isOverlayKind(meta?.kind);
   let overlaySelector: string | null = null;
   if (overlayState) {
@@ -400,7 +430,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     out,
   );
   await reportFocusRemoved(walk, overlaySelector, out);
-  await reportFocusOrder(walk, out);
+  await reportFocusOrder(ctx, walk, out);
   await reportFocusVisible(walk, measures, out);
   await reportInvisibleRuns(walk, measures, out);
   // Default state only, like the skip links: the frames are the same in every state.
@@ -490,6 +520,94 @@ async function reportFocusRemoved(
       },
     });
   }
+}
+
+/**
+ * keyboard/focus-order-opened-content (F85, #196): in a menu, popover, disclosure or accordion
+ * state, when the page left focus outside the content it opened, press Tab from the trigger and
+ * count the stops before focus gets there. Returns whether the presses may have changed the state
+ * (more than one press, or the content closed), so the caller opens it again.
+ */
+async function checkOpenedContent(
+  ctx: PageContext,
+  trigger: string,
+  out: Findings,
+): Promise<boolean> {
+  const { page } = ctx;
+  const content = await page.evaluate(openedContent, {
+    trigger,
+    content: ctx.stateMeta?.contentSelectors ?? [],
+  });
+  // Nothing showing, focus already moved in, or nothing in it Tab can reach: nothing to check.
+  if (!content || content.focusInside || content.focusables === 0) return false;
+  const steps = await reachSteps(page, trigger, content.roots);
+  if (!steps.length) return false;
+  const reach = stopsUntilContent(steps);
+  const disturbed = steps.length > 1 || reach.outcome !== 'reached';
+  const tier = detectFocusOrderOpenedContent(reach);
+  if (!tier) return disturbed;
+  const root = content.roots[0] as string;
+  const kind = ctx.stateMeta?.kind ?? 'content';
+  const n = reach.before.length;
+  const stops = `${n} other stop${n === 1 ? '' : 's'}`;
+  const where =
+    reach.outcome === 'reached'
+      ? `Tab goes through ${stops} before it reaches the ${kind}`
+      : reach.outcome === 'left-page'
+        ? `Tab ${n ? `goes through ${stops} and then ` : ''}leaves the page without reaching the ${kind}: it comes earlier in the Tab order than its control`
+        : `after ${MAX_REACH_PRESSES} Tab presses focus still hasn't reached the ${kind}`;
+  const reached = steps.find((s) => s.place === 'inside');
+  await out.add(
+    {
+      rule: focusOrderOpenedContentRule,
+      selector: root,
+      tier,
+      confidence: tier === 'likely' ? 0.8 : 0.55,
+      message: `Pressing \`${trigger}\` opens this ${kind} but does not move focus into it, and from the control ${where}. ${WHO} have to Tab through unrelated parts of the page to reach what they just opened (F85).`,
+      ...(tier === 'needs-review'
+        ? {
+            question: `Tab from the control goes to ${stops} before the ${kind} it opened. Do those stops belong with the control, so reaching the ${kind} after them still makes sense?`,
+          }
+        : {}),
+      evidence: {
+        focusPath: [
+          { index: 0, selector: trigger, name: 'control that opened it' },
+          ...reach.before.map((selector, i) => ({ index: i + 1, selector })),
+          ...(reached?.selector
+            ? [{ index: n + 1, selector: reached.selector, name: `first stop in the ${kind}` }]
+            : []),
+        ],
+        data: {
+          failure: 'F85',
+          kind,
+          trigger,
+          content: content.roots,
+          outcome: reach.outcome,
+          stopsBefore: n,
+          presses: steps.length,
+        },
+      },
+    },
+    undefined,
+  );
+  return disturbed;
+}
+
+/** Loads the page again and replays the state (after a check moved it). False when it failed. */
+async function replayState(ctx: PageContext): Promise<boolean> {
+  const replay = ctx.stateMeta?.replay;
+  if (!replay) return false;
+  for (let attempt = 1; attempt <= REOPEN_ATTEMPTS; attempt++) {
+    try {
+      await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
+      await replay(ctx.page);
+      await preparePage(ctx.page);
+      return true;
+    } catch (err) {
+      ctx.log.warn('could not replay state', { state: ctx.state, attempt, error: String(err) });
+    }
+  }
+  return false;
 }
 
 /** `checkOverlay` could not put the page back in the overlay state after closing it. */
@@ -718,7 +836,8 @@ async function checkDialogContained(
   return page.evaluate(isOpen, overlay.selector);
 }
 
-async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> {
+async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
+  // Each stop reads in its own direction (`rtl`); the first stop's is the default (#196).
   const backward = detectFocusOrderBackward(walk.stops, { rtl: walk.stops[0]?.rtl ?? false });
   if (!backward.length) return;
   const marks = new Set(backward);
@@ -726,6 +845,16 @@ async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> 
   for (const i of backward) {
     const prev = walk.stops[i - 1] as WalkStop;
     const next = walk.stops[i] as WalkStop;
+    // What draws the stop away from its place in the Tab order, named in the evidence (#196).
+    const hits = await ctx.page
+      .evaluate(orderCauseFacts, [prev.selector, next.selector] as const)
+      .catch(() => []);
+    const cause = pickOrderCause(hits);
+    const move = !sameRow(prev.rect, next.rect)
+      ? `back up to ${label(next)}, against the visual reading order`
+      : next.rtl
+        ? `to ${label(next)}, to its right on the same row, against the right-to-left reading order`
+        : `to ${label(next)}, to its left on the same row, against the reading order`;
     await out.add(
       {
         rule: focusOrderBackwardRule,
@@ -733,10 +862,19 @@ async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> 
         role: next.role,
         name: next.name,
         confidence: 0.75,
-        message: `Tab moves from ${label(prev)} back up to ${label(next)}, against the visual reading order. ${WHO} lose their place, and screen magnifier users have to search for focus.`,
+        message: `Tab moves from ${label(prev)} ${move}.${cause ? ` ${describeOrderCause(cause)}` : ''} ${WHO} lose their place, and screen magnifier users have to search for focus.`,
         evidence: {
           focusPath: path,
-          data: { from: prev.selector, to: next.selector, fromRect: prev.rect, toRect: next.rect },
+          data: {
+            from: prev.selector,
+            to: next.selector,
+            fromRect: prev.rect,
+            toRect: next.rect,
+            direction: next.rtl ? 'rtl' : 'ltr',
+            ...(cause
+              ? { cause: cause.cause, causeSelector: cause.selector, causeProperty: cause.property }
+              : {}),
+          },
         },
       },
       undefined,

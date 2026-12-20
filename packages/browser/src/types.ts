@@ -30,6 +30,11 @@ export interface StateMeta {
   /** Selector of the control that opens the state, when there is one. */
   triggerSelector?: string;
   /**
+   * Selectors of the content the state reveals (the state explorer's revealed roots), when known.
+   * engine-keyboard uses them to check that Tab from the trigger goes into the content (F85, #196).
+   */
+  contentSelectors?: string[];
+  /**
    * For a state reached by choosing another language (kind "language", #209): the language the
    * control switches to (a primary subtag such as "fr"), the control's name, and whether it sat in
    * a menu or was an option of a `<select>`. The control is `triggerSelector`.

@@ -47,10 +47,34 @@ describe('isBackwardJump', () => {
     expect(isBackwardJump(stop(0, 300), stop(336, 100))).toBe(false);
   });
 
-  it('skips same-row checks for RTL and mirrors the column wrap', () => {
+  it('mirrors the same-row check and the column wrap for RTL (#196)', () => {
+    // Right to left: moving left is forward, moving right is backward.
     expect(isBackwardJump(stop(300, 100), stop(0, 100), { rtl: true })).toBe(false);
+    expect(isBackwardJump(stop(0, 100), stop(300, 100), { rtl: true })).toBe(true);
     expect(isBackwardJump(stop(336, 300), stop(0, 100), { rtl: true })).toBe(false);
     expect(isBackwardJump(stop(0, 300), stop(336, 100), { rtl: true })).toBe(true);
+  });
+
+  it('compares right edges on an RTL row and ignores small wobble', () => {
+    // Same right edge, different widths: not a move against the reading direction.
+    const wide = { rect: r(100, 100, 200) };
+    const narrow = { rect: r(250, 100, 50) };
+    expect(isBackwardJump(wide, narrow, { rtl: true })).toBe(false);
+    expect(isBackwardJump(stop(100, 100), stop(105, 100), { rtl: true })).toBe(false);
+  });
+
+  it('reads each stop in its own direction', () => {
+    expect(isBackwardJump(stop(0, 100, { rtl: true }), stop(300, 100, { rtl: true }))).toBe(true);
+    expect(isBackwardJump(stop(300, 100, { rtl: true }), stop(0, 100, { rtl: true }))).toBe(false);
+    // A stop's own direction wins over the option.
+    expect(
+      isBackwardJump(stop(300, 100, { rtl: false }), stop(0, 100, { rtl: false }), { rtl: true }),
+    ).toBe(true);
+  });
+
+  it('leaves same-row order between stops of different directions alone', () => {
+    expect(isBackwardJump(stop(0, 100, { rtl: true }), stop(300, 100, { rtl: false }))).toBe(false);
+    expect(isBackwardJump(stop(300, 100, { rtl: false }), stop(0, 100, { rtl: true }))).toBe(false);
   });
 
   it('ignores jumps between regions, fixed bars and invisible stops', () => {
