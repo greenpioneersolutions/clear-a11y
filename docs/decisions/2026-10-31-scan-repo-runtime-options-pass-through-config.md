@@ -1,0 +1,5 @@
+## 2026-10-31: scan_repo runtime options pass through config
+
+- **Decision:** `scan_repo { storybookStatic?, runDevServer? }` validates the inputs (storybookStatic must be an existing directory; resolved inside the repo when relative) and passes them as `config.repo.storybookStatic` and `config.repo.runtime: 'dev-server'` (only on an explicit `true`). Today's `scanRepo` is static only, so the result says "Runtime repo scanning ... is not available in this version" when they were requested, and "source lint only" otherwise (detected by whether any scanned page has a real viewport).
+- **Why:** S10 (repo runtime layer) runs in parallel and its slice names exactly these config keys. The notice adapts automatically once runtime pages appear.
+- **Alternatives:** Waiting for S10. **Merge note:** S10's slice puts the runtime phase in `packages/runner/src/repo.ts`; when it lands, point `apps/mcp/src/tools/scan-repo.ts` at that runner entry point (one call) instead of `@clear-a11y/repo`'s `scanRepo`.

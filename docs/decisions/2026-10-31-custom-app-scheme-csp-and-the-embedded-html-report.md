@@ -1,0 +1,5 @@
+## 2026-10-31: Custom app scheme, CSP and the embedded HTML report
+
+- **Decision:** The renderer is served from a privileged `clear-a11y://app/` scheme (`protocol.handle`, files only inside `dist/renderer`), with the CSP as a response header and a meta tag. The full HTML report is an `<iframe sandbox="" srcdoc>`; because a srcdoc frame inherits the parent's CSP and the report uses inline styles, `style-src` includes `'unsafe-inline'`. `script-src` is `'self'` only, and the report frame runs no scripts at all (`sandbox=""`; the report is fully readable without JavaScript). Frame navigation is allowed only for `about:srcdoc` (plus in-page fragments); http(s) links go to the system browser.
+- **Why:** Electron's checklist recommends custom protocols over `file://`. A separate `BrowserWindow`/`WebContentsView` for the report would be untestable without the Electron binary.
+- **Alternatives:** CSP hashes for each inline style attribute (the report's focus-path overlay uses per-stop `style` attributes; impractical).

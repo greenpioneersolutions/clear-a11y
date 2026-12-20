@@ -33,6 +33,8 @@ import { placeholderOnlyLabelRule } from './placeholder-only-label.js';
 import { roleMissingRule } from './role-missing.js';
 import { stateMissingRule } from './state-missing.js';
 import { expandedStateMissingRule } from './expanded-state-missing.js';
+import { altTextInstructionsRule } from './alt-text-instructions.js';
+import { complexImageNoLongDescriptionRule } from './complex-image-no-long-description.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
@@ -70,4 +72,6 @@ export const rules: RuleMeta[] = [
   roleMissingRule,
   stateMissingRule,
   expandedStateMissingRule,
+  altTextInstructionsRule,
+  complexImageNoLongDescriptionRule,
 ];

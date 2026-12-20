@@ -59,7 +59,7 @@ interface ResultStore {
 
 `ScanJobPayload` is a plain JSON subset of scan options (targets, engines, viewports, maxPages, formats) defined here, not imported from runner (data-access may only depend on util). Validate with Zod.
 
-**SQLite implementation**: recommended `node:sqlite` (built into Node; no native addon to compile or download, so installs stay offline-safe and Electron-friendly if Electron's Node includes it). Verify at implementation time that `node:sqlite` is stable (no flag) on the workspace's Node version **and** available in the Electron version planned for S14; if not, use `better-sqlite3` and justify. Record the choice in `docs/DECISIONS.md`. Schema: `jobs` table (JSON payload/progress columns), `results` table (JSON blob or file path for large results), WAL mode, atomic claim via `UPDATE … WHERE id = (SELECT … WHERE status='queued' ORDER BY createdAt LIMIT 1) RETURNING *`, stale `running` jobs re-queued on startup (attempts + 1, max 3), migrations versioned by `PRAGMA user_version`.
+**SQLite implementation**: recommended `node:sqlite` (built into Node; no native addon to compile or download, so installs stay offline-safe and Electron-friendly if Electron's Node includes it). Verify at implementation time that `node:sqlite` is stable (no flag) on the workspace's Node version **and** available in the Electron version planned for S14; if not, use `better-sqlite3` and justify. Record the choice in `docs/decisions/`. Schema: `jobs` table (JSON payload/progress columns), `results` table (JSON blob or file path for large results), WAL mode, atomic claim via `UPDATE … WHERE id = (SELECT … WHERE status='queued' ORDER BY createdAt LIMIT 1) RETURNING *`, stale `running` jobs re-queued on startup (attempts + 1, max 3), migrations versioned by `PRAGMA user_version`.
 
 **BullMQ implementation**: `createBullQueue({ connection })` mapping the interface onto BullMQ `Queue`/`Worker`/`QueueEvents`; progress via `job.updateProgress`; results in Redis (small) or the `ResultStore`. Lazy-import `bullmq` so the SQLite path never loads it.
 
@@ -92,7 +92,7 @@ No new barrier pages; server tests scan `fixtures/site/static/img-missing-alt.ht
 
 ## Docs to update
 
-`packages/queue/README.md` (interface, implementations, choosing), `apps/server/README.md` (endpoints with curl examples, env vars, security model, Docker usage), `docs/DECISIONS.md` (SQLite driver choice, SSRF defaults), `SECURITY.md` scope note if needed.
+`packages/queue/README.md` (interface, implementations, choosing), `apps/server/README.md` (endpoints with curl examples, env vars, security model, Docker usage), `docs/decisions/` (SQLite driver choice, SSRF defaults), `SECURITY.md` scope note if needed.
 
 ## Acceptance criteria
 
@@ -111,7 +111,7 @@ No new barrier pages; server tests scan `fixtures/site/static/img-missing-alt.ht
 - **Apps are thin:** the server validates input, enqueues, and calls runner/reporter. No detection logic in `apps/`.
 - **Self-hostable:** no required SaaS; works with no Redis.
 - **Offline:** no network in tests (Redis tests opt-in via env); fixture server targets only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

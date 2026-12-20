@@ -1,0 +1,5 @@
+## 2026-10-31: AI planner: versioned prompts, same hardening, mock-only tests
+
+- **Decision:** `prompts/persona-system.v1.md` (security rules, JSON action format) plus `persona-keyboard-only.v1.md` and `persona-screen-reader.v1.md` (one `{{page_data}}` slot). Page data (goal, page path without origin/query/fragment, `inputs`, visible text or tree outline capped at 120 lines, last 8 steps) goes only in the `<page_data nonce>` block. Answers are parsed with a zod schema into actions and validated against the constraint (a keyboard model can't `activate`; refs must be `n<digits>`; a model-supplied selector is never used); three invalid answers in a row end the run with `invalid-output`. `findInstructionLikeText` runs on the observation; a hit is reported and forces `needs-review`. Mock recordings key on `step` plus `focused` (keyboard) or `page` (screen reader). AI-planned tasks are skipped with a warning when the provider is `none`.
+- **Why:** Same guarantees as the S07 judges; recordings stay deterministic and readable.
+- **Alternatives:** Reusing `system.v1.md` (it demands a verdict JSON, wrong for actions).

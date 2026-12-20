@@ -45,7 +45,7 @@ Clear A11Y is an [Nx](https://nx.dev) monorepo using pnpm workspaces and TypeScr
 - **`packages/`** holds all real logic: `core` (the Finding schema, WCAG map and config), `browser` (Playwright sessions), `engines/*` (static, keyboard, states, visual, at, widgets, voice, pdf, native), `ai`, `crawler`, `runner` (which wires everything together), `reporter`, and more.
 - **`fixtures/`** holds seeded-barrier web pages, fixture PDFs, a native fixture app with recordings, and the findings a human auditor would expect on each one. See [fixtures/README.md](fixtures/README.md).
 - **`tools/`** holds the benchmark harness (`bench`) and our Nx generators (`workspace-plugin`).
-- **`docs/`** holds the roadmap, architecture decision records ([docs/adr](docs/adr/README.md)) and proposals ([docs/rfcs](docs/rfcs/README.md)).
+- **`docs/`** holds the roadmap, architecture decision records ([docs/adr](docs/adr/README.md)), smaller decisions ([docs/decisions](docs/DECISIONS.md), one file each) and proposals ([docs/rfcs](docs/rfcs/README.md)).
 
 Every project has `type:*`, `scope:*` and `publish:*` tags. ESLint enforces which project types may depend on which (for example, engines may depend on `core` and `browser` but **never on another engine**; `runner` coordinates engines). If `lint` reports a module-boundary violation, move the code to the right package rather than loosening the rule. The full table is in [ADR 0001](docs/adr/0001-architecture.md).
 
@@ -54,9 +54,9 @@ Every project has `type:*`, `scope:*` and `publish:*` tags. ESLint enforces whic
 1. **Start with an issue.** Open one, or comment on an existing one to say you're picking it up. For a **new rule or engine**, agree on the approach on the issue before writing code (use the "Rule proposal" form). **Large new capabilities** start as an RFC in [docs/rfcs](docs/rfcs/README.md).
 2. **Fork and branch.** Work on a branch in your fork.
 3. **Use the generators** for new engines, rules and fixtures (see below), so tags, boundaries, tests and doc stubs are right from the start.
-4. **Open a pull request** and fill in the template checklist: tests, fixtures, benchmark delta, docs.
+4. **Open a pull request** and fill in the template checklist: tests, fixtures, benchmark delta, docs. Give it a Conventional Commits title (see [Pull request titles](#pull-request-titles-and-squash-merges)), and follow [Avoiding merge conflicts](#avoiding-merge-conflicts).
 5. **CI must be green**, including the benchmark when engines, rules or fixtures change.
-6. **Review.** One maintainer approval merges a change. Two approvals are needed for changes to the Finding schema, AI provider policy, or anything security-sensitive.
+6. **Review.** One maintainer approval merges a change. Two approvals are needed for changes to the Finding schema, AI provider policy, or anything security-sensitive. Pull requests are squash-merged.
 
 ### Sign your commits (DCO)
 
@@ -82,8 +82,26 @@ fix(core): keep finding ids stable when the selector has whitespace
 docs(contributing): explain DCO sign-off
 ```
 
-- **type**: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
-- **scope**: the project name without the `@clear-a11y/` prefix, for example `core`, `engine-keyboard`, `runner`, `cli`, `bench`, `fixtures`, `workspace-plugin`. Use `repo` for root files.
+- **type**: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`.
+- **scope**: the project name without the `@clear-a11y/` prefix, for example `core`, `engine-keyboard`, `runner`, `cli`, `bench`, `fixtures`, `workspace-plugin`. Use `repo` for root files. A change to several projects can list them separated by commas (`fix(engine-at,engine-voice): ...`).
+- Add `!` after the type or scope (`feat(core)!: ...`) for a breaking change, and explain it in the body.
+
+### Pull request titles and squash merges
+
+Pull requests are **squash-merged**: the whole branch becomes one commit on `main`, and the pull request title becomes that commit's message. `nx release` builds `CHANGELOG.md` and the next version number from those messages, so **the PR title is your changelog line**. Write it in the same Conventional Commits form as above, for example `feat(engine-keyboard): detect focus traps in modal dialogs`.
+
+The `PR title` check (`.github/workflows/pr-title.yml`) fails when the title doesn't match `<type>(<scope>)!: <summary>` (scope and `!` optional) with one of the types above. Edit the title and the check runs again. Commits inside the branch should still follow the format and be signed off, but only the title reaches the changelog.
+
+### Avoiding merge conflicts
+
+Many pull requests are open at once, so a few files are shared by design and others are kept out of pull requests entirely. Follow these rules and most pull requests merge without conflicts:
+
+- **Never edit `CHANGELOG.md`.** `nx release` writes it at release time from the squash-merged titles.
+- **Don't commit benchmark output in a feature PR.** That means `bench-results/` and the `<!-- BENCH:START -->` ... `<!-- BENCH:END -->` block in `README.md`. Paste the before and after numbers into the PR description instead; CI runs the benchmark on every PR and uploads `bench-results/` as an artifact. A dedicated refresh PR (`chore(bench): refresh benchmark results`) updates the committed results and the README block from CI's uploaded `bench-results` artifact for a `main` commit.
+- **Record a decision as a new file**, `docs/decisions/YYYY-MM-DD-<slug>.md` (format in [docs/DECISIONS.md](docs/DECISIONS.md)). Never append to a shared log, and don't add it to an index: there is none to edit.
+- **ADR numbers:** take the next free number in `docs/adr/`. If another PR merges first with the same number, the PR that merges later renumbers its ADR (file name, title, the row in `docs/adr/README.md`, its entry in `apps/docs/scripts/lib/routes.ts` and any links to it). When several ADRs are planned together, reserve their numbers in the plan or on the issue first.
+- **Shared lists** (the ADR index table, `IMPORTED_DOCS` in `apps/docs/scripts/lib/routes.ts`, rule registries, `pnpm-workspace.yaml`): add your entry; when resolving a conflict, keep both sides' entries.
+- **Generated files are regenerated, not hand-merged.** If a conflict is in `pnpm-lock.yaml`, TypeScript project references (`tsconfig.json` `references`), generated docs or other generated output, take either side and rerun the tool that writes it: `pnpm install` for the lockfile, `pnpm nx sync` for project references, `pnpm format` afterwards, and the relevant generator (for example `pnpm nx run knowledge:generate` or `pnpm nx run docs:build`) for generated pages.
 
 ## Adding a rule
 
@@ -110,7 +128,7 @@ Then:
 2. **Write the failing unit test**, then implement the pure check. Keep analysis in small pure functions (for example `isBackwardJump(prev, next)`) that run without a browser. Browser I/O lives in the engine, separate from the decision.
 3. **Write an integration test** (`test/**/*.integration.test.ts`) that runs the engine against both fixture pages: one finding on the barrier page, none on the `-ok` page.
 4. **Fill in the rule doc page**: what it catches, WCAG criterion, tier, who is affected, how to fix it, and examples.
-5. **Run the benchmark** (`pnpm nx run bench:run`) and paste the before and after precision and recall into your PR. The PDF layer needs veraPDF and Java 11+; without them it is recorded as not measured, so don't commit that section of `bench-results/` (CI's `pdf` job measures it). The native layer runs from committed recordings and needs no device.
+5. **Run the benchmark** (`pnpm nx run bench:run`) and paste the before and after precision and recall into your PR. Don't commit `bench-results/` or the README benchmark block; a separate refresh PR does that (see [Avoiding merge conflicts](#avoiding-merge-conflicts)). The PDF layer needs veraPDF and Java 11+; without them it is recorded as not measured (CI's `pdf` job measures it). The native layer runs from committed recordings and needs no device.
 
 If a check can't be made deterministic, say so on the issue and propose it for the AI layer instead of shipping a flaky heuristic. When in doubt, use `needs-review` rather than `violation`.
 
@@ -221,7 +239,9 @@ pnpm nx run bench:run   # when engines, rules or fixtures changed
 And check that:
 
 - [ ] New detection has a barrier fixture, a correct-pattern fixture and expected entries.
-- [ ] The benchmark delta is in the PR description.
+- [ ] The benchmark delta is in the PR description, and `bench-results/`, the README benchmark block and `CHANGELOG.md` are unchanged.
+- [ ] The PR title is a Conventional Commit; it becomes the changelog line.
+- [ ] Any new decision is a new file in `docs/decisions/`.
 - [ ] Docs are updated in the same change: the rule page, the README, the CLI reference, and an ADR if you made an architecture decision.
 - [ ] AI findings are never `violation` on their own.
 

@@ -1,0 +1,5 @@
+## 2026-10-31: Safety while exploring
+
+- **Decision:** A route guard is installed on every page the explorer touches (discovery, the engine's own run, every replayed state) and stays for the life of the page. It aborts non-GET/HEAD requests and answers main-frame navigations to any other URL (ignoring the hash) with a local `204 No Content`. Controls and submit buttons with destructive names (delete, remove, log out, sign out, buy, pay, purchase, checkout, unsubscribe, cancel subscription, reset, transfer, donate, ...) are never activated; links to other documents are never candidates.
+- **Why:** Live sites will be scanned. A 204 keeps the browser on the current document; aborting the navigation instead replaces the page with a Chrome error page, which broke replay. Blocking any other path or query (not just other origins) is stricter than the slice text and is allowed ("configurable only to stricter").
+- **Alternatives:** Abort-only (error page problem); allow same-origin navigations (a GET form or a link could leave the state being tested).

@@ -1,0 +1,6 @@
+## 2026-12-04: AI set judges and "checked: sufficient" (ADR 0017)
+
+- **Decision:** ADR number 0017. ADRs up to 0015 are on `main` and 0016 is the retest ADR.
+- **Decision:** A judge can review several elements in one request (`set` hooks, `Candidate.members`). The answer adds `items`, one verdict per member, and each member is mapped on its own with the usual tier rules (never `violation`). The first set judge is `alt-text-set`: one request per page with two or more content images, sending each image's alt, file name, size, link or button, caption, nearby text, reading order and up to 8 crops, plus the page title and main heading. Members judged `pass` are recorded as pass records with `checked: "sufficient"`, and the runner adds AI pass records to the report as `ScanResult.checked`. See [ADR 0017](../adr/0017-ai-set-judges.md).
+- **Why:** Repeated alts, alts that miss the purpose, should-be-decorative and decorative-but-meaningful images, and step sequences only show when the alts are read together, as an auditor does. Recording what was checked tells the reader what was reviewed, not only what failed.
+- **Alternatives:** Code-only duplicate detection (kept as the `sameAltAs` hint; the rest are judgment calls); one request per image with the others as context (N calls per page, and suggestions can't be written to work together).

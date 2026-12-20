@@ -1,0 +1,5 @@
+## 2026-10-31: Default policy for CLEAR_A11Y_ALLOWED_ORIGINS
+
+- **Decision:** Unset (default) means any `http:`/`https:` URL the agent passes may be scanned. When set (comma-separated origins, `*` matches within host or port, e.g. `http://localhost:*,https://*.example.com`), `scan_url` and `keyboard_walk` reject other origins with an error that tells the agent to ask the user. Always rejected: non-http(s) schemes, embedded credentials, URLs over 2,048 characters. Crawling is off by default, forced same-origin, and capped at 50 pages.
+- **Why:** The CLI scans any URL the user types; the MCP server is driven by the user's own agent in the user's session, so the same default keeps "scan my staging site" working without setup. The allowlist is the control for unattended agents, and docs recommend `http://localhost:*` there. Same-origin crawling from an allowed start URL can't leave the allowed origin.
+- **Alternatives:** Localhost-only by default (safer but breaks the common "scan staging" request and surprises users); a required allowlist (friction for every install).

@@ -48,4 +48,4 @@ The detector sits behind `LanguageDetector` in `src/lib/language-detector.ts`, s
 ## Limits
 
 - ACT ucwvc8 Failed 4 and 5 stay missed: "Fireworks over Paris" scores Dutch at 86% of English, inside the margin that keeps short English headings from being called German. Loosening it brings back seeded noise.
-- Minimum lengths and supported languages are recorded in `docs/DECISIONS.md`.
+- Minimum lengths and supported languages are recorded in `docs/decisions/`.

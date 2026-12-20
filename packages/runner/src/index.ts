@@ -52,5 +52,11 @@ export {
   type CoverageResult,
 } from './coverage.js';
 export { discoverPages, type DiscoverDeps, type DiscoveredPages } from './discover.js';
+export {
+  sampleSite,
+  type SampleSiteDeps,
+  type SampleSiteOptions,
+  type SiteSample,
+} from './sample.js';
 export * from './app/index.js';
 export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';

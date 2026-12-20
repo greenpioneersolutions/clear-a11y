@@ -1,0 +1,7 @@
+<!-- From slice S04 (visual) -->
+
+## 2026-10-31: Real-pixel contrast measures the background under each glyph
+
+- **Decision:** `visual/contrast-over-background` takes two screenshots of a text box (as is, and with `color: transparent` on the element, transitions disabled). Pixels that differ by at least 3 levels are glyph pixels; the second shot is the exact background under each one. The CSS text color (with alpha and the product of ancestor opacities) is composited over each background pixel and the WCAG ratio computed. Median below threshold is `violation`, 10th percentile below threshold is `likely`, fewer than 20 glyph pixels gives no verdict. Threshold 4.5:1, or 3:1 for large text (>= 24px, or >= 18.66px and weight >= 700).
+- **Why:** Anti-aliased glyph edges blend text and background, so measuring glyph pixel colors underestimates contrast. The background under the glyph is known exactly from the second shot, so no edge sampling or color guessing is needed. A low diff threshold is required: white on #f6f5f4 differs by only about 9 levels per channel (an earlier threshold of 24 missed the S00 fixture entirely). Chromium renders both shots identically apart from the glyphs, so a low threshold adds no noise.
+- **Alternatives:** Sampling a ring of pixels around the glyphs (picks up unrelated background); estimating the text color from the darkest/lightest glyph pixels (wrong for thin fonts); using the minimum ratio (one stray pixel decides).
