@@ -38,6 +38,12 @@ export interface InputChangeObservation {
    * submission after it may be what they expect: it is asked about, not reported as likely.
    */
   acceptedSuggestion?: boolean;
+  /**
+   * The control itself is no longer shown after the change (its dialog or panel closed). After Enter
+   * on a suggestion, that makes the Enter an activation, like following a link: the chosen value
+   * doesn't stay in the control, so no setting changed (Understanding 3.2.2, "change of setting").
+   */
+  controlHidden?: boolean;
 }
 
 export interface InputContextChange {
@@ -66,9 +72,12 @@ export function mayAnnounceChange(text: string): boolean {
  * Pure analysis for states/context-change-on-input (SC 3.2.2). A form submission, navigation, new
  * window, modal or moved focus caused only by changing a value is `likely` (`needs-review` when
  * text near the control may have announced it). A form submission or page load right after Enter
- * accepted a suggestion in an editable combobox is `needs-review` too. Most of the page being
- * replaced is always `needs-review`: it can be a legitimate filter. Opening a list or showing
- * suggestions is not a change of context, so it is never an input here.
+ * accepted a suggestion in an editable combobox is `needs-review` too; moved focus or replaced
+ * content after it is not reported when the combobox itself closed: that Enter opened a result,
+ * it didn't change a setting (Understanding 3.2.2: activating a link is not changing a setting,
+ * and a changed setting persists after the user stops interacting with the control). Most of the
+ * page being replaced is always `needs-review`: it can be a legitimate filter. Opening a list or
+ * showing suggestions is not a change of context, so it is never an input here.
  */
 export function detectContextChangeOnInput(obs: InputChangeObservation): InputContextChange | null {
   const tier: Tier = obs.warned ? 'needs-review' : 'likely';
@@ -81,6 +90,10 @@ export function detectContextChangeOnInput(obs: InputChangeObservation): InputCo
   if (win !== undefined) return { kind: 'new-window', tier, detail: win };
   const modal = obs.modalsOpened[0];
   if (modal !== undefined) return { kind: 'modal-opened', tier, detail: modal };
+  // Enter on a suggestion that closed the field it was typed in (a search or command palette that
+  // opens the chosen result in the page): an activation, like following a link. Focus has to go
+  // somewhere, the view may change to the result, and nothing kept the chosen value.
+  if (obs.acceptedSuggestion === true && obs.controlHidden === true) return null;
   if (obs.focusMovedTo) return { kind: 'focus-moved', tier, detail: obs.focusMovedTo };
   if (
     obs.visibleBefore >= MIN_VISIBLE_FOR_REPLACED &&

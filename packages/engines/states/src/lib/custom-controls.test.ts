@@ -156,9 +156,24 @@ describe('planCustomControl', () => {
     ).toMatchObject({ editable: true, focusSelector: '#c input' });
   });
 
-  it('leaves comboboxes whose popup is a dialog, grid, tree or menu alone', () => {
+  it('does not open a dialog, grid, tree or menu popup, but types into its text field', () => {
     for (const hasPopup of ['dialog', 'grid', 'tree', 'menu', 'true']) {
       expect(planCustomControl(raw({ role: 'combobox', hasPopup }), DESTRUCTIVE_NAME)).toBeNull();
+      // <input role="combobox" aria-haspopup="dialog">: a text field (a date field with a picker).
+      expect(
+        planCustomControl(
+          raw({ role: 'combobox', hasPopup, native: true, editable: true, focusSelector: '#d' }),
+          DESTRUCTIVE_NAME,
+        ),
+      ).toEqual({
+        selector: '#c',
+        name: 'Control',
+        context: 'Settings',
+        kind: 'text',
+        focusSelector: '#d',
+        value: 'test',
+        valueLabel: 'test',
+      });
     }
     expect(
       planCustomControl(raw({ role: 'combobox', focusSelector: null }), DESTRUCTIVE_NAME),

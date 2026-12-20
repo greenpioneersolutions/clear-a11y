@@ -304,6 +304,8 @@ interface InputRecorderLog {
   modalsOpened: string[];
   hrefChanged: string | null;
   focusMovedTo: string | null;
+  /** The control is still shown (false when it was removed or its dialog or panel closed). */
+  controlShown: boolean;
 }
 
 declare global {
@@ -396,6 +398,7 @@ export function installInputRecorder(): void {
           .map((d) => H.selector(d)),
         hrefChanged: now !== href ? (now ?? null) : null,
         focusMovedTo: onPage && !related && active ? H.selector(active) : null,
+        controlShown: !!el && el.isConnected && H.isVisible(el),
       };
     },
   };
@@ -451,9 +454,10 @@ export type InputProbeResult = InputChangeObservation & {
  * is read while it is still in the field, then the field is blurred so `change` fires. A slider or
  * listbox gets one arrow key (a listbox nothing in which takes focus gets a click on an option). A
  * combobox gets Down Arrow twice (open the list, move to an option), then Enter when an option is
- * active and its text is not destructive; an editable combobox that showed no option is typed into
- * like a text field. Opening the list and showing suggestions are not changes of context: only
- * what follows the change is recorded as one. Returns null when the control could not be changed.
+ * active, its text is not destructive and the arrow keys alone changed nothing; an editable
+ * combobox that showed no option is typed into like a text field. Opening the list and showing
+ * suggestions are not changes of context: only what follows the change is recorded as one.
+ * Returns null when the control could not be changed.
  */
 export async function probeInput(
   page: Page,
@@ -534,6 +538,20 @@ export async function probeInput(
             await press(key);
             await page.waitForTimeout(50);
           }
+          // Moving through the options is the change of setting. When that alone changed the
+          // context, Enter is not pressed: the finding is about the arrow keys.
+          const moved = await page.evaluate(readRecorder, input.selector).catch(() => null);
+          if (
+            !moved ||
+            navigations.length ||
+            popups.length ||
+            moved.submitted.length ||
+            moved.opened.length ||
+            moved.modalsOpened.length ||
+            moved.hrefChanged ||
+            moved.focusMovedTo
+          )
+            break;
           const option = await page.evaluate(activeOptionOf, {
             control: input.selector,
             focus: focusTarget,
@@ -583,6 +601,7 @@ export async function probeInput(
       windowsOpened: [...log.opened, ...popups],
       modalsOpened: log.modalsOpened,
       focusMovedTo: typing.done ? typing.focusMovedTo : log.focusMovedTo,
+      ...(log.controlShown ? {} : { controlHidden: true }),
       visibleBefore: before.visible.length,
       visibleRemoved: diff.removed.length,
       warned: false,

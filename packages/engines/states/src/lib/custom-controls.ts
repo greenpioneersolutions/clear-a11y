@@ -115,8 +115,9 @@ export function listboxStep(
  * buttons are clicked (an unchecked radio only). A slider gets one arrow key. A single-select
  * listbox gets one arrow key (or a click on an option when nothing in it takes focus). A combobox
  * with a listbox popup gets Down Arrow twice (open, move), then Enter when an option is active,
- * which the probe decides in the page. Multi-select listboxes and combobox popups that are dialogs,
- * grids or trees are skipped. Options whose text looks destructive are never chosen. Pure.
+ * which the probe decides in the page. Multi-select listboxes are skipped; a combobox whose popup
+ * is a dialog, grid, tree or menu is not opened, but its text field (when it has one) is typed
+ * into. Options whose text looks destructive are never chosen. Pure.
  */
 export function planCustomControl(
   raw: CustomControlRaw,
@@ -159,8 +160,21 @@ export function planCustomControl(
         : { ...base, ...chosen, kind: 'listbox', clickSelector: target.selector };
     }
     case 'combobox': {
-      if (!LISTBOX_POPUP.has((raw.hasPopup ?? '').trim().toLowerCase())) return null;
       if (!raw.focusSelector) return null;
+      if (!LISTBOX_POPUP.has((raw.hasPopup ?? '').trim().toLowerCase())) {
+        // A dialog, grid, tree or menu popup is a different interaction and is not opened. A text
+        // field is still typed into, as any text field is (a date field with a picker, a search
+        // field whose suggestions are a grid).
+        return raw.editable
+          ? {
+              ...base,
+              kind: 'text',
+              focusSelector: raw.focusSelector,
+              value: 'test',
+              valueLabel: 'test',
+            }
+          : null;
+      }
       return {
         ...base,
         kind: 'combobox',
