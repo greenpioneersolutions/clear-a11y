@@ -32,6 +32,22 @@ export function wcagFromTags(tags: readonly string[]): string[] {
 
 const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
+/**
+ * axe's reason for an incomplete result (the `messageKey` of the check that could not decide,
+ * for example `bgOverlap` for a contrast question about text something is drawn over). Kept as
+ * `evidence.data.axeReason`, so later steps can settle questions with that cause.
+ */
+export function axeReason(node: Pick<NodeResult, 'any' | 'all' | 'none'>): string | undefined {
+  for (const check of [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])]) {
+    const data: unknown = check.data;
+    if (data && typeof data === 'object' && 'messageKey' in data) {
+      const key = (data as { messageKey?: unknown }).messageKey;
+      if (typeof key === 'string' && key) return key;
+    }
+  }
+  return undefined;
+}
+
 function toFinding(
   rule: Result,
   node: NodeResult,
@@ -42,6 +58,7 @@ function toFinding(
   if (wcag.length === 0) return undefined;
   const summary = clean(node.failureSummary).replace(/^Fix (any|all) of the following:\s*/i, '');
   const violation = kind === 'violation';
+  const reason = violation ? undefined : axeReason(node);
   return createFinding({
     ruleId: `static/${rule.id}`,
     wcag,
@@ -55,7 +72,12 @@ function toFinding(
     fix: `${clean(rule.description)} See ${rule.helpUrl}`,
     evidence: {
       html: node.html.length > 300 ? `${node.html.slice(0, 299)}…` : node.html,
-      data: { axeRule: rule.id, impact: node.impact ?? rule.impact ?? null, helpUrl: rule.helpUrl },
+      data: {
+        axeRule: rule.id,
+        impact: node.impact ?? rule.impact ?? null,
+        helpUrl: rule.helpUrl,
+        ...(reason ? { axeReason: reason } : {}),
+      },
     },
     ...(violation
       ? {}

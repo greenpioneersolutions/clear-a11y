@@ -167,6 +167,54 @@ describe('mergeOverlappingRules', () => {
     expect(icon.map((f) => f.ruleId)).toEqual(['at/role-missing']);
   });
 
+  describe('inline !important spacing (1.4.12) found by axe and by engine-visual', () => {
+    const visual = (selector = '#promo') =>
+      createFinding({
+        ruleId: 'visual/text-spacing-inline-important',
+        wcag: ['1.4.12'],
+        tier: 'likely',
+        confidence: 0.85,
+        engine: 'engine-visual',
+        page: { url: 'u', state: 'default' },
+        target: { selector },
+        message: 'letter-spacing: 0px !important is under 0.12em',
+        evidence: {
+          html: '<p id="promo">',
+          data: { failures: [{ property: 'letter-spacing', used: 0, required: 1.92 }] },
+        },
+      });
+    const axe = (selector = '#promo') =>
+      createFinding({
+        ruleId: 'static/avoid-inline-spacing',
+        wcag: ['1.4.12'],
+        tier: 'violation',
+        confidence: 0.95,
+        engine: 'engine-static',
+        page: { url: 'u', state: 'default' },
+        target: { selector },
+        message: 'Inline text spacing must be adjustable with custom stylesheets',
+        evidence: { html: '<p id="promo">', data: { axeRule: 'avoid-inline-spacing' } },
+      });
+
+    it('keeps one finding: the axe violation, with the measured values folded in', () => {
+      const out = mergeOverlappingRules([visual(), axe()]);
+      expect(out).toHaveLength(1);
+      expect(out[0]!.ruleId).toBe('static/avoid-inline-spacing');
+      expect(out[0]!.tier).toBe('violation');
+      expect(out[0]!.evidence.data).toMatchObject({
+        axeRule: 'avoid-inline-spacing',
+        failures: [{ property: 'letter-spacing' }],
+        alsoReportedBy: ['visual/text-spacing-inline-important'],
+      });
+    });
+
+    it('keeps the visual finding where axe passed (line height), and other elements apart', () => {
+      const findings = [visual('#promo'), axe('#footer-note')];
+      expect(mergeOverlappingRules(findings)).toEqual(findings);
+      expect(mergeOverlappingRules([visual()])).toEqual([visual()]);
+    });
+  });
+
   describe('target size (2.5.8) found by axe and by engine-visual', () => {
     const visual = (tier: 'violation' | 'needs-review', selector = '#page-1') =>
       createFinding({

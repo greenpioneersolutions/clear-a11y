@@ -35,7 +35,7 @@ It follows the W3C ACT rules [24afc2](https://www.w3.org/WAI/standards-guideline
 
 The criterion asks that no content or function is lost when people change the spacing, not that the page sets any particular spacing. A spacing value locked inline is a strong sign they can't, but not certain proof: a user style sheet marked `!important` (as opposed to a bookmarklet or extension) does override inline `!important` author styles, and the page may offer its own spacing control (the ACT rules assume there is none). The [Understanding document](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) puts the burden on what people can do, so a person confirms it.
 
-axe-core's `avoid-inline-spacing` (in `engine-static`) checks the same style attributes for letter and word spacing; this rule also measures a line height set in px or `%`, and `normal` values, which axe can pass.
+axe-core's `avoid-inline-spacing` (in `engine-static`) checks the same style attributes for letter and word spacing; this rule also measures a line height set in px or `%`, and `normal` values, which axe can pass. When both flag the same element in the same page state and viewport, the runner reports it **once** ([ADR 0005](../../adr/0005-overlapping-rules.md)): axe's `static/avoid-inline-spacing` is kept (it is a `violation`), this rule's measured values are merged into its `evidence.data`, and `evidence.data.alsoReportedBy` lists `visual/text-spacing-inline-important`.
 
 ## Who it affects
 

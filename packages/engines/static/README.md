@@ -27,6 +27,8 @@ axe-core reads the text in the HTML. For `label-content-name-mismatch` the engin
 
 For frames that share a name (ACT rule 4b1c6c), the engine reads every frame's accessible name (`aria-labelledby`, `aria-label`, `title`) and opens the frames it can read (same origin, loaded; `src/lib/frames.ts`). Frames that load the same address, or pages with the same document title or text, may share a name: axe's `frame-title-unique` question on them is dropped. Frames that load different pages are reported once as `static/frame-same-name-different-content` (`likely`; `needs-review` for a name that reads as an advertising slot), with axe's questions on them folded in (`evidence.data.alsoReportedBy`). Frames it can't read keep axe's question ([rule page](../../../docs/rules/static/frame-same-name-different-content.md)). `scanDocument` does the same.
 
+Open popups raise two axe questions that the engine settles itself (`src/lib/popup-questions.ts`). In a state the state explorer opened, a `color-contrast` question about page text that the state's own popup is drawn over is dropped: what an expanded control names in `aria-controls`, laid over the page, or an open `<dialog>` or popover, when nothing else covers the text. That text is measured in the default state ([rule page](../../../docs/rules/static/color-contrast.md)). An `aria-valid-attr-value` question about `aria-controls` on an element with `aria-haspopup` is dropped when every id names an element on the page and one has the role `aria-haspopup` promises ([rule page](../../../docs/rules/static/aria-valid-attr-value.md)). Both read axe's reason for the question, kept as `evidence.data.axeReason` on every `needs-review` finding. `scanDocument` does the same.
+
 ## Development
 
 ```sh
