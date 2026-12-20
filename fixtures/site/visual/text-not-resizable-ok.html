@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Summer sale: banner text sized in rem</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      /* Correct pattern: rem text grows with zoom and with the browser's text size setting. */
+      #sale-banner { font-size: 1.6rem; line-height: 1.3; margin: 0 0 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Summer sale</h1>
+      <p id="sale-banner">Everything in the outdoor range is 30% off until Sunday.</p>
+      <p>Prices in the basket already include the discount.</p>
+    </main>
+  </body>
+</html>

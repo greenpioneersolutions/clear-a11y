@@ -59,6 +59,14 @@ describe('visual/text-resize-clipped', () => {
     });
   });
 
+  it('counts a box that only clips in the zoomed layout (ACT 59br37 Failed Example 3)', () => {
+    const card = { ...m(64), lineHeight: 16, boxHeight: 32 };
+    expect(detectTextResizeClipped([], [card], 'zoom')).toEqual([]);
+    expect(
+      detectTextResizeClipped([], [card], 'zoom', { renderedBefore: new Set([1]) })[0],
+    ).toMatchObject({ tier: 'violation', truncated: false, startedClipping: true });
+  });
+
   it('does not flag a box that still fits', () => {
     expect(detectTextResizeClipped([m(32)], [m(32)], 'zoom')).toEqual([]);
   });

@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-resize-clipped-narrow.html",
+  "title": "Services: strip that holds two rows only",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-resize-clipped-narrow#1",
+      "wcag": ["1.4.4"],
+      "selector": "#services",
+      "layer": "visual",
+      "description": "The services strip holds two rows and hides the rest. At 200% zoom of a 1024 px window the services need three rows, and the last row is cut off.",
+      "ruleId": "visual/text-resize-clipped"
+    }
+  ]
+}
