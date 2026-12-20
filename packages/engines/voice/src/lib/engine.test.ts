@@ -44,4 +44,38 @@ describe('createVoiceEngine', () => {
     await createVoiceEngine().run(ctx);
     expect(reports).toEqual([]);
   });
+
+  it('suggests a name that starts with the visible label, and gives the command it tested', async () => {
+    const search = {
+      selector: '#search',
+      role: 'button',
+      name: 'Find products',
+      visibleLabel: 'Search',
+      labelSource: 'content' as const,
+      tag: 'button',
+    };
+    collect.mockResolvedValueOnce({ controls: [search], clickables: [], truncated: false });
+    const { ctx } = setup();
+    const [f] = await createVoiceEngine().run(ctx);
+    expect(f?.ruleId).toBe('voice/no-match');
+    expect(f?.fix).toContain('Suggested name: "Search products"');
+    expect(f?.evidence.announcement).toBe('click Search');
+    expect(f?.evidence.data).toMatchObject({ suggestedName: 'Search products' });
+  });
+
+  it('tags icon-only controls with 2.4.6, not 2.5.3', async () => {
+    const ruler = {
+      selector: '#size-guide',
+      role: 'button',
+      name: 'Size guide',
+      visibleLabel: '',
+      labelSource: 'none' as const,
+      tag: 'button',
+    };
+    collect.mockResolvedValueOnce({ controls: [ruler], clickables: [], truncated: false });
+    const { ctx } = setup();
+    const [f] = await createVoiceEngine().run(ctx);
+    expect(f?.ruleId).toBe('voice/no-visible-label');
+    expect(f?.wcag).toEqual(['2.4.6']);
+  });
 });

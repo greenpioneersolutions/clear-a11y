@@ -2,13 +2,13 @@
 id: voice/no-visible-label
 title: 'Icon-only control: no visible label to say'
 engine: engine-voice
-wcag: [2.5.3]
+wcag: [2.4.6]
 tier: needs-review
 ---
 
 # Icon-only control: no visible label to say
 
-**Rule:** `voice/no-visible-label` · **WCAG:** 2.5.3 · **Tier:** `needs-review` · **Engine:** `engine-voice`
+**Rule:** `voice/no-visible-label` · **WCAG:** 2.4.6 · **Tier:** `needs-review` · **Engine:** `engine-voice`
 
 ## What it catches
 
@@ -18,6 +18,8 @@ Names that use a conventional icon word are not reported, because people say tho
 
 Controls with no accessible name are left to axe-core's `button-name` and `link-name`.
 
+A control hidden as a whole until it takes focus, such as a skip link moved above the page or clipped by its own `clip`, is not icon-only: it shows its text once it is on screen, and that text is its label.
+
 The browser's own controls inside native elements (the buttons of `<video controls>`, the picker button of a date or time input) are not reported: they live in the browser's own shadow root, so the page can't change them.
 
 ## Who it affects
@@ -26,7 +28,11 @@ Voice control users, who have to guess or count. People with cognitive disabilit
 
 ## Tier
 
-`needs-review`: [Understanding 2.5.3 Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) only applies to controls with a visible text label, so an icon-only control does not fail it. Whether this icon makes its name obvious is a judgment call; the finding asks a person.
+`needs-review`: whether this icon makes its name obvious is a judgment call; the finding asks a person.
+
+### Why 2.4.6 and not 2.5.3
+
+[Understanding 2.5.3 Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) only applies to controls that show text, so an icon-only control cannot fail it, and counting these findings under 2.5.3 made that criterion's numbers mean something else. The icon is the control's label, and whether a label tells people what the control does is what [2.4.6 Headings and Labels](https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html) asks. So this rule reports under 2.4.6, still as a question for a person ([decision of 19 December 2026](../../decisions/2026-12-19-icon-only-controls-under-2-4-6.md), #205).
 
 ## How to fix
 
@@ -42,5 +48,5 @@ Show a short text label next to the icon and let it be the accessible name:
 ## Examples
 
 - Barrier: [`fixtures/site/voice/no-visible-label.html`](../../../fixtures/site/voice/no-visible-label.html)
-- Correct pattern: [`fixtures/site/voice/no-visible-label-ok.html`](../../../fixtures/site/voice/no-visible-label-ok.html)
+- Correct pattern (a labelled icon, a conventional icon, a skip link hidden until it takes focus): [`fixtures/site/voice/no-visible-label-ok.html`](../../../fixtures/site/voice/no-visible-label-ok.html)
 - Correct pattern (native date and time inputs): [`fixtures/site/at/native-date-time-inputs-ok.html`](../../../fixtures/site/at/native-date-time-inputs-ok.html)

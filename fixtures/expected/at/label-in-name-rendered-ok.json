@@ -1,0 +1,6 @@
+{
+  "page": "at/label-in-name-rendered-ok.html",
+  "title": "Correct pattern: names that contain the label people see",
+  "correctPattern": true,
+  "issues": []
+}

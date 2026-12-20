@@ -9,6 +9,7 @@ import type {
   Viewport,
 } from '@clear-a11y/core';
 import type { Page } from 'playwright';
+import type { LabelPiece } from './label-text.js';
 
 export interface Logger {
   debug(message: string, data?: Record<string, unknown>): void;
@@ -166,6 +167,19 @@ export interface PageHelpers {
   isFocusable(el: Element): boolean;
   rect(el: Element): Rect;
   snippet(el: Element, max?: number): string;
+  /**
+   * The element's text as it is drawn, piece by piece: text nodes and CSS `::before`/`::after`
+   * strings with their rendered box, font and clipping ancestors, and a break between blocks.
+   * Skips `display: none` and `visibility: hidden` text and the contents of menus and text areas.
+   * Turn it into the label a sighted user reads with `renderedLabelText` (label-text.ts).
+   *
+   * Pass `whenShown: true` when `el` is the control itself: hiding applied to the control as a
+   * whole (moved off the page, or clipped by its own `clip`/`clip-path`/overflow, as a skip link
+   * is until it takes focus) is then left out, so the pieces are the label it shows once on
+   * screen. Leave it off for a <label> or other text that labels a control: a label hidden as a
+   * whole is not a visible label.
+   */
+  labelPieces(el: Element, options?: { whenShown?: boolean }): LabelPiece[];
 }
 
 declare global {
