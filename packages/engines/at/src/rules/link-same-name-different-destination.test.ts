@@ -47,6 +47,23 @@ describe('at/link-same-name-different-destination', () => {
     ).toEqual([]);
   });
 
+  it('leaves links that share a list item with other text out', () => {
+    // Search results (Pagefind): the title link and the first section link are both named for the
+    // page, one to the page and one to "#_top". Each is alone in its paragraph, but the reader
+    // passes the rest of the result's list item on as blockText.
+    const item = 'Focus order jumps backward The focus order jumps back up the page';
+    expect(
+      findSameNameDifferentDestinationGroups([
+        link('#a', 'Focus order jumps backward', 'https://example.com/focus-order/', {
+          blockText: item,
+        }),
+        link('#b', 'Focus order jumps backward', 'https://example.com/focus-order/#_top', {
+          blockText: item,
+        }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('leaves links that share a sentence with other text out', () => {
     // ACT fd3a94 Passed 5: the words next to each link tell them apart.
     const sentence = 'Learn more ( ) and get in touch ( Call us)';

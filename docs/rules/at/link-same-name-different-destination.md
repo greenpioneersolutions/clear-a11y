@@ -25,7 +25,7 @@ A group is asked about when its links point to two or more different URLs. URLs 
 
 Not reported:
 
-- links that share a sentence, paragraph, list item or cell with other text: the words next to each link ("Learn more (About us) and get in touch (About us)") are context this check can't split per link;
+- links that share a sentence, paragraph, list item or cell with other text: the words next to each link ("Learn more (About us) and get in touch (About us)") are context this check can't split per link. A link in a paragraph of its own still shares the list item that paragraph sits in: in search results, the result's title and excerpts are context for each section link ("How to fix") under it;
 - links with no `href` (a scripted `role="link"`) or a `javascript:` URL: there is no destination to compare;
 - names with no letters or digits: [`at/link-purpose-unclear`](link-purpose-unclear.md) reports those.
 
@@ -66,4 +66,4 @@ If the links serve the same purpose, answer "yes" and no change is needed.
 ## Examples
 
 - Barrier: [`fixtures/site/at/link-same-name-different-destination.html`](../../../fixtures/site/at/link-same-name-different-destination.html)
-- Correct pattern: [`fixtures/site/at/link-same-name-different-destination-ok.html`](../../../fixtures/site/at/link-same-name-different-destination-ok.html)
+- Correct pattern (parent list items, table row headers, headings, the words next to each link, search results with section links): [`fixtures/site/at/link-same-name-different-destination-ok.html`](../../../fixtures/site/at/link-same-name-different-destination-ok.html)

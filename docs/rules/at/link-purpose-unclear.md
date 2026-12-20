@@ -14,7 +14,7 @@ tier: likely
 
 A link whose name says nothing about where it goes, when the context WCAG accepts doesn't say it either. [Understanding 2.4.4 Link Purpose (In Context)](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) lets a link's purpose come from its text plus its programmatically determined context:
 
-- the rest of its sentence, paragraph, list item or table cell (and the list items its list sits in);
+- the rest of its sentence, paragraph, list item or table cell (all of the list item, when its paragraph sits inside one, and the list items its list sits in);
 - a table header cell associated with its cell (`<th>`, `scope`, `headers`);
 - its description (`aria-describedby`, `aria-description`, or a `title` that isn't its name);
 - the heading before it (technique [H80](https://www.w3.org/WAI/WCAG22/Techniques/html/H80)).

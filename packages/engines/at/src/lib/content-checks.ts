@@ -337,19 +337,38 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
       walk(el);
       return clean(parts.join(' '));
     };
-    // Text of the list items the link's block sits in, other than the part holding the link
-    // and nested lists ("Products" above a nested "Overview").
-    const parentItemsOf = (link: Element, block: Element | null) => {
+    // Text of a list item other than `inner` (the part of it holding the link) and nested lists.
+    const isList = (n: Node) => n instanceof Element && n.matches('ul, ol, [role=list]');
+    const ownText = (item: Element, inner: Element): string =>
+      Array.from(item.childNodes)
+        .filter((n) => n !== inner && !isList(n))
+        .map((n) =>
+          n instanceof Element
+            ? n.contains(inner)
+              ? ownText(n, inner)
+              : textOf(n)
+            : clean(n.textContent),
+        )
+        .join(' ');
+    // The list item a link's paragraph sits in, when the paragraph isn't the list item itself
+    // (a search result: its title, and each section link in a paragraph of its own). Understanding
+    // 2.4.4 counts the whole list item as the link's context. Not across a table cell.
+    const itemOf = (block: Element | null) => {
+      if (!block || block.matches('li, [role=listitem], td, th, [role=cell]')) return null;
+      const item = block.parentElement?.closest('li, [role=listitem]') ?? null;
+      const cell = block.parentElement?.closest('td, th, [role=cell]');
+      return item && !(cell && item.contains(cell)) ? item : null;
+    };
+    // Own text of the list items the link's list item is nested in ("Products" above a nested
+    // "Overview").
+    const parentItemsOf = (from: Element | null) => {
       const out: string[] = [];
-      let item = block?.parentElement?.closest('li, [role=listitem]') ?? null;
-      while (item && out.length < 3) {
-        const own = Array.from(item.childNodes)
-          .filter(
-            (n) => !n.contains(link) && !(n instanceof Element && n.matches('ul, ol, [role=list]')),
-          )
-          .map((n) => (n instanceof Element ? textOf(n) : clean(n.textContent)))
-          .join(' ');
-        if (clean(own)) out.unshift(clean(own));
+      let inner = from;
+      let item = from?.parentElement?.closest('li, [role=listitem]') ?? null;
+      while (inner && item && out.length < 3) {
+        const own = clean(ownText(item, inner));
+        if (own) out.unshift(own);
+        inner = item;
         item = item.parentElement?.closest('li, [role=listitem]') ?? null;
       }
       return out.join(' ');
@@ -436,7 +455,10 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         const block = el.closest(
           'p, li, td, th, dd, dt, figcaption, caption, [role=listitem], [role=cell]',
         );
-        const blockText = block ? textOf(block).replace(textOf(el), '') : '';
+        const item = itemOf(block);
+        const blockText = block
+          ? `${textOf(block).replace(textOf(el), '')} ${item ? ownText(item, block) : ''}`
+          : '';
         const description = clean(
           `${byIds(el.getAttribute('aria-describedby'))} ${clean(el.getAttribute('aria-description'))} ${title && title !== name ? title : ''}`,
         );
@@ -447,7 +469,7 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
           nameFrom: labelled ? 'attribute' : 'contents',
           href: destination(el),
           blockText: clean(blockText),
-          parentItems: parentItemsOf(el, block),
+          parentItems: parentItemsOf(item ?? block),
           heading: headingBefore(el),
           description,
           hiddenText: labelled ? '' : hiddenTextOf(el),

@@ -16,7 +16,7 @@ Two or more links with the same generic name ("Click here", "Read more", "More",
 
 The engine groups generic links by their accessible name plus their programmatically determined context:
 
-- the rest of the text in the same paragraph, list item or table cell;
+- the rest of the text in the same paragraph, list item or table cell (all of the list item, when the link's paragraph sits inside one);
 - the text of the list items their list sits in ("Shipping" above a nested "More");
 - the table header cells associated with their cell (`<th>`, `scope`, `headers`; a row label in a `<td>` is not a header, ACT rule [5effbb](https://www.w3.org/WAI/standards-guidelines/act/rules/5effbb/) Failed Example 6);
 - their description (`aria-describedby`, `aria-description`, or a `title` that isn't the name);

@@ -35,55 +35,55 @@ The engine mutates the page, so the runner gives it a fresh page load per state.
 
 ## Rules
 
-| Rule                                   | WCAG                | Tier                      | Catches                                                                            |
-| -------------------------------------- | ------------------- | ------------------------- | ---------------------------------------------------------------------------------- |
-| `at/expanded-state-missing`            | 4.1.2               | `violation`               | A button toggles a section but has no `aria-expanded`                              |
-| `at/state-missing`                     | 4.1.2               | `violation`               | No tab in a tablist is `aria-selected="true"`                                      |
-| `at/role-missing`                      | 4.1.2               | `likely`                  | Focusable element with a click handler and no role                                 |
-| `at/placeholder-only-label`            | 3.3.2, 1.3.1, 4.1.2 | `likely`                  | Text field named only by its placeholder; menu with no label or text beside it     |
-| `at/field-no-label`                    | 3.3.2               | `likely`                  | Field, checkbox or radio with no name and no text where its label sits (not G167)  |
-| `at/group-not-labelled`                | 1.3.1, 3.3.2        | `likely` / `needs-review` | Radio or checkbox group with no fieldset/legend or group name                      |
-| `at/required-not-exposed`              | 1.3.1               | `likely` / `needs-review` | Label shows `*` or "required" but the field isn't `required`/`aria-required`       |
-| `at/required-cue-missing`              | 3.3.2               | `needs-review`            | Required field not marked among unmarked optional ones, or an unexplained `*`      |
-| `at/label-in-name`                     | 2.5.3               | `likely`                  | Visible label (as drawn) not in the `aria-label` name, or split by hidden words    |
-| `at/status-message-not-announced`      | 4.1.3               | `likely`                  | Message appears after a press, nothing announced                                   |
-| `at/live-region-inserted-with-content` | 4.1.3               | `likely`                  | Live region added already holding its message                                      |
-| `at/message-disappears-too-quickly`    | 2.2.1               | `likely` / `needs-review` | Message shown on focus or a press hides itself before it can be read               |
-| `at/error-not-announced`               | 4.1.3               | `likely`                  | Errors injected silently: no live region, no focus move                            |
-| `at/error-not-associated`              | 3.3.1, 1.3.1        | `likely`                  | Error text not in the field's name or description                                  |
-| `at/error-not-identified`              | 3.3.1               | `violation`               | Field flagged invalid (color, `aria-invalid`) with no text                         |
-| `at/alt-text-suspicious`               | 1.1.1               | `likely`                  | Alt text is a file name, a URL or a placeholder word                               |
-| `at/alt-text-instructions`             | 1.1.1               | `needs-review`            | Alt text, `aria-label` or SVG `<title>` reads like instructions to an AI           |
-| `at/complex-image-no-long-description` | 1.1.1               | `needs-review`            | Chart, diagram or map whose short alt only names it, with no long description near |
-| `at/link-text-generic`                 | 2.4.4               | `likely`                  | Same generic link text to different places, no context                             |
-| `at/link-same-name-different-destination` | 2.4.4 | `needs-review` | Same non-generic link name and context, different URLs |
-| `at/link-purpose-unclear` | 2.4.4 | `likely` / `needs-review` | Link named only with symbols, a lone generic link with no context, or hidden completing text |
-| `at/media-captions-missing`            | 1.2.2, 1.2.4        | `needs-review`            | Playable video without a captions track                                            |
-| `at/media-alternative-missing`         | 1.2.1, 1.2.3, 1.2.5 | `needs-review`            | Audio without a transcript; video without an audio description or transcript       |
-| `at/audio-autoplay-no-control`         | 1.4.2               | `likely`                  | Sound autoplays with no controls and no pause/mute button                          |
-| `at/autocomplete-missing`              | 1.3.5               | `likely`                  | Personal-data field without an autocomplete token                                  |
-| `at/auth-paste-blocked`                | 3.3.8               | `likely`                  | Password/code field cancels paste, or login password has `autocomplete="off"`      |
-| `at/character-key-shortcut`            | 2.1.4               | `needs-review`            | A single character key acts with nothing focused; no control turns it off          |
-| `at/pointer-down-action`               | 2.5.2               | `likely`                  | Control acts on mousedown/pointerdown/touchstart, before release                   |
-| `at/motion-actuation`                  | 2.5.4               | `needs-review`            | Page listens to device motion/orientation on load                                  |
-| `at/drag-without-alternative`          | 2.5.7, 2.5.1        | `needs-review`            | Drag or swipe target with no button or field next to it                            |
-| `at/fake-heading`                      | 1.3.1               | `needs-review`            | Short bold or large text above body text, not marked up as a heading               |
-| `at/fake-list`                         | 1.3.1               | `likely`                  | Lines starting with typed bullets or 1., 2., not marked up as a list               |
-| `at/table-header-not-marked`           | 1.3.1               | `likely`                  | Table with no `<th>` whose first row is in `<thead>`, bold or shaded               |
-| `at/row-header-not-marked`             | 1.3.1               | `likely`                  | Table whose first column names each row, bold or shaded, but is `<td>` (F91)       |
-| `at/table-header-empty`                | 1.3.1               | `likely`                  | Header cell with no text over data cells                                           |
-| `at/table-header-nested-table`         | 1.3.1               | `likely`                  | A table inside a header cell                                                       |
-| `at/column-header-no-cells`            | 1.3.1               | `likely`                  | ARIA column header with no cell under it in any row (ACT d0f69e)                   |
-| `at/layout-table-header-markup`        | 1.3.1               | `needs-review`            | Layout table with `<th>`, `<caption>` or `summary` (F46)                           |
-| `at/hint-not-associated`               | 1.3.1               | `needs-review`            | Hint text next to a field ("For example", "Must be") not in its `aria-describedby` |
-| `at/css-generated-content`             | 1.3.1               | `needs-review`            | `::before`/`::after` inserts words, not decoration or an icon font                 |
-| `at/page-language-mismatch`            | 3.1.1               | `likely` / `needs-review` | Text in another language or script than `<html lang>`, or other claims disagree    |
-| `at/part-language-mismatch`            | 3.1.2               | `likely` / `needs-review` | A passage or image name reads as another language than its `lang`, or has none     |
-| `at/reading-order`                     | 1.3.2               | `needs-review`            | CSS shows a container's items in another order than a screen reader reads them     |
-| `at/heading-outline`                   | 1.3.1, 2.4.6        | `likely` / `needs-review` | Heading navigation hits an empty heading or skips a level                          |
-| `at/landmark-navigation`               | 1.3.1               | `needs-review`            | Two landmarks a screen reader announces the same way                               |
-| `at/announcement-redundant`            | 1.1.1, 2.4.4        | `needs-review`            | The same words said twice (icon alt plus text), or a very long link name           |
-| `at/announcement-order`                | 1.3.2               | `likely`                  | The pieces of a control's name are read in another order than shown                |
+| Rule                                      | WCAG                | Tier                      | Catches                                                                                      |
+| ----------------------------------------- | ------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
+| `at/expanded-state-missing`               | 4.1.2               | `violation`               | A button toggles a section but has no `aria-expanded`                                        |
+| `at/state-missing`                        | 4.1.2               | `violation`               | No tab in a tablist is `aria-selected="true"`                                                |
+| `at/role-missing`                         | 4.1.2               | `likely`                  | Focusable element with a click handler and no role                                           |
+| `at/placeholder-only-label`               | 3.3.2, 1.3.1, 4.1.2 | `likely`                  | Text field named only by its placeholder; menu with no label or text beside it               |
+| `at/field-no-label`                       | 3.3.2               | `likely`                  | Field, checkbox or radio with no name and no text where its label sits (not G167)            |
+| `at/group-not-labelled`                   | 1.3.1, 3.3.2        | `likely` / `needs-review` | Radio or checkbox group with no fieldset/legend or group name                                |
+| `at/required-not-exposed`                 | 1.3.1               | `likely` / `needs-review` | Label shows `*` or "required" but the field isn't `required`/`aria-required`                 |
+| `at/required-cue-missing`                 | 3.3.2               | `needs-review`            | Required field not marked among unmarked optional ones, or an unexplained `*`                |
+| `at/label-in-name`                        | 2.5.3               | `likely`                  | Visible label (as drawn) not in the `aria-label` name, or split by hidden words              |
+| `at/status-message-not-announced`         | 4.1.3               | `likely`                  | Message appears after a press, nothing announced                                             |
+| `at/live-region-inserted-with-content`    | 4.1.3               | `likely`                  | Live region added already holding its message                                                |
+| `at/message-disappears-too-quickly`       | 2.2.1               | `likely` / `needs-review` | Message shown on focus or a press hides itself before it can be read                         |
+| `at/error-not-announced`                  | 4.1.3               | `likely`                  | Errors injected silently: no live region, no focus move                                      |
+| `at/error-not-associated`                 | 3.3.1, 1.3.1        | `likely`                  | Error text not in the field's name or description                                            |
+| `at/error-not-identified`                 | 3.3.1               | `violation`               | Field flagged invalid (color, `aria-invalid`) with no text                                   |
+| `at/alt-text-suspicious`                  | 1.1.1               | `likely`                  | Alt text is a file name, a URL or a placeholder word                                         |
+| `at/alt-text-instructions`                | 1.1.1               | `needs-review`            | Alt text, `aria-label` or SVG `<title>` reads like instructions to an AI                     |
+| `at/complex-image-no-long-description`    | 1.1.1               | `needs-review`            | Chart, diagram or map whose short alt only names it, with no long description near           |
+| `at/link-text-generic`                    | 2.4.4               | `likely`                  | Same generic link text to different places, no context                                       |
+| `at/link-same-name-different-destination` | 2.4.4               | `needs-review`            | Same non-generic link name and context, different URLs                                       |
+| `at/link-purpose-unclear`                 | 2.4.4               | `likely` / `needs-review` | Link named only with symbols, a lone generic link with no context, or hidden completing text |
+| `at/media-captions-missing`               | 1.2.2, 1.2.4        | `needs-review`            | Playable video without a captions track                                                      |
+| `at/media-alternative-missing`            | 1.2.1, 1.2.3, 1.2.5 | `needs-review`            | Audio without a transcript; video without an audio description or transcript                 |
+| `at/audio-autoplay-no-control`            | 1.4.2               | `likely`                  | Sound autoplays with no controls and no pause/mute button                                    |
+| `at/autocomplete-missing`                 | 1.3.5               | `likely`                  | Personal-data field without an autocomplete token                                            |
+| `at/auth-paste-blocked`                   | 3.3.8               | `likely`                  | Password/code field cancels paste, or login password has `autocomplete="off"`                |
+| `at/character-key-shortcut`               | 2.1.4               | `needs-review`            | A single character key acts with nothing focused; no control turns it off                    |
+| `at/pointer-down-action`                  | 2.5.2               | `likely`                  | Control acts on mousedown/pointerdown/touchstart, before release                             |
+| `at/motion-actuation`                     | 2.5.4               | `needs-review`            | Page listens to device motion/orientation on load                                            |
+| `at/drag-without-alternative`             | 2.5.7, 2.5.1        | `needs-review`            | Drag or swipe target with no button or field next to it                                      |
+| `at/fake-heading`                         | 1.3.1               | `needs-review`            | Short bold or large text above body text, not marked up as a heading                         |
+| `at/fake-list`                            | 1.3.1               | `likely`                  | Lines starting with typed bullets or 1., 2., not marked up as a list                         |
+| `at/table-header-not-marked`              | 1.3.1               | `likely`                  | Table with no `<th>` whose first row is in `<thead>`, bold or shaded                         |
+| `at/row-header-not-marked`                | 1.3.1               | `likely`                  | Table whose first column names each row, bold or shaded, but is `<td>` (F91)                 |
+| `at/table-header-empty`                   | 1.3.1               | `likely`                  | Header cell with no text over data cells                                                     |
+| `at/table-header-nested-table`            | 1.3.1               | `likely`                  | A table inside a header cell                                                                 |
+| `at/column-header-no-cells`               | 1.3.1               | `likely`                  | ARIA column header with no cell under it in any row (ACT d0f69e)                             |
+| `at/layout-table-header-markup`           | 1.3.1               | `needs-review`            | Layout table with `<th>`, `<caption>` or `summary` (F46)                                     |
+| `at/hint-not-associated`                  | 1.3.1               | `needs-review`            | Hint text next to a field ("For example", "Must be") not in its `aria-describedby`           |
+| `at/css-generated-content`                | 1.3.1               | `needs-review`            | `::before`/`::after` inserts words, not decoration or an icon font                           |
+| `at/page-language-mismatch`               | 3.1.1               | `likely` / `needs-review` | Text in another language or script than `<html lang>`, or other claims disagree              |
+| `at/part-language-mismatch`               | 3.1.2               | `likely` / `needs-review` | A passage or image name reads as another language than its `lang`, or has none               |
+| `at/reading-order`                        | 1.3.2               | `needs-review`            | CSS shows a container's items in another order than a screen reader reads them               |
+| `at/heading-outline`                      | 1.3.1, 2.4.6        | `likely` / `needs-review` | Heading navigation hits an empty heading or skips a level                                    |
+| `at/landmark-navigation`                  | 1.3.1               | `needs-review`            | Two landmarks a screen reader announces the same way                                         |
+| `at/announcement-redundant`               | 1.1.1, 2.4.4        | `needs-review`            | The same words said twice (icon alt plus text), or a very long link name                     |
+| `at/announcement-order`                   | 1.3.2               | `likely`                  | The pieces of a control's name are read in another order than shown                          |
 
 Rule pages: [`docs/rules/at/`](../../../docs/rules/at/). Roles that axe-core's `aria-required-attr`, `button-name` and similar rules already report are left to `engine-static`.
 

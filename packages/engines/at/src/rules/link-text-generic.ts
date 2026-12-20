@@ -48,7 +48,10 @@ export interface LinkInfo {
   nameFrom?: 'contents' | 'attribute';
   /** Resolved destination, or "" when the link has no href (a scripted `role="link"`). */
   href: string;
-  /** Text of the enclosing sentence container (p, li, td...) other than the link itself. */
+  /**
+   * Text of the enclosing sentence container (p, li, td...) other than the link itself, plus the
+   * rest of the list item that container sits in (a search result's title for its section links).
+   */
   blockText: string;
   /** Own text of the list items the link's list item is nested in ("Ulysses" above "EPUB"). */
   parentItems?: string;
