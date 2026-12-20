@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apply for a parking permit: help shown only on hover</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      label { display: block; font-weight: 600; margin-top: 16px; }
+      input { font: inherit; padding: 4px 8px; border: 2px solid #1a1a1a; }
+      .hint-icon { display: inline-block; width: 1.5em; height: 1.5em; margin-left: 4px; border-radius: 50%; background: #1a1a1a; color: #fff; text-align: center; cursor: help; }
+      /* GOV.UK-style hint as many sites build it: CSS shows it on hover of the icon's wrapper only. */
+      .hint-text { display: none; font-weight: 400; padding: 4px 8px; background: #f3f2f1; border-left: 4px solid #1a1a1a; }
+      .hint-wrap:hover .hint-text { display: block; }
+      .term { border-bottom: 2px dotted #1a1a1a; cursor: help; position: relative; }
+      .tooltip { position: absolute; left: 0; top: 100%; z-index: 1; width: 260px; padding: 8px; background: #1a1a1a; color: #fff; font-size: 14px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for a parking permit</h1>
+      <form action="#" onsubmit="return false">
+        <!-- Seeded barrier (2.1.1), the GDS "tooltips don't receive keyboard focus" pattern: the
+             hint about where to find the number shows only while the pointer rests on the "?"
+             icon. Focusing the field shows nothing, and the hint is display: none, so it isn't in
+             the field's name either. Expected: keyboard/hover-only-content on #licence-hint. -->
+        <label for="licence">
+          Driving licence number
+          <span id="licence-hint" class="hint-wrap"><span class="hint-icon" aria-hidden="true">?</span><span class="hint-text">You can find it in section 5 of your photocard driving licence.</span></span>
+        </label>
+        <input id="licence" name="licence" type="text" autocomplete="off" />
+
+        <!-- Seeded barrier (2.1.1), Bootstrap-style tooltip markup (data-bs-toggle="tooltip") on a
+             span: the script shows it on mouseenter only, and the span can't take focus.
+             Expected: keyboard/hover-only-content on #cpz-term. -->
+        <p>
+          Your street is in a
+          <span id="cpz-term" class="term" data-bs-toggle="tooltip" data-bs-title="A controlled parking zone is an area where you can only park in marked bays during the hours on the signs.">CPZ</span>,
+          so you need a permit to park there on weekdays.
+        </p>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+    <script>
+      // Bootstrap-style tooltip, hover trigger only. Escape closes it and it stays while the
+      // pointer is on it, so only the keyboard part (2.1.1) is missing, not 1.4.13.
+      for (const el of document.querySelectorAll('[data-bs-toggle="tooltip"]')) {
+        let tip = null;
+        const show = () => {
+          if (tip) return;
+          tip = document.createElement('span');
+          tip.className = 'tooltip';
+          tip.setAttribute('role', 'tooltip');
+          tip.textContent = el.getAttribute('data-bs-title');
+          el.append(tip);
+        };
+        const hide = () => {
+          tip?.remove();
+          tip = null;
+        };
+        el.addEventListener('mouseenter', show);
+        el.addEventListener('mouseleave', hide);
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') hide();
+        });
+      }
+    </script>
+  </body>
+</html>
