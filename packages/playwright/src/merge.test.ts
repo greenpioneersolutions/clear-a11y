@@ -143,3 +143,35 @@ describe('describeFailures', () => {
     expect(text).toMatch(/\.\.\.and 1 more\.$/);
   });
 });
+
+describe('mergePayloads title views (2.4.2)', () => {
+  const view = (path: string, title: string, heading: string) => ({
+    url: `http://localhost:3000${path}`,
+    viewport: '1280x720',
+    title,
+    heading,
+  });
+
+  it('compares the titles of every test and reports a title shared by different pages once', () => {
+    const merged = mergePayloads([
+      payload({ titleViews: [view('/returns', 'Help – Shop', 'Returns')] }),
+      payload({ titleViews: [view('/delivery', 'Help – Shop', 'Delivery')] }),
+      payload({ titleViews: [view('/returns', 'Help – Shop', 'Returns')] }),
+    ]);
+    const shared = merged.findings.filter((f) => f.ruleId === 'at/page-title-duplicate');
+    expect(shared).toHaveLength(1);
+    // Pages in address order, whatever order the tests finished in.
+    expect(shared[0]?.page.url).toBe('http://localhost:3000/delivery');
+    expect(shared[0]?.evidence.data?.['pageCount']).toBe(2);
+    expect(merged.titleViews).toBeUndefined();
+  });
+
+  it('adds nothing without title views or when the titles differ', () => {
+    expect(mergePayloads([payload({}), payload({})]).findings).toEqual([]);
+    const merged = mergePayloads([
+      payload({ titleViews: [view('/returns', 'Returns – Shop', 'Returns')] }),
+      payload({ titleViews: [view('/delivery', 'Delivery – Shop', 'Delivery')] }),
+    ]);
+    expect(merged.findings).toEqual([]);
+  });
+});

@@ -41,6 +41,8 @@ Some 2.4.2 checks need more than one page view, so the runner runs them (#203). 
 - **One question per shared title.** Per-page title findings that judge the same title on several pages (`at/page-title-site-name-only`, `at/page-title-multiple`, `at/page-title-route-unchanged`; see `COLLAPSIBLE_TITLE_RULES`) become one finding on the first page, naming every page (`collapseTitleQuestions`).
 - **Stale route titles.** A step like the hover-link check (`src/route-titles.ts`) runs on a fresh load of pages that have a script and a link to another route. A window-level click listener cancels the clicks the page's script doesn't take; the first link a client-side router takes is followed, and a new address and heading with the old title is [`at/page-title-route-unchanged`](../../docs/rules/at/page-title-route-unchanged.md). Its budget is a quarter of `timeoutMs`, at most 10 s.
 
+- **Recorded steps.** Flows someone else drives record their views with `@clear-a11y/crawler`'s `TitleRecorder` (address, title, heading, content hash, and a new document or a client-side route change). `staleTitleFindings(steps)` reports `at/page-title-route-unchanged` for each client-side step that kept the step before's title, and `titleViewsOfSteps(steps)` turns steps into views for `siteTitlePass`. `@clear-a11y/playwright` uses both: per test for stale titles, and across every test in its reporter. `titleChecksSelected(config.engines, only)` says whether engine-at, and so the title checks, is part of a scan.
+
 `scanUrl` alone (live mode, repo story scans) never compares pages. The benchmark runs the comparison on each fixture page set (pages in a folder inside an area, `at/page-title-duplicate/*.html`), as if the set were one scan (`applySitePasses`).
 
 ## Repo scans

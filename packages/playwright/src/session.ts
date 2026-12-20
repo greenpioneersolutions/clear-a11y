@@ -2,8 +2,17 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import type { ArtifactSink, Page } from '@clear-a11y/browser';
 import { checkedRecords, stableHash, type Finding, type Tier } from '@clear-a11y/core';
+import { TitleRecorder, type TitleStep } from '@clear-a11y/crawler';
 import { parseScanResult } from '@clear-a11y/reporter';
-import { incompleteFamiliesField, scanLivePage, type LivePageScanResult } from '@clear-a11y/runner';
+import {
+  incompleteFamiliesField,
+  scanLivePage,
+  staleTitleFindings,
+  titleChecksSelected,
+  titleViewsOfSteps,
+  viewportOf,
+  type LivePageScanResult,
+} from '@clear-a11y/runner';
 import {
   ATTACHMENT_CONTENT_TYPE,
   ATTACHMENT_NAME,
@@ -103,6 +112,8 @@ export class A11ySession {
   private readonly autoScanned = new Set<string>();
   private navigations = 0;
   private stopListening: () => void = () => undefined;
+  /** Title steps per page the test scanned (the test's page, popups), for the 2.4.2 title checks. */
+  private readonly titles = new Map<Page, TitleRecorder>();
 
   constructor(
     private readonly page: Page,
@@ -175,6 +186,8 @@ export class A11ySession {
       await this.scan().catch(() => undefined);
     }
     await this.queue;
+    const steps: TitleStep[] = [...this.titles.values()].flatMap((r) => r.steps());
+    if (steps.length) this.payload.titleViews = titleViewsOfSteps(steps);
     if (this.payload.pages.length) {
       await this.testInfo.attach(ATTACHMENT_NAME, {
         body: JSON.stringify(this.payload),
@@ -192,7 +205,12 @@ export class A11ySession {
       await this.page.waitForLoadState('load', { timeout: 10_000 }).catch(() => undefined);
       if (navigation !== this.navigations || this.page.isClosed()) return;
       const url = this.page.url();
-      if (!scannable(url) || this.autoScanned.has(withoutHash(url))) return;
+      if (!scannable(url)) return;
+      if (this.autoScanned.has(withoutHash(url))) {
+        // Not scanned again, but a return visit or a hash route is still a step of the flow.
+        await this.recordTitle(this.page, {}, navigation);
+        return;
+      }
       this.autoScanned.add(withoutHash(url));
       await this.runScan({}, navigation);
     });
@@ -227,12 +245,45 @@ export class A11ySession {
     this.payload.known.push(
       ...result.findings.filter((f) => this.baseline.has(f.id)).map((f) => f.id),
     );
+    // The title of this view, read after the scan, which gave a client-side route time to set it.
+    const titles = overtaken ? [] : await this.recordTitle(page, options, navigation);
+    const findings = [...result.findings, ...titles];
     return {
       url: result.url,
       state: result.state,
-      findings: result.findings,
-      failing: this.failing(result.findings, options.failOn ?? this.options.failOn),
+      findings,
+      failing: this.failing(findings, options.failOn ?? this.options.failOn),
       errors: result.errors,
     };
+  }
+
+  /**
+   * Records the page's title as a step of the test's flow (2.4.2), when engine-at is part of the
+   * scan. A client-side route change from the step before that kept the old title is recorded
+   * as `at/page-title-route-unchanged`, and returned. Read-only: it never changes the test's page.
+   */
+  private async recordTitle(
+    page: Page,
+    options: Pick<A11yScanOptions, 'engines' | 'state'>,
+    navigation?: number,
+  ): Promise<Finding[]> {
+    const engines = options.engines ?? this.options.engines;
+    const toggles = (this.options.config.engines ?? {}) as { at?: boolean };
+    if (!titleChecksSelected(toggles, engines) || page.isClosed()) return [];
+    let recorder = this.titles.get(page);
+    if (!recorder) this.titles.set(page, (recorder = new TitleRecorder()));
+    const before = recorder.steps().at(-1);
+    const viewport = await viewportOf(page).catch(() => undefined);
+    if (!viewport) return [];
+    const step = await recorder.record(page, {
+      viewport: viewport.name,
+      ...(options.state ? { state: options.state } : {}),
+      isCurrent: () =>
+        !page.isClosed() && (navigation === undefined || navigation === this.navigations),
+    });
+    const stale = before && step ? staleTitleFindings([before, step]) : [];
+    this.payload.findings.push(...stale);
+    this.payload.known.push(...stale.filter((f) => this.baseline.has(f.id)).map((f) => f.id));
+    return stale;
   }
 }
