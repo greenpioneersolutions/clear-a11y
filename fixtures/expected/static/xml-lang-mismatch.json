@@ -1,0 +1,15 @@
+{
+  "page": "static/xml-lang-mismatch.html",
+  "title": "Delivery page: lang and xml:lang disagree",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/xml-lang-mismatch#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "static",
+      "description": "The html element has lang=\"en\" but xml:lang=\"fr\", so tools that read xml:lang treat the English page as French.",
+      "ruleId": "static/html-xml-lang-mismatch"
+    }
+  ]
+}

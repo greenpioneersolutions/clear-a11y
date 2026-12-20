@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-script-cyrillic.html",
+  "title": "Часы работы: Пекарня у реки",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-script-cyrillic#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page is written in Russian (Cyrillic script) but <html lang> says English, so screen readers read it with English pronunciation or skip it.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}
