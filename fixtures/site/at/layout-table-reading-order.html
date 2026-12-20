@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Village news laid out in a table</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td { vertical-align: top; padding: 0.25rem 1rem 0.25rem 0; width: 50%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Village news</h1>
+      <!-- Seeded barrier 1 (F49): a layout table where the story runs down the left column, across
+           two rows. Screen readers read tables row by row, so "Parking" is read in the middle
+           of the story's sentence. WCAG 1.3.2.
+           Expected findings: fixtures/expected/at/layout-table-reading-order.json -->
+      <table id="news-layout" role="presentation">
+        <tr>
+          <td>The village fete returns on Saturday with a dog show, a cake stall and</td>
+          <td>Parking</td>
+        </tr>
+        <tr>
+          <td>a tug of war between the two pubs. Entry is free.</td>
+          <td>Park in the school field from 9am.</td>
+        </tr>
+      </table>
+      <h2>Making the tea</h2>
+      <!-- Seeded barrier 2 (F49): numbered steps run down the columns. Read row by row, they come
+           out as 1, 4, 2, 5, 3, 6. -->
+      <table id="tea-steps" role="presentation">
+        <tr><td>1. Fill the urn</td><td>4. Put the tea bags in the pot</td></tr>
+        <tr><td>2. Switch it on</td><td>5. Pour on the water</td></tr>
+        <tr><td>3. Wait for it to boil</td><td>6. Leave it for four minutes</td></tr>
+      </table>
+    </main>
+  </body>
+</html>

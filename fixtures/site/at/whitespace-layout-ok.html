@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library opening times in a table</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; }
+      th, td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid #595959; }
+      .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+      .columns p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Opening times</h1>
+      <!-- Correct pattern: the times are a real table with header cells, the two columns are two
+           blocks laid out with CSS grid, and code in <pre><code> keeps its own spacing. -->
+      <table id="opening-times">
+        <tr><th scope="col">Day</th><th scope="col">Opens</th><th scope="col">Closes</th></tr>
+        <tr><td>Monday</td><td>9am</td><td>5pm</td></tr>
+        <tr><td>Saturday</td><td>10am</td><td>4pm</td></tr>
+        <tr><td>Sunday</td><td>Closed</td><td>Closed</td></tr>
+      </table>
+      <h2>Borrowing</h2>
+      <div id="library-columns" class="columns">
+        <p>The library opens at nine on weekdays and at ten on Saturdays. It is closed on Sundays and on public holidays.</p>
+        <p>Members can borrow up to ten books at a time, for three weeks, and can renew them online or by phone.</p>
+      </div>
+      <h2>For developers</h2>
+      <p>The opening times are also published as a file:</p>
+      <pre><code>day       opens  closes
+monday    09:00  17:00
+saturday  10:00  16:00</code></pre>
+    </main>
+  </body>
+</html>

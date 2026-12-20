@@ -1,0 +1,23 @@
+{
+  "page": "at/reading-order-float.html",
+  "title": "Skin care steps: floated out of reading order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/reading-order-float#1",
+      "wcag": ["1.3.2"],
+      "selector": "#care-steps",
+      "layer": "at",
+      "description": "Three steps floated right are shown Cleanse, Exfoliate, Moisturise but are in the DOM as Moisturise, Exfoliate, Cleanse, so a screen reader reads the last step first (the GDS float pattern).",
+      "ruleId": "at/reading-order"
+    },
+    {
+      "id": "at/reading-order-float#2",
+      "wcag": ["1.3.2"],
+      "selector": "#offer",
+      "layer": "at",
+      "description": "Absolute positioning shows the offer above its terms, but a screen reader reads the terms before the offer they belong to (F1).",
+      "ruleId": "at/reading-order"
+    }
+  ]
+}

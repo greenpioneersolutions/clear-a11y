@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skin care steps: floated out of reading order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .steps::after { content: ''; display: block; clear: both; }
+      .steps div { float: right; width: 33%; box-sizing: border-box; padding: 0.5rem; border-top: 4px solid #1a5fb4; }
+      .offer { position: relative; height: 8rem; margin-top: 2rem; }
+      .offer p { position: absolute; left: 0; margin: 0; }
+      .offer .deal { top: 0; }
+      .offer .terms { top: 3rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Skin care</h1>
+      <!-- Seeded barrier 1, after the GDS "Content is not in correct reading order in source code"
+           page: three steps floated right. Sighted users read Cleanse, Exfoliate, Moisturise from
+           left to right; a screen reader reads the DOM: Moisturise, Exfoliate, Cleanse.
+           WCAG 1.3.2. Expected findings: fixtures/expected/at/reading-order-float.json -->
+      <h2>3-step skin care</h2>
+      <div id="care-steps" class="steps">
+        <div>Moisturise</div>
+        <div>Exfoliate</div>
+        <div>Cleanse</div>
+      </div>
+      <!-- Seeded barrier 2 (F1): absolute positioning shows the offer above its terms, but the
+           DOM, and so a screen reader, gives the terms first. -->
+      <div id="offer" class="offer">
+        <p class="terms">Ends Sunday. One per customer, while stocks last.</p>
+        <p class="deal">Half price on all face creams</p>
+      </div>
+    </main>
+  </body>
+</html>
