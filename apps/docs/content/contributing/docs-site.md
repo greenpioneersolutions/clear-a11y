@@ -21,7 +21,7 @@ Everything in `apps/docs/src/content/docs/` is generated (and gitignored). `nx r
 
 | Source                                                                                                                                                                  | Pages                                                                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/docs/content/**`                                                                                                                                                  | Hand-written pages: home, getting started, CLI guide, concepts, these contributor guides.                                                     |
+| `apps/docs/content/**`                                                                                                                                                  | Hand-written pages: home, getting started, CLI guide, concepts, blog posts, these contributor guides.                                         |
 | The files listed in `scripts/lib/routes.ts` (`IMPORTED_DOCS`): the user guides in `docs/`, some app READMEs, `packages/mcp-tools/SKILL.md`, `CONTRIBUTING.md`, the ADRs | Guides and reference pages that live next to the code they describe. The site imports them, so there is one copy of each.                     |
 | Rule metadata from `@clear-a11y/runner` + `docs/rules/**`                                                                                                               | The [rules reference](/reference/rules/): one page per rule, plus indexes by engine and by WCAG success criterion.                            |
 | `packages/repo` rule mapping                                                                                                                                            | [Repo lint rules](/reference/rules/repo/lint-rules/).                                                                                         |
@@ -42,7 +42,7 @@ To change a guide, edit its source file, not the generated copy. Relative links 
 
 ## Practice what we test
 
-`docs:test-integration` serves the built site and scans a representative set of pages (home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
+`docs:test-integration` serves the built site and scans a representative set of pages (home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
 
 ## Deploying
 

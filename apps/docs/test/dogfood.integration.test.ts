@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { launchBrowser, type BrowserSession, type Page } from '@clear-a11y/browser';
-import type { Finding, Viewport } from '@clear-a11y/core';
+import type { Finding, ScanResult, Viewport } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
 import { startStaticServer, type StaticServer } from '@clear-a11y/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,7 +22,10 @@ const base = `/${(process.env['DOCS_BASE'] ?? '').replace(/^\/+|\/+$/g, '')}/`.r
   '/',
 );
 
-/** Home, getting started, a guide, both generated references, a rule page, the rule indexes, the benchmark page. */
+/**
+ * Home, getting started, a guide, both generated references, a rule page, the rule indexes, the
+ * benchmark page and the Top 25 WCAG failures post (a 7-column table at 320 px).
+ */
 const PAGES = [
   '',
   'getting-started/',
@@ -32,7 +35,10 @@ const PAGES = [
   'reference/rules/keyboard/focus-order-backward/',
   'reference/rules/by-wcag/',
   'concepts/coverage/',
+  'blog/top-25-wcag-failures/',
 ];
+/** Time limit for the full scan of one page (every engine, both viewports, explored states). */
+const PAGE_SCAN_TIMEOUT_MS = 900_000;
 const VIEWPORTS: Viewport[] = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 320, height: 640 },
@@ -40,6 +46,10 @@ const VIEWPORTS: Viewport[] = [
 
 const describeFinding = (f: Finding) =>
   `${f.tier} ${f.ruleId} on ${f.page.url} [${f.page.viewport}, ${f.page.state}] ${f.target.selector}: ${f.message}`;
+
+/** An engine that stopped with an error, on one line: engine, page, viewport, state, first line. */
+const describeError = (e: ScanResult['errors'][number]) =>
+  `${e.engine} errored on ${e.url} [${e.viewport}, ${e.state}]: ${e.message.split('\n')[0]}`;
 
 async function builtPages(dir: string): Promise<BuiltPage[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
@@ -92,6 +102,7 @@ describe('docs site dogfood (integration)', () => {
     server = await startStaticServer({ root });
     session = await launchBrowser();
     await mkdir(join(outDir, 'screenshots'), { recursive: true });
+    await mkdir(join(outDir, 'findings'), { recursive: true });
   }, 120_000);
 
   afterAll(async () => {
@@ -152,18 +163,30 @@ describe('docs site dogfood (integration)', () => {
     }
   });
 
-  it('passes a full Clear A11Y scan at desktop and mobile sizes: zero findings of any tier', async () => {
-    const result = await scan({
-      targets: PAGES.map(url),
-      session,
-      config: { viewports: VIEWPORTS },
-    });
-    const summary = result.findings.map(describeFinding);
-    await writeFile(join(outDir, 'dogfood-findings.json'), JSON.stringify(result, null, 2));
-    expect(result.errors).toEqual([]);
-    expect(result.pages.every((p) => !p.error)).toBe(true);
-    expect(summary).toEqual([]);
-  }, 1_200_000);
+  // One test per page, each with its own time limit, so adding a page adds a test instead of
+  // stretching one test past its limit. Vitest runs at most `maxConcurrency` of them at a time
+  // (vitest.integration.config.mts) on the shared browser; each page gets its own context.
+  it.concurrent.each(PAGES)(
+    'passes a full Clear A11Y scan of /%s at desktop and mobile sizes: zero findings of any tier',
+    async (path) => {
+      const result = await scan({
+        targets: [url(path)],
+        session,
+        config: { viewports: VIEWPORTS },
+      });
+      const summary = result.findings.map(describeFinding);
+      await writeFile(
+        join(outDir, 'findings', `${path.replace(/\/+$/, '').replaceAll('/', '_') || 'home'}.json`),
+        JSON.stringify(result, null, 2),
+      );
+      expect(result.errors.map(describeError)).toEqual([]);
+      expect(
+        result.pages.filter((p) => p.error).map((p) => `${p.url} [${p.viewport}]: ${p.error}`),
+      ).toEqual([]);
+      expect(summary).toEqual([]);
+    },
+    PAGE_SCAN_TIMEOUT_MS,
+  );
 
   it('passes with the search dialog open and showing results', async () => {
     const result = await scan({
@@ -173,7 +196,7 @@ describe('docs site dogfood (integration)', () => {
       states: false,
       prepare: openSearch,
     });
-    expect(result.errors).toEqual([]);
+    expect(result.errors.map(describeError)).toEqual([]);
     expect(result.findings.map(describeFinding)).toEqual([]);
   }, 600_000);
 });

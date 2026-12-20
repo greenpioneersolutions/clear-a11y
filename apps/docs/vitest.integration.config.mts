@@ -12,6 +12,9 @@ export default defineConfig(() => ({
     include: ['test/**/*.integration.test.ts'],
     testTimeout: 600_000,
     hookTimeout: 120_000,
+    // The dogfood scan runs one test per page; two pages at a time on the shared browser, like the
+    // benchmark's default concurrency, keeps CPU-sensitive checks (keyboard, visual) stable on CI.
+    maxConcurrency: 2,
     reporters: ['default'],
   },
 }));

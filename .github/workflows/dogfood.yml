@@ -28,10 +28,31 @@ env:
   ASTRO_TELEMETRY_DISABLED: 1
 
 jobs:
+  # One job per UI, run in parallel, so each scan has its own time budget and adding pages to one
+  # (the docs site grows with every marketing page) can't push the others past the limit.
   dogfood:
-    name: Scan our own UIs with Clear A11Y
+    name: Scan our own UIs with Clear A11Y (${{ matrix.ui.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each target builds what it scans first (dependsOn): the CLI and its libraries, the docs
+        # site, the desktop renderer, the extension. The trailing argument picks the dogfood test
+        # file.
+        ui:
+          - name: HTML reports
+            # Writes sample report.html, analytics.html and coverage.html, then scans them.
+            run: pnpm nx run cli:test-integration -- report-dogfood
+          - name: documentation site
+            # Builds the site, then scans every dogfood page (one test per page) and checks links.
+            run: pnpm nx run docs:test-integration -- dogfood
+          - name: desktop app renderer
+            # Builds the renderer, then scans every view.
+            run: pnpm nx run desktop:test-integration -- dogfood
+          - name: extension side panel
+            # Builds the extension, then scans every state.
+            run: pnpm nx run extension:test-integration -- panel-dogfood
     steps:
       - uses: actions/checkout@v4
 
@@ -40,16 +61,5 @@ jobs:
         with:
           playwright: 'true'
 
-      # Each target builds what it scans first (dependsOn): the CLI and its libraries, the docs
-      # site, the desktop renderer. The trailing argument picks the dogfood test file.
-      - name: HTML reports (write sample report.html, analytics.html and coverage.html, then scan them)
-        run: pnpm nx run cli:test-integration -- report-dogfood
-
-      - name: Documentation site (build it, then scan every page and check links)
-        run: pnpm nx run docs:test-integration -- dogfood
-
-      - name: Desktop app renderer (build it, then scan every view)
-        run: pnpm nx run desktop:test-integration -- dogfood
-
-      - name: Extension side panel (build it, then scan every state)
-        run: pnpm nx run extension:test-integration -- panel-dogfood
+      - name: Build and scan the ${{ matrix.ui.name }}
+        run: ${{ matrix.ui.run }}
