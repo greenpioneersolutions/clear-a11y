@@ -7,12 +7,17 @@ import {
 } from '../rules/layout-table-reading-order.js';
 import { detectSpacedWord, spacedLettersRule } from '../rules/spaced-letters.js';
 import { detectWhitespaceColumns, whitespaceLayoutRule } from '../rules/whitespace-layout.js';
+import { readingOrderRule } from '../rules/reading-order.js';
 import { atFinding, quote } from './findings.js';
+import { findFloatColumnBreaks, type FloatCell } from './float-columns.js';
 
 /** Max findings per rule per page: the pattern usually repeats, and one example is enough to act on. */
 const MAX_FINDINGS = 10;
 /** Text nodes read per page, so huge pages stay fast. */
 const MAX_TEXT_NODES = 20_000;
+/** Elements whose float is read per page, and floated boxes kept. */
+const MAX_ELEMENTS = 20_000;
+const MAX_FLOATS = 300;
 
 interface RawText {
   selector: string;
@@ -36,14 +41,23 @@ interface RawTable {
 
 /**
  * Meaningful sequence (1.3.2) in the text itself, read from the DOM: words spelled with spaces
- * between their letters (F32), columns and tables made of spaces (F33, F34), and layout tables
- * whose row-by-row reading breaks a sentence or a numbered sequence (F49). One page read
- * collects candidates; the rule files decide.
+ * between their letters (F32), columns and tables made of spaces (F33, F34), layout tables
+ * whose row-by-row reading breaks a sentence or a numbered sequence (F49), and columns built from
+ * floats row by row, so a heading's text is read after the next column's heading (F1). One page
+ * read collects candidates; the rule files and `float-columns.ts` decide.
  */
 export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
   const raw = await ctx.page.evaluate(
-    (max: number): { texts: RawText[]; blocks: RawBlock[]; tables: RawTable[] } => {
+    ({
+      max,
+      maxElements,
+      maxFloats,
+    }: {
+      max: number;
+      maxElements: number;
+      maxFloats: number;
+    }): { texts: RawText[]; blocks: RawBlock[]; tables: RawTable[]; floats: FloatCell[] } => {
       const h = window.__clearA11y!;
       const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
       /** Code, keys, maths and hidden or editable text: spacing there is not layout. */
@@ -140,9 +154,72 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
           ),
         });
       }
-      return { texts, blocks, tables };
+      // Floated boxes with text, for columns made of floats (F1). Floats inside flex and grid
+      // containers are ignored by CSS; navigation, menus, dialogs and popups are not a reading
+      // sequence.
+      const floats: FloatCell[] = [];
+      const FLOAT_SKIP =
+        'nav, [role=navigation], dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tooltip], [popover]';
+      const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
+      const CONTROL =
+        'a[href], button, input, select, textarea, [role=button], [role=link], [role=menuitem], [role=tab]';
+      const selectors = new Map<Element, string>();
+      const sel = (el: Element) => {
+        let s = selectors.get(el);
+        if (s === undefined) selectors.set(el, (s = h.selector(el)));
+        return s;
+      };
+      const all = document.body.getElementsByTagName('*');
+      for (let i = 0; i < all.length && i < maxElements && floats.length < maxFloats; i++) {
+        const el = all[i]!;
+        if (getComputedStyle(el).float === 'none') continue;
+        const parent = el.parentElement;
+        if (!parent) continue;
+        const pd = getComputedStyle(parent).display;
+        if (pd.includes('flex') || pd.includes('grid')) continue;
+        if (el.closest(CODE) || el.closest(FLOAT_SKIP) || !h.isVisible(el)) continue;
+        const text = clean((el as HTMLElement).innerText).slice(0, 300);
+        const r = el.getBoundingClientRect();
+        if (!text || r.width < 4 || r.height < 4) continue;
+        const headings = el.matches(HEADING) ? [] : Array.from(el.querySelectorAll(HEADING));
+        const heading =
+          el.matches(HEADING) ||
+          (headings.length > 0 &&
+            clean(headings.map((x) => (x as HTMLElement).innerText).join(' ')) === text);
+        // The smallest size and lightest weight of its text (as at/fake-heading reads them, so a
+        // bold label at the start of a sentence doesn't make it a heading), and whether any text
+        // sits outside links and buttons.
+        let size = Infinity;
+        let weight = Infinity;
+        let content = false;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let t = walker.nextNode(), n = 0; t && n < 50; t = walker.nextNode()) {
+          const host = t.parentElement;
+          if (!host || !(t.textContent ?? '').trim()) continue;
+          n++;
+          const cs = getComputedStyle(host);
+          size = Math.min(size, parseFloat(cs.fontSize) || 16);
+          weight = Math.min(weight, parseInt(cs.fontWeight, 10) || 400);
+          const control = host.closest(CONTROL);
+          if (!control || !el.contains(control)) content = true;
+        }
+        const grand = parent.parentElement ?? parent;
+        floats.push({
+          selector: sel(el),
+          row: sel(parent),
+          section: sel(grand),
+          rect: { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height },
+          text,
+          heading,
+          content,
+          size: Number.isFinite(size) ? size : 16,
+          weight: Number.isFinite(weight) ? weight : 400,
+          direction: getComputedStyle(parent).direction === 'rtl' ? 'rtl' : 'ltr',
+        });
+      }
+      return { texts, blocks, tables, floats };
     },
-    MAX_TEXT_NODES,
+    { max: MAX_TEXT_NODES, maxElements: MAX_ELEMENTS, maxFloats: MAX_FLOATS },
   );
 
   const findings: Finding[] = [];
@@ -232,6 +309,38 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
     if (++tables >= MAX_FINDINGS) break;
+  }
+
+  // at/reading-order (F1): columns made of floats, read row by row.
+  for (const g of findFloatColumnBreaks(raw.floats).slice(0, MAX_FINDINGS)) {
+    const b = g.breaks[0]!;
+    const next = b.between[0]!;
+    const reading = g.cells.map((c) => c.text.slice(0, 120));
+    const columns = g.columns.flat().map((c) => c.text.slice(0, 120));
+    findings.push(
+      atFinding(ctx, readingOrderRule, {
+        selector: g.selector,
+        confidence: 0.6,
+        message: `These floated boxes are shown as ${g.columns.length} columns, each with a heading over its own text, like ${quote(b.heading.text, 50)} over ${quote(b.content.text, 40)}. A screen reader reads the boxes row by row, so after ${quote(b.heading.text, 50)} it reads ${quote(next.text, 50)} from another column before the text under the heading.`,
+        question:
+          'A screen reader reads these columns mixed together, row by row. Is each column meant to be read top to bottom, its heading and then its text?',
+        evidence: {
+          announcement: reading.slice(0, 12).join(' / '),
+          data: {
+            reorderedBy: 'float (columns built row by row)',
+            direction: g.cells[0]?.direction ?? 'ltr',
+            spokenOrder: reading.slice(0, 30),
+            visualOrder: columns.slice(0, 30),
+            columns: g.columns.length,
+            headingsSplit: g.breaks.slice(0, 10).map((x) => ({
+              heading: x.heading.text.slice(0, 120),
+              text: x.content.text.slice(0, 120),
+              readBetween: x.between.slice(0, 5).map((c) => c.text.slice(0, 120)),
+            })),
+          },
+        },
+      }),
+    );
   }
 
   return findings;

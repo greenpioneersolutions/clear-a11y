@@ -43,7 +43,8 @@ await writeSessionOutputs(dir, out.session, tool); // session.json, calibration.
 - **Verdicts** are `confirmed`, `rejected` or `skipped`. They never change a finding's tier and never remove a finding (ADR 0019).
 - **Calibration** (`sessionCalibration`): every verdict in the desktop app's calibration format. `calibrationChanges(before, after, scanId, appVersion)` says what to save and what to withdraw between two saves of a session, for a store that keeps one answer per finding (the desktop app uses it).
 - **Import** (`importReportAnswers`): answers downloaded from the HTML report's needs-review queue.
-- **Audit report** (`buildAuditReport`, `renderAuditHtml`): confirmed, rejected and manual findings, success criteria covered, tester, dates and review time.
+- **Evidence for logged issues** (`captureLoggedEvidence`, `assembleEvidence`): when a tester logs an issue, a screenshot of the element with a margin, a screenshot of the visible page, the keyboard path to the element (when it was reached with the keyboard) and its accessibility-tree snippet are stored with it, in the standard evidence fields. Screenshots stay in the session folder as data URIs and follow `output.screenshots`.
+- **Audit report** (`buildAuditReport`, `renderAuditHtml`): confirmed, rejected and manual findings (with their evidence), success criteria covered, tester, dates and review time.
 - **Fixture drafts** (`buildMissedExport`, `writeMissedExport`, `sanitizeSnapshot`): each issue the tester logged becomes a minimal fixture page, an expected-findings entry and a missed-issue report. The page copy is sanitized before it is saved (text replaced by placeholders; URLs, scripts, classes and data attributes removed; ids renamed). Local files only; a person checks them before sharing.
 
 ## Docs

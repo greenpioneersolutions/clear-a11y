@@ -14,6 +14,7 @@ import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
   addManualFinding,
   applyVerdict,
+  captureLoggedEvidence,
   carryVerdicts,
   createManualFinding,
   createSession,
@@ -23,6 +24,7 @@ import {
   OVERLAY_TAG,
   overlayConfig,
   reviewOverlay,
+  type LoggedEvidence,
   type OverlayItem,
 } from '../src/index.js';
 
@@ -213,6 +215,21 @@ describe('review overlay dogfood (integration)', () => {
         verdict: 'skipped',
         timeSpentMs: 3000,
       });
+    // A logged issue with the evidence guided review captures (#182): screenshots and the
+    // accessibility tree from the fixture page, and a keyboard path, so the report shows them all.
+    const opened = await browser.newPage({ name: 'desktop', width: 1280, height: 800 });
+    let evidence: LoggedEvidence | undefined;
+    try {
+      await opened.page.goto(fixtures.url(pages[0] as string));
+      const link = await opened.page.$('#site-header a');
+      if (!link) throw new Error('fixture link missing');
+      evidence = await captureLoggedEvidence(opened.page, link, '#site-header a', {
+        screenshots: true,
+      });
+    } finally {
+      await opened.close();
+    }
+    expect(evidence?.screenshot).toBeDefined();
     session = addManualFinding(
       session,
       createManualFinding({
@@ -221,12 +238,23 @@ describe('review overlay dogfood (integration)', () => {
         sc: '2.4.4',
         note: 'The link text "More" does not say where it goes.',
         tester: 'Demo Tester',
+        evidence: {
+          ...evidence,
+          focusPath: [
+            { index: 0, selector: '#site-nav a', name: 'Shoes' },
+            { index: 1, selector: '#site-header a', role: 'link', name: 'Trail Shop' },
+          ],
+        },
       }),
     );
     session = recordRun(session, new Date(Date.now() - 60_000), new Date());
     const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-audit-'));
     const out = await writeSessionOutputs(dir, session, { name: 'clear-a11y', version: '0.1.0' });
-    expect(await readFile(out.auditHtml, 'utf-8')).toContain('Issues logged by the tester');
+    const auditHtml = await readFile(out.auditHtml, 'utf-8');
+    expect(auditHtml).toContain('Issues logged by the tester');
+    expect(auditHtml).toContain('<img class="shot"');
+    expect(auditHtml).toContain('<img class="thumb"');
+    expect(auditHtml).toContain('<pre class="ax">');
     const server = await startStaticServer({ root: dir });
     try {
       const audit = await scan({ targets: [server.url('audit.html')], session: browser });

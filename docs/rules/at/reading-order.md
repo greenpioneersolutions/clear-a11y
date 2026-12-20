@@ -8,7 +8,7 @@ tier: needs-review
 
 # Reading order differs from the visual order
 
-**Rule:** `at/reading-order` · **WCAG:** 1.3.2 · **Tier:** `needs-review` (`likely` for numbered steps) · **Engine:** `engine-at` (virtual screen reader)
+**Rule:** `at/reading-order` · **WCAG:** 1.3.2 · **Tier:** `needs-review` (`likely` for numbered steps) · **Engine:** `engine-at` (virtual screen reader; float columns from the DOM)
 
 ## What it catches
 
@@ -29,6 +29,17 @@ Some moves are left out on purpose, because their place on screen is not a readi
 
 A control whose own name is reordered is reported by [`at/announcement-order`](announcement-order.md) instead.
 
+### Columns built from floats row by row (F1)
+
+The W3C "Before and After" news and home pages show stories as columns, a headline over each story, but build them one row at a time: the headlines are floated left and right, then the stories under them. Every box is in order along its own row, so the check above sees nothing wrong. A sighted reader reads each column top to bottom, while a screen reader reads across: both headlines, then both stories, so each story comes after the other story's headline.
+
+Engine-at also reads every floated box with text from the DOM, groups the floats whose rows share a parent (one wrapper per row, or one container for the whole grid), and reports the group when:
+
+- a box is the heading of the text right under it in its column: it is a heading in the markup (or holds only headings), or it is short text in bold over text that isn't, or clearly larger (the same thresholds as [`at/fake-heading`](fake-heading.md)); and the text under it is plain text of at least four words, longer than the heading, with words outside links;
+- in reading order, another column's box comes between the heading and that text, and at least one of those boxes sits beside the heading on its row.
+
+A column or a story floated as one box (heading and text together, as in the correct pattern) is read in full, so it never matches. Neither does a grid of alike cards floated row by row, where no box is the heading of the one under it, nor short menu items. Boxes as wide as most of the group span the columns and are left out, and so are floats in navigation, menus, dialogs and popups. The finding is on the row when every box involved shares it, otherwise on the element holding the rows. It is always `needs-review`: whether the columns are meant to be read top to bottom is for a person to decide. This part reads the DOM in the engine's sequence checks, not with the virtual screen reader, so `"virtualScreenReader": false` leaves it on.
+
 Found by the **virtual screen reader**: engine-at loads [Guidepup's Virtual Screen Reader](https://github.com/guidepup/virtual-screen-reader) into the page (offline, nothing is fetched) and reads the page the way a screen reader's virtual cursor does. It is a model of a screen reader, not a real one, so this rule never reports a `violation`. Turn it off with `"at": { "virtualScreenReader": false }`.
 
 ## Who it affects
@@ -45,9 +56,34 @@ When every moved item is numbered (`1.`, `Step 2`, `Third`, `Finally`), the scre
 
 `evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`) and `direction` (`ltr` or `rtl`). A `likely` finding also has `sequence`.
 
+For columns built from floats, `reorderedBy` is `float (columns built row by row)`, `spokenOrder` is the boxes' text in DOM order, `visualOrder` is the same text column by column, `columns` is how many columns there are, and `headingsSplit` lists each heading, the text under it and what is read in between.
+
 ## How to fix
 
 Write the content in the order it should be read, and don't reorder it with CSS (flex or grid order, right floats, or positioning):
+
+For columns built from floats, float each column (or each story, its heading and its text together) as one element, so the DOM holds one column after the other:
+
+```html
+<!-- before: headlines floated as one row, stories as the next -->
+<div class="news">
+  <h2 class="left">Heat wave linked to hot weather</h2>
+  <h2 class="right">Man gets nine months for stealing a violin</h2>
+  <p class="left">After three years of study…</p>
+  <p class="right">The thief who took a rare violin…</p>
+</div>
+<!-- after: each story is one floated element -->
+<div class="news">
+  <article class="left">
+    <h2>Heat wave linked to hot weather</h2>
+    <p>After three years of study…</p>
+  </article>
+  <article class="right">
+    <h2>Man gets nine months for stealing a violin</h2>
+    <p>The thief who took a rare violin…</p>
+  </article>
+</div>
+```
 
 ```html
 <!-- before: written backwards, flipped back with column-reverse -->
@@ -70,3 +106,5 @@ Write the content in the order it should be read, and don't reorder it with CSS 
 - Correct pattern: [`fixtures/site/at/reading-order-ok.html`](../../../fixtures/site/at/reading-order-ok.html)
 - Barrier (floats and absolute positioning): [`fixtures/site/at/reading-order-float.html`](../../../fixtures/site/at/reading-order-float.html)
 - Correct pattern: [`fixtures/site/at/reading-order-float-ok.html`](../../../fixtures/site/at/reading-order-float-ok.html)
+- Barrier (columns built from floats row by row, F1): [`fixtures/site/at/reading-order-float-columns.html`](../../../fixtures/site/at/reading-order-float-columns.html)
+- Correct pattern: [`fixtures/site/at/reading-order-float-columns-ok.html`](../../../fixtures/site/at/reading-order-float-columns-ok.html)

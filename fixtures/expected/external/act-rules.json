@@ -9,7 +9,7 @@
     "version": "w3c/wcag-act-rules@1255390731136befaf5935642af5e53d778739df",
     "retrieved": "2026-12-05",
     "siteDir": "site",
-    "method": "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else."
+    "method": "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else. A passed example with a real barrier it doesn't list, checked by a person (scoring.json), is not scored on that barrier's criteria."
   },
   "pages": [
     {
@@ -1795,16 +1795,6 @@
         "4.1.2"
       ],
       "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#passed-example-7"
-    },
-    {
-      "page": "WAI/content-assets/wcag-act-rules/testcases/4b1c6c/21d4d4b931e9f06b5c4a008cb1989aa195c107b6.html",
-      "title": "Iframe elements with identical accessible names have equivalent purpose: Passed Example 10",
-      "correctPattern": true,
-      "issues": [],
-      "scope": [
-        "4.1.2"
-      ],
-      "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#passed-example-10"
     },
     {
       "page": "WAI/content-assets/wcag-act-rules/testcases/4b1c6c/380a799833429075d0e99667d1e0021008aab386.html",
@@ -7471,16 +7461,6 @@
       "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-1"
     },
     {
-      "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/09ea6ee13f7f26b0d6e3103946209ea0726876de.html",
-      "title": "Form field has non-empty accessible name: Passed Example 7",
-      "correctPattern": true,
-      "issues": [],
-      "scope": [
-        "4.1.2"
-      ],
-      "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#passed-example-7"
-    },
-    {
       "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/1d9a4d0eba21c8bb02580c46142ec75842bd3557.html",
       "title": "Form field has non-empty accessible name: Failed Example 9",
       "correctPattern": false,
@@ -7707,16 +7687,6 @@
         "4.1.2"
       ],
       "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-8"
-    },
-    {
-      "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/ca41ec5f1dba602b8b6e332ad524cbfc5cd1505e.html",
-      "title": "Form field has non-empty accessible name: Passed Example 6",
-      "correctPattern": true,
-      "issues": [],
-      "scope": [
-        "4.1.2"
-      ],
-      "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#passed-example-6"
     },
     {
       "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/cfb1790405bb1ff793ed15a73372d53e79d2d7e0.html",
@@ -9273,6 +9243,21 @@
       "item": "ACT rule 1a02b0 \"Audio and visuals of video element have transcript\" (9 examples)",
       "reason": "Maps only to Level AAA criteria for conformance; Clear A11Y targets A and AA.",
       "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/1a02b0/proposed/"
+    },
+    {
+      "item": "ACT rule e086e5 \"Form field has non-empty accessible name\": Passed Example 6",
+      "reason": "A real barrier the example doesn't list, on the rule's own criteria (4.1.2), so the example can't be scored: body > div:nth-of-type(2): By hand (#189, follow-up to #277): <div role=\"combobox\" aria-disabled=\"true\"> has no aria-expanded. WAI-ARIA 1.2 lists aria-expanded as a required state of combobox and removed its implicit false value, so whether the list is open is not programmatically set (4.1.2); being disabled does not lift the requirement. It is ACT rule 4e8ab6's Failed Example 5. Rule e086e5 tests only the accessible name, which this example has.",
+      "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#passed-example-6"
+    },
+    {
+      "item": "ACT rule e086e5 \"Form field has non-empty accessible name\": Passed Example 7",
+      "reason": "A real barrier the example doesn't list, on the rule's own criteria (4.1.2), so the example can't be scored: body > div: By hand (#189, follow-up to #277): <div role=\"checkbox\"> has no aria-checked. WAI-ARIA 1.2 lists aria-checked as a required state of checkbox with no implicit value, so the box's checked state is not programmatically set (4.1.2). It is ACT rule 4e8ab6's Failed Example 3. Rule e086e5 tests only the accessible name, which this example has.",
+      "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#passed-example-7"
+    },
+    {
+      "item": "ACT rule 4b1c6c \"Iframe elements with identical accessible names have equivalent purpose\": Passed Example 10",
+      "reason": "A real barrier the example doesn't list, on the rule's own criteria (4.1.2), so the example can't be scored: #container: By hand (#189, follow-up to #277): the outer iframe#container (srcdoc holding the nested frame) has no title, aria-label or aria-labelledby, no negative tabindex and is not marked decorative, so it fails ACT rule cae760 (Iframe element has non-empty accessible name, 4.1.2). Rule 4b1c6c compares only the two frames named \"List of Contributors\", which do have the same purpose.",
+      "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#passed-example-10"
     },
     {
       "item": "Inapplicable examples of the scored rules (268 examples across 58 rules)",

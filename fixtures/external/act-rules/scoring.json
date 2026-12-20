@@ -1,0 +1,35 @@
+{
+  "testcases/e086e5/09ea6ee13f7f26b0d6e3103946209ea0726876de.html": {
+    "rule": "e086e5",
+    "example": "Passed Example 7",
+    "unlisted": [
+      {
+        "wcag": ["4.1.2"],
+        "selector": "body > div",
+        "checked": "By hand (#189, follow-up to #277): <div role=\"checkbox\"> has no aria-checked. WAI-ARIA 1.2 lists aria-checked as a required state of checkbox with no implicit value, so the box's checked state is not programmatically set (4.1.2). It is ACT rule 4e8ab6's Failed Example 3. Rule e086e5 tests only the accessible name, which this example has."
+      }
+    ]
+  },
+  "testcases/e086e5/ca41ec5f1dba602b8b6e332ad524cbfc5cd1505e.html": {
+    "rule": "e086e5",
+    "example": "Passed Example 6",
+    "unlisted": [
+      {
+        "wcag": ["4.1.2"],
+        "selector": "body > div:nth-of-type(2)",
+        "checked": "By hand (#189, follow-up to #277): <div role=\"combobox\" aria-disabled=\"true\"> has no aria-expanded. WAI-ARIA 1.2 lists aria-expanded as a required state of combobox and removed its implicit false value, so whether the list is open is not programmatically set (4.1.2); being disabled does not lift the requirement. It is ACT rule 4e8ab6's Failed Example 5. Rule e086e5 tests only the accessible name, which this example has."
+      }
+    ]
+  },
+  "testcases/4b1c6c/21d4d4b931e9f06b5c4a008cb1989aa195c107b6.html": {
+    "rule": "4b1c6c",
+    "example": "Passed Example 10",
+    "unlisted": [
+      {
+        "wcag": ["4.1.2"],
+        "selector": "#container",
+        "checked": "By hand (#189, follow-up to #277): the outer iframe#container (srcdoc holding the nested frame) has no title, aria-label or aria-labelledby, no negative tabindex and is not marked decorative, so it fails ACT rule cae760 (Iframe element has non-empty accessible name, 4.1.2). Rule 4b1c6c compares only the two frames named \"List of Contributors\", which do have the same purpose."
+      }
+    ]
+  }
+}

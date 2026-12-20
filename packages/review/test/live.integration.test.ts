@@ -1,4 +1,5 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   launchBrowser,
@@ -112,8 +113,12 @@ describe('live review (integration)', () => {
             const w = window as unknown as Record<string, (...a: unknown[]) => unknown>;
             void w[name]?.('forged-token', { type: 'finish' });
           }, BINDING_NAME);
-          // A new issue on the focused element: focus a page link, Alt+Shift+M, pick SC, note.
-          await page.locator('#site-header a').first().focus();
+          // A new issue on the focused element, reached with the keyboard (its focus path is saved
+          // as evidence, #182): from the first nav link, Shift+Tab back to the site name link.
+          // Then Alt+Shift+M, pick SC, note.
+          await page.locator('#site-nav a').first().focus();
+          await kb.press('Shift+Tab');
+          expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Trail Shop');
           await kb.press('Alt+Shift+KeyM');
           await page.locator('clear-a11y-review #cr-sc').selectOption('2.4.4');
           await page
@@ -226,6 +231,28 @@ describe('live review (integration)', () => {
       page: { url: fixtures.url('keyboard/skip-link-missing.html') },
     });
     expect(s.manual[0]?.target.selector).toMatch(/a/);
+
+    // Evidence captured with the logged issue (#182): the element crop and the visible page as
+    // data URIs, the keyboard path ending at the element, and its accessibility-tree snippet.
+    const logged = s.manual[0]?.evidence;
+    expect(logged?.screenshot).toMatch(/^data:image\/png;base64,/);
+    expect(logged?.data?.['viewportScreenshot']).toMatch(/^data:image\/(png|jpeg);base64,/);
+    expect(logged?.focusPath?.map((stop) => stop.name)).toEqual(['Shoes', 'Trail Shop']);
+    expect(logged?.focusPath?.at(-1)?.selector).toBe(s.manual[0]?.target.selector);
+    expect(logged?.axTree).toContain('link "Trail Shop"');
+    // It lands in audit.json and audit.html, in the session folder.
+    const outDir = await mkdtemp(join(tmpdir(), 'clear-a11y-review-evidence-'));
+    const written = await writeSessionOutputs(outDir, s, { name: 'clear-a11y', version: 'test' });
+    const audit = JSON.parse(await readFile(written.auditJson, 'utf-8')) as {
+      manual: { evidence: typeof logged }[];
+    };
+    expect(audit.manual[0]?.evidence).toEqual(logged);
+    const auditHtml = await readFile(written.auditHtml, 'utf-8');
+    expect(auditHtml).toContain('<img class="shot" src="data:image/png;base64,');
+    expect(auditHtml).toContain('<dt>Keyboard path</dt>');
+    expect(auditHtml).toContain('<pre class="ax">');
+    // Fixture drafts never carry the screenshots.
+    expect(JSON.stringify(buildMissedExport(s))).not.toContain('data:image/');
 
     // The logged issue exports as a fixture draft that renders the same link, sanitized.
     const exp = buildMissedExport(s);
