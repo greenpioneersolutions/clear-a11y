@@ -2,11 +2,13 @@ import {
   classifyLost,
   contentLostQuestion,
   groupByRegion,
+  linkTarget,
   lostItems,
   newItems,
   reflowContentLostRule,
   sameFunction,
   stillLost,
+  withLinkTarget,
   type ContentItem,
 } from './reflow-content-lost.js';
 
@@ -130,5 +132,44 @@ describe('visual/reflow-content-lost', () => {
     );
     expect(contentLostQuestion(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toMatch(/and 2 more/);
     expect(contentLostQuestion([])).toMatch(/these links and controls/);
+  });
+
+  describe('linkTarget', () => {
+    it('keeps http, https, file, mailto and tel URLs', () => {
+      expect(linkTarget('mailto:help@example.test')).toBe('mailto:help@example.test');
+      expect(linkTarget('tel:+15550100')).toBe('tel:+15550100');
+      expect(linkTarget('https://example.test/a')).toBe('https://example.test/a');
+      expect(linkTarget('http://example.test/b')).toBe('http://example.test/b');
+      expect(linkTarget('file:///site/c.html')).toBe('file:///site/c.html');
+    });
+
+    it('drops script and inline schemes, whatever their case or leading space', () => {
+      for (const href of [
+        'javascript:void(0)',
+        '  JavaScript:alert(1)',
+        'data:text/html,<p>hi</p>',
+        'DATA:text/plain,x',
+        'vbscript:msgbox(1)',
+        ' VBScript:msgbox(1)',
+        'blob:https://example.test/1',
+      ])
+        expect(linkTarget(href), href).toBeUndefined();
+    });
+
+    it('drops empty and unparsable hrefs', () => {
+      expect(linkTarget(undefined)).toBeUndefined();
+      expect(linkTarget('')).toBeUndefined();
+      expect(linkTarget('not a url')).toBeUndefined();
+    });
+
+    it('keeps an item href only when it is a link target', () => {
+      expect(withLinkTarget(item({ id: 900, href: 'https://example.test/x' })).href).toBe(
+        'https://example.test/x',
+      );
+      const dropped = withLinkTarget(item({ id: 901, href: 'data:text/html,x' }));
+      expect('href' in dropped).toBe(false);
+      const noHref = item({ id: 902 });
+      expect(withLinkTarget(noHref)).toBe(noHref);
+    });
   });
 });

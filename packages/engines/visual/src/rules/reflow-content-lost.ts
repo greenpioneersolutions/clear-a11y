@@ -36,6 +36,33 @@ export interface ContentItem {
   region: string;
 }
 
+/** Schemes that lead somewhere. Anything else (javascript:, data:, vbscript:, blob:) is not. */
+const DESTINATION_SCHEMES = new Set(['http:', 'https:', 'file:', 'mailto:', 'tel:']);
+
+/**
+ * The link target to compare items by: the resolved URL when it is an http(s), file, mailto or tel URL,
+ * otherwise undefined (a `javascript:`, `data:` or `vbscript:` href runs or embeds something; it
+ * isn't a destination two links can share). An allow-list, so no script scheme slips through. Pure.
+ */
+export function linkTarget(href: string | undefined): string | undefined {
+  if (!href) return undefined;
+  let url: URL;
+  try {
+    url = new URL(href.trim());
+  } catch {
+    return undefined;
+  }
+  return DESTINATION_SCHEMES.has(url.protocol) ? url.href : undefined;
+}
+
+/** The item with its `href` kept only when it is a real link target (see `linkTarget`). Pure. */
+export function withLinkTarget(item: ContentItem): ContentItem {
+  if (item.href === undefined) return item;
+  const { href, ...rest } = item;
+  const target = linkTarget(href);
+  return target ? { ...rest, href: target } : rest;
+}
+
 /** True when `b` offers what `a` offers: the same link target, or the same named function. */
 export function sameFunction(a: ContentItem, b: ContentItem): boolean {
   if (a.href && b.href && a.href === b.href) return true;

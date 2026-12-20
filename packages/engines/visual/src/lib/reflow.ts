@@ -13,6 +13,7 @@ import {
   newItems,
   reflowContentLostRule,
   stillLost,
+  withLinkTarget,
   type ContentItem,
   type ContentLostVerdict,
 } from '../rules/reflow-content-lost.js';
@@ -65,8 +66,10 @@ const MAX_FIXED = 20;
 
 const REFLOW = `${VIEWPORTS.reflow.width}x${VIEWPORTS.reflow.height}`;
 
-const contentItems = (page: Page): Promise<ContentItem[]> =>
-  page.evaluate((max) => window.__ca11yVisual.contentItems(max), MAX_CONTENT_ITEMS);
+const contentItems = async (page: Page): Promise<ContentItem[]> =>
+  (await page.evaluate((max) => window.__ca11yVisual.contentItems(max), MAX_CONTENT_ITEMS)).map(
+    withLinkTarget,
+  );
 
 interface LostContent {
   verdict: ContentLostVerdict;

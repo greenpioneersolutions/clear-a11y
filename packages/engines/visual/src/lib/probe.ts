@@ -765,11 +765,9 @@ export function installVisualProbe(): void {
       const selector = C.selector(el);
       if (!selector) continue;
       const full = itemName(el);
+      // The resolved URL; the engine keeps only real destinations (linkTarget, #197).
       const raw = el.localName === 'a' ? el.getAttribute('href') : null;
-      const href =
-        raw && raw !== '#' && !raw.trim().toLowerCase().startsWith('javascript:')
-          ? (el as HTMLAnchorElement).href
-          : undefined;
+      const href = raw && raw.trim() !== '#' ? (el as HTMLAnchorElement).href : undefined;
       const parent = C.parent(el);
       const region = parent ? C.closest(parent, REGION) : null;
       out.push({
