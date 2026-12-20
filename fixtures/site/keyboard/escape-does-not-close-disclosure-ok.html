@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: account links shown in the page flow</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      .account-links { list-style: none; margin: 8px 0 0; padding: 0; }
+      .account-links a { display: inline-block; padding: 8px 12px; color: #1a4f8b; }
+      button { font: inherit; padding: 8px 12px; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern: the ARIA Authoring Practices disclosure navigation
+           (https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/).
+           The button shows and hides a list of links in the page flow: the list pushes the page
+           down instead of being drawn over it, so it is not an overlay and the pattern asks for
+           no Escape key. Enter and Space on the button open and close it. The state explorer
+           still opens it as a menu state (two or more links in a nav), and the keyboard engine
+           must not ask whether Escape closes it. -->
+      <nav aria-label="Account">
+        <button id="account-toggle" type="button" aria-expanded="false" aria-controls="account-links">My account</button>
+        <ul id="account-links" class="account-links" hidden>
+          <li><a href="/account/orders/">Orders</a></li>
+          <li><a href="/account/addresses/">Addresses</a></li>
+          <li><a href="/account/sign-in/">Sign-in settings</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Your orders</h1>
+      <p>You have no orders yet.</p>
+    </main>
+    <script>
+      const toggle = document.getElementById('account-toggle');
+      const links = document.getElementById('account-links');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        links.hidden = !open;
+      });
+    </script>
+  </body>
+</html>

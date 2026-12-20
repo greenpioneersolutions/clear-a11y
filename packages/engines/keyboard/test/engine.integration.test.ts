@@ -28,6 +28,18 @@ const dialogState = (trigger: string): { state: string; stateMeta: StateMeta } =
   },
 });
 
+/** A menu state as the state explorer hands it over: a button that showed a list of links. */
+const menuState = (trigger: string): { state: string; stateMeta: StateMeta } => ({
+  state: `menu:open${trigger}`,
+  stateMeta: {
+    kind: 'menu',
+    triggerSelector: trigger,
+    replay: async (page: Page) => {
+      await page.click(trigger);
+    },
+  },
+});
+
 const summary = (findings: Finding[]) =>
   findings.map((f) => `${f.ruleId} [${f.tier}] ${f.target.selector}`);
 
@@ -56,6 +68,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/modal-focus-listener-trap-ok.html',
       'keyboard/click-not-focusable-ok.html',
       'keyboard/escape-does-not-close-ok.html',
+      'keyboard/escape-does-not-close-disclosure-ok.html',
       'keyboard/focus-not-returned-ok.html',
       'keyboard/overlay-focus-not-moved-ok.html',
       'keyboard/overlay-focus-not-contained-ok.html',
@@ -89,6 +102,27 @@ describe('engine-keyboard (integration)', () => {
       ['keyboard/overlay-focus-not-contained-dialog-ok.html', '#open-address'],
     ])('%s in its dialog state', async (path, trigger) => {
       expect(summary(await scan(path, dialogState(trigger)))).toEqual([]);
+    });
+
+    // APG disclosure navigation: the list opens in the page flow, so it is not an overlay and
+    // Escape is not expected to close it, even though the state explorer calls it a menu.
+    it('keyboard/escape-does-not-close-disclosure-ok.html in its menu state', async () => {
+      expect(
+        summary(
+          await scan(
+            'keyboard/escape-does-not-close-disclosure-ok.html',
+            menuState('#account-toggle'),
+          ),
+        ),
+      ).toEqual([]);
+    });
+
+    it('widgets/unmarked-widget-keyboard-ok.html in its account menu state', async () => {
+      const findings = await scan(
+        'widgets/unmarked-widget-keyboard-ok.html',
+        menuState('#account-toggle'),
+      );
+      expectNoFinding(findings, { ruleId: 'keyboard/escape-does-not-close' });
     });
   });
 
@@ -762,6 +796,7 @@ describe('engine-keyboard (integration)', () => {
     it('reports nothing about overlays in the default state', async () => {
       for (const path of [
         'keyboard/escape-does-not-close.html',
+        'keyboard/escape-does-not-close-menu.html',
         'keyboard/focus-not-returned.html',
         'keyboard/overlay-focus-not-moved.html',
         'states/modal-focus.html',
@@ -821,6 +856,19 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/escape-does-not-close [needs-review] #filters-dialog',
         'keyboard/overlay-focus-not-contained [likely] #filters-dialog',
       ]);
+    });
+
+    it('asks about a dropdown drawn over the page that ignores Escape', async () => {
+      const findings = await scan(
+        'keyboard/escape-does-not-close-menu.html',
+        menuState('#account-toggle'),
+      );
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/escape-does-not-close',
+        selector: '#account-menu',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({ kind: 'menu' });
     });
 
     it('finds focus not returned after Escape closes the dialog', async () => {

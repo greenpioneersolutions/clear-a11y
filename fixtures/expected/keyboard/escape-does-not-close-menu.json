@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/escape-does-not-close-menu.html",
+  "title": "Account dropdown drawn over the page ignores Escape",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/escape-does-not-close-menu#1",
+      "wcag": ["2.1.1"],
+      "selector": "#account-menu",
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the account dropdown drawn over the page; keyboard users have to go back to the My account button to close it.",
+      "ruleId": "keyboard/escape-does-not-close"
+    }
+  ]
+}
