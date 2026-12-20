@@ -9,6 +9,7 @@ import {
   missingTokenTier,
   purposeLanguages,
   purposeToken,
+  tokenNotForwarded,
   type AutocompleteInput,
 } from './autocomplete-missing.js';
 
@@ -270,5 +271,43 @@ describe('at/autocomplete-missing', () => {
     expect(missingTokenTier(null)).toBe('likely');
     expect(missingTokenTier('on')).toBe('likely');
     expect(missingTokenTier('')).toBe('likely');
+  });
+
+  describe('fields inside web components', () => {
+    it('reports a token on the component that never reaches its field', () => {
+      // <my-email autocomplete="email"> whose inner <input> has no token and a vague label.
+      const inner = field({ label: 'Contact', hostAutocomplete: 'email' });
+      expect(tokenNotForwarded(inner)).toBe(true);
+      expect(detectAutocompleteMissing(inner)).toBe('email');
+      expect(missingTokenTier(inner.autocomplete, inner.hostAutocomplete)).toBe('likely');
+    });
+
+    it('prefers what the field asks over the component token', () => {
+      expect(
+        detectAutocompleteMissing(field({ label: 'Phone number', hostAutocomplete: 'email' })),
+      ).toBe('tel');
+    });
+
+    it('treats "off" inside a component that names a purpose as likely', () => {
+      expect(missingTokenTier('off', 'shipping postal-code')).toBe('likely');
+      expect(missingTokenTier('off', 'off')).toBe('needs-review');
+      expect(missingTokenTier('off', null)).toBe('needs-review');
+    });
+
+    it('accepts a token that reached the field, and components with no token', () => {
+      expect(tokenNotForwarded(field({ autocomplete: 'email', hostAutocomplete: 'email' }))).toBe(
+        false,
+      );
+      expect(tokenNotForwarded(field({ hostAutocomplete: null }))).toBe(false);
+      expect(tokenNotForwarded(field({ hostAutocomplete: 'on' }))).toBe(false);
+      expect(
+        detectAutocompleteMissing(field({ label: 'Contact', hostAutocomplete: 'on' })),
+      ).toBeUndefined();
+      expect(
+        detectAutocompleteMissing(
+          field({ label: 'Email', autocomplete: 'email', hostAutocomplete: 'email' }),
+        ),
+      ).toBeUndefined();
+    });
   });
 });

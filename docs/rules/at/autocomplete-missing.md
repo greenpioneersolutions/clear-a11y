@@ -26,6 +26,12 @@ Only purposes the field's type can hold count. A number field holds digits (card
 
 A plain "Password" label is `current-password` on a form with one password field and `new-password` when the form has two or more (sign-up and change-password forms).
 
+### Fields inside web components
+
+Fields inside open shadow roots are read too, so a `<my-input>` component's inner `<input>` is checked like any other field. Its label comes from inside the component (a `<label>` there, including text slotted in from the page), or, when it has none, from the component itself (a `<label for>` that points at the component, its `aria-label`, or a `label` attribute). The field is still inside the page's fieldset, form, search landmark and `lang`. The finding's selector goes through the shadow root: `#email >>> #field`.
+
+A token on the component that never reaches the inner field is reported too. `<my-input autocomplete="email">` gives the browser nothing when the component doesn't copy the attribute to its `<input>`: the browser fills only the real field. When a one-field component has a token and its field has none (or `off`), the finding is `likely`, names the component and its token, and expects that token if the label says nothing more specific. Closed shadow roots can't be read from the page and are skipped.
+
 ### Languages
 
 Labels are matched with word lists for English, German, French and Spanish, picked by the field's effective `lang` (the nearest `lang` attribute). Accents and case don't matter, and words are matched whole ("Nom" is not found inside "Prénom", "Land" not inside "Bundesland"). English words are tried after the page's own language, because forms in other languages often keep English words such as "E-Mail" or "Website". A field in a language with no word list gets no finding from its label rather than a guess; its type (`email`, `tel`, `password`) still counts. The word lists live in [`packages/engines/at/src/lib/input-purpose-words.ts`](../../../packages/engines/at/src/lib/input-purpose-words.ts); corrections from native speakers are welcome.
@@ -37,7 +43,9 @@ Labels are matched with word lists for English, German, French and Spanish, pick
 - Custom comboboxes (`role="combobox"` or `aria-autocomplete`), which switch browser autofill off so it doesn't fight their own suggestion list.
 - Fields about someone else: labels or groups that mention a recipient, friend, gift, colleague, partner, child, dependant, emergency contact, next of kin, beneficiary, employee, staff member, patient or new user (staff and admin forms about other people), with the same words in German, French and Spanish.
 - One-time codes (`one-time-code`). They are not in the WCAG list of input purposes, so turning autofill off on them is fine.
-- A field with an invalid token, which is left to `engine-static` (axe-core `autocomplete-valid`). A valid token that names the wrong purpose is [`at/autocomplete-wrong-purpose`](autocomplete-wrong-purpose.md).
+- A field with an invalid token, which is left to `engine-static` ([`static/autocomplete-valid`](../static/autocomplete-valid.md)). A valid token that names the wrong purpose is [`at/autocomplete-wrong-purpose`](autocomplete-wrong-purpose.md), and tokens that contradict each other are [`at/autocomplete-conflict`](autocomplete-conflict.md).
+
+The repo layer runs the same decisions on source code: see [Input purpose in source](../repo/input-purpose.md).
 
 ## Who it affects
 
@@ -49,7 +57,7 @@ Labels are matched with word lists for English, German, French and Spanish, pick
 
 `likely` for a missing, empty or `on` token. The purpose comes from reading the label, which is reliable for common fields but can be wrong (a "Name" field may be a project name).
 
-`needs-review` for `autocomplete="off"`, on the field or its form. Success criterion 1.3.5 asks that the purpose "can be programmatically determined", and `off` removes it; but some fields turn autofill off for a reason, so a person decides. The finding asks: does this field collect the user's own data, with no good reason to turn autofill off? See the [decision](../../decisions/2026-12-20-autocomplete-off-is-a-needs-review-question.md), [Understanding 1.3.5 Identify Input Purpose](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html) and technique [H98](https://www.w3.org/WAI/WCAG22/Techniques/html/H98).
+`needs-review` for `autocomplete="off"`, on the field or its form (but `likely` when the field's web component names a purpose itself, as above). Success criterion 1.3.5 asks that the purpose "can be programmatically determined", and `off` removes it; but some fields turn autofill off for a reason, so a person decides. The finding asks: does this field collect the user's own data, with no good reason to turn autofill off? See the [decision](../../decisions/2026-12-20-autocomplete-off-is-a-needs-review-question.md), [Understanding 1.3.5 Identify Input Purpose](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html) and technique [H98](https://www.w3.org/WAI/WCAG22/Techniques/html/H98).
 
 ## How to fix
 
@@ -78,4 +86,6 @@ Add the matching token from the HTML autofill list. Each finding names the token
 - More purposes, split fields, password and number fields: [`1-3-5-input-purpose-more.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-more.html) and [`1-3-5-input-purpose-more-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-more-ok.html)
 - `autocomplete="off"` (needs-review): [`1-3-5-input-purpose-off.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-off.html) and [`1-3-5-input-purpose-off-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-off-ok.html) (a one-time code with `off` stays quiet)
 - Settings fields that are not about the user (stay quiet): [`1-3-5-input-purpose-settings-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-settings-ok.html)
+- Search, project, gift and invite fields that are not about the user (stay quiet): [`1-3-5-input-purpose-not-personal-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-not-personal-ok.html)
+- Web components: [`at/autocomplete-shadow.html`](../../../fixtures/site/at/autocomplete-shadow.html) (a component token that never reaches its input, and inputs with no token in open shadow roots) and [`at/autocomplete-shadow-ok.html`](../../../fixtures/site/at/autocomplete-shadow-ok.html) (the component passes its token on)
 - German, French and Spanish labels: [`1-3-5-input-purpose-de.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-de.html), [`-fr`](../../../fixtures/site/wcag/1-3-5-input-purpose-fr.html) and [`-es`](../../../fixtures/site/wcag/1-3-5-input-purpose-es.html), each with an `-ok` page

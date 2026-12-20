@@ -30,6 +30,7 @@ console.log(runtime.mode, runtime.stories); // "storybook", 42
 - **Vue, Nuxt** (`.vue`): `eslint-plugin-vuejs-accessibility` recommended rules with `vue-eslint-parser`.
 - **Angular** (`.html` templates): `@angular-eslint/eslint-plugin-template` accessibility rules, loaded from the repo's own `node_modules` only with `repo.trustRepoPlugins: true` (it runs repo code). Otherwise the report notes that templates were not linted.
 - **Svelte**: detected and reported as not covered yet.
+- **Input purpose (1.3.5)** in JSX, Vue and Angular templates: our own rules find personal-data fields with no `autocomplete` token, with `autocomplete="off"`, or with a token that names another purpose than the label, using engine-at's own decisions (`@clear-a11y/engine-at/input-purpose`).
 
 Only rules with a defensible WCAG mapping are enabled. Findings are `likely` by default (lint can't see runtime props), `violation` only when the source is unambiguous (for example a literal `<img>` with no alt and no spread props), and `needs-review` with a question for context-dependent rules such as autofocus. The full mapping and reasoning: [docs/repo-scanning.md](../../docs/repo-scanning.md).
 

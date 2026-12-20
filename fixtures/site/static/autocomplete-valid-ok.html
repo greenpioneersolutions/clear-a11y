@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: contact form with valid autocomplete tokens</title>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: contact form with valid autocomplete tokens</h1>
+      <!-- Correct pattern for docs/rules/static/autocomplete-valid.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <form action="/contact" method="post">
+        <p>
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </p>
+        <p>
+          <label for="phone">Mobile phone number</label>
+          <input id="phone" name="phone" type="tel" autocomplete="mobile tel" />
+        </p>
+        <p>
+          <label for="postcode">Postcode</label>
+          <input id="postcode" name="postcode" autocomplete="postal-code" />
+        </p>
+        <p><button type="submit">Save details</button></p>
+      </form>
+    </main>
+  </body>
+</html>

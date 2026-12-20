@@ -17,8 +17,8 @@
         "replace": "<label className=\"field-label\" htmlFor=\"newsletter-email\">\n        Email\n      </label>"
       },
       {
-        "find": "<input type=\"email\" name=\"email\" />",
-        "replace": "<input id=\"newsletter-email\" type=\"email\" name=\"email\" />"
+        "find": "<input type=\"email\" name=\"email\" autoComplete=\"email\" />",
+        "replace": "<input id=\"newsletter-email\" type=\"email\" name=\"email\" autoComplete=\"email\" />"
       }
     ],
     "explanation": "The \"Email\" label was not tied to its input, so the field had no programmatic name. The label now points at the input with htmlFor, and the input has the matching id.",

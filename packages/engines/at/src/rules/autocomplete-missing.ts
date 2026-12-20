@@ -105,6 +105,12 @@ export interface AutocompleteInput {
   options?: readonly string[];
   /** Password fields in the same form (two or more means a sign-up or change-password form). */
   passwordFields?: number;
+  /**
+   * For a field inside a web component's open shadow root: the autocomplete value written on the
+   * component itself (`<my-input autocomplete="email">`), or null. The browser fills only the inner
+   * field, so a token on the host that never reaches it identifies nothing.
+   */
+  hostAutocomplete?: string | null;
 }
 
 /** Where a purpose guess came from. Label, group and options are what people read; type and name/id are code. */
@@ -396,15 +402,31 @@ const isUnsetOrGeneric = (autocomplete: string | null) =>
 export function detectAutocompleteMissing(input: AutocompleteInput): string | undefined {
   if (hasPurposeToken(input.autocomplete) || !isUnsetOrGeneric(input.autocomplete))
     return undefined;
-  const token = inferPurpose(input);
+  // What the field asks decides; the component's own token is the author's word when it is silent.
+  const token = inferPurpose(input) ?? purposeToken(input.hostAutocomplete ?? null);
   return token && !NOT_IN_WCAG_LIST.has(token) ? token : undefined;
+}
+
+/**
+ * True when a web component carries a purpose token (`<my-input autocomplete="email">`) but the
+ * field inside its shadow root has none: the token never reaches the element the browser fills.
+ */
+export function tokenNotForwarded(
+  input: Pick<AutocompleteInput, 'autocomplete' | 'hostAutocomplete'>,
+): boolean {
+  return hasPurposeToken(input.hostAutocomplete ?? null) && !hasPurposeToken(input.autocomplete);
 }
 
 /**
  * Tier for a missing token. `autocomplete="off"` is a needs-review question, not `likely`: "off"
  * removes the purpose, but some personal-data fields turn autofill off for a reason (see
- * docs/decisions/2026-12-20-autocomplete-off-is-a-needs-review-question.md).
+ * docs/decisions/2026-12-20-autocomplete-off-is-a-needs-review-question.md). When the field's web
+ * component names a purpose itself, "off" inside it is not a choice anyone made: `likely`.
  */
-export function missingTokenTier(autocomplete: string | null): Tier {
+export function missingTokenTier(
+  autocomplete: string | null,
+  hostAutocomplete: string | null = null,
+): Tier {
+  if (hasPurposeToken(hostAutocomplete)) return 'likely';
   return (autocomplete ?? '').toLowerCase().trim() === 'off' ? 'needs-review' : 'likely';
 }

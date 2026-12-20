@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your details: text field web components with no autocomplete token on their inputs</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      text-field { display: block; max-width: 360px; margin-bottom: 12px; }
+    </style>
+    <script>
+      // A text field web component: a label (its "label" attribute, or content slotted into
+      // slot="label") and an input inside an open shadow root. Built with DOM calls, not innerHTML.
+      customElements.define(
+        'text-field',
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot) return;
+            const root = this.attachShadow({ mode: 'open' });
+            const style = document.createElement('style');
+            style.textContent =
+              'label { display: block; } input { font: inherit; border: 2px solid #767676; padding: 4px; width: 100%; box-sizing: border-box; } input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }';
+            const label = document.createElement('label');
+            label.htmlFor = 'field';
+            const slot = document.createElement('slot');
+            slot.name = 'label';
+            slot.textContent = this.getAttribute('label') ?? '';
+            label.append(slot);
+            const input = document.createElement('input');
+            input.id = 'field';
+            input.type = this.getAttribute('type') ?? 'text';
+            // Seeded barrier: the component's own autocomplete attribute is never copied to the input.
+            root.append(style, label, input);
+          }
+        },
+      );
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <!-- Seeded barrier: fields inside web components (open shadow roots) with no autocomplete token. The Email component has autocomplete="email" on itself, but never passes it to its inner input, so the browser gets nothing. The Full name and Phone number components have no token anywhere; the phone label is slotted in from the page. WCAG 1.3.5. -->
+      <!-- WCAG: 1.3.5. Expected findings live in fixtures/expected/at/autocomplete-shadow.json -->
+      <form id="details" action="#">
+        <text-field id="email" label="Email address" type="email" autocomplete="email"></text-field>
+        <text-field id="full-name" label="Full name"></text-field>
+        <text-field id="phone"><span slot="label">Phone number</span></text-field>
+        <button type="submit">Save details</button>
+      </form>
+    </main>
+  </body>
+</html>

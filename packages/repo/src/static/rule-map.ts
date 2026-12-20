@@ -1,5 +1,6 @@
 import type { Tier } from '@clear-a11y/core';
 import type { ElementInfo } from './element.js';
+import { expectedToken } from './input-purpose/plugin.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
 export const LINT_PLUGINS = [
@@ -7,6 +8,7 @@ export const LINT_PLUGINS = [
   'vuejs-accessibility',
   'angular-template',
   'react-native',
+  'input-purpose',
 ] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
 
@@ -38,6 +40,10 @@ export interface RepoRuleEntry {
   violationWhen?: (ctx: TierContext) => boolean;
   /** Yes/no question for `needs-review` findings. */
   question?: string;
+  /** A fix written for this hit (for example with the exact attribute to add), else `fix`. */
+  fixFor?: (ctx: TierContext) => string | undefined;
+  /** Extra `evidence.data` for this hit (for example the expected autocomplete token). */
+  dataFor?: (ctx: TierContext) => Record<string, string>;
 }
 
 /** A literal DOM element (not a component) with no spread props. */
@@ -363,6 +369,65 @@ const rnImageLabel: RepoRuleEntry = {
   question: 'Does this image convey information (if so, it needs a label)?',
 };
 
+/** The attribute with the token the lint message expects, written the way the source writes it. */
+const tokenFix = (ctx: TierContext): string | undefined => {
+  const token = expectedToken(ctx.lintMessage);
+  if (!token) return undefined;
+  const attr = ctx.element?.syntax === 'jsx' ? 'autoComplete' : 'autocomplete';
+  return `Add ${attr}="${token}" to this field.`;
+};
+const tokenData = (ctx: TierContext): Record<string, string> => {
+  const token = expectedToken(ctx.lintMessage);
+  return token ? { expected: token } : {};
+};
+
+const inputPurposeMissing: RepoRuleEntry = {
+  wcag: ['1.3.5'],
+  title: 'Personal data field without an autocomplete token',
+  message:
+    "This field asks for the user's own name, email, phone, address, birthday, password or card details but has no autocomplete token, so browsers and assistive tools cannot fill it in or identify its purpose. People with memory, motor or cognitive disabilities must type everything by hand.",
+  fix: 'Add the matching HTML autofill token, for example autocomplete="email", "given-name", "tel" or "postal-code".',
+  tier: 'likely',
+  fixFor: tokenFix,
+  dataFor: tokenData,
+};
+
+const inputPurposeOff: RepoRuleEntry = {
+  wcag: ['1.3.5'],
+  title: 'Personal data field with autocomplete="off"',
+  message:
+    'This field seems to ask for the user\'s own personal data but turns autofill off with autocomplete="off", so its purpose is not identified in code. Some fields turn autofill off for a good reason, so a person decides.',
+  fix: 'If the field collects the user\'s own data, replace "off" with the matching autofill token.',
+  tier: 'needs-review',
+  question:
+    "Does this field collect the user's own data, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else)?",
+  fixFor: (ctx) => {
+    const token = expectedToken(ctx.lintMessage);
+    const attr = ctx.element?.syntax === 'jsx' ? 'autoComplete' : 'autocomplete';
+    return token
+      ? `If the field collects the user's own data, use ${attr}="${token}" instead of "off".`
+      : undefined;
+  },
+  dataFor: tokenData,
+};
+
+const inputPurposeWrong: RepoRuleEntry = {
+  wcag: ['1.3.5'],
+  title: 'Autocomplete token names the wrong purpose',
+  message:
+    "This field has a valid autocomplete token, but it names a different purpose from the one the field's label asks for (failure F107), so browsers fill in the wrong data and people who rely on autofill must notice and correct it.",
+  fix: 'Change the token to the one that matches what the field asks for, keeping any "shipping", "billing", "home" or "work" prefix that applies.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const token = expectedToken(ctx.lintMessage);
+    const attr = ctx.element?.syntax === 'jsx' ? 'autoComplete' : 'autocomplete';
+    return token
+      ? `Use ${attr}="${token}" (keep any section, "shipping", "billing", "home" or "work" token that applies).`
+      : undefined;
+  },
+  dataFor: tokenData,
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -438,6 +503,11 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'react-native/pressable-role': rnPressableRole,
   'react-native/pressable-label': rnPressableLabel,
   'react-native/image-label': rnImageLabel,
+
+  // Our input-purpose plugin (./input-purpose/plugin.ts): engine-at's 1.3.5 decisions on source
+  'input-purpose/autocomplete-missing': inputPurposeMissing,
+  'input-purpose/autocomplete-off': inputPurposeOff,
+  'input-purpose/autocomplete-wrong-purpose': inputPurposeWrong,
 };
 
 /**

@@ -976,6 +976,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      '@clear-a11y/engine-at':
+        specifier: workspace:*
+        version: link:../engines/at
       eslint:
         specifier: 'catalog:'
         version: 9.39.5(jiti@2.7.0)
