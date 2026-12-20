@@ -14,7 +14,11 @@ import {
   type RuleMeta,
   type Tier,
 } from '@clear-a11y/core';
-import { classifyClickCandidate, clickNotFocusableRule } from '../rules/click-not-focusable.js';
+import {
+  classifyClickCandidate,
+  clickNotFocusableRule,
+  needsClickProbe,
+} from '../rules/click-not-focusable.js';
 import {
   classifyDoubleClick,
   doubleClickMessage,
@@ -1209,12 +1213,14 @@ export async function checkClickable(
     ctx.reportIncomplete?.('incomplete', { ruleId: doubleClickOnlyRule.id });
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });
   for (const c of candidates) {
-    const tier = classifyClickCandidate(c);
-    if (!tier) continue;
-    if (mode.probe && tier === 'needs-review') {
+    // Pointer cursors and delegated matches wait for a real click when probing. A delegated
+    // match is nothing until then, so it must be deferred before the null check drops it.
+    if (mode.probe && needsClickProbe(c)) {
       result.deferred.push(c);
       continue;
     }
+    const tier = classifyClickCandidate(c);
+    if (!tier) continue;
     await out.add(clickDraft(c, tier, path));
   }
   return result;

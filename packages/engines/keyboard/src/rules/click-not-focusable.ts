@@ -49,3 +49,14 @@ export function classifyClickCandidate(c: ClickCandidate): Tier | null {
   if (c.pointerCursor) return 'needs-review';
   return null;
 }
+
+/**
+ * Whether a real click should decide this candidate (#193): it isn't `likely` from its own
+ * handler, and a click that changed the page would make it a finding. True for pointer cursors
+ * (`needs-review` until clicked) and for delegated matches, which are nothing until clicked.
+ */
+export function needsClickProbe(c: ClickCandidate): boolean {
+  if (c.clickChanged !== undefined || !(c.pointerCursor || c.delegated)) return false;
+  const now = classifyClickCandidate(c);
+  return now !== 'likely' && classifyClickCandidate({ ...c, clickChanged: true }) === 'likely';
+}

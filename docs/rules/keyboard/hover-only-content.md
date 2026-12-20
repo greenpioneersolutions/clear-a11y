@@ -53,16 +53,11 @@ Make the trigger a real control and show the content on focus too:
   }
 </style>
 
-<!-- After: a button, and the hint shows on hover and while focus is inside -->
+<!-- After: a button with visible text (so voice control users can say it), and the hint
+     shows on hover and while focus is inside -->
 <label for="licence">Driving licence number</label>
 <span class="hint-wrap">
-  <button
-    type="button"
-    aria-label="Where to find your licence number"
-    aria-describedby="licence-hint"
-  >
-    ?
-  </button>
+  <button type="button" aria-describedby="licence-hint">Help</button>
   <span id="licence-hint" class="hint-text">Section 5 of your photocard.</span>
 </span>
 <input id="licence" />

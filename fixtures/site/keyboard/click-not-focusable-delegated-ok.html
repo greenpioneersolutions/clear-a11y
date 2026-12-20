@@ -10,6 +10,7 @@
       .gallery { display: flex; gap: 12px; }
       .thumb { display: block; padding: 0; border: 1px solid #767676; background: none; cursor: zoom-in; }
       .thumb img { display: block; width: 120px; height: 90px; object-fit: cover; }
+      .thumb-label { display: block; padding: 4px; font: inherit; color: #1a1a1a; }
       .lightbox { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.85); }
       .lightbox[hidden] { display: none; }
       .lightbox figure { margin: 0; padding: 16px; background: #fff; }
@@ -22,11 +23,12 @@
   <body>
     <main>
       <h1>Seaview cottage</h1>
-      <!-- Correct pattern: the same delegated handler, but each thumbnail is a button. -->
+      <!-- Correct pattern: the same delegated handler, but each thumbnail is a button with a
+           visible label, so keyboard and voice control users can open it too. -->
       <p>Two bedrooms, a garden and a five-minute walk to the beach.</p>
       <div class="gallery">
-        <button type="button" id="thumb-garden" class="thumb" data-caption="The garden, with a view of the sea"><img src="../_assets/pale-photo.png" alt="The garden" /></button>
-        <button type="button" id="thumb-kitchen" class="thumb" data-caption="The kitchen, with a dishwasher and a range cooker"><img src="../_assets/pale-photo.png" alt="The kitchen" /></button>
+        <button type="button" id="thumb-garden" class="thumb" data-caption="The garden, with a view of the sea"><img src="../_assets/pale-photo.png" alt="" /><span class="thumb-label">The garden</span></button>
+        <button type="button" id="thumb-kitchen" class="thumb" data-caption="The kitchen, with a dishwasher and a range cooker"><img src="../_assets/pale-photo.png" alt="" /><span class="thumb-label">The kitchen</span></button>
       </div>
       <p>Prices start at 95 euros a night.</p>
       <!-- Correct pattern: a "click outside closes the panel" handler tests .menu-panel with
@@ -49,8 +51,7 @@
         const thumb = event.target.closest('.thumb');
         if (!thumb) return;
         opener = thumb;
-        const img = thumb.querySelector('img');
-        document.getElementById('lightbox-image').alt = img.alt;
+        document.getElementById('lightbox-image').alt = thumb.textContent.trim();
         document.getElementById('lightbox-caption').textContent = thumb.dataset.caption;
         lightbox.hidden = false;
         document.getElementById('lightbox-close').focus();

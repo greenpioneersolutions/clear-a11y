@@ -58,9 +58,18 @@ describe('settleScrollRegions', () => {
   });
 
   it('keeps its passes out of resolveWithPasses, so they never drop a finding', () => {
-    const other: PassRecord = { ...reached(), ruleId: 'visual/contrast-over-background' };
+    // A pass for another criterion on the same box: it must stay, and it must not resolve the
+    // scroll finding (no shared SC).
+    const other: PassRecord = {
+      ...reached(),
+      ruleId: 'visual/contrast-over-background',
+      engine: 'engine-visual',
+      wcag: ['1.4.3'],
+    };
     const { findings, passes } = settleScrollRegions([axe('violation')], [reached(), other]);
     expect(passes).toEqual([other]);
+    // Without the removal, the scroll pass itself would resolve the question it created.
+    expect(resolveWithPasses(findings, [reached()]).findings).toHaveLength(0);
     expect(resolveWithPasses(findings, passes).findings).toHaveLength(1);
   });
 
