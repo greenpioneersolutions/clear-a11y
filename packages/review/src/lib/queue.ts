@@ -133,7 +133,13 @@ export function buildQueue(session: ReviewSession, options: QueueOptions = {}): 
     .map((finding) => {
       const verdict = session.verdicts[finding.id];
       const group = groupOfFinding.get(finding.id);
-      return { finding, ...(verdict ? { verdict } : {}), ...(group ? { group } : {}) };
+      const earlier = session.carry?.earlier[finding.id];
+      return {
+        finding,
+        ...(verdict ? { verdict } : {}),
+        ...(group ? { group } : {}),
+        ...(earlier ? { earlier } : {}),
+      };
     });
 }
 

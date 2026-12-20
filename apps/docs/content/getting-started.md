@@ -63,7 +63,7 @@ LIKELY (1)
     Tab moves from "Country" back up to "Last name", against the visual reading
     order. Keyboard-only and switch users lose their place, and screen magnifier
     users have to search for focus.
-    WCAG 2.4.3 Focus Order; 1.3.2 Meaningful Sequence · http://127.0.0.1:4173/keyboard/focus-order-backward.html
+    WCAG 2.4.3 Focus Order · http://127.0.0.1:4173/keyboard/focus-order-backward.html
 Wrote json: .clear-a11y/report.json
 Wrote html: .clear-a11y/report.html
 ```

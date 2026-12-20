@@ -188,6 +188,8 @@ clear-a11y review http://localhost:3000/                       # scan first, the
 clear-a11y review .clear-a11y/review/<session id>              # resume
 clear-a11y review .clear-a11y/report.json --import-answers clear-a11y-review-answers.json --no-browser
 clear-a11y review .clear-a11y/review/<session id> --export-missed missed-drafts   # fixture drafts of issues you logged
+clear-a11y review audit-2/report.json --out .clear-a11y        # after a retest: earlier verdicts carry over where nothing changed
+clear-a11y review .clear-a11y/review/<session id> --reopen-carried                 # ask the carried questions again
 ```
 
 See [Guided review](/guides/review/).

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Town news: floated columns read row by row</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 48rem; margin: 0 auto; padding: 1rem; }
+      .news::after { content: ''; display: block; clear: both; }
+      .news h2, .news p { width: 48%; box-sizing: border-box; margin: 0 0 1rem; }
+      .news .left { float: left; clear: left; }
+      .news .right { float: right; clear: right; }
+      .news h2 { font-size: 1.25rem; border-bottom: 2px solid #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Town news</h1>
+      <!-- Seeded barrier (F1), rebuilt from the W3C "Before and After" demo news and home pages:
+           two stories shown side by side as two columns, each a headline over its story, made
+           by floating the headlines left and right and then the stories left and right. The DOM
+           is row by row, so a screen reader reads both headlines, then the heat wave story, then
+           the violin story: each story is read after the other story's headline. The order of
+           the text changes its meaning. WCAG 1.3.2 (F1).
+           Expected findings: fixtures/expected/at/reading-order-float-columns.json -->
+      <div id="news-stories" class="news">
+        <h2 id="headline-heat" class="left">Heat wave linked to hot weather</h2>
+        <h2 id="headline-violin" class="right">Man gets nine months for stealing a violin</h2>
+        <p id="story-heat" class="left">
+          After three years of study, city scientists agree that last summer's heat wave was
+          caused by a long spell of hot air from the south.
+        </p>
+        <p id="story-violin" class="right">
+          The thief who took a rare violin from the town museum was sentenced on Monday. The
+          violin was found in his garden shed, unharmed.
+        </p>
+      </div>
+      <p>More local news is posted every weekday morning.</p>
+    </main>
+  </body>
+</html>

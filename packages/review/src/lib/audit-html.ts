@@ -2,6 +2,7 @@ import type { Finding } from '@clear-a11y/core';
 import { getSuccessCriterion } from '@clear-a11y/core';
 import type { AuditItem, AuditReport } from './audit.js';
 import { byPage } from './audit.js';
+import { describeCarried } from './carry.js';
 import { formatDuration } from './session.js';
 
 export function escapeHtml(value: unknown): string {
@@ -58,7 +59,10 @@ function issue(
     facts.push(['Scan tier', TIER_LABEL[f.tier]]);
   }
   if (f.fix && opts.kind !== 'rejected') facts.push(['How to fix', escapeHtml(f.fix)]);
-  if (v?.group?.applied) {
+  const carried = v ? describeCarried(v) : undefined;
+  if (carried) {
+    facts.push(['Carried', escapeHtml(carried)]);
+  } else if (v?.group?.applied) {
     facts.push([
       'Decided',
       'For the group: the tester judged another instance of the same problem and applied the verdict here',
@@ -170,6 +174,16 @@ export function renderAuditHtml(report: AuditReport): string {
     ],
     ['Session', `<code>${escapeHtml(report.session.id)}</code>`],
   ];
+  if (s.carried && report.carriedFrom?.length) {
+    meta.push([
+      'Carried from',
+      report.carriedFrom
+        .map(
+          (c) => `<code>${escapeHtml(c.id)}</code> (${escapeHtml(c.tester)}, ${date(c.createdAt)})`,
+        )
+        .join('<br>'),
+    ]);
+  }
   const stat = (n: number, label: string) => `<li><strong>${n}</strong> ${label}</li>`;
   const criteriaTable = report.criteria.length
     ? `<div class="table-wrap"><table><caption>Success criteria with at least one tester decision</caption>` +
@@ -216,8 +230,8 @@ export function renderAuditHtml(report: AuditReport): string {
 <li><a href="#open">Skipped and not reviewed (${s.skipped + s.notReviewed})</a></li>
 </ul></nav>
 <section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">Summary</h2>
-<ul class="stats">${stat(s.issues, 'issues to fix')}${stat(s.confirmed, 'confirmed findings')}${stat(s.manual, 'logged by the tester')}${stat(s.rejected, 'rejected as not a barrier')}${stat(s.skipped, 'skipped')}${stat(s.notReviewed, 'not reviewed')}</ul>
-<p class="note">Rejected findings stay in this report as feedback on the automated checks. A tester's decision never changes a finding's tier.${s.notReviewed ? ` ${s.notReviewed} of ${s.inScope} findings were not reviewed yet; they are listed at the end.` : ''}</p>
+<ul class="stats">${stat(s.issues, 'issues to fix')}${stat(s.confirmed, 'confirmed findings')}${stat(s.manual, 'logged by the tester')}${stat(s.rejected, 'rejected as not a barrier')}${stat(s.skipped, 'skipped')}${stat(s.notReviewed, 'not reviewed')}${s.carried ? stat(s.carried, 'carried from an earlier review') : ''}</ul>
+<p class="note">Rejected findings stay in this report as feedback on the automated checks. A tester's decision never changes a finding's tier.${s.carried ? ` ${s.carried} decisions were carried from an earlier review because nothing they depend on had changed; each one says so.` : ''}${s.notReviewed ? ` ${s.notReviewed} of ${s.inScope} findings were not reviewed yet; they are listed at the end.` : ''}</p>
 </section>
 <section id="criteria" aria-labelledby="criteria-h"><h2 id="criteria-h">Success criteria covered</h2>
 <p>"Covered" means the tester decided at least one finding for the criterion or logged an issue against it. It does not mean the criterion was fully tested on every page.</p>

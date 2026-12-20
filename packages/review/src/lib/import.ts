@@ -33,11 +33,14 @@ export interface ImportSummary {
   unknown: string[];
   /** Findings that already had a live verdict: live decisions are kept. */
   keptLive: number;
+  /** Verdicts carried from an earlier session that a fresh answer replaced (#178). */
+  replacedCarried: number;
 }
 
 /**
  * Merges answers from the HTML report into a session. "no" becomes `confirmed`, "yes" becomes
- * `rejected`. A verdict the tester already gave on the live page wins over an imported answer.
+ * `rejected`. A verdict the tester already gave on the live page in this session wins over an
+ * imported answer; a verdict carried from an earlier session does not (the answer is newer).
  */
 export function importReportAnswers(
   session: ReviewSession,
@@ -51,7 +54,13 @@ export function importReportAnswers(
     );
   }
   const ids = new Set(session.findings.map((f) => f.id));
-  const summary: ImportSummary = { imported: 0, unanswered: 0, unknown: [], keptLive: 0 };
+  const summary: ImportSummary = {
+    imported: 0,
+    unanswered: 0,
+    unknown: [],
+    keptLive: 0,
+    replacedCarried: 0,
+  };
   let next = session;
   for (const a of parsed.data.answers) {
     if (!a.answer) {
@@ -62,10 +71,12 @@ export function importReportAnswers(
       summary.unknown.push(a.findingId);
       continue;
     }
-    if (next.verdicts[a.findingId]?.source === 'live') {
+    const had = next.verdicts[a.findingId];
+    if (had?.source === 'live' && !had.carried) {
       summary.keptLive++;
       continue;
     }
+    if (had?.carried) summary.replacedCarried++;
     next = applyVerdict(next, {
       findingId: a.findingId,
       verdict: answerToVerdict(a.answer),

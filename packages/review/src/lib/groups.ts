@@ -20,6 +20,9 @@ import { applyVerdict } from './session.js';
  *   are not the same problem, or the problem differs between them.
  * - Skip never spreads: skipping the representative withdraws an earlier group decision and leaves
  *   the other instances not reviewed.
+ * - Verdicts carried from an earlier session (carry.ts) that an earlier group decision applied
+ *   keep `group.applied`: a new decision for the group, or a disagreeing spot-check, replaces them;
+ *   a skip does not. Carried verdicts the tester gave on the instance itself count as its own.
  */
 
 /** Instances opened to check an "apply to all, spot-check" decision. */
@@ -70,22 +73,26 @@ export function pickSpotChecks(
   return picked.map((f) => f.id);
 }
 
-/** Verdicts without the ones copied from the decision of group `key`. */
+/**
+ * Verdicts without the ones copied from a decision of group `key`. `keepCarried`: keep the ones
+ * carried from an earlier session (#178), which no decision in this session made.
+ */
 function withoutApplied(
   verdicts: ReviewSession['verdicts'],
   key: string,
+  keepCarried = false,
 ): { verdicts: ReviewSession['verdicts']; removed: number } {
   const out: ReviewSession['verdicts'] = {};
   let removed = 0;
   for (const [id, v] of Object.entries(verdicts)) {
-    if (v.group?.key === key && v.group.applied) removed++;
+    if (v.group?.key === key && v.group.applied && !(keepCarried && v.carried)) removed++;
     else out[id] = v;
   }
   return { verdicts: out, removed };
 }
 
-function withoutDecision(session: ReviewSession, key: string): ReviewSession {
-  const { verdicts } = withoutApplied(session.verdicts, key);
+function withoutDecision(session: ReviewSession, key: string, keepCarried = false): ReviewSession {
+  const { verdicts } = withoutApplied(session.verdicts, key, keepCarried);
   const { [key]: _dropped, ...groups } = session.groups ?? {};
   return { ...session, verdicts, groups };
 }
@@ -130,11 +137,15 @@ export function applyGroupVerdict(
   const representative = group.findings.find((f) => f.id === input.findingId);
   if (!representative) throw new Error(`no finding ${input.findingId} in this group`);
   const now = input.now ?? new Date();
-  let next = withoutDecision(session, key);
   const { mode: _mode, random: _random, ...verdictInput } = input;
   if (input.verdict === 'skipped') {
-    return { session: applyVerdict(next, verdictInput) };
+    // Skip never spreads: it withdraws this session's group decision, but not the verdicts
+    // carried from an earlier session (#178), which no decision of this session made.
+    return { session: applyVerdict(withoutDecision(session, key, true), verdictInput) };
   }
+  // A new decision replaces the applied verdicts of the group, carried ones included: they are
+  // copies of an older decision for the same problem.
+  let next = withoutDecision(session, key);
   const mode = input.mode ?? 'all';
   next = applyVerdict(next, { ...verdictInput, group: { key, applied: false } });
   const others = group.findings.filter((f) => f.id !== representative.id);
