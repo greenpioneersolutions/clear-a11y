@@ -323,7 +323,7 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
         confidence: 0.6,
         message: `These floated boxes are shown as ${g.columns.length} columns, each with a heading over its own text, like ${quote(b.heading.text, 50)} over ${quote(b.content.text, 40)}. A screen reader reads the boxes row by row, so after ${quote(b.heading.text, 50)} it reads ${quote(next.text, 50)} from another column before the text under the heading.`,
         question:
-          'Is each column meant to be read top to bottom, its heading and then its text? If yes, a screen reader reads the columns mixed together, in a different order than everyone else reads them.',
+          'A screen reader reads these columns mixed together, row by row. Is each column meant to be read top to bottom, its heading and then its text?',
         evidence: {
           announcement: reading.slice(0, 12).join(' / '),
           data: {
