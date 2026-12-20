@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-clipped-shadow.html",
+  "title": "Checkout: delivery card component clips its note under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-clipped-shadow#1",
+      "wcag": ["1.4.12"],
+      "selector": "#delivery-card >>> #delivery-note",
+      "layer": "visual",
+      "description": "Inside the delivery card's open shadow root, the one-line note has a fixed height sized to a tight line height; with WCAG text spacing (line height 1.5) the text is cut off.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

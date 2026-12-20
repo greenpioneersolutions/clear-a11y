@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: delivery card component adapts to text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      delivery-card { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Correct pattern: the component's note has a minimum height and no clipping, so it grows
+           with the spacing inside the shadow root. -->
+      <delivery-card id="delivery-card">
+        <template shadowrootmode="open">
+          <style>
+            .card { border: 1px solid #555; padding: 12px; max-width: 320px; }
+            .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
+            #delivery-note { min-height: 1.2em; line-height: 1.1; margin: 0; }
+          </style>
+          <div class="card">
+            <h2>Delivery</h2>
+            <p id="delivery-note">Arrives Tuesday</p>
+          </div>
+        </template>
+      </delivery-card>
+    </main>
+  </body>
+</html>

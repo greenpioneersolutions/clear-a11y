@@ -49,6 +49,10 @@ const OK_PAGES = [
   'visual/text-not-resizable-ok.html',
   'visual/control-text-not-resized-ok.html',
   'visual/text-spacing-clipped-ok.html',
+  // #212: inline !important spacing that meets the minimums, and a component in a shadow root
+  // whose note grows with the spacing.
+  'visual/text-spacing-inline-important-ok.html',
+  'visual/text-spacing-clipped-shadow-ok.html',
   'visual/text-overlap-ok.html',
   'visual/contrast-over-background-ok.html',
   // #188: text in a modern color syntax, in an open shadow root and in a same-origin frame.
@@ -272,6 +276,87 @@ describe('engine-visual (integration)', () => {
         ruleId: 'visual/text-spacing-clipped',
         selector: '#card-text',
       });
+    });
+
+    it('names the CSS that clips and suggests min-height (C36)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-clipped.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#shipping-note',
+      });
+      expect(f.fix).toContain('`min-height: 1.2em`');
+      expect(f.message).toContain('`height: 1.2em`');
+      expect(f.evidence.data?.['cause']).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            property: 'height',
+            value: '1.2em',
+            selector: '#shipping-note',
+          }),
+        ]),
+      );
+    });
+
+    it('reports spacing locked by inline !important, likely (ACT 24afc2, 9e45ec, 78fd32)', async () => {
+      const findings = await scan('visual/text-spacing-inline-important.html');
+      for (const selector of ['#opening-hours', '#returns-note', '#pickup-note']) {
+        const f = expectFinding(findings, {
+          ruleId: 'visual/text-spacing-inline-important',
+          selector,
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.wcag).toEqual(['1.4.12']);
+      }
+      expect(
+        findings.find((f) => f.target.selector === '#pickup-note')?.evidence.data?.['failures'],
+      ).toEqual([expect.objectContaining({ property: 'line-height', usedPx: 20, requiredPx: 30 })]);
+    });
+
+    it('overrides an inline !important line height to find the clipped note', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-clipped-inline.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#stock-note',
+      });
+      expect(f.tier).toBe('violation');
+    });
+
+    it('applies the spacing inside an open shadow root', async () => {
+      const findings = await scan('visual/text-spacing-clipped-shadow.html');
+      const f = findings.find(
+        (x) =>
+          x.ruleId === 'visual/text-spacing-clipped' &&
+          x.target.selector.startsWith('#delivery-card >>> '),
+      );
+      expect(f?.tier).toBe('violation');
+    });
+
+    it('asks about an ellipsis that hides more of the line, as for 1.4.4', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-truncated.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#item-name',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/another way/);
+    });
+
+    it('puts back every style attribute and shadow root style it changed', async () => {
+      const fx = await harness.open('visual/text-spacing-clipped-inline.html');
+      const before = await fx.page.evaluate(
+        () => document.getElementById('stock-note')?.getAttribute('style') ?? null,
+      );
+      await createVisualEngine().run(fx.ctx);
+      const after = await fx.page.evaluate(
+        () => document.getElementById('stock-note')?.getAttribute('style') ?? null,
+      );
+      expect(after).toBe(before);
+      await fx.close();
+
+      const shadow = await harness.open('visual/text-spacing-clipped-shadow.html');
+      await createVisualEngine().run(shadow.ctx);
+      const sheets = await shadow.page.evaluate(
+        () => document.getElementById('delivery-card')?.shadowRoot?.adoptedStyleSheets.length,
+      );
+      expect(sheets).toBe(0);
+      await shadow.close();
     });
 
     it('removes the spacing overrides afterwards', async () => {

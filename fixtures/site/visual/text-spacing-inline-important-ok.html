@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store notices: inline spacing that meets the minimums</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .notice { max-width: 220px; font-size: 20px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Store notices</h1>
+      <!-- Correct pattern: style attributes that set spacing with !important, but at or above the
+           WCAG 1.4.12 minimums, so nothing people need is locked out (ACT 24afc2, 9e45ec and 78fd32
+           Passed Examples). -->
+      <p id="opening-hours" style="letter-spacing: 0.15em !important">
+        We are open every day from nine in the morning until six in the evening.
+      </p>
+      <p id="returns-note" style="word-spacing: 0.2em !important">
+        Returns are free within sixty days of delivery, with or without a receipt.
+      </p>
+      <p id="pickup-note" class="notice" style="line-height: 30px !important">
+        Orders placed before noon can be picked up at the front desk the same afternoon.
+      </p>
+      <!-- The wrapper's tight value reaches no text: the paragraph sets its own (ACT 24afc2 Passed
+           Example 6). -->
+      <div style="letter-spacing: 0.1em !important">
+        <p id="gift-note" style="letter-spacing: 0.2em !important">Gift wrapping is free all year.</p>
+      </div>
+    </main>
+  </body>
+</html>

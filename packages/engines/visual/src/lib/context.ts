@@ -23,6 +23,8 @@ export interface EmitInput {
   wcag?: string[];
   evidence?: Evidence;
   question?: string;
+  /** A fix written for this finding; the rule's general fix otherwise. */
+  fix?: string;
   confidence?: number;
   /** Take a screenshot crop of the selector now (while the page shows the problem). */
   screenshot?: boolean;
@@ -80,7 +82,7 @@ export class VisualRun {
       target: { selector: input.selector },
       evidence,
       message: input.message,
-      fix: rule.fix,
+      fix: input.fix ?? rule.fix,
       ...(input.question ? { question: input.question } : {}),
     });
     // One finding per rule + target: keep the most severe.
