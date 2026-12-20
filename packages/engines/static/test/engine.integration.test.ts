@@ -105,4 +105,25 @@ describe('engine-static (integration)', () => {
   it('reports nothing on the color-contrast page example (docs/rules/static/color-contrast.md)', async () => {
     expect(await scan('static/color-contrast-ok.html')).toEqual([]);
   });
+
+  it("settles questions the state's own open popup causes (#255)", async () => {
+    const path = 'states/context-change-on-input-custom-ok.html';
+    // The combobox names a listbox that is on the page: no aria-controls question.
+    expectNoFinding(await scan(path), {
+      ruleId: 'static/aria-valid-attr-value',
+      selector: '#region',
+    });
+    for (const [state, trigger] of [
+      ['menu:open#region-list', '#region'],
+      ['combobox:open#city-list', '#city-combobox'],
+    ] as const) {
+      const { ctx } = await harness.open(path, {
+        state,
+        stateMeta: { kind: 'menu', triggerSelector: trigger, replay: (p) => p.click(trigger) },
+      });
+      // The open listbox covers the stores and the size list: their contrast is measured in the
+      // default state, so axe's overlap questions are dropped here.
+      expectNoFinding(await createStaticEngine().run(ctx), { ruleId: 'static/color-contrast' });
+    }
+  });
 });

@@ -1,5 +1,5 @@
 import type { AxeResults } from 'axe-core';
-import { axeTargetToSelector, mapAxeResults, wcagFromTags } from './map-axe.js';
+import { axeReason, axeTargetToSelector, mapAxeResults, wcagFromTags } from './map-axe.js';
 
 const page = { url: 'http://127.0.0.1/x.html', state: 'default', viewport: 'desktop' };
 
@@ -58,6 +58,40 @@ describe('mapAxeResults', () => {
     const [f] = mapAxeResults(results, page);
     expect(f?.tier).toBe('needs-review');
     expect(f?.question).toMatch(/4\.5:1/);
+  });
+
+  it("keeps axe's reason for a question, and none for a violation", () => {
+    const contrast = rule(
+      'color-contrast',
+      ['wcag2aa', 'wcag143'],
+      [{ target: ['#stores > li'], html: '<li>' }],
+    );
+    contrast.nodes[0]!.any = [
+      { id: 'color-contrast', data: { messageKey: 'bgOverlap', fgColor: '#1a1a1a' } },
+    ] as never;
+    const results = { violations: [], incomplete: [contrast] } as unknown as AxeResults;
+    expect(mapAxeResults(results, page)[0]?.evidence.data).toMatchObject({
+      axeRule: 'color-contrast',
+      axeReason: 'bgOverlap',
+    });
+    const asViolation = { violations: [contrast], incomplete: [] } as unknown as AxeResults;
+    expect(mapAxeResults(asViolation, page)[0]?.evidence.data).not.toHaveProperty('axeReason');
+  });
+
+  it('reads the reason from any check list, and skips checks without one', () => {
+    expect(
+      axeReason({
+        any: [],
+        all: [{ id: 'aria-valid-attr-value', data: { messageKey: 'controlsWithinPopup' } }],
+        none: [],
+      } as never),
+    ).toBe('controlsWithinPopup');
+    expect(
+      axeReason({ any: [{ id: 'x', data: ['aria-x="y"'] }], all: [], none: [] } as never),
+    ).toBe(undefined);
+    expect(axeReason({ any: [{ id: 'x', data: null }], all: [], none: [] } as never)).toBe(
+      undefined,
+    );
   });
 
   it('drops rules without WCAG success criteria', () => {

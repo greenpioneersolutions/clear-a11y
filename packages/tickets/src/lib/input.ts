@@ -37,8 +37,10 @@ export interface TicketInput {
   repoRoot?: string;
   /** Tool version that produced the input. */
   toolVersion?: string;
-  /** When the newest run finished. */
+  /** When the newest run finished. With `targets`, it names the scan a review session reviewed. */
   finishedAt: string;
+  /** What the newest run scanned (URLs, `repo:` paths, `app://` ids). */
+  targets: string[];
 }
 
 export interface ParseInputOptions {
@@ -58,6 +60,7 @@ function fromScan(result: ScanResult, options: ParseInputOptions): TicketInput {
     ...(repoRoot ? { repoRoot } : {}),
     toolVersion: result.tool.version,
     finishedAt: result.finishedAt,
+    targets: result.targets,
   };
   if (!result.retest) {
     if (options.newOnly)
@@ -113,6 +116,7 @@ export function parseTicketInput(json: string, options: ParseInputOptions = {}):
       scanKind: repoRoot ? 'repo' : 'url',
       ...(repoRoot ? { repoRoot } : {}),
       finishedAt: diff.current.finishedAt,
+      targets: diff.current.targets,
     };
   }
   const parsed = ScanResultSchema.safeParse(data);

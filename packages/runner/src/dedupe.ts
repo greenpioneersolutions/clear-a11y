@@ -39,12 +39,18 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
  *   (`needs-review`), the visual `violation` wins on tier. When the target is listed in
  *   `visual.targetSizeEquivalent`, the visual finding is `needs-review` and an axe `violation`
  *   on the same target wins on tier: the merge never lowers a tier (#207).
+ * - axe-core's `avoid-inline-spacing` and engine-visual's `visual/text-spacing-inline-important`
+ *   both report a style attribute that locks letter or word spacing with `!important` (1.4.12).
+ *   engine-visual also measures line height and `normal` values, which axe can pass. axe's rule
+ *   comes first so its finding id stays the same when both agree; the merged finding keeps the
+ *   visual layer's measured values in `evidence.data`.
  */
 export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/label-content-name-mismatch', 'at/label-in-name', 'voice/no-match'],
   ['at/role-missing', 'voice/non-actionable-match', 'voice/hidden-from-numbers'],
   ['static/link-in-text-block', 'visual/link-color-only'],
   ['visual/target-size', 'static/target-size'],
+  ['static/avoid-inline-spacing', 'visual/text-spacing-inline-important'],
 ];
 
 /**

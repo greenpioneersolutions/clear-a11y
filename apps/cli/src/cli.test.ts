@@ -2,7 +2,14 @@ import { mkdtempSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createFinding, diffScans, summarize, type ScanResult } from '@clear-a11y/core';
+import {
+  createFinding,
+  diffScans,
+  summarize,
+  type Finding,
+  type ScanResult,
+} from '@clear-a11y/core';
+import { applyVerdict, createSession, saveSession } from '@clear-a11y/review';
 import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import {
   scanRepo,
@@ -398,6 +405,80 @@ describe('program', () => {
     const bad = io();
     expect(await run(['issues', reportFile, '--tier', 'critical'], bad.io)).toBe(1);
     expect(bad.err.join('')).toContain('--tier takes violation, likely, needs-review');
+  });
+
+  it('issues: uses the review session of the same scan, and --no-review-session ignores it', async () => {
+    const url = 'https://shop.example.com/';
+    const [kept, rejected] = ['#a', '#b'].map((selector) =>
+      createFinding({
+        ruleId: 'keyboard/focus-not-visible',
+        wcag: ['2.4.7'],
+        tier: 'violation',
+        confidence: 0.9,
+        engine: 'engine-keyboard',
+        page: { url },
+        target: { selector },
+        message: `No focus indicator on ${selector}.`,
+      }),
+    ) as [Finding, Finding];
+    const result: ScanResult = {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings: [kept, rejected],
+      errors: [],
+      summary: summarize([kept, rejected]),
+    };
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-issues-review-'));
+    const reportFile = join(dir, 'report.json');
+    await writeFile(reportFile, JSON.stringify(result));
+    let session = createSession({ result, reportPath: reportFile, tester: 'Sam', id: 'rev-1' });
+    session = applyVerdict(session, { findingId: kept.id, verdict: 'confirmed' });
+    session = applyVerdict(session, { findingId: rejected.id, verdict: 'rejected' });
+    await saveSession(join(dir, 'review', 'rev-1'), session);
+
+    const h = io();
+    expect(
+      await run(['issues', reportFile, '--tracker', 'csv', '--json'], {
+        ...h.io,
+        env: {},
+      }),
+    ).toBe(0);
+    const plan = JSON.parse(h.out.join(''));
+    expect(plan.review).toEqual({ session: 'rev-1', rejected: 1, confirmed: 1 });
+    expect(plan.actions.map((a: { key: string }) => a.key)).toEqual([kept.id]);
+
+    const off = io();
+    expect(
+      await run(['issues', reportFile, '--tracker', 'csv', '--json', '--no-review-session'], {
+        ...off.io,
+        env: {},
+      }),
+    ).toBe(0);
+    const all = JSON.parse(off.out.join(''));
+    expect(all.review).toBeUndefined();
+    expect(all.actions).toHaveLength(2);
+
+    const given = io();
+    expect(
+      await run(
+        [
+          'issues',
+          reportFile,
+          '--tracker',
+          'csv',
+          '--review-session',
+          join(dir, 'review', 'rev-1'),
+        ],
+        { ...given.io, env: {} },
+      ),
+    ).toBe(0);
+    expect(given.out.join('')).toContain(
+      'Review session rev-1: 1 finding(s) a reviewer marked not a problem are not filed; 1 filed finding(s) were confirmed by a reviewer.',
+    );
   });
 
   it('refuses to watch a site that is not on this machine', async () => {

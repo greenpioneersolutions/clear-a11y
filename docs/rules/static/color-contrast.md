@@ -21,6 +21,8 @@ When axe can't tell what is behind the text, for example a background image, a g
 
 axe also asks when an element shows only symbols, such as an arrow link (`→`) or a check mark (`✓`): "only non-text characters". WCAG counts characters used as symbols as non-text content, so the bar is the 3:1 of SC 1.4.11, not 4.5:1. The visual layer measures those symbols on any background ([`visual/symbol-contrast`](../visual/symbol-contrast.md)): at 3:1 or more the question is dropped, and below 3:1 it becomes a measured finding.
 
+axe also asks when another element is drawn over the text ("overlapped by another element"). In a state the state explorer opened on purpose, such as an open listbox or menu, the popup is meant to cover the page under it. When the only thing drawn over the text is that state's open popup (what an expanded control names in `aria-controls`, laid over the page with absolute or fixed positioning, or an open `<dialog>` or popover), the question is dropped: the text is measured in the default state, where it is visible. Questions about the popup's own text, about text covered by anything else, and every question in the default state stay.
+
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
 ## Who it affects
