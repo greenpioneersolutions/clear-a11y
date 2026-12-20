@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find a walk: result counts and character counts not announced</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      input, select, textarea { font: inherit; }
+      textarea { max-width: 100%; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find a walk</h1>
+      <!-- Seeded barriers (WCAG 4.1.3). Expected findings live in
+           fixtures/expected/at/status-message-triggers.json. Each status message below is
+           written into a plain paragraph, not a live region, and focus stays on the field:
+           1. Typing into "Search walks" updates the result count (after a 300 ms debounce).
+           2. Choosing another "Sort by" option says how the list is sorted.
+           3. Ticking "Dog-friendly only" updates the "Showing N of 6 walks" count.
+           4. Typing into "Trip notes" updates the characters-left count. -->
+      <label for="walk-search">Search walks</label>
+      <input id="walk-search" type="search" />
+      <p id="search-count">6 walks found</p>
+
+      <label for="walk-sort">Sort by</label>
+      <select id="walk-sort">
+        <option value="name">Name</option>
+        <option value="distance">Distance</option>
+      </select>
+      <p id="sort-status">Sorted by name</p>
+
+      <p>
+        <input id="dog-friendly" type="checkbox" />
+        <label for="dog-friendly">Dog-friendly only</label>
+      </p>
+      <p id="filter-count">Showing 6 of 6 walks</p>
+
+      <ul id="walk-list">
+        <li data-dogs="yes">Ridge loop, 5 km</li>
+        <li data-dogs="no">Harbour steps, 3 km</li>
+        <li data-dogs="yes">Beech wood, 4 km</li>
+        <li data-dogs="no">Castle hill, 7 km</li>
+        <li data-dogs="yes">River path, 2 km</li>
+        <li data-dogs="yes">Moor edge, 9 km</li>
+      </ul>
+
+      <label for="trip-notes">Trip notes</label>
+      <textarea id="trip-notes" rows="3" cols="40" maxlength="200" aria-describedby="notes-count"></textarea>
+      <p id="notes-count">You have 200 characters left</p>
+    </main>
+    <script>
+      const items = Array.from(document.querySelectorAll('#walk-list li'));
+      const search = document.getElementById('walk-search');
+      const dogs = document.getElementById('dog-friendly');
+      const apply = () => {
+        const q = search.value.trim().toLowerCase();
+        let shown = 0;
+        for (const li of items) {
+          const match = li.textContent.toLowerCase().includes(q) && (!dogs.checked || li.dataset.dogs === 'yes');
+          li.hidden = !match;
+          if (match) shown += 1;
+        }
+        return shown;
+      };
+      let timer;
+      search.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const shown = apply();
+          document.getElementById('search-count').textContent =
+            shown ? `${shown} walks found` : 'No walks found';
+        }, 300);
+      });
+      document.getElementById('walk-sort').addEventListener('change', (e) => {
+        const by = e.target.value;
+        const list = document.getElementById('walk-list');
+        const km = (li) => Number(li.textContent.match(/(\d+) km/)[1]);
+        items
+          .slice()
+          .sort((a, b) => (by === 'distance' ? km(a) - km(b) : a.textContent.localeCompare(b.textContent)))
+          .forEach((li) => list.append(li));
+        document.getElementById('sort-status').textContent = `Sorted by ${by}`;
+      });
+      dogs.addEventListener('change', () => {
+        document.getElementById('filter-count').textContent = `Showing ${apply()} of 6 walks`;
+      });
+      const notes = document.getElementById('trip-notes');
+      notes.addEventListener('input', () => {
+        document.getElementById('notes-count').textContent =
+          `You have ${200 - notes.value.length} characters left`;
+      });
+    </script>
+  </body>
+</html>

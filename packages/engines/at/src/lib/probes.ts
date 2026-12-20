@@ -14,14 +14,6 @@ import {
   expandedStateMissingRule,
   toggledContent,
 } from '../rules/expanded-state-missing.js';
-import {
-  detectLiveRegionInsertedWithContent,
-  liveRegionInsertedWithContentRule,
-} from '../rules/live-region-inserted-with-content.js';
-import {
-  detectStatusMessageNotAnnounced,
-  statusMessageNotAnnouncedRule,
-} from '../rules/status-message-not-announced.js';
 import { formatAnnouncements, reduceAnnouncements } from './announcements.js';
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
@@ -29,9 +21,12 @@ import { hasReadableText } from './normalize-name.js';
 import { probeInteractions, type ProbeDriver } from './interaction-probes.js';
 import { installListenerSpy } from './listener-spy.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
+import { judgeStatusMessages, type StatusObservation } from './status-messages.js';
+import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
+import { installTransientWatcher, type WatchedMessage } from './transient-messages.js';
 
-/** At most this many messages are reported per probe. */
-const MAX_MESSAGES = 3;
+/** What triggered an observed announcement (ADR 0018 observations). */
+type TriggerAction = 'press' | 'submit' | 'replay' | 'input' | 'change';
 
 interface ButtonInfo {
   selector: string;
@@ -64,10 +59,12 @@ interface FieldAnalysis {
  * Drives the page with the announcement recorder installed. Every probe starts from a fresh
  * load (`page.addInitScript` installs the recorder before the page's own scripts).
  */
-export class Prober implements ProbeDriver {
+export class Prober implements ProbeDriver, StatusFieldDriver {
   private navigated = false;
   private cut = false;
   private readonly deadline: number;
+  /** Time spent listening for late messages on this page (ms), capped by `lateBudgetMs`. */
+  private lateSpentMs = 0;
 
   constructor(
     readonly ctx: PageContext,
@@ -78,6 +75,10 @@ export class Prober implements ProbeDriver {
 
   get page(): Page {
     return this.ctx.page;
+  }
+
+  get settings(): AtConfig {
+    return this.config;
   }
 
   /**
@@ -103,6 +104,11 @@ export class Prober implements ProbeDriver {
     return probeInteractions(this);
   }
 
+  /** Status messages after typing into fields and changing selects and checkboxes (4.1.3). */
+  probeFields(): Promise<Finding[]> {
+    return probeStatusFields(this);
+  }
+
   async install(): Promise<void> {
     await this.page.addInitScript(installHelpers);
     await this.page.addInitScript(installAtRecorder);
@@ -119,19 +125,58 @@ export class Prober implements ProbeDriver {
     await this.page.evaluate(installHelpers);
     await this.page.evaluate(installAtRecorder);
     await this.page.evaluate(installListenerSpy);
+    // Notices messages that come late or go away again during a probe (and timers that may
+    // still show one). After the page's own scripts, so loading timers aren't counted.
+    await this.page.evaluate(installTransientWatcher);
     if (replay && this.ctx.stateMeta?.replay) await this.ctx.stateMeta.replay(this.page);
     this.navigated = false;
   }
 
   private async settle(): Promise<ProbeReport> {
-    const { settleMs, maxSettleMs } = this.config;
-    return this.page.evaluate(
-      async ([q, m]) => {
-        await window.__clearA11yAt!.quiet(q, m);
-        return window.__clearA11yAt!.report();
+    return (await this.settleWatched()).report;
+  }
+
+  /**
+   * Waits for the DOM to settle, then, while a timer the action started is due to fire within the
+   * late window (`at.lateMessageMs`, from a per-page budget), keeps listening and settles again,
+   * so a toast shown after a slow save is caught. Reports what the recorder heard and what the
+   * transient watcher saw appear and go.
+   */
+  private async settleWatched(listenLate = true): Promise<StatusObservation> {
+    const { settleMs, maxSettleMs, lateMessageMs, lateBudgetMs } = this.config;
+    const late = listenLate
+      ? Math.max(
+          0,
+          Math.min(lateMessageMs, lateBudgetMs - this.lateSpentMs, this.deadline - Date.now()),
+        )
+      : 0;
+    const out = await this.page.evaluate(
+      async ([q, m, lateMs]) => {
+        const at = window.__clearA11yAt!;
+        const tw = window.__clearA11yTransient;
+        await at.quiet(q, m);
+        const start = performance.now();
+        let waited = 0;
+        if (tw && lateMs > 0) {
+          const sleep = () => new Promise<void>((r) => setTimeout(r, 50));
+          let elapsed = 0;
+          while (elapsed < lateMs && tw.due(lateMs - elapsed)) {
+            await sleep();
+            elapsed = performance.now() - start;
+          }
+          if (elapsed > 0) await at.quiet(q, Math.max(q, m));
+          waited = performance.now() - start;
+        }
+        return {
+          report: at.report(),
+          messages: tw ? tw.report(m + waited) : [],
+          waited,
+        };
       },
-      [settleMs, maxSettleMs] as const,
+      [settleMs, maxSettleMs, late] as const,
     );
+    this.lateSpentMs += out.waited;
+    return { report: out.report, messages: out.messages as WatchedMessage[] };
   }
 
   /**
@@ -140,7 +185,7 @@ export class Prober implements ProbeDriver {
    */
   private observe(
     report: ProbeReport,
-    trigger: { selector: string; action: 'press' | 'submit' | 'replay' } | undefined,
+    trigger: { selector: string; action: TriggerAction } | undefined,
   ): void {
     if (!this.ctx.recordObservation) return;
     for (const a of reduceAnnouncements(report.announcements)) {
@@ -158,29 +203,63 @@ export class Prober implements ProbeDriver {
   private async press(
     selector: string,
     action: 'press' | 'submit' = 'press',
+    listenLate = true,
   ): Promise<ProbeReport | undefined> {
-    const found = await this.page.evaluate((sel) => {
-      const el = document.querySelector(sel);
-      if (!el) return false;
-      window.__clearA11yAt!.mark(el);
-      (el as HTMLElement).focus();
-      return true;
-    }, selector);
+    return (await this.pressWatched(selector, action, listenLate))?.report;
+  }
+
+  private pressWatched(
+    selector: string,
+    action: 'press' | 'submit' = 'press',
+    listenLate = true,
+  ): Promise<StatusObservation | undefined> {
+    return this.act(selector, action, false, listenLate, async () => {
+      try {
+        await this.page
+          .locator(selector)
+          .first()
+          .click({ force: true, timeout: 2_000, noWaitAfter: true });
+      } catch {
+        await this.page
+          .evaluate((sel) => (document.querySelector(sel) as HTMLElement | null)?.click(), selector)
+          .catch(() => undefined);
+      }
+    });
+  }
+
+  /**
+   * Marks the recorder and the transient watcher with the control as the trigger, performs the
+   * action, waits for the DOM to settle (and for late messages) and reports. The control is
+   * focused after marking (a press: focus is part of it) or before (typing and changes: focusing
+   * a field may show a hint that isn't the action's message). `listenLate` keeps listening for
+   * late messages (see `settleWatched`). Undefined if the control is gone or the action left the
+   * page.
+   */
+  async act(
+    selector: string,
+    action: TriggerAction,
+    focusFirst: boolean,
+    listenLate: boolean,
+    perform: () => Promise<void>,
+  ): Promise<StatusObservation | undefined> {
+    const found = await this.page.evaluate(
+      ([sel, first]) => {
+        const el = document.querySelector(sel);
+        if (!el) return false;
+        if (first) (el as HTMLElement).focus();
+        window.__clearA11yAt!.mark(el);
+        window.__clearA11yTransient?.mark(el);
+        if (!first) (el as HTMLElement).focus();
+        return true;
+      },
+      [selector, focusFirst] as const,
+    );
     if (!found) return undefined;
-    try {
-      await this.page
-        .locator(selector)
-        .first()
-        .click({ force: true, timeout: 2_000, noWaitAfter: true });
-    } catch {
-      await this.page
-        .evaluate((sel) => (document.querySelector(sel) as HTMLElement | null)?.click(), selector)
-        .catch(() => undefined);
-    }
+    await perform();
     if (this.navigated) return undefined;
-    const report = await this.settle().catch(() => undefined);
-    if (report) this.observe(report, { selector, action });
-    return report;
+    const obs = await this.settleWatched(listenLate).catch(() => undefined);
+    if (obs) this.observe(obs.report, { selector, action });
+    return obs;
   }
 
   /** Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset. */
@@ -230,26 +309,34 @@ export class Prober implements ProbeDriver {
         await this.fresh();
         dirty = false;
       }
-      const first = await this.press(button.selector);
-      if (!first) {
+      const watched = await this.pressWatched(button.selector);
+      if (!watched) {
         dirty = true;
         continue;
       }
+      const first = watched.report;
       let reverted = false;
       if (toggledContent(first).length > 0) {
-        const second = await this.press(button.selector);
+        // Only to see whether the press undoes itself: no need to wait for late messages.
+        const second = await this.press(button.selector, 'press', false);
         reverted = second?.reverted ?? false;
       }
       // Anything that changed visibility and wasn't undone leaves the page in another state.
       dirty = first.shown.length + first.hidden.length > 0 && !reverted;
       if (first.changedText.length || first.insertedWithContent.length) dirty = true;
-      findings.push(...this.judgeButton(button, first, reverted));
+      if (watched.messages.length) dirty = true;
+      findings.push(...this.judgeButton(button, watched, reverted));
     }
     return findings;
   }
 
-  private judgeButton(button: ButtonInfo, report: ProbeReport, reverted: boolean): Finding[] {
+  private judgeButton(
+    button: ButtonInfo,
+    watched: StatusObservation,
+    reverted: boolean,
+  ): Finding[] {
     const out: Finding[] = [];
+    const report = watched.report;
     const label = button.name ? quote(button.name) : button.selector;
 
     if (
@@ -280,40 +367,14 @@ export class Prober implements ProbeDriver {
       );
     }
 
-    const silent = detectStatusMessageNotAnnounced({
-      report,
-      revealsSection: reverted || button.declaresState || button.controls,
-    });
-    for (const msg of silent.slice(0, MAX_MESSAGES)) {
-      out.push(
-        atFinding(this.ctx, statusMessageNotAnnouncedRule, {
-          selector: msg.selector,
-          confidence: 0.8,
-          message: `Pressing ${label} shows ${quote(msg.text)}, but it is not in a live region and focus does not move to it, so screen reader users are not told.`,
-          evidence: {
-            announcement: formatAnnouncements(report.announcements),
-            data: { trigger: button.selector, text: msg.text, focusAfter: report.focus.after },
-          },
-        }),
-      );
-    }
-
-    for (const region of detectLiveRegionInsertedWithContent(report.insertedWithContent).slice(
-      0,
-      MAX_MESSAGES,
-    )) {
-      out.push(
-        atFinding(this.ctx, liveRegionInsertedWithContentRule, {
-          selector: region.selector,
-          confidence: 0.75,
-          message: `Pressing ${label} inserts a ${region.politeness} live region that already contains ${quote(region.text)}. Screen readers usually ignore live regions that arrive with their message, so it is probably never spoken.`,
-          evidence: {
-            announcement: formatAnnouncements(report.announcements),
-            data: { trigger: button.selector, text: region.text },
-          },
-        }),
-      );
-    }
+    out.push(
+      ...judgeStatusMessages(
+        this.ctx,
+        watched,
+        { selector: button.selector, kind: 'press', phrase: `Pressing ${label}` },
+        { revealsSection: reverted || button.declaresState || button.controls },
+      ),
+    );
     return out;
   }
 
@@ -449,7 +510,10 @@ export class Prober implements ProbeDriver {
     if (!replay) return [];
     await this.fresh(false);
     const before = await this.fields('body');
-    await this.page.evaluate(() => window.__clearA11yAt!.mark(null));
+    await this.page.evaluate(() => {
+      window.__clearA11yAt!.mark(null);
+      window.__clearA11yTransient?.mark(null);
+    });
     await replay(this.page);
     if (this.navigated) return [];
     const report = await this.settle();

@@ -12,19 +12,28 @@ tier: likely
 
 ## What it catches
 
-A short message that appears after pressing a button ("Added to cart", "Draft saved") without being announced. The engine reloads the page with an announcement recorder installed before the page's own scripts (`page.addInitScript`). The recorder is a `MutationObserver` that knows which elements are live regions (`aria-live`, `role="status|alert|log"`, `<output>`). The engine then presses each plain button and compares:
+A short message that appears after pressing a button, typing into a search or counted field, or changing a select or checkbox ("Added to cart", "12 results", "Sorted by price", "You have 180 characters left") without being announced. The engine reloads the page with an announcement recorder installed before the page's own scripts (`page.addInitScript`). The recorder is a `MutationObserver` that knows which elements are live regions (`aria-live`, `role="status|alert|log"`, `<output>`). The engine then presses each plain button, and (in a second probe) types `abc` into search and filter fields, fields with a `maxlength` and number fields, chooses another option in selects, and ticks checkboxes and radios. It never touches a control named delete, remove, pay, buy, log out and the like. After each action it compares:
 
 - what became visible: new text, or an element that was hidden and is now shown;
+- what came and went before the probe ended (a toast removed after a second), seen by the same watcher that finds [messages that disappear too quickly](message-disappears-too-quickly.md);
 - what a screen reader would have been told: changes inside live regions that already existed;
 - where focus went.
 
-It reports when short, human-readable text (up to 200 characters with at least one letter or digit, no links or controls, not in a dialog or menu) newly appeared, nothing was announced, and focus did not move to it. Content revealed by a disclosure (`aria-expanded`, `aria-controls`, or a second press that hides it again) is not a status message.
+Candidates are short, human-readable text (up to 200 characters with at least one letter or digit, no links or controls, not in a dialog or menu) that newly appeared and doesn't have focus. After typing or a change, only text that reads like a status message counts: it has a number, or a word such as "results", "found", "sorted" or "updated". Content revealed by a disclosure (`aria-expanded`, `aria-controls`, or a second press that hides it again) is not a status message.
+
+Each candidate is then matched with what a screen reader heard. It counts as announced when at least half its words (leaving out words like "the" and "your") are in an announcement, or the other way round, so a reworded announcement ("Blue shirt added to your basket" for "Added to basket") is fine. What was heard leaves out live regions that were hidden (`display: none`, `visibility: hidden`, `hidden`, `aria-hidden="true"`) when they changed, and takes only the changed part of a region that isn't atomic. The finding's `evidence.data.reason` says why it was reported:
+
+- `nothing-announced`: nothing at all was heard.
+- `other-announced`: something was heard, but it doesn't say this message ("Basket updated" for "Saved to your favourites list"). A bare count or single word is left alone in this case, since it may be a detail of what was said, and once any message from the action was announced, the others are taken as details too.
+- `hidden-region`: the message went into a live region that was hidden, so it was never spoken.
+
+Messages can come late. After the DOM settles (250 ms of quiet, 1.5 s at most), the probe keeps listening for up to 3 s (`at.lateMessageMs`, 6 s per page at most: `at.lateBudgetMs`) while a timer the action started is due to fire, so a debounced search count or a toast shown after a slow save is caught. The finding says when the message appeared, and for a message that went away, when it went (`evidence.data.shownAtMs`, `hiddenAtMs`).
 
 "Newly appeared" means the text on screen is different from before the press. Frameworks such as Preact and React rewrite text nodes on every render, often with the same value (`0` becomes `0`, an empty message stays empty). The recorder compares each changed element's text (or, for an element created during the press, its nearest existing ancestor's text) with what it showed before, and ignores the change when nothing visible changed.
 
 ## Who it affects
 
-Screen reader users press "Add to cart" and hear nothing. They press it again, or leave thinking it failed.
+Screen reader users press "Add to cart" and hear nothing. They press it again, or leave thinking it failed. They type into a search box and don't learn that nothing matched, or fill in a text box without knowing they have run out of room.
 
 ## Tier
 
@@ -50,3 +59,10 @@ Use `role="alert"` only for urgent, time-sensitive messages.
 - Barrier: [`fixtures/site/at/status-message-not-announced.html`](../../../fixtures/site/at/status-message-not-announced.html) (revealed with `hidden`) and [`fixtures/site/at/status-message.html`](../../../fixtures/site/at/status-message.html) (text written into a plain `div`)
 - Correct pattern: [`fixtures/site/at/status-message-not-announced-ok.html`](../../../fixtures/site/at/status-message-not-announced-ok.html) and [`fixtures/site/at/ok.html`](../../../fixtures/site/at/ok.html)
 - Correct pattern (re-render churn, nothing new on screen): [`fixtures/site/at/status-rerender-ok.html`](../../../fixtures/site/at/status-rerender-ok.html)
+- Typing and changes (search count, sort order, filter count, characters left): [`fixtures/site/at/status-message-triggers.html`](../../../fixtures/site/at/status-message-triggers.html), correct pattern [`fixtures/site/at/status-message-triggers-ok.html`](../../../fixtures/site/at/status-message-triggers-ok.html)
+- Late and vanishing messages (a save confirmed after 2 s, a toast removed after 1.2 s, "Loading…" then "3 more walks loaded"): [`fixtures/site/at/status-message-late.html`](../../../fixtures/site/at/status-message-late.html), correct pattern [`fixtures/site/at/status-message-late-ok.html`](../../../fixtures/site/at/status-message-late-ok.html)
+- An unrelated announcement and a hidden status region: [`fixtures/site/at/status-message-unmatched.html`](../../../fixtures/site/at/status-message-unmatched.html), correct pattern (a reworded, visually hidden announcement) [`fixtures/site/at/status-message-unmatched-ok.html`](../../../fixtures/site/at/status-message-unmatched-ok.html)
+
+## Not covered yet
+
+Timed messages that no action starts (a session warning), successful submits ("Message sent", which the probes never trigger on purpose), whether a routine message should be `role="alert"`, and confirmation with a real screen reader. See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204).

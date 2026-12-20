@@ -60,8 +60,11 @@ export interface Observation {
   text: string;
   /** Selector of the live region that spoke. */
   region: string;
-  /** What triggered it: the control pressed or the form submitted, when known. */
-  trigger?: { selector: string; action: 'press' | 'submit' | 'replay' };
+  /**
+   * What triggered it, when known: the control pressed, the form submitted, the field typed into
+   * (`input`) or the select, checkbox or radio changed (`change`).
+   */
+  trigger?: { selector: string; action: 'press' | 'submit' | 'replay' | 'input' | 'change' };
 }
 
 /** Everything an engine needs to analyze one page in one state at one viewport. */
