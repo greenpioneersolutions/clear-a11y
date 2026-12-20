@@ -1,4 +1,5 @@
 import { compareSc, layerOf, type ExpectedPage, type Finding, type Tier } from '@clear-a11y/core';
+import { tallyCriteria, uncitedCriteria, type CriterionTally } from './criteria.js';
 import { findingMatchesIssue } from './match.js';
 import type { BenchmarkResult, Ratio } from './types.js';
 
@@ -28,11 +29,12 @@ export function scoreBenchmark(
   findingsByPage: ReadonlyMap<string, readonly Finding[]>,
   options: { label?: string; now?: Date } = {},
 ): BenchmarkResult {
-  const bySc: Record<string, { e: number; m: number }> = {};
+  const bySc: CriterionTally = {};
   const byLayer: Record<string, { e: number; m: number }> = {};
   const foundBy: Record<string, number> = {};
   const byTier: Record<Tier, number> = { violation: 0, likely: 0, 'needs-review': 0 };
   const missed: BenchmarkResult['missed'] = [];
+  const matched: NonNullable<BenchmarkResult['matched']> = [];
   const falsePositives: BenchmarkResult['falsePositives'] = [];
   const noise: BenchmarkResult['correctPatternNoise'] = [];
   let expectedIssues = 0;
@@ -79,18 +81,24 @@ export function scoreBenchmark(
 
     for (const issue of page.issues) {
       expectedIssues++;
-      const sc = issue.wcag[0] as string;
-      bySc[sc] ??= { e: 0, m: 0 };
       byLayer[issue.layer] ??= { e: 0, m: 0 };
-      bySc[sc].e++;
       byLayer[issue.layer].e++;
       const hits = findings.filter((f) => findingMatchesIssue(f, issue));
+      const uncited = uncitedCriteria(tallyCriteria(bySc, issue.wcag, hits));
       if (hits.length) {
         matchedIssues++;
-        bySc[sc].m++;
         byLayer[issue.layer].m++;
         for (const layer of new Set(hits.map((h) => layerOf(h.engine))))
           foundBy[layer] = (foundBy[layer] ?? 0) + 1;
+        matched.push({
+          page: page.page,
+          id: issue.id,
+          wcag: issue.wcag,
+          layer: issue.layer,
+          description: issue.description,
+          rules: [...new Set(hits.map((h) => h.ruleId))].sort(),
+          ...(uncited.length ? { uncited } : {}),
+        });
       } else {
         missed.push({
           page: page.page,
@@ -126,6 +134,7 @@ export function scoreBenchmark(
       Object.fromEntries(Object.entries(byLayer).map(([k, v]) => [k, ratio(v.e, v.m)])),
     ),
     foundBy: sortKeys(foundBy),
+    matched,
     missed,
     falsePositives,
     correctPatternNoise: noise,

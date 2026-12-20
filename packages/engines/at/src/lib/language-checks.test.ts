@@ -108,3 +108,80 @@ describe('judgeLanguageRead', () => {
     expect(found.every((f) => f.startsWith('at/part-language-mismatch #de'))).toBe(true);
   });
 });
+
+describe('judgeLanguageRead with the page’s other signals (#209)', () => {
+  const claims = {
+    url: 'http://localhost/fr/accueil.html',
+    contentLanguage: ['fr'],
+    ogLocale: ['fr_FR'],
+    alternates: [{ hreflang: 'fr', href: 'http://localhost/fr/accueil.html' }],
+  };
+
+  it('reports a page in another script, with the script in evidence', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'en', page: true } }, [
+      ['h1', 'Часы работы', 'html'],
+      ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
+    ]);
+    const [f, ...rest] = judgeLanguageRead(ctx, r, d);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: 'at/page-language-mismatch', tier: 'likely' });
+    expect(f!.evidence.data).toMatchObject({
+      basis: 'script',
+      declared: 'en',
+      detected: 'ru',
+      foundScript: 'Cyrl',
+    });
+    expect(f!.message).toContain('Cyrillic script');
+  });
+
+  it('asks about a short page when its metadata names another language', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'en', page: true } }, [['h1', 'Bienvenue', 'html']]),
+      claims,
+    };
+    const [f, ...rest] = judgeLanguageRead(ctx, r, d);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: 'at/page-language-mismatch', tier: 'needs-review' });
+    expect(f!.evidence.data).toMatchObject({ basis: 'claims', declared: 'en', claimed: 'fr' });
+    expect(f!.evidence.data?.['claims']).toEqual([
+      { source: 'content-language', value: 'fr' },
+      { source: 'hreflang', value: 'fr' },
+      { source: 'og:locale', value: 'fr_FR' },
+      { source: 'url-path', value: 'fr' },
+    ]);
+    expect(f!.question).toContain('lang should be "fr"');
+  });
+
+  it('adds the claims that agree to a detector finding', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'de', page: true } }, [
+        ['h1', 'Opening hours', 'html'],
+        ['p', EN, 'html'],
+      ]),
+      claims: { ...claims, url: 'http://localhost/en/home.html', contentLanguage: ['en'] },
+    };
+    const [f] = judgeLanguageRead(ctx, r, d);
+    expect(f!.evidence.data).toMatchObject({ basis: 'detector', declared: 'de', detected: 'en' });
+    expect(f!.evidence.data?.['claims']).toEqual([
+      { source: 'content-language', value: 'en' },
+      { source: 'url-path', value: 'en' },
+    ]);
+    expect(f!.message).toContain('other language claims agree');
+  });
+
+  it('leaves the correct patterns alone', async () => {
+    const d = await loadLanguageDetector();
+    const fr = {
+      ...read({ html: { lang: 'fr', page: true } }, [['h1', 'Bienvenue', 'html']]),
+      claims,
+    };
+    expect(judgeLanguageRead(ctx, fr, d)).toEqual([]);
+    const ru = read({ html: { lang: 'ru', page: true } }, [
+      ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
+    ]);
+    expect(judgeLanguageRead(ctx, ru, d)).toEqual([]);
+  });
+});

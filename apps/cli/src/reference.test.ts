@@ -58,6 +58,7 @@ describe('describeProgram', () => {
       'history',
       'history prune',
       'coverage',
+      'sample',
       'watch',
       'diff',
       'issues',

@@ -74,7 +74,7 @@ Each with `fixtures/expected/keyboard/<page>.json`, `layer: "keyboard"`, real se
 
 ## Docs to update
 
-`docs/rules/keyboard/<rule>.md` for every rule (what, who, SC, tier and why, how to fix with code, how detected, limitations), `packages/engines/keyboard/README.md`, `docs/DECISIONS.md` for thresholds.
+`docs/rules/keyboard/<rule>.md` for every rule (what, who, SC, tier and why, how to fix with code, how detected, limitations), `packages/engines/keyboard/README.md`, `docs/decisions/` for thresholds.
 
 ## Acceptance criteria
 
@@ -94,7 +94,7 @@ Each with `fixtures/expected/keyboard/<page>.json`, `layer: "keyboard"`, real se
 - **Tiers:** `violation` deterministic and high certainty; `likely`; `needs-review` with a yes/no `question`. When the WCAG reading is ambiguous, use `needs-review`.
 - **Generators:** `nx g @clear-a11y/workspace-plugin:engine keyboard`, then `:rule <name> --engine=keyboard --wcag=...` for each rule. Run `pnpm nx sync`.
 - **Offline:** localhost fixtures only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`. Write needed changes under "Pending core changes" in `docs/DECISIONS.md`. Your only runner change is one line in `src/engines.ts`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`. Write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`. Your only runner change is one line in `src/engines.ts`.
 
 ### Pitfalls and hints
 

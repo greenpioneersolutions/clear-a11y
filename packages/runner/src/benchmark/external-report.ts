@@ -1,4 +1,5 @@
 import { compareSc, getSuccessCriterion, type Tier } from '@clear-a11y/core';
+import { PER_CRITERION_NOTE } from './criteria.js';
 import { gapsToMarkdown } from './gaps.js';
 import type { ExternalBenchmarkResult } from './external.js';
 import type { BenchmarkResult } from './types.js';
@@ -66,6 +67,8 @@ export function externalBenchmarkToMarkdown(r: ExternalBenchmarkResult): string 
     '',
     '## Recall by WCAG success criterion',
     '',
+    PER_CRITERION_NOTE,
+    '',
     `| SC | Title | All sources | ${r.sources.map((s) => s.source.id).join(' | ')} |`,
     `|---|---|---|${r.sources.map(() => '---').join('|')}|`,
   );
@@ -94,6 +97,8 @@ export function externalBenchmarkToMarkdown(r: ExternalBenchmarkResult): string 
   }
   lines.push('', '## Missed issues, by success criterion', '');
   lines.push(gapTable(r));
+  lines.push('', '## Results by page', '');
+  lines.push(pageTable(r));
   if (o.gaps) lines.push(...gapsToMarkdown(o.gaps));
   return lines.join('\n') + '\n';
 }
@@ -141,11 +146,15 @@ export interface GapRow {
   examples: string[];
 }
 
-/** Missed external issues grouped by primary success criterion, most frequent first. */
+/**
+ * Missed external issues grouped by success criterion, most frequent first. An issue is missed under
+ * a criterion it lists when no matching finding cites that criterion (rule in `criteria.ts`): a
+ * missed issue counts under each of its criteria, and a matched one under the criteria its findings
+ * don't cite. Each row's `missed` is that criterion's expected minus matched in `bySc`.
+ */
 export function externalGaps(r: ExternalBenchmarkResult): GapRow[] {
   const rows = new Map<string, GapRow>();
-  for (const m of r.overall.missed) {
-    const sc = m.wcag[0] as string;
+  const add = (sc: string, page: string, description: string) => {
     const row = rows.get(sc) ?? {
       sc,
       title: scTitle(sc),
@@ -155,12 +164,87 @@ export function externalGaps(r: ExternalBenchmarkResult): GapRow[] {
       examples: [],
     };
     row.missed++;
-    const src = sourceOf(m.page);
+    const src = sourceOf(page);
     row.bySource[src] = (row.bySource[src] ?? 0) + 1;
-    if (row.examples.length < 3) row.examples.push(`${src}: ${m.description}`);
+    if (row.examples.length < 3) row.examples.push(`${src}: ${description}`);
     rows.set(sc, row);
-  }
+  };
+  for (const m of r.overall.missed)
+    for (const sc of new Set(m.wcag)) add(sc, m.page, m.description);
+  for (const m of r.overall.matched ?? [])
+    for (const sc of m.uncited ?? []) add(sc, m.page, m.description);
   return [...rows.values()].sort((a, b) => b.missed - a.missed || compareSc(a.sc, b.sc));
+}
+
+export interface PageRow {
+  page: string;
+  expected: number;
+  found: number;
+  /** Rules whose findings matched an expected issue on the page. */
+  rules: string[];
+  /** Criteria of the page's missed issues. */
+  missed: string[];
+  /** Criteria that matched issues list but no matching finding cites. */
+  uncited: string[];
+}
+
+/** Found and missed expected issues per external page, with the rules that earned each match. */
+export function externalPages(r: ExternalBenchmarkResult): PageRow[] {
+  const rows = new Map<string, PageRow>();
+  const row = (page: string) => {
+    const x = rows.get(page) ?? {
+      page,
+      expected: 0,
+      found: 0,
+      rules: [],
+      missed: [],
+      uncited: [],
+    };
+    rows.set(page, x);
+    return x;
+  };
+  const addAll = (into: string[], items: readonly string[]) => {
+    for (const i of items) if (!into.includes(i)) into.push(i);
+  };
+  for (const m of r.overall.matched ?? []) {
+    const x = row(m.page);
+    x.expected++;
+    x.found++;
+    addAll(x.rules, m.rules);
+    addAll(x.uncited, m.uncited ?? []);
+  }
+  for (const m of r.overall.missed) {
+    const x = row(m.page);
+    x.expected++;
+    addAll(x.missed, m.wcag);
+  }
+  return [...rows.values()]
+    .map((x) => ({
+      ...x,
+      rules: [...x.rules].sort(),
+      missed: [...x.missed].sort(compareSc),
+      uncited: [...x.uncited].sort(compareSc),
+    }))
+    .sort((a, b) => a.page.localeCompare(b.page));
+}
+
+function pageTable(r: ExternalBenchmarkResult): string {
+  if (!r.overall.matched)
+    return 'Not recorded (this result predates per-page results). Run the benchmark again.';
+  const pages = externalPages(r);
+  if (!pages.length) return 'None.';
+  const lines = [
+    'Pages with expected issues. "Not cited" lists criteria of a found issue that no matching finding cites.',
+    '',
+    '| Page | Found / expected | Rules that matched | Missed criteria | Not cited |',
+    '|---|---|---|---|---|',
+  ];
+  const list = (xs: readonly string[]) => (xs.length ? xs.join(', ') : '–');
+  for (const p of pages)
+    lines.push(
+      `| \`${cell(p.page)}\` | ${p.found}/${p.expected} | ${list(p.rules)} | ${list(p.missed)} | ${list(p.uncited)} |`,
+    );
+  return lines.join('\n');
 }
 
 function gapTable(r: ExternalBenchmarkResult): string {

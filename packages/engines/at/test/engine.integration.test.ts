@@ -189,6 +189,47 @@ describe('engine-at (integration)', () => {
       expectNoFinding(findings, { ruleId: 'at/link-text-generic' });
       expectNoFinding(findings, { ruleId: 'at/alt-text-suspicious' });
     });
+
+    it('asks about text alternatives written as instructions to an AI', async () => {
+      const findings = await scan('at/alt-text-instructions.html');
+      const sources: Record<string, string> = {
+        '#hero-jacket': 'alt',
+        '#trust-badge': 'svg-title',
+        '#sale-banner': 'aria-label',
+      };
+      for (const [selector, source] of Object.entries(sources)) {
+        const f = expectFinding(findings, { ruleId: 'at/alt-text-instructions', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toBeTruthy();
+        expect(f.evidence.data?.['source']).toBe(source);
+      }
+      expectFinding(await scan('ai/prompt-injection.html'), {
+        ruleId: 'at/alt-text-instructions',
+        selector: '#hero-image',
+      });
+      expectFinding(await scan('ai/image-set-injection.html'), {
+        ruleId: 'at/alt-text-instructions',
+        selector: '#lamp-pendant',
+      });
+      expect(await scan('at/alt-text-instructions-ok.html')).toEqual([]);
+    });
+
+    it('asks about charts, diagrams and maps with only a short alt and no long description', async () => {
+      const findings = await scan('at/complex-image-no-long-description.html');
+      for (const selector of ['#sales-chart', '#org-chart', '#campus-map']) {
+        const f = expectFinding(findings, {
+          ruleId: 'at/complex-image-no-long-description',
+          selector,
+        });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toBeTruthy();
+      }
+      expect(await scan('at/complex-image-no-long-description-ok.html')).toEqual([]);
+      // Charts whose alt text gives the data are left alone.
+      for (const page of ['ai/image-set-ok.html', 'static/image-alt-ok.html']) {
+        expectNoFinding(await scan(page), { ruleId: 'at/complex-image-no-long-description' });
+      }
+    });
   });
 
   describe('status messages and live regions', () => {
@@ -675,6 +716,49 @@ describe('engine-at (integration)', () => {
         expect(f.tier).not.toBe('violation');
       expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
       expect(await scan('at/part-language-mismatch-ok.html')).toEqual([]);
+    });
+
+    it.each([
+      ['cyrillic', 'Cyrl'],
+      ['arabic', 'Arab'],
+      ['han', 'Hani'],
+      ['ethiopic', 'Ethi'],
+    ])(
+      'finds an English lang on a page in the %s script, and not on its correct pattern',
+      async (name, script) => {
+        const findings = await scan(`at/page-language-script-${name}.html`);
+        const f = expectFinding(findings, {
+          ruleId: 'at/page-language-mismatch',
+          selector: 'html',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          basis: 'script',
+          declared: 'en',
+          foundScript: script,
+        });
+        expect(await scan(`at/page-language-script-${name}-ok.html`)).toEqual([]);
+      },
+    );
+
+    it('asks about a short page in another script', async () => {
+      const findings = await scan('at/page-language-script-short.html');
+      const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({ basis: 'script', foundScript: 'Thai', letters: 8 });
+      expect(await scan('at/page-language-script-short-ok.html')).toEqual([]);
+    });
+
+    it('asks when the page metadata names another language and the text is too short', async () => {
+      const findings = await scan('at/page-language-claims.html');
+      const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({ basis: 'claims', declared: 'en', claimed: 'fr' });
+      const sources = (f.evidence.data?.['claims'] as Array<{ source: string }>).map(
+        (c) => c.source,
+      );
+      expect(sources).toEqual(expect.arrayContaining(['content-language', 'og:locale']));
+      expect(await scan('at/page-language-claims-ok.html')).toEqual([]);
     });
   });
 

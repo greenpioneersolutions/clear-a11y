@@ -70,7 +70,7 @@ PR comments and job summaries (S11), report hosting, interactive editing of find
 
 ## Docs to update
 
-`packages/reporter/README.md` (formats, SARIF mapping table, HTML features, security model), CLI README (`--format`), `docs/DECISIONS.md` (location strategy for URL-only findings, localStorage for answers, CSP).
+`packages/reporter/README.md` (formats, SARIF mapping table, HTML features, security model), CLI README (`--format`), `docs/decisions/` (location strategy for URL-only findings, localStorage for answers, CSP).
 
 ## Acceptance criteria
 
@@ -93,7 +93,7 @@ PR comments and job summaries (S11), report hosting, interactive editing of find
 - **Tiers:** `violation`, `likely`, `needs-review` (with question). The report must explain tiers in plain words.
 - **Practice what we test:** the report must pass Clear A11Y with zero `violation`s.
 - **Offline:** vendored schema, no CDN fonts or scripts.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

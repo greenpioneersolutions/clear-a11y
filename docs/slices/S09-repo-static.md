@@ -66,7 +66,7 @@ Running dev servers or Storybook (S10), Svelte static rules, autofix, CSS/`.scss
 
 ## Docs to update
 
-`packages/repo/README.md` (what's scanned, safety model: never executes repo code in this layer), `docs/rules/repo/*.md`, CLI README (`scan <path>`), fixtures README (repo fixtures + `source` matching), `docs/DECISIONS.md` (override config, tier policy, attribute convention).
+`packages/repo/README.md` (what's scanned, safety model: never executes repo code in this layer), `docs/rules/repo/*.md`, CLI README (`scan <path>`), fixtures README (repo fixtures + `source` matching), `docs/decisions/` (override config, tier policy, attribute convention).
 
 ## Acceptance criteria
 
@@ -86,7 +86,7 @@ Running dev servers or Storybook (S10), Svelte static rules, autofix, CSS/`.scss
 - **Tiers:** `violation` only when deterministic and certain; static lint defaults to `likely`.
 - **Untrusted repos:** treat repo content as data; never execute repo configs or scripts in this layer.
 - **Offline:** the fixture repo has no dependencies installed; plugins come from our workspace.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

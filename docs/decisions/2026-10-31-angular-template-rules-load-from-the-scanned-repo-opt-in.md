@@ -1,0 +1,5 @@
+## 2026-10-31: Angular template rules load from the scanned repo, opt-in only
+
+- **Decision:** `@angular-eslint/eslint-plugin-template` and `@angular-eslint/template-parser` are not dependencies of Clear A11Y. When Angular is detected they are resolved from the scanned repo's `node_modules`, but only when the user opts in (`repo.trustRepoPlugins: true` / `--trust-repo-plugins`), because loading them executes code from the repo. Without the opt-in, or when they aren't installed, the scan returns a clear notice (also in `result.errors`) instead of crashing. Inline templates in `.ts` components are not linted.
+- **Why:** The coordinator asked to load the plugin from the target repo; AGENTS.md says repo content is untrusted and this layer must never execute it. An explicit opt-in satisfies both.
+- **Alternatives:** Add the Angular plugin and parser to our catalog (no repo code executed, works out of the box, but a heavier dependency for every user; reasonable follow-up if Angular demand appears); load from the repo by default (rejected: runs untrusted code).

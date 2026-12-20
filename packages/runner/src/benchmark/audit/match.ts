@@ -1,5 +1,6 @@
 import { compareSc, layerOf, type Finding, type Tier } from '@clear-a11y/core';
 import { z } from 'zod';
+import { tallyCriteria, type CriterionTally } from '../criteria.js';
 import { selectorsMatch } from '../match.js';
 import { round } from '../score.js';
 import type { Ratio } from '../types.js';
@@ -165,7 +166,10 @@ export interface AuditScore {
   recallLow: number;
   /** (matched + pending) / issues: the highest it can be. */
   recallHigh: number;
-  /** Over decided issues, keyed by the issue's primary SC. */
+  /**
+   * Over decided issues, per criterion: an issue counts under every criterion it lists, and as
+   * matched under one only when its matching finding cites it (rule in `../criteria.ts`).
+   */
   bySc: Record<string, Ratio>;
   /** Over decided issues, keyed by the audit's severity ("(none)" when not given). */
   bySeverity: Record<string, Ratio>;
@@ -218,6 +222,10 @@ export function scoreAudit(
         .sort(([a], [b]) => (cmp ? cmp(a, b) : a.localeCompare(b)))
         .map(([k, v]) => [k, { expected: v.e, matched: v.m, recall: v.e ? round(v.m / v.e) : 1 }]),
     );
+  const bySc: CriterionTally = {};
+  for (const m of matches)
+    if (m.status !== 'pending')
+      tallyCriteria(bySc, m.issue.wcag, m.status === 'matched' ? m.findings : []);
   const foundBy: Record<string, number> = {};
   for (const m of matches)
     for (const layer of new Set(m.findings.map((f) => layerOf(f.engine))))
@@ -249,10 +257,7 @@ export function scoreAudit(
     recall: matched + missed ? round(matched / (matched + missed)) : null,
     recallLow: total ? round(matched / total) : 0,
     recallHigh: total ? round((matched + pending) / total) : 0,
-    bySc: toRatios(
-      tally((m) => m.issue.wcag[0] as string),
-      compareSc,
-    ),
+    bySc: toRatios(bySc, compareSc),
     bySeverity: toRatios(tally((m) => m.issue.severity ?? '(none)')),
     foundBy: Object.fromEntries(Object.entries(foundBy).sort(([a], [b]) => a.localeCompare(b))),
     notInAudit,

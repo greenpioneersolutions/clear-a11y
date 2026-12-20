@@ -11,7 +11,7 @@ Write an ADR when a change affects:
 - the AI provider policy,
 - any other public API (CLI flags, config file, package exports).
 
-Small decisions made along the way go in [`docs/DECISIONS.md`](../DECISIONS.md) instead. Large new capabilities start as an [RFC](../rfcs/README.md).
+Small decisions made along the way go in [`docs/decisions/`](../decisions/), one file per decision (see [`docs/DECISIONS.md`](../DECISIONS.md) for the convention), instead. Large new capabilities start as an [RFC](../rfcs/README.md).
 
 ## Process
 
