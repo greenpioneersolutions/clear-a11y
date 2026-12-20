@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { autocompleteWrongPurposeRule } from './autocomplete-wrong-purpose.js';
 import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { partLanguageMismatchRule } from './part-language-mismatch.js';
 import { pageLanguageMismatchRule } from './page-language-mismatch.js';
@@ -43,6 +44,7 @@ import { complexImageNoLongDescriptionRule } from './complex-image-no-long-descr
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  autocompleteWrongPurposeRule,
   messageDisappearsTooQuicklyRule,
   partLanguageMismatchRule,
   pageLanguageMismatchRule,

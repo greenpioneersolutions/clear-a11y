@@ -1,0 +1,6 @@
+{
+  "page": "at/autocomplete-wrong-purpose-ok.html",
+  "title": "Autocomplete tokens that match their fields",
+  "correctPattern": true,
+  "issues": []
+}
