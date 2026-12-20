@@ -1,22 +1,22 @@
 {
-  "generatedAt": "2026-12-20T13:59:38.692Z",
-  "pages": 530,
-  "correctPatternPages": 279,
-  "expectedIssues": 361,
-  "matchedIssues": 343,
-  "recall": 0.95,
+  "generatedAt": "2026-12-20T22:13:39.809Z",
+  "pages": 588,
+  "correctPatternPages": 309,
+  "expectedIssues": 404,
+  "matchedIssues": 386,
+  "recall": 0.955,
   "violation": {
-    "total": 119,
-    "truePositive": 119,
+    "total": 128,
+    "truePositive": 128,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 510,
+    "total": 532,
     "byTier": {
-      "violation": 119,
-      "likely": 238,
-      "needs-review": 153
+      "violation": 128,
+      "likely": 263,
+      "needs-review": 141
     }
   },
   "bySc": {
@@ -56,8 +56,8 @@
       "recall": 0.9
     },
     "1.3.2": {
-      "expected": 15,
-      "matched": 15,
+      "expected": 12,
+      "matched": 12,
       "recall": 1
     },
     "1.3.3": {
@@ -71,8 +71,8 @@
       "recall": 1
     },
     "1.3.5": {
-      "expected": 12,
-      "matched": 12,
+      "expected": 20,
+      "matched": 20,
       "recall": 1
     },
     "1.4.1": {
@@ -86,8 +86,8 @@
       "recall": 1
     },
     "1.4.3": {
-      "expected": 7,
-      "matched": 7,
+      "expected": 8,
+      "matched": 8,
       "recall": 1
     },
     "1.4.4": {
@@ -106,13 +106,13 @@
       "recall": 0.938
     },
     "1.4.11": {
-      "expected": 4,
-      "matched": 4,
+      "expected": 5,
+      "matched": 5,
       "recall": 1
     },
     "1.4.12": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 8,
+      "matched": 8,
       "recall": 1
     },
     "1.4.13": {
@@ -121,9 +121,9 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 37,
-      "matched": 35,
-      "recall": 0.946
+      "expected": 45,
+      "matched": 43,
+      "recall": 0.956
     },
     "2.1.2": {
       "expected": 5,
@@ -151,18 +151,18 @@
       "recall": 0
     },
     "2.4.1": {
-      "expected": 8,
-      "matched": 8,
+      "expected": 12,
+      "matched": 12,
       "recall": 1
     },
     "2.4.2": {
-      "expected": 6,
-      "matched": 6,
+      "expected": 9,
+      "matched": 9,
       "recall": 1
     },
     "2.4.3": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 18,
+      "matched": 18,
       "recall": 1
     },
     "2.4.4": {
@@ -221,8 +221,8 @@
       "recall": 1
     },
     "3.1.1": {
-      "expected": 10,
-      "matched": 10,
+      "expected": 13,
+      "matched": 13,
       "recall": 1
     },
     "3.1.2": {
@@ -286,9 +286,9 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 52,
-      "matched": 50,
-      "recall": 0.962
+      "expected": 58,
+      "matched": 56,
+      "recall": 0.966
     },
     "4.1.3": {
       "expected": 17,
@@ -303,13 +303,13 @@
       "recall": 0.45
     },
     "at": {
-      "expected": 150,
-      "matched": 150,
+      "expected": 167,
+      "matched": 167,
       "recall": 1
     },
     "keyboard": {
-      "expected": 55,
-      "matched": 55,
+      "expected": 68,
+      "matched": 68,
       "recall": 1
     },
     "persona": {
@@ -323,14 +323,14 @@
       "recall": 1
     },
     "static": {
-      "expected": 27,
-      "matched": 27,
+      "expected": 33,
+      "matched": 33,
       "recall": 1
     },
     "visual": {
-      "expected": 48,
-      "matched": 47,
-      "recall": 0.979
+      "expected": 55,
+      "matched": 54,
+      "recall": 0.982
     },
     "voice": {
       "expected": 5,
@@ -344,14 +344,15 @@
     }
   },
   "foundBy": {
-    "at": 155,
-    "keyboard": 59,
+    "at": 169,
+    "keyboard": 73,
     "persona": 4,
+    "runner": 3,
     "states": 25,
-    "static": 47,
-    "visual": 44,
+    "static": 58,
+    "visual": 49,
     "voice": 21,
-    "widgets": 28
+    "widgets": 29
   },
   "matched": [
     {
@@ -548,6 +549,66 @@
       "description": "The photo's alt text \"Jane Doe\" repeats the name printed right under it, so it is read twice.",
       "rules": [
         "at/announcement-redundant"
+      ]
+    },
+    {
+      "page": "at/autocomplete-conflict.html",
+      "id": "at/autocomplete-conflict#1",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The Postcode field in the billing address group has autocomplete=\"shipping postal-code\" while the other fields there are \"billing\", so autofill puts the delivery postcode into the billing address.",
+      "rules": [
+        "at/autocomplete-conflict"
+      ]
+    },
+    {
+      "page": "at/autocomplete-conflict.html",
+      "id": "at/autocomplete-conflict#2",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The expiry Year field has the whole cc-exp token next to a Month field with cc-exp-month, so autofill puts the full expiry date into the year.",
+      "rules": [
+        "at/autocomplete-conflict"
+      ]
+    },
+    {
+      "page": "at/autocomplete-shadow.html",
+      "id": "at/autocomplete-shadow#1",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The Email address component has autocomplete=\"email\" on itself, but the input inside its shadow root has no token, so the browser can't fill it.",
+      "rules": [
+        "at/autocomplete-missing"
+      ]
+    },
+    {
+      "page": "at/autocomplete-shadow.html",
+      "id": "at/autocomplete-shadow#2",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The Full name input inside the web component's shadow root has no autocomplete token.",
+      "rules": [
+        "at/autocomplete-missing"
+      ]
+    },
+    {
+      "page": "at/autocomplete-shadow.html",
+      "id": "at/autocomplete-shadow#3",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The Phone number input inside the web component's shadow root (its label slotted in from the page) has no autocomplete token.",
+      "rules": [
+        "at/autocomplete-missing"
       ]
     },
     {
@@ -1277,6 +1338,18 @@
       ]
     },
     {
+      "page": "at/name-not-updated.html",
+      "id": "at/name-not-updated#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "at",
+      "description": "Pressing the button swaps the play icon for a pause icon, and back, but its accessible name stays Play episode, so a screen reader says Play episode while the episode is playing (F20).",
+      "rules": [
+        "at/name-not-updated"
+      ]
+    },
+    {
       "page": "at/page-language-claims.html",
       "id": "at/page-language-claims#1",
       "wcag": [
@@ -1361,6 +1434,42 @@
       ]
     },
     {
+      "page": "at/page-language-switcher-menu.html",
+      "id": "at/page-language-switcher-menu#1",
+      "wcag": [
+        "3.1.1"
+      ],
+      "layer": "at",
+      "description": "Choosing \"Français\" in the collapsed \"Language\" menu rewrites the page in French without a reload, but <html lang> stays \"en\", so screen readers read the French text with English pronunciation.",
+      "rules": [
+        "at/page-language-mismatch"
+      ]
+    },
+    {
+      "page": "at/page-language-switcher-select.html",
+      "id": "at/page-language-switcher-select#1",
+      "wcag": [
+        "3.1.1"
+      ],
+      "layer": "at",
+      "description": "Choosing \"Français\" in the language picker (a <select>) rewrites the text in French without a reload, but <html lang> stays \"en\", so screen readers read the French text with English pronunciation.",
+      "rules": [
+        "at/page-language-mismatch"
+      ]
+    },
+    {
+      "page": "at/page-language-switcher.html",
+      "id": "at/page-language-switcher#1",
+      "wcag": [
+        "3.1.1"
+      ],
+      "layer": "at",
+      "description": "Pressing the \"Français\" language switcher rewrites the page in French without a reload, but <html lang> stays \"en\", so screen readers read the French text with English pronunciation.",
+      "rules": [
+        "at/page-language-mismatch"
+      ]
+    },
+    {
       "page": "at/page-title-default-token.html",
       "id": "at/page-title-default-token#1",
       "wcag": [
@@ -1385,6 +1494,18 @@
       ]
     },
     {
+      "page": "at/page-title-duplicate/delivery.html",
+      "id": "at/page-title-duplicate/delivery#1",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "at",
+      "description": "The delivery and returns pages are both titled \"Help – Northwind Gardens\", so their tabs, history entries and announced titles don't tell them apart. Logged once for the set, on the first of the two pages.",
+      "rules": [
+        "at/page-title-duplicate"
+      ]
+    },
+    {
       "page": "at/page-title-multiple.html",
       "id": "at/page-title-multiple#1",
       "wcag": [
@@ -1394,6 +1515,30 @@
       "description": "The page has two <title> elements. Browsers use the first, \"Delivery and returns – Northwind Gardens\", which isn't this page; the second, which is, is ignored.",
       "rules": [
         "at/page-title-multiple"
+      ]
+    },
+    {
+      "page": "at/page-title-route-unchanged-pages/account.html",
+      "id": "at/page-title-route-unchanged-pages/account#1",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "at",
+      "description": "Moving between the account settings and order history routes changes the address and the heading without loading a new page, but the title stays \"Northwind Shop\". One router causes it on both pages, so it is one finding for the set, on its first page.",
+      "rules": [
+        "at/page-title-route-unchanged"
+      ]
+    },
+    {
+      "page": "at/page-title-route-unchanged.html",
+      "id": "at/page-title-route-unchanged#1",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "at",
+      "description": "Following \"Account settings\" changes the address and the heading without loading a new page, but the title stays \"Order history – Northwind Shop\", so the tab, history and announced title still name the order history.",
+      "rules": [
+        "at/page-title-route-unchanged"
       ]
     },
     {
@@ -1492,6 +1637,18 @@
       "description": "The search field has no label; the placeholder \"Search products\" is the only hint and disappears as you type.",
       "rules": [
         "at/placeholder-only-label"
+      ]
+    },
+    {
+      "page": "at/reading-order-float-columns.html",
+      "id": "at/reading-order-float-columns#1",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "F1 (W3C BAD news and home pages): two stories are shown as columns, each a headline over its text, but the headlines and stories are floated row by row, so a screen reader reads both headlines, then both stories, and each story comes after the other story's headline.",
+      "rules": [
+        "at/reading-order"
       ]
     },
     {
@@ -1919,6 +2076,54 @@
       ]
     },
     {
+      "page": "at/toggle-state-missing.html",
+      "id": "at/toggle-state-missing#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "at",
+      "description": "The Favourite button fills its heart when pressed and empties it when pressed again, but it has no aria-pressed and keeps the same name, so screen reader users can't tell whether the recipe is saved.",
+      "rules": [
+        "at/toggle-state-missing"
+      ]
+    },
+    {
+      "page": "at/toggle-state-not-updated.html",
+      "id": "at/toggle-state-not-updated#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "at",
+      "description": "The switch slides on and off when pressed, but aria-checked stays false, so a screen reader always says off.",
+      "rules": [
+        "at/toggle-state-not-updated"
+      ]
+    },
+    {
+      "page": "at/toggle-state-not-updated.html",
+      "id": "at/toggle-state-not-updated#2",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "at",
+      "description": "The partly checked checkbox shows a tick and then an empty box when pressed, but aria-checked stays mixed.",
+      "rules": [
+        "at/toggle-state-not-updated"
+      ]
+    },
+    {
+      "page": "at/toggle-state-not-updated.html",
+      "id": "at/toggle-state-not-updated#3",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "at",
+      "description": "The Weekly digest toggle button looks pressed after a click, but aria-pressed stays false.",
+      "rules": [
+        "at/toggle-state-not-updated"
+      ]
+    },
+    {
       "page": "at/whitespace-layout.html",
       "id": "at/whitespace-layout#1",
       "wcag": [
@@ -1942,6 +2147,30 @@
       "description": "Two columns of text are made with no-break spaces, so a screen reader reads a line of one column, then a line of the other (F33).",
       "rules": [
         "at/whitespace-layout"
+      ]
+    },
+    {
+      "page": "keyboard/click-not-focusable-delegated.html",
+      "id": "keyboard/click-not-focusable-delegated#1",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "A document-level click listener opens the large photo for any .thumb image. The image can't take focus, so keyboard users can't open it (F54).",
+      "rules": [
+        "keyboard/click-not-focusable"
+      ]
+    },
+    {
+      "page": "keyboard/click-not-focusable-delegated.html",
+      "id": "keyboard/click-not-focusable-delegated#2",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Same as the first thumbnail.",
+      "rules": [
+        "keyboard/click-not-focusable"
       ]
     },
     {
@@ -2006,6 +2235,54 @@
       "description": "Tabbing onto the Email field opens the privacy policy in a new window, although the user activated nothing.",
       "rules": [
         "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "keyboard/double-click-only.html",
+      "id": "keyboard/double-click-only#1",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Tasks are renamed by double-clicking their text (a delegated dblclick listener on the list). The text can't take focus and there is no Edit button.",
+      "rules": [
+        "keyboard/double-click-only"
+      ]
+    },
+    {
+      "page": "keyboard/double-click-only.html",
+      "id": "keyboard/double-click-only#2",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Same as the first task: renaming needs a double-click.",
+      "rules": [
+        "keyboard/double-click-only"
+      ]
+    },
+    {
+      "page": "keyboard/double-click-only.html",
+      "id": "keyboard/double-click-only#3",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "The file opens on double-click only. It takes focus, but Enter, F2 and Space do nothing.",
+      "rules": [
+        "keyboard/double-click-only"
+      ]
+    },
+    {
+      "page": "keyboard/escape-does-not-close-menu.html",
+      "id": "keyboard/escape-does-not-close-menu#1",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the account dropdown drawn over the page; keyboard users have to go back to the My account button to close it.",
+      "rules": [
+        "keyboard/escape-does-not-close"
       ]
     },
     {
@@ -2107,6 +2384,19 @@
       ]
     },
     {
+      "page": "keyboard/focus-not-returned.html",
+      "id": "keyboard/focus-not-returned#2",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "The Share dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the page behind it while it is open.",
+      "rules": [
+        "keyboard/focus-not-returned",
+        "keyboard/overlay-focus-not-contained"
+      ]
+    },
+    {
       "page": "keyboard/focus-not-visible.html",
       "id": "keyboard/focus-not-visible#1",
       "wcag": [
@@ -2134,8 +2424,7 @@
       "page": "keyboard/focus-order-backward.html",
       "id": "keyboard/focus-order-backward#1",
       "wcag": [
-        "2.4.3",
-        "1.3.2"
+        "2.4.3"
       ],
       "layer": "keyboard",
       "description": "Tab goes First name, Country (row 2), then back up to Last name: focus order does not follow the visual order.",
@@ -2159,8 +2448,7 @@
       "page": "keyboard/focus-order-nested-nav.html",
       "id": "keyboard/focus-order-nested-nav#1",
       "wcag": [
-        "2.4.3",
-        "1.3.2"
+        "2.4.3"
       ],
       "layer": "keyboard",
       "description": "CSS order draws News between Home and Shop, but Tab reaches it only after Shop's open sub-menu, then goes back up and to the left: focus order does not follow the visual order.",
@@ -2172,8 +2460,7 @@
       "page": "keyboard/focus-order-positive-tabindex.html",
       "id": "keyboard/focus-order-positive-tabindex#1",
       "wcag": [
-        "2.4.3",
-        "1.3.2"
+        "2.4.3"
       ],
       "layer": "keyboard",
       "description": "Positive tabindex on Email and Sign in (F44) makes Tab go Email, Sign in, then back up to Password.",
@@ -2185,8 +2472,7 @@
       "page": "keyboard/focus-order-row-reverse.html",
       "id": "keyboard/focus-order-row-reverse#1",
       "wcag": [
-        "2.4.3",
-        "1.3.2"
+        "2.4.3"
       ],
       "layer": "keyboard",
       "description": "flex-direction: row-reverse draws Back left of Continue, but Tab goes Continue then Back, right to left against the reading order.",
@@ -2244,6 +2530,30 @@
       "description": "The Services submenu (Web design, Hosting, Support plans) opens only on mouse hover. Tab skips its links, and no key on the Services item opens it, so keyboard users can't reach them.",
       "rules": [
         "keyboard/hover-link-unreachable"
+      ]
+    },
+    {
+      "page": "keyboard/hover-only-content.html",
+      "id": "keyboard/hover-only-content#1",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "The hint about where to find the licence number shows only while the pointer rests on the \"?\" icon. Focusing the field shows nothing, so keyboard users never see it (GDS: tooltips don't receive keyboard focus).",
+      "rules": [
+        "keyboard/hover-only-content"
+      ]
+    },
+    {
+      "page": "keyboard/hover-only-content.html",
+      "id": "keyboard/hover-only-content#2",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "The Bootstrap-style tooltip explaining \"CPZ\" opens on mouseenter only, and the abbreviation can't take keyboard focus.",
+      "rules": [
+        "keyboard/hover-only-content"
       ]
     },
     {
@@ -2474,6 +2784,45 @@
       "description": "The main landmark wraps the header and its menu, so it is no way past them, and there is no skip link and no heading after the menu.",
       "rules": [
         "keyboard/skip-link-missing"
+      ]
+    },
+    {
+      "page": "keyboard/skip-link-missing-repeated/contact.html",
+      "id": "keyboard/skip-link-missing-repeated/contact#1",
+      "wcag": [
+        "2.4.1"
+      ],
+      "layer": "keyboard",
+      "description": "The header and its eight links come first on every page of the shop, and there is no skip link, no main landmark and no heading after them, so keyboard users Tab through the same menu on every page. Repeated on all three pages of the set.",
+      "rules": [
+        "keyboard/skip-link-missing",
+        "static/bypass"
+      ]
+    },
+    {
+      "page": "keyboard/skip-link-missing-repeated/index.html",
+      "id": "keyboard/skip-link-missing-repeated/index#1",
+      "wcag": [
+        "2.4.1"
+      ],
+      "layer": "keyboard",
+      "description": "The header and its eight links come first on every page of the shop, and there is no skip link, no main landmark and no heading after them, so keyboard users Tab through the same menu on every page. Repeated on all three pages of the set.",
+      "rules": [
+        "keyboard/skip-link-missing",
+        "static/bypass"
+      ]
+    },
+    {
+      "page": "keyboard/skip-link-missing-repeated/services.html",
+      "id": "keyboard/skip-link-missing-repeated/services#1",
+      "wcag": [
+        "2.4.1"
+      ],
+      "layer": "keyboard",
+      "description": "The header and its eight links come first on every page of the shop, and there is no skip link, no main landmark and no heading after them, so keyboard users Tab through the same menu on every page. Repeated on all three pages of the set.",
+      "rules": [
+        "keyboard/skip-link-missing",
+        "static/bypass"
       ]
     },
     {
@@ -3089,6 +3438,42 @@
       ]
     },
     {
+      "page": "static/autocomplete-invalid.html",
+      "id": "static/autocomplete-invalid#1",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "static",
+      "description": "The email field has autocomplete=\"e-mail\", which is not a valid token (the token is \"email\"), so browsers ignore it.",
+      "rules": [
+        "static/autocomplete-valid"
+      ]
+    },
+    {
+      "page": "static/autocomplete-invalid.html",
+      "id": "static/autocomplete-invalid#2",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "static",
+      "description": "The mobile phone field has autocomplete=\"tel mobile\": the contact word must come before the field name (\"mobile tel\"), so the value is invalid.",
+      "rules": [
+        "static/autocomplete-valid"
+      ]
+    },
+    {
+      "page": "static/autocomplete-invalid.html",
+      "id": "static/autocomplete-invalid#3",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "static",
+      "description": "The postcode field has autocomplete=\"postcode\", which is not a valid token (the token is \"postal-code\").",
+      "rules": [
+        "static/autocomplete-valid"
+      ]
+    },
+    {
       "page": "static/button-no-name.html",
       "id": "static/button-no-name#1",
       "wcag": [
@@ -3098,6 +3483,19 @@
       "description": "Icon-only close button has no accessible name.",
       "rules": [
         "static/button-name"
+      ]
+    },
+    {
+      "page": "static/bypass-no-structure.html",
+      "id": "static/bypass-no-structure#1",
+      "wcag": [
+        "2.4.1"
+      ],
+      "layer": "static",
+      "description": "Eight header and menu links come before the content, and the page has no skip link, no heading and no main landmark, so keyboard and screen reader users have no way to jump past them.",
+      "rules": [
+        "keyboard/skip-link-missing",
+        "static/bypass"
       ]
     },
     {
@@ -3139,6 +3537,18 @@
       ]
     },
     {
+      "page": "static/frame-same-name-different-content.html",
+      "id": "static/frame-same-name-different-content#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "Two iframes show different maps but are both named Store map with aria-label, so screen reader users can't tell which frame shows the shop and which the pickup point.",
+      "rules": [
+        "static/frame-same-name-different-content"
+      ]
+    },
+    {
       "page": "static/frame-title-duplicate.html",
       "id": "static/frame-title-duplicate#1",
       "wcag": [
@@ -3147,7 +3557,7 @@
       "layer": "static",
       "description": "Two iframes show different maps but are both titled Map, so screen reader users can't tell which frame shows the shop and which the pickup point.",
       "rules": [
-        "static/frame-title-unique"
+        "static/frame-same-name-different-content"
       ]
     },
     {
@@ -3294,6 +3704,18 @@
       "description": "The message row has role=button and holds a Dismiss button, so screen readers don't announce the Dismiss button and its role is lost.",
       "rules": [
         "static/nested-interactive"
+      ]
+    },
+    {
+      "page": "static/popup-text-low-contrast.html",
+      "id": "static/popup-text-low-contrast#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "static",
+      "description": "The password hint shown on hover or focus is #777 on #888 (about 1.3:1), below 4.5:1. The hint lies over the paragraph below it, so axe can't settle its background and asks.",
+      "rules": [
+        "static/color-contrast"
       ]
     },
     {
@@ -3733,6 +4155,18 @@
       ]
     },
     {
+      "page": "visual/symbol-contrast.html",
+      "id": "visual/symbol-contrast#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The arrow is the link's only visible content and its light gray reaches about 1.7:1 on white. Characters used as symbols are non-text content, so it needs 3:1 (SC 1.4.11).",
+      "rules": [
+        "visual/symbol-contrast"
+      ]
+    },
+    {
       "page": "visual/target-size.html",
       "id": "visual/target-size#1",
       "wcag": [
@@ -3869,6 +4303,30 @@
       ]
     },
     {
+      "page": "visual/text-spacing-clipped-inline.html",
+      "id": "visual/text-spacing-clipped-inline#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The one-line stock note has a fixed height sized for its inline line height of 1.2; with a line height of 1.5 the line is taller than the box and the text is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-clipped-shadow.html",
+      "id": "visual/text-spacing-clipped-shadow#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "Inside the delivery card's open shadow root, the one-line note has a fixed height sized to a tight line height; with WCAG text spacing (line height 1.5) the text is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
+      ]
+    },
+    {
       "page": "visual/text-spacing-clipped.html",
       "id": "visual/text-spacing-clipped#1",
       "wcag": [
@@ -3876,6 +4334,54 @@
       ],
       "layer": "visual",
       "description": "The one-line note has a fixed height sized to a tight line height; with WCAG text spacing (line height 1.5) the text is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-inline-important.html",
+      "id": "visual/text-spacing-inline-important#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The style attribute locks the letter spacing at 0.05em with !important, below the 0.12em people must be able to set.",
+      "rules": [
+        "static/avoid-inline-spacing"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-inline-important.html",
+      "id": "visual/text-spacing-inline-important#2",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The style attribute locks the word spacing at 1px with !important, below the 0.16em people must be able to set.",
+      "rules": [
+        "static/avoid-inline-spacing"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-inline-important.html",
+      "id": "visual/text-spacing-inline-important#3",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The style attribute locks the line height of this wrapping 20px text at 20px with !important, below the 30px (1.5 times the font size) people must be able to set.",
+      "rules": [
+        "visual/text-spacing-inline-important"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-truncated.html",
+      "id": "visual/text-spacing-truncated#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "With WCAG letter and word spacing the one-line item name no longer fits its box and its end is hidden behind an ellipsis, and the full name isn't shown anywhere else on the page.",
       "rules": [
         "visual/text-spacing-clipped"
       ]
@@ -4428,6 +4934,20 @@
       ]
     },
     {
+      "page": "widgets/dialog-initial-focus.html",
+      "id": "widgets/dialog-initial-focus#3",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "The Filters dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the page behind it while it is open.",
+      "rules": [
+        "keyboard/overlay-focus-not-contained",
+        "keyboard/overlay-focus-not-moved",
+        "widgets/dialog-initial-focus"
+      ]
+    },
+    {
       "page": "widgets/disclosure-keyboard.html",
       "id": "widgets/disclosure-keyboard#1",
       "wcag": [
@@ -4767,99 +5287,14 @@
     }
   ],
   "falsePositives": [],
-  "correctPatternNoise": [
-    {
-      "page": "at/alt-text-instructions-ok.html",
-      "ruleId": "visual/reflow-two-dimensional",
-      "selector": "#sale-banner",
-      "tier": "needs-review"
-    },
-    {
-      "page": "at/link-purpose-unclear-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "body > header > p:nth-of-type(5) > a",
-      "tier": "needs-review"
-    },
-    {
-      "page": "at/table-header-empty-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "body > main > table:nth-of-type(2) > thead > tr > th:nth-of-type(3) > span:nth-of-type(1)",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#stores > li:nth-of-type(1)",
-      "tier": "likely"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#stores > li:nth-of-type(3)",
-      "tier": "likely"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/aria-valid-attr-value",
-      "selector": "#region",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#size-41",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#size-42",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#size-label",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#stores > li:nth-of-type(1)",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#stores > li:nth-of-type(2)",
-      "tier": "needs-review"
-    },
-    {
-      "page": "states/context-change-on-input-custom-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#stores > li:nth-of-type(3)",
-      "tier": "needs-review"
-    },
-    {
-      "page": "visual/hover-content-not-persistent-ok.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#password-tip",
-      "tier": "needs-review"
-    },
-    {
-      "page": "widgets/unmarked-widget-keyboard-ok.html",
-      "ruleId": "keyboard/escape-does-not-close",
-      "selector": "#account-menu",
-      "tier": "needs-review"
-    }
-  ],
-  "correctPatternPagesWithNoise": 6,
+  "correctPatternNoise": [],
+  "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 530,
-    "scansPartial": 11,
-    "pageViews": 728,
-    "pageViewsWithGap": 11,
-    "pageViewsPartial": 11,
+    "scans": 588,
+    "scansPartial": 16,
+    "pageViews": 807,
+    "pageViewsWithGap": 16,
+    "pageViewsPartial": 16,
     "entries": [
       {
         "engine": "engine-keyboard",
@@ -4922,6 +5357,39 @@
             "viewport": "desktop"
           }
         ]
+      },
+      {
+        "engine": "engine-at",
+        "reason": "incomplete",
+        "ruleId": "at/page-language-mismatch",
+        "pageViews": 5,
+        "views": [
+          {
+            "page": "at/page-language-claims-ok.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "at/page-language-script-short-ok.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "static/strict-csp.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "visual/text-spacing-clipped-shadow-ok.html",
+            "state": "default",
+            "viewport": "desktop"
+          },
+          {
+            "page": "visual/text-spacing-clipped-shadow.html",
+            "state": "default",
+            "viewport": "desktop"
+          }
+        ]
       }
     ]
   },
@@ -4929,8 +5397,8 @@
     "repos": 5,
     "files": 39,
     "stories": 8,
-    "expectedIssues": 32,
-    "matchedIssues": 32,
+    "expectedIssues": 34,
+    "matchedIssues": 34,
     "recall": 1,
     "violation": {
       "total": 11,
@@ -4939,10 +5407,10 @@
       "precision": 1
     },
     "findings": {
-      "total": 41,
+      "total": 43,
       "byTier": {
         "violation": 11,
-        "likely": 25,
+        "likely": 27,
         "needs-review": 5
       }
     },
@@ -4955,6 +5423,11 @@
       "1.3.1": {
         "expected": 3,
         "matched": 3,
+        "recall": 1
+      },
+      "1.3.5": {
+        "expected": 2,
+        "matched": 2,
         "recall": 1
       },
       "1.4.3": {
@@ -5000,8 +5473,8 @@
         "recall": 1
       },
       "react-sample": {
-        "expected": 10,
-        "matched": 10,
+        "expected": 12,
+        "matched": 12,
         "recall": 1
       },
       "storybook-sample": {
@@ -5022,8 +5495,8 @@
         "recall": 1
       },
       "repo": {
-        "expected": 27,
-        "matched": 27,
+        "expected": 29,
+        "matched": 29,
         "recall": 1
       },
       "static": {
