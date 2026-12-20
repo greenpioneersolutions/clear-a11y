@@ -91,6 +91,9 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/keyboard-trap-refocus-ok.html',
       'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
+      'keyboard/hover-only-content-ok.html',
+      'keyboard/double-click-only-ok.html',
+      'keyboard/click-not-focusable-delegated-ok.html',
       'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
       expect(summary(await scan(path))).toEqual([]);
@@ -1076,6 +1079,115 @@ describe('engine-keyboard (integration)', () => {
           localStorage.getItem('photos-page'),
         ]),
       ).toEqual(['yes', null]);
+    });
+  });
+
+  describe('content shown only on hover (#193, GDS tooltips)', () => {
+    it('reports a CSS hint next to a field label and a Bootstrap-style tooltip on a span', async () => {
+      const findings = await scan('keyboard/hover-only-content.html');
+      const hint = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#licence-hint',
+      });
+      expect(hint.tier).toBe('likely');
+      expect(hint.evidence.data).toMatchObject({
+        keyboardTarget: 'label-control',
+        focused: '#licence',
+        shownOnFocus: false,
+      });
+      expect(hint.message).toContain('section 5');
+      const tip = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#cpz-term',
+      });
+      expect(tip.tier).toBe('likely');
+      expect(tip.evidence.data).toMatchObject({ keyboardTarget: 'none', source: 'data-attr' });
+    });
+
+    it('leaves submenus of links to hover-link-unreachable', async () => {
+      expectNoFinding(await scan('keyboard/hover-link-unreachable.html'), {
+        ruleId: 'keyboard/hover-only-content',
+      });
+    });
+
+    it('does nothing with keyboard.maxHoverContentProbes: 0', async () => {
+      const fx = await harness.open('keyboard/hover-only-content.html', {
+        config: { keyboard: { maxHoverContentProbes: 0 } },
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
+    });
+  });
+
+  describe('mouse-only handlers the listener read missed (#193, F54)', () => {
+    it('clicks elements a delegated document handler reacts to and reports them', async () => {
+      const findings = await scan('keyboard/click-not-focusable-delegated.html');
+      for (const selector of ['#thumb-garden', '#thumb-kitchen']) {
+        const f = expectFinding(findings, { ruleId: 'keyboard/click-not-focusable', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          clickListener: false,
+          pointerCursor: false,
+          delegatedSelector: '.thumb',
+          clickChanged: 'shows new content',
+        });
+      }
+    });
+
+    it('reports double-click-only actions on text and on a focusable item', async () => {
+      const findings = await scan('keyboard/double-click-only.html');
+      for (const selector of ['#todo-text-1', '#todo-text-2']) {
+        const f = expectFinding(findings, { ruleId: 'keyboard/double-click-only', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          delegatedSelector: '.todo-text',
+          focusTarget: null,
+        });
+      }
+      const file = expectFinding(findings, {
+        ruleId: 'keyboard/double-click-only',
+        selector: '#file-report',
+      });
+      expect(file.tier).toBe('likely');
+      expect(file.evidence.data).toMatchObject({
+        focusTarget: '#file-report',
+        keys: [
+          { key: 'Enter', result: 'none' },
+          { key: 'F2', result: 'none' },
+          { key: 'Space', result: 'none' },
+        ],
+      });
+    });
+
+    it('does nothing with keyboard.maxPointerProbes: 0', async () => {
+      const fx = await harness.open('keyboard/double-click-only.html', {
+        config: { keyboard: { maxPointerProbes: 0 } },
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'keyboard/double-click-only' });
+    });
+  });
+
+  describe('scrolling boxes the browser puts in the Tab order (#193)', () => {
+    const passesOf = async (path: string) => {
+      const fx = await harness.open(path);
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      return passes.filter((p) => p.ruleId === 'keyboard/scroll-region-reached');
+    };
+
+    it('records that Tab reached the terms box and Down Arrow scrolled it', async () => {
+      const passes = await passesOf('static/scroll-region-not-focusable.html');
+      expect(passes).toEqual([expect.objectContaining({ selector: '#terms', wcag: ['2.1.1'] })]);
+      expect(passes[0]?.evidence?.data).toMatchObject({ reachedBy: 'browser', key: 'ArrowDown' });
+    });
+
+    it('records nothing for a box with its own tabindex', async () => {
+      expect(await passesOf('static/scrollable-region-focusable-ok.html')).toEqual([]);
     });
   });
 });

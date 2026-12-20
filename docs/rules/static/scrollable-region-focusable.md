@@ -6,7 +6,7 @@ wcag: [2.1.1, 2.1.3]
 
 # Scrolling area that the keyboard can't reach
 
-**Rule:** `static/scrollable-region-focusable` · **WCAG:** 2.1.1, 2.1.3 · **Tier:** `violation`, or `needs-review` when axe is unsure · **Engine:** `engine-static` (axe-core rule `scrollable-region-focusable`)
+**Rule:** `static/scrollable-region-focusable` · **WCAG:** 2.1.1, 2.1.3 · **Tier:** `violation`, or `needs-review` when axe is unsure or the browser itself lets Tab reach the box · **Engine:** `engine-static` (axe-core rule `scrollable-region-focusable`)
 
 ## What it catches
 
@@ -78,6 +78,12 @@ A terms box that scrolls, can be focused, is named by its heading and shows a fo
   </ol>
 </div>
 ```
+
+## How Clear A11Y settles it
+
+Recent Chromium and Firefox put a scrolling box with nothing focusable inside into the Tab order themselves, so in the browser Clear A11Y scans with the box may work from the keyboard although its markup gives it no way in. When the keyboard engine runs too, its Tab walk notices this: for each stop that is a scrolling box without `tabindex`, it presses Down Arrow (Right Arrow for a box that only scrolls sideways) and checks that the box scrolled. When it did, the runner turns axe's `violation` on that box into `needs-review`, adds what was measured (`evidence.data.keyboard`: the Tab stop, the key and how far it scrolled) and asks: "Can keyboard users in every browser you support read all of its content?" Safari still can't reach the box, and a box focused this way has no name for screen readers, so the markup fix above is still the answer when you support Safari.
+
+The finding stays a `violation` when the keyboard engine didn't run, when the walk never stopped on the box, or when the arrow key didn't scroll it (a page that keeps the arrow keys for itself). The keyboard engine's measurement never drops the finding on its own.
 
 ## Retest
 

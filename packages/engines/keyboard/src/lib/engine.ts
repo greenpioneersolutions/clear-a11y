@@ -14,7 +14,17 @@ import {
   type RuleMeta,
   type Tier,
 } from '@clear-a11y/core';
-import { classifyClickCandidate, clickNotFocusableRule } from '../rules/click-not-focusable.js';
+import {
+  classifyClickCandidate,
+  clickNotFocusableRule,
+  needsClickProbe,
+} from '../rules/click-not-focusable.js';
+import {
+  classifyDoubleClick,
+  doubleClickMessage,
+  doubleClickOnlyRule,
+} from '../rules/double-click-only.js';
+import { hoverOnlyContentRule } from '../rules/hover-only-content.js';
 import {
   contextChangeOnFocusRule,
   describeContextChange,
@@ -106,11 +116,19 @@ import {
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
 import { startContextWatch, type ContextWatch } from './context-watch.js';
 import { sameRow } from './geometry.js';
-import { collectClickCandidates } from './listeners.js';
+import { checkHoverOnlyContent } from './hover-content.js';
+import {
+  collectClickCandidates,
+  type ClickCandidateInfo,
+  type DoubleClickTargetInfo,
+} from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
 import { openedContent, reachSteps } from './opened-content.js';
 import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
 import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
+import { describeChange } from './page-change.js';
+import { probePointerActions } from './pointer-probe.js';
+import { checkScrollRegions } from './scroll-regions.js';
 import {
   countTabbable,
   describeActive,
@@ -336,6 +354,7 @@ export function createKeyboardEngine(): Engine {
 }
 
 async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
+  const started = Date.now();
   const options = parseKeyboardOptions(ctx.config.keyboard);
   const { page } = ctx;
   const out = new Findings(
@@ -435,7 +454,12 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportInvisibleRuns(walk, measures, out);
   // Default state only, like the skip links: the frames are the same in every state.
   if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
-  await checkClickable(ctx, walk, options, out);
+  // Default state only: clicking and hovering are tried on fresh loads at the end.
+  const probing = (!meta || meta.kind === 'default') && options.maxPointerProbes > 0;
+  const clickable = await checkClickable(ctx, walk, options, out, { probe: probing });
+  await checkScrollRegions(ctx, walk).catch((err: unknown) =>
+    ctx.log.debug('scroll region check failed', { error: String(err) }),
+  );
   const toggle = !meta || meta.kind === 'default' ? await checkSkipLinks(ctx, walk, out) : null;
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
@@ -454,6 +478,22 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       return [];
     });
     for (const draft of drafts) await out.add(draft, undefined);
+  }
+  // Content shown only on hover, then mouse-only handlers (#193): last, after the overlay probe,
+  // each within a share of the page time limit so the engine finishes in time.
+  if (!meta || meta.kind === 'default') {
+    const limit = started + Math.floor(ctx.config.timeoutMs * 0.75);
+    const hoverBy = Math.min(limit, Date.now() + Math.floor(ctx.config.timeoutMs * 0.2));
+    const hover = await checkHoverOnlyContent(ctx, options.maxHoverContentProbes, hoverBy).catch(
+      (err: unknown) => {
+        ctx.log.debug('hover content check failed', { error: String(err) });
+        return null;
+      },
+    );
+    if (hover?.outOfTime)
+      ctx.reportIncomplete?.('time-budget', { ruleId: hoverOnlyContentRule.id });
+    for (const draft of hover?.drafts ?? []) await out.add(draft, undefined);
+    await settlePointerProbes(ctx, clickable, options, out, limit);
   }
   return out.list;
 }
@@ -1260,11 +1300,26 @@ async function checkTrap(
   return true;
 }
 
+/** Click candidates whose tier a click decides, and double-click targets, for `settlePointerProbes`. */
+export interface Clickable {
+  /** Candidates that would be `needs-review` without a click (pointer cursor or delegation only). */
+  deferred: ClickCandidateInfo[];
+  doubleClick: DoubleClickTargetInfo[];
+  /** The start of the focus path, for evidence. */
+  path: FocusStop[];
+}
+
 /**
  * SC 2.1.1: elements that act like mouse controls but can't be reached with Tab.
  * `keyboard.maxClickCandidates` is a read cap: when it cut the read, this rule (only) is
  * reported `cap` on the page view; a read that failed, or a failed DevTools listener read, is
  * reported `incomplete` for this rule.
+ *
+ * With `probe` (default state, `keyboard.maxPointerProbes` above 0) the click and double-click
+ * handlers are also read for delegation, and the candidates only a click can settle (a pointer
+ * cursor, or a delegated handler) are returned in `deferred` instead of reported, with the
+ * double-click targets, for `settlePointerProbes`. A failed delegation read is reported
+ * `incomplete` for keyboard/double-click-only.
  * Exported for tests.
  */
 export async function checkClickable(
@@ -1272,52 +1327,180 @@ export async function checkClickable(
   walk: WalkResult,
   options: KeyboardOptions,
   out: Findings,
-): Promise<void> {
-  const { candidates, truncated, listenersFailed, listenerError } = await collectClickCandidates(
-    ctx.page,
-    options.maxClickCandidates,
-  ).catch((err) => {
+  mode: { probe?: boolean } = {},
+): Promise<Clickable> {
+  const read = await collectClickCandidates(ctx.page, options.maxClickCandidates, {
+    delegation: mode.probe === true,
+  }).catch((err) => {
     // A failed read checked nothing: missing click-not-focusable findings prove nothing here.
     ctx.log.debug('click candidates failed', { error: String(err) });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
-    return { candidates: [], truncated: false, listenersFailed: false, listenerError: undefined };
+    if (mode.probe) ctx.reportIncomplete?.('incomplete', { ruleId: doubleClickOnlyRule.id });
+    return null;
   });
+  const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
+  const result: Clickable = { deferred: [], doubleClick: read?.doubleClick ?? [], path };
+  if (!read) return result;
+  const { candidates, truncated, listenersFailed, listenerError } = read;
   if (listenersFailed) {
     // Listener-only targets were never examined: their findings missing proves nothing.
     ctx.log.debug('click listener read failed', { error: listenerError });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
   }
+  if (read.delegationFailed)
+    ctx.reportIncomplete?.('incomplete', { ruleId: doubleClickOnlyRule.id });
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });
-  const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
   for (const c of candidates) {
+    // Pointer cursors and delegated matches wait for a real click when probing. A delegated
+    // match is nothing until then, so it must be deferred before the null check drops it.
+    if (mode.probe && needsClickProbe(c)) {
+      result.deferred.push(c);
+      continue;
+    }
     const tier = classifyClickCandidate(c);
     if (!tier) continue;
-    const listener = tier === 'likely';
-    await out.add({
-      rule: clickNotFocusableRule,
-      selector: c.selector,
-      ...(c.name ? { name: c.name } : {}),
-      tier,
-      confidence: listener ? 0.8 : 0.4,
-      message: listener
-        ? `${c.name ? `"${c.name}"` : 'This element'} responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it.`
-        : `${c.name ? `"${c.name}"` : 'This element'} shows a pointer cursor like a control but cannot be reached with Tab.`,
-      ...(listener
-        ? {}
-        : {
-            question:
-              'Does clicking this element do something that keyboard users cannot do another way?',
-          }),
-      evidence: {
-        html: c.html,
-        focusPath: path,
-        data: {
-          clickListener: c.hasListener,
-          onclick: c.hasOnclick,
-          pointerCursor: c.pointerCursor,
+    await out.add(clickDraft(c, tier, path));
+  }
+  return result;
+}
+
+/** The click-not-focusable draft for one candidate. `clicked` is what a click on a fresh load did. */
+function clickDraft(
+  c: ClickCandidateInfo,
+  tier: Tier,
+  path: FocusStop[],
+  clicked?: { change: string },
+): Draft {
+  const listener = tier === 'likely';
+  const who = c.name ? `"${c.name}"` : 'This element';
+  const message = clicked
+    ? `Clicking ${c.name ? `"${c.name}"` : 'this element'} ${clicked.change}, but it cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it.`
+    : listener
+      ? `${who} responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it.`
+      : `${who} shows a pointer cursor like a control but cannot be reached with Tab.`;
+  return {
+    rule: clickNotFocusableRule,
+    selector: c.selector,
+    ...(c.name ? { name: c.name } : {}),
+    tier,
+    confidence: clicked ? 0.85 : listener ? 0.8 : 0.4,
+    message,
+    ...(listener
+      ? {}
+      : {
+          question:
+            'Does clicking this element do something that keyboard users cannot do another way?',
+        }),
+    evidence: {
+      html: c.html,
+      focusPath: path,
+      data: {
+        clickListener: c.hasListener,
+        onclick: c.hasOnclick,
+        pointerCursor: c.pointerCursor,
+        ...(c.delegated ? { delegatedSelector: c.delegatedSelector ?? '' } : {}),
+        ...(clicked ? { clickChanged: clicked.change } : {}),
+      },
+    },
+  };
+}
+
+/**
+ * The end of the click-not-focusable check, and keyboard/double-click-only (2.1.1, #193): clicks
+ * the deferred candidates and double-clicks the double-click targets on fresh loads
+ * (`probePointerActions`, at most `keyboard.maxPointerProbes` elements, delegated handlers first),
+ * then reports them. A click that changed the page makes a candidate `likely`; a pointer cursor
+ * whose click changed nothing, or wasn't tried, keeps its question; a delegated match is reported
+ * only when its click changed the page. Elements click-not-focusable reports are not double-click
+ * findings too. When the time ran out before every delegated candidate or double-click target was
+ * tried, that rule is reported `time-budget` for the page view.
+ */
+async function settlePointerProbes(
+  ctx: PageContext,
+  clickable: Clickable,
+  options: KeyboardOptions,
+  out: Findings,
+  deadline: number,
+): Promise<void> {
+  const ordered = [
+    ...clickable.deferred.filter((c) => c.delegated),
+    ...clickable.deferred.filter((c) => !c.delegated),
+  ];
+  const probed =
+    options.maxPointerProbes > 0 && (ordered.length || clickable.doubleClick.length)
+      ? await probePointerActions(ctx, ordered, clickable.doubleClick, {
+          maxProbes: options.maxPointerProbes,
+          deadline,
+        }).catch((err: unknown) => {
+          ctx.log.debug('pointer probe failed', { error: String(err) });
+          return null;
+        })
+      : null;
+  const reported = new Set<string>(
+    out.list.filter((f) => f.ruleId === clickNotFocusableRule.id).map((f) => f.target.selector),
+  );
+  for (const c of ordered) {
+    const tried = probed?.clicks.has(c.selector) === true;
+    const change = probed?.clicks.get(c.selector) ?? null;
+    const tier = classifyClickCandidate({ ...c, ...(tried ? { clickChanged: !!change } : {}) });
+    if (!tier) continue;
+    reported.add(c.selector);
+    await out.add(
+      clickDraft(c, tier, clickable.path, change ? { change: describeChange(change) } : undefined),
+    );
+  }
+  if (!probed) return;
+  if (probed.outOfTime && ordered.some((c) => c.delegated && !probed.clicks.has(c.selector)))
+    ctx.reportIncomplete?.('time-budget', { ruleId: clickNotFocusableRule.id });
+  const untried = clickable.doubleClick.some(
+    (d) => !probed.doubleClicks.has(d.selector) && !reported.has(d.selector),
+  );
+  if (probed.outOfTime && untried)
+    ctx.reportIncomplete?.('time-budget', { ruleId: doubleClickOnlyRule.id });
+  for (const d of clickable.doubleClick) {
+    const outcome = probed.doubleClicks.get(d.selector);
+    if (!outcome?.change || reported.has(d.selector)) continue;
+    const facts = {
+      dblclickChanged: true,
+      focusable: d.focusTarget !== null,
+      keySameResult: outcome.keys.some((k) => k.result === 'same'),
+      // A nearby button that does something else (marks a task done) says nothing about this one.
+      keyOtherChange: outcome.keys.some((k) => !k.control && k.result === 'other'),
+    };
+    const tier = classifyDoubleClick(facts);
+    if (!tier) continue;
+    await out.add(
+      {
+        rule: doubleClickOnlyRule,
+        selector: d.selector,
+        ...(d.name ? { name: d.name } : {}),
+        tier,
+        confidence: tier === 'likely' ? 0.8 : 0.45,
+        message: doubleClickMessage({
+          name: d.name,
+          focusable: facts.focusable,
+          keyOtherChange: facts.keyOtherChange,
+          change: describeChange(outcome.change),
+        }),
+        ...(tier === 'needs-review'
+          ? {
+              question:
+                'A key pressed on this element changed the page, but not the way a double-click did. Does that key give keyboard users the same feature?',
+            }
+          : {}),
+        evidence: {
+          html: d.html,
+          data: {
+            delegatedSelector: d.delegatedSelector,
+            focusTarget: d.focusTarget,
+            nearbyControls: d.nearbyControls.map((c) => c.selector),
+            change: describeChange(outcome.change),
+            keys: outcome.keys,
+          },
         },
       },
-    });
+      undefined,
+    );
   }
 }
 
