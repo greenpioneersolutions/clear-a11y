@@ -685,7 +685,11 @@ describe('engine-at (integration)', () => {
               ),
           )
           .map((f) => `${f.ruleId} [${f.tier}] on ${f.target.selector}`);
-        expect(problems, relative(process.cwd(), expectedDir)).toEqual([]);
+        // Name the findings in the message: vitest folds an array diff to `Array(n)`.
+        expect(
+          problems,
+          `${page} (expected findings in ${relative(process.cwd(), expectedDir)}): unexpected ${problems.join('; ')}`,
+        ).toEqual([]);
       },
       120_000,
     );
