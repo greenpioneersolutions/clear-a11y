@@ -85,6 +85,34 @@ describe('external suites', () => {
     ]);
   });
 
+  it('sets aside ACT passed examples with a checked, unlisted barrier on their only criteria', () => {
+    const notes = JSON.parse(
+      readFileSync(join(externalDir, 'act-rules', 'scoring.json'), 'utf-8'),
+    ) as Record<
+      string,
+      { rule: string; example: string; unlisted?: Array<{ wcag: string[]; checked: string }> }
+    >;
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built['act-rules'] as string));
+    const paths = Object.keys(notes);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      const unlisted = notes[path]?.unlisted ?? [];
+      const page = suite.pages.find((p) => p.page.endsWith(path));
+      if (page) {
+        // Some criteria are left: the unlisted ones are out of the page's scope.
+        for (const sc of unlisted.flatMap((u) => u.wcag)) expect(page.scope).not.toContain(sc);
+      } else {
+        const note = notes[path];
+        const entry = suite.excluded.find(
+          (e) =>
+            e.item.startsWith(`ACT rule ${note?.rule} `) && e.item.endsWith(`: ${note?.example}`),
+        );
+        expect(entry, path).toBeDefined();
+        for (const u of unlisted) expect(entry?.reason).toContain(u.checked);
+      }
+    }
+  });
+
   it("keeps only an ACT rule's A/AA conformance requirements", () => {
     expect(
       actScope({
