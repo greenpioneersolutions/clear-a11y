@@ -13,6 +13,7 @@ import {
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
 import type { ProbeDriver } from './interaction-probes.js';
+import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
 
 /** A message the watcher saw appear after an action. */
 export interface WatchedMessage {
@@ -30,6 +31,8 @@ export interface WatchedMessage {
   stillShownElsewhere: boolean;
   /** Removed while a new element with text appeared in the same place (a re-render, not a hide). */
   replaced: boolean;
+  /** Inside the control passed to `mark` (its own label changed, "Copy" to "Copied"). */
+  insideTrigger: boolean;
   /**
    * Removed while other text in the same section, card, form or dialog changed: the action moved
    * the view on (the next question or step), which the user started, not a timer.
@@ -38,8 +41,16 @@ export interface WatchedMessage {
 }
 
 export interface TransientWatcher {
-  /** Starts watching: what is visible with text now is the baseline. */
-  mark(): void;
+  /**
+   * Starts watching: what is visible with text now is the baseline. `trigger` is the control
+   * acted on, when known: text inside it is its own label, not a message.
+   */
+  mark(trigger?: Element | null): void;
+  /**
+   * True while a timeout started since `mark` (100 ms or more, not an interval) is due to fire
+   * within `withinMs` from now: something the action started may still show a message.
+   */
+  due(withinMs: number): boolean;
   /**
    * Resolves once the DOM has been quiet for `quietMs` (at least `quietMs`, at most `maxAppearMs`
    * after `mark`), and then, while a timer started since `mark` is still pending or an animation
@@ -57,8 +68,11 @@ export interface TransientWatcher {
     /** Text of loading indicators: not waited for (they are not messages). */
     loadingPattern: string;
   }): Promise<void>;
-  /** Stops watching and lists what appeared within `maxAppearMs` of `mark`. */
-  report(): WatchedMessage[];
+  /**
+   * Stops watching and lists what appeared within `maxAppearMs` of `mark` (as given to `wait`, or
+   * `appearLimitMs` here when `wait` was not used).
+   */
+  report(appearLimitMs?: number): WatchedMessage[];
 }
 
 declare global {
@@ -138,6 +152,7 @@ export function installTransientWatcher(): void {
     appearLimit: 1_500,
     entries: [] as Entry[],
     tracked: new WeakSet<Element>(),
+    trigger: null as Element | null,
     poll: 0,
   };
 
@@ -229,7 +244,8 @@ export function installTransientWatcher(): void {
   });
 
   window.__clearA11yTransient = {
-    mark() {
+    mark(trigger) {
+      state.trigger = trigger ?? null;
       state.baseline = new WeakSet();
       state.existing = new WeakSet();
       state.checked = new WeakSet();
@@ -256,6 +272,12 @@ export function installTransientWatcher(): void {
       });
       clearInterval(state.poll);
       state.poll = origInterval(() => checkGone(performance.now()), 50);
+    },
+    due(withinMs) {
+      const now = performance.now();
+      for (const at of state.pending.values())
+        if (Number.isFinite(at) && at + 50 > now && at <= now + withinMs) return true;
+      return false;
     },
     wait(o) {
       state.appearLimit = o.maxAppearMs;
@@ -294,7 +316,8 @@ export function installTransientWatcher(): void {
         tick();
       });
     },
-    report() {
+    report(appearLimitMs) {
+      if (appearLimitMs !== undefined) state.appearLimit = appearLimitMs;
       const now = performance.now();
       checkGone(now);
       state.armed = false;
@@ -350,6 +373,8 @@ export function installTransientWatcher(): void {
           inLiveRegion: !!el.closest(LIVE) || !!el.querySelector(LIVE),
           stillShownElsewhere: e.goneAt !== null && bodyText.includes(e.text),
           replaced: replaced(e),
+          insideTrigger:
+            !!state.trigger && (e.el === state.trigger || e.ancestors.has(state.trigger)),
           viewChanged: viewChanged(e),
         };
       });
@@ -369,7 +394,7 @@ interface Target {
  * plain buttons with a click handler, the controls that can show a message. Requires the
  * listener spy (installed before the page's scripts) and the page helpers.
  */
-function listTargets(max: { fields: number; buttons: number }): Target[] {
+function listTargets(max: { fields: number; buttons: number; unsafe: string }): Target[] {
   const h = window.__clearA11y!;
   const spy = window.__clearA11yListeners;
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -394,9 +419,8 @@ function listTargets(max: { fields: number; buttons: number }): Target[] {
           .join(' ') || el.getAttribute('aria-label'),
       ).slice(0, 80),
     }));
-  // Never press what may delete, buy or send something on a signed-in site.
-  const DESTRUCTIVE =
-    /\b(delete|remove|discard|clear|cancel|unsubscribe|sign ?out|log ?out|pay|buy|purchase|order|checkout|send|submit|reset|close account)\b/i;
+  // Never press what may delete, buy or send something on a signed-in site (`isSafeToProbe`).
+  const DESTRUCTIVE = new RegExp(max.unsafe, 'i');
   const COMPOSITE =
     'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
   const buttons = Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
@@ -441,7 +465,11 @@ export async function probeTransientMessages(
   if (config.transientMessages === 0) return [];
   const deadline = Date.now() + config.transientBudgetMs;
   const findings: Finding[] = [];
-  const max = { fields: config.transientMessages, buttons: config.transientMessages };
+  const max = {
+    fields: config.transientMessages,
+    buttons: config.transientMessages,
+    unsafe: UNSAFE_CONTROL_NAME.source,
+  };
   // Most pages have no control with a focus or click handler: look on the page as the earlier
   // probes left it (the listener spy is already there) and reload only when there is work.
   const any = await d.page.evaluate(listTargets, max).catch(() => [] as Target[]);

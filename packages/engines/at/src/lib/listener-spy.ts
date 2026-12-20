@@ -2,8 +2,8 @@
  * Listener spy. Installed with `page.addInitScript` (after the helpers and the announcement
  * recorder, so their own listeners are not counted) before the page's scripts run. It records
  * which event types have listeners on which targets, so probes can find shortcut keys, pointer
- * down handlers, drag/swipe handlers, motion listeners and focus handlers without guessing from
- * markup.
+ * down handlers, drag/swipe handlers, motion listeners, focus handlers and the input and change
+ * handlers of fields (the status-message field probe) without guessing from markup.
  *
  * Delegated listeners (one listener on a parent, as React and many frameworks use) are seen on
  * the parent, not on the element; rules that need a listener on the element itself say so.
@@ -61,6 +61,9 @@ export function installListenerSpy(): void {
     'deviceorientation',
     'deviceorientationabsolute',
     'paste',
+    // Fields that update the page as people type or choose (status-triggers.ts).
+    'input',
+    'change',
   ];
   const FOCUS = ['focus', 'focusin'];
   const counted = (type: string) => WATCHED.includes(type) || FOCUS.includes(type);

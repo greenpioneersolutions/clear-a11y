@@ -1,0 +1,39 @@
+{
+  "page": "at/status-message-late.html",
+  "title": "Walking club settings: late and vanishing messages not announced",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/status-message-late#1",
+      "wcag": ["4.1.3"],
+      "selector": "#save-toast | #save-area | #save-settings",
+      "layer": "at",
+      "description": "\"Settings saved\" appears 2 seconds after pressing \"Save settings\", in a plain container that is not a live region, so screen reader users are not told the save worked.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-late#2",
+      "wcag": ["4.1.3"],
+      "selector": "#copy-area | #copy-toast | #copy-link",
+      "layer": "at",
+      "description": "\"Invite link copied\" appears after pressing \"Copy invite link\" and is removed 1.2 seconds later. It is never in a live region, so screen reader users are not told.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-late#3",
+      "wcag": ["2.2.1"],
+      "selector": "#copy-area | #copy-toast | #copy-link",
+      "layer": "at",
+      "description": "The \"Invite link copied\" confirmation is removed after 1.2 seconds, before it can be read, and nothing keeps it on screen.",
+      "ruleId": "at/message-disappears-too-quickly"
+    },
+    {
+      "id": "at/status-message-late#4",
+      "wcag": ["4.1.3"],
+      "selector": "#load-status | #load-more",
+      "layer": "at",
+      "description": "\"Load more walks\" shows \"Loading…\" and then, 1.8 seconds later, \"3 more walks loaded\" in a plain paragraph, which screen readers do not announce.",
+      "ruleId": "at/status-message-not-announced"
+    }
+  ]
+}

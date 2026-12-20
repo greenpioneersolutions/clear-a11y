@@ -46,6 +46,127 @@ describe('at/status-message-not-announced', () => {
     );
   });
 
+  it('reports a message when only something unrelated was announced', () => {
+    const r = report({
+      changedText: [msg({ selector: '#save-status', text: 'Draft saved' })],
+      announcements: [{ politeness: 'polite', text: 'Cart updated', selector: '#cart-live' }],
+    });
+    const out = detectStatusMessageNotAnnounced({ report: r, revealsSection: false });
+    expect(out.map((m) => [m.selector, m.reason])).toEqual([['#save-status', 'other-announced']]);
+  });
+
+  it('takes an announcement about the control as the feedback, and other changes as details', () => {
+    // Found by dogfooding the desktop app: removing a target announces "Removed <url>." from a
+    // visually hidden status region, and the heading's count changes with it.
+    const r = report({
+      changedText: [msg({ selector: '#target-list-heading', text: 'Your targets (3)' })],
+      announcements: [
+        { politeness: 'polite', text: 'Removed example.com/a.html.', selector: '#sr' },
+      ],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({
+        report: r,
+        revealsSection: false,
+        triggerName: 'Remove example.com/a.html',
+      }),
+    ).toEqual([]);
+    // Without the control's name, or with an announcement about something else, it is reported.
+    expect(detectStatusMessageNotAnnounced({ report: r, revealsSection: false })).toHaveLength(1);
+    expect(
+      detectStatusMessageNotAnnounced({
+        report: r,
+        revealsSection: false,
+        triggerName: 'Save to favourites',
+      }).map((m) => m.reason),
+    ).toEqual(['other-announced']);
+  });
+
+  it('accepts a reworded announcement of the same message', () => {
+    const r = report({
+      changedText: [msg({ text: 'Added to basket' })],
+      announcements: [
+        { politeness: 'polite', text: 'Blue shirt added to your basket', selector: '#sr' },
+      ],
+    });
+    expect(detectStatusMessageNotAnnounced({ report: r, revealsSection: false })).toEqual([]);
+  });
+
+  it('takes the action as announced once one of its messages was', () => {
+    const r = report({
+      changedText: [
+        msg({ selector: '#toast', text: 'Added to cart' }),
+        msg({ selector: '#subtotal', text: 'Subtotal 30 euros' }),
+      ],
+      announcements: [{ politeness: 'polite', text: 'Added to cart', selector: '#live' }],
+    });
+    expect(detectStatusMessageNotAnnounced({ report: r, revealsSection: false })).toEqual([]);
+  });
+
+  it('leaves a bare count alone when something else was announced', () => {
+    const r = report({
+      changedText: [msg({ selector: '#badge', text: '3' })],
+      announcements: [{ politeness: 'polite', text: 'Item saved for later', selector: '#live' }],
+    });
+    expect(detectStatusMessageNotAnnounced({ report: r, revealsSection: false })).toEqual([]);
+  });
+
+  it('does not count an announcement from a hidden live region', () => {
+    const r = report({
+      changedText: [msg({ selector: '#toast', text: 'Link copied' })],
+      announcements: [
+        { politeness: 'polite', text: 'Link copied', selector: '#status', hidden: true },
+      ],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({ report: r, revealsSection: false }).map((m) => m.reason),
+    ).toEqual(['hidden-region']);
+  });
+
+  it('matches what was spoken, not the whole region', () => {
+    const r = report({
+      changedText: [msg({ selector: '#toast', text: 'Settings saved' })],
+      announcements: [
+        {
+          politeness: 'polite',
+          text: 'Settings saved',
+          spoken: '',
+          selector: '#log',
+        },
+      ],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({ report: r, revealsSection: false }).map((m) => m.reason),
+    ).toEqual(['nothing-announced']);
+  });
+
+  it('reports a message that vanished before the probe ended', () => {
+    const r = report({ changedText: [] });
+    const out = detectStatusMessageNotAnnounced({
+      report: r,
+      revealsSection: false,
+      vanished: [
+        msg({ selector: '', text: 'Link copied' }),
+        msg({ selector: '', text: 'Loading…', isPopup: true }),
+      ],
+    });
+    expect(out.map((m) => [m.text, m.vanished])).toEqual([['Link copied', true]]);
+  });
+
+  it('after typing or a change, keeps only text that reads like a status message', () => {
+    const r = report({
+      changedText: [
+        msg({ selector: '#count', text: '12 results' }),
+        msg({ selector: '#note', text: 'Delivery takes two working days.' }),
+      ],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({ report: r, revealsSection: false, fieldTrigger: true }).map(
+        (m) => m.selector,
+      ),
+    ).toEqual(['#count']);
+  });
+
   it('ignores new UI, focused messages and sections revealed by a disclosure', () => {
     const r = report({
       changedText: [msg({ hasFocusable: true }), msg({ selector: '#m2', hasFocus: true })],
