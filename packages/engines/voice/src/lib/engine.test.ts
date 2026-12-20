@@ -121,4 +121,57 @@ describe('createVoiceEngine', () => {
     expect(f?.ruleId).toBe('voice/no-visible-label');
     expect(f?.wcag).toEqual(['2.4.6']);
   });
+
+  it('says when the label is text nothing connects to the field, and how sure it is (#205)', async () => {
+    const gift = {
+      selector: '#gift',
+      role: 'textbox',
+      name: 'Message',
+      visibleLabel: 'Gift message',
+      labelSource: 'nearby' as const,
+      labelAmbiguous: false,
+      tag: 'textarea',
+    };
+    collect.mockResolvedValueOnce({ controls: [gift], clickables: [], truncated: false });
+    const { ctx } = setup();
+    const [f] = await createVoiceEngine().run(ctx);
+    expect(f?.tier).toBe('likely');
+    expect(f?.message).toContain('nothing connects it');
+    expect(f?.fix).toContain('<label for=');
+    expect(f?.question).toBeUndefined();
+    expect(f?.evidence.data).toMatchObject({ labelSource: 'nearby', labelAmbiguous: false });
+  });
+
+  it('asks a person when the label may not be the label: ambiguous nearby text or a placeholder', async () => {
+    const near = {
+      selector: '#gift',
+      role: 'textbox',
+      name: 'Message',
+      visibleLabel: 'Gift message',
+      labelSource: 'nearby' as const,
+      labelAmbiguous: true,
+      tag: 'textarea',
+    };
+    const placeholder = {
+      selector: '#q',
+      role: 'searchbox',
+      name: 'Query',
+      visibleLabel: 'Search recipes',
+      labelSource: 'placeholder' as const,
+      tag: 'input',
+    };
+    collect.mockResolvedValueOnce({
+      controls: [near, placeholder],
+      clickables: [],
+      truncated: false,
+    });
+    const { ctx } = setup();
+    const found = await createVoiceEngine().run(ctx);
+    expect(found.map((f) => [f.target.selector, f.tier])).toEqual([
+      ['#gift', 'needs-review'],
+      ['#q', 'needs-review'],
+    ]);
+    for (const f of found) expect(f.question).toMatch(/\?$/);
+    expect(found[1]?.message).toContain('placeholder');
+  });
 });

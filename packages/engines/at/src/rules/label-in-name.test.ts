@@ -20,6 +20,29 @@ describe('at/label-in-name', () => {
     ).toBe(true);
   });
 
+  it('finds a label in a script without spaces inside a longer name (#205)', () => {
+    expect(
+      detectLabelInName({ ...base, name: '商品を検索', visibleLabel: '検索', lang: 'ja' }),
+    ).toBe(false);
+    expect(detectLabelInName({ ...base, name: '搜索商品', visibleLabel: '搜索', lang: 'zh' })).toBe(
+      false,
+    );
+    expect(
+      detectLabelInName({ ...base, name: 'ค้นหาสินค้า', visibleLabel: 'ค้นหา', lang: 'th' }),
+    ).toBe(false);
+    expect(
+      detectLabelInName({ ...base, name: '商品を探す', visibleLabel: '検索', lang: 'ja' }),
+    ).toBe(true);
+  });
+
+  it('lets a menu item leave the keyboard shortcut it shows out of its name', () => {
+    const item = { role: 'menuitem', nameSource: 'aria-label', visibleLabel: 'Save Ctrl+S' };
+    expect(detectLabelInName({ ...item, name: 'Save' })).toBe(false);
+    expect(detectLabelInName({ ...item, name: 'Store document' })).toBe(true);
+    // A button's visible text is its label, shortcut-looking or not.
+    expect(detectLabelInName({ ...item, role: 'button', name: 'Save' })).toBe(true);
+  });
+
   it('does not flag the correct pattern', () => {
     expect(detectLabelInName({ ...base, name: 'Search products' })).toBe(false);
     expect(detectLabelInName({ ...base, name: 'search, products!' })).toBe(false);

@@ -100,6 +100,8 @@ The engine mutates the page, so the runner gives it a fresh page load per state.
 | `at/toggle-state-missing`                 | 4.1.2               | `likely`                  | Button's look toggles on and off when pressed, with no `aria-pressed` and the same name      |
 | `at/name-not-updated`                     | 4.1.2               | `likely`                  | Pressing changes the visible text or icon and back, but the accessible name stays (F20)      |
 
+`at/label-in-name` compares words in the control's language: Japanese, Chinese and Thai text is split into words with `Intl.Segmenter` (`nameHasLabel` from `@clear-a11y/browser`), and a menu item may leave the shortcut it shows ("Save Ctrl+S") out of its name.
+
 Rule pages: [`docs/rules/at/`](../../../docs/rules/at/). Roles that axe-core's `aria-required-attr`, `button-name` and similar rules already report are left to `engine-static`.
 
 Page title (2.4.2), read once per page:

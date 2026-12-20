@@ -6,6 +6,7 @@ import {
   type LabelPiece,
   type Page,
 } from '@clear-a11y/browser';
+import { pickNearbyLabel, type NearbyInput, type NearbyLabel } from './nearby-label.js';
 import { isActionableRole } from './speech.js';
 import type { ClickableInfo, LabelSource, VoiceControl } from './types.js';
 
@@ -51,8 +52,14 @@ export interface ControlFacts {
   visible: boolean;
   visibleLabel: string;
   labelSource: LabelSource;
+  /** See `VoiceControl.labelAmbiguous`. */
+  labelAmbiguous?: boolean;
+  /** See `VoiceControl.otherLabels`. */
+  otherLabels?: string[];
   href: string;
   tag: string;
+  /** The nearest `lang` ('' when there is none). */
+  lang?: string;
 }
 
 /** A place the visible label of a control may come from, with its rendered text. */
@@ -62,8 +69,16 @@ export interface LabelCandidate {
 }
 
 /** What `controlFacts` reads in the page: the label candidates, in the order they win. */
-export interface RawControlFacts extends Omit<ControlFacts, 'visibleLabel' | 'labelSource'> {
+export interface RawControlFacts extends Omit<
+  ControlFacts,
+  'visibleLabel' | 'labelSource' | 'labelAmbiguous' | 'otherLabels'
+> {
   candidates: LabelCandidate[];
+  /**
+   * For a field named by `aria-label` with nothing connecting a visible label to it: the texts
+   * and controls around it, from which `pickNearbyLabel` takes the label a sighted user reads.
+   */
+  nearby?: NearbyInput;
 }
 
 /** Longest text beside a field that we take as its label when it isn't a <label>. */
@@ -92,10 +107,34 @@ export function pickVisibleLabel(candidates: readonly LabelCandidate[]): {
   return { visibleLabel: '', labelSource: 'none' };
 }
 
-/** Resolves the label of in-page facts (see `pickVisibleLabel`). */
+/**
+ * Resolves the label of in-page facts (see `pickVisibleLabel`). Text near a field that nothing
+ * connects to it (`pickNearbyLabel`) comes after the field's own labels and before its
+ * placeholder: people read the text beside an empty field before the hint inside it.
+ */
 export function toControlFacts(raw: RawControlFacts): ControlFacts {
-  const { candidates, ...rest } = raw;
-  return { ...rest, ...pickVisibleLabel(candidates) };
+  const { candidates, nearby, ...rest } = raw;
+  const all = [...candidates];
+  let near: NearbyLabel | undefined;
+  if (nearby) near = pickNearbyLabel(nearby);
+  if (near) {
+    const at = all.findIndex((c) => c.source === 'placeholder');
+    all.splice(at < 0 ? all.length : at, 0, {
+      source: 'nearby',
+      pieces: [{ kind: 'text', from: 'value', text: near.text }],
+    });
+  }
+  const picked = pickVisibleLabel(all);
+  const out: ControlFacts = { ...rest, ...picked };
+  if (near && picked.labelSource === 'nearby') {
+    out.labelAmbiguous = !near.clear;
+    const others = all
+      .filter((c) => c.source === 'placeholder')
+      .map((c) => renderedLabelText(c.pieces))
+      .filter(Boolean);
+    if (others.length) out.otherLabels = others;
+  }
+  return out;
 }
 
 /**
@@ -127,12 +166,15 @@ function controlFacts(this: Element): RawControlFacts | null {
     return out;
   };
   const candidates: LabelCandidate[] = [];
+  let nearby: NearbyInput | undefined;
   const facts = (): RawControlFacts => ({
     selector: h.selector(el),
     visible: shown(el),
     candidates,
+    ...(nearby ? { nearby } : {}),
     href: (el as HTMLAnchorElement).href ?? '',
     tag: el.tagName.toLowerCase(),
+    lang: (el.closest('[lang]')?.getAttribute('lang') ?? '').trim().slice(0, 35),
   });
   if (el.matches('input[type=submit], input[type=button], input[type=reset]')) {
     candidates.push({ source: 'content', pieces: valueText(el.value) });
@@ -183,6 +225,104 @@ function controlFacts(this: Element): RawControlFacts | null {
         });
       }
     }
+  }
+  const readNearby = (): NearbyInput => {
+    const r = el.getBoundingClientRect();
+    const box = (b: DOMRect) => ({ x: b.x, y: b.y, width: b.width, height: b.height });
+    const CONTROL =
+      'a[href], button, input:not([type=hidden]), select, textarea, summary, [contenteditable=""], [contenteditable="true"], [role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=textbox], [role=searchbox], [role=combobox], [role=listbox], [role=slider], [role=spinbutton], [role=menuitem], [role=tab], [role=option]';
+    // Text that is never a field's label: headings and legends name sections and groups, table
+    // headers name columns, live regions and alerts are messages.
+    const NOT_LABEL =
+      'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption, th, [role=columnheader], [role=rowheader], [role=alert], [role=status], [role=log], [aria-live], script, style, template, noscript, option, [aria-hidden=true]';
+    const described = (el.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => document.getElementById(id))
+      .filter((e): e is HTMLElement => !!e);
+    // Where to look: the field's form or group, else a few levels up.
+    let scope: Element | null = el.closest(
+      'form, fieldset, [role=search], [role=group], [role=radiogroup], dialog, [role=dialog]',
+    );
+    if (!scope) {
+      scope = el.parentElement;
+      for (let i = 0; i < 3 && scope?.parentElement && scope !== document.body; i++)
+        scope = scope.parentElement;
+    }
+    const out: NearbyInput = {
+      field: box(r),
+      rtl: getComputedStyle(el).direction === 'rtl',
+      choice: el.matches(
+        'input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]',
+      ),
+      texts: [],
+      controls: [],
+    };
+    if (!scope) return out;
+    // A little wider than the gaps pickNearbyLabel allows; the pure check decides.
+    const near = (b: DOMRect) =>
+      b.width >= 1 &&
+      b.height >= 1 &&
+      b.right >= r.left - 340 &&
+      b.left <= r.right + 340 &&
+      b.bottom >= r.top - 60 &&
+      b.top <= r.bottom;
+    const CELL = 'td, th, [role=cell], [role=gridcell]';
+    const fieldCell = el.closest(CELL);
+    const seen = new Set<Element>();
+    const range = document.createRange();
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    let visited = 0;
+    for (let n = walker.nextNode(); n && visited < 2000; n = walker.nextNode()) {
+      visited++;
+      if (out.texts.length >= 30) break;
+      let b = n.parentElement;
+      if (!b || !(n.textContent ?? '').trim() || el.contains(n)) continue;
+      // Climb inline wrappers to the element holding the whole text ("Gift <abbr>*</abbr>").
+      while (
+        b.parentElement &&
+        b.parentElement !== scope &&
+        getComputedStyle(b).display === 'inline' &&
+        !b.parentElement.contains(el) &&
+        !b.parentElement.querySelector(CONTROL)
+      )
+        b = b.parentElement;
+      if (seen.has(b)) continue;
+      seen.add(b);
+      if (b.contains(el) || b.closest(CONTROL) || b.querySelector(CONTROL)) continue;
+      if (b.closest(NOT_LABEL) || described.some((d) => d.contains(b))) continue;
+      // A <label> wired to another control is that control's label.
+      const label = b.closest('label');
+      if (label && label.control && label.control !== el) continue;
+      if (!shown(b)) continue;
+      range.selectNodeContents(b);
+      const rect = range.getBoundingClientRect();
+      if (!near(rect)) continue;
+      const textCell = b.closest(CELL);
+      out.texts.push({
+        pieces: h.labelPieces(b),
+        box: box(rect),
+        ...(fieldCell && textCell !== fieldCell ? { otherCell: true } : {}),
+      });
+    }
+    for (const c of Array.from(scope.querySelectorAll(CONTROL)).slice(0, 200)) {
+      if (out.controls.length >= 40) break;
+      if (c === el || !shown(c)) continue;
+      const rect = c.getBoundingClientRect();
+      if (near(rect)) out.controls.push(box(rect));
+    }
+    return out;
+  };
+  // A label that isn't wired up: a field named by aria-label, with no <label>, no
+  // aria-labelledby and no text in its wrapper. Read the short texts and the other controls
+  // around it; `pickNearbyLabel` decides which text, if any, is the label people see (#205).
+  if (
+    (el.getAttribute('aria-label') ?? '').trim() !== '' &&
+    candidates.length === 0 &&
+    ids.length === 0 &&
+    shown(el)
+  ) {
+    nearby = readNearby();
   }
   if (el.placeholder && !el.value)
     candidates.push({ source: 'placeholder', pieces: valueText(el.placeholder) });
@@ -382,6 +522,9 @@ export async function readControls(
       name: node.name,
       visibleLabel: f.visibleLabel,
       labelSource: f.labelSource,
+      ...(f.labelAmbiguous !== undefined ? { labelAmbiguous: f.labelAmbiguous } : {}),
+      ...(f.otherLabels ? { otherLabels: f.otherLabels } : {}),
+      ...(f.lang ? { lang: f.lang } : {}),
       ...(f.href ? { href: f.href } : {}),
       tag: f.tag,
     });

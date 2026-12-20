@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gift order: text beside a field is not its label</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .row { display: grid; grid-template-columns: max-content 1fr; gap: 12px; align-items: start; margin: 12px 0; max-width: 520px; }
+      textarea, button { font: inherit; padding: 6px 10px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Send a gift</h1>
+      <form action="#">
+        <!-- Seeded barrier: "Gift message" sits beside the text area in its own grid cell, but
+             it is a <div>, not a <label>, and aria-label names the field "Personal note". A voice
+             control user who says "click Gift message" reaches nothing (2.5.3). Neither axe-core
+             nor at/label-in-name compare it: the field has no <label> text to compare with. -->
+        <div class="row">
+          <div>Gift message</div>
+          <div>
+            <textarea id="gift-message" name="message" rows="3" aria-label="Personal note"></textarea>
+          </div>
+        </div>
+        <button type="submit">Add to order</button>
+      </form>
+    </main>
+  </body>
+</html>

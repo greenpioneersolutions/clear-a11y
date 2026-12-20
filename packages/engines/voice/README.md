@@ -31,8 +31,8 @@ The engine is on by default. Turn it off with `"engines": { "voice": false }`, o
 
 Voice software looks for an **actionable** node of the accessibility tree whose **accessible name** matches the spoken words. An exact name beats a name that starts with the words, which beats one that contains them. One match is clicked; several are numbered; no match does nothing. "Show numbers" numbers every visible actionable node.
 
-1. **Collect** (read-only, through the Chrome DevTools Protocol): every visible actionable node with its accessible name and its **visible label** (its own text, a `<label>`, `aria-labelledby`, a short adjacent text, or a placeholder), read as the page draws it: clipped text left out, CSS `::before`/`::after` text in, icon-font words treated as icons (`labelPieces` and `renderedLabelText` from `@clear-a11y/browser`), plus elements that look clickable (their own click listener, `onclick`, or a tab stop with a pointer cursor) but are not exposed as controls.
-2. **Speak** each visible label against the collected controls with small pure functions (`resolveCommand`, `matchKind`, `spokenPhrases`) that are unit tested without a browser.
+1. **Collect** (read-only, through the Chrome DevTools Protocol): every visible actionable node with its accessible name and its **visible label** (its own text, a `<label>`, `aria-labelledby`, a short adjacent text, the nearest short text beside or above a field named by `aria-label` that nothing connects to it, or a placeholder), read as the page draws it: clipped text left out, CSS `::before`/`::after` text in, icon-font words treated as icons (`labelPieces` and `renderedLabelText` from `@clear-a11y/browser`), plus elements that look clickable (their own click listener, `onclick`, or a tab stop with a pointer cursor) but are not exposed as controls.
+2. **Speak** each visible label against the collected controls with small pure functions (`resolveCommand`, `matchKind`, `spokenPhrases`, `pickNearbyLabel`) that are unit tested without a browser. Words are matched with `matchLabel` from `@clear-a11y/browser`, which splits Japanese, Chinese and Thai text into words with `Intl.Segmenter` in the control's language; menu items are also tried without the keyboard shortcut they show ("Rename F2").
 3. **Report** what a voice user would hit, with the command tested (`evidence.announcement`) and, for `voice/no-match`, a suggested name that starts with the visible label. The engine never clicks anything, so it doesn't change the page.
 
 ## Rules
@@ -44,6 +44,8 @@ Voice software looks for an **actionable** node of the accessibility tree whose 
 | [`voice/non-actionable-match`](../../../docs/rules/voice/non-actionable-match.md) | 4.1.2 | likely       | Text that acts like a control but is not exposed as one: saying it clicks nothing     |
 | [`voice/no-visible-label`](../../../docs/rules/voice/no-visible-label.md)         | 2.4.6 | needs-review | Icon-only controls with an unconventional name the user has to guess                  |
 | [`voice/hidden-from-numbers`](../../../docs/rules/voice/hidden-from-numbers.md)   | 4.1.2 | likely       | Clickable elements with no speakable text that "show numbers" gives no number         |
+
+`voice/no-match` is `needs-review` instead when the label it read is a placeholder, or text near a field that may not be its label.
 
 None of these rules reports a `violation`: the engine models voice software rather than running it, and real products differ in details (some match words anywhere in a name, some also search visible text).
 

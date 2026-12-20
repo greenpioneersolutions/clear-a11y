@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: text beside fields and the names they are given</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .row { display: grid; grid-template-columns: max-content 1fr; gap: 12px; align-items: start; margin: 12px 0; max-width: 520px; }
+      input, textarea, button { font: inherit; padding: 6px 10px; }
+      input::placeholder { color: #595959; }
+      h2 { font-size: 1.25rem; margin: 24px 0 4px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Send a gift</h1>
+      <form action="#">
+        <!-- Correct pattern: the text beside the field is its <label>. -->
+        <div class="row">
+          <label for="gift-message">Gift message</label>
+          <textarea id="gift-message" name="message" rows="3"></textarea>
+        </div>
+        <!-- Meets 2.5.3: nothing connects "Delivery note" to the field, but its aria-label
+             starts with those words, so "click Delivery note" reaches it. (A <label> is still
+             the better fix: it also gives a larger click target.) -->
+        <div class="row">
+          <div>Delivery note</div>
+          <div>
+            <input id="delivery-note" type="text" name="note" aria-label="Delivery note for the courier" />
+          </div>
+        </div>
+        <!-- Meets 2.5.3: the heading names the section, not the field; the text beside the field
+             is in its name. -->
+        <h2>Extras</h2>
+        <div class="row">
+          <div>Wrapping</div>
+          <div>
+            <input id="wrapping" type="text" name="wrapping" aria-label="Wrapping paper colour" />
+          </div>
+        </div>
+        <button type="submit">Add to order</button>
+      </form>
+      <form role="search" action="#">
+        <!-- Meets 2.5.3: the placeholder's words start the accessible name. -->
+        <p>
+          <input
+            id="gift-search"
+            type="search"
+            name="q"
+            placeholder="Search gifts"
+            aria-label="Search gifts by name"
+          />
+          <button type="submit">Find</button>
+        </p>
+      </form>
+    </main>
+  </body>
+</html>

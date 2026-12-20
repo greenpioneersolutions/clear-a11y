@@ -47,10 +47,12 @@ function selectorOf(cdp: Cdp, objectId: string): Promise<string | undefined> {
 function visibleLabelPieces(
   cdp: Cdp,
   objectId: string,
-): Promise<{ pieces: LabelPiece[]; fromContent: boolean } | undefined> {
+): Promise<{ pieces: LabelPiece[]; fromContent: boolean; lang: string } | undefined> {
   return cdp.call(objectId, function (this: Element) {
     const h = window.__clearA11y;
-    if (!h) return { pieces: [], fromContent: false };
+    // The nearest lang, so words of scripts written without spaces can be split (#205).
+    const lang = (this.closest('[lang]')?.getAttribute('lang') ?? '').trim().slice(0, 35);
+    if (!h) return { pieces: [], fromContent: false, lang };
     const el = this as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
     if (el.labels && el.labels.length > 0) {
       const out: LabelPiece[] = [];
@@ -58,10 +60,10 @@ function visibleLabelPieces(
         if (out.length) out.push({ kind: 'break' });
         out.push(...h.labelPieces(l));
       }
-      return { pieces: out, fromContent: false };
+      return { pieces: out, fromContent: false, lang };
     }
-    if (el.matches('input, textarea, select')) return { pieces: [], fromContent: false };
-    return { pieces: h.labelPieces(el, { whenShown: true }), fromContent: true };
+    if (el.matches('input, textarea, select')) return { pieces: [], fromContent: false, lang };
+    return { pieces: h.labelPieces(el, { whenShown: true }), fromContent: true, lang };
   });
 }
 
@@ -319,7 +321,8 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     const visibleLabel = renderedLabelText(pieces);
     const hiddenText = pieces.some((p) => isHiddenPiece(p) && p.kind === 'text' && !!p.text.trim());
     const labelFromContent = read?.fromContent ?? false;
-    if (!detectLabelInName({ ...node, visibleLabel, hiddenText, labelFromContent })) continue;
+    const lang = read?.lang || undefined;
+    if (!detectLabelInName({ ...node, visibleLabel, hiddenText, labelFromContent, lang })) continue;
     const suggested = suggestName(visibleLabel, node.name);
     const why =
       node.nameSource === 'contents'
