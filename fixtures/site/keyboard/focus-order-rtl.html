@@ -19,14 +19,14 @@
   <body dir="rtl">
     <main>
       <h1>تفاصيل التوصيل</h1>
-      <p>أدخل الرمز البريدي لعنوان التوصيل، ثم تابع إلى الدفع.</p>
+      <p>اكتب ملاحظة لعامل التوصيل إن أردت، ثم تابع إلى الدفع.</p>
       <!-- Seeded barrier (2.4.3, right to left): `flex-direction: row-reverse` draws Back on the
            left and Continue on the right. Arabic reads right to left, so Continue comes first on
            screen, but Tab goes Back, then right to Continue, against the reading direction. -->
       <form action="#">
         <div class="field">
-          <label for="postcode">الرمز البريدي</label>
-          <input id="postcode" autocomplete="postal-code" />
+          <label for="delivery-note">ملاحظة لعامل التوصيل</label>
+          <input id="delivery-note" />
         </div>
         <div class="actions">
           <button id="back" type="button">رجوع</button>
