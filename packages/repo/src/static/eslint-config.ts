@@ -6,6 +6,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
+import { inputPurposePlugin } from './input-purpose/plugin.js';
 import { reactNativePlugin } from './react-native/plugin.js';
 import { enabledRules, type LintPlugin } from './rule-map.js';
 
@@ -61,6 +62,13 @@ export function jsxConfig(): Linter.Config[] {
       languageOptions: jsxLanguageOptions,
       rules: ruleSettings('jsx-a11y', jsxA11y.flatConfigs.recommended.rules ?? {}),
     },
+    {
+      name: 'clear-a11y/input-purpose-jsx',
+      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+      plugins: { 'input-purpose': inputPurposePlugin },
+      languageOptions: jsxLanguageOptions,
+      rules: ruleSettings('input-purpose', {}),
+    },
   ];
 }
 
@@ -99,6 +107,12 @@ export function vueConfig(): Linter.Config[] {
       },
       rules: ruleSettings('vuejs-accessibility', vueRecommended),
     },
+    {
+      name: 'clear-a11y/input-purpose-vue',
+      files: ['**/*.vue'],
+      plugins: { 'input-purpose': inputPurposePlugin },
+      rules: ruleSettings('input-purpose', {}),
+    },
   ];
 }
 
@@ -125,6 +139,13 @@ export function angularConfig(ng: AngularPlugin): Linter.Config[] {
       plugins: { '@angular-eslint/template': ng.plugin },
       languageOptions: { parser: ng.parser },
       rules,
+    },
+    {
+      name: 'clear-a11y/input-purpose-angular',
+      files: ['**/*.html'],
+      plugins: { 'input-purpose': inputPurposePlugin },
+      languageOptions: { parser: ng.parser },
+      rules: ruleSettings('input-purpose', {}),
     },
   ];
 }

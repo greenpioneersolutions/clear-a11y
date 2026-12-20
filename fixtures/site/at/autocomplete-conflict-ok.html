@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: delivery and billing addresses with matching autocomplete tokens</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      fieldset .field { margin-bottom: 8px; }
+      input, select { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Correct pattern: each address group uses one of "shipping" or "billing" throughout, the work and mobile phones are told apart with contact tokens, the expiry date has both part tokens, and the confirmation fields repeat their field's token on purpose. -->
+      <form id="checkout" action="#">
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="email-confirm">Confirm email address</label>
+          <input id="email-confirm" name="email-confirm" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="work-phone">Work phone</label>
+          <input id="work-phone" name="work-phone" type="tel" autocomplete="work tel" />
+        </div>
+        <div class="field">
+          <label for="mobile-phone">Mobile phone</label>
+          <input id="mobile-phone" name="mobile-phone" type="tel" autocomplete="mobile tel" />
+        </div>
+        <fieldset>
+          <legend>Delivery address</legend>
+          <div class="field">
+            <label for="ship-street">Street address</label>
+            <input id="ship-street" name="ship-street" autocomplete="shipping street-address" />
+          </div>
+          <div class="field">
+            <label for="ship-postcode">Postcode</label>
+            <input id="ship-postcode" name="ship-postcode" autocomplete="shipping postal-code" />
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Billing address</legend>
+          <div class="field">
+            <label for="bill-street">Street address</label>
+            <input id="bill-street" name="bill-street" autocomplete="billing street-address" />
+          </div>
+          <div class="field">
+            <label for="bill-postcode">Postcode</label>
+            <input id="bill-postcode" name="bill-postcode" autocomplete="billing postal-code" />
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="card-number">Card number</label>
+          <input id="card-number" name="card-number" inputmode="numeric" autocomplete="cc-number" />
+        </div>
+        <fieldset>
+          <legend>Expiry date</legend>
+          <div class="field">
+            <label for="exp-month">Month</label>
+            <input id="exp-month" name="exp-month" inputmode="numeric" autocomplete="cc-exp-month" />
+          </div>
+          <div class="field">
+            <label for="exp-year">Year</label>
+            <input id="exp-year" name="exp-year" inputmode="numeric" autocomplete="cc-exp-year" />
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="password">Create a password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="password-confirm">Confirm your password</label>
+          <input id="password-confirm" name="password-confirm" type="password" autocomplete="new-password" />
+        </div>
+        <button type="submit">Place order</button>
+      </form>
+    </main>
+  </body>
+</html>

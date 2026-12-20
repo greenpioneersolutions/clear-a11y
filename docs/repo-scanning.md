@@ -113,6 +113,18 @@ Mapped the same way (`repo/angular-template/<rule>`): `alt-text` 1.1.1, `element
 
 The Angular plugin is **not** bundled with Clear A11Y. It is loaded from the scanned repo's own `node_modules`, which executes code from that repo, so it only happens when you opt in with `--trust-repo-plugins` (or `repo.trustRepoPlugins: true`). Without the opt-in, or when the plugin isn't installed, the report says that Angular templates were not linted. Inline templates inside `.ts` components are not linted yet.
 
+## Input purpose (WCAG 1.3.5)
+
+jsx-a11y's `autocomplete-valid` only checks that a token is valid. Three rules of our own (`packages/repo/src/static/input-purpose/`) check what the token should be. They run on React, Preact and Vue files, and on Angular templates with `--trust-repo-plugins`, and decide with engine-at's own pure functions (`@clear-a11y/engine-at/input-purpose`), so a field gets the same answer in source as on the running page:
+
+| Rule                                                        | WCAG  | Tier         | What it catches                                                                                                                   |
+| ----------------------------------------------------------- | ----- | ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`autocomplete-missing`](rules/repo/input-purpose.md)       | 1.3.5 | likely       | An `<input>`, `<select>` or `<textarea>` that asks for the user's own data with no autocomplete token (or `on`).                  |
+| [`autocomplete-off`](rules/repo/input-purpose.md)           | 1.3.5 | needs-review | The same field with `autocomplete="off"`, on the field or its form. The question: does it collect the user's own data?            |
+| [`autocomplete-wrong-purpose`](rules/repo/input-purpose.md) | 1.3.5 | likely       | A valid token that names another purpose than the field's label (F107), such as `autoComplete="email"` on a "Phone number" field. |
+
+The purpose comes from a wrapping `<label>` or a `<label for>` in the same file, `aria-label`, `placeholder` or `title`, the `<fieldset>` legend, `<option>` texts, the type, and `name` and `id`. Components (`<TextField>`), spread props, computed `type` or `autocomplete` values and labels written as expressions (`{t('email')}`) are skipped: source doesn't show what they render. Each finding's `fix` names the exact attribute (`Add autoComplete="email" to this field.`) and `evidence.data.expected` holds the token. The benchmark scores them on `fixtures/repos/react-sample/` (`SignupForm.tsx`, with `SignupFormOk.tsx` as the correct pattern).
+
 ## React Native
 
 A repo is React Native when any of its `package.json` files lists `react-native` in `dependencies`, `devDependencies` or `peerDependencies` (Expo apps do). Its components are linted with jsx-a11y as for React, plus three rules of our own for React Native's accessibility props (`packages/repo/src/static/react-native/plugin.ts`). They read the JSX only, never run the app, and are mapped like the other lint rules (`repo/react-native/<rule>`, engine `repo-eslint`):

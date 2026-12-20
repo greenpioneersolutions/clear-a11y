@@ -4,9 +4,9 @@ engine: repo-eslint
 
 # Repo rules (static source lint)
 
-The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`) and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
+The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
 
-Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
+Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
 | Lint result                                                                 | Clear A11Y tier                        | Confidence |
 | --------------------------------------------------------------------------- | -------------------------------------- | ---------- |
@@ -25,6 +25,14 @@ When a repo depends on `react-native`, three more rules check the accessibility 
 - [`repo/react-native/image-label`](react-native/image-label.md) (1.1.1, `needs-review`): an `Image` or `ImageBackground` marked `accessible` with no `accessibilityLabel` (or `alt`), with the question whether the image conveys information.
 
 They are never `violation`: a label or role can still arrive through props. To check the running app, scan it on a device: see [Native apps](../../native.md) and the [native rules](../native/index.md).
+
+## Input purpose (1.3.5)
+
+Three rules of our own read form fields in JSX, Vue and Angular templates and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
+
+- `repo/input-purpose/autocomplete-missing` (1.3.5, `likely`): a personal-data field with no autocomplete token. The finding's fix names the exact attribute, for example `autoComplete="email"`.
+- `repo/input-purpose/autocomplete-off` (1.3.5, `needs-review`): the same field with `autocomplete="off"`.
+- `repo/input-purpose/autocomplete-wrong-purpose` (1.3.5, `likely`): a valid token that names another purpose than the label (F107).
 
 ## Why lint isn't enough on its own
 

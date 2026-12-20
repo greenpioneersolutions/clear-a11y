@@ -1,0 +1,31 @@
+{
+  "page": "at/autocomplete-shadow.html",
+  "title": "Your details: text field web components with no autocomplete token on their inputs",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/autocomplete-shadow#1",
+      "wcag": ["1.3.5"],
+      "selector": "#email >>> #field",
+      "layer": "at",
+      "description": "The Email address component has autocomplete=\"email\" on itself, but the input inside its shadow root has no token, so the browser can't fill it.",
+      "ruleId": "at/autocomplete-missing"
+    },
+    {
+      "id": "at/autocomplete-shadow#2",
+      "wcag": ["1.3.5"],
+      "selector": "#full-name >>> #field",
+      "layer": "at",
+      "description": "The Full name input inside the web component's shadow root has no autocomplete token.",
+      "ruleId": "at/autocomplete-missing"
+    },
+    {
+      "id": "at/autocomplete-shadow#3",
+      "wcag": ["1.3.5"],
+      "selector": "#phone >>> #field",
+      "layer": "at",
+      "description": "The Phone number input inside the web component's shadow root (its label slotted in from the page) has no autocomplete token.",
+      "ruleId": "at/autocomplete-missing"
+    }
+  ]
+}

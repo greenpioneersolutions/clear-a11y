@@ -1,4 +1,4 @@
-// Seeded barriers: label not associated with its input, autofocus, positive tabIndex.
+// Seeded barriers: label not associated with its input, autofocus, positive tabIndex, and no autoComplete tokens on the email and name fields (1.3.5).
 export function SignupForm({ onSubmit }: { onSubmit: () => void }) {
   return (
     <form id="signup" onSubmit={onSubmit}>

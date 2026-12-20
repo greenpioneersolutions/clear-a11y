@@ -4,10 +4,12 @@ import {
   audioAutoplayNoControlRule,
   detectAudioAutoplayNoControl,
 } from '../rules/audio-autoplay-no-control.js';
+import { autocompleteConflictRule, detectTokenConflicts } from '../rules/autocomplete-conflict.js';
 import {
   autocompleteMissingRule,
   detectAutocompleteMissing,
   missingTokenTier,
+  tokenNotForwarded,
 } from '../rules/autocomplete-missing.js';
 import {
   autocompleteWrongPurposeRule,
@@ -47,12 +49,21 @@ interface RawField {
   options?: string[];
   passwordFields: number;
   html: string;
+  /** For a field inside a web component: the component's autocomplete value (one-field components only). */
+  hostAutocomplete?: string | null;
+  /** For a field inside a web component: the component's selector and tag name. */
+  host?: string;
+  hostTag?: string;
+  /** Identify the field's group and form within this page read ('' when none). */
+  groupKey: string;
+  formKey: string;
 }
 
 /**
  * Media and form-purpose checks that read the page without changing it, so they run in every
  * state: captions and alternatives for <video>/<audio> (1.2.x), autoplaying sound (1.4.2) and
- * autocomplete tokens on personal-data fields (1.3.5).
+ * autocomplete tokens on personal-data fields, including fields inside open shadow roots, and
+ * tokens that contradict each other (1.3.5).
  */
 export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
@@ -193,80 +204,159 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
 
   const fields = await ctx.page.evaluate((max: number): RawField[] => {
     const h = window.__clearA11y!;
-    const textOfIds = (ids: string | null) =>
+    const FIELD =
+      'input:not([type]), input[type=text], input[type=email], input[type=tel], input[type=url], input[type=date], input[type=password], input[type=number], input[type=month], select, textarea';
+    const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    const rootOf = (el: Element): Document | ShadowRoot => {
+      const root = el.getRootNode();
+      return root instanceof ShadowRoot ? root : document;
+    };
+    // `closest` that carries on from a shadow root's host, so a field inside a web component is
+    // still inside the page's fieldset, form, search landmark or `lang`.
+    const closestDeep = (el: Element, sel: string): Element | null => {
+      for (let n: Element | null = el; n;) {
+        const hit = n.closest(sel);
+        if (hit) return hit;
+        const root = n.getRootNode();
+        n = root instanceof ShadowRoot ? root.host : null;
+      }
+      return null;
+    };
+    const parentDeep = (el: Element): Element | null => {
+      if (el.parentElement) return el.parentElement;
+      const root = el.getRootNode();
+      return root instanceof ShadowRoot ? root.host : null;
+    };
+    // Text as drawn: a <slot> shows the light-DOM content assigned to it, not its own children.
+    const textOf = (n: Node | null | undefined): string => {
+      if (!n) return '';
+      if (n.nodeType === Node.TEXT_NODE) return n.textContent ?? '';
+      if (n instanceof HTMLSlotElement) {
+        const assigned = n.assignedNodes({ flatten: true });
+        return (assigned.length ? assigned : Array.from(n.childNodes)).map(textOf).join('');
+      }
+      if (n instanceof Element && n.matches('script, style, template')) return '';
+      return Array.from(n.childNodes).map(textOf).join('');
+    };
+    // ids resolve in the element's own tree (document or shadow root).
+    const textOfIds = (el: Element, ids: string | null) =>
       (ids ?? '')
         .split(/\s+/)
         .filter(Boolean)
-        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .map((id) => textOf(rootOf(el).getElementById(id)))
         .join(' ');
-    const FIELD =
-      'input:not([type]), input[type=text], input[type=email], input[type=tel], input[type=url], input[type=date], input[type=password], input[type=number], input[type=month], select, textarea';
-    const textOf = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ');
-    // The question of the field's group: its fieldset legend, or a role=group name.
-    const groupOf = (el: Element) => {
-      const group = el.parentElement?.closest('fieldset, [role=group], [role=radiogroup]');
+
+    // Fields in the document and in every open shadow root (web components). Closed roots, and
+    // the browser's own (an <input>'s parts), are not reachable from the page.
+    const all: HTMLInputElement[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      all.push(...Array.from(root.querySelectorAll<HTMLInputElement>(FIELD)));
+      for (const el of Array.from(root.querySelectorAll('*')))
+        if (el.shadowRoot && !h.inUserAgentShadow(el)) walk(el.shadowRoot);
+    };
+    walk(document);
+
+    const ids = new Map<Element, number>();
+    const keyOf = (el: Element | null) => {
+      if (!el) return '';
+      if (!ids.has(el)) ids.set(el, ids.size + 1);
+      return String(ids.get(el));
+    };
+    // The field's group: its fieldset, or a role=group, crossing out of web components.
+    const groupElOf = (el: Element) => {
+      const parent = parentDeep(el);
+      return parent ? closestDeep(parent, 'fieldset, [role=group], [role=radiogroup]') : null;
+    };
+    const groupName = (group: Element | null) => {
       if (!group) return '';
       const legend = group.tagName === 'FIELDSET' ? group.querySelector(':scope > legend') : null;
-      return (
+      return clean(
         textOf(legend) ||
-        textOfIds(group.getAttribute('aria-labelledby')) ||
-        group.getAttribute('aria-label') ||
-        ''
-      )
-        .replace(/\s+/g, ' ')
-        .trim();
+          textOfIds(group, group.getAttribute('aria-labelledby')) ||
+          group.getAttribute('aria-label'),
+      );
     };
-    return Array.from(document.querySelectorAll<HTMLInputElement>(FIELD))
+    const ownLabel = (el: HTMLInputElement) =>
+      clean(
+        Array.from(el.labels ?? [])
+          .map(textOf)
+          .join(' ') ||
+          textOfIds(el, el.getAttribute('aria-labelledby')) ||
+          el.getAttribute('aria-label') ||
+          el.getAttribute('placeholder') ||
+          el.getAttribute('title'),
+      );
+    // The label a web component gives itself, for an inner field that has none of its own.
+    const hostLabel = (host: Element) => {
+      const byFor = host.id
+        ? Array.from(rootOf(host).querySelectorAll('label[for]')).filter(
+            (l) => l.getAttribute('for') === host.id,
+          )
+        : [];
+      return clean(
+        byFor.map(textOf).join(' ') ||
+          textOfIds(host, host.getAttribute('aria-labelledby')) ||
+          host.getAttribute('aria-label') ||
+          host.getAttribute('label') ||
+          textOf(host.closest('label')),
+      );
+    };
+
+    return all
       .filter(
         (el) =>
           h.isVisible(el) &&
           !el.disabled &&
           !el.readOnly &&
-          !el.closest('[aria-hidden=true], [inert], [role=search], search') &&
+          !closestDeep(el, '[aria-hidden=true], [inert], [role=search], search') &&
           // Custom comboboxes turn browser autofill off on purpose: it would fight their own popup.
           el.getAttribute('role') !== 'combobox' &&
           !el.hasAttribute('aria-autocomplete'),
       )
       .slice(0, max)
-      .map((el) => ({
-        selector: h.selector(el),
-        type:
-          el.tagName === 'INPUT'
-            ? (el.getAttribute('type') ?? 'text').toLowerCase()
-            : el.tagName.toLowerCase(),
-        label: (
-          Array.from(el.labels ?? [])
-            .map((l) => l.textContent ?? '')
-            .join(' ') ||
-          textOfIds(el.getAttribute('aria-labelledby')) ||
-          el.getAttribute('aria-label') ||
-          el.getAttribute('placeholder') ||
-          el.getAttribute('title') ||
-          ''
-        )
-          .replace(/\s+/g, ' ')
-          .trim(),
-        name: el.getAttribute('name') ?? '',
-        id: el.id,
-        autocomplete:
-          el.getAttribute('autocomplete') ?? el.form?.getAttribute('autocomplete') ?? null,
-        group: groupOf(el),
-        lang: el.closest('[lang]')?.getAttribute('lang') ?? '',
-        ...(el instanceof HTMLSelectElement
-          ? { options: Array.from(el.options, (o) => o.text.trim()).slice(0, 30) }
-          : {}),
-        passwordFields:
-          el.getAttribute('type')?.toLowerCase() === 'password'
-            ? (el.form ?? document).querySelectorAll('input[type=password]').length
-            : 0,
-        html: h.snippet(el),
-      }));
+      .map((el) => {
+        const root = el.getRootNode();
+        const host = root instanceof ShadowRoot ? root.host : null;
+        // A token on the component reaches its field only when the component has one field.
+        const single = root instanceof ShadowRoot && root.querySelectorAll(FIELD).length === 1;
+        const group = groupElOf(el);
+        const form = el.form ?? closestDeep(el, 'form');
+        const passwords = el.form
+          ? el.form.querySelectorAll('input[type=password]').length
+          : all.filter((f) => f.getAttribute('type')?.toLowerCase() === 'password').length;
+        return {
+          selector: h.deepSelector(el),
+          type:
+            el.tagName === 'INPUT'
+              ? (el.getAttribute('type') ?? 'text').toLowerCase()
+              : el.tagName.toLowerCase(),
+          label: ownLabel(el) || (host ? hostLabel(host) : ''),
+          name: el.getAttribute('name') ?? '',
+          id: el.id,
+          autocomplete:
+            el.getAttribute('autocomplete') ?? el.form?.getAttribute('autocomplete') ?? null,
+          ...(host && single ? { hostAutocomplete: host.getAttribute('autocomplete') } : {}),
+          ...(host ? { host: h.deepSelector(host), hostTag: host.localName } : {}),
+          group: groupName(group),
+          groupKey: keyOf(group),
+          formKey: keyOf(form),
+          lang: closestDeep(el, '[lang]')?.getAttribute('lang') ?? '',
+          ...(el instanceof HTMLSelectElement
+            ? { options: Array.from(el.options, (o) => o.text.trim()).slice(0, 30) }
+            : {}),
+          passwordFields: el.getAttribute('type')?.toLowerCase() === 'password' ? passwords : 0,
+          html: h.snippet(el),
+        };
+      });
   }, MAX_ELEMENTS);
 
+  // The token each field was already reported for, so the conflict check doesn't say it twice.
+  const reported = new Map<string, string>();
   for (const f of fields) {
     const what = f.label ? quote(f.label) : f.selector;
     const wrong = detectWrongPurpose(f);
     if (wrong) {
+      reported.set(f.selector, wrong.expected);
       findings.push(
         atFinding(ctx, autocompleteWrongPurposeRule, {
           selector: f.selector,
@@ -289,6 +379,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
               from: wrong.source,
               ...(f.group ? { group: f.group } : {}),
               ...(f.lang ? { lang: f.lang } : {}),
+              ...(f.host ? { host: f.host } : {}),
             },
           },
         }),
@@ -297,23 +388,32 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
     }
     const token = detectAutocompleteMissing(f);
     if (!token) continue;
-    const tier = missingTokenTier(f.autocomplete);
+    reported.set(f.selector, token);
+    const tier = missingTokenTier(f.autocomplete, f.hostAutocomplete ?? null);
+    const notForwarded = tokenNotForwarded(f);
+    const has =
+      f.autocomplete === null
+        ? 'has no autocomplete attribute'
+        : `has autocomplete="${f.autocomplete}"`;
     findings.push(
       atFinding(ctx, autocompleteMissingRule, {
         selector: f.selector,
         ...(f.label ? { name: f.label } : {}),
         tier,
         confidence: tier === 'likely' ? 0.7 : 0.5,
-        message:
-          tier === 'likely'
-            ? `The field ${what} asks for personal data (${token}) but ${f.autocomplete === null ? 'has no autocomplete attribute' : `has autocomplete="${f.autocomplete}"`}, so browsers and assistive tools cannot fill it in or identify its purpose.`
+        message: notForwarded
+          ? `The field ${what} is inside the <${f.hostTag}> web component, which has autocomplete="${f.hostAutocomplete}", but the field itself ${has}. The browser fills only the inner field, so the token on the component identifies nothing.`
+          : tier === 'likely'
+            ? `The field ${what} asks for personal data (${token}) but ${has}, so browsers and assistive tools cannot fill it in or identify its purpose.`
             : `The field ${what} seems to ask for the user's own ${token} but turns autofill off with autocomplete="off", so its purpose is not identified in code.`,
         ...(tier === 'needs-review'
           ? {
               question: `Does this field collect the user's own ${token}, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else)? If so, it needs autocomplete="${token}" instead of "off".`,
             }
           : {}),
-        fix: `Add autocomplete="${token}".`,
+        fix: notForwarded
+          ? `Put autocomplete="${token}" on the field inside the component's shadow root (for example, copy the component's autocomplete attribute to its inner <${f.type === 'select' || f.type === 'textarea' ? f.type : 'input'}>).`
+          : `Add autocomplete="${token}".`,
         evidence: {
           html: f.html,
           data: {
@@ -321,6 +421,75 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
             autocomplete: f.autocomplete,
             ...(f.group ? { group: f.group } : {}),
             ...(f.lang ? { lang: f.lang } : {}),
+            ...(f.host ? { host: f.host } : {}),
+            ...(f.hostAutocomplete != null ? { hostAutocomplete: f.hostAutocomplete } : {}),
+          },
+        },
+      }),
+    );
+  }
+
+  const conflicts = detectTokenConflicts(
+    fields.map((f) => {
+      const expected = reported.get(f.selector);
+      return {
+        selector: f.selector,
+        label: f.label,
+        autocomplete: f.autocomplete,
+        form: f.formKey,
+        group: f.groupKey,
+        groupName: f.group,
+        ...(expected ? { expected } : {}),
+      };
+    }),
+  );
+  const byField = new Map(fields.map((f) => [f.selector, f]));
+  for (const c of conflicts) {
+    // A field already reported by the checks above gets one finding, not two.
+    if (reported.has(c.selector)) continue;
+    const f = byField.get(c.selector);
+    if (!f) continue;
+    const what = f.label ? quote(f.label) : f.selector;
+    const message =
+      c.kind === 'mixed-sections'
+        ? `The field ${what} has autocomplete="${c.found}", but the other fields in its group${f.group ? ` ${quote(f.group)}` : ''} use ${c.expected?.includes('shipping') ? '"shipping"' : '"billing"'}. Autofill puts one address into the other's fields.`
+        : c.kind === 'duplicate-purpose'
+          ? `The field ${what} has autocomplete="${c.found}", the same token as another field in its form, so autofill puts the same value in both.`
+          : c.whole
+            ? `The field ${what} has the whole autocomplete="${c.found}" next to fields with its parts, so autofill puts the whole value into one part.`
+            : `The field ${what} has autocomplete="${c.found}", one part of a split field, but ${c.expected ? `no field in its ${f.group ? 'group' : 'form'} has ${c.expected}` : 'the other parts have no tokens'}. Autofill fills one part and leaves the rest.`;
+    const fix =
+      c.kind === 'mixed-sections'
+        ? `Use autocomplete="${c.expected}" so the whole group is one address.`
+        : c.kind === 'duplicate-purpose'
+          ? 'If the fields ask for different things, give each its own token, or tell them apart with section-*, "home", "work" or "mobile".'
+          : c.expected
+            ? `Give the missing part autocomplete="${c.expected}".`
+            : 'Give each part of the split field its own part token.';
+    findings.push(
+      atFinding(ctx, autocompleteConflictRule, {
+        selector: c.selector,
+        ...(f.label ? { name: f.label } : {}),
+        tier: c.tier,
+        confidence: c.tier === 'likely' ? 0.7 : 0.5,
+        message,
+        fix,
+        ...(c.tier === 'needs-review'
+          ? {
+              question:
+                c.kind === 'duplicate-purpose'
+                  ? `Do these fields ask for the same ${c.found.split(/\s+/).pop()}? If not, one of them has a token that names the wrong purpose.`
+                  : `Is one of the other fields in this form the ${c.expected ?? 'missing part'}? If so, it needs ${c.expected ? `autocomplete="${c.expected}"` : 'its part token'}.`,
+            }
+          : {}),
+        evidence: {
+          html: f.html,
+          data: {
+            conflict: c.kind,
+            found: c.found,
+            ...(c.expected ? { expected: c.expected } : {}),
+            related: c.related,
+            ...(f.group ? { group: f.group } : {}),
           },
         },
       }),

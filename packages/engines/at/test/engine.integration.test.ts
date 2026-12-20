@@ -648,6 +648,44 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/autocomplete-wrong-purpose-ok.html')).toEqual([]);
     });
 
+    it('reads fields inside web components and tokens that never reach them (1.3.5)', async () => {
+      const findings = await scan('at/autocomplete-shadow.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual([
+        '#email >>> #field',
+        '#full-name >>> #field',
+        '#phone >>> #field',
+      ]);
+      expect(findings.every((f) => f.ruleId === 'at/autocomplete-missing')).toBe(true);
+      expect(findings.every((f) => f.tier === 'likely')).toBe(true);
+      const email = findings.find((f) => f.target.selector === '#email >>> #field')!;
+      expect(email.evidence.data).toMatchObject({ expected: 'email', hostAutocomplete: 'email' });
+      expect(email.message).toContain('<text-field>');
+      const phone = findings.find((f) => f.target.selector === '#phone >>> #field')!;
+      expect(phone.evidence.data).toMatchObject({ expected: 'tel' });
+      expect(await scan('at/autocomplete-shadow-ok.html')).toEqual([]);
+    });
+
+    it('reports tokens that contradict each other (1.3.5)', async () => {
+      const findings = await scan('at/autocomplete-conflict.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual([
+        '#bill-postcode',
+        '#exp-year',
+      ]);
+      expect(findings.every((f) => f.ruleId === 'at/autocomplete-conflict')).toBe(true);
+      expect(findings.every((f) => f.tier === 'likely')).toBe(true);
+      expect(
+        findings.find((f) => f.target.selector === '#bill-postcode')!.evidence.data,
+      ).toMatchObject({ conflict: 'mixed-sections', expected: 'billing postal-code' });
+      expect(findings.find((f) => f.target.selector === '#exp-year')!.evidence.data).toMatchObject({
+        expected: 'cc-exp-year',
+      });
+      expect(await scan('at/autocomplete-conflict-ok.html')).toEqual([]);
+    });
+
+    it('stays quiet on fields that are not about the user (1.3.5)', async () => {
+      expect(await scan('wcag/1-3-5-input-purpose-not-personal-ok.html')).toEqual([]);
+    });
+
     it('reads German, French and Spanish labels', async () => {
       for (const lang of ['de', 'fr', 'es']) {
         const findings = await scan(`wcag/1-3-5-input-purpose-${lang}.html`);

@@ -1,0 +1,6 @@
+{
+  "page": "at/autocomplete-conflict-ok.html",
+  "title": "Checkout: delivery and billing addresses with matching autocomplete tokens",
+  "correctPattern": true,
+  "issues": []
+}
