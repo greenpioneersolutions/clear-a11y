@@ -44,10 +44,13 @@ function selectorOf(cdp: Cdp, objectId: string): Promise<string | undefined> {
  * fields, else its own text, ::before/::after content included. `renderedLabelText` turns them
  * into the label (text clipped away and icon-font words left out).
  */
-function visibleLabelPieces(cdp: Cdp, objectId: string): Promise<LabelPiece[] | undefined> {
-  return cdp.call(objectId, function (this: Element): LabelPiece[] {
+function visibleLabelPieces(
+  cdp: Cdp,
+  objectId: string,
+): Promise<{ pieces: LabelPiece[]; fromContent: boolean } | undefined> {
+  return cdp.call(objectId, function (this: Element) {
     const h = window.__clearA11y;
-    if (!h) return [];
+    if (!h) return { pieces: [], fromContent: false };
     const el = this as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
     if (el.labels && el.labels.length > 0) {
       const out: LabelPiece[] = [];
@@ -55,10 +58,10 @@ function visibleLabelPieces(cdp: Cdp, objectId: string): Promise<LabelPiece[] | 
         if (out.length) out.push({ kind: 'break' });
         out.push(...h.labelPieces(l));
       }
-      return out;
+      return { pieces: out, fromContent: false };
     }
-    if (el.matches('input, textarea, select')) return [];
-    return h.labelPieces(el, { whenShown: true });
+    if (el.matches('input, textarea, select')) return { pieces: [], fromContent: false };
+    return { pieces: h.labelPieces(el, { whenShown: true }), fromContent: true };
   });
 }
 
@@ -311,10 +314,12 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     (n) => n.nameSource === 'contents' && CONTENT_NAMED_ROLES.has(n.role),
   );
   for (const { node, objectId, selector } of [...named, ...fromContents]) {
-    const pieces = (await visibleLabelPieces(cdp, objectId)) ?? [];
+    const read = await visibleLabelPieces(cdp, objectId);
+    const pieces = read?.pieces ?? [];
     const visibleLabel = renderedLabelText(pieces);
     const hiddenText = pieces.some((p) => isHiddenPiece(p) && p.kind === 'text' && !!p.text.trim());
-    if (!detectLabelInName({ ...node, visibleLabel, hiddenText })) continue;
+    const labelFromContent = read?.fromContent ?? false;
+    if (!detectLabelInName({ ...node, visibleLabel, hiddenText, labelFromContent })) continue;
     const suggested = suggestName(visibleLabel, node.name);
     const why =
       node.nameSource === 'contents'

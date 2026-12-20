@@ -72,6 +72,14 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
       'h1, h2, h3, h4, h5, h6, [role=heading], label, legend, caption, figcaption, table, [role=table], [role=grid], ul, ol, dl, menu, [role=list], [role=listitem], button, a, summary, select, textarea, pre, code, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [aria-hidden=true], [inert], script, style, template, noscript';
     const INTERACTIVE =
       'a[href], button, input, select, textarea, [tabindex], [role=link], [role=button]';
+    /** Form controls and groups of them: text they name through aria-labelledby is a form label. */
+    const LABELLED_FORM =
+      'input, select, textarea, fieldset, [role=combobox], [role=listbox], [role=textbox], [role=searchbox], [role=spinbutton], [role=slider], [role=checkbox], [role=switch], [role=radio], [role=radiogroup], [role=group]';
+    const labelsControl = (el: Element): boolean =>
+      !!el.id &&
+      Array.from(document.querySelectorAll(`[aria-labelledby~="${CSS.escape(el.id)}"]`)).some((c) =>
+        c.matches(LABELLED_FORM),
+      );
     const isBlock = (el: Element) => {
       const d = getComputedStyle(el).display;
       return d !== 'none' && d !== 'contents' && !d.startsWith('inline');
@@ -157,6 +165,7 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
         lines: raw.split('\n').filter((l) => l.trim()).length,
         ...own,
         interactive: !!el.querySelector(INTERACTIVE) || el.matches(INTERACTIVE),
+        labelsControl: labelsControl(el),
         bodySize,
         next,
       });

@@ -28,6 +28,11 @@ export interface FakeHeadingInput extends TextStyle {
   lines: number;
   /** The block contains a link, button or form field. */
   interactive: boolean;
+  /**
+   * The block labels a form control or a group of them through `aria-labelledby` (the label of a
+   * custom combobox, the legend of a radio group): a form label, not a section title.
+   */
+  labelsControl?: boolean;
   /** Font size of most of the page's text (by characters), in CSS pixels. */
   bodySize: number;
   /** The next visible block of text after it, or null when nothing follows. */
@@ -50,7 +55,8 @@ const CURRENCY =
  * body text, followed by plainer text that is longer than it. Text ending like a sentence or a
  * label (`.` `,` `;` `:` `!`), text that is mostly digits, an amount with a currency, text broken
  * over lines with `<br>` and text holding a link or a control is left out: those are sentences,
- * form labels, contact details, prices and buttons, not section titles.
+ * form labels, contact details, prices and buttons, not section titles. Text that labels a form
+ * control or a group of them (`aria-labelledby`) is a form label too, like `<label>` and `<legend>`.
  */
 export function detectFakeHeading(input: FakeHeadingInput): boolean {
   const text = input.text.trim();
@@ -62,7 +68,7 @@ export function detectFakeHeading(input: FakeHeadingInput): boolean {
   if ((chars.match(/\d/g)?.length ?? 0) > chars.length * 0.25) return false;
   // An amount with a currency is a price shown large ("12 euros a month"), not a section title.
   if (/\d/.test(text) && CURRENCY.test(text)) return false;
-  if (input.lines > 1 || input.interactive || !input.next) return false;
+  if (input.lines > 1 || input.interactive || input.labelsControl || !input.next) return false;
   const next = input.next;
   if (next.length <= text.length) return false;
   const bold = input.weight >= BOLD && next.weight < BOLD && input.size >= next.size;
