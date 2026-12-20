@@ -49,19 +49,130 @@ export interface MissedExport {
   files: MissedExportFile[];
 }
 
-const URL_RE = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>"')]+/gi;
-const EMAIL_RE = /[^\s@<>()"']+@[^\s@<>()"']+\.[a-z]{2,}/gi;
-const PHONE_RE = /\+?\d[\d\s().-]{7,}\d/g;
+/*
+ * The note is free text that may quote the page, so the redaction scans it by hand, in one pass
+ * per kind, instead of with backtracking regular expressions (which can take quadratic time on
+ * long runs of the same character). Each scanner looks at every character a bounded number of
+ * times. When in doubt they redact more, not less.
+ */
+const isSpace = (c: string) => /\s/.test(c);
+const isDigit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
+const isLetter = (c: string | undefined) =>
+  c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'));
+const isWordChar = (c: string | undefined) => isLetter(c) || isDigit(c) || c === '_';
+
+/** Characters that end an email address's local part or domain. */
+const isEmailStop = (c: string) => isSpace(c) || '@<>()"\''.includes(c);
+/** Characters that end a URL. */
+const isUrlStop = (c: string) => isSpace(c) || '<>"\')'.includes(c);
+/** Characters of a URL scheme (`https`, `git+ssh`). */
+const isSchemeChar = (c: string) => isLetter(c) || isDigit(c) || '+.-'.includes(c);
+/** Characters that can sit between the digits of a phone number. */
+const isPhoneChar = (c: string) => isDigit(c) || isSpace(c) || '().-'.includes(c);
+
+/** `name@host.tld`: a local part, `@`, and a domain with a dot followed by 2+ letters. */
+function redactEmails(s: string): string {
+  let out = '';
+  let from = 0;
+  for (let at = s.indexOf('@'); at !== -1; at = s.indexOf('@', Math.max(at + 1, from))) {
+    let start = at;
+    while (start > from && !isEmailStop(s[start - 1] as string)) start--;
+    let domainEnd = at + 1;
+    while (domainEnd < s.length && !isEmailStop(s[domainEnd] as string)) domainEnd++;
+    // The last dot in the domain (not its first character) followed by two letters.
+    let end = -1;
+    for (let k = domainEnd - 3; k >= at + 2; k--) {
+      if (s[k] === '.' && isLetter(s[k + 1]) && isLetter(s[k + 2])) {
+        end = k + 3;
+        while (end < domainEnd && isLetter(s[end])) end++;
+        break;
+      }
+    }
+    if (start < at && end !== -1) {
+      out += `${s.slice(from, start)}[email]`;
+      from = end;
+    }
+  }
+  return out + s.slice(from);
+}
+
+/** Anything with `://` (and the scheme before it), or a word starting with `www.`. */
+function redactUrls(s: string): string {
+  let out = '';
+  let from = 0;
+  // Start of the run of scheme characters that ends at i.
+  let schemeStart = 0;
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i] as string;
+    let start = -1;
+    let body = -1;
+    if (c === ':' && s.startsWith('//', i + 1)) {
+      start = schemeStart;
+      body = i + 3;
+    } else if (
+      (c === 'w' || c === 'W') &&
+      s.slice(i, i + 4).toLowerCase() === 'www.' &&
+      !isWordChar(s[i - 1])
+    ) {
+      start = i;
+      body = i + 4;
+    }
+    if (start !== -1) {
+      let end = body;
+      while (end < s.length && !isUrlStop(s[end] as string)) end++;
+      if (end > body) {
+        out += `${s.slice(from, start)}[url]`;
+        from = end;
+        schemeStart = end;
+        i = end;
+        continue;
+      }
+    }
+    if (!isSchemeChar(c)) schemeStart = i + 1;
+    i++;
+  }
+  return out + s.slice(from);
+}
+
+/** Runs of 8+ digits, with spaces, dots, dashes or brackets between them, and an optional `+`. */
+function redactPhones(s: string): string {
+  let out = '';
+  let from = 0;
+  let i = 0;
+  while (i < s.length) {
+    const first = s[i] === '+' && isDigit(s[i + 1]) ? i + 1 : isDigit(s[i]) ? i : -1;
+    if (first === -1) {
+      i++;
+      continue;
+    }
+    let runEnd = first + 1;
+    let lastDigit = first;
+    let digits = 1;
+    while (runEnd < s.length && isPhoneChar(s[runEnd] as string)) {
+      if (isDigit(s[runEnd])) {
+        lastDigit = runEnd;
+        digits++;
+      }
+      runEnd++;
+    }
+    // At least 7 characters between the first and last digit, and 8 digits in all.
+    if (lastDigit - first >= 8 && digits >= 8) {
+      out += `${s.slice(from, i)}[number]`;
+      from = lastDigit + 1;
+    }
+    // A later start inside the same run ends at the same last digit, so it can't do better.
+    i = Math.max(runEnd, i + 1);
+  }
+  return out + s.slice(from);
+}
 
 /**
  * Takes URLs, emails and phone numbers out of the tester's note. The rest of the note stays: it
  * says what is wrong, which the fixture needs. A person still reads it before sharing.
  */
 export function redactNote(note: string): string {
-  return note
-    .replace(EMAIL_RE, '[email]')
-    .replace(URL_RE, '[url]')
-    .replace(PHONE_RE, (m) => (m.replace(/\D/g, '').length >= 8 ? '[number]' : m))
+  return redactPhones(redactUrls(redactEmails(note)))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -73,7 +184,8 @@ const escapeHtml = (s: string) =>
 
 /** `wcag/2-4-4-missed-1a2b3c4d`. */
 export function draftPagePath(finding: Finding): string {
-  const sc = (finding.wcag[0] ?? 'x').replace(/\./g, '-');
+  // Only digits and dashes: the path is built from a session file, which could have been edited.
+  const sc = (finding.wcag[0] ?? '').replace(/[^0-9.]/g, '').replace(/\./g, '-') || 'x';
   const id = finding.id
     .replace(/[^A-Za-z0-9]/g, '')
     .slice(0, 8)
@@ -163,7 +275,7 @@ export function buildFixtureDraft(
     '  </head>',
     '  <body>',
     `    <!-- Seeded barrier: ${commentSafe(description)} -->`,
-    `    <!-- WCAG: ${sc}. Expected findings live in fixtures/expected/${pagePath}.json -->`,
+    `    <!-- WCAG: ${commentSafe(sc)}. Expected findings live in fixtures/expected/${pagePath}.json -->`,
     '    <!-- Draft from a missed issue logged in guided review. Check it before you share it. -->',
     body,
     '  </body>',

@@ -106,6 +106,12 @@ const DROPPED_TAGS = new Set([
   'frame',
   'frameset',
   'portal',
+  // Obsolete raw-text elements: their content isn't parsed as markup, and `plaintext` swallows
+  // the rest of the draft.
+  'plaintext',
+  'xmp',
+  'noembed',
+  'noframes',
 ]);
 
 /** Attributes whose value is text people read or hear: replaced by placeholder text. */
@@ -123,6 +129,8 @@ const TEXT_ATTRS = new Set([
   'aria-valuetext',
   'aria-placeholder',
   'aria-keyshortcuts',
+  'aria-braillelabel',
+  'aria-brailleroledescription',
 ]);
 
 /** Attributes holding one or more ids: mapped to the draft's ids. */
@@ -208,8 +216,13 @@ const TOKEN_ATTRS = new Set([
 ]);
 
 const TOKEN_VALUE = /^[A-Za-z0-9 _.:,;%()#+-]{0,80}$/;
-const URL_LIKE = /(?:[a-z][a-z0-9+.-]*:\/\/|www\.|\/\/)/i;
-const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+/**
+ * `scheme://`, `//host` or `www.`. Every `scheme://` contains `//`, so matching `//` alone finds the
+ * same values without a scheme pattern that would rescan runs of letters from every position.
+ */
+const URL_LIKE = /\/\/|www\./i;
+/** `url(#id)`, the only `url()` kept (an SVG paint server or clip path in the same draft). */
+const LOCAL_URL_REF = /^url\(#([A-Za-z0-9_.:-]{1,80})\)$/;
 const TAG_NAME = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
 const ATTR_NAME = /^[A-Za-z_:][A-Za-z0-9_.:-]{0,63}$/;
 const STYLE_NAME = /^-?[a-z][a-z-]{0,63}$/;
@@ -217,6 +230,29 @@ const STYLE_VALUE = /^[^;{}<>"'\\]{0,200}$/;
 const LANG_VALUE = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8}){0,4}$/;
 
 const isText = (n: SnapshotNode): n is SnapshotText => 'text' in n;
+
+/**
+ * True when some whitespace-free run looks like `name@host.tld` (text, `@`, then text with a dot
+ * that is neither its first nor its last character). Scans by hand in linear time: values come
+ * from the page, and a backtracking pattern takes quadratic time on long runs.
+ */
+export function looksLikeEmail(value: string): boolean {
+  const stop = (c: string) => c === '@' || /\s/.test(c);
+  let partStart = 0; // start of the current run of non-stop characters
+  let prevPart = false; // the run before the `@` that ended the last run was non-empty
+  for (let i = 0; i <= value.length; i++) {
+    const c = value[i];
+    if (c !== undefined && !stop(c)) continue;
+    const part = value.slice(partStart, i);
+    if (prevPart) {
+      const dot = part.indexOf('.', 1);
+      if (dot !== -1 && dot < part.length - 1) return true;
+    }
+    prevPart = c === '@' && part.length > 0;
+    partStart = i + 1;
+  }
+  return false;
+}
 
 /** One placeholder word of the given length, capitalized when the original was. */
 function placeholderWord(word: string, index: number): string {
@@ -277,7 +313,7 @@ function sanitizeStyle(style: Record<string, string> | undefined): Record<string
           : 'sans-serif';
     }
     if (/url\(/i.test(value) || URL_LIKE.test(value)) value = 'none';
-    if (!STYLE_VALUE.test(value) || EMAIL_LIKE.test(value)) continue;
+    if (!STYLE_VALUE.test(value) || looksLikeEmail(value)) continue;
     out[key] = value;
   }
   return out;
@@ -403,7 +439,14 @@ export function sanitizeSnapshot(input: ElementSnapshot): SanitizeResult {
         if (LANG_VALUE.test(value) || value === '') attrs.push([name, value]);
         else report.removedOtherAttributes++;
       } else if (TOKEN_ATTRS.has(name) || (name.startsWith('aria-') && !TEXT_ATTRS.has(name))) {
-        if (TOKEN_VALUE.test(value) && !URL_LIKE.test(value) && !EMAIL_LIKE.test(value))
+        const localRef = LOCAL_URL_REF.exec(value.trim());
+        if (/url\(/i.test(value)) {
+          // SVG `fill="url(#gradient)"`: keep it pointing at the renamed element. Any other url()
+          // loads something (and names a file) from the audited site.
+          if (localRef && present.has(localRef[1] as string))
+            attrs.push([name, `url(#${mapId(localRef[1] as string)})`]);
+          else report.removedUrls++;
+        } else if (TOKEN_VALUE.test(value) && !URL_LIKE.test(value) && !looksLikeEmail(value))
           attrs.push([
             name === 'viewbox'
               ? 'viewBox'

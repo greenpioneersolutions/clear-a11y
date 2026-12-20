@@ -12,6 +12,7 @@ import {
 } from './missed.js';
 import { addManualFinding, createSession } from './session.js';
 import {
+  looksLikeEmail,
   placeholderText,
   readSnapshot,
   renderSnapshot,
@@ -263,6 +264,139 @@ describe('notes from the tester', () => {
       ),
     ).toBe('See [url] and email [email] or call [number]. Fails 1.4.3 and 2.4.7.');
     expect(redactNote('www.example.org   is   broken')).toBe('[url] is broken');
+  });
+
+  it('redacts the other shapes and leaves short numbers and plain words alone', () => {
+    expect(redactNote('Write to JANE.DOE@Example.ORG today')).toBe('Write to [email] today');
+    expect(redactNote('(see https://x.example/a) and git+ssh://host/repo')).toBe(
+      '(see [url]) and [url]',
+    );
+    expect(redactNote('Docs at WWW.Example.org/help, not swww.x')).toBe('Docs at [url] not swww.x');
+    expect(redactNote('Ext 555-1234, ticket 12.3, @mention, a@b, a@.co, x@y.c')).toBe(
+      'Ext 555-1234, ticket 12.3, @mention, a@b, a@.co, x@y.c',
+    );
+    expect(redactNote('Card 4111 1111 1111 1111 fails')).toBe('Card [number] fails');
+  });
+
+  it('runs in linear time on long adversarial notes', () => {
+    const n = 100_000;
+    for (const note of [
+      '!'.repeat(n),
+      `a@${'!'.repeat(n)}`,
+      '@'.repeat(n),
+      'a@'.repeat(n),
+      `a@${'a.'.repeat(n)}`,
+      'a.'.repeat(n),
+      'a'.repeat(n),
+      `${'a+'.repeat(n)}:/`,
+      'www'.repeat(n),
+      ':/'.repeat(n),
+      '1 '.repeat(n),
+      `1${' '.repeat(n)}`,
+      '+1'.repeat(n),
+    ]) {
+      const t = performance.now();
+      redactNote(note);
+      expect(performance.now() - t, note.slice(0, 12)).toBeLessThan(500);
+    }
+  });
+});
+
+describe('looking for emails in attribute and style values', () => {
+  it('matches name@host.tld and nothing shorter', () => {
+    expect(looksLikeEmail('jane.doe@acme-corp.com')).toBe(true);
+    expect(looksLikeEmail('x a@b.c y')).toBe(true);
+    expect(looksLikeEmail('a@@b.c')).toBe(false);
+    expect(looksLikeEmail('@b.c')).toBe(false);
+    expect(looksLikeEmail('a@.bc')).toBe(false);
+    expect(looksLikeEmail('a@bc.')).toBe(false);
+    expect(looksLikeEmail('a@b c.d')).toBe(false);
+    expect(looksLikeEmail('a@b@c.d')).toBe(true);
+  });
+
+  it('runs in linear time on long adversarial values', () => {
+    const n = 100_000;
+    for (const value of ['a@'.repeat(n), `a@${'a'.repeat(n)}`, '!'.repeat(n), 'a@a.'.repeat(n)]) {
+      const t = performance.now();
+      looksLikeEmail(value);
+      expect(performance.now() - t).toBeLessThan(500);
+    }
+  });
+
+  it('sanitizes long hostile styles and attributes quickly', () => {
+    const long = 'a'.repeat(1_999);
+    const t = performance.now();
+    sanitizeSnapshot({
+      version: 1,
+      root: {
+        tag: 'div',
+        attrs: Array.from({ length: 200 }, (_, i) => [`aria-x${i}`, `a@${long}`]),
+        style: Object.fromEntries(
+          Array.from({ length: 50 }, (_, i) => [`margin-${'a'.repeat(i + 1)}`, `a@${long}`]),
+        ),
+        children: [],
+      },
+    });
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+});
+
+describe('closing gaps in the sanitizer', () => {
+  it('keeps url(#id) paint references pointing at the renamed element and drops other url()s', () => {
+    const { snapshot, report } = sanitizeSnapshot({
+      version: 1,
+      root: {
+        tag: 'svg',
+        attrs: [],
+        target: true,
+        children: [
+          { tag: 'linearGradient', attrs: [['id', 'acme-gradient']], children: [] },
+          {
+            tag: 'rect',
+            attrs: [
+              ['fill', 'url(#acme-gradient)'],
+              ['stroke', 'url(acme-logo.svg)'],
+            ],
+            children: [],
+          },
+          { tag: 'circle', attrs: [['fill', 'url(#elsewhere)']], children: [] },
+        ],
+      },
+    });
+    const json = JSON.stringify(snapshot);
+    expect(json).not.toContain('acme');
+    expect(json).not.toContain('elsewhere');
+    const [, rect, circle] = snapshot.root.children as SnapshotElement[];
+    expect(rect?.attrs).toEqual([['fill', 'url(#id-1)']]);
+    expect(circle?.attrs).toEqual([]);
+    expect(report.removedUrls).toBe(2);
+    expect(sanitizeSnapshot(snapshot).snapshot).toEqual(snapshot);
+  });
+
+  it('replaces braille labels and drops raw-text elements', () => {
+    const { snapshot } = sanitizeSnapshot({
+      version: 1,
+      root: {
+        tag: 'div',
+        attrs: [
+          ['aria-braillelabel', 'Acme home'],
+          ['aria-brailleroledescription', 'Acme button'],
+        ],
+        target: true,
+        children: [
+          { tag: 'plaintext', attrs: [], children: [{ text: '</div><script>x()</script>' }] },
+          { tag: 'xmp', attrs: [], children: [{ text: 'Acme' }] },
+        ],
+      },
+    });
+    expect(JSON.stringify(snapshot)).not.toContain('Acme');
+    expect(snapshot.root.children).toEqual([]);
+  });
+
+  it('builds page paths only from the digits of the criterion', () => {
+    const f = { ...finding(), wcag: ['../../../etc/x.1'] };
+    expect(draftPagePath(f)).toMatch(/^wcag\/[0-9-]+-missed-[a-z0-9]+$/);
+    expect(draftPagePath({ ...f, wcag: ['-->'] })).toMatch(/^wcag\/x-missed-/);
   });
 });
 
