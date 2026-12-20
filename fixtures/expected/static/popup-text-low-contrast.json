@@ -1,0 +1,14 @@
+{
+  "page": "static/popup-text-low-contrast.html",
+  "title": "Account: password hint in low-contrast text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/popup-text-low-contrast#1",
+      "wcag": ["1.4.3"],
+      "selector": "#password-tip",
+      "layer": "static",
+      "description": "The password hint shown on hover or focus is #777 on #888 (about 1.3:1), below 4.5:1. The hint lies over the paragraph below it, so axe can't settle its background and asks."
+    }
+  ]
+}

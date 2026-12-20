@@ -239,8 +239,12 @@ describe('scan (integration)', () => {
       only: ['static'],
     });
     expect(r.pages).toBe(staticPages.length);
-    // axe accepts a placeholder as a label; that issue belongs to the at layer.
-    expect(r.missed.map((m) => m.id)).toEqual(['static/form-missing-label#1']);
+    // axe accepts a placeholder as a label; that issue belongs to the at layer. The low-contrast
+    // tooltip only opens on hover, a state this static-only, default-state run never reaches.
+    expect(r.missed.map((m) => m.id)).toEqual([
+      'static/form-missing-label#1',
+      'static/popup-text-low-contrast#1',
+    ]);
     expect(r.violation.precision).toBe(1);
   });
 
