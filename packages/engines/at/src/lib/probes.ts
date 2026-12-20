@@ -23,11 +23,15 @@ import { hasReadableText } from './normalize-name.js';
 import { probeInteractions, type ProbeDriver } from './interaction-probes.js';
 import { installListenerSpy } from './listener-spy.js';
 import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
+import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
 import { judgeStatusMessages, type StatusObservation } from './status-messages.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher, type WatchedMessage } from './transient-messages.js';
+
+/** The document an action started in, marked so a replacement is told apart. */
+type ActDocument = Document & { __clearA11yActing?: boolean };
 
 /** What triggered an observed announcement (ADR 0018 observations). */
 type TriggerAction = 'press' | 'submit' | 'replay' | 'input' | 'change';
@@ -246,21 +250,30 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     listenLate: boolean,
     perform: () => Promise<void>,
   ): Promise<StatusObservation | undefined> {
-    const found = await this.page.evaluate(
+    const before = await this.page.evaluate(
       ([sel, first]) => {
         const el = document.querySelector(sel);
-        if (!el) return false;
+        if (!el) return null;
         if (first) (el as HTMLElement).focus();
         window.__clearA11yAt!.mark(el);
         window.__clearA11yTransient?.mark(el);
         if (!first) (el as HTMLElement).focus();
-        return true;
+        // Marks this document, so a new one that replaced it is told apart after the action.
+        (document as ActDocument).__clearA11yActing = true;
+        return { href: location.href };
       },
       [selector, focusFirst] as const,
     );
-    if (!found) return undefined;
+    if (!before) return undefined;
     await perform();
-    if (this.navigated) return undefined;
+    // Read in the page, not from the navigation event, which may arrive after this check.
+    const after = await this.page
+      .evaluate(() => ({
+        href: location.href,
+        sameDocument: (document as ActDocument).__clearA11yActing === true,
+      }))
+      .catch(() => null);
+    if (this.navigated || actionLeftPage(before, after)) return undefined;
     const obs = await this.settleWatched(listenLate).catch(() => undefined);
     if (obs) this.observe(obs.report, { selector, action });
     return obs;
