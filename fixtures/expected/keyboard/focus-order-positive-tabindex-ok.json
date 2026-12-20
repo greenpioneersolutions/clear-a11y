@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-order-positive-tabindex-ok.html",
+  "title": "Sign in: no positive tabindex",
+  "correctPattern": true,
+  "issues": []
+}

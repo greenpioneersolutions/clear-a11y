@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-order-nested-nav-ok.html",
+  "title": "Site menu: Tab returns from the open sub-menu to the next item",
+  "correctPattern": true,
+  "issues": []
+}

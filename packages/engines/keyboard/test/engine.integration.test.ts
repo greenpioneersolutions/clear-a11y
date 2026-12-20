@@ -34,6 +34,11 @@ describe('engine-keyboard (integration)', () => {
       'states/ok.html',
       'keyboard/focus-order-backward-ok.html',
       'keyboard/focus-order-two-column-ok.html',
+      'keyboard/focus-order-row-reverse-ok.html',
+      'keyboard/focus-order-positive-tabindex-ok.html',
+      'keyboard/focus-order-nested-nav-ok.html',
+      'keyboard/focus-invisible-run-ok.html',
+      'keyboard/overlay-focus-not-contained-dialog-ok.html',
       'keyboard/focus-not-visible-ok.html',
       'keyboard/focus-shift-only-ok.html',
       'keyboard/focus-invisible-stop-ok.html',
@@ -69,6 +74,7 @@ describe('engine-keyboard (integration)', () => {
       ['keyboard/escape-does-not-close-ok.html', '#open-filters'],
       ['keyboard/focus-not-returned-ok.html', '#open-share'],
       ['keyboard/overlay-focus-not-moved-ok.html', '#open-help'],
+      ['keyboard/overlay-focus-not-contained-dialog-ok.html', '#open-address'],
     ])('%s in its dialog state', async (path, trigger) => {
       expect(summary(await scan(path, dialogState(trigger)))).toEqual([]);
     });
@@ -207,6 +213,15 @@ describe('engine-keyboard (integration)', () => {
     expect(path.filter((s) => s.backward).map((s) => s.selector)).toEqual(['#last-name']);
   });
 
+  it.each([
+    ['keyboard/focus-order-row-reverse.html', '#back'],
+    ['keyboard/focus-order-positive-tabindex.html', '#password'],
+    ['keyboard/focus-order-nested-nav.html', '#news'],
+  ])('finds the backward focus jump on %s', async (path, selector) => {
+    const findings = await scan(path);
+    expect(summary(findings)).toEqual([`keyboard/focus-order-backward [likely] ${selector}`]);
+  });
+
   describe('web components (#82)', () => {
     it('walks past two instances of one component to the end of the page', async () => {
       const { page } = (await harness.open('keyboard/shadow-dom-components-ok.html')).ctx;
@@ -286,11 +301,36 @@ describe('engine-keyboard (integration)', () => {
       expect(f.evidence.data).toMatchObject({ hidden: 'off-screen' });
     }
     // One element, one finding: the skip link works, so no skip-link rule reports it as well.
+    // The four stops in a row are also one finding about order (2.4.3 only, #196).
     expect(summary(findings)).toEqual([
       'keyboard/focus-not-visible [likely] #skip',
       'keyboard/focus-not-visible [likely] #drawer-home',
       'keyboard/focus-not-visible [likely] #drawer-shop',
       'keyboard/focus-not-visible [likely] #drawer-contact',
+      'keyboard/focus-invisible-run [likely] #skip',
+    ]);
+  });
+
+  it('reports a run of stops nobody can see once, about order (#196)', async () => {
+    const findings = await scan('keyboard/focus-invisible-run.html');
+    const run = expectFinding(findings, {
+      ruleId: 'keyboard/focus-invisible-run',
+      selector: '#drawer-home',
+    });
+    expect(run.tier).toBe('likely');
+    expect(run.wcag).toEqual(['2.4.3']);
+    expect(run.evidence.data).toMatchObject({
+      stops: [
+        { selector: '#drawer-home', hidden: 'off-screen' },
+        { selector: '#drawer-gallery', hidden: 'off-screen' },
+        { selector: '#drawer-contact', hidden: 'off-screen' },
+      ],
+    });
+    expect(summary(findings)).toEqual([
+      'keyboard/focus-not-visible [likely] #drawer-home',
+      'keyboard/focus-not-visible [likely] #drawer-gallery',
+      'keyboard/focus-not-visible [likely] #drawer-contact',
+      'keyboard/focus-invisible-run [likely] #drawer-home',
     ]);
   });
 
@@ -617,7 +657,34 @@ describe('engine-keyboard (integration)', () => {
         selector: '#close-settings',
       });
       expect(back.evidence.data).toMatchObject({ closedBy: 'close-control' });
+      const out = expectFinding(findings, {
+        ruleId: 'keyboard/overlay-focus-not-contained',
+        selector: '#settings-dialog',
+      });
+      expect(out.tier).toBe('likely');
+      expect(out.evidence.data).toMatchObject({ modal: 'aria', key: 'Tab' });
       expectNoFinding(findings, { tier: 'violation' });
+    });
+
+    it('finds a modal dialog that lets Tab out to the page behind it (#196)', async () => {
+      const findings = await scan(
+        'keyboard/overlay-focus-not-contained-dialog.html',
+        dialogState('#open-address'),
+      );
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/overlay-focus-not-contained',
+        selector: '#address-dialog',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.question).toBeUndefined();
+      expect(f.evidence.data).toMatchObject({
+        modal: 'aria',
+        key: 'Tab',
+        escapedTo: '#open-address',
+      });
+      expect(summary(findings)).toEqual([
+        'keyboard/overlay-focus-not-contained [likely] #address-dialog',
+      ]);
     });
 
     it('asks about a dialog that ignores Escape', async () => {
@@ -625,14 +692,19 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/escape-does-not-close.html',
         dialogState('#open-filters'),
       );
+      // Its dialog also lets Tab out (#196).
       expect(summary(findings)).toEqual([
         'keyboard/escape-does-not-close [needs-review] #filters-dialog',
+        'keyboard/overlay-focus-not-contained [likely] #filters-dialog',
       ]);
     });
 
     it('finds focus not returned after Escape closes the dialog', async () => {
       const findings = await scan('keyboard/focus-not-returned.html', dialogState('#open-share'));
-      expect(summary(findings)).toEqual(['keyboard/focus-not-returned [likely] #share-dialog']);
+      expect(summary(findings)).toEqual([
+        'keyboard/focus-not-returned [likely] #share-dialog',
+        'keyboard/overlay-focus-not-contained [likely] #share-dialog',
+      ]);
     });
 
     it('finds a dialog that does not take focus', async () => {
@@ -640,7 +712,10 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/overlay-focus-not-moved.html',
         dialogState('#open-help'),
       );
-      expect(summary(findings)).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+      expect(summary(findings)).toEqual([
+        'keyboard/overlay-focus-not-moved [likely] #help-dialog',
+        'keyboard/overlay-focus-not-contained [likely] #help-dialog',
+      ]);
     });
   });
 
@@ -697,7 +772,10 @@ describe('engine-keyboard (integration)', () => {
       expect(summary(await scan('keyboard/overlay-focus-not-moved.html'))).toEqual([]);
       expect(
         summary(await scan('keyboard/overlay-focus-not-moved.html', dialogState('#open-help'))),
-      ).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+      ).toEqual([
+        'keyboard/overlay-focus-not-moved [likely] #help-dialog',
+        'keyboard/overlay-focus-not-contained [likely] #help-dialog',
+      ]);
     });
 
     it('never sends data, leaves the page or keeps a written setting while probing', async () => {

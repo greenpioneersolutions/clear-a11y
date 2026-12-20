@@ -1,7 +1,9 @@
 import {
   disclosureKeyboardRule,
   evaluateDisclosure,
+  isOffCanvas,
   type DisclosureState,
+  type RegionPlacement,
 } from './disclosure-keyboard.js';
 
 const closed: DisclosureState = { expanded: 'false', regionVisible: false };
@@ -64,5 +66,58 @@ describe('widgets/disclosure-keyboard', () => {
 
   it('ignores a control that does nothing at all', () => {
     expect(evaluateDisclosure(obs({}))).toEqual([]);
+  });
+});
+
+describe('isOffCanvas', () => {
+  // A 1280x720 viewport on a page that scrolls to 2000px.
+  const at = (box: Partial<RegionPlacement>): RegionPlacement => ({
+    left: 0,
+    top: 0,
+    right: 260,
+    bottom: 720,
+    fixed: false,
+    viewport: { width: 1280, height: 720 },
+    scroll: { x: 0, y: 0 },
+    page: { width: 1280, height: 2000 },
+    ...box,
+  });
+
+  it('treats a fixed drawer moved past the right edge as not shown', () => {
+    expect(isOffCanvas(at({ fixed: true, left: 1280, right: 1540 }))).toBe(true);
+  });
+
+  it('treats a fixed drawer moved past the left edge as not shown', () => {
+    expect(isOffCanvas(at({ fixed: true, left: -260, right: 0 }))).toBe(true);
+  });
+
+  it('treats an open fixed drawer as shown', () => {
+    expect(isOffCanvas(at({ fixed: true, left: 1020, right: 1280 }))).toBe(false);
+  });
+
+  it('treats content parked at -9999px as not shown', () => {
+    expect(isOffCanvas(at({ left: -9999, right: -9739 }))).toBe(true);
+  });
+
+  it('treats content below the fold as shown, since scrolling reaches it', () => {
+    expect(isOffCanvas(at({ top: 1200, bottom: 1400 }))).toBe(false);
+  });
+
+  it('treats a fixed box below the viewport as not shown, since scrolling never reaches it', () => {
+    expect(isOffCanvas(at({ fixed: true, top: 720, bottom: 1000 }))).toBe(true);
+  });
+
+  it('lets evaluateDisclosure accept aria-expanded="false" on an off-canvas drawer', () => {
+    const regionVisible = !isOffCanvas(at({ fixed: true, left: 1280, right: 1540 }));
+    const shut: DisclosureState = { expanded: 'false', regionVisible };
+    expect(
+      evaluateDisclosure({
+        button: '#menu',
+        region: '#drawer',
+        tabbable: true,
+        initial: shut,
+        after: { Enter: opened, Space: opened, click: opened },
+      }),
+    ).toEqual([]);
   });
 });
