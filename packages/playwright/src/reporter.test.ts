@@ -18,6 +18,19 @@ describe('readPayload', () => {
     ).toBeUndefined();
   });
 
+  it('keeps valid title views and drops malformed ones', async () => {
+    const view = { url: 'http://a/x', viewport: 'd', title: 'Orders – Shop', heading: 'Orders' };
+    const body = Buffer.from(
+      JSON.stringify({ ...emptyPayload(), titleViews: [view, { url: 'http://a/y' }, 'junk'] }),
+    );
+    const read = await readPayload({
+      name: 'clear-a11y-scan',
+      contentType: 'application/json',
+      body,
+    });
+    expect(read?.titleViews).toEqual([view]);
+  });
+
   it('skips payloads from another version of the fixture', async () => {
     const body = Buffer.from(JSON.stringify({ ...emptyPayload(), version: 99 }));
     expect(

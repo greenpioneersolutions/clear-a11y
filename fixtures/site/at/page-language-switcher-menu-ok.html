@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- Correct pattern: the same single-page app with its language choices in a disclosure menu.
+     Choosing "Français" rewrites the page in French and updates <html lang> along with the text,
+     so screen readers switch to French pronunciation too. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Riverside Bakery</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      button, select { font: inherit; min-height: 44px; min-width: 44px; padding: 0.25rem 0.75rem; color: #1a1a1a; background: #f0f0f0; border: 1px solid #595959; border-radius: 4px; }
+      label { margin-right: 0.5rem; }
+      ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; gap: 0.5rem; }
+      ul[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Language">
+        <button type="button" id="lang-toggle" aria-expanded="false" aria-controls="lang-list">
+          Language
+        </button>
+        <ul id="lang-list" hidden>
+          <li><button type="button" id="lang-en" lang="en">English</button></li>
+          <li><button type="button" id="lang-fr" lang="fr">Français</button></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="content">
+      <article>
+        <h1>Riverside Bakery</h1>
+        <p>
+          Our bakery by the river is open every day except Monday. We start baking before dawn, and
+          the first loaves come out of the oven at seven in the morning. On Saturdays we also make
+          croissants, fruit tarts and a sourdough country loaf.
+        </p>
+        <p><a href="#hours">See our opening hours</a></p>
+        <h2 id="hours">Opening hours</h2>
+        <p>Tuesday to Sunday, from seven in the morning until six in the evening.</p>
+      </article>
+    </main>
+    <template id="text-en">
+      <article>
+        <h1>Riverside Bakery</h1>
+        <p>
+          Our bakery by the river is open every day except Monday. We start baking before dawn, and
+          the first loaves come out of the oven at seven in the morning. On Saturdays we also make
+          croissants, fruit tarts and a sourdough country loaf.
+        </p>
+        <p><a href="#hours">See our opening hours</a></p>
+        <h2 id="hours">Opening hours</h2>
+        <p>Tuesday to Sunday, from seven in the morning until six in the evening.</p>
+      </article>
+    </template>
+    <template id="text-fr">
+      <article>
+        <h1>La boulangerie du bord de l’eau</h1>
+        <p>
+          Notre boulangerie au bord de la rivière est ouverte tous les jours sauf le lundi. Nous
+          commençons à cuire le pain avant l’aube, et les premières baguettes sortent du four à sept
+          heures du matin. Le samedi, nous préparons aussi des croissants, des tartes aux fruits et
+          un pain de campagne au levain.
+        </p>
+        <p><a href="#hours">Voir nos horaires d’ouverture</a></p>
+        <h2 id="hours">Horaires d’ouverture</h2>
+        <p>Du mardi au dimanche, de sept heures du matin à six heures du soir.</p>
+      </article>
+    </template>
+    <script>
+      const toggle = document.getElementById('lang-toggle');
+      const list = document.getElementById('lang-list');
+      const content = document.getElementById('content');
+      let current = 'en';
+      const setOpen = (open) => {
+        toggle.setAttribute('aria-expanded', String(open));
+        list.hidden = !open;
+      };
+      const show = (lang) => {
+        setOpen(false);
+        toggle.focus();
+        if (lang === current) return;
+        current = lang;
+        const text = document.getElementById(`text-${lang}`);
+        content.replaceChildren(text.content.cloneNode(true));
+        toggle.textContent = lang === 'fr' ? 'Langue' : 'Language';
+        // The page's language changes with its text.
+        document.documentElement.lang = lang;
+      };
+      toggle.addEventListener('click', () => setOpen(list.hidden));
+      document.getElementById('lang-en').addEventListener('click', () => show('en'));
+      document.getElementById('lang-fr').addEventListener('click', () => show('fr'));
+    </script>
+  </body>
+</html>

@@ -60,6 +60,7 @@ describe('stateId', () => {
     expect(stateId('dialog', 'settings-dialog')).toBe('dialog:open#settings-dialog');
     expect(stateId('dialog', '#settings-dialog')).toBe('dialog:open#settings-dialog');
     expect(stateId('form-invalid', 'signup')).toBe('form-invalid#signup');
+    expect(stateId('language', 'fr')).toBe('language#fr');
     expect(stateId('form-empty', '#main > form:nth-of-type(2)')).toBe(
       'form-empty#main-form-nth-of-type-2',
     );

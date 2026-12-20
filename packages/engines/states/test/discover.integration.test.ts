@@ -1,5 +1,5 @@
 import { fixtureHarness } from '@clear-a11y/test-utils';
-import { discoverStates, type StateDescriptor } from '../src/index.js';
+import { discoverStates, type LanguageTargetOf, type StateDescriptor } from '../src/index.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -102,6 +102,72 @@ describe('discoverStates (integration)', () => {
       config: { states: { maxStates: 1 } },
     });
     expect((await discoverStates(fx.ctx)).map((s) => s.id)).toEqual(['tab:open#panel-2']);
+  });
+
+  describe('language switchers in menus and selects (#209)', () => {
+    // The runner passes engine-at's picker; a stand-in keeps engines apart in this test.
+    const NAMES: Record<string, string> = { english: 'en', français: 'fr' };
+    const languageTarget: LanguageTargetOf = (c, pageLang) => {
+      const target = NAMES[c.name.toLowerCase()] ?? null;
+      return target && target !== pageLang ? target : null;
+    };
+    const withLanguages = async (path: string) =>
+      discoverStates((await harness.open(path)).ctx, {}, { languageTarget });
+
+    it('opens the language menu and chooses another language, as one replayable state', async () => {
+      const path = 'at/page-language-switcher-menu.html';
+      const states = await withLanguages(path);
+      expect(states.map((s) => s.id)).toEqual(['disclosure:open#lang-list', 'language#fr']);
+      const language = states[1]!;
+      expect(language).toMatchObject({
+        kind: 'language',
+        trigger: '#lang-fr',
+        action: {
+          type: 'sequence',
+          steps: [
+            { type: 'click', selector: '#lang-toggle' },
+            { type: 'click', selector: '#lang-fr' },
+          ],
+        },
+        language: { target: 'fr', name: 'Français', control: 'menu' },
+      });
+      expect(await roundTrip(path, language)).toBe(true);
+      // Not switched: the French text isn't there.
+      const fx = await harness.open(path);
+      expect(await language.verify(fx.page)).toBe(false);
+    });
+
+    it('chooses a language option in a select that rewrites the text in place', async () => {
+      const path = 'at/page-language-switcher-select.html';
+      const states = await withLanguages(path);
+      expect(states.map((s) => s.id)).toEqual(['language#fr']);
+      expect(states[0]).toMatchObject({
+        kind: 'language',
+        trigger: '#lang-picker',
+        action: { type: 'select', selector: '#lang-picker', index: 1 },
+        language: { target: 'fr', name: 'Français', control: 'select' },
+      });
+      expect(await roundTrip(path, states[0]!)).toBe(true);
+    });
+
+    it('records the state on the correct pattern too, so every engine sees the switched page', async () => {
+      expect(
+        (await withLanguages('at/page-language-switcher-select-ok.html')).map((s) => s.id),
+      ).toEqual(['language#fr']);
+    });
+
+    it('tries nothing without a language picker from the caller, or on a page with no switcher', async () => {
+      expect((await discover('at/page-language-switcher-select.html')).map((s) => s.id)).toEqual(
+        [],
+      );
+      expect((await discover('at/page-language-switcher-menu.html')).map((s) => s.id)).toEqual([
+        'disclosure:open#lang-list',
+      ]);
+      expect((await withLanguages('states/ok.html')).map((s) => s.id)).toEqual([
+        'dialog:open#settings-dialog',
+        'form-empty#signup',
+      ]);
+    });
   });
 
   it('only runs on the configured viewports', async () => {

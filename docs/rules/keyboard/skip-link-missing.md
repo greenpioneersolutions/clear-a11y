@@ -8,7 +8,7 @@ tier: needs-review
 
 # No way to bypass repeated blocks
 
-**Rule:** `keyboard/skip-link-missing` · **WCAG:** 2.4.1 · **Tier:** `needs-review` · **Engine:** `engine-keyboard`
+**Rule:** `keyboard/skip-link-missing` · **WCAG:** 2.4.1 · **Tier:** `needs-review`, or `likely` when the block repeats on other scanned pages · **Engine:** `engine-keyboard` (the runner compares pages)
 
 ## What it catches
 
@@ -24,7 +24,13 @@ Keyboard-only and switch users press Tab through the same links on every page. S
 
 ## WCAG and tier
 
-[2.4.1 Bypass Blocks](https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html) can be met with a skip link, landmarks ([ARIA11](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA11)), headings ([H69](https://www.w3.org/WAI/WCAG22/Techniques/html/H69)), a control that hides the block ([SCR28](https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR28)) or content placed before it. Because landmarks and headings count, and because what is "repeated" depends on the rest of the site, this is never a violation. A human answers "Can keyboard users skip this repeated navigation block some other way?".
+[2.4.1 Bypass Blocks](https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html) can be met with a skip link, landmarks ([ARIA11](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA11)), headings ([H69](https://www.w3.org/WAI/WCAG22/Techniques/html/H69)), a control that hides the block ([SCR28](https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR28)) or content placed before it. Because landmarks and headings count, and because what is "repeated" depends on the rest of the site, this is never a violation. On one page, a human answers "Can keyboard users skip this repeated navigation block some other way?".
+
+When a scan covers several pages of one site, the runner settles what one page can't: whether the block repeats.
+
+- **Repeated:** at least 80% of the block's link and control names (compared without case or extra spaces) are on another scanned page of the same site. The block is one people meet on every page, so the finding becomes `likely` (confidence 0.8), without the question. `evidence.data.repeatedOn` lists the pages.
+- **Not repeated:** the block is on none of two or more other pages that share a site template (three or more link or control names in common with another of them), like a landing page's list of offers. 2.4.1 is about blocks repeated on several pages, so the question is dropped and listed under resolved findings, with the pages compared ([ADR 0003, Amendment 3](../../adr/0003-engine-pass-records.md)).
+- **Otherwise** (a single page, only one other page, or a block with fewer than three distinct names, such as icon links) the question stays.
 
 ## How to fix
 
@@ -65,7 +71,7 @@ The runner uses it to settle axe's page-level `static/bypass` question on the sa
 
 ## Limitations
 
-- It cannot tell whether the block repeats across pages; it only sees one page. That is why it asks instead of reporting a violation.
+- On a single page it cannot tell whether the block repeats; that is why it asks. Across pages, blocks are compared by the names of their links, not their targets, so a block whose link names change on every page (dates, counts) is not seen as repeated, and a sitemap page that lists every link of the site can make a one-off block look repeated.
 - A run of links packed into the content (a long list of related articles with no heading) can look like navigation.
 - Headings count as a way past the block even though keyboard users without a screen reader can't use them; WCAG accepts headings ([H69](https://www.w3.org/WAI/WCAG22/Techniques/html/H69)).
 - Content placed first is judged by the amount of text before the first Tab stop. A long announcement that isn't in a header, a landmark or a fixed bar, followed by a menu with no navigation markup, can pass for content.
@@ -85,3 +91,5 @@ The runner uses it to settle axe's page-level `static/bypass` question on the sa
 - Correct pattern, a button that hides the menu: [`fixtures/site/keyboard/skip-link-missing-toggle-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-toggle-ok.html)
 - Correct pattern, content placed before the menu: [`fixtures/site/keyboard/skip-link-missing-content-first-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-content-first-ok.html)
 - Correct pattern, a menu button on small screens: [`fixtures/site/keyboard/skip-link-missing-hamburger-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-hamburger-ok.html)
+- Barrier, the same header and menu on three pages with no way past it (`likely` when scanned together): [`fixtures/site/keyboard/skip-link-missing-repeated/`](../../../fixtures/site/keyboard/skip-link-missing-repeated/index.html)
+- Correct pattern, a landing page whose list of offers is on no other page of the site: [`fixtures/site/keyboard/skip-link-missing-one-off-ok/`](../../../fixtures/site/keyboard/skip-link-missing-one-off-ok/index.html)

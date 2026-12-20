@@ -10,16 +10,18 @@
 `site/WAI/content-assets/wcag-act-rules/` mirrors the w3.org paths, so the absolute links inside the examples (`/WAI/content-assets/wcag-act-rules/test-assets/...`) work offline:
 
 - `testcases/<rule>/<id>.html`: the 608 passed and failed examples of the 58 rules that map to WCAG 2.2 A/AA criteria;
+- `testcases/{3e12e1,ye5d6e,047fe0,b40fd1}/<id>.html`: the 38 passed and failed examples of the four atomic rules behind the 2.4.1 composite rule `cf77f2` (a collapsible block, an instrument to move focus, a heading, a landmark). They map to no WCAG criterion on their own, so they are not scored; the benchmark runs them as an unscored diagnostic, one row per bypass mechanism (`bench-results/external/bypass-diagnostic.md`, #206);
 - `test-assets/`: the images, media, frames and scripts those examples load.
 
 ## Changes
 
-- **Subset.** Only the examples that are scored are included: passed and failed examples of rules with an A/AA conformance requirement. Rules that map to no WCAG criterion, or only to AAA, and inapplicable examples are listed as excluded in `fixtures/expected/external/act-rules.json`. Eight links inside the examples point at files that do not exist upstream either; they stay dangling.
+- **Subset.** Only the examples that are scored (passed and failed examples of rules with an A/AA conformance requirement) are included, plus the 2.4.1 diagnostic examples above and the three files they load from `test-assets/bypass-blocks-cf77f2/` (`click-on-enter.js`, `styles.css` and `peach-garden-oath.jpg`). Rules that map to no WCAG criterion, or only to AAA, and inapplicable examples are listed as excluded in `fixtures/expected/external/act-rules.json`. Eight links inside the examples point at files that do not exist upstream either; they stay dangling.
 - **Re-encoded media (2026-12-05).** The source's media totals about 92 MB. These 12 files were re-encoded with ffmpeg to 320 px wide video and low-bitrate mono audio (the image was resized to 900 px). Duration, sound or silence and burned-in captions are kept; only resolution and bitrate change. Clear A11Y does not analyze video frames or audio, so this cannot help it find anything.
 
 | File | Original | Vendored |
 |---|---|---|
 | `test-assets/0va7u6/ivanhoe.png` | 0.9 MB | 373 KB |
+| `test-assets/bypass-blocks-cf77f2/peach-garden-oath.jpg` (2026-12-20, resized to 600 px) | 1.4 MB | 120 KB |
 | `test-assets/moon-audio/moon-speech.mp3` | 0.7 MB | 109 KB |
 | `test-assets/perspective-video/perspective-video-with-captions-silent.mp4` | 34.6 MB | 92 KB |
 | `test-assets/perspective-video/perspective-video.mp4` | 2.0 MB | 134 KB |
@@ -35,5 +37,7 @@
 ## How it becomes expected findings
 
 Each **failed** example is one expected issue with the rule's A/AA conformance criteria (an ACT failed outcome means "not satisfied" for them). Each **passed** example is a passing page: findings on it are noise. An example is a fragment built to test one rule; it often has no `<title>` or landmarks. So each page's `scope` is the rule's criteria, and findings on other criteria are counted as "outside the source's scope", not as false positives or noise. The selector is `*`: the examples are small and the rule names the target.
+
+An example is built to test one rule, and a few passed examples have a second, real barrier on the same criteria. When a person has checked such a finding, it is recorded in [`scoring.json`](scoring.json), keyed by the example's path, in the same shape as the GDS `wcag-map.json`: `unlisted` (criteria, selector and a note saying who checked it and why) or `outOfScope` (a reason). An unlisted barrier takes its criteria out of the example's scope. When that leaves no criterion, as it does for the three examples recorded so far (all 4.1.2), the example is listed under "excluded" with the note instead of being scored. The generator fails if an entry names the wrong rule or example, or matches no scored example.
 
 Regenerate with `node fixtures/scripts/external-expected.mjs`.

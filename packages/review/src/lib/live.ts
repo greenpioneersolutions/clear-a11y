@@ -17,6 +17,7 @@ import {
 } from '@clear-a11y/core';
 import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
 import { z } from 'zod';
+import { captureLoggedEvidence } from './evidence-capture.js';
 import { createManualFinding } from './manual.js';
 import { captureElementSnapshot } from './snapshot-capture.js';
 import { reviewOverlay } from './overlay/page.js';
@@ -425,7 +426,10 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           index = after;
           moved = true;
         } else if (e.type === 'manual') {
-          const saved = await saveManual(page, session, group, e.sc, e.note);
+          const saved = await saveManual(page, session, group, e.sc, e.note, {
+            screenshots: config.output.screenshots,
+            timeoutMs: Math.min(config.timeoutMs, 10_000),
+          });
           if (saved.finding) {
             session = addManualFinding(session, saved.finding, new Date(clock()));
             await persist();
@@ -459,6 +463,7 @@ async function saveManual(
   group: { url: string; state: string; viewport: string },
   sc: string,
   note: string,
+  capture: { screenshots: boolean; timeoutMs: number },
 ): Promise<{ finding?: Finding; message: string }> {
   const handle = await page
     .evaluateHandle(
@@ -488,6 +493,13 @@ async function saveManual(
     const snapshot = await el
       .evaluate(captureElementSnapshot, SNAPSHOT_CAPTURE_LIMIT)
       .catch(() => undefined);
+    // Evidence for the people who fix it (#182): screenshots, keyboard path, accessibility tree.
+    const evidence = await captureLoggedEvidence(
+      page,
+      el as Parameters<typeof selectorFor>[0],
+      selector,
+      capture,
+    ).catch(() => undefined);
     const finding = createManualFinding({
       page: { url: group.url, state: group.state, viewport: group.viewport },
       selector,
@@ -498,6 +510,7 @@ async function saveManual(
       ...(info.name ? { name: info.name } : {}),
       html: info.html,
       ...(snapshot ? { snapshot } : {}),
+      ...(evidence ? { evidence } : {}),
     });
     return { finding, message: `Saved a new issue against ${sc}. Back to the finding.` };
   } catch (err) {

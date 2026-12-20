@@ -93,6 +93,10 @@ jobs:
             else
               echo "No external benchmark results were written."
             fi
+            if [ -f bench-results/external/bypass-diagnostic.md ]; then
+              echo
+              cat bench-results/external/bypass-diagnostic.md
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the external benchmark results
