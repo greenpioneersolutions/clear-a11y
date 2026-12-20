@@ -1,0 +1,15 @@
+{
+  "page": "at/heading-outline-duplicate.html",
+  "title": "Trail shoe: the same heading twice in one section",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/heading-outline-duplicate#1",
+      "wcag": ["2.4.6"],
+      "selector": "#details-2 | #details-1",
+      "layer": "at",
+      "description": "Two sections at the same level under the product name are both headed \"Details\" (materials and care), so heading navigation can't tell them apart.",
+      "ruleId": "at/heading-outline"
+    }
+  ]
+}

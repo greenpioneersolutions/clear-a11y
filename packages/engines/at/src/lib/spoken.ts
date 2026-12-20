@@ -163,23 +163,178 @@ export function parseHeading(phrase: string): Heading | undefined {
 }
 
 export type OutlineProblem =
-  { kind: 'empty'; heading: Heading } | { kind: 'skipped'; heading: Heading; previous: Heading };
+  | { kind: 'empty'; heading: Heading }
+  | { kind: 'skipped'; heading: Heading; previous: Heading }
+  | { kind: 'duplicate'; heading: Heading; first: Heading; parent?: Heading }
+  | { kind: 'generic'; heading: Heading; wording: GenericWording };
 
 /**
- * What heading navigation reveals: headings that are announced with no text, and headings that
- * go more than one level deeper than the heading before them (h2 then h4), so the outline a
- * screen reader user builds from the "H" key has a hole in it.
+ * What heading navigation reveals: headings that are announced with no text, headings that go
+ * more than one level deeper than the heading before them (h2 then h4), so the outline a screen
+ * reader user builds from the "H" key has a hole in it, short headings with the same words at the
+ * same level in one section ("Details", "Details"), and headings whose words name no topic
+ * ("Section 1", "Heading", "More"; see `genericHeading`).
  */
 export function outlineProblems(headings: readonly Heading[]): OutlineProblem[] {
   const out: OutlineProblem[] = [];
   let previous: Heading | undefined;
+  // The open sections: the last heading seen at each level, so a heading's parent is the nearest
+  // one above it with a lower level.
+  const open: Heading[] = [];
+  // First heading seen for each parent, level and wording.
+  const seen = new Map<Heading | undefined, Map<string, Heading>>();
   for (const h of headings) {
     if (!h.name) out.push({ kind: 'empty', heading: h });
     else if (previous && h.level > previous.level + 1)
       out.push({ kind: 'skipped', heading: h, previous });
-    if (h.name) previous = h;
+    if (!h.name) continue;
+    previous = h;
+    while (open.length && open[open.length - 1]!.level >= h.level) open.pop();
+    const parent = open[open.length - 1];
+    const key = `${h.level}\u0000${headingKey(h.name)}`;
+    const siblings = seen.get(parent) ?? new Map<string, Heading>();
+    seen.set(parent, siblings);
+    const first = siblings.get(key);
+    if (first && isSectionName(h.name))
+      out.push({ kind: 'duplicate', heading: h, first, ...(parent ? { parent } : {}) });
+    else if (!first) siblings.set(key, h);
+    const wording = genericHeading(h.name);
+    if (wording) out.push({ kind: 'generic', heading: h, wording });
+    open.push(h);
   }
   return out;
+}
+
+const headingKey = (name: string) => clean(name).toLowerCase();
+
+/** Most words a repeated heading can have and still read as a section name ("Details", "More info"). */
+const SECTION_NAME_WORDS = 4;
+
+/**
+ * Short headings name sections; a long heading that repeats is usually an item in a list whose
+ * content repeats (two results or findings with the same title), told apart by the list.
+ */
+const isSectionName = (name: string) => clean(name).split(' ').length <= SECTION_NAME_WORDS;
+
+/**
+ * How a heading's words fail to name a topic:
+ * - `placeholder`: text left over from a template ("Heading", "Title", "Untitled", "Lorem ipsum").
+ * - `numbered`: a generic word and a number ("Section 1", "Part II", "Item 3").
+ * - `vague`: a generic word on its own ("More", "Details", "Info"). Sometimes fine in context, so
+ *   it is listed in the outline question but never asks one on its own.
+ *
+ * The word lists live here until a shared list of vague phrases exists (see #195).
+ */
+export type GenericWording = 'placeholder' | 'numbered' | 'vague';
+
+const PLACEHOLDER_HEADINGS = new Set([
+  'heading',
+  'subheading',
+  'header',
+  'title',
+  'subtitle',
+  'untitled',
+  'heading text',
+  'section title',
+  'section heading',
+  'title here',
+  'heading here',
+  'your heading here',
+  'your title here',
+  'placeholder',
+  'tbd',
+  'todo',
+]);
+
+const GENERIC_WORDS = new Set([
+  'section',
+  'part',
+  'item',
+  'block',
+  'panel',
+  'module',
+  'content',
+  'text',
+  'info',
+  'information',
+  'details',
+  'more',
+  'misc',
+  'miscellaneous',
+  'other',
+  'stuff',
+]);
+
+/** "1", "12", "II", "iv", "A": what follows a generic word in a numbered heading. */
+function isOrdinal(word: string): boolean {
+  if (word.length === 0 || word.length > 5) return false;
+  if ([...word].every((c) => c >= '0' && c <= '9')) return true;
+  if ([...word].every((c) => 'ivx'.includes(c))) return true;
+  return word.length === 1 && word >= 'a' && word <= 'z';
+}
+
+/** Whether a heading's words name no topic, and how (see `GenericWording`). Pure, no regex on page text. */
+export function genericHeading(name: string): GenericWording | undefined {
+  const words = headingKey(name)
+    .split(' ')
+    .map((w) => {
+      let end = w.length;
+      while (end > 0 && ':.#'.includes(w.charAt(end - 1))) end--;
+      let start = 0;
+      while (start < end && w.charAt(start) === '#') start++;
+      return w.slice(start, end);
+    })
+    .filter(Boolean);
+  if (words.length === 0 || words.length > 6) return undefined;
+  const text = words.join(' ');
+  if (PLACEHOLDER_HEADINGS.has(text) || text.startsWith('lorem ipsum')) return 'placeholder';
+  const [first, second] = words;
+  if (words.length === 2 && PLACEHOLDER_HEADINGS.has(first!) && isOrdinal(second!))
+    return 'placeholder';
+  if (words.length === 1 && GENERIC_WORDS.has(first!)) return 'vague';
+  if (words.length === 2 && GENERIC_WORDS.has(first!) && isOrdinal(second!)) return 'numbered';
+  return undefined;
+}
+
+/** True for problems that ask the outline question on their own (vague words only join one). */
+export const asksOutlineQuestion = (p: OutlineProblem): boolean =>
+  p.kind === 'skipped' || p.kind === 'duplicate' || (p.kind === 'generic' && p.wording !== 'vague');
+
+/**
+ * The start of the section under a heading, from the linear reading: the text read after the
+ * heading and before the next one, up to the end of its first sentence (at most `max` characters).
+ * A starting point for a better heading.
+ */
+export function sectionLead(
+  items: readonly SpokenItem[],
+  selector: string,
+  max = 120,
+): string | undefined {
+  const isHeading = (it: SpokenItem) => !it.text && it.phrase.startsWith('heading,');
+  const start = items.findIndex((it) => it.selector === selector && isHeading(it));
+  if (start < 0) return undefined;
+  // The heading's own words are read as text stops inside it, up to "end of heading".
+  let from = start + 1;
+  for (let i = from; i < items.length && i < start + 20; i++) {
+    const it = items[i]!;
+    if (isHeading(it)) break;
+    if (!it.text && it.phrase.startsWith('end of heading')) {
+      from = i + 1;
+      break;
+    }
+  }
+  let text = '';
+  for (let i = from; i < items.length && text.length < max * 2; i++) {
+    const it = items[i]!;
+    if (isHeading(it)) break;
+    if (!it.text || it.selector === selector) continue;
+    text = text ? `${text} ${clean(it.phrase)}` : clean(it.phrase);
+  }
+  if (!text) return undefined;
+  for (let i = 0; i < text.length - 1 && i < max; i++) {
+    if ('.!?'.includes(text.charAt(i)) && text.charAt(i + 1) === ' ') return text.slice(0, i + 1);
+  }
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 export const outlineText = (headings: readonly Heading[]): string =>

@@ -1,0 +1,23 @@
+{
+  "page": "at/label-no-text.html",
+  "title": "Newsletter and survey: labels with no words",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/label-no-text#1",
+      "wcag": ["2.4.6"],
+      "selector": "#email-field",
+      "layer": "at",
+      "description": "The email field's only label is the required marker \"*\", so it is announced as \"star\" and nothing says what to enter.",
+      "ruleId": "at/label-no-text"
+    },
+    {
+      "id": "at/label-no-text#2",
+      "wcag": ["2.4.6"],
+      "selector": "#answer-1 | #answer-2",
+      "layer": "at",
+      "description": "The survey answer fields are labelled only \"1\" and \"2\"; the questions they answer are in a list that isn't tied to them.",
+      "ruleId": "at/label-no-text"
+    }
+  ]
+}

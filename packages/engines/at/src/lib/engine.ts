@@ -3,6 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
 import { runContentChecks } from './content-checks.js';
 import { runFormChecks } from './form-checks.js';
+import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runLanguageChecks } from './language-checks.js';
@@ -52,7 +53,9 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    structure checks compare computed styles with the markup (text styled as a heading or a list,
  *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
  *    form checks read radio and checkbox groups with no question or group name and required
- *    markers that aren't exposed, or required fields nothing visible marks;
+ *    markers that aren't exposed, or required fields nothing visible marks; label checks read
+ *    the wording of field labels (the same label twice with nothing to tell the fields apart, a
+ *    label that is only a symbol or a number, a label that says nothing of the field's purpose);
  *    language checks ask an offline n-gram detector whether text is in the language its `lang`
  *    says (page and parts); page-title checks flag default and placeholder titles, a second
  *    `<title>` that fits better than the first, and a title that names only the site;
@@ -82,6 +85,7 @@ export function createAtEngine(): Engine {
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
+      findings.push(...(await runLabelChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runLanguageChecks(ctx)));
       if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));
