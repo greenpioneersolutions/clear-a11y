@@ -532,6 +532,79 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/table-header-not-marked-ok.html')).toEqual([]);
     });
 
+    it('finds a first column of row names made of <td> cells, bold or shaded (F91)', async () => {
+      const findings = await scan('at/row-header-not-marked.html');
+      const bold = expectFinding(findings, {
+        ruleId: 'at/row-header-not-marked',
+        selector: '#fares',
+      });
+      expect(bold.tier).toBe('likely');
+      expect(bold.evidence.data?.['reason']).toBe('bold');
+      expect(bold.evidence.data?.['rowHeaders']).toEqual(['Adult', 'Child', 'Family']);
+      const shaded = expectFinding(findings, {
+        ruleId: 'at/row-header-not-marked',
+        selector: '#timetable',
+      });
+      expect(shaded.evidence.data?.['reason']).toBe('background');
+      expect(await scan('at/row-header-not-marked-ok.html')).toEqual([]);
+    });
+
+    it('finds header cells with no text over data cells', async () => {
+      const findings = await scan('at/table-header-empty.html');
+      const actions = expectFinding(findings, {
+        ruleId: 'at/table-header-empty',
+        selector: '#orders-actions',
+      });
+      expect(actions.tier).toBe('likely');
+      expect(actions.evidence.data?.['cells']).toBe(2);
+      expectFinding(findings, { ruleId: 'at/table-header-empty', selector: '#stock-head' });
+      expect(findings.filter((f) => f.ruleId === 'at/table-header-empty')).toHaveLength(2);
+      expect(await scan('at/table-header-empty-ok.html')).toEqual([]);
+    });
+
+    it('finds a table inside a header cell, and leaves one inside a data cell alone', async () => {
+      const f = expectFinding(await scan('at/table-header-nested-table.html'), {
+        ruleId: 'at/table-header-nested-table',
+        selector: '#holiday-head',
+      });
+      expect(f.tier).toBe('likely');
+      expect(await scan('at/table-header-nested-table-ok.html')).toEqual([]);
+    });
+
+    it('finds an ARIA column header with no cells under it (ACT d0f69e)', async () => {
+      const findings = await scan('at/column-header-no-cells.html');
+      const f = expectFinding(findings, {
+        ruleId: 'at/column-header-no-cells',
+        selector: '#checkout-head',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.target.name).toBe('Check-out');
+      expect(findings.filter((x) => x.ruleId === 'at/column-header-no-cells')).toHaveLength(1);
+      expect(await scan('at/column-header-no-cells-ok.html')).toEqual([]);
+    });
+
+    it('asks about layout tables that carry <th>, <caption> or summary (F46)', async () => {
+      const findings = await scan('at/layout-table-header-markup.html');
+      const signup = expectFinding(findings, {
+        ruleId: 'at/layout-table-header-markup',
+        selector: '#signup-layout',
+      });
+      expect(signup.tier).toBe('needs-review');
+      expect(signup.question).toBeTruthy();
+      expect(signup.evidence.data?.['reason']).toBe('layout-signals');
+      const banner = expectFinding(findings, {
+        ruleId: 'at/layout-table-header-markup',
+        selector: '#season-banner',
+      });
+      expect(banner.evidence.data?.['reason']).toBe('single-cell');
+      const visit = expectFinding(findings, {
+        ruleId: 'at/layout-table-header-markup',
+        selector: '#visit-layout',
+      });
+      expect(visit.evidence.data).toMatchObject({ reason: 'presentation', markup: ['<caption>'] });
+      expect(await scan('at/layout-table-header-markup-ok.html')).toEqual([]);
+    });
+
     it('finds field hints the field does not reference, and accepts linked hints', async () => {
       const findings = await scan('at/hint-not-associated.html');
       const postcode = expectFinding(findings, {

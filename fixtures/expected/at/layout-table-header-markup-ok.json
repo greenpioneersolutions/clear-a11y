@@ -1,0 +1,6 @@
+{
+  "page": "at/layout-table-header-markup-ok.html",
+  "title": "Concert hall: layout without data table markup",
+  "correctPattern": true,
+  "issues": []
+}

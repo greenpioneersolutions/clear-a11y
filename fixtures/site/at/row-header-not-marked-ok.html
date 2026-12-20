@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leisure centre: tables with row headers</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td, th { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      th { background: #dde7f3; }
+      .day { font-weight: bold; }
+      .striped tbody tr:nth-child(even) td { background: #f2f2f2; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Leisure centre</h1>
+      <!-- Correct pattern: the first column of each row is <th scope="row">. A two-column table of
+           labels and values, a striped table and a table whose first column looks like the rest
+           are left alone. -->
+      <table>
+        <caption>Swimming prices</caption>
+        <tr><th scope="col">Ticket</th><th scope="col">Peak</th><th scope="col">Off-peak</th></tr>
+        <tr><th scope="row">Adult</th><td>£5.20</td><td>£4.10</td></tr>
+        <tr><th scope="row">Child</th><td>£2.60</td><td>£2.05</td></tr>
+        <tr><th scope="row">Family</th><td>£14.00</td><td>£11.00</td></tr>
+      </table>
+      <table>
+        <tr><td class="day">Monday to Friday</td><td>6:30 to 22:00</td></tr>
+        <tr><td class="day">Saturday and Sunday</td><td>8:00 to 18:00</td></tr>
+        <tr><td class="day">Bank holidays</td><td>8:00 to 16:00</td></tr>
+      </table>
+      <table class="striped">
+        <caption>Classes</caption>
+        <thead>
+          <tr><th scope="col">Class</th><th scope="col">Day</th><th scope="col">Time</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Aqua fit</td><td>Monday</td><td>18:00</td></tr>
+          <tr><td>Yoga</td><td>Tuesday</td><td>19:00</td></tr>
+          <tr><td>Spin</td><td>Thursday</td><td>07:00</td></tr>
+          <tr><td>Pilates</td><td>Saturday</td><td>10:00</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "page": "at/column-header-no-cells.html",
+  "title": "Guest house: a column header with no cells",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/column-header-no-cells#1",
+      "wcag": ["1.3.1"],
+      "selector": "#checkout-head",
+      "layer": "at",
+      "description": "The Check-out column header has no cell under it: every row has two cells under three column headers (ACT d0f69e).",
+      "ruleId": "at/column-header-no-cells"
+    }
+  ]
+}

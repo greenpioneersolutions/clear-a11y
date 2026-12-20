@@ -1,0 +1,6 @@
+{
+  "page": "at/table-header-nested-table-ok.html",
+  "title": "Trip costs: header cells with short names",
+  "correctPattern": true,
+  "issues": []
+}

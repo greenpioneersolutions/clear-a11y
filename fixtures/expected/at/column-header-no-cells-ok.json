@@ -1,0 +1,6 @@
+{
+  "page": "at/column-header-no-cells-ok.html",
+  "title": "Guest house: every column header has cells",
+  "correctPattern": true,
+  "issues": []
+}
