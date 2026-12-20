@@ -1,4 +1,4 @@
-import { colorFamily, parseColor, rgbaColorFamily } from './color-family.js';
+import { colorFamily, hueName, parseColor, rgbaColorFamily } from './color-family.js';
 
 describe('colorFamily', () => {
   it.each([
@@ -67,5 +67,55 @@ describe('rgbaColorFamily', () => {
   it('ignores nearly transparent colours', () => {
     expect(rgbaColorFamily({ r: 0, g: 128, b: 0, a: 0.29 })).toBeUndefined();
     expect(rgbaColorFamily({ r: 0, g: 128, b: 0, a: 0.3 })).toBe('green');
+  });
+});
+
+describe('hueName', () => {
+  it('names the usual colours', () => {
+    expect(hueName('rgb(161, 21, 11)')).toBe('red'); // GDS #a1150b
+    expect(hueName('rgb(10, 103, 3)')).toBe('green'); // GDS #0a6703
+    expect(hueName('rgb(217, 119, 6)')).toBe('orange');
+    expect(hueName('rgb(255, 221, 0)')).toBe('yellow');
+    expect(hueName('rgb(29, 78, 216)')).toBe('blue');
+    expect(hueName('rgb(124, 58, 237)')).toBe('purple');
+    expect(hueName('rgb(219, 39, 119)')).toBe('pink');
+    expect(hueName('rgb(92, 51, 23)')).toBe('brown');
+  });
+
+  it('has no name for greys, black, white and transparent', () => {
+    expect(hueName('rgb(26, 26, 26)')).toBeUndefined();
+    expect(hueName('rgb(118, 118, 118)')).toBeUndefined();
+    expect(hueName('rgb(255, 255, 255)')).toBeUndefined();
+    expect(hueName('rgba(255, 0, 0, 0)')).toBeUndefined();
+    expect(hueName('rgb(110, 105, 100)')).toBeUndefined();
+  });
+
+  it('reads the colour spaces parseColor reads', () => {
+    expect(hueName('oklch(0.577 0.245 27.325)')).toBe('red'); // Tailwind v4 red-600
+    expect(hueName('color(srgb 0.1 0.2 0.8)')).toBe('blue');
+    expect(hueName('transparent')).toBeUndefined();
+    expect(hueName('color(display-p3 0.8 0.1 0.1)')).toBeUndefined();
+  });
+
+  it('uses the band edges', () => {
+    expect(hueName('rgb(255, 63, 0)')).toBe('red'); // 14.8°
+    expect(hueName('rgb(255, 64, 0)')).toBe('orange'); // 15.1°
+    expect(hueName('rgb(255, 170, 0)')).toBe('orange'); // 40°
+    expect(hueName('rgb(255, 171, 0)')).toBe('yellow'); // 40.2°
+    expect(hueName('rgb(0, 255, 212)')).toBe('green'); // 169.9°
+    expect(hueName('rgb(0, 255, 213)')).toBe('blue'); // 170.1°
+  });
+
+  it('ignores nearly transparent colours and dull ones', () => {
+    expect(hueName('rgba(219, 39, 119, 0.29)')).toBeUndefined();
+    expect(hueName('rgba(219, 39, 119, 0.3)')).toBe('pink');
+    expect(hueName('rgb(100, 123, 100)')).toBeUndefined(); // channels 23 apart
+  });
+
+  it('returns undefined quickly for a long unclosed rgb()', () => {
+    const start = Date.now();
+    expect(hueName(`rgb(${'1'.repeat(5000)}${' ,'.repeat(5000)}`)).toBeUndefined();
+    expect(hueName(`oklch(${'1 '.repeat(20_000)}`)).toBeUndefined();
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 });
