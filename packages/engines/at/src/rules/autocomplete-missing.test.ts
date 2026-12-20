@@ -1,8 +1,14 @@
 import {
   autocompleteMissingRule,
   detectAutocompleteMissing,
+  hasHonorificOptions,
   hasPurposeToken,
   inferPurpose,
+  inferPurposeDetail,
+  inferSplitPart,
+  missingTokenTier,
+  purposeLanguages,
+  purposeToken,
   type AutocompleteInput,
 } from './autocomplete-missing.js';
 
@@ -63,5 +69,206 @@ describe('at/autocomplete-missing', () => {
     );
     expect(hasPurposeToken('section-a billing tel webauthn')).toBe(true);
     expect(hasPurposeToken('nope')).toBe(false);
+    expect(purposeToken('Section-A Shipping Street-Address')).toBe('street-address');
+  });
+
+  it('infers more purposes: state, title, job title, nickname, website, middle name', () => {
+    expect(inferPurpose(field({ label: 'State' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'County' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Job title' }))).toBe('organization-title');
+    expect(inferPurpose(field({ label: 'Nickname' }))).toBe('nickname');
+    expect(inferPurpose(field({ label: 'Preferred name' }))).toBe('nickname');
+    expect(inferPurpose(field({ label: 'Website' }))).toBe('url');
+    expect(inferPurpose(field({ label: 'Web address' }))).toBe('url');
+    expect(inferPurpose(field({ label: 'Middle name' }))).toBe('additional-name');
+    expect(inferPurpose(field({ label: 'Salutation' }))).toBe('honorific-prefix');
+    expect(
+      inferPurpose(
+        field({ type: 'select', label: 'Title', options: ['Choose', 'Mr', 'Mrs', 'Ms', 'Dr.'] }),
+      ),
+    ).toBe('honorific-prefix');
+    // "Title" on its own could be a post title: no guess without title options.
+    expect(inferPurpose(field({ label: 'Title' }))).toBeUndefined();
+    expect(hasHonorificOptions(['Herr', 'Frau'])).toBe(true);
+    expect(hasHonorificOptions(['Small', 'Medium', 'Large'])).toBe(false);
+  });
+
+  it('reads password, number and month fields', () => {
+    expect(inferPurpose(field({ type: 'password', label: 'Password' }))).toBe('current-password');
+    expect(inferPurpose(field({ type: 'password', label: 'Password', passwordFields: 2 }))).toBe(
+      'new-password',
+    );
+    expect(inferPurpose(field({ type: 'password', label: 'Confirm password' }))).toBe(
+      'new-password',
+    );
+    expect(inferPurpose(field({ type: 'password', label: 'Current password' }))).toBe(
+      'current-password',
+    );
+    expect(inferPurpose(field({ type: 'password', name: 'new_password' }))).toBe('new-password');
+    // A "Password hint" text field is not a password.
+    expect(inferPurpose(field({ label: 'Password hint' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'number', label: 'Card number' }))).toBe('cc-number');
+    expect(inferPurpose(field({ type: 'number', label: 'Security code (CVC)' }))).toBe('cc-csc');
+    expect(inferPurpose(field({ type: 'month', label: 'Expiry date' }))).toBe('cc-exp');
+    expect(inferPurpose(field({ type: 'number', label: 'Quantity' }))).toBeUndefined();
+    // Card numbers often use type="tel" for the number keypad: the label wins.
+    expect(inferPurpose(field({ type: 'tel', label: 'Card number' }))).toBe('cc-number');
+  });
+
+  it("doesn't infer a purpose the field's type can't hold", () => {
+    // A settings field: "website" names what is scanned, and a number field can't hold a URL.
+    const maxPages = field({
+      type: 'number',
+      label: 'Most pages per website scan',
+      id: 'max-pages',
+    });
+    expect(inferPurpose(maxPages)).toBeUndefined();
+    expect(detectAutocompleteMissing(maxPages)).toBeUndefined();
+    expect(inferPurpose(field({ type: 'number', label: 'Website' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'number', name: 'website_count' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'date', label: 'Website launch date' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'month', label: 'Phone contract start' }))).toBeUndefined();
+    // A URL field takes the purpose that fits it, not the first word ("company").
+    expect(inferPurpose(field({ type: 'url', label: 'Company website' }))).toBe('url');
+    // Numeric purposes still fit a number field.
+    expect(inferPurpose(field({ type: 'number', label: 'Postal code' }))).toBe('postal-code');
+    expect(inferPurpose(field({ type: 'number', label: 'Year', group: 'Date of birth' }))).toBe(
+      'bday-year',
+    );
+    expect(inferPurpose(field({ type: 'date', label: 'Date of birth' }))).toBe('bday');
+  });
+
+  it('skips fields for service credentials and settings, which are not about the user', () => {
+    expect(inferPurpose(field({ type: 'password', label: 'API key' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'password', label: 'Access token' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'password', label: 'Client secret' }))).toBeUndefined();
+    expect(inferPurpose(field({ type: 'url', label: 'Server URL' }))).toBeUndefined();
+    expect(inferPurpose(field({ label: 'Model name' }))).toBeUndefined();
+    // A real password field is still read.
+    expect(inferPurpose(field({ type: 'password', label: 'Password' }))).toBe('current-password');
+  });
+
+  it('infers the parts of split fields from their group', () => {
+    const dob = { group: 'Date of birth' };
+    expect(inferPurpose(field({ ...dob, label: 'Day' }))).toBe('bday-day');
+    expect(inferPurpose(field({ ...dob, label: 'Month' }))).toBe('bday-month');
+    expect(inferPurpose(field({ ...dob, label: 'Year' }))).toBe('bday-year');
+    expect(inferPurpose(field({ group: 'Expiry date', label: 'Month' }))).toBe('cc-exp-month');
+    expect(inferPurpose(field({ group: 'Expiry date', label: 'MM/YY' }))).toBe('cc-exp');
+    expect(inferPurpose(field({ group: 'Phone number', label: 'Country code' }))).toBe(
+      'tel-country-code',
+    );
+    expect(inferPurpose(field({ group: 'Phone number', label: 'Area code' }))).toBe(
+      'tel-area-code',
+    );
+    expect(inferPurpose(field({ group: 'Phone number', label: 'Extension' }))).toBe(
+      'tel-extension',
+    );
+    expect(inferPurpose(field({ group: 'Geburtsdatum', label: 'Tag', lang: 'de' }))).toBe(
+      'bday-day',
+    );
+    expect(inferPurpose(field({ label: 'Expiry month' }))).toBe('cc-exp-month');
+    expect(inferPurpose(field({ label: 'Year of birth' }))).toBe('bday-year');
+    // Not a split question: a "Month" field in another group.
+    expect(inferSplitPart({ type: 'text', group: 'Delivery', label: 'Month' })).toBeUndefined();
+    expect(inferPurposeDetail(field({ ...dob, label: 'Day' }))?.source).toBe('group');
+  });
+
+  it('skips one-time codes, which are not in the WCAG list of input purposes', () => {
+    expect(inferPurpose(field({ label: 'Verification code' }))).toBe('one-time-code');
+    expect(detectAutocompleteMissing(field({ label: 'Verification code' }))).toBeUndefined();
+    expect(detectAutocompleteMissing(field({ label: 'One-time code', autocomplete: 'off' }))).toBe(
+      undefined,
+    );
+  });
+
+  it('skips staff and admin forms about other people', () => {
+    expect(inferPurpose(field({ label: 'Employee email', type: 'email' }))).toBeUndefined();
+    expect(inferPurpose(field({ group: 'Emergency contact', label: 'Phone number' }))).toBe(
+      undefined,
+    );
+    expect(inferPurpose(field({ group: "Child's details", label: 'First name' }))).toBe(undefined);
+    expect(inferPurpose(field({ label: 'IP address' }))).toBeUndefined();
+  });
+
+  it('reads German labels', () => {
+    const de = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'de-DE', label, ...over }));
+    expect(de('Vorname')).toBe('given-name');
+    expect(de('Nachname')).toBe('family-name');
+    expect(de('E-Mail-Adresse')).toBe('email');
+    expect(de('Telefonnummer')).toBe('tel');
+    expect(de('Straße und Hausnummer')).toBe('street-address');
+    expect(de('PLZ')).toBe('postal-code');
+    expect(de('Ort')).toBe('address-level2');
+    expect(de('Bundesland')).toBe('address-level1');
+    expect(de('Land')).toBe('country');
+    expect(de('Geburtsdatum')).toBe('bday');
+    expect(de('Anrede')).toBe('honorific-prefix');
+    expect(de('Firma')).toBe('organization');
+    expect(de('Passwort', { type: 'password' })).toBe('current-password');
+    expect(de('Empfänger')).toBeUndefined();
+  });
+
+  it('reads French labels', () => {
+    const fr = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'fr', label, ...over }));
+    expect(fr('Prénom')).toBe('given-name');
+    expect(fr('Nom')).toBe('family-name');
+    expect(fr('Nom de famille')).toBe('family-name');
+    expect(fr('Nom et prénom')).toBe('name');
+    expect(fr('Courriel')).toBe('email');
+    expect(fr('Adresse e-mail')).toBe('email');
+    expect(fr('Téléphone')).toBe('tel');
+    expect(fr('Adresse')).toBe('street-address');
+    expect(fr("Complément d'adresse")).toBe('address-line2');
+    expect(fr('Code postal')).toBe('postal-code');
+    expect(fr('Ville')).toBe('address-level2');
+    expect(fr('Pays')).toBe('country');
+    expect(fr('Date de naissance')).toBe('bday');
+    expect(fr('Civilité')).toBe('honorific-prefix');
+    expect(fr('Nom d’utilisateur')).toBe('username');
+    expect(fr('Mot de passe', { type: 'password' })).toBe('current-password');
+    expect(fr('Nom du projet')).toBeUndefined();
+    expect(fr('Nom du destinataire')).toBeUndefined();
+  });
+
+  it('reads Spanish labels', () => {
+    const es = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'es-MX', label, ...over }));
+    expect(es('Nombre')).toBe('given-name');
+    expect(es('Apellidos')).toBe('family-name');
+    expect(es('Nombre completo')).toBe('name');
+    expect(es('Correo electrónico')).toBe('email');
+    expect(es('Teléfono')).toBe('tel');
+    expect(es('Dirección')).toBe('street-address');
+    expect(es('Código postal')).toBe('postal-code');
+    expect(es('Ciudad')).toBe('address-level2');
+    expect(es('Provincia')).toBe('address-level1');
+    expect(es('País')).toBe('country');
+    expect(es('Fecha de nacimiento')).toBe('bday');
+    expect(es('Contraseña', { type: 'password' })).toBe('current-password');
+    expect(es('Nombre del destinatario')).toBeUndefined();
+  });
+
+  it('reads the language from the field and falls back to English', () => {
+    expect(purposeLanguages('de-CH')).toEqual(['de', 'en']);
+    expect(purposeLanguages('en-GB')).toEqual(['en']);
+    expect(purposeLanguages('ja')).toEqual(['en']);
+    expect(purposeLanguages(undefined)).toEqual(['en']);
+    // English words still count on a German page (labels like "E-Mail" or "Website").
+    expect(inferPurpose(field({ lang: 'de', label: 'Website' }))).toBe('url');
+    // A language without a word list gets no guess from its label...
+    expect(inferPurpose(field({ lang: 'ja', label: 'お名前' }))).toBeUndefined();
+    // ...but the field type still says what it is.
+    expect(inferPurpose(field({ lang: 'ja', label: 'メール', type: 'email' }))).toBe('email');
+  });
+
+  it('asks about autocomplete="off" instead of reporting it as likely', () => {
+    expect(missingTokenTier('off')).toBe('needs-review');
+    expect(missingTokenTier(' OFF ')).toBe('needs-review');
+    expect(missingTokenTier(null)).toBe('likely');
+    expect(missingTokenTier('on')).toBe('likely');
+    expect(missingTokenTier('')).toBe('likely');
   });
 });

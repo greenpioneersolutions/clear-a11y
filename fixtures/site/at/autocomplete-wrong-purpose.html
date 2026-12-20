@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autocomplete tokens that name the wrong purpose</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      fieldset .field { margin-bottom: 8px; }
+      input, select { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <!-- Seeded barrier (WCAG failure F107): valid tokens that name the wrong purpose. First and last name are swapped, the phone field says email, the postcode field says town. WCAG 1.3.5. -->
+      <form id="details" action="#">
+        <div class="field">
+          <label for="first-name">First name</label>
+          <input id="first-name" name="first-name" autocomplete="family-name" />
+        </div>
+        <div class="field">
+          <label for="last-name">Last name</label>
+          <input id="last-name" name="last-name" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <input id="phone" name="phone" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="postcode">Postcode</label>
+          <input id="postcode" name="postcode" autocomplete="address-level2" />
+        </div>
+        <button type="submit">Save details</button>
+      </form>
+    </main>
+  </body>
+</html>

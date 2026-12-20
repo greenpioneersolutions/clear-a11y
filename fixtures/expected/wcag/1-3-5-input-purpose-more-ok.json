@@ -1,0 +1,6 @@
+{
+  "page": "wcag/1-3-5-input-purpose-more-ok.html",
+  "title": "Account and payment form with autocomplete on every field",
+  "correctPattern": true,
+  "issues": []
+}

@@ -535,6 +535,58 @@ describe('engine-at (integration)', () => {
       expect(await scan('wcag/1-3-5-input-purpose-ok.html')).toEqual([]);
     });
 
+    it('reads more purposes, split fields, password and number fields (1.3.5)', async () => {
+      const findings = await scan('wcag/1-3-5-input-purpose-more.html');
+      const expected = Object.fromEntries(
+        findings.map((f) => [
+          f.target.selector,
+          (f.evidence.data as { expected: string }).expected,
+        ]),
+      );
+      expect(expected).toMatchObject({
+        '#title': 'honorific-prefix',
+        '#county': 'address-level1',
+        '#dob-day': 'bday-day',
+        '#dob-year': 'bday-year',
+        '#new-password': 'new-password',
+        '#card-number': 'cc-number',
+        '#exp-month': 'cc-exp-month',
+      });
+      expect(await scan('wcag/1-3-5-input-purpose-more-ok.html')).toEqual([]);
+    });
+
+    it('asks about autocomplete="off" on personal-data fields', async () => {
+      const findings = await scan('wcag/1-3-5-input-purpose-off.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual(['#email', '#full-name']);
+      expect(findings.every((f) => f.tier === 'needs-review' && f.question)).toBe(true);
+      expect(await scan('wcag/1-3-5-input-purpose-off-ok.html')).toEqual([]);
+    });
+
+    it('stays quiet on settings fields that are not about the user (1.3.5)', async () => {
+      expect(await scan('wcag/1-3-5-input-purpose-settings-ok.html')).toEqual([]);
+    });
+
+    it('reports tokens that name the wrong purpose (F107)', async () => {
+      const findings = await scan('at/autocomplete-wrong-purpose.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual([
+        '#first-name',
+        '#last-name',
+        '#phone',
+        '#postcode',
+      ]);
+      expect(findings.every((f) => f.ruleId === 'at/autocomplete-wrong-purpose')).toBe(true);
+      expect(await scan('at/autocomplete-wrong-purpose-ok.html')).toEqual([]);
+    });
+
+    it('reads German, French and Spanish labels', async () => {
+      for (const lang of ['de', 'fr', 'es']) {
+        const findings = await scan(`wcag/1-3-5-input-purpose-${lang}.html`);
+        expect(findings.length).toBeGreaterThanOrEqual(7);
+        expect(findings.every((f) => f.ruleId === 'at/autocomplete-missing')).toBe(true);
+        expect(await scan(`wcag/1-3-5-input-purpose-${lang}-ok.html`)).toEqual([]);
+      }
+    });
+
     it('finds a password field that blocks paste', async () => {
       const f = expectFinding(await scan('wcag/3-3-8-accessible-authentication.html'), {
         ruleId: 'at/auth-paste-blocked',

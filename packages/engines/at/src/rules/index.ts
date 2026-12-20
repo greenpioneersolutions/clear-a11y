@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { autocompleteWrongPurposeRule } from './autocomplete-wrong-purpose.js';
 import { linkSameNameDifferentDestinationRule } from './link-same-name-different-destination.js';
 import { linkPurposeUnclearRule } from './link-purpose-unclear.js';
 import { pageTitleSiteNameOnlyRule } from './page-title-site-name-only.js';
@@ -52,6 +53,7 @@ import { complexImageNoLongDescriptionRule } from './complex-image-no-long-descr
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  autocompleteWrongPurposeRule,
   linkSameNameDifferentDestinationRule,
   linkPurposeUnclearRule,
   pageTitleSiteNameOnlyRule,

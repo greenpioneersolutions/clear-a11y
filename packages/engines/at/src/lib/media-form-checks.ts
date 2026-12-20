@@ -7,7 +7,12 @@ import {
 import {
   autocompleteMissingRule,
   detectAutocompleteMissing,
+  missingTokenTier,
 } from '../rules/autocomplete-missing.js';
+import {
+  autocompleteWrongPurposeRule,
+  detectWrongPurpose,
+} from '../rules/autocomplete-wrong-purpose.js';
 import {
   detectMediaAlternativeMissing,
   mediaAlternativeMissingRule,
@@ -37,6 +42,10 @@ interface RawField {
   name: string;
   id: string;
   autocomplete: string | null;
+  group: string;
+  lang: string;
+  options?: string[];
+  passwordFields: number;
   html: string;
 }
 
@@ -191,7 +200,22 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
         .map((id) => document.getElementById(id)?.textContent ?? '')
         .join(' ');
     const FIELD =
-      'input:not([type]), input[type=text], input[type=email], input[type=tel], input[type=url], input[type=date], select, textarea';
+      'input:not([type]), input[type=text], input[type=email], input[type=tel], input[type=url], input[type=date], input[type=password], input[type=number], input[type=month], select, textarea';
+    const textOf = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ');
+    // The question of the field's group: its fieldset legend, or a role=group name.
+    const groupOf = (el: Element) => {
+      const group = el.parentElement?.closest('fieldset, [role=group], [role=radiogroup]');
+      if (!group) return '';
+      const legend = group.tagName === 'FIELDSET' ? group.querySelector(':scope > legend') : null;
+      return (
+        textOf(legend) ||
+        textOfIds(group.getAttribute('aria-labelledby')) ||
+        group.getAttribute('aria-label') ||
+        ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
     return Array.from(document.querySelectorAll<HTMLInputElement>(FIELD))
       .filter(
         (el) =>
@@ -226,20 +250,79 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
         id: el.id,
         autocomplete:
           el.getAttribute('autocomplete') ?? el.form?.getAttribute('autocomplete') ?? null,
+        group: groupOf(el),
+        lang: el.closest('[lang]')?.getAttribute('lang') ?? '',
+        ...(el instanceof HTMLSelectElement
+          ? { options: Array.from(el.options, (o) => o.text.trim()).slice(0, 30) }
+          : {}),
+        passwordFields:
+          el.getAttribute('type')?.toLowerCase() === 'password'
+            ? (el.form ?? document).querySelectorAll('input[type=password]').length
+            : 0,
         html: h.snippet(el),
       }));
   }, MAX_ELEMENTS);
 
   for (const f of fields) {
+    const what = f.label ? quote(f.label) : f.selector;
+    const wrong = detectWrongPurpose(f);
+    if (wrong) {
+      findings.push(
+        atFinding(ctx, autocompleteWrongPurposeRule, {
+          selector: f.selector,
+          ...(f.label ? { name: f.label } : {}),
+          tier: wrong.tier,
+          confidence: wrong.tier === 'likely' ? 0.75 : 0.5,
+          message: `The field ${what} asks for ${wrong.expected} but has autocomplete="${f.autocomplete}", which names ${wrong.found}. Browsers fill in the wrong data and tools add the wrong icon.`,
+          fix: `Use autocomplete="${wrong.expected}" (keep any "shipping", "billing", "home" or "work" prefix that applies).`,
+          ...(wrong.tier === 'needs-review'
+            ? {
+                question: `Does this field ask for the user's ${wrong.expected}, not their ${wrong.found}? If so, its autocomplete token names the wrong purpose.`,
+              }
+            : {}),
+          evidence: {
+            html: f.html,
+            data: {
+              expected: wrong.expected,
+              found: wrong.found,
+              autocomplete: f.autocomplete,
+              from: wrong.source,
+              ...(f.group ? { group: f.group } : {}),
+              ...(f.lang ? { lang: f.lang } : {}),
+            },
+          },
+        }),
+      );
+      continue;
+    }
     const token = detectAutocompleteMissing(f);
     if (!token) continue;
+    const tier = missingTokenTier(f.autocomplete);
     findings.push(
       atFinding(ctx, autocompleteMissingRule, {
         selector: f.selector,
         ...(f.label ? { name: f.label } : {}),
-        confidence: 0.7,
-        message: `The field ${f.label ? quote(f.label) : f.selector} asks for personal data (${token}) but ${f.autocomplete === null ? 'has no autocomplete attribute' : `has autocomplete="${f.autocomplete}"`}, so browsers and assistive tools cannot fill it in or identify its purpose.`,
-        evidence: { html: f.html, data: { expected: token, autocomplete: f.autocomplete } },
+        tier,
+        confidence: tier === 'likely' ? 0.7 : 0.5,
+        message:
+          tier === 'likely'
+            ? `The field ${what} asks for personal data (${token}) but ${f.autocomplete === null ? 'has no autocomplete attribute' : `has autocomplete="${f.autocomplete}"`}, so browsers and assistive tools cannot fill it in or identify its purpose.`
+            : `The field ${what} seems to ask for the user's own ${token} but turns autofill off with autocomplete="off", so its purpose is not identified in code.`,
+        ...(tier === 'needs-review'
+          ? {
+              question: `Does this field collect the user's own ${token}, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else)? If so, it needs autocomplete="${token}" instead of "off".`,
+            }
+          : {}),
+        fix: `Add autocomplete="${token}".`,
+        evidence: {
+          html: f.html,
+          data: {
+            expected: token,
+            autocomplete: f.autocomplete,
+            ...(f.group ? { group: f.group } : {}),
+            ...(f.lang ? { lang: f.lang } : {}),
+          },
+        },
       }),
     );
   }

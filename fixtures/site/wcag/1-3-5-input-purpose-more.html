@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account and payment form with more field types and no autocomplete</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      fieldset .field { margin-bottom: 8px; }
+      input, select { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create your account</h1>
+      <!-- Seeded barrier: title, preferred name, job title, website, county, split date of birth, new password, card number and security code (number fields) and split expiry date have no autocomplete tokens. WCAG 1.3.5. -->
+      <form id="details" action="#">
+        <div class="field">
+          <label for="title">Title</label>
+          <select id="title" name="title">
+            <option>Choose a title</option>
+            <option>Mr</option>
+            <option>Mrs</option>
+            <option>Ms</option>
+            <option>Mx</option>
+            <option>Dr</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="preferred-name">Preferred name</label>
+          <input id="preferred-name" name="preferred-name" />
+        </div>
+        <div class="field">
+          <label for="job-title">Job title</label>
+          <input id="job-title" name="job-title" />
+        </div>
+        <div class="field">
+          <label for="website">Website</label>
+          <input id="website" name="website" type="url" />
+        </div>
+        <div class="field">
+          <label for="county">County</label>
+          <input id="county" name="county" />
+        </div>
+        <fieldset>
+          <legend>Date of birth</legend>
+          <div class="field">
+            <label for="dob-day">Day</label>
+            <input id="dob-day" name="dob-day" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="dob-month">Month</label>
+            <input id="dob-month" name="dob-month" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="dob-year">Year</label>
+            <input id="dob-year" name="dob-year" inputmode="numeric" />
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="new-password">Create a password</label>
+          <input id="new-password" name="new-password" type="password" />
+        </div>
+        <fieldset>
+          <legend>Payment card</legend>
+          <div class="field">
+            <label for="card-number">Card number</label>
+            <input id="card-number" name="card-number" type="number" />
+          </div>
+          <div class="field">
+            <label for="card-csc">Security code</label>
+            <input id="card-csc" name="card-csc" type="number" />
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Expiry date</legend>
+          <div class="field">
+            <label for="exp-month">Month</label>
+            <input id="exp-month" name="exp-month" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="exp-year">Year</label>
+            <input id="exp-year" name="exp-year" inputmode="numeric" />
+          </div>
+        </fieldset>
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+  </body>
+</html>
