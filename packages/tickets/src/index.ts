@@ -32,6 +32,14 @@ export {
   type TicketInputKind,
 } from './lib/input.js';
 export {
+  isConfirmed,
+  isRejected,
+  verdictOf,
+  type ReviewEffect,
+  type TicketReview,
+  type TicketVerdict,
+} from './lib/review.js';
+export {
   buildTickets,
   findingDoc,
   groupDoc,
@@ -51,6 +59,7 @@ export {
   TRACKING_LABEL,
   type AttachmentRef,
   type BuildOptions,
+  type DocOptions,
   type PlannedTicket,
 } from './lib/ticket.js';
 export { loadAttachment, MAX_ATTACHMENT_BYTES, type Attachment } from './lib/attachments.js';

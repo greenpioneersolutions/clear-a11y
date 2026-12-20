@@ -210,6 +210,8 @@ Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
+`clear-a11y issues` reads the session too: findings you disagreed with are not filed as tickets, and the tickets of findings you agreed with say a reviewer confirmed them. See [verdicts from guided review](tickets.md#verdicts-from-guided-review).
+
 The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item.
 
 ## Calibration format

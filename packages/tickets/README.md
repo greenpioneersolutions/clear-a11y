@@ -29,6 +29,7 @@ console.log(planToText(result));
 - `buildTickets` filters by tier, groups (one ticket per finding, per rule per page, or per instance key: the same problem on every page it appears on), routes labels, assignee and project, and builds each body once as a small document model.
 - `toMarkdown`, `toAdf`, `toHtml` and `toPlainText` render it for GitHub, Jira, Azure DevOps and CSV. Page text is escaped for each format.
 - `planTickets` compares the tickets with the tracker (reads only); `applyPlan` creates, updates and closes.
+- Review verdicts: pass `review` (a `TicketReview`: a session id and verdicts by finding id, as `decidedVerdicts` in `@clear-a11y/review` returns) to `exportTickets`, `buildTickets` and `planTickets`. Findings a reviewer rejected are not filed (and, with `closeResolved`, their open tickets are closed); confirmed ones say so in the ticket, including "confirmed for all N instances" from a group decision; a confirmed `needs-review` finding is filed whatever the tiers. This package doesn't read review sessions itself.
 - Credentials are read only from the environment variables named in the config and are removed from every error message. Pass your own `fetch` to test without a network.
 
 Apache-2.0.

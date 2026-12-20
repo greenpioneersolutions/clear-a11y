@@ -174,7 +174,7 @@ clear-a11y issues .clear-a11y/report.json --tracker github --project acme/shop  
 clear-a11y issues .clear-a11y/report.json -c clear-a11y.json --tracker jira --create
 ```
 
-Files findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, never twice; `--close-resolved` closes tickets a retest or diff proves fixed. Jira and Azure DevOps need the `tickets` section of a config file. Details: [docs/tickets.md](../../docs/tickets.md).
+Files findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, never twice; `--close-resolved` closes tickets a retest or diff proves fixed. Verdicts from a guided-review session of the same scan are used: findings a reviewer marked not a problem are not filed, and confirmed ones say so (`--review-session <path>`, `--no-review-session`). Jira and Azure DevOps need the `tickets` section of a config file. Details: [docs/tickets.md](../../docs/tickets.md).
 
 ## Draft fixes
 

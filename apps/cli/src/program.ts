@@ -94,6 +94,7 @@ import { addConnectCommand } from './connect.js';
 import { addCoverageCommand } from './coverage.js';
 import { addSampleCommand } from './sample.js';
 import { addReviewCommand } from './review.js';
+import { ticketReviewLookup } from './ticket-review.js';
 import { addHistoryCommand, scanIndexOption } from './history.js';
 
 export interface Io {
@@ -762,7 +763,7 @@ export function createProgram(io: Io = processIo): Command {
   program
     .command('issues')
     .description(
-      'File findings as tickets in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, with the evidence, fix guidance, source location and the retest command. A dry run by default: it prints what it would create, and --create files them. Existing tickets are found by a tracking key, so a finding is never filed twice. Credentials come only from the environment variables named in the config.',
+      'File findings as tickets in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, with the evidence, fix guidance, source location and the retest command. A dry run by default: it prints what it would create, and --create files them. Existing tickets are found by a tracking key, so a finding is never filed twice. Verdicts from a guided-review session of the same scan are used: findings a reviewer marked not a problem are not filed. Credentials come only from the environment variables named in the config.',
     )
     .argument(
       '<input>',
@@ -801,8 +802,13 @@ export function createProgram(io: Io = processIo): Command {
     )
     .option(
       '--close-resolved',
-      'comment on and close open tickets whose findings the retest or diff marks resolved',
+      'comment on and close open tickets whose findings the retest or diff marks resolved, or a reviewer marked not a problem',
     )
+    .option(
+      '--review-session <path>',
+      'a guided-review session folder (or its session.json) whose verdicts to use: findings a reviewer marked not a problem are not filed, confirmed ones say so in the ticket, and confirmed needs-review findings are filed. Default: the most recently saved session of this scan in review/ next to the input or in .clear-a11y/review',
+    )
+    .option('--no-review-session', 'ignore guided-review verdicts')
     .option('--max <n>', 'most tickets created in one run (default: 50)', intArg)
     .option('--create', 'create, update and close tickets. Without it nothing is written')
     .option('--show-body', 'also print each new or updated ticket body as the tracker receives it')
@@ -819,12 +825,19 @@ export function createProgram(io: Io = processIo): Command {
           newOnly?: boolean;
           update?: boolean;
           closeResolved?: boolean;
+          reviewSession?: string | false;
           max?: number;
           create?: boolean;
           showBody?: boolean;
           json?: boolean;
         },
       ) => {
+        const review = ticketReviewLookup({
+          ...(flags.reviewSession !== undefined ? { reviewSession: flags.reviewSession } : {}),
+          inputPath,
+          // Notes go to stderr with --json, so the JSON stays parseable.
+          note: (t) => (flags.json ? io.err(t) : io.out(t)),
+        });
         const fileConfig = flags.config
           ? (JSON.parse(await readFile(resolve(flags.config), 'utf-8')) as { tickets?: unknown })
           : {};
@@ -839,6 +852,7 @@ export function createProgram(io: Io = processIo): Command {
           ...(flags.newOnly ? { newOnly: true } : {}),
           ...(flags.update ? { update: true } : {}),
           ...(flags.closeResolved ? { closeResolved: true } : {}),
+          ...(review ? { review } : {}),
           ...(flags.max ? { max: flags.max } : {}),
           ...(flags.create ? { create: true } : {}),
           env: io.env ?? process.env,
@@ -1413,6 +1427,7 @@ export function planJson(result: ExportTicketsResult) {
     existingChecked: plan.existingChecked,
     existingNote: plan.existingNote,
     existingCount: plan.existingCount,
+    review: plan.review,
     actions: plan.actions.map((a: TicketAction) => ({
       kind: a.kind,
       key: a.key,
