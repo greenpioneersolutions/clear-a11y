@@ -24,6 +24,9 @@ describe('engine-voice (integration)', () => {
     ['voice/ambiguous-name.html', 'voice/ambiguous-name #edit-1 needs-review'],
     ['voice/non-actionable-match.html', 'voice/non-actionable-match #subscribe likely'],
     ['voice/no-visible-label.html', 'voice/no-visible-label #size-guide needs-review'],
+    // A label drawn with CSS, and hidden words inside a label (#205).
+    ['at/label-in-name-css.html', 'voice/no-match #subscribe likely'],
+    ['at/label-in-name-hidden-words.html', 'voice/no-match #buy likely'],
     ['voice/hidden-from-numbers.html', 'voice/hidden-from-numbers #favourite likely'],
   ])('finds the seeded barrier on %s', async (page, expected) => {
     expect(summary(await scanFixture(page))).toEqual([expected]);
@@ -37,6 +40,8 @@ describe('engine-voice (integration)', () => {
     'voice/hidden-from-numbers-ok.html',
     'voice/ok.html',
     'at/label-in-name-ok.html',
+    // Clipped text, icon-font words, a trailing hint and a one-letter symbol (#205).
+    'at/label-in-name-rendered-ok.html',
     'at/link-text-generic-ok.html',
     // The browser's own fields and picker button of date and time inputs (#93).
     'at/native-date-time-inputs-ok.html',

@@ -1,4 +1,4 @@
-import type { Engine, PageContext } from '@clear-a11y/browser';
+import { suggestName, type Engine, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { findAmbiguousGroups, ambiguousNameRule } from '../rules/ambiguous-name.js';
 import { hiddenFromNumbersRule } from '../rules/hidden-from-numbers.js';
@@ -50,6 +50,7 @@ export function createVoiceEngine(): Engine {
       for (const c of controls) {
         const r = detectNoMatch(c, controls);
         if (!r) continue;
+        const suggested = suggestName(r.phrase, c.name);
         const instead = r.reaches.length
           ? `it reaches ${r.reaches.length === 1 ? describe(r.reaches[0]!) : `${r.reaches.length} other controls`} instead`
           : 'nothing on the page answers to it';
@@ -60,6 +61,7 @@ export function createVoiceEngine(): Engine {
             name: c.name,
             confidence: 0.8,
             message: `The ${c.role} reads ${quote(r.phrase)} on screen, but its accessible name is ${quote(c.name)}. A voice control user who says "click ${r.phrase}" does not reach it: ${instead}.`,
+            fix: `${noMatchRule.fix} Suggested name: ${quote(suggested, 120)}.`,
             evidence: {
               axTree: `${describe(c)} (label from ${c.labelSource}: ${quote(c.visibleLabel)})`,
               announcement: `click ${r.phrase}`,
@@ -68,6 +70,7 @@ export function createVoiceEngine(): Engine {
                 visibleLabel: c.visibleLabel,
                 labelSource: c.labelSource,
                 accessibleName: c.name,
+                suggestedName: suggested,
                 reaches: r.reaches.map((t) => t.selector),
               },
             },
