@@ -1,0 +1,6 @@
+{
+  "page": "at/required-not-exposed-ok.html",
+  "title": "Delivery details: required fields marked and exposed",
+  "correctPattern": true,
+  "issues": []
+}

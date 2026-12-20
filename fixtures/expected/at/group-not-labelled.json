@@ -1,0 +1,31 @@
+{
+  "page": "at/group-not-labelled.html",
+  "title": "Create your account: option groups with no question",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/group-not-labelled#1",
+      "wcag": ["1.3.1"],
+      "selector": "#account-group",
+      "layer": "at",
+      "description": "The question \"Do you already have an account with us?\" is shown above the Yes and No radio buttons but isn't tied to them (no fieldset and legend), so screen reader users hear Yes and No without the question.",
+      "ruleId": "at/group-not-labelled"
+    },
+    {
+      "id": "at/group-not-labelled#2",
+      "wcag": ["3.3.2", "1.3.1"],
+      "selector": "#contact-group",
+      "layer": "at",
+      "description": "The Email, Phone and Post checkboxes have no question at all: nothing says what they are for.",
+      "ruleId": "at/group-not-labelled"
+    },
+    {
+      "id": "at/group-not-labelled#3",
+      "wcag": ["1.3.1"],
+      "selector": "#updates-group",
+      "layer": "at",
+      "description": "The text \"Keep me posted\" above two checkboxes isn't tied to them. Each option reads as a statement, so a person decides whether the group name is needed.",
+      "ruleId": "at/group-not-labelled"
+    }
+  ]
+}

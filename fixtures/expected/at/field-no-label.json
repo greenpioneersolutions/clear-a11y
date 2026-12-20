@@ -1,0 +1,39 @@
+{
+  "page": "at/field-no-label.html",
+  "title": "Leave a review: fields with no label at all",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/field-no-label#1",
+      "wcag": ["3.3.2", "4.1.2"],
+      "selector": "#site-search",
+      "layer": "at",
+      "description": "The search field has no label, no placeholder and no text beside it, and its button only says \"Go\": nothing says what to type.",
+      "ruleId": "at/field-no-label"
+    },
+    {
+      "id": "at/field-no-label#2",
+      "wcag": ["3.3.2", "4.1.2"],
+      "selector": "#review",
+      "layer": "at",
+      "description": "The review text box has no label and no text above or before it.",
+      "ruleId": "at/field-no-label"
+    },
+    {
+      "id": "at/field-no-label#3",
+      "wcag": ["3.3.2", "4.1.2"],
+      "selector": "#public",
+      "layer": "at",
+      "description": "The checkbox has no label and no text next to it, so nobody knows what ticking it does.",
+      "ruleId": "at/field-no-label"
+    },
+    {
+      "id": "at/field-no-label#4",
+      "wcag": ["4.1.2", "1.3.1"],
+      "selector": "#town",
+      "layer": "static",
+      "description": "The text \"Your town or city\" above the field names it for sighted users but isn't its label, so the field has no accessible name (axe's label rule). Not a 3.3.2 failure: the instruction is visible.",
+      "ruleId": "static/label"
+    }
+  ]
+}
