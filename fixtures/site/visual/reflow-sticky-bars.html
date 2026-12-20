@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Winter guide: header and offer bar cover the screen</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px 16px 5rem; max-width: 40rem; }
+      /* Seeded barrier: a tall sticky header and a fixed offer bar stay on screen while the page
+         scrolls. At 320 x 256 CSS px (400% zoom of a 1280 x 1024 window) they cover 116 + 72 =
+         188px, almost three quarters of the height, leaving a 68px strip to read in (1.4.10). */
+      #site-header {
+        position: sticky; top: 0; height: 7.25rem; margin: 0; padding: 8px 16px; box-sizing: border-box;
+        background: #ffffff; border-bottom: 2px solid #1a1a1a;
+      }
+      #site-header p { margin: 0; font-size: 1.25rem; font-weight: 700; }
+      #offer-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; height: 4.5rem; margin: 0; padding: 8px 16px;
+        box-sizing: border-box; background: #241f31; color: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <header id="site-header">
+      <p>Trailhead</p>
+      <p>Outdoor gear since 1998</p>
+    </header>
+    <main>
+      <h1>Trail running in winter</h1>
+      <p>Short days and frozen paths call for different shoes and a different plan. Start later, finish earlier and carry a head torch even on a short walk.</p>
+      <p>Grip matters more than cushioning on ice. Lugs of five millimetres or more bite into packed snow, and a sticky rubber compound stays soft in the cold.</p>
+      <p>Layer up rather than wearing one thick jacket. A thin base layer, a fleece and a windproof shell let you adjust as you warm up on the climbs.</p>
+      <p>Tell someone where you are going and when you expect to be back. Phone batteries drain fast in the cold, so keep yours in an inside pocket.</p>
+      <p>Hydration is easy to forget when it is cold. Carry a flask of something warm and drink before you feel thirsty.</p>
+      <p>After the walk, dry your shoes slowly at room temperature. A radiator can crack the leather and weaken the glue that holds the sole.</p>
+    </main>
+    <p id="offer-bar">Winter sale: 20% off all trail shoes until Sunday.</p>
+  </body>
+</html>

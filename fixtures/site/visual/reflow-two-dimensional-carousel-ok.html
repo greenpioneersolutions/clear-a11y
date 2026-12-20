@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deals: carousel with previous and next buttons</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern: a carousel shows one deal at a time, each as wide as the carousel, and
+         its own Previous and Next buttons move it. People move through it one slide at a time,
+         so it doesn't make them scroll in two directions at 320 CSS px (1.4.10). */
+      #deal-slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
+      .deal { flex: 0 0 100%; box-sizing: border-box; margin: 0; padding: 16px; scroll-snap-align: start; background: #f2f2f2; }
+      .deal h2 { margin: 0 0 8px; font-size: 1.25rem; }
+      .deal p { margin: 0; }
+      .carousel-controls { display: flex; gap: 8px; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>This week's deals</h1>
+      <section id="deals" aria-label="Deals">
+        <div id="deal-slides" role="region" aria-label="Deal slides" tabindex="0">
+          <article class="deal"><h2>Trail shoes</h2><p>20% off every pair until Sunday.</p></article>
+          <article class="deal"><h2>Rain jackets</h2><p>Buy one, get the second at half price.</p></article>
+          <article class="deal"><h2>Head torches</h2><p>Free batteries with every torch.</p></article>
+        </div>
+        <div class="carousel-controls">
+          <button type="button" id="prev-deal" aria-controls="deal-slides">Previous deal</button>
+          <button type="button" id="next-deal" aria-controls="deal-slides">Next deal</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const slides = document.getElementById('deal-slides');
+      const move = (dir) => slides.scrollBy({ left: dir * slides.clientWidth, behavior: 'instant' });
+      document.getElementById('prev-deal').addEventListener('click', () => move(-1));
+      document.getElementById('next-deal').addEventListener('click', () => move(1));
+    </script>
+  </body>
+</html>

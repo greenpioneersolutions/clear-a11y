@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: promotion inside a web component that wraps</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      promo-strip { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Winter sale</h1>
+      <!-- Correct pattern: the promotion inside the component's shadow root is at most as wide as
+           its column, so its text wraps at 320 CSS px. -->
+      <promo-strip id="promo">
+        <template shadowrootmode="open">
+          <style>
+            .strip { max-width: 720px; margin: 0; padding: 12px; background: #f2f2f2; }
+          </style>
+          <p class="strip" id="wide-strip">Free delivery on every order over 50 euros until the end of January, and free returns all year.</p>
+        </template>
+      </promo-strip>
+      <p>Prices include tax. Sale prices end on Sunday at midnight.</p>
+    </main>
+  </body>
+</html>

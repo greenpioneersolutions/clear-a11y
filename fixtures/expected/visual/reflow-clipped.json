@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-clipped.html",
+  "title": "Returns: policy cut off on small screens",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-clipped#1",
+      "wcag": ["1.4.10"],
+      "selector": "#returns-policy",
+      "layer": "visual",
+      "description": "At 320 CSS px wide a small-screen style gives the returns policy a fixed height with overflow hidden, and most of the text is cut off mid-sentence.",
+      "ruleId": "visual/reflow-clipped"
+    }
+  ]
+}

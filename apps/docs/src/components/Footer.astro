@@ -1,0 +1,23 @@
+---
+/**
+ * Starlight's footer, plus its "mobile preferences" (the GitHub link and the theme picker) on
+ * pages without a sidebar, below 50rem.
+ *
+ * visual/reflow-content-lost (WCAG 1.4.10, failure F102): Starlight shows the GitHub link and the
+ * theme picker in the header from 50rem up. On narrower screens it moves them into the sidebar's
+ * menu, but pages without a sidebar (the home page) have no menu, so at 320 CSS px both were gone.
+ */
+import Default from '@astrojs/starlight/components/Footer.astro';
+import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+---
+
+<Default><slot /></Default>
+{
+  !hasSidebar && (
+    <div class="md:sl-hidden">
+      <MobileMenuFooter />
+    </div>
+  )
+}

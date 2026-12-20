@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pricing: plan cards with a small table scroll sideways</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      /* Seeded barrier: at narrow widths the plan cards stay in one row and the region scrolls
+         horizontally. One card holds a small two-row table that fits inside it, so the table is
+         not what needs two dimensions: plain cards could stack (1.4.10). */
+      #plan-row { display: flex; gap: 16px; overflow-x: auto; }
+      .plan { flex: 0 0 240px; border: 1px solid #555; padding: 12px; }
+      .plan h2 { margin: 0 0 8px; font-size: 1.25rem; }
+      .plan table { border-collapse: collapse; }
+      .plan th, .plan td { border: 1px solid #555; padding: 2px 6px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pricing</h1>
+      <div id="plan-row">
+        <section class="plan"><h2>Starter</h2><p>One project and community support.</p></section>
+        <section class="plan">
+          <h2>Team</h2>
+          <table>
+            <caption>Team limits</caption>
+            <tr><th scope="row">Projects</th><td>10</td></tr>
+            <tr><th scope="row">Seats</th><td>25</td></tr>
+          </table>
+        </section>
+        <section class="plan"><h2>Enterprise</h2><p>Single sign-on and priority support.</p></section>
+      </div>
+    </main>
+  </body>
+</html>

@@ -4,6 +4,9 @@ import { installComposedTree } from './composed.js';
 import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
+import type { ContentItem } from '../rules/reflow-content-lost.js';
+import type { FixedItem, FixedMeasure } from '../rules/reflow-fixed-cut-off.js';
+import type { PinnedBar } from '../rules/reflow-sticky-bars.js';
 
 export interface ReflowCulprit {
   id: number;
@@ -20,8 +23,13 @@ export interface ReflowScroller {
   box: Box;
   clientWidth: number;
   scrollWidth: number;
-  /** Contains a data table, code, map, media or toolbar: covered by the SC exception. */
+  /**
+   * Is a data table, code, map, media or toolbar, or contains one that is itself wider than the
+   * region (so it is what scrolls): covered by the SC exception.
+   */
   exempt: boolean;
+  /** Buttons next to the region (up to 6), with their names: possible previous/next controls. */
+  buttons: { id: number; name: string }[];
 }
 
 export interface ReflowMeasure {
@@ -137,6 +145,19 @@ export interface VisualProbe {
   defaultFontSizes(): { standard: number; fixed: number; control: number };
   textBoxes(maxText: number, maxControls: number): TextBox[];
   reflow(): ReflowMeasure;
+  /** Links, buttons and form controls shown now (SC 1.4.10, F102), top document and shadow roots. */
+  contentItems(max: number): ContentItem[];
+  /** Clicks the element (`HTMLElement.click()`); false when it is gone. */
+  click(id: number): boolean;
+  /** Whether a toggle shows its content now: `aria-expanded`, an open popover or `<details>`. */
+  toggleOpen(id: number): boolean | undefined;
+  /** Horizontal scroll position of an element. */
+  scrollLeftOf(id: number): number | undefined;
+  setScrollLeft(id: number, left: number): void;
+  /** Fixed-position elements with their text and controls, in viewport coordinates. */
+  fixedElements(max: number): FixedMeasure[];
+  /** Outermost fixed and sticky elements in the viewport, in viewport coordinates. */
+  pinnedBars(): PinnedBar[];
   targets(equivalentSelectors: string[]): TargetInfo[];
   contrastCandidates(max: number): ContrastCandidate[];
   nonTextCandidates(max: number): NonTextCandidate[];
@@ -557,13 +578,18 @@ export function installVisualProbe(): void {
     const scrollWidth = Math.max(de.scrollWidth, document.body.scrollWidth);
     const culprits: ReflowCulprit[] = [];
     const scrollers: ReflowScroller[] = [];
+    /** Composed parent below body: a shadow root's host counts as its parent. */
+    const up = (el: Element): Element | null => {
+      const p = C.parent(el);
+      return p && p !== document.body && p !== de ? p : null;
+    };
     const containedCache = new Map<Element, boolean>();
     /** True when an ancestor below body contains horizontal overflow (scrolls or clips). */
     const contained = (el: Element | null): boolean => {
-      if (!el || el === document.body || el === de) return false;
+      if (!el) return false;
       const c = containedCache.get(el);
       if (c !== undefined) return c;
-      const v = getComputedStyle(el).overflowX !== 'visible' || contained(el.parentElement);
+      const v = C.style(el).overflowX !== 'visible' || contained(up(el));
       containedCache.set(el, v);
       return v;
     };
@@ -571,40 +597,330 @@ export function installVisualProbe(): void {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.right + window.scrollX > vw + 1;
     };
-    for (const el of all()) {
-      const cs = getComputedStyle(el);
+    /**
+     * The region is exempt content itself, or exempt content inside it is wider than the region
+     * (#197): a small table or an icon in a row of cards doesn't make the cards two-dimensional.
+     */
+    const exemptScroller = (el: HTMLElement): boolean => {
+      if (el.matches(`${EXEMPT_2D}, ${MEDIA}`)) return true;
+      const limit = el.clientWidth + 1;
+      return Array.from(el.querySelectorAll(`${EXEMPT_2D}, ${MEDIA}`)).some(
+        (d) => Math.max(d.getBoundingClientRect().width, d.scrollWidth) > limit,
+      );
+    };
+    // Composed (#197): the top document and open shadow roots, so a wide element inside a web
+    // component is named instead of its host (or missed when the host fits). Frames scroll their
+    // own content and are left out.
+    for (const el of C.elements()) {
+      if (el.ownerDocument !== document) continue;
+      const cs = C.style(el);
       if (
-        el instanceof HTMLElement &&
+        isHtml(el) &&
         (cs.overflowX === 'auto' || cs.overflowX === 'scroll') &&
         el.scrollWidth > el.clientWidth + 1 &&
         el.clientWidth > 2 &&
         isRendered(el) &&
         !el.matches('textarea, select')
       ) {
-        scrollers.push({
-          id: idOf(el),
-          selector: H.selector(el),
-          box: pageBox(el.getBoundingClientRect()),
-          clientWidth: el.clientWidth,
-          scrollWidth: el.scrollWidth,
-          exempt:
-            el.matches(`${EXEMPT_2D}, ${MEDIA}`) || !!el.querySelector(`${EXEMPT_2D}, ${MEDIA}`),
-        });
+        const selector = C.selector(el);
+        if (selector)
+          scrollers.push({
+            id: idOf(el),
+            selector,
+            box: pageBox(el.getBoundingClientRect()),
+            clientWidth: el.clientWidth,
+            scrollWidth: el.scrollWidth,
+            exempt: exemptScroller(el),
+            buttons: nearbyButtons(el, up),
+          });
       }
       if (cs.position === 'fixed' || !H.isVisible(el) || !isRendered(el)) continue;
-      if (!overflowsRight(el) || contained(el.parentElement)) continue;
-      const parent = el.parentElement;
-      if (parent && parent !== document.body && overflowsRight(parent)) continue;
-      const kind = el.closest(EXEMPT_2D) ? 'exempt' : el.closest(MEDIA) ? 'media' : 'content';
+      if (!overflowsRight(el) || contained(up(el))) continue;
+      const parent = up(el);
+      if (parent && overflowsRight(parent)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const kind = C.closest(el, EXEMPT_2D) ? 'exempt' : C.closest(el, MEDIA) ? 'media' : 'content';
       culprits.push({
         id: idOf(el),
-        selector: H.selector(el),
+        selector,
         box: pageBox(el.getBoundingClientRect()),
         tag: el.tagName.toLowerCase(),
         kind,
       });
     }
     return { viewportWidth: vw, scrollWidth, culprits, scrollers };
+  };
+
+  const BUTTONS = 'button, [role="button"]';
+  const MAX_CAROUSEL_BUTTONS = 6;
+  /** A button's name for matching "previous" and "next": aria-label, text or title. */
+  const buttonName = (b: Element): string =>
+    [b.getAttribute('aria-label'), b.textContent, b.getAttribute('title')]
+      .map((v) => (v ?? '').replace(/\s+/g, ' ').trim())
+      .find(Boolean)
+      ?.slice(0, 80) ?? '';
+  /**
+   * Buttons that may move a scrolling region: those whose `aria-controls` names it, else the
+   * buttons in its nearest ancestor (up to three levels) that has any.
+   */
+  const nearbyButtons = (
+    el: Element,
+    up: (el: Element) => Element | null,
+  ): { id: number; name: string }[] => {
+    const found = new Map<Element, string>();
+    const add = (b: Element) => {
+      if (found.size >= MAX_CAROUSEL_BUTTONS || found.has(b)) return;
+      if (isRendered(b) && H.isVisible(b)) found.set(b, buttonName(b));
+    };
+    if (el.id)
+      for (const b of Array.from(C.root(el).querySelectorAll(`[aria-controls]`)))
+        if (
+          b.matches(BUTTONS) &&
+          (b.getAttribute('aria-controls') ?? '').split(' ').includes(el.id)
+        )
+          add(b);
+    let n: Element | null = el;
+    for (let i = 0; i < 3 && found.size === 0; i++) {
+      n = n ? up(n) : null;
+      if (!n) break;
+      for (const b of Array.from(n.querySelectorAll(BUTTONS))) add(b);
+    }
+    return [...found].map(([b, name]) => ({ id: idOf(b), name }));
+  };
+
+  /** Links, buttons and form controls compared between the wide and the 320 px layout (F102). */
+  const CONTENT_ITEMS =
+    'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], ' +
+    '[role="link"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="radio"], ' +
+    '[role="switch"], [role="combobox"], [role="searchbox"], [role="textbox"], [role="slider"]';
+  const FORM_CONTROL =
+    'input, select, textarea, [role="checkbox"], [role="radio"], [role="switch"], ' +
+    '[role="combobox"], [role="searchbox"], [role="textbox"], [role="slider"]';
+  const REGION =
+    'nav, header, footer, aside, form, main, dialog, [role="navigation"], [role="banner"], ' +
+    '[role="contentinfo"], [role="complementary"], [role="search"], [role="dialog"], ' +
+    '[role="main"], [role="region"]';
+  const squash = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, ' ').trim();
+  /** A label's text without the text of the control inside it (a select's options). */
+  const labelText = (label: Element): string => {
+    const copy = label.cloneNode(true) as Element;
+    for (const c of Array.from(copy.querySelectorAll('select, textarea, input, option')))
+      c.remove();
+    return squash(copy.textContent);
+  };
+  /** A short accessible name: aria-label, aria-labelledby, labels, text, alt, value, title. */
+  const itemName = (el: Element): string => {
+    const aria = squash(el.getAttribute('aria-label'));
+    if (aria) return aria;
+    const by = el.getAttribute('aria-labelledby');
+    if (by) {
+      const root = C.root(el);
+      const text = squash(
+        by
+          .split(' ')
+          .filter(Boolean)
+          .map((id) => root.getElementById(id)?.textContent ?? '')
+          .join(' '),
+      );
+      if (text) return text;
+    }
+    const labels = (el as HTMLInputElement).labels;
+    if (labels?.length) {
+      const text = squash(Array.from(labels).map(labelText).join(' '));
+      if (text) return text;
+    }
+    if (!el.matches('select, textarea, input')) {
+      const text = squash(el.textContent);
+      if (text) return text;
+      const alt = squash(el.querySelector('img[alt]')?.getAttribute('alt'));
+      if (alt) return alt;
+    } else if (el.matches('input[type="submit"], input[type="button"], input[type="reset"]')) {
+      const value = squash((el as HTMLInputElement).value);
+      if (value) return value;
+    }
+    return squash(el.getAttribute('title')) || squash(el.getAttribute('placeholder'));
+  };
+  const isToggle = (el: Element): boolean => {
+    if (el.matches('[aria-expanded="false"], [popovertarget], [commandfor]')) return true;
+    const details = el.parentElement;
+    return (
+      el.localName === 'summary' &&
+      details?.localName === 'details' &&
+      !(details as HTMLDetailsElement).open
+    );
+  };
+  const contentItems = (max: number): ContentItem[] => {
+    renderCache.clear();
+    const out: ContentItem[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (el.ownerDocument !== document || !isHtml(el) || !el.matches(CONTENT_ITEMS)) continue;
+      if (C.closest(el, '[aria-hidden="true"]')) continue;
+      if (!isRendered(el) || !H.isVisible(el)) continue;
+      const r = el.getBoundingClientRect();
+      // Moved off the page (a skip link at left: -9999px) or a 1px visually hidden box.
+      if (r.right + window.scrollX <= 0 || r.bottom + window.scrollY <= 0) continue;
+      if (r.width <= 2 && r.height <= 2) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const full = itemName(el);
+      // The resolved URL; the engine keeps only real destinations (linkTarget, #197).
+      const raw = el.localName === 'a' ? el.getAttribute('href') : null;
+      const href = raw && raw.trim() !== '#' ? (el as HTMLAnchorElement).href : undefined;
+      const parent = C.parent(el);
+      const region = parent ? C.closest(parent, REGION) : null;
+      out.push({
+        id: idOf(el),
+        selector,
+        kind: el.matches(FORM_CONTROL)
+          ? 'control'
+          : el.matches('a[href], [role="link"]')
+            ? 'link'
+            : 'button',
+        name: full.slice(0, 200).toLowerCase(),
+        label: full.slice(0, 80),
+        ...(href ? { href } : {}),
+        ...(C.closest(el, 'nav, [role="navigation"]') ? { nav: true as const } : {}),
+        ...(isToggle(el) ? { toggle: true as const } : {}),
+        region: (region && C.selector(region)) || 'body',
+      });
+    }
+    return out;
+  };
+
+  const click = (id: number): boolean => {
+    const el = byId.get(id) as HTMLElement | undefined;
+    if (!el || !el.isConnected || typeof el.click !== 'function') return false;
+    el.click();
+    return true;
+  };
+  const popoverOpen = (el: Element | null | undefined): boolean | undefined => {
+    if (!el) return undefined;
+    try {
+      return el.matches(':popover-open') || (el.localName === 'dialog' && el.hasAttribute('open'));
+    } catch {
+      return undefined;
+    }
+  };
+  const toggleOpen = (id: number): boolean | undefined => {
+    const el = byId.get(id);
+    if (!el) return undefined;
+    if (el.localName === 'summary' && el.parentElement?.localName === 'details')
+      return (el.parentElement as HTMLDetailsElement).open;
+    const target = el.getAttribute('popovertarget') ?? el.getAttribute('commandfor');
+    if (target) return popoverOpen(C.root(el).getElementById(target));
+    const expanded = el.getAttribute('aria-expanded');
+    return expanded === null ? undefined : expanded === 'true';
+  };
+  const scrollLeftOf = (id: number): number | undefined => {
+    const el = byId.get(id);
+    return el ? el.scrollLeft : undefined;
+  };
+  const setScrollLeft = (id: number, left: number) =>
+    byId.get(id)?.scrollTo({ left, behavior: 'instant' });
+
+  const viewBox = (r: DOMRect): Box => ({ x: r.left, y: r.top, width: r.width, height: r.height });
+  const clipTo = (b: Box, clip: Box | undefined): Box | undefined =>
+    clip ? intersect(b, clip) : b;
+  const NOTHING: Box = { x: 0, y: 0, width: 0, height: 0 };
+  const MAX_FIXED_ITEMS = 200;
+  /** Text lines and controls in a fixed element, each cut by the boxes around it that clip. */
+  const fixedItems = (root: Element): FixedItem[] => {
+    const items: FixedItem[] = [];
+    const visit = (el: Element, outer: Box | undefined) => {
+      if (items.length >= MAX_FIXED_ITEMS || !isHtml(el)) return;
+      const cs = C.style(el);
+      if (cs.display === 'none' || el.getAttribute('aria-hidden') === 'true') return;
+      // People can scroll this box to reach what is past its edge.
+      if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') return;
+      const shown = isRendered(el) && H.isVisible(el);
+      const own =
+        cs.overflowX !== 'visible' || cs.overflowY !== 'visible'
+          ? (clipTo(viewBox(el.getBoundingClientRect()), outer) ?? NOTHING)
+          : outer;
+      if (shown) {
+        const selector = C.selector(el) ?? '';
+        if (el !== root && el.matches(INTERACTIVE)) {
+          const b = clipTo(viewBox(el.getBoundingClientRect()), outer);
+          if (b) items.push({ selector, kind: 'control', box: b });
+        }
+        for (const t of ownText(el)) {
+          const range = document.createRange();
+          range.selectNodeContents(t);
+          for (const r of Array.from(range.getClientRects())) {
+            if (r.width < 1 || r.height < 1) continue;
+            const b = clipTo(viewBox(r), own);
+            if (b) items.push({ selector, kind: 'text', box: b });
+          }
+        }
+      }
+      if (el.shadowRoot) for (const c of Array.from(el.shadowRoot.children)) visit(c, own);
+      for (const c of Array.from(el.children)) visit(c, own);
+    };
+    visit(root, undefined);
+    return items;
+  };
+  /** The nearest composed ancestor whose computed `position` is fixed or sticky, if any. */
+  const pinnedAncestor = (el: Element, positions: readonly string[]): boolean => {
+    for (let p = C.parent(el); p; p = C.parent(p))
+      if (positions.includes(C.style(p).position)) return true;
+    return false;
+  };
+  const fixedElements = (max: number): FixedMeasure[] => {
+    renderCache.clear();
+    const out: FixedMeasure[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (el.ownerDocument !== document || !isHtml(el)) continue;
+      const cs = C.style(el);
+      if (cs.position !== 'fixed' || pinnedAncestor(el, ['fixed'])) continue;
+      if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') continue;
+      if (!isRendered(el) || !H.isVisible(el) || C.closest(el, '[aria-hidden="true"]')) continue;
+      // A ticker moves its text past the edge on purpose; 2.2.2 covers it.
+      if (C.closest(el, 'marquee') || el.querySelector('marquee') || scrollsForever(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      out.push({
+        id: idOf(el),
+        selector,
+        box: viewBox(el.getBoundingClientRect()),
+        items: fixedItems(el),
+      });
+    }
+    return out;
+  };
+
+  const DIALOG_LIKE = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+  /** Sticky to a scrolling box inside the page, not to the viewport. */
+  const stickyInScroller = (el: Element): boolean => {
+    for (let p = C.parent(el); p && p !== document.body; p = C.parent(p)) {
+      const cs = C.style(p);
+      if (
+        /^(auto|scroll|hidden)$/.test(cs.overflowX) ||
+        /^(auto|scroll|hidden)$/.test(cs.overflowY)
+      )
+        return true;
+    }
+    return false;
+  };
+  const pinnedBars = (): PinnedBar[] => {
+    renderCache.clear();
+    const out: PinnedBar[] = [];
+    for (const el of C.elements()) {
+      if (el.ownerDocument !== document || !isHtml(el)) continue;
+      const position = C.style(el).position;
+      if (position !== 'fixed' && position !== 'sticky') continue;
+      if (pinnedAncestor(el, ['fixed', 'sticky'])) continue;
+      if (el.matches(DIALOG_LIKE) || popoverOpen(el)) continue;
+      if (!isRendered(el) || !H.isVisible(el)) continue;
+      if (position === 'sticky' && stickyInScroller(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const r = el.getBoundingClientRect();
+      out.push({ selector, position, top: r.top, bottom: r.bottom, width: r.width });
+    }
+    return out;
   };
 
   /** Size of a control as the browser draws it with no author styles (SC 2.5.8 exception). */
@@ -1456,6 +1772,13 @@ export function installVisualProbe(): void {
     defaultFontSizes,
     textBoxes,
     reflow,
+    contentItems,
+    click,
+    toggleOpen,
+    scrollLeftOf,
+    setScrollLeft,
+    fixedElements,
+    pinnedBars,
     targets,
     contrastCandidates,
     nonTextCandidates,

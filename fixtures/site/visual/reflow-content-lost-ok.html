@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trailhead: navigation behind a working menu button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #595959; }
+      #main-nav ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+      a { color: #0b4f9c; display: inline-block; padding: 4px 0; }
+      label { margin-right: 8px; }
+      input, button { font: inherit; min-height: 44px; padding: 8px 12px; box-sizing: border-box; }
+      input { max-width: 100%; border: 1px solid #595959; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      main { padding: 16px; max-width: 40rem; }
+      #menu-button, #main-nav .menu-search { display: none; }
+      /* Correct pattern: on small screens the navigation moves behind a menu button that really
+         opens it, and the header's search field moves into the menu with the same label, so
+         every link and the search stay reachable at 320 CSS px (1.4.10). */
+      @media (max-width: 600px) {
+        #menu-button { display: inline-block; }
+        #main-nav, #header-search { display: none; }
+        #main-nav.open { display: block; flex-basis: 100%; }
+        #main-nav ul { flex-direction: column; }
+        #main-nav .menu-search { display: block; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="./reflow-content-lost-ok.html" id="home-link">Trailhead</a>
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="main-nav">Menu</button>
+      <nav id="main-nav" aria-label="Main">
+        <ul>
+          <li><a href="./shoes.html">Shoes</a></li>
+          <li><a href="./packs.html">Packs</a></li>
+          <li><a href="./tents.html">Tents</a></li>
+          <li><a href="./stores.html">Find a store</a></li>
+          <li class="menu-search"><label for="menu-q">Search the shop</label><input id="menu-q" type="search" /></li>
+        </ul>
+      </nav>
+      <form id="header-search" role="search" action="./reflow-content-lost-ok.html">
+        <label for="header-q">Search the shop</label><input id="header-q" type="search" name="q" />
+      </form>
+    </header>
+    <main>
+      <h1>Gear for every trail</h1>
+      <p>Light, tough kit for day hikes and long walks, tested by our staff on the hills near our stores.</p>
+    </main>
+    <script>
+      const button = document.getElementById('menu-button');
+      const nav = document.getElementById('main-nav');
+      button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        nav.classList.toggle('open', open);
+      });
+    </script>
+  </body>
+</html>

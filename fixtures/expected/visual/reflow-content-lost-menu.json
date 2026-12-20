@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-content-lost-menu.html",
+  "title": "Trailhead: menu button that doesn't open",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-content-lost-menu#1",
+      "wcag": ["1.4.10"],
+      "selector": "#main-nav",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the navigation moves behind a menu button, but the button doesn't show it (a class name mismatch), so its four links can't be reached (failure F102).",
+      "ruleId": "visual/reflow-content-lost"
+    }
+  ]
+}
