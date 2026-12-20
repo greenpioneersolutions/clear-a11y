@@ -5,7 +5,7 @@ export function NewsletterFormOk() {
       <label className="field-label" htmlFor="newsletter-email">
         Email
       </label>
-      <input id="newsletter-email" type="email" name="email" />
+      <input id="newsletter-email" type="email" name="email" autoComplete="email" />
       <button type="submit">Subscribe</button>
     </form>
   );
