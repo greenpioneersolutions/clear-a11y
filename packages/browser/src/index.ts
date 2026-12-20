@@ -19,6 +19,22 @@ export {
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
 export { installHelpers, ensureHelpers, selectorFor } from './helpers.js';
 export { installAtRecorder } from './recorder.js';
+export {
+  cssHoverTargets,
+  findHoverTriggers,
+  HOVER_TRIGGER_SOURCES,
+  parseHoverSelector,
+  readRevealRules,
+  resolveHoverTriggers,
+  splitSelectorList,
+} from './hover-triggers.js';
+export type {
+  CssHoverTarget,
+  HoverTrigger,
+  HoverTriggerEvent,
+  HoverTriggerOptions,
+  HoverTriggerSource,
+} from './hover-triggers.js';
 export type {
   Announcement,
   AtRecorder,

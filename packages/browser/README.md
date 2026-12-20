@@ -28,6 +28,8 @@ Engines implement `{ name, mutatesPage?, run(ctx) }`. Set `mutatesPage: false` f
 
 `ensureHelpers(page)` installs `window.__clearA11y` for code that runs in the page: `selector(el)` (the same selector `selectorFor` returns: `#id` when unique, otherwise a short CSS path), `deepSelector(el)` (unique across open shadow roots: the host's selector, then `>>>` and the path inside each shadow root), `query(selector)` (the element either one names, or null; it never throws), `deepActive()` (the focused element through open shadow roots), `inUserAgentShadow(el)` (true for the parts the browser draws inside a native control, such as a date input's fields and picker button, which engines reach over CDP but the page can't change), `isVisible`, `isFocusable`, `rect` and `snippet`. `captureElement` accepts both kinds of selector.
 
+`findHoverTriggers(page, { max, sources, events })` lists the elements that show hidden content on hover or focus: stylesheet rules that reveal something under `:hover` or a focus pseudo-class (when that something is hidden now), navigation list items with a hidden nested list of links, `aria-describedby` pointing at hidden content, and tooltip data attributes. It only reads the page; callers hover and diff. Engines share it so trigger discovery is written once ([decision](../../docs/decisions/2026-12-19-shared-hover-trigger-discovery.md)).
+
 ## Egress guard (for servers)
 
 When a scan runs on behalf of someone else, launch the browser behind the egress guard. Every request (each redirect hop, image, frame, script, fetch and WebSocket) then goes through a local proxy that allows only listed origins or public addresses and connects to the address it checked:

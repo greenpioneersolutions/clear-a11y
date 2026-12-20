@@ -1,5 +1,14 @@
 export { createStatesEngine, ENGINE_NAME } from './lib/engine.js';
 export { discoverStates, tryCandidate } from './lib/discover.js';
+export {
+  discoverHoverMenus,
+  hoverMenuOf,
+  uniqueMenus,
+  type HoverMenu,
+  type HoverMenuDiscovery,
+  type HoverMenuLink,
+  type HoverMenuOptions,
+} from './lib/hover-menus.js';
 export type { StateDescriptor, StateKind, StateAction } from './lib/descriptor.js';
 export { STATE_KINDS } from './lib/descriptor.js';
 export {
