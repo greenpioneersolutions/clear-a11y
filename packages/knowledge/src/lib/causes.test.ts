@@ -106,6 +106,27 @@ describe('fixCause', () => {
     );
   });
 
+  it('names what draws a control away from its place in the Tab order (#196)', () => {
+    const cases: [string, RegExp][] = [
+      ['positive-tabindex', /F44/],
+      ['css-order', /CSS `order`/],
+      ['flex-reverse', /row-reverse/],
+      ['grid-placement', /grid-area/],
+      ['absolute-position', /position: absolute/],
+      ['float', /float/i],
+    ];
+    for (const [cause, text] of cases) {
+      const f = finding('keyboard/focus-order-backward', { cause, causeSelector: '.row' });
+      expect(fixCause(f)?.id, cause).toBe(cause);
+      expect(fixCause(f)?.fix, cause).toMatch(text);
+    }
+    // No cause found, or one the knowledge doesn't know: the rule's fix applies.
+    expect(fixCause(finding('keyboard/focus-order-backward', {}))).toBeUndefined();
+    expect(
+      fixCause(finding('keyboard/focus-order-backward', { cause: 'toString' })),
+    ).toBeUndefined();
+  });
+
   it('has nothing to add for other rules', () => {
     expect(fixCause(finding('static/bypass', {}, { selector: 'html' }))).toBeUndefined();
   });

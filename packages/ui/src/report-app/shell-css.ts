@@ -45,6 +45,8 @@ html.ca-js #main > .wrap { max-width: 96rem; }
 .ca-row a[aria-current="true"] { background: var(--surface); border-left: 6px solid var(--link); }
 .ca-row-title { display: block; color: var(--link); text-decoration: underline; text-underline-offset: 0.15em; font-weight: 600; }
 .ca-meta { display: block; color: var(--muted); font-size: 0.9rem; }
+.ca-ev-row { padding: 0.5rem 0.75rem; margin: 0 0 0.5rem; border: 1px solid var(--border); border-radius: 6px; }
+.ca-ev-row a { display: inline-block; min-height: 24px; font-weight: 600; text-underline-offset: 0.15em; }
 .ca-pager, .ca-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0 1rem; }
 .ca-pager p, .ca-stepper p { margin: 0; }
 .ca-fix { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 1rem; margin: 0 0 1rem; }

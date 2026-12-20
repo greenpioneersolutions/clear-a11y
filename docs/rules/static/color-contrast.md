@@ -25,6 +25,14 @@ axe also asks when another element is drawn over the text ("overlapped by anothe
 
 The popup's own text gets a different question: "partially overlaps other elements", because the popup lies across the page and axe can't tell which background is behind its text. The engine answers it from computed styles when the popup is on top at the start, middle and end of every line of the text, the first background behind the text is the popup's own fully opaque colour (no background image, and nothing from the text up to the root is translucent, filtered or blended), and the text has a contrast ratio of at least 4.5:1 on it (3:1 for large text). Otherwise the question stays. For example, a tooltip of `#fff` on `#1a1a1a` (17.4:1) is settled; `#777` on `#888` (about 1.3:1) keeps its question.
 
+axe can't measure text inside an SVG (chart axis labels, legends, diagram labels): it treats the `<svg>` as an image behind the text, or asks because a label is a single character, so it asks about every one. The engine measures that text itself from computed styles when the answer is certain:
+
+- the text has a plain fill colour (no gradient or pattern, no stroke);
+- a solid colour is drawn behind its whole box: the last unrotated `<rect>` behind it that covers the box (inside its rounded corners and stroke), or, with no shape behind it, the first background colour from the `<svg>` up (white when there is none and the page doesn't ask for a dark colour scheme);
+- no other shape, image or text lies across the box, nothing is drawn over it, and nothing from the text up to the root, or from the rect up to the SVG, is translucent, filtered, blended or masked.
+
+Text with a contrast ratio of at least 4.5:1 (3:1 for large text, at the size it is drawn after the SVG's scaling) is dropped. Text under that keeps its question, with the measurement in `evidence.data.svgText` (`ratio`, `required`, `fill`, `background`). When the background can't be known, the question stays as axe asked it.
+
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
 ## Who it affects
@@ -114,6 +122,7 @@ A finding counts as fixed when `static/color-contrast` no longer fires on that e
 
 - Barrier: [`fixtures/site/static/low-contrast.html`](../../../fixtures/site/static/low-contrast.html) (fine print in `#b0b0b0` on white, about 2.2:1)
 - Correct pattern: [`fixtures/site/static/color-contrast-ok.html`](../../../fixtures/site/static/color-contrast-ok.html) (the code above)
+- SVG text: [`fixtures/site/static/svg-text-low-contrast.html`](../../../fixtures/site/static/svg-text-low-contrast.html) (`#aaa` on white and `#777` on `#555`, which keep their questions) and [`fixtures/site/static/svg-text-contrast-ok.html`](../../../fixtures/site/static/svg-text-contrast-ok.html) (measured and settled)
 
 ## Further reading
 

@@ -2,7 +2,7 @@ import { suggestName, type Engine, type PageContext } from '@clear-a11y/browser'
 import type { Finding } from '@clear-a11y/core';
 import { findAmbiguousGroups, ambiguousNameRule } from '../rules/ambiguous-name.js';
 import { hiddenFromNumbersRule } from '../rules/hidden-from-numbers.js';
-import { detectNoMatch, noMatchRule } from '../rules/no-match.js';
+import { detectNoMatch, noMatchRule, noMatchTier } from '../rules/no-match.js';
 import { detectNoVisibleLabel, noVisibleLabelRule } from '../rules/no-visible-label.js';
 import { classifyClickable, nonActionableMatchRule } from '../rules/non-actionable-match.js';
 import { collectVoiceView } from './collect.js';
@@ -10,10 +10,27 @@ import { parseVoiceConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { quote, voiceFinding } from './findings.js';
 import { numberFor } from './speech.js';
+import type { VoiceControl } from './types.js';
 
 export { ENGINE_NAME };
 
 const describe = (c: { role: string; name: string }) => `${c.role} ${quote(c.name)}`;
+
+/** How the finding says where the visible label is, for labels a field shows but isn't given. */
+function labelWhere(c: VoiceControl, phrase: string): string {
+  if (c.labelSource === 'nearby')
+    return `The text ${quote(phrase)} sits where this ${c.role}'s label goes, but nothing connects it to the ${c.role} (it is not a <label>, and aria-labelledby doesn't point at it), and the ${c.role}'s accessible name is ${quote(c.name)}.`;
+  if (c.labelSource === 'placeholder')
+    return `This ${c.role} shows ${quote(phrase)} as its placeholder, but its accessible name is ${quote(c.name)}.`;
+  return `The ${c.role} reads ${quote(phrase)} on screen, but its accessible name is ${quote(c.name)}.`;
+}
+
+/** The yes/no question for a voice/no-match finding a person must judge (see `noMatchTier`). */
+function labelQuestion(c: VoiceControl, phrase: string): string {
+  return c.labelSource === 'placeholder'
+    ? `The placeholder ${quote(phrase)} is the only text this ${c.role} shows. Would a voice control user say "click ${phrase}" to reach it?`
+    : `Other text near this ${c.role} could be its label too, or ${quote(phrase)} is not right next to it. Is ${quote(phrase)} the label people read for this ${c.role}?`;
+}
 
 /**
  * The rules that read the collected controls. `voice.maxControls` is a read cap: when it stops
@@ -50,6 +67,7 @@ export function createVoiceEngine(): Engine {
       for (const c of controls) {
         const r = detectNoMatch(c, controls);
         if (!r) continue;
+        const tier = noMatchTier(c);
         const suggested = suggestName(r.phrase, c.name);
         const instead = r.reaches.length
           ? `it reaches ${r.reaches.length === 1 ? describe(r.reaches[0]!) : `${r.reaches.length} other controls`} instead`
@@ -59,9 +77,14 @@ export function createVoiceEngine(): Engine {
             selector: c.selector,
             role: c.role,
             name: c.name,
-            confidence: 0.8,
-            message: `The ${c.role} reads ${quote(r.phrase)} on screen, but its accessible name is ${quote(c.name)}. A voice control user who says "click ${r.phrase}" does not reach it: ${instead}.`,
-            fix: `${noMatchRule.fix} Suggested name: ${quote(suggested, 120)}.`,
+            tier,
+            confidence: tier === 'likely' ? (c.labelSource === 'nearby' ? 0.7 : 0.8) : 0.5,
+            message: `${labelWhere(c, r.phrase)} A voice control user who says "click ${r.phrase}" does not reach it: ${instead}.`,
+            fix:
+              c.labelSource === 'nearby'
+                ? `Connect the text to the field: make it a <label for="..."> and remove the aria-label, so the visible text becomes the name (or make the aria-label start with it). Suggested name: ${quote(suggested, 120)}.`
+                : `${noMatchRule.fix} Suggested name: ${quote(suggested, 120)}.`,
+            ...(tier === 'needs-review' ? { question: labelQuestion(c, r.phrase) } : {}),
             evidence: {
               axTree: `${describe(c)} (label from ${c.labelSource}: ${quote(c.visibleLabel)})`,
               announcement: `click ${r.phrase}`,
@@ -69,6 +92,8 @@ export function createVoiceEngine(): Engine {
                 command: `click ${r.phrase}`,
                 visibleLabel: c.visibleLabel,
                 labelSource: c.labelSource,
+                ...(c.labelSource === 'nearby' ? { labelAmbiguous: c.labelAmbiguous ?? true } : {}),
+                ...(c.lang ? { lang: c.lang } : {}),
                 accessibleName: c.name,
                 suggestedName: suggested,
                 reaches: r.reaches.map((t) => t.selector),

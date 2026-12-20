@@ -154,6 +154,25 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/label-in-name-rendered-ok.html')).toEqual([]);
     });
 
+    it('finds labels in Japanese, Chinese and Thai inside longer names (#205)', async () => {
+      expect(await scan('voice/no-match-cjk-ok.html')).toEqual([]);
+      expectFinding(await scan('voice/no-match-thai.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#home-th',
+      });
+    });
+
+    it('lets a menu item leave its shown keyboard shortcut out of its name (#205)', async () => {
+      expect(await scan('voice/no-match-menu-shortcut-ok.html')).toEqual([]);
+    });
+
+    it('finds a field whose aria-label replaces its visible <label> (#205)', async () => {
+      expectFinding(await scan('voice/no-match-field-label.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#recipe-q',
+      });
+    });
+
     it("skips the browser's own fields of labelled date and time inputs (#93)", async () => {
       expect(await scan('at/native-date-time-inputs-ok.html')).toEqual([]);
     });
@@ -460,6 +479,34 @@ describe('engine-at (integration)', () => {
       expect(f.tier).toBe('needs-review');
       expect(f.evidence.data?.['spoken']).toBe('3');
       expect(await scan('at/status-message-partial-ok.html')).toEqual([]);
+    });
+
+    it("takes a hint that is the focused button's own description as announced (PR #296)", async () => {
+      expect(await scan('at/status-message-described-ok.html')).toEqual([]);
+    });
+
+    it('finds an error, log entries and an aria-live="off" count shown silently (ARIA19, ARIA23, F103)', async () => {
+      const findings = await scan('at/status-message-techniques.html');
+      for (const selector of ['#renew-message', '#roll-1', '#copies-message'])
+        expectFinding(findings, { ruleId: 'at/status-message-not-announced', selector });
+      expect(await scan('at/status-message-techniques-ok.html')).toEqual([]);
+    });
+
+    it('asks about a routine message in role="alert" and a time warning in role="status"', async () => {
+      const findings = await scan('at/status-message-politeness.html');
+      const routine = expectFinding(findings, {
+        ruleId: 'at/status-message-politeness',
+        selector: '#basket-alert',
+      });
+      expect(routine.tier).toBe('needs-review');
+      expect(routine.evidence.data?.['urgency']).toBe('routine');
+      expect(routine.question).toMatch(/\?$/);
+      const urgent = expectFinding(findings, {
+        ruleId: 'at/status-message-politeness',
+        selector: '#hold-warning',
+      });
+      expect(urgent.evidence.data?.['urgency']).toBe('urgent');
+      expect(await scan('at/status-message-politeness-ok.html')).toEqual([]);
     });
   });
 

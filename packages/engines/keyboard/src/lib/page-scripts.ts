@@ -5,6 +5,7 @@
  */
 import type { Rect } from '@clear-a11y/core';
 import type { HitSample } from '../rules/focus-obscured.js';
+import type { OrderCauseHit } from '../rules/focus-order-backward.js';
 import type { NestLevel } from './geometry.js';
 
 /** Everything the engine records about the focused element at one stop. */
@@ -954,4 +955,78 @@ export function nextFrames(): Promise<void> {
       }),
     );
   });
+}
+
+/**
+ * The properties that can explain a backward jump from `from` to `to` (#196 item 5): a positive
+ * `tabindex` on either stop, and on each stop and its containers below their nearest common
+ * ancestor, CSS `order`, explicit grid placement, absolute positioning and floats, plus reversed
+ * flex containers and dense grids that hold them. Facts only; `pickOrderCause` chooses.
+ */
+export function orderCauseFacts([from, to]: readonly [string, string]): OrderCauseHit[] {
+  const h = window.__clearA11y;
+  if (!h) return [];
+  const a = h.query(from);
+  const b = h.query(to);
+  if (!a || !b) return [];
+  const depth = 30; // most containers read on each side
+  const parentOf = (el: Element): Element | null =>
+    el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
+  const above = new Set<Element>();
+  for (let n: Element | null = a, i = 0; n && i <= depth; n = parentOf(n), i++) above.add(n);
+  let common: Element | null = null;
+  for (let n: Element | null = b, i = 0; n && i <= depth; n = parentOf(n), i++) {
+    if (above.has(n)) {
+      common = n;
+      break;
+    }
+  }
+  const hits: OrderCauseHit[] = [];
+  const seen = new Set<string>();
+  const add = (cause: OrderCauseHit['cause'], el: Element, property: string) => {
+    const selector = h.deepSelector(el);
+    const key = `${cause}|${selector}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    hits.push({ cause, selector, property });
+  };
+  for (const stop of [a, b]) {
+    const raw = (stop.getAttribute('tabindex') ?? '').trim();
+    if (/^\+?\d{1,6}$/.test(raw) && Number(raw) > 0)
+      add('positive-tabindex', stop, `tabindex="${raw}"`);
+    for (let n: Element | null = stop, i = 0; n && n !== common && i < depth; i++) {
+      const parent = parentOf(n);
+      const s = getComputedStyle(n);
+      const ps = parent ? getComputedStyle(parent) : null;
+      const flex = !!ps && ps.display.includes('flex');
+      const grid = !!ps && ps.display.includes('grid');
+      if ((flex || grid) && s.order !== '0') add('css-order', n, `order: ${s.order}`);
+      if (grid) {
+        const placed = (v: string) => v !== 'auto' && !v.startsWith('span');
+        if (
+          placed(s.gridRowStart) ||
+          placed(s.gridColumnStart) ||
+          placed(s.gridRowEnd) ||
+          placed(s.gridColumnEnd)
+        ) {
+          add('grid-placement', n, `grid-area: ${s.gridArea}`);
+        }
+      }
+      if (s.position === 'absolute') add('absolute-position', n, 'position: absolute');
+      if (s.cssFloat !== 'none' && s.cssFloat !== '') add('float', n, `float: ${s.cssFloat}`);
+      // The container that lays this box out, up to and including the common ancestor.
+      if (parent && ps) {
+        if (flex && ps.flexDirection.endsWith('-reverse')) {
+          add('flex-reverse', parent, `flex-direction: ${ps.flexDirection}`);
+        } else if (flex && ps.flexWrap === 'wrap-reverse') {
+          add('flex-reverse', parent, 'flex-wrap: wrap-reverse');
+        }
+        if (grid && ps.gridAutoFlow.includes('dense')) {
+          add('grid-placement', parent, `grid-auto-flow: ${ps.gridAutoFlow}`);
+        }
+      }
+      n = parent;
+    }
+  }
+  return hits;
 }

@@ -30,6 +30,20 @@ export const KeyboardOptionsSchema = z.object({
    * sampling cap: reaching it is not reported. `0` turns the probe off.
    */
   maxOverlayProbes: z.number().int().nonnegative().default(6),
+  /**
+   * Most elements clicked or double-clicked per page to see what they do (#193), each on a fresh
+   * load, default state only: elements a delegated click handler reacts to and pointer-cursor
+   * elements (keyboard/click-not-focusable), then elements with a double-click handler
+   * (keyboard/double-click-only, with up to three key presses each). A sampling cap: reaching it
+   * is not reported. `0` turns the probe off.
+   */
+  maxPointerProbes: z.number().int().nonnegative().default(6),
+  /**
+   * Most elements the pointer rests on per page to find content shown only on hover
+   * (keyboard/hover-only-content), default state only. A sampling cap: reaching it is not
+   * reported. `0` turns the check off.
+   */
+  maxHoverContentProbes: z.number().int().nonnegative().default(8),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;
 

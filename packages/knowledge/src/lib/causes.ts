@@ -1,10 +1,11 @@
 import type { Finding } from '@clear-a11y/core';
 
 /**
- * Fix text chosen by what the engines saw (#206 item 5). A rule's fix covers every way it can fail;
- * for 2.4.1 Bypass Blocks the evidence says which one this is (a skip link aimed at an id that
- * isn't there, a target focus doesn't move to, a skip link hidden when focused, a `main` that holds
- * the menu), and the fix for that cause is what the developer needs first.
+ * Fix text chosen by what the engines saw (#206 item 5, #196 item 5). A rule's fix covers every way
+ * it can fail; for 2.4.1 Bypass Blocks the evidence says which one this is (a skip link aimed at an
+ * id that isn't there, a target focus doesn't move to, a skip link hidden when focused, a `main`
+ * that holds the menu), and for a backward focus jump (2.4.3) which property draws the control
+ * away from its place in the HTML. The fix for that cause is what the developer needs first.
  */
 
 /** Why a finding happened, and the fix for that cause. */
@@ -69,8 +70,41 @@ const CAUSES = {
   },
 } satisfies Record<string, FixCause>;
 
+/** Fixes for `keyboard/focus-order-backward`, by `evidence.data.cause` (#196 item 5). */
+const ORDER_CAUSES = {
+  'positive-tabindex': {
+    id: 'positive-tabindex',
+    fix: 'A positive `tabindex` (1 or more) sends Tab to that element before everything else on the page, whatever its place in the HTML (failure F44). Remove it, or use `tabindex="0"`, and put the elements in the HTML in the order people should reach them.',
+  },
+  'css-order': {
+    id: 'css-order',
+    fix: 'CSS `order` draws this item somewhere other than its place in the HTML, and Tab follows the HTML. Move the element in the HTML to where it is drawn and remove `order`. If the layout must differ between screen sizes, change the HTML order with the layout, not only the CSS.',
+  },
+  'flex-reverse': {
+    id: 'flex-reverse',
+    fix: '`flex-direction: row-reverse` (or `column-reverse`, or `flex-wrap: wrap-reverse`) draws the items in the opposite order to the HTML, and Tab follows the HTML. Put the items in the HTML in the order they are drawn and use `flex-direction: row`. To push them to the end of the row, use `justify-content: flex-end` instead of reversing.',
+  },
+  'grid-placement': {
+    id: 'grid-placement',
+    fix: 'Grid placement (`grid-area`, `grid-row`, `grid-column`, or `grid-auto-flow: dense`) puts this item in a cell that comes before or after where it sits in the HTML, and Tab follows the HTML. Reorder the HTML to match the grid, or change the placement so the HTML order and the drawn order agree.',
+  },
+  'absolute-position': {
+    id: 'absolute-position',
+    fix: '`position: absolute` draws this box away from where it sits in the HTML, and Tab follows the HTML. Move the element in the HTML next to the content it is drawn with, or lay it out in the normal flow (flexbox or grid in source order) instead of positioning it.',
+  },
+  float: {
+    id: 'float',
+    fix: 'A float draws this box on the other side of content that comes after it in the HTML, and Tab follows the HTML. Move the element in the HTML to where it is drawn, or replace the float with flexbox or grid in source order.',
+  },
+} satisfies Record<string, FixCause>;
+
+const orderCause = (cause: unknown): FixCause | undefined =>
+  typeof cause === 'string' && Object.hasOwn(ORDER_CAUSES, cause)
+    ? ORDER_CAUSES[cause as keyof typeof ORDER_CAUSES]
+    : undefined;
+
 /**
- * The cause of a 2.4.1 finding, from its evidence, with the fix for it. Undefined when the evidence
+ * The cause of a 2.4.1 finding or a backward focus jump (2.4.3), from its evidence, with the fix for it. Undefined when the evidence
  * names no cause more specific than the rule's own fix (the rule's fix then applies). Pure.
  */
 export function fixCause(
@@ -99,6 +133,8 @@ export function fixCause(
     }
     case 'keyboard/skip-link-late':
       return CAUSES.skipLinkLate;
+    case 'keyboard/focus-order-backward':
+      return orderCause(d['cause']);
     default:
       return undefined;
   }

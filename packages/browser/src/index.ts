@@ -30,6 +30,15 @@ export {
   suggestName,
 } from './label-text.js';
 export type { ClipBox, LabelPiece } from './label-text.js';
+export {
+  hasUnspacedScript,
+  labelWords,
+  matchLabel,
+  nameHasLabel,
+  normalizeLabelText,
+  stripTrailingShortcut,
+} from './label-words.js';
+export type { LabelMatch } from './label-words.js';
 export { installAtRecorder } from './recorder.js';
 export {
   cssHoverTargets,

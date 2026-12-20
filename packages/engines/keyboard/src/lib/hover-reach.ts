@@ -16,6 +16,7 @@ import {
   type HoverLinkFacts,
 } from '../rules/hover-link-unreachable.js';
 import { unsafeToPress } from './behavior-overlay.js';
+import { pressGuard } from './press-guard.js';
 import { ENGINE_NAME } from './engine.js';
 
 /**
@@ -232,29 +233,6 @@ export async function checkHoverLinks(
     await page.unroute('**/*', guard).catch(() => undefined);
   }
   return findings;
-}
-
-/** Aborts requests other than GET and HEAD and answers navigations away with `204`. */
-function pressGuard(page: Page, base: string): Parameters<Page['route']>[1] {
-  return async (route) => {
-    const req = route.request();
-    const method = req.method().toUpperCase();
-    if (method !== 'GET' && method !== 'HEAD') {
-      await route.abort('blockedbyclient').catch(() => undefined);
-      return;
-    }
-    let mainFrame = false;
-    try {
-      mainFrame = req.frame() === page.mainFrame();
-    } catch {
-      // Service worker requests have no frame.
-    }
-    if (req.isNavigationRequest() && mainFrame && !isSameDocument(req.url(), base)) {
-      await route.fulfill({ status: 204, body: '' }).catch(() => undefined);
-      return;
-    }
-    await route.fallback().catch(() => undefined);
-  };
 }
 
 async function checkMenus(

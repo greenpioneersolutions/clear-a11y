@@ -40,6 +40,7 @@ export function createStateExplorer(options: StateExplorerOptions = {}): StateDi
       meta: {
         kind: d.kind,
         triggerSelector: d.trigger,
+        ...(d.content.length ? { contentSelectors: d.content } : {}),
         ...(d.language ? { language: d.language } : {}),
         replay: (page: Page) => d.open(page),
       },

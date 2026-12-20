@@ -1,0 +1,6 @@
+{
+  "page": "voice/no-match-cjk-ok.html",
+  "title": "Correct pattern: Japanese, Chinese and Thai labels inside longer names",
+  "correctPattern": true,
+  "issues": []
+}

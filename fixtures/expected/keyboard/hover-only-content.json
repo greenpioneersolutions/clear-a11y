@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/hover-only-content.html",
+  "title": "Apply for a parking permit: help shown only on hover",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/hover-only-content#1",
+      "wcag": ["2.1.1"],
+      "selector": "#licence-hint",
+      "layer": "keyboard",
+      "description": "The hint about where to find the licence number shows only while the pointer rests on the \"?\" icon. Focusing the field shows nothing, so keyboard users never see it (GDS: tooltips don't receive keyboard focus).",
+      "ruleId": "keyboard/hover-only-content"
+    },
+    {
+      "id": "keyboard/hover-only-content#2",
+      "wcag": ["2.1.1"],
+      "selector": "#cpz-term",
+      "layer": "keyboard",
+      "description": "The Bootstrap-style tooltip explaining \"CPZ\" opens on mouseenter only, and the abbreviation can't take keyboard focus.",
+      "ruleId": "keyboard/hover-only-content"
+    }
+  ]
+}

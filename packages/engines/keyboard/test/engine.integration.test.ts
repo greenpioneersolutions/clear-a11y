@@ -55,6 +55,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-order-row-reverse-ok.html',
       'keyboard/focus-order-positive-tabindex-ok.html',
       'keyboard/focus-order-nested-nav-ok.html',
+      'keyboard/focus-order-rtl-ok.html',
+      'keyboard/focus-order-opened-content-ok.html',
       'keyboard/focus-invisible-run-ok.html',
       'keyboard/overlay-focus-not-contained-dialog-ok.html',
       'keyboard/focus-not-visible-ok.html',
@@ -89,6 +91,9 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/keyboard-trap-refocus-ok.html',
       'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
+      'keyboard/hover-only-content-ok.html',
+      'keyboard/double-click-only-ok.html',
+      'keyboard/click-not-focusable-delegated-ok.html',
       'wcag/1-2-2-captions-ok.html',
     ])('%s', async (path) => {
       expect(summary(await scan(path))).toEqual([]);
@@ -113,6 +118,15 @@ describe('engine-keyboard (integration)', () => {
             'keyboard/escape-does-not-close-disclosure-ok.html',
             menuState('#account-toggle'),
           ),
+        ),
+      ).toEqual([]);
+    });
+
+    // F85 correct pattern: the menu follows its button, so the next Tab goes into it (#196).
+    it('keyboard/focus-order-opened-content-ok.html in its menu state', async () => {
+      expect(
+        summary(
+          await scan('keyboard/focus-order-opened-content-ok.html', menuState('#shop-button')),
         ),
       ).toEqual([]);
     });
@@ -263,9 +277,100 @@ describe('engine-keyboard (integration)', () => {
     ['keyboard/focus-order-row-reverse.html', '#back'],
     ['keyboard/focus-order-positive-tabindex.html', '#password'],
     ['keyboard/focus-order-nested-nav.html', '#news'],
+    ['keyboard/focus-order-rtl.html', '#continue'],
   ])('finds the backward focus jump on %s', async (path, selector) => {
     const findings = await scan(path);
     expect(summary(findings)).toEqual([`keyboard/focus-order-backward [likely] ${selector}`]);
+  });
+
+  describe('the cause of a backward jump, in the evidence (#196)', () => {
+    it.each([
+      ['keyboard/focus-order-backward.html', '#last-name', 'grid-placement'],
+      ['keyboard/focus-order-row-reverse.html', '#back', 'flex-reverse'],
+      ['keyboard/focus-order-positive-tabindex.html', '#password', 'positive-tabindex'],
+      ['keyboard/focus-order-rtl.html', '#continue', 'flex-reverse'],
+    ])('%s: %s', async (path, selector, cause) => {
+      const f = expectFinding(await scan(path), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector,
+      });
+      expect(f.evidence.data).toMatchObject({ cause });
+      expect(typeof f.evidence.data?.['causeSelector']).toBe('string');
+    });
+
+    it('names the container and the property in the message', async () => {
+      const f = expectFinding(await scan('keyboard/focus-order-row-reverse.html'), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector: '#back',
+      });
+      expect(f.evidence.data).toMatchObject({
+        causeProperty: 'flex-direction: row-reverse',
+        direction: 'ltr',
+      });
+      expect(f.message).toContain('`flex-direction: row-reverse`');
+    });
+
+    it('reads a right-to-left row from the right', async () => {
+      const f = expectFinding(await scan('keyboard/focus-order-rtl.html'), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector: '#continue',
+      });
+      expect(f.evidence.data).toMatchObject({ direction: 'rtl', from: '#back', to: '#continue' });
+      expect(f.message).toContain('right-to-left');
+    });
+  });
+
+  describe('content opened far from its control in the Tab order (F85, #196)', () => {
+    const page = 'keyboard/focus-order-opened-content.html';
+
+    it('reports a menu added at the end of the page, from the trigger aria-controls', async () => {
+      const findings = await scan(page, menuState('#shop-button'));
+      expect(summary(findings)).toEqual([
+        'keyboard/focus-order-opened-content [likely] #shop-menu',
+      ]);
+      const f = findings[0] as Finding;
+      expect(f.evidence.data).toMatchObject({
+        failure: 'F85',
+        kind: 'menu',
+        trigger: '#shop-button',
+        outcome: 'reached',
+        stopsBefore: 4,
+      });
+      expect(f.evidence.focusPath?.map((s) => s.selector)).toEqual([
+        '#shop-button',
+        expect.any(String),
+        expect.any(String),
+        expect.any(String),
+        expect.any(String),
+        expect.stringContaining('shop-menu'),
+      ]);
+    });
+
+    it('uses the content the state explorer revealed when the button names none', async () => {
+      const findings = await scan(page, {
+        state: 'menu:open#shop-menu',
+        stateMeta: {
+          kind: 'menu',
+          triggerSelector: '#shop-button',
+          contentSelectors: ['#shop-menu'],
+          replay: async (p: Page) => {
+            // Only aria-expanded says the button opens something.
+            await p.evaluate(() =>
+              document.getElementById('shop-button')?.removeAttribute('aria-controls'),
+            );
+            await p.click('#shop-button');
+          },
+        },
+      });
+      expectFinding(findings, {
+        ruleId: 'keyboard/focus-order-opened-content',
+        selector: '#shop-menu',
+      });
+    });
+
+    it('reports nothing in the default state', async () => {
+      expectNoFinding(await scan(page), { ruleId: 'keyboard/focus-order-opened-content' });
+    });
   });
 
   describe('web components (#82)', () => {
@@ -974,6 +1079,115 @@ describe('engine-keyboard (integration)', () => {
           localStorage.getItem('photos-page'),
         ]),
       ).toEqual(['yes', null]);
+    });
+  });
+
+  describe('content shown only on hover (#193, GDS tooltips)', () => {
+    it('reports a CSS hint next to a field label and a Bootstrap-style tooltip on a span', async () => {
+      const findings = await scan('keyboard/hover-only-content.html');
+      const hint = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#licence-hint',
+      });
+      expect(hint.tier).toBe('likely');
+      expect(hint.evidence.data).toMatchObject({
+        keyboardTarget: 'label-control',
+        focused: '#licence',
+        shownOnFocus: false,
+      });
+      expect(hint.message).toContain('section 5');
+      const tip = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#cpz-term',
+      });
+      expect(tip.tier).toBe('likely');
+      expect(tip.evidence.data).toMatchObject({ keyboardTarget: 'none', source: 'data-attr' });
+    });
+
+    it('leaves submenus of links to hover-link-unreachable', async () => {
+      expectNoFinding(await scan('keyboard/hover-link-unreachable.html'), {
+        ruleId: 'keyboard/hover-only-content',
+      });
+    });
+
+    it('does nothing with keyboard.maxHoverContentProbes: 0', async () => {
+      const fx = await harness.open('keyboard/hover-only-content.html', {
+        config: { keyboard: { maxHoverContentProbes: 0 } },
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
+    });
+  });
+
+  describe('mouse-only handlers the listener read missed (#193, F54)', () => {
+    it('clicks elements a delegated document handler reacts to and reports them', async () => {
+      const findings = await scan('keyboard/click-not-focusable-delegated.html');
+      for (const selector of ['#thumb-garden', '#thumb-kitchen']) {
+        const f = expectFinding(findings, { ruleId: 'keyboard/click-not-focusable', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          clickListener: false,
+          pointerCursor: false,
+          delegatedSelector: '.thumb',
+          clickChanged: 'shows new content',
+        });
+      }
+    });
+
+    it('reports double-click-only actions on text and on a focusable item', async () => {
+      const findings = await scan('keyboard/double-click-only.html');
+      for (const selector of ['#todo-text-1', '#todo-text-2']) {
+        const f = expectFinding(findings, { ruleId: 'keyboard/double-click-only', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          delegatedSelector: '.todo-text',
+          focusTarget: null,
+        });
+      }
+      const file = expectFinding(findings, {
+        ruleId: 'keyboard/double-click-only',
+        selector: '#file-report',
+      });
+      expect(file.tier).toBe('likely');
+      expect(file.evidence.data).toMatchObject({
+        focusTarget: '#file-report',
+        keys: [
+          { key: 'Enter', result: 'none' },
+          { key: 'F2', result: 'none' },
+          { key: 'Space', result: 'none' },
+        ],
+      });
+    });
+
+    it('does nothing with keyboard.maxPointerProbes: 0', async () => {
+      const fx = await harness.open('keyboard/double-click-only.html', {
+        config: { keyboard: { maxPointerProbes: 0 } },
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'keyboard/double-click-only' });
+    });
+  });
+
+  describe('scrolling boxes the browser puts in the Tab order (#193)', () => {
+    const passesOf = async (path: string) => {
+      const fx = await harness.open(path);
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      return passes.filter((p) => p.ruleId === 'keyboard/scroll-region-reached');
+    };
+
+    it('records that Tab reached the terms box and Down Arrow scrolled it', async () => {
+      const passes = await passesOf('static/scroll-region-not-focusable.html');
+      expect(passes).toEqual([expect.objectContaining({ selector: '#terms', wcag: ['2.1.1'] })]);
+      expect(passes[0]?.evidence?.data).toMatchObject({ reachedBy: 'browser', key: 'ArrowDown' });
+    });
+
+    it('records nothing for a box with its own tabindex', async () => {
+      expect(await passesOf('static/scrollable-region-focusable-ok.html')).toEqual([]);
     });
   });
 });

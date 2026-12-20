@@ -1,4 +1,10 @@
-import { detectFocusOrderBackward, focusOrderBackwardRule } from './focus-order-backward.js';
+import {
+  describeOrderCause,
+  detectFocusOrderBackward,
+  focusOrderBackwardRule,
+  pickOrderCause,
+  type OrderCauseHit,
+} from './focus-order-backward.js';
 
 const box = (x: number, y: number, width = 300, height = 40, region = 'main') => ({
   rect: { x, y, width, height },
@@ -46,5 +52,60 @@ describe('keyboard/focus-order-backward', () => {
       { ...box(220, 10, 100), nest: [level('li.news', 2, 0)] },
     ];
     expect(detectFocusOrderBackward(stops)).toEqual([]);
+  });
+});
+
+describe('keyboard/focus-order-backward on right-to-left pages (#196)', () => {
+  const rtl = (x: number, y: number, width = 120) => ({ ...box(x, y, width), rtl: true });
+
+  it('reports a same-row move to the right on an RTL row', () => {
+    // Back drawn on the left, Continue on the right; Tab goes Back then Continue.
+    expect(detectFocusOrderBackward([rtl(100, 100), rtl(400, 100)])).toEqual([1]);
+  });
+
+  it('does not report the RTL reading order, right to left', () => {
+    expect(detectFocusOrderBackward([rtl(400, 100), rtl(100, 100), rtl(400, 180)])).toEqual([]);
+  });
+});
+
+describe('pickOrderCause / describeOrderCause (#196)', () => {
+  const hit = (
+    cause: OrderCauseHit['cause'],
+    property: string,
+    selector = '.row',
+  ): OrderCauseHit => ({
+    cause,
+    selector,
+    property,
+  });
+
+  it('picks the strongest explanation', () => {
+    expect(
+      pickOrderCause([
+        hit('absolute-position', 'position: absolute'),
+        hit('flex-reverse', 'flex-direction: row-reverse'),
+        hit('float', 'float: right'),
+      ])?.cause,
+    ).toBe('flex-reverse');
+    expect(
+      pickOrderCause([hit('css-order', 'order: 2'), hit('positive-tabindex', 'tabindex="3"', '#a')])
+        ?.cause,
+    ).toBe('positive-tabindex');
+    expect(pickOrderCause([hit('grid-placement', 'grid-area: 1 / 2 / auto / auto')])?.cause).toBe(
+      'grid-placement',
+    );
+  });
+
+  it('is null when nothing explains the jump', () => {
+    expect(pickOrderCause([])).toBeNull();
+  });
+
+  it('names the element and the property', () => {
+    expect(describeOrderCause(hit('flex-reverse', 'flex-direction: row-reverse', '.actions'))).toBe(
+      '`.actions` has `flex-direction: row-reverse`, so its items are drawn in the opposite order to the HTML.',
+    );
+    expect(describeOrderCause(hit('positive-tabindex', 'tabindex="2"', '#password'))).toMatch(
+      /`#password` has `tabindex="2"`/,
+    );
   });
 });

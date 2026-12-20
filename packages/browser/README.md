@@ -35,6 +35,8 @@ The pure functions in `label-text.ts` turn `labelPieces` into the label a sighte
 - `renderedLabelText(pieces)`: the label, one line per block. Text clipped away (a 1px box with `overflow: hidden`, `clip-path: inset(50%)`, `clip: rect(0 0 0 0)`), drawn under 2px or moved off the page is left out (`isHiddenPiece`); a word in an icon font, or one drawn about one em wide like a ligature icon, is an icon (`isIconPiece`, `isIconFont`).
 - `stripTrailingHint(label)`: the label without a hint in parentheses at its end ("Date (YYYY-MM-DD)" becomes "Date").
 - `suggestName(visible, current)`: a name that starts with the visible text and keeps the current name's extra words when they can be told apart ("Search" and "Find products" give "Search products").
+- `stripTrailingShortcut(label)`: the label without a keyboard shortcut at its end, as menu items show it ("Save Ctrl+S" becomes "Save", "Rename F2" becomes "Rename").
+- `matchLabel(label, name, lang?)` and `nameHasLabel(name, label, lang?)`: whether the visible label is in the accessible name as whole words (`exact`, `prefix` or `contains`). Text in scripts written without spaces (Japanese, Chinese, Thai, Lao, Khmer, Burmese) is split into words with `Intl.Segmenter` in `lang`, so "検索" is found in "商品を検索"; other text is split on spaces (`labelWords`, `normalizeLabelText`, `hasUnspacedScript`).
 
 ```ts
 import { ensureHelpers, renderedLabelText } from '@clear-a11y/browser';

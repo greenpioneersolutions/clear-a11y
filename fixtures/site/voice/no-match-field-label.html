@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recipes: field label and accessible name differ</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      input, button { font: inherit; padding: 6px 10px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find a recipe</h1>
+      <form role="search" action="#">
+        <label for="recipe-q">Search recipes</label>
+        <!-- Seeded barrier: the field's visible <label> reads "Search recipes", but aria-label
+             overrides it with "Recipe finder". A voice control user who says "click Search
+             recipes" reaches nothing; screen readers announce "Recipe finder" (2.5.3). -->
+        <input id="recipe-q" type="search" name="q" aria-label="Recipe finder" />
+        <button type="submit">Go</button>
+      </form>
+    </main>
+  </body>
+</html>

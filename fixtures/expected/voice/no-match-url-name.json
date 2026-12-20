@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match-url-name.html",
+  "title": "Annual report: link named by its web address",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match-url-name#1",
+      "wcag": ["2.5.3"],
+      "selector": "#report-link",
+      "layer": "voice",
+      "description": "The link reads \"Read the annual report\", but its aria-label repeats its web address, so saying \"click Read the annual report\" reaches nothing and screen readers read the address out.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}
