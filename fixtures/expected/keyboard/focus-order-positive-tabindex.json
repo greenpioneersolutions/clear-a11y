@@ -5,7 +5,7 @@
   "issues": [
     {
       "id": "keyboard/focus-order-positive-tabindex#1",
-      "wcag": ["2.4.3", "1.3.2"],
+      "wcag": ["2.4.3"],
       "selector": "#password | #sign-in",
       "layer": "keyboard",
       "description": "Positive tabindex on Email and Sign in (F44) makes Tab go Email, Sign in, then back up to Password.",

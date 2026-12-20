@@ -5,7 +5,7 @@
   "issues": [
     {
       "id": "keyboard/focus-order-row-reverse#1",
-      "wcag": ["2.4.3", "1.3.2"],
+      "wcag": ["2.4.3"],
       "selector": "#back | #continue",
       "layer": "keyboard",
       "description": "flex-direction: row-reverse draws Back left of Continue, but Tab goes Continue then Back, right to left against the reading order.",
