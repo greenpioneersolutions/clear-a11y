@@ -37,6 +37,8 @@ const PAGES = [
   'concepts/coverage/',
   'blog/top-25-wcag-failures/',
 ];
+/** Time limit for the full scan of one page (every engine, both viewports, explored states). */
+const PAGE_SCAN_TIMEOUT_MS = 900_000;
 const VIEWPORTS: Viewport[] = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 320, height: 640 },
@@ -96,6 +98,7 @@ describe('docs site dogfood (integration)', () => {
     server = await startStaticServer({ root });
     session = await launchBrowser();
     await mkdir(join(outDir, 'screenshots'), { recursive: true });
+    await mkdir(join(outDir, 'findings'), { recursive: true });
   }, 120_000);
 
   afterAll(async () => {
@@ -156,18 +159,28 @@ describe('docs site dogfood (integration)', () => {
     }
   });
 
-  it('passes a full Clear A11Y scan at desktop and mobile sizes: zero findings of any tier', async () => {
-    const result = await scan({
-      targets: PAGES.map(url),
-      session,
-      config: { viewports: VIEWPORTS },
-    });
-    const summary = result.findings.map(describeFinding);
-    await writeFile(join(outDir, 'dogfood-findings.json'), JSON.stringify(result, null, 2));
-    expect(result.errors).toEqual([]);
-    expect(result.pages.every((p) => !p.error)).toBe(true);
-    expect(summary).toEqual([]);
-  }, 1_200_000);
+  // One test per page, each with its own time limit, so adding a page adds a test instead of
+  // stretching one test past its limit. Vitest runs at most `maxConcurrency` of them at a time
+  // (vitest.integration.config.mts) on the shared browser; each page gets its own context.
+  it.concurrent.each(PAGES)(
+    'passes a full Clear A11Y scan of /%s at desktop and mobile sizes: zero findings of any tier',
+    async (path) => {
+      const result = await scan({
+        targets: [url(path)],
+        session,
+        config: { viewports: VIEWPORTS },
+      });
+      const summary = result.findings.map(describeFinding);
+      await writeFile(
+        join(outDir, 'findings', `${path.replace(/\/+$/, '').replaceAll('/', '_') || 'home'}.json`),
+        JSON.stringify(result, null, 2),
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.pages.every((p) => !p.error)).toBe(true);
+      expect(summary).toEqual([]);
+    },
+    PAGE_SCAN_TIMEOUT_MS,
+  );
 
   it('passes with the search dialog open and showing results', async () => {
     const result = await scan({
