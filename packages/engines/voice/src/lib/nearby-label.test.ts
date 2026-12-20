@@ -86,6 +86,19 @@ describe('pickNearbyLabel', () => {
     });
   });
 
+  it('ignores text in another list item or table row (the task above an edit field)', () => {
+    const above = {
+      ...text('Pick up oat milk', { x: 200, y: 76, width: 130, height: 20 }),
+      otherItem: true,
+    };
+    expect(pickNearbyLabel(input({ texts: [above] }))).toBeUndefined();
+    const own = text('Rename task', { x: 80, y: 108, width: 100, height: 20 });
+    expect(pickNearbyLabel(input({ texts: [above, own] }))).toMatchObject({
+      text: 'Rename task',
+      clear: true,
+    });
+  });
+
   it('is not clear when the nearest text is a long way off', () => {
     const far = text('Gift message', { x: 0, y: 108, width: 100, height: 20 });
     expect(pickNearbyLabel(input({ texts: [far] }))).toMatchObject({ clear: false });

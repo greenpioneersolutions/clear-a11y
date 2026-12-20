@@ -26,6 +26,11 @@ export interface NearbyText {
    * is often the row's item ("Blue mug") and the column header is the label, so it is never clear.
    */
   otherCell?: boolean;
+  /**
+   * The field is in a list item or table row and the text in another one: that text belongs to
+   * the other item (the task above an edit field in a to-do list), never to this field.
+   */
+  otherItem?: boolean;
 }
 
 /** What the page side reads around a field that has no label connected to it. */
@@ -131,7 +136,8 @@ function blocked(t: Box, field: Box, place: NearbyPlace, controls: readonly Box[
  * The text a sighted user reads as the label of a field that has none connected to it: the
  * nearest label-sized text before it on its line or just above it (for a checkbox, radio button
  * or switch, the text after it on its line comes first, where its label usually sits). Text below
- * a field, text past another control and text longer than a label are never its label.
+ * a field, text past another control, text in another list item or table row, and text longer
+ * than a label are never its label.
  *
  * `clear` is true when the nearest text is within `CLEAR_BESIDE_GAP` (beside) or
  * `CLEAR_ABOVE_GAP` (above), no other text is within `RIVAL_MARGIN` of its distance, and it is
@@ -141,7 +147,7 @@ export function pickNearbyLabel(input: NearbyInput): NearbyLabel | undefined {
   const placed: Placed[] = [];
   for (const t of input.texts) {
     const text = renderedLabelText(t.pieces).replace(/\s+/g, ' ').trim();
-    if (!isLabelSized(text)) continue;
+    if (t.otherItem || !isLabelSized(text)) continue;
     const at = placeOf(t.box, input.field, input.rtl, input.choice);
     if (!at || blocked(t.box, input.field, at.place, input.controls)) continue;
     placed.push({ text, ...at, otherCell: t.otherCell === true });

@@ -269,6 +269,8 @@ function controlFacts(this: Element): RawControlFacts | null {
       b.top <= r.bottom;
     const CELL = 'td, th, [role=cell], [role=gridcell]';
     const fieldCell = el.closest(CELL);
+    const ITEM = 'li, [role=listitem], tr, [role=row]';
+    const fieldItem = el.closest(ITEM);
     const seen = new Set<Element>();
     const range = document.createRange();
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
@@ -303,6 +305,7 @@ function controlFacts(this: Element): RawControlFacts | null {
         pieces: h.labelPieces(b),
         box: box(rect),
         ...(fieldCell && textCell !== fieldCell ? { otherCell: true } : {}),
+        ...(fieldItem && b.closest(ITEM) !== fieldItem ? { otherItem: true } : {}),
       });
     }
     for (const c of Array.from(scope.querySelectorAll(CONTROL)).slice(0, 200)) {
