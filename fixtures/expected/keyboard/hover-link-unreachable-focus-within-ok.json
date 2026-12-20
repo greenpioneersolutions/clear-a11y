@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/hover-link-unreachable-focus-within-ok.html",
+  "title": "Harbour Web Studio: submenu that also opens on focus",
+  "correctPattern": true,
+  "issues": []
+}

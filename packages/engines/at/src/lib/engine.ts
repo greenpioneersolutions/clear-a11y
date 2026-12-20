@@ -2,6 +2,7 @@ import { captureElement, type Engine, type PageContext } from '@clear-a11y/brows
 import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
 import { runContentChecks } from './content-checks.js';
+import { runFormChecks } from './form-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runLanguageChecks } from './language-checks.js';
@@ -46,6 +47,8 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    flag alt text and link text that code can judge on its own (file names, generic duplicates);
  *    structure checks compare computed styles with the markup (text styled as a heading or a list,
  *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
+ *    form checks read radio and checkbox groups with no question or group name and required
+ *    markers that aren't exposed, or required fields nothing visible marks;
  *    language checks ask an offline n-gram detector whether text is in the language its `lang`
  *    says (page and parts);
  *    the virtual screen reader reads the page as a screen reader would and checks what it says
@@ -73,6 +76,7 @@ export function createAtEngine(): Engine {
       }
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
+      findings.push(...(await runFormChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runLanguageChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));

@@ -11,6 +11,17 @@ export {
   maxContrastChange,
 } from './lib/pixels.js';
 export { detectCycle, isStrictSubset } from './lib/trap.js';
+export {
+  checkHoverLinks,
+  tabPressesFor,
+  type HoverLinkMenu,
+  type HoverReachOptions,
+} from './lib/hover-reach.js';
+export {
+  detectHoverLinkUnreachable,
+  keysToTry,
+  type HoverLinkFacts,
+} from './rules/hover-link-unreachable.js';
 export { KeyboardOptionsSchema, parseKeyboardOptions } from './lib/options.js';
 export type { KeyboardOptions } from './lib/options.js';
 export { rules } from './rules/index.js';
