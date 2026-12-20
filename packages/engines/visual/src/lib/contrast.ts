@@ -24,19 +24,31 @@ import type { ContrastCandidate, NonTextCandidate } from './probe.js';
 const MAX_CLIP = { width: 1200, height: 300 };
 
 /**
- * Pure: the box padded by `pad`, cut to `bounds` (the viewport) and to at most `max`, in the box's
+ * Pure: the box padded by `pad`, cut to `bounds` (the viewport), to `within` when given (the part
+ * of the viewport a frame shows, for text in a frame) and to at most `max`, in the box's
  * coordinates. Undefined when less than 2x2 pixels are left.
  */
-function clampClip(
+export function clampClip(
   b: Box,
   pad: number,
   bounds: { width: number; height: number },
   max: { width: number; height: number } = MAX_CLIP,
+  within?: Box,
 ): Box | undefined {
-  const x = Math.max(0, Math.floor(b.x - pad));
-  const y = Math.max(0, Math.floor(b.y - pad));
-  const r = Math.min(bounds.width, Math.ceil(b.x + b.width + pad), x + max.width);
-  const btm = Math.min(bounds.height, Math.ceil(b.y + b.height + pad), y + max.height);
+  const x = Math.max(0, Math.floor(b.x - pad), within ? Math.ceil(within.x) : 0);
+  const y = Math.max(0, Math.floor(b.y - pad), within ? Math.ceil(within.y) : 0);
+  const r = Math.min(
+    bounds.width,
+    Math.ceil(b.x + b.width + pad),
+    x + max.width,
+    within ? Math.floor(within.x + within.width) : Infinity,
+  );
+  const btm = Math.min(
+    bounds.height,
+    Math.ceil(b.y + b.height + pad),
+    y + max.height,
+    within ? Math.floor(within.y + within.height) : Infinity,
+  );
   return r - x >= 2 && btm - y >= 2 ? { x, y, width: r - x, height: btm - y } : undefined;
 }
 
@@ -129,10 +141,12 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
       (id) => ({
         text: window.__ca11yVisual.textViewportBox(id),
         viewport: window.__ca11yVisual.viewportSize(),
+        // Text in a frame is only seen through the frame: capture no more than that.
+        frame: window.__ca11yVisual.frameBounds(id),
       }),
       c.id,
     );
-    const clip = at.text && clampClip(at.text, 2, at.viewport);
+    const clip = at.text && clampClip(at.text, 2, at.viewport, MAX_CLIP, at.frame);
     if (!at.text || !clip) continue;
     const shown = await viewportShot(page, clip);
     await page.evaluate((id) => window.__ca11yVisual.setHidden(id, true), c.id);

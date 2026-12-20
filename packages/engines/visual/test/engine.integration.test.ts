@@ -1,7 +1,8 @@
-import type { PassInput } from '@clear-a11y/browser';
+import { installHelpers, type PassInput } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createVisualEngine } from '../src/index.js';
+import { installComposedTree } from '../src/lib/composed.js';
 
 const harness = fixtureHarness();
 
@@ -36,6 +37,10 @@ const OK_PAGES = [
   'visual/text-spacing-clipped-ok.html',
   'visual/text-overlap-ok.html',
   'visual/contrast-over-background-ok.html',
+  // #188: text in a modern color syntax, in an open shadow root and in a same-origin frame.
+  'visual/contrast-modern-color-ok.html',
+  'visual/contrast-in-shadow-root-ok.html',
+  'visual/contrast-in-frame-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -208,6 +213,138 @@ describe('engine-visual (integration)', () => {
     it('does not duplicate axe on plain solid-color contrast', async () => {
       expectNoFinding(await scan('static/low-contrast.html'), {
         ruleId: 'visual/contrast-over-background',
+      });
+    });
+
+    describe('text the pixel pass used to skip (#188)', () => {
+      const passesOn = async (page: string): Promise<PassInput[]> => {
+        const fx = await harness.open(page);
+        const passes: PassInput[] = [];
+        fx.ctx.recordPass = (p) => passes.push(p);
+        expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+        await fx.close();
+        return passes;
+      };
+
+      it('measures a heading whose color is written in oklch', async () => {
+        const f = expectFinding(await scan('visual/contrast-modern-color.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#hero-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          threshold: 3,
+          color: 'oklch(0.97 0.01 90)',
+        });
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+      });
+
+      it('records passes for oklch and color-mix() text (ADR 0003)', async () => {
+        const passes = await passesOn('visual/contrast-modern-color-ok.html');
+        const bySelector = Object.fromEntries(passes.map((p) => [p.selector, p.evidence?.data]));
+        expect(bySelector['#hero-title']).toMatchObject({ color: 'oklch(0.99 0 0)' });
+        // color-mix() is reported by Chromium as color(srgb ...).
+        expect(String(bySelector['#hero-note']?.['color'])).toMatch(/^color\(srgb /);
+      });
+
+      it('measures text inside an open shadow root', async () => {
+        const f = expectFinding(await scan('visual/contrast-in-shadow-root.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#spring-promo >>> #promo-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+      });
+
+      it('measures text inside a same-origin frame, where the frame shows it', async () => {
+        const f = expectFinding(await scan('visual/contrast-in-frame.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#promo-frame >>> #frame-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+      });
+
+      it('records passes inside shadow roots and frames, with the selectors axe uses', async () => {
+        // The same selector form as engine-static's flattened axe targets, so a pass settles
+        // axe's "background could not be determined" question for that text.
+        expect(
+          (await passesOn('visual/contrast-in-shadow-root-ok.html')).map((p) => p.selector),
+        ).toEqual(['#spring-promo >>> #promo-title']);
+        expect((await passesOn('visual/contrast-in-frame-ok.html')).map((p) => p.selector)).toEqual(
+          ['#promo-frame >>> #frame-title'],
+        );
+      });
+
+      it('walks open shadow roots in tree order (the composed tree)', async () => {
+        const fx = await harness.open('visual/contrast-in-shadow-root.html');
+        await fx.page.evaluate(installHelpers);
+        await fx.page.evaluate(installComposedTree);
+        const walk = await fx.page.evaluate(() => {
+          const C = window.__ca11yComposed;
+          const els = C.elements();
+          const host = document.getElementById('spring-promo') as Element;
+          const title = els.find((e) => e.id === 'promo-title') as Element;
+          const hero = title.parentElement as Element;
+          return {
+            ids: els.map((e) => e.id).filter(Boolean),
+            selector: C.selector(title),
+            heroParentIsHost: C.parent(hero) === host,
+            hostContainsTitle: C.contains(host, title),
+            closestMain: C.closest(title, 'main')?.localName,
+            inShadow: C.root(title) !== document,
+            frame: C.frame(title),
+          };
+        });
+        await fx.close();
+        expect(walk).toEqual({
+          ids: ['spring-promo', 'promo-title'],
+          selector: '#spring-promo >>> #promo-title',
+          heroParentIsHost: true,
+          hostContainsTitle: true,
+          closestMain: 'main',
+          inShadow: true,
+          frame: { x: 0, y: 0 },
+        });
+      });
+
+      it('walks same-origin frames and places their content in the top viewport', async () => {
+        const fx = await harness.open('visual/contrast-in-frame.html');
+        for (const frame of fx.page.frames()) await frame.evaluate(installHelpers);
+        await fx.page.evaluate(installComposedTree);
+        const walk = await fx.page.evaluate(() => {
+          const C = window.__ca11yComposed;
+          const els = C.elements();
+          const frame = document.getElementById('promo-frame') as HTMLIFrameElement;
+          const title = els.find((e) => e.id === 'frame-title') as Element;
+          const r = frame.getBoundingClientRect();
+          return {
+            ids: els.map((e) => e.id).filter(Boolean),
+            selector: C.selector(title),
+            rootParentIsFrame: C.parent(title.ownerDocument.documentElement) === frame,
+            frameContainsTitle: C.contains(frame, title),
+            frames: C.frameDocuments().length,
+            color: C.style(title).color,
+            offset: C.frame(title),
+            frameBox: { x: r.x, y: r.y, width: frame.clientWidth, height: frame.clientHeight },
+          };
+        });
+        await fx.close();
+        expect(walk).toMatchObject({
+          ids: ['promo-frame', 'frame-title'],
+          selector: '#promo-frame >>> #frame-title',
+          rootParentIsFrame: true,
+          frameContainsTitle: true,
+          frames: 1,
+          color: 'rgb(255, 255, 255)',
+        });
+        // The frame has no border or padding: its content starts at its box.
+        expect(walk.offset).toEqual({
+          x: walk.frameBox.x,
+          y: walk.frameBox.y,
+          bounds: walk.frameBox,
+        });
       });
     });
 

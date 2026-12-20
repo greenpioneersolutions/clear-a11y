@@ -1,0 +1,6 @@
+{
+  "page": "visual/contrast-in-shadow-root-ok.html",
+  "title": "Spring sale: promo card web component with white text on a dark gradient",
+  "correctPattern": true,
+  "issues": []
+}
