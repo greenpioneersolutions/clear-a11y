@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: toggles whose state follows their look</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 24px; }
+      .row { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+      .switch {
+        position: relative; display: inline-block; width: 52px; height: 28px;
+        border: 2px solid #4a4a4a; border-radius: 16px; background: #fff; cursor: pointer;
+      }
+      .switch::after {
+        content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+        border-radius: 50%; background: #4a4a4a;
+      }
+      .switch[aria-checked='true'] { background: #1a5fb4; border-color: #1a5fb4; }
+      .switch[aria-checked='true']::after { left: 27px; background: #fff; }
+      .box {
+        display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+        border: 2px solid #4a4a4a; border-radius: 4px; background: #fff; cursor: pointer; font-weight: 700;
+      }
+      .box[aria-checked='mixed']::before { content: '\2013'; }
+      .box[aria-checked='true']::before { content: '\2713'; }
+      button { font: inherit; padding: 6px 12px; border: 1px solid #4a4a4a; border-radius: 4px; background: #fff; color: #1a1a1a; }
+      button[aria-pressed='true'] { border-width: 3px; font-weight: 700; background: #e8eef7; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Notification settings</h1>
+      <!-- Correct pattern for at/toggle-state-not-updated: each control is styled from its state
+           attribute, and the handler updates the attribute, so the look and the state can't
+           disagree. -->
+      <div class="row">
+        <span id="orders-label">Email me about new orders</span>
+        <div id="orders-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="orders-label" tabindex="0"></div>
+      </div>
+      <div class="row">
+        <span id="topics-label">All topics</span>
+        <div id="topics-box" class="box" role="checkbox" aria-checked="mixed" aria-labelledby="topics-label" tabindex="0"></div>
+      </div>
+      <div class="row">
+        <button id="digest-button" type="button" aria-pressed="false">Weekly digest</button>
+      </div>
+    </main>
+    <script>
+      const sw = document.getElementById('orders-switch');
+      const flipSwitch = () =>
+        sw.setAttribute('aria-checked', sw.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+      sw.addEventListener('click', flipSwitch);
+      sw.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipSwitch(); }
+      });
+
+      const box = document.getElementById('topics-box');
+      const next = { mixed: 'true', true: 'false', false: 'true' };
+      const flipBox = () => box.setAttribute('aria-checked', next[box.getAttribute('aria-checked')]);
+      box.addEventListener('click', flipBox);
+      box.addEventListener('keydown', (e) => {
+        if (e.key === ' ') { e.preventDefault(); flipBox(); }
+      });
+
+      const digest = document.getElementById('digest-button');
+      digest.addEventListener('click', () => {
+        digest.setAttribute('aria-pressed', digest.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      });
+    </script>
+  </body>
+</html>

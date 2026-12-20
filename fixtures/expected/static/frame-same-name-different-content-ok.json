@@ -1,0 +1,6 @@
+{
+  "page": "static/frame-same-name-different-content-ok.html",
+  "title": "Correct pattern: the same map shown twice under one name",
+  "correctPattern": true,
+  "issues": []
+}

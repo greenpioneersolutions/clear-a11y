@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Mount } from '../components/Mount.js';
 import { Pager } from '../components/Pager.js';
 import {
@@ -56,6 +56,18 @@ export function FindingsView(props: FindingsViewProps) {
   const [returnKey, setReturnKey] = useState<string | undefined>(undefined);
   const focusReturn = useRef(false);
   const returnRow = useRef<HTMLAnchorElement>(null);
+  // Regrouping or choosing a tier changes the count in the list's heading ("Pages (3)"), away
+  // from the control: a status message (WCAG 4.1.3). It is said through a polite region that is
+  // on the page from the start, and only after the user changes something, not on load.
+  const [said, setSaid] = useState('');
+  const changed = useRef(false);
+  useEffect(() => {
+    if (!changed.current) {
+      changed.current = true;
+      return;
+    }
+    setSaid(`${GROUP_PLURAL[group]}: ${groups.length}`);
+  }, [group, tier]);
   const anchorKey = selected?.key ?? returnKey;
   const anchorIndex = anchorKey === undefined ? -1 : groups.findIndex((g) => g.key === anchorKey);
   // The page is worked out while rendering, not in an effect, so the wrong page never shows
@@ -118,6 +130,9 @@ export function FindingsView(props: FindingsViewProps) {
           </select>
         </div>
       </div>
+      <p role="status" aria-atomic="true" class="visually-hidden">
+        {said}
+      </p>
       <div class="ca-panes" data-detail={selected ? 'true' : 'false'}>
         <section class="ca-list" aria-labelledby="ca-list-h">
           <h3 id="ca-list-h">

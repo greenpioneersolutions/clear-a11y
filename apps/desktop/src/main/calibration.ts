@@ -13,13 +13,19 @@ import { readJsonFile, writeJsonFile } from './json-file.js';
  * question again replaces the earlier answer. Answers never change a finding's tier.
  *
  * Rows come from two places: the Review questions view (`answer` only) and live review in a
- * browser window (`answer` plus `verdict`). Both use the calibration format of
- * `@clear-a11y/review` (ADR 0019).
+ * browser window (`answer` plus `verdict`, and `appliedFromGroup` for answers copied from a group
+ * decision). Both use the calibration format of `@clear-a11y/review` (ADR 0019).
  */
 export interface CalibrationStore {
   readonly kind: 'sqlite' | 'json';
   save(answer: CalibrationAnswer): Promise<CalibrationAnswer>;
   get(findingId: string): Promise<CalibrationAnswer | undefined>;
+  /**
+   * Drops `answer` when the store still holds exactly that answer (same finding, scan and answer
+   * time): a live review withdrew it (#177). A newer answer for the finding is kept. Returns
+   * whether a row was dropped.
+   */
+  withdraw(answer: CalibrationAnswer): Promise<boolean>;
   list(): Promise<CalibrationAnswer[]>;
   close(): Promise<void>;
 }
@@ -36,16 +42,23 @@ export const CALIBRATION_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS calibration_an
   verdict      TEXT CHECK (verdict IN ('confirmed', 'rejected', 'skipped')),
   note         TEXT,
   answered_at  TEXT NOT NULL,
-  app_version  TEXT NOT NULL
+  app_version  TEXT NOT NULL,
+  applied_from_group TEXT
 )`;
 
-/** Databases made before live review have no `verdict` column: add it (older rows keep NULL). */
+/**
+ * Adds the columns older databases lack (older rows keep NULL): `verdict` (databases made before
+ * live review) and `applied_from_group` (made before group verdicts, #177).
+ */
 export function migrateCalibrationTable(db: Pick<DatabaseSync, 'exec' | 'prepare'>): void {
   const columns = db.prepare('PRAGMA table_info(calibration_answers)').all() as { name: string }[];
   if (!columns.some((c) => c.name === 'verdict')) {
     db.exec(
       "ALTER TABLE calibration_answers ADD COLUMN verdict TEXT CHECK (verdict IN ('confirmed', 'rejected', 'skipped'))",
     );
+  }
+  if (!columns.some((c) => c.name === 'applied_from_group')) {
+    db.exec('ALTER TABLE calibration_answers ADD COLUMN applied_from_group TEXT');
   }
 }
 
@@ -64,6 +77,7 @@ interface Row {
   note: string | null;
   answered_at: string;
   app_version: string;
+  applied_from_group: string | null;
 }
 
 function fromRow(row: Row): CalibrationAnswer {
@@ -78,6 +92,7 @@ function fromRow(row: Row): CalibrationAnswer {
     answer: row.answer,
     ...(row.verdict !== null ? { verdict: row.verdict } : {}),
     ...(row.note !== null ? { note: row.note } : {}),
+    ...(row.applied_from_group !== null ? { appliedFromGroup: row.applied_from_group } : {}),
     answeredAt: row.answered_at,
     appVersion: row.app_version,
   }) as CalibrationAnswer;
@@ -93,13 +108,16 @@ export async function createSqliteCalibrationStore(path: string): Promise<Calibr
   migrateCalibrationTable(db);
   const upsert = db.prepare(
     `INSERT INTO calibration_answers
-       (finding_id, scan_id, rule_id, engine, wcag, tier_at_time, confidence, answer, verdict, note, answered_at, app_version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (finding_id, scan_id, rule_id, engine, wcag, tier_at_time, confidence, answer, verdict, note, answered_at, app_version, applied_from_group)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(finding_id) DO UPDATE SET
        scan_id = excluded.scan_id, rule_id = excluded.rule_id, engine = excluded.engine,
        wcag = excluded.wcag, tier_at_time = excluded.tier_at_time, confidence = excluded.confidence,
        answer = excluded.answer, verdict = excluded.verdict, note = excluded.note, answered_at = excluded.answered_at,
-       app_version = excluded.app_version`,
+       app_version = excluded.app_version, applied_from_group = excluded.applied_from_group`,
+  );
+  const remove = db.prepare(
+    'DELETE FROM calibration_answers WHERE finding_id = ? AND scan_id = ? AND answered_at = ?',
   );
   const one = db.prepare('SELECT * FROM calibration_answers WHERE finding_id = ?');
   const all = db.prepare('SELECT * FROM calibration_answers ORDER BY answered_at, finding_id');
@@ -121,8 +139,12 @@ export async function createSqliteCalibrationStore(path: string): Promise<Calibr
         answer.note ?? null,
         answer.answeredAt,
         answer.appVersion,
+        answer.appliedFromGroup ?? null,
       );
       return answer;
+    },
+    async withdraw(answer) {
+      return Number(remove.run(answer.findingId, answer.scanId, answer.answeredAt).changes) > 0;
     },
     async get(findingId) {
       const row = one.get(findingId) as Row | undefined;
@@ -164,6 +186,16 @@ export function createJsonCalibrationStore(file: string): CalibrationStore {
       map.set(answer.findingId, answer);
       await writeJsonFile(file, { version: 1, answers: [...map.values()] });
       return answer;
+    },
+    async withdraw(answer) {
+      const map = await load();
+      const held = map.get(answer.findingId);
+      if (!held || held.scanId !== answer.scanId || held.answeredAt !== answer.answeredAt) {
+        return false;
+      }
+      map.delete(answer.findingId);
+      await writeJsonFile(file, { version: 1, answers: [...map.values()] });
+      return true;
     },
     async get(findingId) {
       return (await load()).get(findingId);

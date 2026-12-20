@@ -66,8 +66,27 @@ export interface ContrastCandidate {
    * box drawn over other content, like a tooltip), `obscured` (another element covers part of the
    * text).
    */
-  reason: 'background-image' | 'overlap' | 'obscured';
+  reason: 'background-image' | 'overlap' | 'obscured' | 'solid';
   text: string;
+  /**
+   * Set when the element's own text is only symbols (an arrow, a check mark): axe-core leaves
+   * those open ("only non-text characters") on any background, so they are measured even on a
+   * solid one (`reason: 'solid'`), against SC 1.4.11's 3:1. `alone`: the symbol is the only
+   * visible content of its link, button, cell, list item or parent.
+   */
+  symbols?: { alone: boolean };
+}
+
+/** The text-contrast candidates of a page view, and what the probe could not hand over. */
+export interface ContrastCandidates {
+  candidates: ContrastCandidate[];
+  /** More candidates were left after `max` (ADR 0026 `cap`). */
+  truncated: boolean;
+  /**
+   * Visible text the two-shot measurement can't handle yet: gradient text (`background-clip:
+   * text`) and a transparent text fill. Counted so the page view is marked incomplete.
+   */
+  unmeasured: number;
 }
 
 export interface NonTextCandidate {
@@ -174,7 +193,11 @@ export interface VisualProbe {
   /** Outermost fixed and sticky elements in the viewport, in viewport coordinates. */
   pinnedBars(): PinnedBar[];
   targets(equivalentSelectors: string[]): TargetInfo[];
-  contrastCandidates(max: number): ContrastCandidate[];
+  /**
+   * Up to `max` text elements whose background is not one solid color, then, in the slots left,
+   * elements whose own text is only symbols. Walks open shadow roots and same-origin frames.
+   */
+  contrastCandidates(max: number): ContrastCandidates;
   nonTextCandidates(max: number): NonTextCandidate[];
   hoverTriggers(max: number): HoverTrigger[];
   /** Links inside text, up to `max`, with their resting style and that of the text around them. */
@@ -555,6 +578,38 @@ export function installVisualProbe(): void {
     return rects;
   };
 
+  const POPUP_ROLES =
+    '[role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"], [role="tooltip"], ' +
+    '[role="tree"], [role="grid"]';
+  /** True when a control with `aria-expanded="true"` opens this element (`aria-controls`). */
+  const openedByControl = (el: Element): boolean => {
+    if (!el.id) return false;
+    try {
+      const sel = `[aria-expanded="true"][aria-controls~="${CSS.escape(el.id)}"]`;
+      return !!C.root(el).querySelector(sel);
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * The open popup an element is drawn in, or undefined for page content: the nearest absolutely
+   * or fixed positioned ancestor (or the element) that is a listbox, menu, dialog, tooltip, tree
+   * or grid, an open popover, or what an expanded control opens. A popup laid over the page is
+   * meant to cover it, so the overlap checks don't compare the two.
+   */
+  const popupLayer = (el: Element): number | undefined => {
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const position = C.style(n).position;
+      if (position !== 'absolute' && position !== 'fixed') continue;
+      if (n.matches(POPUP_ROLES) || popoverOpen(n) === true || openedByControl(n)) return idOf(n);
+    }
+    return undefined;
+  };
+  const withLayer = (box: TextBox, el: Element): TextBox => {
+    const layer = popupLayer(el);
+    return layer === undefined ? box : { ...box, layer };
+  };
+
   const textBoxes = (maxText: number, maxControls: number): TextBox[] => {
     renderCache.clear();
     fixedCache.clear();
@@ -574,7 +629,9 @@ export function installVisualProbe(): void {
       const rects = ownTextRects(el, texts, clipBoxOf(el));
       if (!rects.length) continue;
       count++;
-      out.push({ id: idOf(el), selector, kind: 'text', rects, ancestors: ancestorIds(el) });
+      out.push(
+        withLayer({ id: idOf(el), selector, kind: 'text', rects, ancestors: ancestorIds(el) }, el),
+      );
     }
     let controls = 0;
     for (const el of composed) {
@@ -595,7 +652,12 @@ export function installVisualProbe(): void {
         .filter((c): c is Box => !!c);
       if (!rects.length) continue;
       controls++;
-      out.push({ id: idOf(el), selector, kind: 'control', rects, ancestors: ancestorIds(el) });
+      out.push(
+        withLayer(
+          { id: idOf(el), selector, kind: 'control', rects, ancestors: ancestorIds(el) },
+          el,
+        ),
+      );
     }
     return out;
   };
@@ -1187,20 +1249,61 @@ export function installVisualProbe(): void {
     return false;
   };
 
-  const contrastCandidates = (max: number): ContrastCandidate[] => {
+  /**
+   * Mirrors `isSymbolOnlyText` (rules/symbol-contrast.ts), which the page can't import: up to 8
+   * code points, no letter or digit in any script, no color emoji.
+   */
+  const isSymbols = (text: string): boolean => {
+    const t = text.trim();
+    if (!t || t.length > 16 || Array.from(t).length > 8) return false;
+    return !/[\p{L}\p{N}\p{Emoji_Presentation}\uFE0F]/u.test(t);
+  };
+  const SYMBOL_CONTEXT =
+    'a[href], button, [role="button"], [role="link"], td, th, li, label, summary, caption';
+  /**
+   * True when the symbol is the only visible content of its link, button, cell or list item (or
+   * of its parent): text that is visually hidden (`.visually-hidden`) doesn't count, because
+   * sighted users only have the symbol.
+   */
+  const symbolAlone = (el: Element): boolean => {
+    const context = C.closest(el, SYMBOL_CONTEXT) ?? C.parent(el) ?? el;
+    const walker = el.ownerDocument.createTreeWalker(context, NodeFilter.SHOW_TEXT);
+    let shown = '';
+    for (let n = walker.nextNode(); n && shown.length <= 64; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || SKIP_TEXT.has(parent.tagName) || !isRendered(parent)) continue;
+      shown += n.textContent ?? '';
+    }
+    return isSymbols(shown);
+  };
+
+  const contrastCandidates = (max: number): ContrastCandidates => {
+    // `0` switches the check off (the run is then narrowed, not capped).
+    if (max <= 0) return { candidates: [], truncated: false, unmeasured: 0 };
     renderCache.clear();
     const out: ContrastCandidate[] = [];
+    const symbols: ContrastCandidate[] = [];
+    let truncated = false;
+    let unmeasured = 0;
     const sx = window.scrollX;
     const sy = window.scrollY;
     // Text in open shadow roots and same-origin frames too (#188): C.elements() walks into them.
     for (const el of C.elements()) {
-      if (out.length >= max) break;
       if (SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
       const texts = ownText(el);
       if (!texts.length || !H.isVisible(el) || !isRendered(el)) continue;
       const cs = C.style(el);
-      if (alphaOf(cs.color) === 0 || alphaOf(cs.webkitTextFillColor || cs.color) === 0) continue;
-      if (cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text') continue;
+      if (alphaOf(cs.color) === 0) continue;
+      // Gradient text and a transparent fill have no one text color to compare: not measured
+      // yet, so the page view is marked incomplete instead of passing silently (#188).
+      if (
+        alphaOf(cs.webkitTextFillColor || cs.color) === 0 ||
+        cs.backgroundClip === 'text' ||
+        cs.webkitBackgroundClip === 'text'
+      ) {
+        unmeasured++;
+        continue;
+      }
       const selector = C.selector(el);
       if (!selector) continue;
       // Ranges and rects of text in a frame are in the frame's viewport: shift them to the top's.
@@ -1231,13 +1334,21 @@ export function installVisualProbe(): void {
       if (!fr) continue;
       el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const fr2 = first.getClientRects()[0] ?? fr;
+      // axe-core leaves text that is only symbols open on any background (#188).
+      const symbolOnly = isSymbols(texts.map((t) => t.textContent ?? '').join(''));
       const reason =
         nonSolidReason(el, { x: fr2.x + fr2.width / 2, y: fr2.y + fr2.height / 2 }) ??
-        (textObscured(el, texts) ? 'obscured' : drawnOverContent(el) ? 'overlap' : undefined);
+        (textObscured(el, texts) ? 'obscured' : drawnOverContent(el) ? 'overlap' : undefined) ??
+        (symbolOnly ? 'solid' : undefined);
       if (!reason) continue;
+      // Every slot is taken and one more candidate was found: the cap left text unmeasured.
+      if (out.length >= max) {
+        truncated = true;
+        break;
+      }
       let opacity = 1;
       for (let n: Element | null = el; n; n = C.parent(n)) opacity *= Number(C.style(n).opacity);
-      out.push({
+      const candidate: ContrastCandidate = {
         id: idOf(el),
         selector,
         clip: union,
@@ -1247,10 +1358,16 @@ export function installVisualProbe(): void {
         fontWeight: Number(cs.fontWeight) || 400,
         reason,
         text: (el.textContent ?? '').trim().slice(0, 80),
-      });
+        ...(symbolOnly ? { symbols: { alone: symbolAlone(el) } } : {}),
+      };
+      // Symbols take only the slots text on images, gradients and overlaps leaves free.
+      if (!symbolOnly) out.push(candidate);
+      else if (symbols.length <= max) symbols.push(candidate);
     }
     window.scrollTo(sx, sy);
-    return out;
+    const room = Math.max(0, max - out.length);
+    if (symbols.length > room) truncated = true;
+    return { candidates: [...out, ...symbols.slice(0, room)], truncated, unmeasured };
   };
 
   const nonTextCandidates = (max: number): NonTextCandidate[] => {

@@ -79,6 +79,42 @@ export class Cdp {
     }
   }
 
+  /**
+   * The accessible name, role and states (`expanded`, `pressed`, `checked`, `selected`) the
+   * browser computes for the element a CSS selector finds in the top-level document, or undefined
+   * when there is no such element or it is not in the tree. States the browser derives itself,
+   * such as a popover invoker's `expanded`, are included.
+   */
+  async axNodeOf(
+    selector: string,
+  ): Promise<{ name: string; role: string; states: Record<string, string> } | undefined> {
+    try {
+      const { root } = await this.session.send('DOM.getDocument', { depth: 0 });
+      const { nodeId } = await this.session.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector,
+      });
+      if (!nodeId) return undefined;
+      const { nodes } = await this.session.send('Accessibility.getPartialAXTree', {
+        nodeId,
+        fetchRelatives: false,
+      });
+      const node = (nodes as unknown as RawAxNode[]).find((n) => !n.ignored);
+      if (!node) return undefined;
+      const states: Record<string, string> = {};
+      for (const p of node.properties ?? [])
+        if (['expanded', 'pressed', 'checked', 'selected'].includes(p.name))
+          states[p.name] = String(p.value?.value);
+      return {
+        name: typeof node.name?.value === 'string' ? node.name.value : '',
+        role: typeof node.role?.value === 'string' ? node.role.value : '',
+        states,
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
   async close(): Promise<void> {
     // Best effort: the page may already be closed.
     await this.session

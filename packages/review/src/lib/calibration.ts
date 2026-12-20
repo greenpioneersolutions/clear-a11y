@@ -81,6 +81,63 @@ export function toCalibrationAnswer(
   });
 }
 
+/** The verdicts a session gave itself (not carried, #178) on in-scope findings, by finding id. */
+function ownVerdicts(session: ReviewSession): Map<string, { finding: Finding; verdict: Verdict }> {
+  const out = new Map<string, { finding: Finding; verdict: Verdict }>();
+  for (const finding of inScope(session)) {
+    const verdict = session.verdicts[finding.id];
+    if (verdict && !verdict.carried) out.set(finding.id, { finding, verdict });
+  }
+  return out;
+}
+
+const sameVerdict = (a: Verdict, b: Verdict) =>
+  a.verdict === b.verdict &&
+  a.decidedAt === b.decidedAt &&
+  (a.note ?? '') === (b.note ?? '') &&
+  a.group?.key === b.group?.key &&
+  a.group?.applied === b.group?.applied;
+
+export interface CalibrationChanges {
+  /** Answers to store: verdicts this session gave that are new or changed since `before`. */
+  save: CalibrationAnswer[];
+  /**
+   * Answers stored for `before` that the session withdrew: a disagreeing spot-check, a new group
+   * decision or a skipped representative removed a verdict copied from a group decision (#177).
+   * Each is the answer as it was stored, so a store can drop exactly that row and keep any newer
+   * answer given elsewhere for the same finding.
+   */
+  withdrawn: CalibrationAnswer[];
+}
+
+/**
+ * What changed in a session's calibration answers between two saves, for a store that keeps one
+ * answer per finding (the desktop app's `calibration_answers`). After applying it, the answers the
+ * store holds for the session match `sessionCalibration(after)`: verdicts carried from an earlier
+ * session (#178) are never stored again, and withdrawn verdicts are dropped. Pure.
+ */
+export function calibrationChanges(
+  before: ReviewSession,
+  after: ReviewSession,
+  scanId: string,
+  appVersion: string,
+): CalibrationChanges {
+  const was = ownVerdicts(before);
+  const now = ownVerdicts(after);
+  const save: CalibrationAnswer[] = [];
+  for (const [id, { finding, verdict }] of now) {
+    const old = was.get(id);
+    if (!old || !sameVerdict(old.verdict, verdict)) {
+      save.push(toCalibrationAnswer(finding, verdict, scanId, appVersion));
+    }
+  }
+  const withdrawn: CalibrationAnswer[] = [];
+  for (const [id, { finding, verdict }] of was) {
+    if (!now.has(id)) withdrawn.push(toCalibrationAnswer(finding, verdict, scanId, appVersion));
+  }
+  return { save, withdrawn };
+}
+
 /**
  * Every verdict given in a session as a calibration export (scan id = the session id). Verdicts
  * carried from an earlier session (#178) are left out: they are in that session's export already,

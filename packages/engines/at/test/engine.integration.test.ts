@@ -1294,6 +1294,39 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('toggle states and names that follow the control (4.1.2, #189)', () => {
+    it('finds a switch, a mixed checkbox and a toggle button whose state never changes', async () => {
+      const findings = await scan('at/toggle-state-not-updated.html');
+      for (const selector of ['#orders-switch', '#topics-box', '#digest-button']) {
+        const f = expectFinding(findings, { ruleId: 'at/toggle-state-not-updated', selector });
+        expect(f.tier).toBe('violation');
+        expect(f.wcag).toEqual(['4.1.2']);
+      }
+      expect(await scan('at/toggle-state-not-updated-ok.html')).toEqual([]);
+    });
+
+    it('finds a button whose look toggles with no pressed state', async () => {
+      const f = expectFinding(await scan('at/toggle-state-missing.html'), {
+        ruleId: 'at/toggle-state-missing',
+        selector: '#favourite',
+      });
+      expect(f.tier).toBe('likely');
+      expect(await scan('at/toggle-state-missing-ok.html')).toEqual([]);
+    });
+
+    it('finds a play button whose name stays "Play" while it shows pause (F20)', async () => {
+      const findings = await scan('at/name-not-updated.html');
+      const f = expectFinding(findings, {
+        ruleId: 'at/name-not-updated',
+        selector: '#play-button',
+      });
+      expect(f.evidence.data?.['kind']).toBe('icon');
+      // One finding for the button: the stale name, not also a missing pressed state.
+      expectNoFinding(findings, { ruleId: 'at/toggle-state-missing' });
+      expect(await scan('at/name-not-updated-ok.html')).toEqual([]);
+    });
+  });
+
   describe('reports nothing on any correct-pattern page and no stray violations elsewhere', () => {
     const pages = expectedPages();
 

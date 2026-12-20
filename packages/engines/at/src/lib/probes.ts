@@ -14,16 +14,24 @@ import {
   expandedStateMissingRule,
   toggledContent,
 } from '../rules/expanded-state-missing.js';
+import { detectToggleStateMissing, toggleStateMissingRule } from '../rules/toggle-state-missing.js';
 import { formatAnnouncements, reduceAnnouncements } from './announcements.js';
+import { Cdp } from './cdp.js';
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
 import { hasReadableText } from './normalize-name.js';
 import { probeInteractions, type ProbeDriver } from './interaction-probes.js';
 import { installListenerSpy } from './listener-spy.js';
+import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
+import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
 import { judgeStatusMessages, type StatusObservation } from './status-messages.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
+import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher, type WatchedMessage } from './transient-messages.js';
+
+/** The document an action started in, marked so a replacement is told apart. */
+type ActDocument = Document & { __clearA11yActing?: boolean };
 
 /** What triggered an observed announcement (ADR 0018 observations). */
 type TriggerAction = 'press' | 'submit' | 'replay' | 'input' | 'change';
@@ -242,21 +250,30 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     listenLate: boolean,
     perform: () => Promise<void>,
   ): Promise<StatusObservation | undefined> {
-    const found = await this.page.evaluate(
+    const before = await this.page.evaluate(
       ([sel, first]) => {
         const el = document.querySelector(sel);
-        if (!el) return false;
+        if (!el) return null;
         if (first) (el as HTMLElement).focus();
         window.__clearA11yAt!.mark(el);
         window.__clearA11yTransient?.mark(el);
         if (!first) (el as HTMLElement).focus();
-        return true;
+        // Marks this document, so a new one that replaced it is told apart after the action.
+        (document as ActDocument).__clearA11yActing = true;
+        return { href: location.href };
       },
       [selector, focusFirst] as const,
     );
-    if (!found) return undefined;
+    if (!before) return undefined;
     await perform();
-    if (this.navigated) return undefined;
+    // Read in the page, not from the navigation event, which may arrive after this check.
+    const after = await this.page
+      .evaluate(() => ({
+        href: location.href,
+        sameDocument: (document as ActDocument).__clearA11yActing === true,
+      }))
+      .catch(() => null);
+    if (this.navigated || actionLeftPage(before, after)) return undefined;
     const obs = await this.settleWatched(listenLate).catch(() => undefined);
     if (obs) this.observe(obs.report, { selector, action });
     return obs;
@@ -296,38 +313,129 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
   /**
    * Button probe (default state): press each button, watch what changes. Toggles without
    * aria-expanded, silent status messages and live regions inserted with content are reported.
+   * The button itself is read before and after each press (look, visible text, icon, accessible
+   * name, state attributes): when it changed, it is pressed a second time, and a look that toggles
+   * without a state, a stale `aria-pressed` and a name that doesn't follow its label are reported.
    */
   async probeButtons(): Promise<Finding[]> {
     if (this.config.probeButtons === 0) return [];
     const findings: Finding[] = [];
     await this.fresh();
     const buttons = await this.buttons(this.config.probeButtons);
-    let dirty = false;
-    for (const button of buttons) {
-      if (this.outOfTime()) break;
-      if (dirty) {
-        await this.fresh();
-        dirty = false;
+    const cdp = await Cdp.open(this.page).catch(() => undefined);
+    try {
+      let dirty = false;
+      for (const button of buttons) {
+        if (this.outOfTime()) break;
+        if (dirty) {
+          await this.fresh();
+          dirty = false;
+        }
+        const before = cdp ? await this.snapshot(cdp, button.selector) : undefined;
+        const watched = await this.pressWatched(button.selector);
+        if (!watched) {
+          dirty = true;
+          continue;
+        }
+        const first = watched.report;
+        const after = before && cdp ? await this.snapshot(cdp, button.selector, before) : undefined;
+        const changedSelf = !!before && !!after && controlChanged(before, after);
+        // A change with a timer still pending (a "Copied!" look that goes away) is not a toggle.
+        const selfChanged = changedSelf && !(await this.timerPending());
+        let reverted = false;
+        let again: ControlSnapshot | undefined;
+        let pressedTwice = false;
+        const disclosure = toggledContent(first).length > 0;
+        if (disclosure || selfChanged) {
+          // Only to see whether the press undoes itself: no need to wait for late messages.
+          const second = await this.press(button.selector, 'press', false);
+          pressedTwice = true;
+          if (disclosure) reverted = second?.reverted ?? false;
+          if (second && selfChanged && cdp)
+            again = await this.snapshot(cdp, button.selector, 'always');
+        }
+        // Anything that changed visibility and wasn't undone leaves the page in another state.
+        dirty = first.shown.length + first.hidden.length > 0 && !reverted;
+        if (first.changedText.length || first.insertedWithContent.length) dirty = true;
+        if (watched.messages.length) dirty = true;
+        if (changedSelf && (!again || controlChanged(before!, again))) dirty = true;
+        if (pressedTwice && this.navigated) dirty = true;
+        findings.push(...this.judgeButton(button, watched, reverted));
+        if (before && after && again)
+          findings.push(...this.judgeToggle(button, [before, after, again], first));
       }
-      const watched = await this.pressWatched(button.selector);
-      if (!watched) {
-        dirty = true;
-        continue;
-      }
-      const first = watched.report;
-      let reverted = false;
-      if (toggledContent(first).length > 0) {
-        // Only to see whether the press undoes itself: no need to wait for late messages.
-        const second = await this.press(button.selector, 'press', false);
-        reverted = second?.reverted ?? false;
-      }
-      // Anything that changed visibility and wasn't undone leaves the page in another state.
-      dirty = first.shown.length + first.hidden.length > 0 && !reverted;
-      if (first.changedText.length || first.insertedWithContent.length) dirty = true;
-      if (watched.messages.length) dirty = true;
-      findings.push(...this.judgeButton(button, watched, reverted));
+    } finally {
+      await cdp?.close();
     }
     return findings;
+  }
+
+  /**
+   * True while a timeout the last action started is still due to fire (within 10 s): what the
+   * action changed may still change back on its own.
+   */
+  async timerPending(): Promise<boolean> {
+    return this.page
+      .evaluate(() => window.__clearA11yTransient?.due(10_000) ?? false)
+      .catch(() => true);
+  }
+
+  /** Reads a control as it looks and is exposed now (see `snapshotControl`). */
+  snapshot(
+    cdp: Cdp,
+    selector: string,
+    confirm?: ControlSnapshot | 'always',
+  ): Promise<ControlSnapshot | undefined> {
+    return snapshotControl(this.page, cdp, selector, confirm);
+  }
+
+  /** at/toggle-state-not-updated (aria-pressed), at/toggle-state-missing and at/name-not-updated. */
+  private judgeToggle(
+    button: ButtonInfo,
+    steps: [ControlSnapshot, ControlSnapshot, ControlSnapshot],
+    first: ProbeReport,
+  ): Finding[] {
+    const [s0] = steps;
+    const name = s0.name || button.name;
+    const label = name ? quote(name) : button.selector;
+    if (s0.state['aria-pressed'] !== null) {
+      const stale = judgeToggleState(this.ctx, button.selector, 'button', 'aria-pressed', steps);
+      if (stale) return [stale];
+    }
+    // A press that shows or hides a section is a disclosure: at/expanded-state-missing's concern.
+    const revealsContent = toggledContent(first).length > 0;
+    if (revealsContent) return [];
+    const stale = judgeStaleName(this.ctx, button.selector, 'button', steps);
+    if (stale) return [stale];
+    if (
+      detectToggleStateMissing({
+        declaresState: button.declaresState || s0.stateText !== '',
+        revealsContent,
+        steps: steps.map((s) => ({
+          look: s.look,
+          stable: s.stable,
+          name: s.name,
+          text: s.text,
+          state: s.stateText,
+          page: s.page,
+        })),
+      })
+    ) {
+      return [
+        atFinding(this.ctx, toggleStateMissingRule, {
+          selector: button.selector,
+          role: 'button',
+          ...(name ? { name } : {}),
+          confidence: 0.75,
+          message: `Pressing the ${label} button switches its look on, and pressing it again switches it off, but it has no aria-pressed and its name stays the same, so screen reader users can't tell whether it is on or off.`,
+          evidence: {
+            axTree: `button ${quote(name)} — no pressed state (look changed on press, and back on the second press)`,
+            data: { presses: 2, name, text: s0.text },
+          },
+        }),
+      ];
+    }
+    return [];
   }
 
   private judgeButton(

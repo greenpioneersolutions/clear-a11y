@@ -32,3 +32,38 @@ export const isOverlayKind = (kind: string | undefined): boolean =>
   kind !== undefined && OVERLAY_KINDS.includes(kind);
 export const isDialogKind = (kind: string | undefined): boolean =>
   kind !== undefined && DIALOG_KINDS.includes(kind);
+
+/**
+ * What the page shows about the content an overlay state opened (read in the page by
+ * `findOverlay`). The state explorer names a state after what was pressed and revealed, so a
+ * button that shows a list of links in the page flow (the APG disclosure navigation pattern)
+ * comes in as a `menu` state. Only content drawn over the page is an overlay that Escape should
+ * close.
+ */
+export interface OverlayLayerFacts {
+  /** `<dialog>`, `role="dialog"` or `role="alertdialog"`. */
+  dialog: boolean;
+  /** `aria-modal="true"`. */
+  modal: boolean;
+  /** `role="menu"` or `role="listbox"`: the APG menu button and combobox popups. */
+  popupRole: boolean;
+  /** An open `popover`, or anything else in the top layer. */
+  popover: boolean;
+  /**
+   * The content, or a box around it that doesn't also hold the trigger, has computed `position`
+   * `absolute` or `fixed`: it is taken out of the page flow and laid over it.
+   */
+  positioned: boolean;
+  /** Some page content that isn't one of its ancestors is painted under it. */
+  coversContent: boolean;
+}
+
+/**
+ * Pure: is the open content an overlay, so Escape is expected to close it? True for declared
+ * dialogs, modals, popup menus and listboxes and popovers, and for content positioned or painted
+ * over the page. False for content shown in the page flow, such as a disclosure navigation list,
+ * where the ARIA Authoring Practices ask for no Escape key.
+ */
+export function isOverlayLayer(f: OverlayLayerFacts): boolean {
+  return f.dialog || f.modal || f.popupRole || f.popover || f.positioned || f.coversContent;
+}

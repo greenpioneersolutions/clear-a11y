@@ -1,12 +1,12 @@
 ---
 id: at/error-not-associated
-title: Error message not associated with its field
+title: Error message not in the field's accessible name or description
 engine: engine-at
 wcag: [3.3.1, 1.3.1]
 tier: likely
 ---
 
-# Error message not associated with its field
+# Error message not in the field's accessible name or description
 
 **Rule:** `at/error-not-associated` · **WCAG:** 3.3.1, 1.3.1 · **Tier:** `likely` · **Engine:** `engine-at`
 

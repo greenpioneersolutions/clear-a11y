@@ -25,6 +25,8 @@ See [`src/rules/`](src/rules/) and the rule pages in [`docs/rules/static/`](../.
 
 axe-core reads the text in the HTML. For `label-content-name-mismatch` the engine also reads the text the page draws (`labelPieces` from `@clear-a11y/browser`): a result is dropped when the control's only text is an icon-font word or a single letter used as a symbol, and a `violation` becomes `needs-review` when part of the text is an icon-font word ([rule page](../../../docs/rules/static/label-content-name-mismatch.md)). The Chrome extension's Solo mode (`scanDocument`) does the same.
 
+For frames that share a name (ACT rule 4b1c6c), the engine reads every frame's accessible name (`aria-labelledby`, `aria-label`, `title`) and opens the frames it can read (same origin, loaded; `src/lib/frames.ts`). Frames that load the same address, or pages with the same document title or text, may share a name: axe's `frame-title-unique` question on them is dropped. Frames that load different pages are reported once as `static/frame-same-name-different-content` (`likely`; `needs-review` for a name that reads as an advertising slot), with axe's questions on them folded in (`evidence.data.alsoReportedBy`). Frames it can't read keep axe's question ([rule page](../../../docs/rules/static/frame-same-name-different-content.md)). `scanDocument` does the same.
+
 ## Development
 
 ```sh

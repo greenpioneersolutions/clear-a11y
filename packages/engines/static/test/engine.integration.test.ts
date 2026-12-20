@@ -76,6 +76,22 @@ describe('engine-static (integration)', () => {
     }
   });
 
+  it('settles frames that share a name from what they load (ACT 4b1c6c, #189)', async () => {
+    const named = expectFinding(await scan('static/frame-same-name-different-content.html'), {
+      ruleId: 'static/frame-same-name-different-content',
+      selector: '#shop-map-frame',
+    });
+    expect(named.tier).toBe('likely');
+    const titled = await scan('static/frame-title-duplicate.html');
+    const f = expectFinding(titled, {
+      ruleId: 'static/frame-same-name-different-content',
+      selector: '#shop-frame',
+    });
+    expect(f.evidence.data?.['alsoReportedBy']).toEqual(['static/frame-title-unique']);
+    expectNoFinding(titled, { ruleId: 'static/frame-title-unique' });
+    expect(await scan('static/frame-same-name-different-content-ok.html')).toEqual([]);
+  });
+
   it('produces no violations on the correct-pattern page', async () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });

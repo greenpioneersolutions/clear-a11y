@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: the same map shown twice under one name</title>
+  </head>
+  <body>
+    <main>
+      <h1>Find us</h1>
+      <!-- Correct pattern for static/frame-same-name-different-content: two frames may share a name
+           when they show the same page. axe-core's frame-title-unique asks about the shared title;
+           the static engine reads both frames, finds the same page, and drops the question. -->
+      <h2>On a phone</h2>
+      <iframe src="shop-map.html" title="Map of our shop at 12 Market Street" width="280" height="180"></iframe>
+      <h2>On a larger screen</h2>
+      <iframe src="shop-map.html" title="Map of our shop at 12 Market Street" width="280" height="180"></iframe>
+    </main>
+  </body>
+</html>

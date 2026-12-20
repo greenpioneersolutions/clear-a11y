@@ -1,0 +1,31 @@
+{
+  "page": "at/toggle-state-not-updated.html",
+  "title": "Notification settings: toggles whose state never changes",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/toggle-state-not-updated#1",
+      "wcag": ["4.1.2"],
+      "selector": "#orders-switch",
+      "layer": "at",
+      "description": "The switch slides on and off when pressed, but aria-checked stays false, so a screen reader always says off.",
+      "ruleId": "at/toggle-state-not-updated"
+    },
+    {
+      "id": "at/toggle-state-not-updated#2",
+      "wcag": ["4.1.2"],
+      "selector": "#topics-box",
+      "layer": "at",
+      "description": "The partly checked checkbox shows a tick and then an empty box when pressed, but aria-checked stays mixed.",
+      "ruleId": "at/toggle-state-not-updated"
+    },
+    {
+      "id": "at/toggle-state-not-updated#3",
+      "wcag": ["4.1.2"],
+      "selector": "#digest-button",
+      "layer": "at",
+      "description": "The Weekly digest toggle button looks pressed after a click, but aria-pressed stays false.",
+      "ruleId": "at/toggle-state-not-updated"
+    }
+  ]
+}

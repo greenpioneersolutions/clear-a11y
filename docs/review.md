@@ -27,7 +27,7 @@ clear-a11y review .clear-a11y/review/20261204-101500-1a2b3c4d
 
 The tester name defaults to `$CLEAR_A11Y_TESTER`, then your user name. It appears on the audit report.
 
-In the desktop app, open **Review questions** and press **Review live** for the chosen scan. It opens the same window and keeps one session per scan in the app's data folder. See [the desktop app](desktop.md).
+In the desktop app, open **Review questions** and press **Review live** for the chosen scan. It opens the same window and keeps one session per scan in the app's data folder. A new scan's session carries verdicts from earlier sessions of the same pages in that folder, as below. See [the desktop app](desktop.md).
 
 ## What you see
 
@@ -95,6 +95,8 @@ clear-a11y review .clear-a11y/review/<session id> --reopen-carried
 ```
 
 Each one is asked again, with the carried verdict shown as the earlier verdict. Use `--no-carry` when you start a session to ask everything from scratch.
+
+The desktop app's **Review live** carries the same way when it starts the review of a new scan: it reads the earlier sessions in its data folder (`review/<scan id>/`) that share a page with the scan. The progress line and the summary say how many verdicts were carried; go back with **Previous** in the review window to see or change one.
 
 **Rules that keep carried verdicts honest:**
 
@@ -216,7 +218,7 @@ The audit report lists confirmed findings, issues you logged, rejected findings,
 
 ## Calibration format
 
-`calibration.json` uses the desktop app's export format (`format: "clear-a11y-calibration"`, version 1). Each answer has `answer` (`yes`, `no` or `skip`, following the question convention above: `no` means a barrier) and, from guided review, `verdict` (`confirmed`, `rejected` or `skipped`). An answer copied from a group verdict to an instance you didn't see also has `appliedFromGroup`, the group's instance key, so tuning can weigh it apart from answers given on the element itself.
+`calibration.json` uses the desktop app's export format (`format: "clear-a11y-calibration"`, version 1). Each answer has `answer` (`yes`, `no` or `skip`, following the question convention above: `no` means a barrier) and, from guided review, `verdict` (`confirmed`, `rejected` or `skipped`). An answer copied from a group verdict to an instance you didn't see also has `appliedFromGroup`, the group's instance key, so tuning can weigh it apart from answers given on the element itself. When a spot-check disagrees, the copied answers are withdrawn: they drop out of `calibration.json`, and the desktop app removes them from its calibration data too.
 
 A verdict carried from an earlier session has `carried: { session, tester, carriedAt }` in `session.json`, naming the session and tester that gave it; `decidedAt` stays the time it was given. Earlier verdicts that were not carried (the evidence changed, or you re-opened them) are kept under `carry.earlier`, keyed by finding id, with what changed. Sessions without `carry` still load.
 
