@@ -10,6 +10,7 @@ import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
 import {
+  collectLabelContexts,
   collectLabelPieces,
   labelMismatchSelectors,
   refineLabelMismatches,
@@ -64,7 +65,12 @@ async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Find
   await ensureHelpers(page);
   const pieces = await page.evaluate(collectLabelPieces, selectors).catch(() => undefined);
   if (!pieces) return findings;
-  return refineLabelMismatches(findings, new Map(selectors.map((s, i) => [s, pieces[i] ?? null])));
+  const contexts = await page.evaluate(collectLabelContexts, selectors).catch(() => undefined);
+  return refineLabelMismatches(
+    findings,
+    new Map(selectors.map((s, i) => [s, pieces[i] ?? null])),
+    contexts ? new Map(selectors.map((s, i) => [s, contexts[i] ?? null])) : undefined,
+  );
 }
 
 /**

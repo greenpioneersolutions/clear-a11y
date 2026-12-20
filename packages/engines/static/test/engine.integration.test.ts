@@ -102,6 +102,16 @@ describe('engine-static (integration)', () => {
     });
   });
 
+  it('settles label-in-name results axe splits on spaces in Thai, Japanese and Chinese (#205)', async () => {
+    expectNoFinding(await scan('voice/no-match-cjk-ok.html'), {
+      ruleId: 'static/label-content-name-mismatch',
+    });
+    expectFinding(await scan('voice/no-match-thai.html'), {
+      ruleId: 'static/label-content-name-mismatch',
+      selector: '#home-th',
+    });
+  });
+
   it('reports nothing on the color-contrast page example (docs/rules/static/color-contrast.md)', async () => {
     expect(await scan('static/color-contrast-ok.html')).toEqual([]);
   });

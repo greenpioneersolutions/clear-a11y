@@ -156,6 +156,10 @@ describe('engine-at (integration)', () => {
 
     it('finds labels in Japanese, Chinese and Thai inside longer names (#205)', async () => {
       expect(await scan('voice/no-match-cjk-ok.html')).toEqual([]);
+      expectFinding(await scan('voice/no-match-thai.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#home-th',
+      });
     });
 
     it('lets a menu item leave its shown keyboard shortcut out of its name (#205)', async () => {

@@ -7,6 +7,9 @@
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
       .row { display: grid; grid-template-columns: max-content 1fr; gap: 12px; align-items: start; margin: 12px 0; max-width: 520px; }
+      /* Narrow screens: the field column shrinks and the field fills it (1.4.10). */
+      .row > * { min-width: 0; }
+      .row input, .row textarea { width: 100%; box-sizing: border-box; }
       textarea, button { font: inherit; padding: 6px 10px; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>

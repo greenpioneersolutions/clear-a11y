@@ -80,3 +80,4 @@ Each finding's fix suggests a name worked out from the two texts (in `evidence.d
 - Barrier (a field's `<label>` replaced by a different `aria-label`): [`fixtures/site/voice/no-match-field-label.html`](../../../fixtures/site/voice/no-match-field-label.html)
 - Correct pattern (Japanese, Chinese and Thai labels inside longer names): [`fixtures/site/voice/no-match-cjk-ok.html`](../../../fixtures/site/voice/no-match-cjk-ok.html)
 - Correct pattern (menu items that show a keyboard shortcut): [`fixtures/site/voice/no-match-menu-shortcut-ok.html`](../../../fixtures/site/voice/no-match-menu-shortcut-ok.html)
+- Barrier (a Thai label the name leaves out): [`fixtures/site/voice/no-match-thai.html`](../../../fixtures/site/voice/no-match-thai.html)

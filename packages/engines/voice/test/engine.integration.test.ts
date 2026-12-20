@@ -34,6 +34,8 @@ describe('engine-voice (integration)', () => {
     ['voice/no-match-field-label.html', 'voice/no-match #recipe-q likely'],
     ['voice/no-match-unwired.html', 'voice/no-match #gift-message likely'],
     ['voice/no-match-placeholder.html', 'voice/no-match #recipe-search needs-review'],
+    // A real mismatch in Thai, written without spaces, is still found.
+    ['voice/no-match-thai.html', 'voice/no-match #home-th likely'],
   ])('finds the seeded barrier on %s', async (page, expected) => {
     expect(summary(await scanFixture(page))).toEqual([expected]);
   });
