@@ -1,0 +1,6 @@
+{
+  "page": "at/status-message-partial-ok.html",
+  "title": "Correct pattern: the whole basket line is announced",
+  "correctPattern": true,
+  "issues": []
+}

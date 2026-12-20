@@ -1,0 +1,23 @@
+{
+  "page": "at/status-message-unmatched.html",
+  "title": "Walk page: messages announced wrongly or not at all",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/status-message-unmatched#1",
+      "wcag": ["4.1.3"],
+      "selector": "#favourite-status | #save-favourite",
+      "layer": "at",
+      "description": "\"Save to favourites\" shows \"Saved to your favourites list\", but the only announcement is \"Basket updated\", which says nothing about the favourite.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-unmatched#2",
+      "wcag": ["4.1.3"],
+      "selector": "#share-toast | #copy-share",
+      "layer": "at",
+      "description": "\"Share link copied\" is shown in a plain paragraph and written into a status region hidden with display: none, which screen readers never read.",
+      "ruleId": "at/status-message-not-announced"
+    }
+  ]
+}

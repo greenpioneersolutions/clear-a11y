@@ -92,6 +92,11 @@ p {
   color: var(--error);
 }
 
+/* An empty live region (the port error before there is one) takes no space. */
+.error:empty {
+  margin: 0;
+}
+
 a {
   color: var(--accent);
 }

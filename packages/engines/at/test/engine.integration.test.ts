@@ -393,6 +393,76 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  describe('status messages after typing, changes, late and vanishing messages (4.1.3, #204)', () => {
+    it('finds result counts, sort order and characters left shown without an announcement', async () => {
+      const findings = await scan('at/status-message-triggers.html');
+      for (const selector of ['#search-count', '#sort-status', '#filter-count', '#notes-count']) {
+        const f = expectFinding(findings, { ruleId: 'at/status-message-not-announced', selector });
+        expect(['input', 'change']).toContain(f.evidence.data?.['action']);
+      }
+    });
+
+    it('stays quiet when each message is written into a status region', async () => {
+      expect(await scan('at/status-message-triggers-ok.html')).toEqual([]);
+    });
+
+    it('turns the field probe off with at.probeFields: 0', async () => {
+      expectNoFinding(
+        await scan('at/status-message-triggers.html', { config: { at: { probeFields: 0 } } }),
+        { ruleId: 'at/status-message-not-announced' },
+      );
+    });
+
+    it('finds a late confirmation, a vanishing toast and a late "loaded" message', async () => {
+      const findings = await scan('at/status-message-late.html');
+      const late = expectFinding(findings, {
+        ruleId: 'at/status-message-not-announced',
+        selector: '#save-toast',
+      });
+      expect(late.evidence.data?.['shownAtMs']).toBeGreaterThan(1_500);
+      const gone = findings.find(
+        (f) =>
+          f.ruleId === 'at/status-message-not-announced' &&
+          f.evidence.data?.['text'] === 'Invite link copied',
+      );
+      expect(gone?.evidence.data?.['hiddenAtMs']).toEqual(expect.any(Number));
+      expectFinding(findings, {
+        ruleId: 'at/status-message-not-announced',
+        selector: '#load-status',
+      });
+      expectFinding(findings, { ruleId: 'at/message-disappears-too-quickly' });
+    });
+
+    it('stays quiet when late messages go into status regions', async () => {
+      expect(await scan('at/status-message-late-ok.html')).toEqual([]);
+    });
+
+    it('finds a message when only something unrelated was announced, or a hidden region', async () => {
+      const findings = await scan('at/status-message-unmatched.html');
+      const other = expectFinding(findings, {
+        ruleId: 'at/status-message-not-announced',
+        selector: '#favourite-status',
+      });
+      expect(other.evidence.data?.['reason']).toBe('other-announced');
+      const hidden = expectFinding(findings, {
+        ruleId: 'at/status-message-not-announced',
+        selector: '#share-toast',
+      });
+      expect(hidden.evidence.data?.['reason']).toBe('hidden-region');
+      expect(await scan('at/status-message-unmatched-ok.html')).toEqual([]);
+    });
+
+    it('asks about a live region where only the number inside its sentence is read', async () => {
+      const f = expectFinding(await scan('at/status-message-partial.html'), {
+        ruleId: 'at/status-message-partial',
+        selector: '#basket-line',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data?.['spoken']).toBe('3');
+      expect(await scan('at/status-message-partial-ok.html')).toEqual([]);
+    });
+  });
+
   describe('messages that disappear too quickly (2.2.1, #143)', () => {
     it('finds a notice shown on focus and a toast that vanish before they can be read', async () => {
       const findings = await scan('at/message-disappears-too-quickly.html');
