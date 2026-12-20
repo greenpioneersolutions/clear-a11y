@@ -1,1 +1,1 @@
-export { parseArgs, type BenchArgs } from './args.js';
+export { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
