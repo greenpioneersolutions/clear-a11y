@@ -1,0 +1,455 @@
+{
+  "generatedAt": "2026-12-20T22:15:12.470Z",
+  "rows": [
+    {
+      "ruleId": "3e12e1",
+      "mechanism": "A control that hides the block (collapsible block)",
+      "passed": {
+        "flagged": 0,
+        "asked": 3,
+        "verified": 1,
+        "silent": 0
+      },
+      "failed": {
+        "flagged": 0,
+        "asked": 3,
+        "verified": 0,
+        "silent": 0
+      }
+    },
+    {
+      "ruleId": "ye5d6e",
+      "mechanism": "An instrument to move focus (skip link)",
+      "passed": {
+        "flagged": 0,
+        "asked": 1,
+        "verified": 6,
+        "silent": 1
+      },
+      "failed": {
+        "flagged": 1,
+        "asked": 1,
+        "verified": 0,
+        "silent": 1
+      }
+    },
+    {
+      "ruleId": "047fe0",
+      "mechanism": "A heading at the start of the content",
+      "passed": {
+        "flagged": 0,
+        "asked": 0,
+        "verified": 0,
+        "silent": 9
+      },
+      "failed": {
+        "flagged": 0,
+        "asked": 2,
+        "verified": 0,
+        "silent": 2
+      }
+    },
+    {
+      "ruleId": "b40fd1",
+      "mechanism": "A landmark around the content",
+      "passed": {
+        "flagged": 0,
+        "asked": 0,
+        "verified": 0,
+        "silent": 4
+      },
+      "failed": {
+        "flagged": 0,
+        "asked": 3,
+        "verified": 0,
+        "silent": 0
+      }
+    }
+  ],
+  "cases": [
+    {
+      "ruleId": "3e12e1",
+      "title": "Passed Example 1",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/fa30de1d9c2d3a313f7f18bc4e2cf6843ea10a89.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "toggle"
+      ]
+    },
+    {
+      "ruleId": "3e12e1",
+      "title": "Passed Example 2",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/01ade7567b9b4be243f4b693e30071596c2f515f.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "3e12e1",
+      "title": "Passed Example 3",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/be05e4899572cc95d2a56d058ef873f90a979fe2.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "3e12e1",
+      "title": "Passed Example 4",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/61c51eb3361b472d8bd7cecd205db7bf895f484f.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "3e12e1",
+      "title": "Failed Example 1",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/14be25f3e1bf5dd66841605f10bd5506a11ba99b.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "3e12e1",
+      "title": "Failed Example 2",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/d35162650d0b57b9dd2f8ff15a2103c21f194333.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "3e12e1",
+      "title": "Failed Example 3",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/722992ea933164b6d6dbe5eedc21e6ea5fa42262.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 1",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/c67821f1bd796c8dcabd5fd32c647780fa324e27.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 2",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/9b25d8065dc0ba59bf1c282efb27dcd81298fed4.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 3",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/8e7af0a95841a94b2d1dbee0860b4719c2085945.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 4",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/33fcbdf68c75e943ae8d5de5263727aab10d69da.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 5",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/7dbc8fc06d40789fd72f5987a5fe5b4f6f19bb17.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 6",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/b1f24e66c3ddbef136ffacb10264a80109fa6d57.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 7",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/f8146acb3179c3ac33f415443099748f7d859e29.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 8",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/8b97b5f8afb0bc447ced6a081d3a9c1dd2152c67.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Passed Example 9",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/4f112d2707661d579bb0e364ef6241ea6217d3e8.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Failed Example 1",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/7505d097f7d59d71dc7eb8f7ab82c5682def54d4.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Failed Example 2",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/81d501e52085d9e5712e241bdd24708e7cb4a301.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Failed Example 3",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/929079705b1789667853e023b818eb4101630700.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "047fe0",
+      "title": "Failed Example 4",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/047fe0/4e34cac08353c5383b8743bffada2aaf3a780149.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 1",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/235a899f291a8dbcd536b439728c2af509c8f1d6.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 2",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/758c009716931b1a14a1215eda5d4f9d72135aaa.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "skip-link"
+      ]
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 3",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/1d5d46b8e4ca30cf0683a417dc4edd57887b9889.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "skip-link"
+      ]
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 4",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/a800d2026c8f10593cb62aac798d3c11156445c8.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "skip-link"
+      ]
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 5",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/f75c1d3e3e4d3ef33020e90c115c6f4245170486.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 6",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/20d2b672d6e08fe0803a643368c8cf174e412273.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "skip-link"
+      ]
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 7",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/b0707d538c73d1981fe41f2c6fccea8d2c1c3d16.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "skip-link"
+      ]
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Passed Example 8",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/bc993393eba0a7f07e3eb15a69df1a93243309dd.html",
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "skip-link"
+      ]
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Failed Example 1",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/6fe4061a223f0fce63b8cd8b5aae1b05438f10cd.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Failed Example 2",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/8c1d5e197106ae2949afe70e93179cff2a2b99a1.html",
+      "outcome": "flagged",
+      "ruleIds": [
+        "keyboard/skip-link-broken"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "ye5d6e",
+      "title": "Failed Example 3",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/ye5d6e/91f4c9b8d66b5a30867b3eb329701acc604d79b9.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Passed Example 1",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/9eb0cf411e23f4457a013123e3066e2bfa4652da.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Passed Example 2",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/6857e600eac289c0c62a895c37587a2a929b057a.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Passed Example 3",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/1f5a04fcf51ccae18f823604bb35cf6968bd763d.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Passed Example 4",
+      "expected": "passed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/4f112d2707661d579bb0e364ef6241ea6217d3e8.html",
+      "outcome": "silent",
+      "ruleIds": [],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Failed Example 1",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/fcdd27815e78ba3f3e7420cf1a6b503fd2e610c5.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Failed Example 2",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/2ae36916d2c4679dcfc4707d92f1fc2279972c12.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    },
+    {
+      "ruleId": "b40fd1",
+      "title": "Failed Example 3",
+      "expected": "failed",
+      "page": "WAI/content-assets/wcag-act-rules/testcases/b40fd1/8194fbeb6a60fa3b6484916de2eee4e9978d9521.html",
+      "outcome": "asked",
+      "ruleIds": [
+        "static/bypass"
+      ],
+      "mechanisms": []
+    }
+  ]
+}
