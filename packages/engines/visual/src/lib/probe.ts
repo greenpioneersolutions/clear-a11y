@@ -430,13 +430,20 @@ export function installVisualProbe(): void {
       (n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '',
     );
 
-  /** True when the viewport point lies on one of the element's own text line boxes. */
-  const ownTextAt = (el: Element, x: number, y: number): boolean =>
+  /**
+   * True when one of the element's own text line boxes overlaps the viewport box by at least
+   * `min` px each way. A box that spans two lines of a paragraph covers its text even where a
+   * single point would fall in the gap between the lines; the element's padding still hides
+   * nothing.
+   */
+  const ownTextUnder = (el: Element, box: DOMRect, min = 4): boolean =>
     ownText(el).some((t) => {
       const range = document.createRange();
       range.selectNodeContents(t);
       return Array.from(range.getClientRects()).some(
-        (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
+        (r) =>
+          Math.min(r.right, box.right) - Math.max(r.left, box.left) >= min &&
+          Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) >= min,
       );
     });
 
@@ -1951,9 +1958,9 @@ export function installVisualProbe(): void {
             const under = stack.slice(Math.max(at, 0)).find((n) => !el.contains(n));
             if (!under || under === document.body || under === document.documentElement) continue;
             if (under.contains(el)) continue;
-            // Text only counts where the point is on its glyph line boxes: an element's padding
-            // (e.g. space a heading reserves for a hover-revealed anchor icon) hides nothing.
-            if (ownTextAt(under, x, y) || under.matches(`${INTERACTIVE}, img`)) obscures = true;
+            // Text only counts where the content overlaps its glyph line boxes: an element's
+            // padding (e.g. space a heading reserves for a hover-revealed anchor icon) hides nothing.
+            if (ownTextUnder(under, r) || under.matches(`${INTERACTIVE}, img`)) obscures = true;
           }
         }
         return {

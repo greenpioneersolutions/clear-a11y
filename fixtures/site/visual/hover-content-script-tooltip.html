@@ -26,24 +26,29 @@
       <p>Orders placed at the weekend are sent on Monday.</p>
     </main>
     <script>
-      // Seeded barrier (1.4.13): the tooltip is built by a mouseenter and focus listener only:
-      // no aria-describedby, no data attribute, no CSS rule. It covers the paragraph below the
-      // button, and nothing closes it except moving the pointer or focus away (no Escape).
+      // Seeded barrier (1.4.13): the tooltip is built by a mouseenter and focus listener only. It
+      // gets role=tooltip and the button's aria-describedby only once it exists; there is no data
+      // attribute and no CSS rule. It covers the paragraph below the button, and nothing closes
+      // it except moving the pointer or focus away (no Escape).
       const btn = document.getElementById('delivery-info');
       let tip = null;
       const show = () => {
         if (tip) return;
         tip = document.createElement('div');
         tip.className = 'js-tip';
+        tip.id = 'delivery-tip';
+        tip.setAttribute('role', 'tooltip');
         tip.textContent = 'Next-day delivery costs 6.95 and needs someone at home to sign.';
         const r = btn.getBoundingClientRect();
         tip.style.left = `${r.left + window.scrollX}px`;
         tip.style.top = `${r.bottom + window.scrollY}px`;
         document.body.append(tip);
+        btn.setAttribute('aria-describedby', 'delivery-tip');
       };
       const hide = (event) => {
         if (!tip) return;
         if (event && event.relatedTarget && tip.contains(event.relatedTarget)) return;
+        btn.removeAttribute('aria-describedby');
         tip.remove();
         tip = null;
       };

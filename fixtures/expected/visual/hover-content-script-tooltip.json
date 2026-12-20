@@ -8,7 +8,7 @@
       "wcag": ["1.4.13"],
       "selector": "#delivery-info",
       "layer": "visual",
-      "description": "A tooltip built only by mouseenter and focus listeners (no ARIA, data attribute or CSS rule) covers the delivery text below the button, and Escape does not close it.",
+      "description": "A tooltip built only by mouseenter and focus listeners (its ARIA is added only once it exists; no data attribute or CSS rule) covers the delivery text below the button, and Escape does not close it.",
       "ruleId": "visual/hover-content-not-dismissible"
     }
   ]

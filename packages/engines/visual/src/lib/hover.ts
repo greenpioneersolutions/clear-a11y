@@ -321,15 +321,16 @@ async function checkMode(
   const obscures = opened.content.some((c) => c.obscures);
   const isError = opened.content.every((c) => c.isError);
   if (obscures && !isError) {
-    const covered = await coveredArea(run, t, opened.content);
-    if (!(await stillShown(page, opened.content))) return out;
     await page.keyboard.press('Escape');
     await advanceClock(page, ESCAPE_VIRTUAL_MS);
     await page.waitForTimeout(SETTLE_MS);
+    const visibleAfterEscape = await stillShown(page, opened.content);
+    // Only content that stayed is captured, to confirm it covers text or a control on screen.
+    const covered = visibleAfterEscape ? await coveredArea(run, t, opened.content) : undefined;
     const tier = classifyDismissible({
       obscures,
       isError,
-      visibleAfterEscape: await stillShown(page, opened.content),
+      visibleAfterEscape,
       coverOnScreen: covered?.confirmed,
     });
     if (tier) {
@@ -468,18 +469,36 @@ async function testTrigger(
   base: Record<string, unknown>,
 ): Promise<void> {
   const { page } = run.ctx;
-  const hover = await checkMode(run, t, 'hover', base);
+  const hover = await attempt(run, t, 'hover', () => checkMode(run, t, 'hover', base));
   await reset(page);
   // Content that hover shows but focus doesn't is a 2.1.1 problem (keyboard/hover-only-content),
   // not reported here.
-  const focus = await checkMode(run, t, 'focus', base);
-  let hoverable: Result | undefined;
-  if (hover?.persisted && !run.outOfTime(TRIGGER_COST_MS / 3)) {
-    hoverable = await checkHoverable(run, t, base);
-  }
+  const focus = await attempt(run, t, 'focus', () => checkMode(run, t, 'focus', base));
   await emit(run, t, 'persistent', worst([hover?.persistent, focus?.persistent]));
   await emit(run, t, 'dismissible', worst([hover?.dismissible, focus?.dismissible]));
-  await emit(run, t, 'hoverable', worst([hoverable]));
+  if (hover?.persisted && !run.outOfTime(TRIGGER_COST_MS / 3)) {
+    const hoverable = await attempt(run, t, 'hoverable', () => checkHoverable(run, t, base));
+    await emit(run, t, 'hoverable', worst([hoverable]));
+  }
+}
+
+/** Runs one step of a trigger's test; a failure is logged and loses only that step's results. */
+async function attempt<T>(
+  run: VisualRun,
+  t: HoverTrigger,
+  step: string,
+  fn: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (err) {
+    run.ctx.log.warn('engine-visual: hover check step failed', {
+      trigger: t.selector,
+      step,
+      error: String(err),
+    });
+    return undefined;
+  }
 }
 
 /**
@@ -541,6 +560,12 @@ export async function checkHoverContent(
       }
       try {
         await testTrigger(run, t, { ...base, trigger: t.selector, source: t.source });
+      } catch (err) {
+        // One trigger that fails (a page that navigates or throws) leaves the others.
+        run.ctx.log.warn('engine-visual: hover check failed on a trigger', {
+          trigger: t.selector,
+          error: String(err),
+        });
       } finally {
         await reset(page);
       }

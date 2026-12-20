@@ -35,6 +35,8 @@
         if (tip) return;
         tip = document.createElement('div');
         tip.className = 'js-tip';
+        tip.id = 'delivery-tip';
+        tip.setAttribute('role', 'tooltip');
         tip.textContent = 'Next-day delivery costs 6.95 and needs someone at home to sign.';
         const r = btn.getBoundingClientRect();
         tip.style.left = `${r.left + window.scrollX}px`;
@@ -43,9 +45,11 @@
           if (!btn.contains(event.relatedTarget)) hide();
         });
         document.body.append(tip);
+        btn.setAttribute('aria-describedby', 'delivery-tip');
       };
       const hide = () => {
         if (!tip) return;
+        btn.removeAttribute('aria-describedby');
         tip.remove();
         tip = null;
       };

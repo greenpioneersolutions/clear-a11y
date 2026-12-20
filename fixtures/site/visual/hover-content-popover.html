@@ -34,12 +34,21 @@
       const pop = document.getElementById('size-pop');
       const place = () => {
         const r = btn.getBoundingClientRect();
-        // What Popper writes: a transform from the top left of the page, 8px past the button.
-        pop.style.transform = `translate(${r.right + window.scrollX + 8}px, ${r.top + window.scrollY}px)`;
+        // What Popper writes: a transform from the top left of the page, 8px past the button,
+        // or 8px below it when the right side has no room (a narrow or zoomed window).
+        const room = r.right + 8 + pop.offsetWidth <= document.documentElement.clientWidth - 8;
+        const x = room ? r.right + 8 : r.left;
+        const y = room ? r.top : r.bottom + 8;
+        pop.dataset.popperPlacement = room ? 'right' : 'bottom';
+        pop.style.transform = `translate(${x + window.scrollX}px, ${y + window.scrollY}px)`;
       };
+      // Like Popper, it moves the popover again when the window changes size.
+      window.addEventListener('resize', () => {
+        if (!pop.hidden) place();
+      });
       const show = () => {
-        place();
         pop.hidden = false;
+        place();
       };
       const hide = () => {
         pop.hidden = true;
