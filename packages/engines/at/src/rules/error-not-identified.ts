@@ -1,4 +1,4 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import { rgbaColorFamily, type Rgba, type RuleMeta } from '@clear-a11y/core';
 
 export const errorNotIdentifiedRule: RuleMeta = {
   id: 'at/error-not-identified',
@@ -42,7 +42,7 @@ export function detectErrorNotIdentified(input: ErrorNotIdentifiedInput): FieldC
 }
 
 /** Parses a computed `rgb()`/`rgba()` colour (the form browsers return). Other forms: undefined. */
-function parseRgb(color: string): { r: number; g: number; b: number; a: number } | undefined {
+function parseRgb(color: string): Rgba | undefined {
   const inner = /^rgba?\(([^)]*)\)$/.exec(color.trim())?.[1];
   if (inner === undefined) return undefined;
   const parts = inner
@@ -55,21 +55,13 @@ function parseRgb(color: string): { r: number; g: number; b: number; a: number }
 }
 
 /**
- * True for the greens sites use to mark a valid answer: hue 75° to 165°, green the largest channel,
- * HSL saturation 0.25 or more and channels at least 24 apart, so sage greys and teal don't count.
- * The same thresholds as engine-states' `colorFamily` (engines can't import each other).
+ * True for the greens sites use to mark a valid answer: core's `rgbaColorFamily` (shared with
+ * engine-states) says `green`, so sage greys and teal don't count. Only the `rgb()`/`rgba()` form
+ * the form probe returns is read (`parseRgb`); engine-states also reads `oklch()` and other spaces.
  */
 export function isGreen(color: string): boolean {
   const c = parseRgb(color);
-  if (!c || c.a < 0.3) return false;
-  const max = Math.max(c.r, c.g, c.b);
-  const min = Math.min(c.r, c.g, c.b);
-  const chroma = max - min;
-  if (max !== c.g || chroma < 24) return false;
-  const hue = 60 * ((c.b - c.r) / chroma) + 120;
-  const light = (max + min) / 2 / 255;
-  const saturation = chroma / 255 / (1 - Math.abs(2 * light - 1) || 1);
-  return hue >= 75 && hue <= 165 && saturation >= 0.25;
+  return c !== undefined && rgbaColorFamily(c) === 'green';
 }
 
 /**
