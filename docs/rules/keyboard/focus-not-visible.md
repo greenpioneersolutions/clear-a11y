@@ -75,7 +75,7 @@ Before measuring, `invisibleFocusStop(stop)` sorts each stop as the walk saw it,
 - **Too small:** seen, but under 4 px on a side. Skipped: crops that small can't be compared reliably.
 - **Measurable:** everything else, compared as above.
 
-Each element gets one finding for being invisible while focused, and only from this rule. Other rules that meet the same stops don't report them again for that ([decision](../../decisions/2026-12-19-invisible-focus-one-finding.md)). Findings are added in tier order (`violation`, then `likely`, then `needs-review`), so `keyboard.maxFindingsPerRule` keeps the most certain ones.
+Each element gets one finding for being invisible while focused, and only from this rule. Other rules that meet the same stops don't report them again for that ([decision](../../decisions/2026-12-19-invisible-focus-one-finding.md)). When two or more such stops come in a row, [`keyboard/focus-invisible-run`](focus-invisible-run.md) also reports the run once, as a problem of focus order (2.4.3 only). Findings are added in tier order (`violation`, then `likely`, then `needs-review`), so `keyboard.maxFindingsPerRule` keeps the most certain ones.
 
 ## Limitations
 

@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/overlay-focus-not-contained-dialog.html",
+  "title": "Delivery: modal dialog that lets focus out",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/overlay-focus-not-contained-dialog#1",
+      "wcag": ["2.4.3"],
+      "selector": "#address-dialog",
+      "layer": "keyboard",
+      "description": "The Change address dialog is marked aria-modal=\"true\", but Tab from its last control (and Shift+Tab from its first) moves focus to the page behind it.",
+      "ruleId": "keyboard/overlay-focus-not-contained"
+    }
+  ]
+}

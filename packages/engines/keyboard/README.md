@@ -30,6 +30,8 @@ const focusPath = walk.stops.map((s) => toFocusStop(s)); // FocusStop[] for evid
 
 A stop with `dropped: true` received focus from Tab and lost it straight away to a script (nothing had focus one tick later). The walk keeps going after it, as the browser does.
 
+Each stop also lists, in `nest`, the list items (`li`, `role="listitem"`, `role="treeitem"`) and `<details>` elements that hold it, outermost first. The order check uses it to tell Tab returning from a sub-menu to the next menu item (structure) from a real backward jump (`isReturnFromNested`).
+
 Presses are at least 50 ms apart (`pressGapMs`), as a person's would be, so a page's deferred focus code runs before the next press. When a script puts focus back on an earlier stop a moment after a press (a `blur` handler that refocuses its element), the walk ends as a `cycle` and `walk.lateReturn` says which stop took focus back.
 
 The walk follows focus into open shadow roots (web components). A stop inside one is named from the host down, with `>>>` between the host's selector and the path inside its shadow root, for example `body > main > qty-stepper:nth-of-type(2) >>> button:nth-of-type(1)`. This is the notation engine-static uses for axe targets. Each instance of a component therefore has its own stops, and the walk only ends as a cycle when the same element really comes round again. Stops in the light DOM keep their usual selectors. In-page code can turn a stop selector back into its element with `window.__clearA11y.query(selector)` (`@clear-a11y/browser`); evidence screenshots resolve them through Playwright, which reads open shadow roots.
@@ -48,7 +50,8 @@ The walk follows focus into open shadow roots (web components). A stop inside on
 | [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)                   | 2.1.1               | needs-review (overlay state)      |
 | [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)                         | 2.4.3               | likely (overlay state)            |
 | [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md)               | 2.4.3               | likely (dialog state)             |
-| [`keyboard/overlay-focus-not-contained`](../../../docs/rules/keyboard/overlay-focus-not-contained.md)       | 2.4.3               | needs-review                      |
+| [`keyboard/overlay-focus-not-contained`](../../../docs/rules/keyboard/overlay-focus-not-contained.md)       | 2.4.3               | likely / needs-review             |
+| [`keyboard/focus-invisible-run`](../../../docs/rules/keyboard/focus-invisible-run.md)                       | 2.4.3               | likely                            |
 | [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)                             | 2.4.1               | violation                         |
 | [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)                           | 2.4.1               | needs-review                      |
 | [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md)               | 3.2.1               | violation / likely                |
