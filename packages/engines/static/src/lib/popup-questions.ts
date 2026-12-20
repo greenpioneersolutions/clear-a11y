@@ -1,5 +1,4 @@
-import { parseColor, type Finding, type Rgba } from '@clear-a11y/core';
-import { contrastRatio } from './contrast.js';
+import { contrastRatio, parseColor, type Finding, type Rgba } from '@clear-a11y/core';
 
 const CONTRAST = 'static/color-contrast';
 const ATTR_VALUE = 'static/aria-valid-attr-value';
