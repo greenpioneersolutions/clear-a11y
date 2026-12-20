@@ -79,7 +79,7 @@ For a tooltip library, put it on a `<button>` (or a link) and keep its focus tri
 
 In the default state the engine finds elements that show something on hover with the shared discovery in `@clear-a11y/browser` (`findHoverTriggers`): stylesheet rules that show hidden content under `:hover`, elements whose `aria-describedby` points at hidden content, and tooltip data attributes (`data-tooltip`, `data-tippy-content`, `data-bs-toggle="tooltip"`). It takes up to `keyboard.maxHoverContentProbes` of them (default 8; `0` turns the check off). For each one it:
 
-1. moves the real mouse pointer onto it and records what became visible (new or newly shown elements with text, outermost only);
+1. moves the real mouse pointer straight onto it and records what became visible (new or newly shown elements with text, outermost only). If the pointer is no longer over it by then (other hover content moved it away), it skips the element, since what showed may not be its own;
 2. skips it when that content holds a link or a form control, or when it is still showing half a second after the pointer moved away (it was opened, not shown on hover);
 3. finds where a keyboard user would go: the element itself if it takes focus with Tab, the control around it, the field its `<label>` labels, or a control inside it;
 4. moves focus there with Shift+Tab and Tab back (so `:focus-visible` rules apply) and checks whether the same elements or the same text show.

@@ -78,6 +78,12 @@ export function freshShown(exclude: string): ShownContent {
   return out;
 }
 
+/** Runs in the page: is the pointer over `selector` (or something inside it)? */
+export function isHovered(selector: string): boolean {
+  const el = window.__clearA11y?.query(selector);
+  return !!el && el.matches(':hover');
+}
+
 /** Runs in the page: is any of `selectors` showing? */
 export function anyShown(selectors: string[]): boolean {
   const h = window.__clearA11y;
@@ -197,8 +203,17 @@ export async function checkHoverOnlyContent(
       await page.evaluate(markShownBaseline);
       const point = await page.evaluate(pointOn, t.selector);
       if (!point) continue;
-      await page.mouse.move(point.x, point.y, { steps: 2 });
+      // Straight to the trigger in one move: a path with steps crosses other elements on the
+      // way, and hover content they show (a hint above) can shift the trigger out from under
+      // the pointer. The second, 1px move fires mousemove handlers on the trigger itself.
+      await page.mouse.move(point.x, point.y);
+      await page.mouse.move(point.x + 1, point.y);
       await page.waitForTimeout(OPEN_MS);
+      // What showed belongs to this trigger only while the pointer is still on it.
+      if (!(await page.evaluate(isHovered, t.selector))) {
+        ctx.log.debug('hover content check: pointer not on the trigger', { trigger: t.selector });
+        continue;
+      }
       const hovered = await page.evaluate(freshShown, t.selector);
       if (!hovered.selectors.length) continue;
       await page.mouse.move(0, 0);
