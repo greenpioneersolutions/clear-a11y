@@ -309,7 +309,8 @@ function checkAxePages(
     const inStatic = file !== undefined && doc.path !== FAMILY_DOCS.static;
     const axe = doc.data['axe'];
     if (axe === undefined) {
-      if (inStatic)
+      // A page whose id is static/<file> documents one of our own static engine rules, not an axe rule.
+      if (inStatic && doc.data['id'] !== `static/${file}`)
         errors.push(
           `${doc.path}: a page in docs/rules/static/ documents an axe-core rule, so its frontmatter needs "axe: ${file}".`,
         );

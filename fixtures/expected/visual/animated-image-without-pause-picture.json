@@ -1,0 +1,15 @@
+{
+  "page": "visual/animated-image-without-pause-picture.html",
+  "title": "Winter sale: animated banner that stops only with reduced motion",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/animated-image-without-pause-picture#1",
+      "wcag": ["2.2.2"],
+      "selector": "#sale-animation",
+      "layer": "visual",
+      "description": "The animated GIF loops forever for everyone who hasn't turned on reduced motion in their system settings, and the page has no pause button.",
+      "ruleId": "visual/animated-image-without-pause"
+    }
+  ]
+}
