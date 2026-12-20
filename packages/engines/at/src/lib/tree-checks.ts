@@ -1,12 +1,16 @@
 import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { detectLabelInName, labelInNameRule } from '../rules/label-in-name.js';
+import { detectFieldNoLabel, fieldNoLabelRule } from '../rules/field-no-label.js';
 import {
   detectPlaceholderOnlyLabel,
   detectSelectOptionOnlyLabel,
   hasTextBeside,
+  labelledByAdjacentButton,
+  labelPlaceFor,
   placeholderOnlyLabelRule,
   type Box,
+  type NearbyButton,
 } from '../rules/placeholder-only-label.js';
 import { detectRoleMissing, roleMissingRule } from '../rules/role-missing.js';
 import { detectStateMissing, stateMissingRule, type Attributes } from '../rules/state-missing.js';
@@ -42,26 +46,32 @@ function visibleLabelOf(cdp: Cdp, objectId: string): Promise<string | undefined>
   });
 }
 
-interface SelectSurroundings {
+interface FieldSurroundings {
   tag: string;
-  /** Text of the option the menu shows. */
+  /** Text of the option a menu shows ('' for other fields). */
   shown: string;
   field: Box;
   /** Visible, at least 8x8 px, and inside the page (not moved off screen). */
   shownOnScreen: boolean;
+  /** Disabled (`disabled` or `aria-disabled="true"`): nobody fills it in. */
+  disabled: boolean;
   /** The field's text direction is right-to-left (its label sits to its right). */
   rtl: boolean;
   /** Visible text near the field, where a label would sit (see `hasTextBeside`). */
   texts: Box[];
+  /** Buttons near the field, with their text (see `labelledByAdjacentButton`). */
+  buttons: NearbyButton[];
+  /** The only text field in its form, or in its parent when it has no form (G167). */
+  onlyField: boolean;
 }
 
 /**
- * The element's tag, the option it shows, and the boxes of visible text to its left and above
- * it. Self-contained: it runs in the page. The window is a little wider than `LABEL_LEFT_GAP` and
- * `LABEL_ABOVE_GAP`, so the pure check makes the decision.
+ * The element's tag, the option a menu shows, the boxes of visible text around it and the
+ * buttons next to it. Self-contained: it runs in the page. The window is a little wider than
+ * `LABEL_LEFT_GAP`, `LABEL_ABOVE_GAP` and `BUTTON_GAP`, so the pure checks make the decisions.
  */
-function selectSurroundings(cdp: Cdp, objectId: string): Promise<SelectSurroundings | undefined> {
-  return cdp.call(objectId, function (this: Element): SelectSurroundings {
+function fieldSurroundings(cdp: Cdp, objectId: string): Promise<FieldSurroundings | undefined> {
+  return cdp.call(objectId, function (this: Element): FieldSurroundings {
     const tag = this.tagName.toLowerCase();
     const r = this.getBoundingClientRect();
     const field = { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -70,35 +80,93 @@ function selectSurroundings(cdp: Cdp, objectId: string): Promise<SelectSurroundi
         ? (this.selectedOptions[0]?.text ?? '').replace(/\s+/g, ' ').trim()
         : '';
     const texts: Box[] = [];
+    const buttons: NearbyButton[] = [];
     const h = window.__clearA11y;
     const rtl = getComputedStyle(this).direction === 'rtl';
+    const disabled = this.matches(':disabled') || this.getAttribute('aria-disabled') === 'true';
     const shownOnScreen =
       (h ? h.isVisible(this) : true) &&
       r.width >= 8 &&
       r.height >= 8 &&
       r.right + window.scrollX > 0 &&
       r.bottom + window.scrollY > 0;
-    if (tag !== 'select' || !shownOnScreen) return { tag, shown, field, shownOnScreen, rtl, texts };
-    // A little wider than LABEL_LEFT_GAP and LABEL_ABOVE_GAP; the pure check decides.
-    const minX = rtl ? r.left : r.left - 340;
-    const maxX = rtl ? r.right + 340 : r.right;
+    const TEXT_FIELDS =
+      'input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], input[type=password], input[type=number], textarea, [role=textbox], [role=searchbox]';
+    const scope =
+      (this as Element & { form?: HTMLFormElement | null }).form ??
+      this.closest('form, [role=search]') ??
+      this.parentElement;
+    const onlyField =
+      !!scope &&
+      Array.from(scope.querySelectorAll(TEXT_FIELDS)).filter((f) => (h ? h.isVisible(f) : true))
+        .length <= 1;
+    const result = { tag, shown, field, shownOnScreen, disabled, rtl, texts, buttons, onlyField };
+    if (!shownOnScreen) return result;
+    // A little wider than LABEL_LEFT_GAP, LABEL_ABOVE_GAP and BUTTON_GAP; the pure checks decide.
+    const minX = r.left - 340;
+    const maxX = r.right + 340;
     const minY = r.top - 60;
+    const maxY = r.bottom + 40;
+    const near = (b: DOMRect) =>
+      !(b.right < minX || b.left > maxX || b.bottom < minY || b.top > maxY);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
-    for (let n = walker.nextNode(); n && texts.length < 50; n = walker.nextNode()) {
+    for (let n = walker.nextNode(); n && texts.length < 100; n = walker.nextNode()) {
       const parent = n.parentElement;
       if (!parent || !n.textContent?.trim() || this.contains(n)) continue;
-      if (parent.closest('select, script, style, template, noscript')) continue;
+      if (parent.closest('select, button, [role=button], script, style, template, noscript'))
+        continue;
       range.selectNodeContents(n);
       const b = range.getBoundingClientRect();
-      if (b.width < 1 || b.height < 1) continue;
-      if (b.right < minX || b.left > maxX || b.bottom < minY || b.top > r.bottom) continue;
+      if (b.width < 1 || b.height < 1 || b.top > r.bottom || !near(b)) continue;
       if (h && !h.isVisible(parent)) continue;
       texts.push({ x: b.x, y: b.y, width: b.width, height: b.height });
     }
-    return { tag, shown, field, shownOnScreen, rtl, texts };
+    const candidates = document.querySelectorAll(
+      'button, input[type=submit], input[type=button], input[type=image], [role=button]',
+    );
+    for (const el of Array.from(candidates).slice(0, 200)) {
+      if (buttons.length >= 10 || el === this) continue;
+      const b = el.getBoundingClientRect();
+      if (b.width < 1 || b.height < 1 || !near(b) || (h && !h.isVisible(el))) continue;
+      const input = el instanceof HTMLInputElement ? el : null;
+      const name = (
+        (el as HTMLElement).innerText ||
+        input?.value ||
+        el.getAttribute('aria-label') ||
+        el.querySelector('img[alt]')?.getAttribute('alt') ||
+        input?.alt ||
+        el.getAttribute('title') ||
+        ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (name) buttons.push({ x: b.x, y: b.y, width: b.width, height: b.height, name });
+    }
+    return result;
   });
 }
+
+/** The G167 button for a field, if a single field sits next to a button naming its purpose. */
+function adjacentButtonOf(read: FieldSurroundings): string | undefined {
+  return labelledByAdjacentButton({
+    field: read.field,
+    buttons: read.buttons,
+    rtl: read.rtl,
+    onlyField: read.onlyField,
+  });
+}
+
+/** Roles at/field-no-label reads (a `<select>` is a combobox too; the pure check leaves it out). */
+const NO_LABEL_ROLES = new Set([
+  'textbox',
+  'searchbox',
+  'spinbutton',
+  'combobox',
+  'checkbox',
+  'radio',
+  'switch',
+]);
 
 async function nodesWithSelector(
   cdp: Cdp,
@@ -119,17 +187,20 @@ async function nodesWithSelector(
 
 /**
  * Checks that read the accessibility tree of the page as it is (any state): placeholder-only
- * labels, label-in-name, missing tab state, focusable elements without a role.
+ * labels, fields with no label at all, label-in-name, missing tab state, focusable elements
+ * without a role.
  */
 export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
   const model = mapAxTree(await cdp.fullAxTree());
   const findings: Finding[] = [];
 
-  // at/placeholder-only-label
-  for (const { node, selector } of await nodesWithSelector(cdp, model, (n) =>
+  // at/placeholder-only-label (a single field next to a button naming its purpose meets 3.3.2: G167)
+  for (const { node, objectId, selector } of await nodesWithSelector(cdp, model, (n) =>
     detectPlaceholderOnlyLabel(n),
   )) {
+    const read = await fieldSurroundings(cdp, objectId);
+    if (read?.shownOnScreen && adjacentButtonOf(read)) continue;
     findings.push(
       atFinding(ctx, placeholderOnlyLabelRule, {
         selector,
@@ -149,7 +220,7 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     // A single-choice <select> (combobox) shows one option; a list box shows several.
     (n) => n.role === 'combobox' && n.nameSource === 'none',
   )) {
-    const read = await selectSurroundings(cdp, objectId);
+    const read = await fieldSurroundings(cdp, objectId);
     // A native select hidden behind a custom dropdown isn't what people see.
     if (!read?.shownOnScreen) continue;
     const textBeside = hasTextBeside(read.field, read.texts, read.rtl);
@@ -164,6 +235,48 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
         evidence: {
           axTree: axSnippet(model, node, ['no name']),
           data: { shownOption: read.shown, textBeside },
+        },
+      }),
+    );
+  }
+
+  // at/field-no-label: no name and no visible text where its label sits (3.3.2, #201)
+  for (const { node, objectId, selector } of await nodesWithSelector(
+    cdp,
+    model,
+    (n) => NO_LABEL_ROLES.has(n.role) && n.nameSource === 'none',
+  )) {
+    const read = await fieldSurroundings(cdp, objectId);
+    // A native control hidden behind a custom one isn't what people see.
+    if (!read?.shownOnScreen) continue;
+    const place = labelPlaceFor(node.role);
+    const textBeside = hasTextBeside(read.field, read.texts, read.rtl, place);
+    // G167 is for a text field next to its button, not for a checkbox or radio button.
+    const adjacentButton = textBeside || place === 'choice' ? undefined : adjacentButtonOf(read);
+    if (
+      !detectFieldNoLabel({
+        role: node.role,
+        tag: read.tag,
+        nameSource: node.nameSource,
+        disabled: read.disabled,
+        textBeside,
+        ...(adjacentButton ? { adjacentButton } : {}),
+      })
+    )
+      continue;
+    const what =
+      node.role === 'checkbox' || node.role === 'radio' || node.role === 'switch'
+        ? `${node.role === 'radio' ? 'radio button' : node.role} has no label and no text next to it`
+        : `${node.role === 'textbox' ? 'text field' : node.role} has no label and no text before it or above it`;
+    findings.push(
+      atFinding(ctx, fieldNoLabelRule, {
+        selector,
+        role: node.role,
+        confidence: 0.8,
+        message: `This ${what}, so nothing says what to enter${place === 'choice' ? ' or what ticking it means' : ''}. Screen readers announce it with no name.`,
+        evidence: {
+          axTree: axSnippet(model, node, ['no name']),
+          data: { textBeside, place },
         },
       }),
     );
