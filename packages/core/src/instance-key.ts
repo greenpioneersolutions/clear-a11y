@@ -58,7 +58,25 @@ export function normalizeSourceFile(file: string): string {
     .replace(/^(\.\/)+/, '');
 }
 
-const POSITIONAL = /:(nth-(?:last-)?(?:child|of-type))\([^)]*\)/gi;
+/**
+ * Replaces `:nth-child(3)`, `:nth-last-of-type(2n+1)` and the like with `:nth-child(*)`. Each
+ * match runs from the pseudo-class to the next `)`; one without a `)` after it is left as written.
+ * Hand-scanned rather than one regex with `[^)]*\)`, which takes quadratic time on a long run of
+ * unclosed `:nth-child(` (selectors can echo untrusted page markup).
+ */
+function wildcardPositional(selector: string): string {
+  const start = /:(nth-(?:last-)?(?:child|of-type))\(/gi;
+  let out = '';
+  let from = 0;
+  for (let m = start.exec(selector); m; m = start.exec(selector)) {
+    const close = selector.indexOf(')', start.lastIndex);
+    if (close < 0) break;
+    out += `${selector.slice(from, m.index)}:${(m[1] as string).toLowerCase()}(*)`;
+    from = close + 1;
+    start.lastIndex = from;
+  }
+  return out + selector.slice(from);
+}
 
 /**
  * A CSS selector in one spelling: single spaces, ` > `, ` + `, ` ~ ` and ` >>> ` (the shadow-root
@@ -123,7 +141,7 @@ export function normalizeSelector(selector: string): string {
     }
     emit(ch);
   }
-  return out.trim().replace(POSITIONAL, (_, name: string) => `:${name.toLowerCase()}(*)`);
+  return wildcardPositional(out.trim());
 }
 
 /** Elements that never have children. */
@@ -191,11 +209,39 @@ function serialize(node: HtmlNode): string {
   return kids.length ? `${node.label}(${kids.join(',')})` : node.label;
 }
 
+const RAW_TEXT_END: Record<string, RegExp> = {
+  script: /<\/script\s*>/gi,
+  style: /<\/style\s*>/gi,
+  textarea: /<\/textarea\s*>/gi,
+};
+
+/**
+ * Empties `script`, `style` and `textarea` elements, keeping their start and end tags. The
+ * contents run to the matching end tag, or to the end of a truncated snippet. A start tag with no
+ * `>` after it is left as written. Hand-scanned rather than one regex with `[^>]*>`, which takes
+ * quadratic time on a long run of unclosed `<script` (page markup is untrusted).
+ */
+function emptyRawText(html: string): string {
+  const open = /<(script|style|textarea)\b/gi;
+  let out = '';
+  let from = 0;
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const gt = html.indexOf('>', open.lastIndex);
+    if (gt < 0) break;
+    const close = RAW_TEXT_END[(m[1] as string).toLowerCase()] as RegExp;
+    close.lastIndex = gt + 1;
+    const end = close.exec(html);
+    out += html.slice(from, gt + 1) + (end ? end[0] : '');
+    from = end ? close.lastIndex : html.length;
+    open.lastIndex = from;
+  }
+  return out + html.slice(from);
+}
+
 function parseHtml(html: string): HtmlNode[] {
-  const cleaned = html
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
-    .replace(/<!\w[^>]*>?/g, '')
-    .replace(/(<(script|style|textarea)\b[^>]*>)[\s\S]*?(<\/\2\s*>|$)/gi, '$1$3');
+  const cleaned = emptyRawText(
+    html.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/<!\w[^>]*>?/g, ''),
+  );
   const roots: HtmlNode[] = [];
   const stack: { tag: string; node: HtmlNode }[] = [];
   for (const m of cleaned.matchAll(TAG)) {

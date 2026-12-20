@@ -263,6 +263,25 @@ describe('htmlSignature', () => {
     expect(htmlSignature(`<input type='checkbox' class=box>`)).toBe('input.box[type=checkbox]');
   });
 
+  it('keeps an unclosed script, style or textarea start tag as written', () => {
+    expect(htmlSignature('<div class="w"><script src="a.js"')).toBe('div.w(script[src])');
+    expect(htmlSignature('<div class="w"><style>p { color: red }')).toBe('div.w(style)');
+  });
+
+  it('runs in linear time on hostile markup', () => {
+    // Page content is untrusted: a run of start tags that never close must not take quadratic time.
+    const hostile = [
+      '<script'.repeat(100_000),
+      '<textarea>'.repeat(100_000),
+      '<style></style '.repeat(100_000),
+    ];
+    for (const html of hostile) {
+      const start = performance.now();
+      htmlSignature(html);
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
+  });
+
   it('returns undefined when there is no element', () => {
     expect(htmlSignature('')).toBeUndefined();
     expect(htmlSignature('just text')).toBeUndefined();
@@ -285,6 +304,22 @@ describe('normalizeSelector', () => {
     expect(normalizeSelector('a[class~="x"]>b[title="a > b"]')).toBe(
       'a[class~="x"] > b[title="a > b"]',
     );
+  });
+
+  it('leaves an unclosed positional pseudo-class as written', () => {
+    expect(normalizeSelector('li:nth-child(2) > a:nth-of-type(3')).toBe(
+      'li:nth-child(*) > a:nth-of-type(3',
+    );
+  });
+
+  it('runs in linear time on hostile selectors', () => {
+    // Selectors can echo untrusted page markup: unclosed :nth-child( runs must not be quadratic.
+    const hostile = [':nth-child('.repeat(100_000), ':NTH-LAST-OF-TYPE(x'.repeat(100_000)];
+    for (const selector of hostile) {
+      const start = performance.now();
+      normalizeSelector(selector);
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
   });
 
   it('keeps the shadow-root separator', () => {
