@@ -734,7 +734,17 @@ describe('engine-at (integration)', () => {
         .map((f) => `${f.ruleId} ${f.target.selector} ${f.tier} [${f.wcag.join(',')}]`);
 
     it.each([
-      ['at/reading-order.html', ['at/reading-order #return-steps needs-review [1.3.2]']],
+      // Numbered steps read out of sequence: the change of meaning is clear, so likely.
+      ['at/reading-order.html', ['at/reading-order #return-steps likely [1.3.2]']],
+      // Floats and absolute positioning, compared by where the boxes are on screen.
+      [
+        'at/reading-order-float.html',
+        [
+          'at/reading-order #care-steps needs-review [1.3.2]',
+          'at/reading-order #offer needs-review [1.3.2]',
+        ],
+      ],
+      ['at/reading-order-float-ok.html', []],
       [
         'at/heading-outline.html',
         [
@@ -765,7 +775,16 @@ describe('engine-at (integration)', () => {
         source: 'virtual-screen-reader',
         reorderedBy: 'flex-direction: column-reverse',
       });
-      expect(f?.question).toMatch(/\?$/);
+      expect(f?.question).toBeUndefined();
+      const float = (await scan('at/reading-order-float.html')).find(
+        (x) => x.ruleId === 'at/reading-order' && x.target.selector === '#care-steps',
+      );
+      expect(float?.evidence.data).toMatchObject({
+        reorderedBy: 'float: right',
+        spokenOrder: ['Moisturise', 'Exfoliate', 'Cleanse'],
+        visualOrder: ['Cleanse', 'Exfoliate', 'Moisturise'],
+      });
+      expect(float?.question).toMatch(/\?$/);
       const order = (await scan('at/announcement-order.html')).find(
         (x) => x.ruleId === 'at/announcement-order',
       );
@@ -993,6 +1012,65 @@ describe('engine-at (integration)', () => {
       expect(vegan.evidence.data?.['elements']).toHaveLength(2);
       expect(findings.filter((f) => f.ruleId === 'at/css-generated-content')).toHaveLength(2);
       expect(await scan('at/css-generated-content-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('meaningful sequence in the text itself (1.3.2, #199)', () => {
+    it('finds words spelled with spaces between their letters (F32)', async () => {
+      const findings = await scan('at/spaced-letters.html');
+      const sale = expectFinding(findings, {
+        ruleId: 'at/spaced-letters',
+        selector: '#sale-banner',
+      });
+      expect(sale.tier).toBe('likely');
+      expect(sale.evidence.data).toMatchObject({ text: 'S A L E', word: 'SALE' });
+      const menu = expectFinding(findings, {
+        ruleId: 'at/spaced-letters',
+        selector: '#menu-heading',
+      });
+      expect(menu.evidence.data?.['word']).toBe('MENU');
+      expect(await scan('at/spaced-letters-ok.html')).toEqual([]);
+    });
+
+    it('asks about tables and columns made of spaces (F33, F34)', async () => {
+      const findings = await scan('at/whitespace-layout.html');
+      const times = expectFinding(findings, {
+        ruleId: 'at/whitespace-layout',
+        selector: '#opening-times',
+      });
+      expect(times.tier).toBe('needs-review');
+      expect(times.question).toBeTruthy();
+      expect(times.evidence.data).toMatchObject({ kind: 'table', columns: [12, 20] });
+      const columns = expectFinding(findings, {
+        ruleId: 'at/whitespace-layout',
+        selector: '#library-columns',
+      });
+      expect(columns.evidence.data?.['kind']).toBe('columns');
+      expect(await scan('at/whitespace-layout-ok.html')).toEqual([]);
+    });
+
+    it('asks about layout tables that break a sentence or numbered steps read row by row (F49)', async () => {
+      const findings = await scan('at/layout-table-reading-order.html');
+      const news = expectFinding(findings, {
+        ruleId: 'at/layout-table-reading-order',
+        selector: '#news-layout',
+      });
+      expect(news.tier).toBe('needs-review');
+      expect(news.evidence.data).toMatchObject({
+        kind: 'sentence',
+        linearReading: [
+          'The village fete returns on Saturday with a dog show, a cake stall and',
+          'Parking',
+          'a tug of war between the two pubs. Entry is free.',
+          'Park in the school field from 9am.',
+        ],
+      });
+      const tea = expectFinding(findings, {
+        ruleId: 'at/layout-table-reading-order',
+        selector: '#tea-steps',
+      });
+      expect(tea.evidence.data?.['kind']).toBe('steps');
+      expect(await scan('at/layout-table-reading-order-ok.html')).toEqual([]);
     });
   });
 

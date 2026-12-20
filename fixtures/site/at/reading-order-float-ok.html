@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skin care steps: floats in reading order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .steps { margin: 0; padding: 0; list-style: none; }
+      .steps::after { content: ''; display: block; clear: both; }
+      .steps li { float: left; width: 33%; box-sizing: border-box; padding: 0.5rem; border-top: 4px solid #1a5fb4; }
+      .offer { position: relative; height: 8rem; margin-top: 2rem; }
+      .offer p { position: absolute; left: 0; margin: 0; }
+      .offer .deal { top: 0; }
+      .offer .terms { top: 3rem; }
+      .product { position: relative; margin-top: 1rem; padding: 2.5rem 1rem 1rem; border: 1px solid #595959; }
+      .product h3 { margin: 0; }
+      .product p { margin: 0.5rem 0 0; }
+      .badge { position: absolute; top: 0.5rem; right: 0.5rem; padding: 0 0.5rem; background: #1a1a1a; color: #fff; }
+      .figure { float: right; width: 10rem; margin: 0 0 1rem 1rem; padding: 0.5rem; border: 1px solid #595959; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Skin care</h1>
+      <!-- Correct patterns: floats and positioned boxes that end up on screen in the order they
+           are in the DOM, a single positioned badge, and a box floated beside the text. -->
+      <h2>3-step skin care</h2>
+      <ol id="care-steps" class="steps">
+        <li>Cleanse</li>
+        <li>Exfoliate</li>
+        <li>Moisturise</li>
+      </ol>
+      <div id="offer" class="offer">
+        <p class="deal">Half price on all face creams</p>
+        <p class="terms">Ends Sunday. One per customer, while stocks last.</p>
+      </div>
+      <h2>Featured</h2>
+      <div class="product">
+        <h3>Night cream</h3>
+        <p>Rich cream for dry skin. 50 ml.</p>
+        <span class="badge">New</span>
+      </div>
+      <div class="figure">Tip: test any new cream on a small patch of skin first.</div>
+      <p>Our creams are made in small batches and tested on volunteers with sensitive skin. Each
+        jar lists every ingredient, so you can check for anything you react to.</p>
+      <p>Store creams somewhere cool and out of direct sunlight, and use them within six months of
+        opening.</p>
+    </main>
+  </body>
+</html>

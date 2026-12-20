@@ -1,0 +1,23 @@
+{
+  "page": "at/whitespace-layout.html",
+  "title": "Library opening times laid out with spaces",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/whitespace-layout#1",
+      "wcag": ["1.3.1", "1.3.2"],
+      "selector": "#opening-times",
+      "layer": "at",
+      "description": "Opening times are a table drawn with spaces in a <pre> block, so a screen reader reads each line across with no column headers (F34).",
+      "ruleId": "at/whitespace-layout"
+    },
+    {
+      "id": "at/whitespace-layout#2",
+      "wcag": ["1.3.1", "1.3.2"],
+      "selector": "#library-columns",
+      "layer": "at",
+      "description": "Two columns of text are made with no-break spaces, so a screen reader reads a line of one column, then a line of the other (F33).",
+      "ruleId": "at/whitespace-layout"
+    }
+  ]
+}

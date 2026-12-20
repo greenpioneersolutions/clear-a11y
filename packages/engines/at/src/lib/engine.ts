@@ -5,6 +5,7 @@ import { runContentChecks } from './content-checks.js';
 import { runFormChecks } from './form-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
+import { runSequenceChecks } from './sequence-checks.js';
 import { runLanguageChecks } from './language-checks.js';
 import { runPageTitleChecks } from './page-title-checks.js';
 import { parseAtConfig } from './config.js';
@@ -51,6 +52,8 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    flag alt text and link text that code can judge on its own (file names, generic duplicates);
  *    structure checks compare computed styles with the markup (text styled as a heading or a list,
  *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
+ *    sequence checks read words spelled with spaces between their letters, columns and tables
+ *    made of spaces, and layout tables that break a sentence or numbered steps read row by row;
  *    form checks read radio and checkbox groups with no question or group name and required
  *    markers that aren't exposed, or required fields nothing visible marks;
  *    language checks ask an offline n-gram detector whether text is in the language its `lang`
@@ -83,6 +86,7 @@ export function createAtEngine(): Engine {
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
+      findings.push(...(await runSequenceChecks(ctx)));
       findings.push(...(await runLanguageChecks(ctx)));
       if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));

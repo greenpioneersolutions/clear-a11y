@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library opening times laid out with spaces</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      pre, .plain { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.875rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Opening times</h1>
+      <!-- Seeded barrier 1 (F34): a table drawn with spaces in a <pre> block. A screen reader
+           reads each line across, with nothing to say which column a time belongs to.
+           WCAG 1.3.1, 1.3.2. Expected findings: fixtures/expected/at/whitespace-layout.json -->
+      <pre id="opening-times">
+Day         Opens   Closes
+Monday      9am     5pm
+Saturday    10am    4pm
+Sunday      Closed
+</pre>
+      <h2>Borrowing</h2>
+      <!-- Seeded barrier 2 (F33): two columns of text made with no-break spaces. Read line by
+           line, the two columns' sentences are mixed together. -->
+      <div id="library-columns" class="plain">
+        The library opens at nine on weekdays&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Members can borrow up to ten books<br />
+        and at ten on Saturdays. It is closed&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;at a time, for three weeks, and can<br />
+        on Sundays and on public holidays.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;renew them online or by phone.
+      </div>
+    </main>
+  </body>
+</html>

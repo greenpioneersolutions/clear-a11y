@@ -1,0 +1,23 @@
+{
+  "page": "at/spaced-letters.html",
+  "title": "Spring sale: letters spaced out with spaces",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/spaced-letters#1",
+      "wcag": ["1.3.2"],
+      "selector": "#sale-banner",
+      "layer": "at",
+      "description": "\"SALE\" is typed as S A L E, with spaces between the letters, so screen readers read it letter by letter (F32).",
+      "ruleId": "at/spaced-letters"
+    },
+    {
+      "id": "at/spaced-letters#2",
+      "wcag": ["1.3.2"],
+      "selector": "#menu-heading",
+      "layer": "at",
+      "description": "The heading \"MENU\" is typed with no-break spaces between its letters, so screen readers read it letter by letter (F32).",
+      "ruleId": "at/spaced-letters"
+    }
+  ]
+}

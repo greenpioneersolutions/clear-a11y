@@ -21,6 +21,7 @@ import {
   type Landmark,
   type VirtualReading,
 } from './spoken.js';
+import { inSequence, sequenceBroken } from './sequence.js';
 import { readWithVirtualScreenReader } from './virtual-reader.js';
 
 /** Where findings from the virtual screen reader come from, in `evidence.data.source`. */
@@ -71,16 +72,36 @@ export function virtualFindings(
     if (controls.has(c.container)) continue;
     const spoken = c.spoken.map((s) => s.phrase);
     const shown = c.visual.map((s) => s.phrase);
+    const data = {
+      reorderedBy: c.kind,
+      direction: c.direction,
+      spokenOrder: spoken,
+      visualOrder: shown,
+    };
+    // Numbered items shown in sequence and read out of it: the change of meaning is not in doubt.
+    const said = spoken.map(spokenText);
+    if (sequenceBroken(said) && inSequence(shown.map(spokenText))) {
+      add(
+        atFinding(ctx, readingOrderRule, {
+          selector: c.container,
+          tier: 'likely',
+          confidence: 0.75,
+          message: `The page shows these numbered items in order (${list(shown)}), but a screen reader reads them as ${list(spoken)} (${c.kind}). A blind user hears the steps out of sequence.`,
+          evidence: {
+            announcement: spoken.join(' / '),
+            data: { ...data, sequence: 'numbers read out of order' },
+          },
+        }),
+      );
+      continue;
+    }
     add(
       atFinding(ctx, readingOrderRule, {
         selector: c.container,
         confidence: 0.6,
         message: `A screen reader reads these items as ${list(spoken)}, but the page shows them as ${list(shown)} (${c.kind}). A blind user hears them in a different order than everyone else sees them.`,
         question: `Does reading these items in the order ${list(spoken, 3)} change their meaning compared with the order on screen?`,
-        evidence: {
-          announcement: spoken.join(' / '),
-          data: { reorderedBy: c.kind, spokenOrder: spoken, visualOrder: shown },
-        },
+        evidence: { announcement: spoken.join(' / '), data },
       }),
     );
   }

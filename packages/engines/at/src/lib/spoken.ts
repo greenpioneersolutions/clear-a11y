@@ -9,9 +9,17 @@ export interface Reorder {
   /** The moved element: a child of `container`. */
   item: string;
   container: string;
-  /** e.g. "flex-direction: column-reverse", "order: 2", "grid placement". */
+  /**
+   * e.g. "flex-direction: column-reverse", "order: 2", "grid placement", "float: right",
+   * "position: absolute", "transform: translate".
+   */
   kind: string;
+  /** The container's writing direction; on a right-to-left page a line is read right to left. */
+  direction?: Direction;
 }
+
+/** Writing direction of a line of boxes. */
+export type Direction = 'ltr' | 'rtl';
 
 /** One stop of the virtual cursor. */
 export interface SpokenStop {
@@ -58,26 +66,44 @@ const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 const SLOP = 2;
 
 /**
- * True when box `b` comes before box `a` on screen in left-to-right, top-to-bottom reading:
- * `b` is entirely above `a`, or on the same line and entirely to its left.
+ * True when box `b` comes before box `a` on screen in top-to-bottom reading: `b` is entirely
+ * above `a`, or on the same line and entirely before it in the line's direction (to its left on
+ * a left-to-right page, to its right on a right-to-left one).
  */
-export function visuallyBefore(b: Rect, a: Rect): boolean {
+export function visuallyBefore(b: Rect, a: Rect, direction: Direction = 'ltr'): boolean {
   if (b.y + b.height <= a.y + SLOP) return true;
   if (a.y + a.height <= b.y + SLOP) return false;
   const overlap = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
   const sameLine = overlap >= Math.min(a.height, b.height) / 2;
-  return sameLine && b.x + b.width <= a.x + SLOP;
+  if (!sameLine) return false;
+  return direction === 'rtl' ? b.x + SLOP >= a.x + a.width : b.x + b.width <= a.x + SLOP;
 }
 
 /** Sorts boxes into visual reading order (a stable insertion sort using `visuallyBefore`). */
-export function visualOrder<T extends { rect: Rect }>(items: readonly T[]): T[] {
+export function visualOrder<T extends { rect: Rect }>(
+  items: readonly T[],
+  direction: Direction = 'ltr',
+): T[] {
   const out: T[] = [];
   for (const item of items) {
     let i = out.length;
-    while (i > 0 && visuallyBefore(item.rect, out[i - 1]!.rect)) i--;
+    while (i > 0 && visuallyBefore(item.rect, out[i - 1]!.rect, direction)) i--;
     out.splice(i, 0, item);
   }
   return out;
+}
+
+/**
+ * True when boxes listed in reading order (the order a screen reader speaks them) appear on
+ * screen in a different order: top to bottom, then along the line in `direction`. Geometry only,
+ * so it works the same whatever CSS moved them (flex, grid, floats, positioning, transforms).
+ */
+export function visualOrderDiffers(
+  items: ReadonlyArray<{ rect: Rect }>,
+  direction: Direction = 'ltr',
+): boolean {
+  const visual = visualOrder(items, direction);
+  return visual.some((v, i) => v !== items[i]);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -85,7 +111,9 @@ export function visualOrder<T extends { rect: Rect }>(items: readonly T[]): T[] 
 
 export interface ReorderedContainer {
   container: string;
+  /** What moved the items, each cause once: "float: right", "order: 2, order: 3". */
   kind: string;
+  direction: Direction;
   /** The container's moved children, as spoken (first phrase of each), in reading order. */
   spoken: Array<{ item: string; phrase: string; rect: Rect }>;
   /** The same children in the order they appear on screen. */
@@ -93,23 +121,30 @@ export interface ReorderedContainer {
 }
 
 /**
- * Containers whose CSS (reversed flex direction, `order`, explicit grid placement) shows their
- * children in a different order than a screen reader reads them. Each child counts once, with
- * the box of the child itself, and only visible children with something spoken take part.
+ * Containers whose CSS shows their children in a different order than a screen reader reads
+ * them: a reversed flex direction, `order`, explicit grid placement, or (compared by geometry)
+ * floats, absolute or offset positioning and translations. Each child counts once, with the box
+ * of the child itself, and only visible children with something spoken take part.
  */
 export function findReorderedContainers(items: readonly SpokenItem[]): ReorderedContainer[] {
   const texts = new Set<object>();
   const byContainer = new Map<
     string,
-    { kind: string; children: Map<string, { item: string; phrase: string; rect: Rect }> }
+    {
+      kinds: string[];
+      direction: Direction;
+      children: Map<string, { item: string; phrase: string; rect: Rect }>;
+    }
   >();
   for (const it of items) {
     if (!it.reorder || !it.rect || isEndPhrase(it.phrase) || !clean(it.phrase)) continue;
     const c = byContainer.get(it.reorder.container) ?? {
-      kind: it.reorder.kind,
+      kinds: [] as string[],
+      direction: it.reorder.direction ?? 'ltr',
       children: new Map(),
     };
     byContainer.set(it.reorder.container, c);
+    if (!c.kinds.includes(it.reorder.kind)) c.kinds.push(it.reorder.kind);
     const child = c.children.get(it.reorder.item);
     if (child) {
       child.rect = union(child.rect, it.rect);
@@ -125,12 +160,11 @@ export function findReorderedContainers(items: readonly SpokenItem[]): Reordered
     }
   }
   const out: ReorderedContainer[] = [];
-  for (const [container, { kind, children }] of byContainer) {
+  for (const [container, { kinds, direction, children }] of byContainer) {
     const spoken = [...children.values()];
-    if (spoken.length < 2) continue;
-    const visual = visualOrder(spoken);
-    if (visual.every((v, i) => v.item === spoken[i]!.item)) continue;
-    out.push({ container, kind, spoken, visual });
+    if (spoken.length < 2 || !visualOrderDiffers(spoken, direction)) continue;
+    const visual = visualOrder(spoken, direction);
+    out.push({ container, kind: kinds.slice(0, 4).join(', '), direction, spoken, visual });
   }
   return out;
 }

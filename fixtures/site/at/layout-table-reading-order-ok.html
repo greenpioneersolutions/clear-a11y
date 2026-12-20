@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Village news laid out with CSS</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td { vertical-align: top; padding: 0.25rem 1rem 0.25rem 0; width: 50%; }
+      .steps { columns: 2; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Village news</h1>
+      <!-- Correct pattern: the layout table keeps each sentence in one cell, so it reads well row
+           by row, and the steps are a list in CSS columns, which keep the DOM order. -->
+      <table id="news-layout" role="presentation">
+        <tr>
+          <td>The village fete returns on Saturday with a dog show, a cake stall and a tug of war between the two pubs. Entry is free.</td>
+          <td>Parking: park in the school field from 9am.</td>
+        </tr>
+      </table>
+      <h2>Making the tea</h2>
+      <ol id="tea-steps" class="steps">
+        <li>Fill the urn</li>
+        <li>Switch it on</li>
+        <li>Wait for it to boil</li>
+        <li>Put the tea bags in the pot</li>
+        <li>Pour on the water</li>
+        <li>Leave it for four minutes</li>
+      </ol>
+    </main>
+  </body>
+</html>
