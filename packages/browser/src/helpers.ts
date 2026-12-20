@@ -150,8 +150,15 @@ export function installHelpers(): void {
   // The text of an element as it is drawn (see `PageHelpers.labelPieces`). The decisions (hidden,
   // icon) are made outside the page by the pure functions in label-text.ts.
   const SKIP_TEXT = 'script, style, template, noscript, select, textarea, datalist, option';
-  const labelPieces = (root: Element): LabelPiece[] => {
+  const labelPieces = (root: Element, options: { whenShown?: boolean } = {}): LabelPiece[] => {
     const out: LabelPiece[] = [];
+    // `whenShown`: the root is a control, and hiding applied to it as a whole (moved off the page,
+    // or clipped by its own clip, as skip links are until they take focus) is left out, so the
+    // pieces are its text as it reads once it is on screen. Text hidden inside it stays hidden.
+    const whenShown = options.whenShown === true;
+    const rootBox = root.getBoundingClientRect();
+    const rootOffscreen =
+      whenShown && (rootBox.right + window.scrollX <= 0 || rootBox.bottom + window.scrollY <= 0);
     const clipCache = new Map<Element, ClipBox[]>();
     const clipsOf = (el: Element): ClipBox[] => {
       const cached = clipCache.get(el);
@@ -161,7 +168,10 @@ export function installHelpers(): void {
       const overflow =
         s.overflowX === 'visible' && s.overflowY === 'visible' ? 'visible' : 'hidden';
       const clip = s.clip || 'auto';
-      if (s.clipPath !== 'none' || clip !== 'auto' || overflow !== 'visible') {
+      if (
+        !(whenShown && el === root) &&
+        (s.clipPath !== 'none' || clip !== 'auto' || overflow !== 'visible')
+      ) {
         const r = el.getBoundingClientRect();
         own.push({ width: r.width, height: r.height, clipPath: s.clipPath, clip, overflow });
       }
@@ -214,7 +224,8 @@ export function installHelpers(): void {
           text,
           width: b.width,
           height: b.height,
-          offscreen: b.right + window.scrollX <= 0 || b.bottom + window.scrollY <= 0,
+          offscreen:
+            !rootOffscreen && (b.right + window.scrollX <= 0 || b.bottom + window.scrollY <= 0),
           fontSize: parseFloat(s.fontSize),
           fontFamily: s.fontFamily,
           clips: clipsOf(parent),
@@ -230,7 +241,11 @@ export function installHelpers(): void {
         out.push({ kind: 'break' });
         return;
       }
-      const block = !isRoot && !s.display.startsWith('inline') && s.display !== 'contents';
+      // Absolutely positioned and floated boxes are blockified but out of flow: they don't put
+      // the text around them on separate lines.
+      const outOfFlow = s.position === 'absolute' || s.position === 'fixed' || s.float !== 'none';
+      const block =
+        !isRoot && !outOfFlow && !s.display.startsWith('inline') && s.display !== 'contents';
       if (block) out.push({ kind: 'break' });
       generated(el, '::before');
       for (const child of Array.from(el.childNodes)) walk(child, false);

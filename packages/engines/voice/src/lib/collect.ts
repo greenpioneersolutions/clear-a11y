@@ -144,7 +144,7 @@ function controlFacts(this: Element): RawControlFacts | null {
     'input:not([type=image]), textarea, select, [role=listbox], [role=combobox], [role=textbox], [role=searchbox], [role=slider], [role=spinbutton], [role=tree], [role=grid], [role=treegrid], [role=menu], [role=menubar], [role=tablist], [role=radiogroup]',
   );
   if (!isField) {
-    candidates.push({ source: 'content', pieces: h.labelPieces(el) });
+    candidates.push({ source: 'content', pieces: h.labelPieces(el, { whenShown: true }) });
     return facts();
   }
 

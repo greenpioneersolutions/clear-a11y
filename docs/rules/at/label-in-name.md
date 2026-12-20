@@ -21,6 +21,7 @@ The visible label is the text the page draws for the control, or its `<label>` t
 
 - Text clipped out of view (the "visually hidden" pattern: a 1px box with `overflow: hidden`, `clip-path: inset(50%)` or `clip: rect(0 0 0 0)`), drawn under 2px, or moved off the page is left out. So is text hidden with `display: none` or `visibility: hidden`.
 - Text drawn with CSS `::before` or `::after` content counts: people see it.
+- A control hidden as a whole until it takes focus (a skip link moved above the page, or clipped by its own `clip`) is read as it shows once on screen: its label is its text.
 - A word drawn in an icon font (Material Icons, Font Awesome and the like, or a word of four or more letters drawn about one em wide, which is how a ligature icon looks) is an icon, not a label.
 
 Both are compared after ignoring case, whitespace and punctuation, as whole words. A hint in parentheses at the end of the label may be left out of the name: "Search by date (YYYY-MM-DD)" named "Search by date" passes ([Understanding 2.5.3](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html), "Text in parentheses").
@@ -71,5 +72,5 @@ Each finding's fix suggests a name worked out from the two texts (in `evidence.d
 - Correct pattern: [`fixtures/site/at/label-in-name-ok.html`](../../../fixtures/site/at/label-in-name-ok.html)
 - Barrier (label drawn with CSS): [`fixtures/site/at/label-in-name-css.html`](../../../fixtures/site/at/label-in-name-css.html)
 - Barrier (hidden words inside the label): [`fixtures/site/at/label-in-name-hidden-words.html`](../../../fixtures/site/at/label-in-name-hidden-words.html)
-- Correct pattern (clipped text, an icon-font word, a hint in parentheses, a one-letter symbol, hidden words at the end, a CSS label the name starts with): [`fixtures/site/at/label-in-name-rendered-ok.html`](../../../fixtures/site/at/label-in-name-rendered-ok.html)
+- Correct pattern (clipped text, an icon-font word, a hint in parentheses, a one-letter symbol, hidden words at the end, a skip link clipped until it takes focus): [`fixtures/site/at/label-in-name-rendered-ok.html`](../../../fixtures/site/at/label-in-name-rendered-ok.html)
 - Correct pattern (native date and time inputs): [`fixtures/site/at/native-date-time-inputs-ok.html`](../../../fixtures/site/at/native-date-time-inputs-ok.html)

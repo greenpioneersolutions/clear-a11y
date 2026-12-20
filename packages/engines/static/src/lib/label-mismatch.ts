@@ -60,7 +60,7 @@ export function collectLabelPieces(selectors: readonly string[]): Array<LabelPie
   return selectors.map((sel) => {
     if (!h) return null;
     const el = h.query(sel);
-    return el ? h.labelPieces(el) : null;
+    return el ? h.labelPieces(el, { whenShown: true }) : null;
   });
 }
 

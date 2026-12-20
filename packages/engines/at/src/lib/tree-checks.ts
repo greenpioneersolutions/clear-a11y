@@ -54,7 +54,7 @@ function visibleLabelPieces(cdp: Cdp, objectId: string): Promise<LabelPiece[] | 
       return out;
     }
     if (el.matches('input, textarea, select')) return [];
-    return h.labelPieces(el);
+    return h.labelPieces(el, { whenShown: true });
   });
 }
 
