@@ -72,4 +72,16 @@ describe('at/fake-heading', () => {
     );
     expect(detectFakeHeading(input({ text: 'Step 2 of 3' }))).toBe(true);
   });
+
+  it('ignores a price written with a currency word or symbol', () => {
+    // Pricing cards show the price large and bold above a note (static/color-contrast-ok.html).
+    expect(detectFakeHeading(input({ text: '12 euros a month', weight: 700, size: 32 }))).toBe(
+      false,
+    );
+    expect(detectFakeHeading(input({ text: 'From $9 per month' }))).toBe(false);
+    expect(detectFakeHeading(input({ text: 'Only 15 GBP a year' }))).toBe(false);
+    // A currency word with no amount is a title, and so is a number with no currency.
+    expect(detectFakeHeading(input({ text: 'Paying in euros' }))).toBe(true);
+    expect(detectFakeHeading(input({ text: 'Top 10 recipes for summer' }))).toBe(true);
+  });
 });

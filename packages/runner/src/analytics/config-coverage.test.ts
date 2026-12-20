@@ -125,6 +125,7 @@ describe('enginesNarrowedByConfig', () => {
       'hover',
       'motion',
       'orientation',
+      'animatedImages',
     ]) {
       expect(narrowed({ visual: { [check]: false } }), check).toBe(true);
       expect(narrowed({ visual: { [check]: true } }), check).toBe(false);
@@ -138,6 +139,7 @@ describe('enginesNarrowedByConfig', () => {
       ['visual', 'maxHoverTriggers'],
       ['at', 'probeButtons'],
       ['at', 'probeForms'],
+      ['at', 'transientMessages'],
       ['keyboard', 'focusVisibleMaxStops'],
       ['keyboard', 'maxOverlayProbes'],
       ['states', 'maxStates'],
