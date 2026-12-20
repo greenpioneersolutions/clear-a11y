@@ -101,7 +101,14 @@ import {
 } from './page-scripts.js';
 import { measureFocusIndicator, preparePage, type FocusMeasure } from './screenshot.js';
 import { detectCycle, isStrictSubset } from './trap.js';
-import { escapesSet, toFocusStop, walkFocus, type WalkResult, type WalkStop } from './walker.js';
+import {
+  escapesSet,
+  toFocusStop,
+  walkFocus,
+  type HiddenReason,
+  type WalkResult,
+  type WalkStop,
+} from './walker.js';
 
 export const ENGINE_NAME = 'engine-keyboard';
 
@@ -589,17 +596,61 @@ async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> 
   }
 }
 
+/** Order of focus-not-visible findings, so the per-rule cap keeps the most certain ones. */
+const TIER_ORDER: Record<Tier, number> = { violation: 0, likely: 1, 'needs-review': 2 };
+
+/** How a hidden stop is out of sight, for the finding's message. */
+const HIDDEN_WHY: Record<HiddenReason, string> = {
+  clipped:
+    'is clipped to nothing (a visually hidden style, or a parent with `overflow: hidden` that has no room for it)',
+  'off-screen': 'sits outside the visible page',
+  transparent: 'is fully transparent (`opacity: 0` on it or a parent)',
+  'no-size': 'has no width or height',
+};
+
 async function reportFocusVisible(
   walk: WalkResult,
   measures: Map<number, FocusMeasure>,
   out: Findings,
 ): Promise<void> {
-  for (const [index, m] of measures) {
-    const stop = walk.stops[index] as WalkStop;
-    const tier = focusNotVisibleTier(m.indicator, stop.frame);
-    if (!tier) continue;
+  const ranked = [...measures]
+    .map(([index, m]) => {
+      const stop = walk.stops[index] as WalkStop;
+      return { index, m, stop, tier: focusNotVisibleTier(m.indicator, stop.frame) };
+    })
+    .filter((r): r is typeof r & { tier: Tier } => r.tier !== null)
+    .sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || a.index - b.index);
+  for (const { index, m, stop, tier } of ranked) {
+    const evidenceBase = { focusPath: pathAround(walk.stops, index) };
+    if (m.indicator === 'hidden') {
+      // One element, one finding: this is the only report of focus landing on something nobody
+      // can see (docs/decisions/2026-12-19-invisible-focus-one-finding.md).
+      await out.add(
+        {
+          rule: focusNotVisibleRule,
+          selector: stop.selector,
+          role: stop.role,
+          name: stop.name,
+          tier,
+          wcag: ['2.4.7'],
+          confidence: 0.8,
+          message: `Keyboard focus lands on ${label(stop)}, but it ${HIDDEN_WHY[m.hidden ?? 'clipped']} while it has focus, and nothing else on screen changes. Sighted ${WHO_LOWER} lose track of where focus is.`,
+          evidence: {
+            ...evidenceBase,
+            data: {
+              hidden: m.hidden ?? 'clipped',
+              viewportChangedPixels: 0,
+              rect: stop.client,
+            },
+          },
+        },
+        m.focusedPng,
+      );
+      continue;
+    }
     const none = tier === 'violation';
     const frameQuestion = m.indicator === 'none' && stop.frame;
+    const shift = m.onlyShift === true;
     await out.add(
       {
         rule: focusNotVisibleRule,
@@ -607,13 +658,15 @@ async function reportFocusVisible(
         role: stop.role,
         name: stop.name,
         tier,
-        wcag: none || frameQuestion ? ['2.4.7'] : ['2.4.7', '1.4.11'],
+        wcag: none || frameQuestion || shift ? ['2.4.7'] : ['2.4.7', '1.4.11'],
         confidence: none ? 0.95 : 0.5,
         message: none
           ? `Nothing on screen changes when ${label(stop)} receives keyboard focus. Sighted ${WHO_LOWER} cannot tell where they are.`
           : frameQuestion
             ? `Nothing changes on the box of ${label(stop)} when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it.`
-            : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`,
+            : shift
+              ? `The only change when ${label(stop)} receives keyboard focus is its content moving by a pixel or two: no outline, underline or color appears that wasn't there before. Sighted ${WHO_LOWER} may not see where focus is.`
+              : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`,
         ...(none
           ? {}
           : {
@@ -622,7 +675,7 @@ async function reportFocusVisible(
                 : 'Can you see where focus is on this control?',
             }),
         evidence: {
-          focusPath: pathAround(walk.stops, index),
+          ...evidenceBase,
           data: {
             changedPixels: m.change.changed,
             strongPixels: m.change.strong,
@@ -630,6 +683,7 @@ async function reportFocusVisible(
             ...(m.viewportChanged !== undefined
               ? { viewportChangedPixels: m.viewportChanged }
               : {}),
+            ...(shift ? { onlyShift: true } : {}),
             clip: m.clip,
           },
         },

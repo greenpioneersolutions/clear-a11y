@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: hidden content shows focus or leaves the Tab order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      a { color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      /* Correct pattern 1: the skip link appears when it receives focus. */
+      .sr-only-focusable:focus {
+        top: 8px; left: 8px; width: auto; height: auto; padding: 8px; margin: 0;
+        overflow: visible; clip: auto; white-space: normal; background: #fff;
+      }
+      /* Correct pattern 2: the closed off-canvas menu is inert, so Tab skips it. */
+      .drawer {
+        position: fixed; top: 0; left: 0; width: 260px; height: 100%; padding: 16px;
+        box-sizing: border-box; background: #fff; border-right: 2px solid #1a1a1a;
+        transform: translateX(-100%);
+      }
+      .drawer ul { list-style: none; padding: 0; }
+      /* Correct pattern 3: a custom checkbox. The native input is visually hidden, and its label
+         shows the focus ring instead. */
+      .check input:focus-visible + label { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .check label::before {
+        content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px;
+        border: 2px solid #1a1a1a; vertical-align: -2px;
+      }
+      .check input:checked + label::before { background: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <a id="skip" class="sr-only sr-only-focusable" href="#content">Skip to main content</a>
+    <nav id="drawer" class="drawer" aria-label="Menu" inert>
+      <ul>
+        <li><a href="#home">Home</a></li>
+        <li><a href="#shop">Shop</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+    <main id="content" tabindex="-1">
+      <h1>Garden tools</h1>
+      <p><a id="spades" href="#spades">Spades</a> and <a id="rakes" href="#rakes">rakes</a> are in stock.</p>
+      <p class="check">
+        <input id="news" class="sr-only" type="checkbox" />
+        <label for="news">Send me the newsletter</label>
+      </p>
+    </main>
+  </body>
+</html>

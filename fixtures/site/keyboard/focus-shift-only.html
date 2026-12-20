@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order form: focus style that only swaps the border</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      label { display: block; margin-bottom: 4px; }
+      input { font: inherit; padding: 6px 8px; border: 2px solid #1a1a1a; }
+      input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .btn { font: inherit; background: #fff; color: #1a1a1a; border: 2px solid #1a1a1a; padding: 0.4em 2em; }
+      /* Seeded barrier (2.4.7): the focus style swaps the 2px border for a 1px border plus a 1px
+         outline in the same color. The button looks the same; only its label moves by a pixel. */
+      .btn:focus { border: 1px solid #1a1a1a; outline: 1px solid #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order form</h1>
+      <form action="#" onsubmit="return false">
+        <p>
+          <label for="order-number">Order number</label>
+          <input id="order-number" autocomplete="off" />
+        </p>
+        <p><button id="search" class="btn" type="submit">Search</button> finds your order.</p>
+      </form>
+    </main>
+  </body>
+</html>

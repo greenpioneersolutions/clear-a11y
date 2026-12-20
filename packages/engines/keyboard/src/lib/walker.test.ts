@@ -6,7 +6,7 @@ import {
   resetFocusToTop,
   type ActiveInfo,
 } from './page-scripts.js';
-import { escapesSet, lateReturn, walkFocus } from './walker.js';
+import { escapesSet, invisibleFocusStop, lateReturn, walkFocus } from './walker.js';
 
 const info = (selector: string): ActiveInfo => ({
   selector,
@@ -322,5 +322,62 @@ describe('focus that a script puts back after the read (W3C ACT 80af7b)', () => 
     // blur handler focusing #two doesn't bring the keyboard back.
     const other = fakePage([{ back: [null, '#two'] }], {}, { 1: '#one' });
     expect(await escapesSet(other.page, members, 'Shift+Tab', 3, { lateMs: 0, gap: 0 })).toBe(true);
+  });
+});
+
+describe('invisibleFocusStop', () => {
+  const viewport = { width: 1280, height: 720 };
+  const at = (client: ActiveInfo['client'], extra: Partial<ActiveInfo> = {}): ActiveInfo => ({
+    ...info('#stop'),
+    name: 'Skip to main content',
+    client,
+    ...extra,
+  });
+
+  it('measures an ordinary control on screen', () => {
+    expect(invisibleFocusStop(at({ x: 10, y: 10, width: 80, height: 24 }), viewport)).toEqual({
+      kind: 'measurable',
+    });
+  });
+
+  it('finds a visually hidden skip link that stays clipped on focus', () => {
+    const stop = at({ x: 0, y: 0, width: 1, height: 1 }, { tiny: true, clipped: true });
+    expect(invisibleFocusStop(stop, viewport)).toEqual({ kind: 'hidden', reason: 'clipped' });
+  });
+
+  it('finds links in a closed off-canvas drawer (off screen)', () => {
+    const left = at({ x: -240, y: 40, width: 200, height: 24 });
+    const below = at({ x: 10, y: 900, width: 200, height: 24 });
+    expect(invisibleFocusStop(left, viewport)).toEqual({ kind: 'hidden', reason: 'off-screen' });
+    expect(invisibleFocusStop(below, viewport)).toEqual({ kind: 'hidden', reason: 'off-screen' });
+  });
+
+  it('keeps a partly visible control measurable', () => {
+    expect(invisibleFocusStop(at({ x: -20, y: 10, width: 80, height: 24 }), viewport)).toEqual({
+      kind: 'measurable',
+    });
+  });
+
+  it('finds transparent stops and stops with no size', () => {
+    const faded = at({ x: 10, y: 10, width: 80, height: 24 }, { transparent: true, tiny: true });
+    const flat = at({ x: 10, y: 10, width: 80, height: 0 }, { visible: false, tiny: true });
+    expect(invisibleFocusStop(faded, viewport)).toEqual({ kind: 'hidden', reason: 'transparent' });
+    expect(invisibleFocusStop(flat, viewport)).toEqual({ kind: 'hidden', reason: 'no-size' });
+  });
+
+  it('skips a control that is seen but too small to compare', () => {
+    expect(
+      invisibleFocusStop(at({ x: 10, y: 10, width: 3, height: 24 }, { tiny: true }), viewport),
+    ).toEqual({ kind: 'too-small' });
+  });
+
+  it('skips an unnamed 1 px focus guard (a focus-trap sentinel)', () => {
+    const guard = at({ x: 0, y: 0, width: 1, height: 1 }, { name: '', tiny: true, clipped: true });
+    expect(invisibleFocusStop(guard, viewport)).toEqual({ kind: 'sentinel' });
+  });
+
+  it('leaves frames to the frame check', () => {
+    const frame = at({ x: -500, y: 0, width: 300, height: 150 }, { frame: true });
+    expect(invisibleFocusStop(frame, viewport)).toEqual({ kind: 'measurable' });
   });
 });

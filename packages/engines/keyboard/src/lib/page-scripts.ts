@@ -19,6 +19,13 @@ export interface ActiveInfo {
   visible: boolean;
   /** Visually hidden or too small (< 4 px) to compare focus pixels on. */
   tiny: boolean;
+  /**
+   * Clipped to nothing: its own `clip` or `clip-path: inset(50%)`, or a parent whose `overflow`
+   * leaves no room for it (a collapsed panel). Only set by `describeActive`.
+   */
+  clipped?: boolean;
+  /** `opacity: 0` on the element or a parent. Only set by `describeActive`. */
+  transparent?: boolean;
   fixed: boolean;
   region: string;
   rtl: boolean;
@@ -185,6 +192,43 @@ export async function describeActive(
   const visible = h.isVisible(el) && r.width > 0 && r.height > 0;
   const tiny = !visible || clipped || r.width < 4 || r.height < 4;
 
+  // A parent whose overflow leaves no room for the element (a collapsed panel with
+  // `max-height: 0; overflow: hidden`). Follows the containing blocks: an absolutely positioned
+  // element isn't clipped by a static parent, and nothing above a fixed one clips it.
+  let boxClipped = false;
+  if (!clipped && r.width > 0 && r.height > 0) {
+    let left = r.left;
+    let top = r.top;
+    let right = r.right;
+    let bottom = r.bottom;
+    let position = style.position;
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (position === 'fixed') break;
+      const s = getComputedStyle(n);
+      const positioned = s.position !== 'static' || s.transform !== 'none';
+      if (position === 'absolute' && !positioned) continue;
+      if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+        const b = n.getBoundingClientRect();
+        left = Math.max(left, b.left);
+        top = Math.max(top, b.top);
+        right = Math.min(right, b.right);
+        bottom = Math.min(bottom, b.bottom);
+        if (right - left < 1 || bottom - top < 1) {
+          boxClipped = true;
+          break;
+        }
+      }
+      position = s.position === 'static' && positioned ? 'relative' : s.position;
+    }
+  }
+  let transparent = false;
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    if (Number(getComputedStyle(n).opacity) === 0) {
+      transparent = true;
+      break;
+    }
+  }
+
   let fixedEl: Element | null = null;
   for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
     const p = getComputedStyle(n).position;
@@ -249,6 +293,8 @@ export async function describeActive(
     client: { x: r.x, y: r.y, width: r.width, height: r.height },
     visible,
     tiny,
+    clipped: clipped || boxClipped,
+    transparent,
     fixed: !!fixedEl,
     region,
     rtl: style.direction === 'rtl',
