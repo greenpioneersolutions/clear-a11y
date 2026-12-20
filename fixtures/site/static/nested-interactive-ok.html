@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a link and a button side by side</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      .messages { list-style: none; margin: 0; padding: 0; max-width: 32rem; }
+      .message { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px solid #595959; border-radius: 4px; }
+      .message a { display: inline-block; min-height: 24px; padding: 4px 0; color: #1a4f8b; }
+      .message strong { margin-right: 4px; }
+      .dismiss { margin-left: auto; min-height: 32px; padding: 4px 12px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Inbox</h1>
+      <!-- Correct pattern for docs/rules/static/nested-interactive.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <ul class="messages">
+        <li class="message">
+          <a href="/messages/42"><strong>Sam Lee</strong> Your order has shipped</a>
+          <button type="button" class="dismiss">Dismiss</button>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 import type { Tier } from '@clear-a11y/core';
-import type { VerdictValue } from '../schema.js';
+import type { GroupMode, VerdictValue } from '../schema.js';
 
 /** Name of the Playwright binding the overlay calls, and of its page-side API object. */
 export const BINDING_NAME = '__clearA11yReviewSend';
@@ -32,6 +32,25 @@ export interface OverlayFocusStop {
   backward?: boolean;
 }
 
+/** The same problem repeated elsewhere (#177): what the overlay says about the item's group. */
+export interface OverlayGroup {
+  /** Instances of this problem in scope, this one included. */
+  instances: number;
+  /** Distinct pages they are on. */
+  pages: number;
+  /**
+   * `representative`: the verdict can apply to the group. `spot-check`: checking a group decision.
+   * `member`: the group is judged one by one.
+   */
+  role: 'representative' | 'spot-check' | 'member';
+  /** Representative: the modes offered, and the one selected when the item opens. */
+  modes?: GroupMode[];
+  mode?: GroupMode;
+  /** Spot-check: the group's verdict being checked, and which check this is. */
+  groupVerdict?: 'confirmed' | 'rejected';
+  check?: { n: number; of: number };
+}
+
 /** What the overlay shows for one queued finding. Plain data: it crosses into the page. */
 export interface OverlayItem {
   findingId: string;
@@ -55,11 +74,15 @@ export interface OverlayItem {
   focusPath?: OverlayFocusStop[];
   /** Set when the state could not be restored. */
   stateNote?: string;
+  /** Set when other in-scope findings are the same problem. */
+  group?: OverlayGroup;
+  /** What the last verdict did to other instances ("Agreed for 22 other instances"). */
+  notice?: string;
 }
 
 /** Messages the overlay sends to Node. Validated there: the page is untrusted. */
 export type OverlayMessage =
-  | { type: 'verdict'; findingId: string; verdict: VerdictValue; note?: string }
+  | { type: 'verdict'; findingId: string; verdict: VerdictValue; note?: string; mode?: GroupMode }
   | { type: 'back' }
   | { type: 'finish' }
   | { type: 'manual'; sc: string; note: string }
