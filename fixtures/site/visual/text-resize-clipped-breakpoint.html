@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: note cut off by a narrow-screen style</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      #delivery-note { margin: 0; padding: 8px; background: #f2f2f2; }
+      /* Seeded barrier (ACT 59br37 Failed Example 3): at narrow widths the note gets a fixed
+         height with overflow hidden. 200% zoom gives the page half the CSS px, so this style
+         applies and the note is cut off mid-text (1.4.4). At full size it doesn't clip at all. */
+      @media (max-width: 700px) {
+        #delivery-note { height: 3em; overflow: hidden; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery</h1>
+      <p id="delivery-note">Orders placed before 2pm on a working day leave our warehouse the same day. Orders placed later, or at the weekend, leave on the next working day. Large items such as tents and kayaks travel with a separate courier and can take up to five working days. You will get an email with a tracking link as soon as your parcel leaves us, and a text message on the morning it is due to arrive.</p>
+    </main>
+  </body>
+</html>

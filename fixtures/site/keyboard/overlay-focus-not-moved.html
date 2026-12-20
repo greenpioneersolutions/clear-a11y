@@ -19,7 +19,8 @@
       <p><a href="#orders">Order history</a></p>
     </main>
     <!-- Seeded barrier: the dialog opens but focus stays on the Get help button behind it (2.4.3).
-         Escape and Close work and return focus to the button. -->
+         It is also marked aria-modal="true" but does not keep Tab inside, so focus can leave it
+         for the page behind (2.4.3). Escape and Close work and return focus to the button. -->
     <div class="backdrop" id="backdrop" hidden>
       <div id="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title">
         <h2 id="help-title">Get help</h2>

@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/focus-invisible-run.html",
+  "title": "Harbour photos: a closed menu that still takes focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-invisible-run#1",
+      "wcag": ["2.4.3"],
+      "selector": "#drawer-home | #drawer-gallery | #drawer-contact",
+      "layer": "keyboard",
+      "description": "With the menu closed, three Tab presses in a row go through the off-screen menu links before reaching the page, so focus seems to vanish.",
+      "ruleId": "keyboard/focus-invisible-run"
+    },
+    {
+      "id": "keyboard/focus-invisible-run#2",
+      "wcag": ["2.4.7"],
+      "selector": "#drawer-home | #drawer-gallery | #drawer-contact",
+      "layer": "keyboard",
+      "description": "The links of the closed off-canvas menu take focus while they are off screen, so nobody can see where focus is.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

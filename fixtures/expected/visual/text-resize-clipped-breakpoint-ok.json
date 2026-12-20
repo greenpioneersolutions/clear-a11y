@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-resize-clipped-breakpoint-ok.html",
+  "title": "Delivery: note grows at narrow widths",
+  "correctPattern": true,
+  "issues": []
+}

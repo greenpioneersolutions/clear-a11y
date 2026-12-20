@@ -18,6 +18,7 @@
     "@clear-a11y/repo": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "astro": "catalog:",
+    "prettier": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -51,8 +52,7 @@
           "{workspaceRoot}/apps/*/README.md",
           "{workspaceRoot}/packages/mcp-tools/SKILL.md",
           "{workspaceRoot}/CONTRIBUTING.md",
-          "{workspaceRoot}/bench-results/*.json",
-          "{workspaceRoot}/bench-results/external/*.json",
+          "{workspaceRoot}/bench-results/**/*.json",
           "^production",
           {
             "dependentTasksOutputFiles": "**/cli-reference.json"
@@ -73,11 +73,20 @@
           }
         ],
         "outputs": [
-          "{projectRoot}/src/content/docs"
+          "{projectRoot}/src/content/docs",
+          "{projectRoot}/src/data/bench.json"
         ],
         "cache": true,
         "options": {
           "command": "node scripts/generate.ts",
+          "cwd": "{projectRoot}"
+        }
+      },
+      "readme-bench": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "node scripts/readme-bench.ts",
           "cwd": "{projectRoot}"
         }
       },

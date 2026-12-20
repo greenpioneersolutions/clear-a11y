@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-10-31T23:00:00.000Z",
+  "pages": 10,
+  "correctPatternPages": 4,
+  "expectedIssues": 4,
+  "matchedIssues": 3,
+  "recall": 0.75,
+  "violation": {
+    "total": 5,
+    "truePositive": 5,
+    "falsePositive": 0,
+    "precision": 1
+  },
+  "findings": {
+    "total": 9,
+    "byTier": {
+      "violation": 5,
+      "likely": 3,
+      "needs-review": 1
+    }
+  },
+  "bySc": {
+    "1.1.1": {
+      "expected": 4,
+      "matched": 3,
+      "recall": 0.75
+    },
+    "1.4.10": {
+      "expected": 2,
+      "matched": 1,
+      "recall": 0.5
+    },
+    "2.4.3": {
+      "expected": 2,
+      "matched": 2,
+      "recall": 1
+    }
+  },
+  "byLayer": {
+    "visual": {
+      "expected": 2,
+      "matched": 1,
+      "recall": 0.5
+    },
+    "static": {
+      "expected": 6,
+      "matched": 5,
+      "recall": 0.833
+    }
+  },
+  "foundBy": {
+    "visual": 1,
+    "static": 5
+  },
+  "missed": [],
+  "falsePositives": [],
+  "correctPatternNoise": []
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Seeded barrier: the layout adds a title and the page adds its own after it. Browsers use
+         the first <title>, so the page is announced as "Delivery and returns" while it shows the
+         fern care guide. WCAG 2.4.2 (ACT c4a8a4, failed example 2). -->
+    <title>Delivery and returns – Northwind Gardens</title>
+    <title>Fern care guide – Northwind Gardens</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p>Northwind Gardens</p>
+    </header>
+    <main>
+      <h1>Fern care guide</h1>
+      <p>Ferns like steady moisture, indirect light and a humid room. Water them when the top of the soil feels dry.</p>
+    </main>
+  </body>
+</html>

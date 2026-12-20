@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: modal dialog that lets focus out</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
+      .backdrop[hidden] { display: none; }
+      [role='dialog'] { background: #fff; padding: 24px; border-radius: 8px; width: min(420px, 90vw); }
+      .field { display: flex; flex-direction: column; margin-bottom: 12px; }
+      input { max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery</h1>
+      <p>Your order ships to 12 Harbour Street.</p>
+      <button id="open-address" type="button" aria-haspopup="dialog">Change address</button>
+      <p><a href="#orders">Order history</a></p>
+    </main>
+    <!-- Seeded barrier: the dialog says it is modal (aria-modal="true") and moves focus inside,
+         Escape and Close work and return focus to Change address, but nothing keeps Tab inside:
+         Tab from Close and Shift+Tab from the first field both reach the page behind it (2.4.3). -->
+    <div class="backdrop" id="backdrop" hidden>
+      <div id="address-dialog" role="dialog" aria-modal="true" aria-labelledby="address-title">
+        <h2 id="address-title">Change address</h2>
+        <div class="field">
+          <label for="street">Street</label>
+          <input id="street" autocomplete="address-line1" />
+        </div>
+        <p>
+          <button id="save-address" type="button">Save</button>
+          <button id="close-address" type="button">Close</button>
+        </p>
+      </div>
+    </div>
+    <script>
+      const backdrop = document.getElementById('backdrop');
+      const opener = document.getElementById('open-address');
+      const close = () => {
+        backdrop.hidden = true;
+        opener.focus();
+      };
+      opener.addEventListener('click', () => {
+        backdrop.hidden = false;
+        document.getElementById('street').focus();
+      });
+      document.getElementById('save-address').addEventListener('click', close);
+      document.getElementById('close-address').addEventListener('click', close);
+      backdrop.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') close();
+      });
+    </script>
+  </body>
+</html>

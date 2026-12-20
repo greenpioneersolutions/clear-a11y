@@ -1,27 +1,64 @@
 import {
   disclosureKeyboardRule,
   evaluateDisclosure,
+  isOffCanvas,
   type DisclosureState,
+  type RegionPlacement,
 } from '../../rules/disclosure-keyboard.js';
 import type { Driver } from '../driver.js';
 import type { KeyboardContract, Problem, Widget } from '../types.js';
 
 const TOGGLE_ACTIONS = ['Enter', 'Space', 'click'] as const;
 
+interface DisclosureReading {
+  expanded: string | null;
+  /** The region is rendered (not display:none, hidden, invisible or zero-sized); null when unknown. */
+  regionRendered: boolean | null;
+  placement: RegionPlacement | null;
+  tabbable: boolean;
+}
+
 /** Runs in the page. */
-function readDisclosure(arg: {
-  button: string;
-  region: string | null;
-}): (DisclosureState & { tabbable: boolean }) | null {
+function readDisclosure(arg: { button: string; region: string | null }): DisclosureReading | null {
   const h = window.__clearA11y!;
   const button = document.querySelector(arg.button) as HTMLElement | null;
   if (!button) return null;
   const region = arg.region ? document.querySelector(arg.region) : null;
   const shown = (el: Element) => h.isVisible(el) && !el.closest('[hidden]');
+  let placement: RegionPlacement | null = null;
+  if (region) {
+    let fixed = false;
+    for (let e: Element | null = region; e && !fixed; e = e.parentElement)
+      fixed = getComputedStyle(e).position === 'fixed';
+    const r = region.getBoundingClientRect();
+    const root = document.documentElement;
+    placement = {
+      left: r.left,
+      top: r.top,
+      right: r.right,
+      bottom: r.bottom,
+      fixed,
+      viewport: { width: root.clientWidth, height: root.clientHeight },
+      scroll: { x: window.scrollX, y: window.scrollY },
+      page: { width: root.scrollWidth, height: root.scrollHeight },
+    };
+  }
   return {
     expanded: button.getAttribute('aria-expanded'),
-    regionVisible: region ? shown(region) : null,
+    regionRendered: region ? shown(region) : null,
+    placement,
     tabbable: button.tabIndex >= 0 && shown(button),
+  };
+}
+
+/** Shown means rendered and placed where people can see it (an off-canvas drawer counts as closed). */
+function toState(r: DisclosureReading): DisclosureState {
+  return {
+    expanded: r.expanded,
+    regionVisible:
+      r.regionRendered === null
+        ? null
+        : r.regionRendered && !(r.placement && isOffCanvas(r.placement)),
   };
 }
 
@@ -29,8 +66,9 @@ function readDisclosure(arg: {
 export async function runDisclosure(drv: Driver, widget: Widget): Promise<Problem[]> {
   const arg = { button: widget.selector, region: widget.related ?? null };
   await drv.fresh();
-  const initial = await drv.evaluate(readDisclosure, arg);
-  if (!initial) return [];
+  const reading = await drv.evaluate(readDisclosure, arg);
+  if (!reading) return [];
+  const initial = toState(reading);
   const after = {} as Record<'Enter' | 'Space' | 'click', DisclosureState>;
   for (const action of TOGGLE_ACTIONS) {
     await drv.fresh();
@@ -40,15 +78,13 @@ export async function runDisclosure(drv: Driver, widget: Widget): Promise<Proble
       await drv.press(action);
     }
     const r = await drv.evaluate(readDisclosure, arg);
-    after[action] = r
-      ? { expanded: r.expanded, regionVisible: r.regionVisible }
-      : { expanded: initial.expanded, regionVisible: initial.regionVisible };
+    after[action] = r ? toState(r) : initial;
   }
   return evaluateDisclosure({
     button: widget.selector,
     region: widget.related ?? null,
-    tabbable: initial.tabbable,
-    initial: { expanded: initial.expanded, regionVisible: initial.regionVisible },
+    tabbable: reading.tabbable,
+    initial,
     after,
   });
 }

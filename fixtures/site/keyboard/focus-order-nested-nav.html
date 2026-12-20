@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Site menu: the next item is drawn before the open one</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 8px; }
+      nav { position: relative; padding-bottom: 3em; border-bottom: 1px solid #595959; }
+      .menu, .subnav ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+      .menu a { display: block; padding: 0.25em 0.75em; color: #1a1a1a; }
+      .menu .open > a { font-weight: bold; background: #e6e6e6; }
+      .subnav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+      .subnav a { padding: 0.25em 0.75em; }
+      /* The barrier: CSS order draws News before Shop, but News comes after Shop in the page. */
+      .menu .first { order: -2; }
+      .menu .moved { order: -1; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier: CSS `order` draws News between Home and Shop, but in the page News comes
+           after Shop and its open sub-menu. Tab goes Home, Shop, the sub-menu's links, then back
+           up and to the left to News, against the reading order (2.4.3). Leaving a sub-menu for
+           the next item is fine on its own; here the next item is drawn before the open one. -->
+      <nav aria-label="Site">
+        <ul class="menu">
+          <li class="first"><a id="home" href="#home-page">Home</a></li>
+          <li class="open">
+            <a id="shop" href="#shop-page" aria-current="page">Shop</a>
+            <div class="subnav">
+              <ul>
+                <li><a id="shoes" href="#shoes-page">Shoes</a></li>
+                <li><a id="jackets" href="#jackets-page">Jackets</a></li>
+              </ul>
+              <a id="sale" href="#sale-page">Sale</a>
+            </div>
+          </li>
+          <li class="moved"><a id="news" href="#news-page">News</a></li>
+          <li><a id="help" href="#help-page">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Shop</h1>
+      <p>Trail running shoes and jackets for every season.</p>
+    </main>
+  </body>
+</html>

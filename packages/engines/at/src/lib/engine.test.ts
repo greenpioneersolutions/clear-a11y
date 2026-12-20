@@ -12,15 +12,17 @@ describe('createAtEngine', () => {
 });
 
 describe('phasesFor', () => {
-  it('probes buttons and forms only in the default state', () => {
+  it('probes buttons and forms, and reads the title, only in the default state', () => {
     expect(phasesFor({ state: 'default' })).toEqual({
       tree: true,
+      titles: true,
       buttons: true,
       forms: true,
       replay: false,
     });
     expect(phasesFor({ state: 'dialog:open#x', stateMeta: { kind: 'dialog' } })).toMatchObject({
       tree: true,
+      titles: false,
       buttons: false,
       forms: false,
       replay: false,
