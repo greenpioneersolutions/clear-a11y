@@ -149,4 +149,29 @@ describe('engine-static (integration)', () => {
     });
     expect(['needs-review', 'violation']).toContain(f.tier);
   });
+
+  it('measures SVG text against the solid colour behind it (#188)', async () => {
+    // Dark labels on white and white labels on a dark box, and single digits: axe asks about
+    // each, and each is measured and dropped.
+    expectNoFinding(await scan('static/svg-text-contrast-ok.html'), {
+      ruleId: 'static/color-contrast',
+    });
+    const low = await scan('static/svg-text-low-contrast.html');
+    expectNoFinding(low, { ruleId: 'static/color-contrast', selector: '#step-label-dark' });
+    const light = expectFinding(low, {
+      ruleId: 'static/color-contrast',
+      selector: '#step-label-light',
+    });
+    expect(light.tier).toBe('needs-review');
+    expect(light.evidence.data?.['svgText']).toMatchObject({
+      required: 4.5,
+      background: 'rgb(255, 255, 255)',
+    });
+    const boxed = expectFinding(low, {
+      ruleId: 'static/color-contrast',
+      selector: '#step-label-boxed',
+    });
+    expect(boxed.evidence.data?.['svgText']).toMatchObject({ background: 'rgb(85, 85, 85)' });
+    expect(Number((boxed.evidence.data?.['svgText'] as { ratio: number }).ratio)).toBeLessThan(2);
+  });
 });

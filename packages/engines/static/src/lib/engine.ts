@@ -25,6 +25,7 @@ import {
   settleControlsQuestions,
   settlePopupOverlaps,
 } from './popup-questions.js';
+import { collectSvgTexts, settleSvgTextQuestions, svgTextQuestionSelectors } from './svg-text.js';
 
 export { ENGINE_NAME };
 
@@ -127,6 +128,22 @@ async function withPopupQuestions(
 }
 
 /**
+ * Settles axe's contrast questions about SVG text (#188): axe can't see behind text in an
+ * `<svg>`, so it asks. When a solid colour is drawn behind the text and nothing else lies across
+ * it, the contrast is measured from computed styles: text that meets 1.4.3 is dropped, and text
+ * under the threshold keeps its question with the measurement. When the page can't be read, the
+ * questions stay.
+ */
+async function withSvgText(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = svgTextQuestionSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const reads = await page.evaluate(collectSvgTexts, selectors).catch(() => undefined);
+  if (!reads) return findings;
+  return settleSvgTextQuestions(findings, new Map(selectors.map((s, i) => [s, reads[i] ?? null])));
+}
+
+/**
  * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
  * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
  * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
@@ -168,11 +185,9 @@ export function createStaticEngine(): Engine {
         ),
         page,
       );
-      const findings = await withPopupQuestions(
+      const findings = await withSvgText(
         ctx.page,
-        framed,
-        ctx.state,
-        ctx.stateMeta?.triggerSelector,
+        await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
       );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);
