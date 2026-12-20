@@ -1582,7 +1582,9 @@ export function installVisualProbe(): void {
     else el.removeAttribute('data-ca11y-hide');
   };
 
-  const savedFonts = new Map<HTMLElement, { value: string; priority: string }>();
+  // The raw style attribute (null when there was none), so restoring puts back the exact text:
+  // a CSSOM round trip rewrites it (adds ';', leaves an empty style="") and pages can notice.
+  const savedFonts = new Map<HTMLElement, string | null>();
   const scaleFonts = (factor: number) => {
     // Root and body too, so rem-based sizes grow like they do with the browser's text size setting.
     const els = [document.documentElement, document.body, ...all()].filter(
@@ -1592,17 +1594,14 @@ export function installVisualProbe(): void {
     els.forEach((e, i) => {
       const size = sizes[i];
       if (!size) return;
-      savedFonts.set(e, {
-        value: e.style.getPropertyValue('font-size'),
-        priority: e.style.getPropertyPriority('font-size'),
-      });
+      if (!savedFonts.has(e)) savedFonts.set(e, e.getAttribute('style'));
       e.style.setProperty('font-size', `${size * factor}px`, 'important');
     });
   };
   const restoreFonts = () => {
-    for (const [e, v] of savedFonts) {
-      if (v.value) e.style.setProperty('font-size', v.value, v.priority);
-      else e.style.removeProperty('font-size');
+    for (const [e, attr] of savedFonts) {
+      if (attr === null) e.removeAttribute('style');
+      else e.setAttribute('style', attr);
     }
     savedFonts.clear();
   };
