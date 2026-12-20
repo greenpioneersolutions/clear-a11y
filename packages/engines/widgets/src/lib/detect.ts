@@ -1,4 +1,6 @@
 import type { Page } from '@clear-a11y/browser';
+import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
+import { classifyUnmarked, collectUnmarked } from './contracts/unmarked.js';
 import type { Widget } from './types.js';
 
 /** What the page tells us about one candidate element (collected in the page, classified here). */
@@ -199,7 +201,17 @@ function collectRaw(): RawElement[] {
   return out;
 }
 
-/** Finds the widgets on the current page. */
+/**
+ * Finds the widgets on the current page: those that declare an ARIA role first, then custom
+ * controls, then components recognized by structure (unmarked tabs, accordions and menus).
+ * A control tested as a custom control is not tested again as part of an unmarked component.
+ */
 export async function detectWidgets(page: Page): Promise<Detection> {
-  return classifyWidgets(await page.evaluate(collectRaw));
+  const detection = classifyWidgets(await page.evaluate(collectRaw));
+  const controls = classifyCustomControls(await page.evaluate(collectCustomControls));
+  const unmarked = classifyUnmarked(
+    await page.evaluate(collectUnmarked),
+    new Set(controls.map((c) => c.selector)),
+  );
+  return { ...detection, widgets: [...detection.widgets, ...controls, ...unmarked] };
 }

@@ -1,0 +1,6 @@
+{
+  "page": "widgets/unmarked-widget-keyboard-ok.html",
+  "title": "Correct pattern: tabs, FAQ and account menu with ARIA",
+  "correctPattern": true,
+  "issues": []
+}
