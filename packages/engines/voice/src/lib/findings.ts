@@ -11,6 +11,8 @@ export interface VoiceFindingOptions {
   evidence: Evidence;
   wcag?: string[];
   question?: string;
+  /** Overrides the rule's fix, for a remedy worked out for this control. */
+  fix?: string;
 }
 
 /** Builds a validated engine-voice finding from rule metadata and what the simulation saw. */
@@ -32,7 +34,7 @@ export function voiceFinding(
       ...(o.name ? { name: o.name.slice(0, 200) } : {}),
     },
     message: o.message,
-    fix: rule.fix,
+    fix: o.fix ?? rule.fix,
     evidence: o.evidence,
     ...(o.question ? { question: o.question } : {}),
   });

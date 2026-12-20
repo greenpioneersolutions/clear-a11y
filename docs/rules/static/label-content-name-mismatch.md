@@ -6,7 +6,7 @@ wcag: [2.5.3]
 
 # Control whose name leaves out its visible text
 
-**Rule:** `static/label-content-name-mismatch` · **WCAG:** 2.5.3 · **Tier:** `violation`, or `needs-review` when axe is unsure · **Engine:** `engine-static` (axe-core rule `label-content-name-mismatch`)
+**Rule:** `static/label-content-name-mismatch` · **WCAG:** 2.5.3 · **Tier:** `violation`, or `needs-review` when axe is unsure or the text is drawn in an icon font · **Engine:** `engine-static` (axe-core rule `label-content-name-mismatch`)
 
 ## What it catches
 
@@ -27,6 +27,13 @@ What the rule leaves out:
 - Form fields, whose name comes from a `<label>`. Clear A11Y's [`at/label-in-name`](../at/label-in-name.md) and [`voice/no-match`](../voice/no-match.md) check those.
 
 axe asks a person to check (`needs-review`) when the visible text is a single letter, a symbol or an emoji ("X", "+"), because those can't be compared word for word, and when the control is a switch, checkbox or radio button (or the menu item versions of those), because its visible text may be its current value ("Off") rather than its label.
+
+Clear A11Y then checks each result against the text the page actually draws, because axe reads the text in the HTML:
+
+- When nothing readable is left once text clipped out of view and words drawn in an icon font are set aside (a Material Icons ligature such as "search", or a single letter such as "X" used as a symbol), the result is dropped. The control shows no text label, so 2.5.3 doesn't apply ([Understanding 2.5.3](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) says text used as a symbol isn't a visible label). An icon-only control's name is still checked by [`voice/no-visible-label`](../voice/no-visible-label.md).
+- When part of the text is drawn in an icon font, a `violation` becomes `needs-review`: axe compared the name with the icon's word, which people don't see.
+
+A font counts as an icon font when its name is a known one (Material Icons and Symbols, Font Awesome, Bootstrap Icons and others) or contains the word "icons", or when a word of four or more letters is drawn about one em wide, which is how a ligature icon looks once its font has loaded.
 
 The usual causes are an `aria-label` added to give "more context" that rewords the button, a visible label that was changed while the `aria-label` wasn't, and a component that sets `aria-label` from a prop.
 
@@ -103,6 +110,7 @@ A finding counts as fixed when `static/label-content-name-mismatch` no longer fi
 
 - Barrier: [`fixtures/site/at/label-in-name.html`](../../../fixtures/site/at/label-in-name.html) (a "Search" button renamed "Find products")
 - Correct pattern: [`fixtures/site/static/label-content-name-mismatch-ok.html`](../../../fixtures/site/static/label-content-name-mismatch-ok.html) (the code above)
+- Correct pattern: [`fixtures/site/at/label-in-name-rendered-ok.html`](../../../fixtures/site/at/label-in-name-rendered-ok.html) (an icon-font word and a one-letter symbol that are not reported)
 
 ## Further reading
 

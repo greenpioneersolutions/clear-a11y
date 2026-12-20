@@ -42,6 +42,12 @@ import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+import {
+  createHoverLinkCheck,
+  hoverLinkCheckEnabled,
+  stepsWorthRunning,
+  type CrossEngineStep,
+} from './hover-links.js';
 import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
@@ -138,6 +144,13 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     }));
   const readOnly = engines.filter((e) => e.mutatesPage === false);
   const mutating = engines.filter((e) => e.mutatesPage !== false);
+  // Steps that join two engines (engines never import each other), run like mutating engines in
+  // the default state: hover-revealed links checked from the keyboard (states + keyboard, #131).
+  // Each is asked first, on the loaded page, whether the page needs it, so most pages skip the
+  // extra page load.
+  const crossEngine: CrossEngineStep[] = hoverLinkCheckEnabled(engines, statesEnabled)
+    ? [createHoverLinkCheck()]
+    : [];
 
   async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
     const opened = await session.newPage(viewport);
@@ -263,7 +276,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const engine of readOnly.filter(applies).filter((e) => !e.readsObservations)) {
         await runEngine(engine, ctxFor(shared.page, state), out, { config, log });
       }
-      for (const engine of mutating.filter(applies)) {
+      const steps =
+        isDefault && crossEngine.length
+          ? await stepsWorthRunning(crossEngine, ctxFor(shared.page, state)())
+          : [];
+      for (const engine of [...mutating.filter(applies), ...steps]) {
         const fresh = await open(url, viewport, isDefault ? undefined : state).catch(
           () => undefined,
         );

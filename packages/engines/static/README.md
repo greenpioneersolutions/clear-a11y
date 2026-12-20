@@ -23,6 +23,8 @@ const findings = await engine.run(pageContext); // PageContext from @clear-a11y/
 
 See [`src/rules/`](src/rules/) and the rule pages in [`docs/rules/static/`](../../../docs/rules/static/).
 
+axe-core reads the text in the HTML. For `label-content-name-mismatch` the engine also reads the text the page draws (`labelPieces` from `@clear-a11y/browser`): a result is dropped when the control's only text is an icon-font word or a single letter used as a symbol, and a `violation` becomes `needs-review` when part of the text is an icon-font word ([rule page](../../../docs/rules/static/label-content-name-mismatch.md)). The Chrome extension's Solo mode (`scanDocument`) does the same.
+
 ## Development
 
 ```sh

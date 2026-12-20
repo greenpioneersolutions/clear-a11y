@@ -126,8 +126,116 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/label-in-name-ok.html')).toEqual([]);
     });
 
+    it('reads a label drawn with CSS ::before (#205)', async () => {
+      const f = expectFinding(await scan('at/label-in-name-css.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#subscribe',
+      });
+      expect(f.evidence.data).toMatchObject({
+        visibleLabel: 'Subscribe',
+        accessibleName: 'Join mailing list',
+      });
+      expect(f.fix).toContain('Suggested name: "Subscribe mailing list"');
+    });
+
+    it('finds hidden words that split a name from content (#205)', async () => {
+      const f = expectFinding(await scan('at/label-in-name-hidden-words.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#buy',
+      });
+      expect(f.evidence.data).toMatchObject({
+        visibleLabel: 'Buy now',
+        accessibleName: 'Buy this tent now',
+        suggestedName: 'Buy now',
+      });
+    });
+
+    it('leaves out clipped text, icon-font words and a trailing hint (ACT 2ee8b8 passes, #205)', async () => {
+      expect(await scan('at/label-in-name-rendered-ok.html')).toEqual([]);
+    });
+
     it("skips the browser's own fields of labelled date and time inputs (#93)", async () => {
       expect(await scan('at/native-date-time-inputs-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('form groups, required fields and missing labels (#190 item 2, #201)', () => {
+    it('finds fields with no label and no text beside them, and leaves G167 and unlinked text alone', async () => {
+      const findings = await scan('at/field-no-label.html');
+      for (const selector of ['#site-search', '#review', '#public']) {
+        const f = expectFinding(findings, { ruleId: 'at/field-no-label', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.wcag).toEqual(['3.3.2']);
+      }
+      expect(
+        expectFinding(findings, { ruleId: 'at/field-no-label', selector: '#public' }).evidence.data,
+      ).toMatchObject({ place: 'choice', textBeside: false });
+      // Visible text above it, just not linked: axe's label rule (4.1.2), not 3.3.2.
+      expectNoFinding(findings, { ruleId: 'at/field-no-label', selector: '#town' });
+      // A search field with a "Search" button meets 3.3.2 (G167), so no placeholder finding.
+      expect(await scan('at/field-no-label-ok.html')).toEqual([]);
+    });
+
+    it('finds radio and checkbox groups with no question or group name', async () => {
+      const findings = await scan('at/group-not-labelled.html');
+      const account = expectFinding(findings, {
+        ruleId: 'at/group-not-labelled',
+        selector: '#account-group',
+      });
+      expect(account.tier).toBe('likely');
+      expect(account.wcag).toEqual(['1.3.1']);
+      expect(account.evidence.data).toMatchObject({
+        kind: 'question-not-linked',
+        question: 'Do you already have an account with us?',
+      });
+      const contact = expectFinding(findings, {
+        ruleId: 'at/group-not-labelled',
+        selector: '#contact-group',
+      });
+      expect(contact.tier).toBe('likely');
+      expect(contact.wcag).toEqual(['3.3.2']);
+      expect(contact.evidence.data).toMatchObject({ kind: 'no-question' });
+      // Options that read as statements: a person decides.
+      const updates = expectFinding(findings, {
+        ruleId: 'at/group-not-labelled',
+        selector: '#updates-group',
+      });
+      expect(updates.tier).toBe('needs-review');
+      expect(updates.question).toBeTruthy();
+      expect(findings.filter((f) => f.ruleId === 'at/group-not-labelled')).toHaveLength(3);
+      expect(await scan('at/group-not-labelled-ok.html')).toEqual([]);
+    });
+
+    it('finds required markers the code does not expose', async () => {
+      const findings = await scan('at/required-not-exposed.html');
+      expect(
+        expectFinding(findings, { ruleId: 'at/required-not-exposed', selector: '#full-name' }).tier,
+      ).toBe('likely');
+      // Read as "star" in the name and explained on the page: a person decides.
+      expect(
+        expectFinding(findings, { ruleId: 'at/required-not-exposed', selector: '#email' }).tier,
+      ).toBe('needs-review');
+      // A radio group whose legend carries the marker.
+      expect(
+        expectFinding(findings, { ruleId: 'at/required-not-exposed', selector: '#speed' }).tier,
+      ).toBe('likely');
+      expect(findings.filter((f) => f.ruleId === 'at/required-not-exposed')).toHaveLength(3);
+      expect(await scan('at/required-not-exposed-ok.html')).toEqual([]);
+    });
+
+    it('asks about required fields nothing visible marks, and asterisks nothing explains', async () => {
+      const findings = await scan('at/required-cue-missing.html');
+      for (const selector of ['#name', '#email', '#message']) {
+        const f = expectFinding(findings, { ruleId: 'at/required-cue-missing', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({ reason: 'no-cue' });
+      }
+      expect(
+        expectFinding(findings, { ruleId: 'at/required-cue-missing', selector: '#news-email' })
+          .evidence.data,
+      ).toMatchObject({ reason: 'asterisk-unexplained' });
+      expectNoFinding(findings, { ruleId: 'at/required-cue-missing', selector: '#company' });
+      expect(await scan('at/required-cue-missing-ok.html')).toEqual([]);
     });
   });
 
