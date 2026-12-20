@@ -1,6 +1,14 @@
 import type { Finding } from '@clear-a11y/core';
 import { escapeHtml } from './escape.js';
 
+/** A control a voice command reached, as `voice/no-match` records it in `evidence.data.reachedControls`. */
+export interface ReachedControl {
+  selector: string;
+  role?: string;
+  /** Accessible name. Page text: untrusted. */
+  name?: string;
+}
+
 /** What a voice control simulation tried for one finding, read from its evidence. */
 export interface VoiceCommand {
   /** The command spoken, e.g. "click Search" or "show numbers". */
@@ -10,6 +18,11 @@ export interface VoiceCommand {
    * Empty means nothing on the page answers to it.
    */
   reaches?: string[];
+  /**
+   * The role and accessible name of each control in `reaches`, when the evidence has them
+   * (`evidence.data.reachedControls`, parallel to `reaches`).
+   */
+  reachedControls?: ReachedControl[];
   /** `voice/ambiguous-name`: how many controls share the name, and the first of them. */
   matches?: { count: number; selectors: string[] };
 }
@@ -22,6 +35,22 @@ const strings = (v: unknown): string[] | undefined =>
 
 const nonEmpty = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() !== '' ? v : undefined;
+
+/** The well-formed entries of `evidence.data.reachedControls`; anything else is dropped. */
+function reachedControlsOf(v: unknown): ReachedControl[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: ReachedControl[] = [];
+  for (const item of v) {
+    if (typeof item !== 'object' || item === null) continue;
+    const rec = item as Record<string, unknown>;
+    const selector = nonEmpty(rec['selector']);
+    if (!selector) continue;
+    const role = nonEmpty(rec['role']);
+    const name = nonEmpty(rec['name']);
+    out.push({ selector, ...(role ? { role } : {}), ...(name ? { name } : {}) });
+  }
+  return out;
+}
 
 /**
  * True when engine-voice made the finding, or when the runner merged a voice rule into it
@@ -47,7 +76,11 @@ export function voiceCommandOf(f: Finding): VoiceCommand | undefined {
   if (!said) return undefined;
   const out: VoiceCommand = { said };
   const reaches = strings(data['reaches']);
-  if (reaches) out.reaches = reaches;
+  if (reaches) {
+    out.reaches = reaches;
+    const reached = reachedControlsOf(data['reachedControls']);
+    if (reached?.length) out.reachedControls = reached;
+  }
   const controls = strings(data['controls']);
   if (controls?.length) {
     const count = data['count'];
@@ -66,11 +99,25 @@ export function voiceCommandOf(f: Finding): VoiceCommand | undefined {
 export const suggestedNameOf = (f: Finding): string | undefined =>
   nonEmpty(f.evidence.data?.['suggestedName']);
 
-function selectorList(selectors: readonly string[], total: number): string {
-  const shown = selectors.slice(0, MAX_LISTED);
+const selectorHtml = (selector: string): string => `<code>${escapeHtml(selector)}</code>`;
+
+/**
+ * How the report names a reached control: its role and accessible name ("link “Email me offers
+ * and news”") when the evidence has both, otherwise its selector. Both are escaped: the name is
+ * page text.
+ */
+function controlHtml(selector: string, controls: readonly ReachedControl[] | undefined): string {
+  const c = controls?.find((x) => x.selector === selector);
+  return c?.role && c.name
+    ? `${escapeHtml(c.role)} “${escapeHtml(c.name)}”`
+    : selectorHtml(selector);
+}
+
+function itemList(items: readonly string[], total: number): string {
+  const shown = items.slice(0, MAX_LISTED);
   const more = total - shown.length;
   return (
-    `<ul class="voice-reached">${shown.map((s) => `<li><code>${escapeHtml(s)}</code></li>`).join('')}` +
+    `<ul class="voice-reached">${shown.map((html) => `<li>${html}</li>`).join('')}` +
     `${more > 0 ? `<li>and ${more} more</li>` : ''}</ul>`
   );
 }
@@ -80,13 +127,13 @@ export function reachedHtml(cmd: VoiceCommand): string | undefined {
   if (cmd.reaches) {
     const n = cmd.reaches.length;
     if (n === 0) return 'Nothing. No control on the page answers to this command.';
-    if (n === 1)
-      return `Another control instead of this one: <code>${escapeHtml(cmd.reaches[0])}</code>`;
-    return `${n} other controls instead of this one:${selectorList(cmd.reaches, n)}`;
+    const named = cmd.reaches.slice(0, MAX_LISTED).map((s) => controlHtml(s, cmd.reachedControls));
+    if (n === 1) return `Another control instead of this one: ${named[0]}`;
+    return `${n} other controls instead of this one:${itemList(named, n)}`;
   }
   if (cmd.matches) {
     const { count, selectors } = cmd.matches;
-    return `${count} controls with the same name, so the user has to pick one by number:${selectorList(selectors, count)}`;
+    return `${count} controls with the same name, so the user has to pick one by number:${itemList(selectors.slice(0, MAX_LISTED).map(selectorHtml), count)}`;
   }
   return undefined;
 }

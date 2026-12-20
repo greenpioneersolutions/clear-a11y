@@ -45,6 +45,35 @@ describe('voiceCommandOf', () => {
     expect(voiceCommandOf(noMatch([]))).toEqual({ said: 'click Email me offers', reaches: [] });
   });
 
+  it('reads the role and name of each reached control when the evidence has them', () => {
+    const news = { selector: '#news', role: 'link', name: 'Email me offers and news' };
+    expect(voiceCommandOf(noMatch(['#news'], { reachedControls: [news] }))).toEqual({
+      said: 'click Email me offers',
+      reaches: ['#news'],
+      reachedControls: [news],
+    });
+  });
+
+  it('drops reached-control entries of the wrong shape, and keeps the ones it can read', () => {
+    const f = noMatch(['#a', '#b', '#c'], {
+      reachedControls: [
+        'nope',
+        null,
+        { role: 'link', name: 'No selector' },
+        { selector: '#a', role: 7, name: '' },
+        { selector: '#b', role: 'button', name: 'Search tips' },
+      ],
+    });
+    expect(voiceCommandOf(f)?.reachedControls).toEqual([
+      { selector: '#a' },
+      { selector: '#b', role: 'button', name: 'Search tips' },
+    ]);
+    expect(voiceCommandOf(noMatch(['#a'], { reachedControls: 'nope' }))).toEqual({
+      said: 'click Email me offers',
+      reaches: ['#a'],
+    });
+  });
+
   it('reads the matching controls from a voice/ambiguous-name finding', () => {
     const f = finding('voice/ambiguous-name', 'engine-voice', {
       announcement: 'click Delete',
@@ -109,6 +138,33 @@ describe('reachedHtml', () => {
     );
     expect(reachedHtml({ said: 'click A', reaches: ['#a', '#b'] })).toBe(
       '2 other controls instead of this one:<ul class="voice-reached"><li><code>#a</code></li><li><code>#b</code></li></ul>',
+    );
+  });
+
+  it('names reached controls by role and accessible name', () => {
+    const reachedControls = [
+      { selector: '#news', role: 'link', name: 'Email me offers and news' },
+      { selector: '#tips', role: 'button', name: 'Search tips' },
+    ];
+    expect(
+      reachedHtml({ said: 'click A', reaches: ['#news'], reachedControls: reachedControls }),
+    ).toBe('Another control instead of this one: link “Email me offers and news”');
+    expect(reachedHtml({ said: 'click A', reaches: ['#news', '#tips'], reachedControls })).toBe(
+      '2 other controls instead of this one:<ul class="voice-reached"><li>link “Email me offers and news”</li><li>button “Search tips”</li></ul>',
+    );
+  });
+
+  it('falls back to the selector for a control with no role or name in the evidence', () => {
+    const html = reachedHtml({
+      said: 'click A',
+      reaches: ['#a', '#b', '#c'],
+      reachedControls: [
+        { selector: '#a', role: 'link' },
+        { selector: '#b', name: 'Help' },
+      ],
+    });
+    expect(html).toBe(
+      '3 other controls instead of this one:<ul class="voice-reached"><li><code>#a</code></li><li><code>#b</code></li><li><code>#c</code></li></ul>',
     );
   });
 
@@ -177,5 +233,22 @@ describe('renderFinding with voice evidence', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('“click &lt;script&gt;alert(1)&lt;/script&gt;”');
     expect(html).toContain('<code>#a&quot;&lt;script&gt;alert(1)&lt;/script&gt;</code>');
+  });
+
+  it('escapes page text in the role and name of a reached control', () => {
+    const xss = '<img src=x onerror=alert(1)>';
+    const f = finding('voice/no-match', 'engine-voice', {
+      announcement: 'click Email me offers',
+      data: {
+        command: 'click Email me offers',
+        reaches: ['#news'],
+        reachedControls: [{ selector: '#news', role: `link"${xss}`, name: `News ${xss}` }],
+      },
+    });
+    const html = renderFinding({ finding: f, n: 4, rule: undefined });
+    expect(html).not.toContain('<img');
+    expect(html).toContain(
+      'Another control instead of this one: link&quot;&lt;img src=x onerror=alert(1)&gt; “News &lt;img src=x onerror=alert(1)&gt;”',
+    );
   });
 });
