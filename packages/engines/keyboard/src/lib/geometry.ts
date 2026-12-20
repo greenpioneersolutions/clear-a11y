@@ -26,10 +26,15 @@ export interface StopGeometry {
   visible?: boolean;
   /** The list items that hold the stop, outermost first (see `NestLevel`). */
   nest?: readonly NestLevel[];
+  /**
+   * The stop's own computed `direction` is `rtl`. Set per stop by the walk; when unset, the
+   * `rtl` option applies.
+   */
+  rtl?: boolean;
 }
 
 export interface BackwardJumpOptions {
-  /** Right-to-left layout: horizontal checks are mirrored. */
+  /** Right-to-left layout: horizontal checks are mirrored. Used for stops without their own `rtl`. */
   rtl?: boolean;
   /** Pixels a same-row stop must move against the reading direction to count. Default 8. */
   horizontalThreshold?: number;
@@ -75,6 +80,11 @@ export function readingOrder(rects: readonly Rect[], rtl = false): number[] {
  * True when moving focus from `prev` to `next` goes backward against the visual reading order:
  * `next` is a row above `prev`, or on the same row but against the reading direction.
  *
+ * The reading direction is each stop's own (`rtl`, else the `rtl` option). On the same row, a
+ * left-to-right stop that moves left and a right-to-left stop that moves right (its right edge,
+ * mirrored) are backward. When the two stops read in different directions (an English phrase in
+ * an Arabic page), the same-row order is left to the AI judge and people.
+ *
  * Not backward: jumps between different layout regions (landmarks, dialogs, fixed bars), stops
  * without a visible box, and a column wrap (moving up to a column that lies entirely after the
  * previous stop in the reading direction, like the top of the next column in a two-column form).
@@ -90,12 +100,15 @@ export function isBackwardJump(
   const a = prev.rect;
   const b = next.rect;
   if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return false;
-  const rtl = options.rtl ?? false;
+  const prevRtl = prev.rtl ?? options.rtl ?? false;
+  const nextRtl = next.rtl ?? options.rtl ?? false;
+  const rtl = nextRtl;
   const threshold = options.horizontalThreshold ?? 8;
 
   if (sameRow(a, b)) {
-    if (rtl) return false; // RTL same-row order is left to the AI judge and humans for now.
-    return b.x < a.x - threshold;
+    if (prevRtl !== nextRtl) return false; // mixed directions: left to the AI judge and people
+    // Right to left: the mirror of the left-to-right check, on the right edges.
+    return rtl ? b.x + b.width > a.x + a.width + threshold : b.x < a.x - threshold;
   }
   if (centerY(b) > centerY(a)) return false; // moved down: forward
   // Moved up. A column wrap lands entirely after the previous box in the reading direction.
