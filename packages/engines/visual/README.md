@@ -43,6 +43,8 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 
 Each rule has a page in [`docs/rules/visual/`](../../../docs/rules/visual/) with the measurement method and its limits. Plain solid-color text contrast is left to axe-core in `@clear-a11y/engine-static`, so findings are never duplicated.
 
+Text contrast reads the text color in any CSS Color 4 form the browser reports (`oklch()`, `lab()`, `color(display-p3 ...)` and the rest; `parseCssColor`), and it measures text inside open shadow roots and same-origin frames. The page walk behind that is `src/lib/composed.ts`, installed in the page as `window.__ca11yComposed` next to the probe; the other checks still walk the top document only and can switch to it.
+
 ## Configuration
 
 Options live under `visual` in the Clear A11Y config. All are optional.

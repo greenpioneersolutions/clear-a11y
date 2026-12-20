@@ -1,0 +1,6 @@
+{
+  "page": "visual/contrast-in-frame-ok.html",
+  "title": "Spring sale: embedded banner frame with white text on a dark gradient",
+  "correctPattern": true,
+  "issues": []
+}

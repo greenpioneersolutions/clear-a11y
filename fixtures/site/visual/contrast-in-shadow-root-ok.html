@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: promo card web component with white text on a dark gradient</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      promo-card { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Running gear</h1>
+      <!-- Correct pattern for visual/contrast-in-shadow-root.html: the same web component, with
+           white text on a dark gradient (over 10:1). It is measured inside the shadow root and
+           recorded as a pass. -->
+      <promo-card id="spring-promo">
+        <template shadowrootmode="open">
+          <style>
+            .hero {
+              padding: 48px 24px;
+              background-color: #1c3d5a;
+              background-image: linear-gradient(120deg, #1c3d5a 0%, #26496b 100%);
+            }
+            #promo-title { color: #ffffff; margin: 0; }
+          </style>
+          <div class="hero"><h2 id="promo-title">Spring sale</h2></div>
+        </template>
+      </promo-card>
+      <p>Up to 30 percent off shoes and jackets until Sunday.</p>
+    </main>
+  </body>
+</html>

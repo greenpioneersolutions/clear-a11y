@@ -1,0 +1,15 @@
+{
+  "page": "visual/contrast-in-shadow-root.html",
+  "title": "Spring sale: promo card web component with white text on a pale gradient",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/contrast-in-shadow-root#1",
+      "wcag": ["1.4.3"],
+      "selector": "#spring-promo >>> #promo-title",
+      "layer": "visual",
+      "description": "White heading inside the promo card's open shadow root, over a pale gradient: under 1.5:1 in real pixels.",
+      "ruleId": "visual/contrast-over-background"
+    }
+  ]
+}
