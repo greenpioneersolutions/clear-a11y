@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/hover-link-unreachable.html",
+  "title": "Harbour Web Studio: submenu that opens only on hover",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/hover-link-unreachable#1",
+      "wcag": ["2.1.1"],
+      "selector": "#nav-services | #sub-web | #sub-hosting | #sub-support",
+      "layer": "keyboard",
+      "description": "The Services submenu (Web design, Hosting, Support plans) opens only on mouse hover. Tab skips its links, and no key on the Services item opens it, so keyboard users can't reach them.",
+      "ruleId": "keyboard/hover-link-unreachable"
+    }
+  ]
+}
