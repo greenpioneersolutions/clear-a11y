@@ -10,6 +10,7 @@ import {
   type SearchKind,
 } from '@clear-a11y/ui';
 import { fixTextOf, shortUrl, TIER_LABEL, type RenderedFinding } from './finding.js';
+import { orderComparisonOf } from './reading-order.js';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -31,6 +32,7 @@ export function toAppFinding(item: RenderedFinding): AppFinding {
     selector: f.target.selector,
     wcag: [...f.wcag],
     focusPath: Boolean(f.evidence.focusPath?.length),
+    readingOrder: orderComparisonOf(f) !== undefined,
     question: Boolean(f.question),
   };
 }
@@ -52,6 +54,7 @@ function searchDocs(
 ): SearchDoc[] {
   const questions = findings.filter((f) => f.question).length;
   const paths = findings.filter((f) => f.focusPath).length;
+  const orders = findings.filter((f) => f.readingOrder).length;
   const views: SearchDoc[] = [
     {
       kind: 'view',
@@ -96,6 +99,14 @@ function searchDocs(
       subtitle: count(paths, 'diagram'),
       href: '#focus-paths',
       text: 'keyboard tab order',
+    });
+  if (orders)
+    views.push({
+      kind: 'view',
+      title: 'Reading order',
+      subtitle: count(orders, 'comparison'),
+      href: '#reading-order',
+      text: 'meaningful sequence screen reader visual order side by side',
     });
   if (result.retest)
     views.push({

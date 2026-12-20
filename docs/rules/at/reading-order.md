@@ -58,6 +58,8 @@ When every moved item is numbered (`1.`, `Step 2`, `Third`, `Finally`), the scre
 
 For columns built from floats, `reorderedBy` is `float (columns built row by row)`, `spokenOrder` is the boxes' text in DOM order, `visualOrder` is the same text column by column, `columns` is how many columns there are, and `headingsSplit` lists each heading, the text under it and what is read in between.
 
+The HTML report shows the two orders side by side: "Screen reader order" next to "On-screen order", as two numbered lists. Each item says where it sits in the other list ("shown 3rd", "read 1st", or "same place"), so you can answer the question without opening the page. With JavaScript, the report's **Reading order** view lists every finding that has this comparison.
+
 ## How to fix
 
 Write the content in the order it should be read, and don't reorder it with CSS (flex or grid order, right floats, or positioning):
