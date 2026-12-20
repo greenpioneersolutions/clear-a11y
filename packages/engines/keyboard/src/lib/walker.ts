@@ -110,6 +110,58 @@ export function toFocusStop(stop: WalkStop, backward = false): FocusStop {
   };
 }
 
+/** Why nobody can see a stop while it has focus. */
+export type HiddenReason =
+  /** Clipped to nothing: `clip`, `clip-path: inset(50%)`, or a parent's `overflow` with no room for it. */
+  | 'clipped'
+  /** Its box is entirely outside the viewport after Tab moved to it (off-screen or off-canvas). */
+  | 'off-screen'
+  /** `opacity: 0` on the element or a parent. */
+  | 'transparent'
+  /** Zero width or height. */
+  | 'no-size';
+
+/** How a stop can be looked at for keyboard/focus-not-visible. */
+export type StopVisibility =
+  /** On screen and big enough: compare a crop around it, focused and unfocused. */
+  | { kind: 'measurable' }
+  /** Nobody can see the element itself while it has focus. */
+  | { kind: 'hidden'; reason: HiddenReason }
+  /** Seen, but under 4 px on a side: too small to compare crops reliably. Skipped. */
+  | { kind: 'too-small' }
+  /**
+   * A focus guard: an element with no accessible name and no more than 1 px on each side, such as
+   * the sentinels a focus-trap library puts around a dialog. Skipped: it isn't a control.
+   */
+  | { kind: 'sentinel' };
+
+/**
+ * Pure: separates a stop that is visually hidden while it has focus from one that is only too
+ * small to compare. Reads the stop as the walk saw it, one tick after Tab moved focus to it, so
+ * a skip link that appears on `:focus` is on screen by then. Frames are always `measurable`:
+ * their own page draws the indicator. One element gets one finding for hidden focus, from
+ * keyboard/focus-not-visible (`docs/decisions/2026-12-19-invisible-focus-one-finding.md`).
+ */
+export function invisibleFocusStop(
+  stop: Pick<
+    ActiveInfo,
+    'name' | 'client' | 'visible' | 'tiny' | 'frame' | 'clipped' | 'transparent'
+  >,
+  viewport: { width: number; height: number },
+): StopVisibility {
+  if (stop.frame) return { kind: 'measurable' };
+  const { x, y, width, height } = stop.client;
+  if (!stop.name.trim() && width <= 1 && height <= 1) return { kind: 'sentinel' };
+  if (stop.transparent) return { kind: 'hidden', reason: 'transparent' };
+  if (stop.clipped) return { kind: 'hidden', reason: 'clipped' };
+  if (width <= 0 || height <= 0) return { kind: 'hidden', reason: 'no-size' };
+  if (x + width <= 0 || y + height <= 0 || x >= viewport.width || y >= viewport.height) {
+    return { kind: 'hidden', reason: 'off-screen' };
+  }
+  if (stop.tiny) return { kind: 'too-small' };
+  return { kind: 'measurable' };
+}
+
 /**
  * Walks the Tab order with real key presses, from the top of the document, until focus leaves
  * the document, a stop repeats, or `maxStops` is reached. Never predicts the order from

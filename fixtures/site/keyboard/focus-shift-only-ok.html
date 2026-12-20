@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: border swap with a real focus outline</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      label { display: block; margin-bottom: 4px; }
+      input { font: inherit; padding: 6px 8px; border: 2px solid #1a1a1a; }
+      input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .btn { font: inherit; background: #fff; color: #1a1a1a; border: 2px solid #1a1a1a; padding: 0.4em 2em; }
+      /* Correct pattern: the border still changes and the label still moves by a pixel, but a
+         3px outline with strong contrast appears around the button too. */
+      .btn:focus { border: 1px solid #1a1a1a; outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order form</h1>
+      <form action="#" onsubmit="return false">
+        <p>
+          <label for="order-number">Order number</label>
+          <input id="order-number" autocomplete="off" />
+        </p>
+        <p><button id="search" class="btn" type="submit">Search</button> finds your order.</p>
+      </form>
+    </main>
+  </body>
+</html>

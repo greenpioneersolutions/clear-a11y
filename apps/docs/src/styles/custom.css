@@ -83,6 +83,15 @@ starlight-theme-select select {
   font-size: 0;
 }
 /*
+ * keyboard/focus-not-visible (WCAG 2.4.7): with an empty field Pagefind hides the clear button
+ * with `opacity: 0` but leaves it in the Tab order, so Tab from the field landed on an invisible
+ * button. With nothing to clear it is now `visibility: hidden`, which also takes it out of the
+ * Tab order; it comes back as soon as there is text to clear.
+ */
+#starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed {
+  visibility: hidden;
+}
+/*
  * visual/non-text-contrast (WCAG 1.4.11): the search field's resting border was about 1.5:1
  * against the dialog. The field has focus when the dialog opens, and its focus ring hid that
  * until the check measured fields without their ring (#103). Anyone who tabs on to the results

@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-shift-only.html",
+  "title": "Order form: focus style that only swaps the border",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-shift-only#1",
+      "wcag": ["2.4.7"],
+      "selector": "#search",
+      "layer": "keyboard",
+      "description": "The button's focus style swaps its 2px border for a 1px border plus a 1px outline of the same color, so the button looks the same and only its label moves by a pixel.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

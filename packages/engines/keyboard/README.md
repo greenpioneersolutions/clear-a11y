@@ -36,22 +36,22 @@ The walk follows focus into open shadow roots (web components). A stop inside on
 
 ## Rules
 
-| Rule                                                                                                        | WCAG                | Tier                         |
-| ----------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------- |
-| [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)                     | 2.4.3               | likely                       |
-| [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)                           | 2.4.7               | violation / needs-review     |
-| [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                                 | 2.4.11              | violation                    |
-| [`keyboard/focus-removed`](../../../docs/rules/keyboard/focus-removed.md)                                   | 2.4.7, 3.2.1, 2.1.1 | violation                    |
-| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                                   | 2.1.2               | violation / needs-review     |
-| [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)                       | 2.1.1               | likely / needs-review        |
-| [`keyboard/iframe-excluded-from-tab-order`](../../../docs/rules/keyboard/iframe-excluded-from-tab-order.md) | 2.1.1               | violation                    |
-| [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)                   | 2.1.1               | needs-review (overlay state) |
-| [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)                         | 2.4.3               | likely (overlay state)       |
-| [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md)               | 2.4.3               | likely (dialog state)        |
-| [`keyboard/overlay-focus-not-contained`](../../../docs/rules/keyboard/overlay-focus-not-contained.md)       | 2.4.3               | needs-review                 |
-| [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)                             | 2.4.1               | violation                    |
-| [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)                           | 2.4.1               | needs-review                 |
-| [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md)               | 3.2.1               | violation / likely           |
+| Rule                                                                                                        | WCAG                | Tier                              |
+| ----------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------- |
+| [`keyboard/focus-order-backward`](../../../docs/rules/keyboard/focus-order-backward.md)                     | 2.4.3               | likely                            |
+| [`keyboard/focus-not-visible`](../../../docs/rules/keyboard/focus-not-visible.md)                           | 2.4.7               | violation / likely / needs-review |
+| [`keyboard/focus-obscured`](../../../docs/rules/keyboard/focus-obscured.md)                                 | 2.4.11              | violation                         |
+| [`keyboard/focus-removed`](../../../docs/rules/keyboard/focus-removed.md)                                   | 2.4.7, 3.2.1, 2.1.1 | violation                         |
+| [`keyboard/keyboard-trap`](../../../docs/rules/keyboard/keyboard-trap.md)                                   | 2.1.2               | violation / needs-review          |
+| [`keyboard/click-not-focusable`](../../../docs/rules/keyboard/click-not-focusable.md)                       | 2.1.1               | likely / needs-review             |
+| [`keyboard/iframe-excluded-from-tab-order`](../../../docs/rules/keyboard/iframe-excluded-from-tab-order.md) | 2.1.1               | violation                         |
+| [`keyboard/escape-does-not-close`](../../../docs/rules/keyboard/escape-does-not-close.md)                   | 2.1.1               | needs-review (overlay state)      |
+| [`keyboard/focus-not-returned`](../../../docs/rules/keyboard/focus-not-returned.md)                         | 2.4.3               | likely (overlay state)            |
+| [`keyboard/overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md)               | 2.4.3               | likely (dialog state)             |
+| [`keyboard/overlay-focus-not-contained`](../../../docs/rules/keyboard/overlay-focus-not-contained.md)       | 2.4.3               | needs-review                      |
+| [`keyboard/skip-link-broken`](../../../docs/rules/keyboard/skip-link-broken.md)                             | 2.4.1               | violation                         |
+| [`keyboard/skip-link-missing`](../../../docs/rules/keyboard/skip-link-missing.md)                           | 2.4.1               | needs-review                      |
+| [`keyboard/context-change-on-focus`](../../../docs/rules/keyboard/context-change-on-focus.md)               | 3.2.1               | violation / likely                |
 
 Overlay rules run when the runner hands over an overlay state from the state explorer (`ctx.stateMeta.kind` of `modal`, `dialog`, `alertdialog`, `menu`, `popover` or `overlay`, with `triggerSelector` and `replay`). After the Escape and focus-return checks the engine reloads the page and replays the state for the Tab walk; when the replay fails twice, the walk-based checks for that state are reported as `incomplete` instead of running on a page that is no longer in the state. In the default state the engine also probes for panels without a dialog role (#132): when the page holds a hidden `position: fixed` element (or a hidden page-level `absolute` one), it presses Enter on up to `maxOverlayProbes` script-driven triggers, each on a fresh load, and runs the overlay checks on content that appears on top of the page (`fixed` and at least 3% of the viewport, or `absolute` and at least 50%). Those findings are `needs-review`, except `click-not-focusable`. While probing, requests other than GET and HEAD are aborted, navigations to another document get an empty `204` and `window.open` does nothing; afterwards cookies and storage are put back and the page is reloaded. The [`overlay-focus-not-moved`](../../../docs/rules/keyboard/overlay-focus-not-moved.md#how-its-detected) page has the details.
 
@@ -62,7 +62,7 @@ Overlay rules run when the runner hands over an overlay state from the state exp
 | Option                 | Default | Meaning                                                                             |
 | ---------------------- | ------- | ----------------------------------------------------------------------------------- |
 | `maxStops`             | 150     | Most Tab presses in one walk. Reaching it is reported.                              |
-| `focusVisibleMaxStops` | 40      | Stops whose focus indicator is checked with screenshots.                            |
+| `focusVisibleMaxStops` | 100     | Stops whose focus indicator is checked with screenshots.                            |
 | `maxFindingsPerRule`   | 10      | Findings per rule per page state.                                                   |
 | `focusCropPadding`     | 8       | CSS px around the element in focus-indicator crops.                                 |
 | `maxClickCandidates`   | 300     | Mouse-only candidates inspected. Passing it is reported.                            |

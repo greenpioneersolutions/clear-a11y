@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/focus-invisible-stop.html",
+  "title": "Shop: focus lands on things nobody can see",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-invisible-stop#1",
+      "wcag": ["2.4.7"],
+      "selector": "#skip",
+      "layer": "keyboard",
+      "description": "The skip link stays visually hidden when it has focus, so keyboard users cannot see where they are when they first press Tab.",
+      "ruleId": "keyboard/focus-not-visible"
+    },
+    {
+      "id": "keyboard/focus-invisible-stop#2",
+      "wcag": ["2.4.7"],
+      "selector": "#drawer-home | #drawer-shop | #drawer-contact",
+      "layer": "keyboard",
+      "description": "The links of a closed off-canvas menu stay in the Tab order and take focus while they are off screen.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

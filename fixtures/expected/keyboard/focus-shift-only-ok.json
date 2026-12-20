@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-shift-only-ok.html",
+  "title": "Correct pattern: border swap with a real focus outline",
+  "correctPattern": true,
+  "issues": []
+}
