@@ -1,11 +1,12 @@
 import {
   captureElement,
+  captureElementPng,
   ensureHelpers,
   type Engine,
   type Page,
   type PageContext,
 } from '@clear-a11y/browser';
-import { createFinding, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
+import { createFinding, hueName, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
 import { describe, performAction, reload, snapshot } from './actions.js';
 import { significant, type Candidate } from './classify.js';
 import { formAction, submitAndObserve, type FormMode } from './forms.js';
@@ -51,6 +52,14 @@ import {
   matchColorInstruction,
 } from '../rules/color-coded-content.js';
 import { collectColorCandidates, type ColorCandidates } from './color-in-page.js';
+import { collectCharts, type ChartRaw } from './chart-in-page.js';
+import { besideGrayscale, grayscaleTest } from './grayscale.js';
+import { decodePng, encodePng } from './png.js';
+import {
+  chartColorOnlyRule,
+  detectChartColorOnly,
+  type MarkKind,
+} from '../rules/chart-color-only.js';
 import {
   contextChangeOnInputRule,
   describeInputChange,
@@ -75,6 +84,8 @@ interface Explorer {
   cut: boolean;
   dirty: boolean;
   findings: Map<string, Finding>;
+  /** Grayscale crops taken on this page (at most `MAX_GRAYSCALE_CROPS`). */
+  crops: number;
 }
 
 /**
@@ -137,6 +148,62 @@ async function withScreenshot(ex: Explorer, f: Finding): Promise<Finding> {
     () => undefined,
   );
   return shot ? { ...f, evidence: { ...f.evidence, screenshot: shot } } : f;
+}
+
+/** Most grayscale evidence crops per page: each is a screenshot plus a PNG decode and encode. */
+const MAX_GRAYSCALE_CROPS = 12;
+/** Largest crop (in pixels) that gets a grayscale copy. */
+const MAX_GRAYSCALE_PIXELS = 1_500_000;
+
+/**
+ * Grayscale evidence for a colour-only finding (1.4.1, `likely` or `needs-review`): a screenshot
+ * crop of the target as it is now, with a grayscale copy to its right, so a reviewer sees what a
+ * person who sees no colour sees. Call it while the page shows the state the finding is about.
+ * The finding is returned unchanged when screenshots are off, the target isn't visible, or the
+ * page's crop budget is used up.
+ */
+async function withGrayscale(ex: Explorer, f: Finding): Promise<Finding> {
+  if (f.tier === 'violation' || ex.crops >= MAX_GRAYSCALE_CROPS) return f;
+  const key = `${f.ruleId}|${f.target.selector}`;
+  if (ex.findings.get(key)?.evidence.screenshot) return f;
+  ex.crops++;
+  const png = await captureElementPng(ex.ctx, f.target.selector).catch(() => undefined);
+  if (!png) return f;
+  try {
+    const img = decodePng(png);
+    if (img.width * img.height > MAX_GRAYSCALE_PIXELS) return f;
+    const shot = await ex.ctx.artifacts.save(
+      `${f.ruleId.replace('/', '-')}-grayscale-${ex.crops}`,
+      encodePng(besideGrayscale(img)),
+    );
+    return {
+      ...f,
+      evidence: {
+        ...f.evidence,
+        screenshot: shot,
+        data: { ...f.evidence.data, screenshotGrayscale: true },
+      },
+    };
+  } catch (err) {
+    ex.ctx.log.debug('states: could not make the grayscale crop', { error: String(err) });
+    return f;
+  }
+}
+
+/** Keeps a colour-only finding, with its grayscale crop (see `withGrayscale`). */
+async function keepColor(ex: Explorer, f: Finding): Promise<void> {
+  keep(ex, await withGrayscale(ex, f));
+}
+
+/**
+ * Evidence: two colours rendered in grayscale, and whether they stay 3:1 apart (the difference
+ * survives for people who see no colour; Understanding 1.4.1).
+ */
+function grayscaleData(a: string | undefined, b: string | undefined) {
+  const test = a && b ? grayscaleTest([a, b]) : undefined;
+  return test
+    ? { grayscale: { grays: test.grays, ratio: test.minRatio, survives: test.survives } }
+    : {};
 }
 
 /** Opens each collapsed aria-expanded trigger (and closes it again) and compares state vs content. */
@@ -245,36 +312,39 @@ function colorEvidence(valid: FieldLook, error: FieldLook): Record<string, unkno
 }
 
 /** Reports one field whose error is shown only by colour (states/error-color-only). */
-function reportColorOnly(
+async function reportColorOnly(
   ex: Explorer,
   cue: FieldCues,
   hit: { channels: ErrorChannel[]; family: ColorFamily },
   input: { state: string; lead: string; data: Record<string, unknown> },
-): void {
+): Promise<void> {
   const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
   const what = hit.channels.map((c) => CHANNEL_WORDS[c]).join(', ');
   const color = FAMILY_WORDS[hit.family];
   keep(
     ex,
-    finding(ex, errorColorOnlyRule, {
-      tier: 'likely',
-      state: input.state,
-      selector: cue.selector,
-      name: cue.name,
-      message: `${input.lead.replace('{field}', label).replace('{what}', what).replace('{color}', color)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell ${color} from other colours, and screen reader users, can't find the field that needs fixing.`,
-      html: cue.html,
-      data: {
-        channels: hit.channels,
-        color: hit.family,
-        ariaInvalid: cue.ariaInvalid,
-        ...input.data,
-      },
-    }),
+    await withGrayscale(
+      ex,
+      finding(ex, errorColorOnlyRule, {
+        tier: 'likely',
+        state: input.state,
+        selector: cue.selector,
+        name: cue.name,
+        message: `${input.lead.replace('{field}', label).replace('{what}', what).replace('{color}', color)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell ${color} from other colours, and screen reader users, can't find the field that needs fixing.`,
+        html: cue.html,
+        data: {
+          channels: hit.channels,
+          color: hit.family,
+          ariaInvalid: cue.ariaInvalid,
+          ...input.data,
+        },
+      }),
+    ),
   );
 }
 
 /** Reports one field marked as accepted only by turning green (states/valid-color-only). */
-function reportValidColorOnly(
+async function reportValidColorOnly(
   ex: Explorer,
   cue: FieldCues,
   channels: ErrorChannel[],
@@ -282,21 +352,24 @@ function reportValidColorOnly(
   before: FieldLook,
   after: FieldLook,
   newText: string[],
-): void {
+): Promise<void> {
   const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
   const what = channels.map((c) => CHANNEL_WORDS[c]).join(', ');
   keep(
     ex,
-    finding(ex, validColorOnlyRule, {
-      tier: 'needs-review',
-      state,
-      selector: cue.selector,
-      name: cue.name,
-      message: `After submitting the form, ${label} turns green (${what}), which seems to mark the answer as accepted. Nothing but colour says so: no text next to it or naming it, no icon. People who can't tell green from red can't tell which answers were accepted and which still need fixing.`,
-      html: cue.html,
-      question: `After submitting, ${label} turns green and nothing else changes. Does the green tell people something they need, such as which answers were accepted, that no text or icon on the page also tells them?`,
-      data: { mode: 'submitted', channels, newText, ...colorEvidence(before, after) },
-    }),
+    await withGrayscale(
+      ex,
+      finding(ex, validColorOnlyRule, {
+        tier: 'needs-review',
+        state,
+        selector: cue.selector,
+        name: cue.name,
+        message: `After submitting the form, ${label} turns green (${what}), which seems to mark the answer as accepted. Nothing but colour says so: no text next to it or naming it, no icon. People who can't tell green from red can't tell which answers were accepted and which still need fixing.`,
+        html: cue.html,
+        question: `After submitting, ${label} turns green and nothing else changes. Does the green tell people something they need, such as which answers were accepted, that no text or icon on the page also tells them?`,
+        data: { mode: 'submitted', channels, newText, ...colorEvidence(before, after) },
+      }),
+    ),
   );
 }
 
@@ -350,7 +423,7 @@ async function findRenderedErrors(ex: Explorer): Promise<void> {
     if (!cue) continue;
     const hit = detectErrorColorOnly({ ...cueInput(cue), valid: c.valid, error: c.error });
     if (!hit) continue;
-    reportColorOnly(ex, cue, hit, {
+    await reportColorOnly(ex, cue, hit, {
       state: 'default',
       lead: `{field} is shown in {color} ({what}), unlike the other fields of the form, which marks it as wrong.`,
       data: { mode: 'rendered', reference: c.reference, ...colorEvidence(c.valid, c.error) },
@@ -388,7 +461,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
       s.mark === 'class'
         ? `The page marks ${label} as ${word} only with the class "${s.markValue}", and it`
         : `${label} is marked ${s.mark}="${s.markValue}", but it`;
-    keep(
+    await keepColor(
       ex,
       finding(ex, selectedColorOnlyRule, {
         tier: hit.tier,
@@ -406,6 +479,9 @@ async function checkColorCues(ex: Explorer): Promise<void> {
           selectedLook: { color: s.style.color, background: s.style.background },
           peerLook: { color: s.peers[0]?.color, background: s.peers[0]?.background },
           peers: s.peerSelectors,
+          ...(hit.channels[0] === 'background'
+            ? grayscaleData(s.style.background, s.peers[0]?.background)
+            : grayscaleData(s.style.color, s.peers[0]?.color)),
         },
         ...(hit.tier === 'needs-review'
           ? {
@@ -418,7 +494,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
   for (const form of found.required) {
     for (const hit of detectRequiredColorOnly(form.labels)) {
       const label = form.labels.find((l) => l.selector === hit.selector);
-      keep(
+      await keepColor(
         ex,
         finding(ex, requiredColorOnlyRule, {
           tier: 'likely',
@@ -432,6 +508,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
             channels: hit.channels,
             color: hit.color,
             optionalColor: hit.referenceColor,
+            ...grayscaleData(hit.color, hit.referenceColor),
           },
         }),
       );
@@ -443,7 +520,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
     const groups = hit.groups
       .map((g) => `${g.count} in ${g.hue} ("${g.samples.join('", "')}")`)
       .join('; ');
-    keep(
+    await keepColor(
       ex,
       finding(ex, colorCodedContentRule, {
         tier: 'needs-review',
@@ -469,7 +546,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
         .slice(0, 3)
         .map((t) => (t.name ? `"${t.name}"` : `\`${t.selector}\``))
         .join(', ');
-      keep(
+      await keepColor(
         ex,
         finding(ex, colorCodedContentRule, {
           tier: 'needs-review',
@@ -493,6 +570,92 @@ async function checkColorCues(ex: Explorer): Promise<void> {
       );
       break;
     }
+  }
+}
+
+const KIND_WORDS: Record<MarkKind, [string, string]> = {
+  line: ['line', 'lines'],
+  bar: ['bar series', 'bar series'],
+  point: ['point series', 'point series'],
+  area: ['area or slice', 'areas or slices'],
+};
+
+/** A colour for people: its hue name, or the CSS value. */
+const colorName = (c: string) => hueName(c) ?? c;
+
+/** The message and question of a states/chart-color-only finding. */
+function chartWords(chart: ChartRaw, hit: NonNullable<ReturnType<typeof detectChartColorOnly>>) {
+  const [one, many] = KIND_WORDS[hit.kind];
+  const pair = hit.grayscale.collapsed[0]!;
+  const names = hit.keys.length === hit.colors.length ? hit.keys : hit.colors.map(colorName);
+  const legend =
+    hit.legend === 'swatch-only'
+      ? ` The legend keys them only by coloured swatches${hit.keys.length ? ` (${hit.keys.map((k) => `"${k}"`).join(', ')})` : ''}.`
+      : hit.legend === 'other'
+        ? ' The legend keys them with swatches of different shapes, but the chart itself shows only the colours.'
+        : ' The chart has no legend the engine could read.';
+  const labelled = hit.labelled
+    ? ` ${hit.labelled} of the ${many} ${hit.labelled === 1 ? 'has' : 'have'} a label next to it; the others don't.`
+    : '';
+  const table = hit.table ? ' A data table next to the chart may carry the same values.' : '';
+  const title = chart.name ? `The chart "${chart.name}"` : 'This chart';
+  return {
+    message: `${title} draws ${hit.colors.length} ${many} (${names.join(', ')}) that differ only by colour: the same shape, line style and markers, no pattern and no label on them. In grayscale, ${colorName(pair.a)} and ${colorName(pair.b)} look alike (${pair.ratio}:1 apart in lightness, under 3:1).${legend}${labelled}${table} People who can't tell the colours apart can't tell which ${one} is which.`,
+    question: `The ${many} in this chart differ only by colour and look alike in grayscale. Can someone who doesn't see colour tell which ${one} is which, from labels on the ${many}, a pattern, a table or text next to the chart?`,
+  };
+}
+
+/**
+ * On the default page: SVG charts whose series only colour tells apart, with colours that look
+ * alike in grayscale (states/chart-color-only, SC 1.4.1, G111).
+ */
+async function checkCharts(ex: Explorer): Promise<void> {
+  if (outOfTime(ex)) return;
+  let charts: ChartRaw[];
+  try {
+    charts = await ex.page.evaluate(collectCharts, { maxCharts: 10, maxMarks: 600 });
+  } catch (err) {
+    ex.ctx.log.debug('states: could not read charts', { error: String(err) });
+    return;
+  }
+  for (const chart of charts) {
+    const hit = detectChartColorOnly(chart);
+    if (!hit) continue;
+    const words = chartWords(chart, hit);
+    await keepColor(
+      ex,
+      finding(ex, chartColorOnlyRule, {
+        tier: hit.tier,
+        state: 'default',
+        selector: chart.selector,
+        ...(chart.name ? { name: chart.name } : {}),
+        message: words.message,
+        html: chart.html,
+        ...(hit.tier === 'needs-review' ? { question: words.question } : {}),
+        data: {
+          kind: hit.kind,
+          colors: hit.colors,
+          legend: hit.legend,
+          keys: hit.keys,
+          labelled: hit.labelled,
+          table: hit.table,
+          grayscale: {
+            grays: hit.grayscale.grays,
+            ratio: hit.grayscale.minRatio,
+            survives: hit.grayscale.survives,
+            collapsed: hit.grayscale.collapsed,
+          },
+          series: chart.series
+            .filter((s) => hit.colors.includes(s.color))
+            .map((s) => ({
+              color: s.color,
+              marks: s.marks,
+              labelled: s.labelled,
+              sample: s.sample,
+            })),
+        },
+      }),
+    );
   }
 }
 
@@ -566,7 +729,7 @@ async function checkForms(ex: Explorer): Promise<void> {
             const hit = obs.textSelectors.length > 0 ? detectErrorColorOnly(seen) : undefined;
             const shown = obs.newText[0] ?? '';
             if (hit) {
-              reportColorOnly(ex, cue, hit, {
+              await reportColorOnly(ex, cue, hit, {
                 state,
                 lead: `After submitting the form, {field} turns {color} ({what}). The text that appears${shown ? ` ("${shown.slice(0, 80)}")` : ''} doesn't say which field is wrong.`,
                 data: {
@@ -578,7 +741,8 @@ async function checkForms(ex: Explorer): Promise<void> {
               });
             } else {
               const ok = detectValidColorOnly(seen);
-              if (ok) reportValidColorOnly(ex, cue, ok.channels, state, valid, error, obs.newText);
+              if (ok)
+                await reportValidColorOnly(ex, cue, ok.channels, state, valid, error, obs.newText);
             }
           }
         }
@@ -724,12 +888,14 @@ export function createStatesEngine(): Engine {
         cut: false,
         dirty: false,
         findings: new Map(),
+        crops: 0,
       };
       const { candidates } = await page.evaluate(collectCandidates, {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
       });
       await checkColorCues(ex);
+      await checkCharts(ex);
       await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);

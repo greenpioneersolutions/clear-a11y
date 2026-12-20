@@ -57,6 +57,8 @@ Put the information in text, and keep the colour as an extra cue:
 - For a list: the colour names found in the text (`named`), the matching `groups` (colour, hue name, count, sample texts and selectors) and the `nearbyText`.
 - For an instruction: the `phrase`, the colour names it uses (`hues`) and the `controls` it seems to mean, with their colours.
 
+`evidence.screenshot` is a crop of the list or text block in colour, with the same crop in grayscale to its right, so a reviewer sees what a person who sees no colour sees (`evidence.data.screenshotGrayscale` is `true`). See [grayscale evidence](chart-color-only.md#grayscale-evidence).
+
 ## Examples
 
 - Barrier: [`fixtures/site/states/color-coded-content.html`](../../../fixtures/site/states/color-coded-content.html)

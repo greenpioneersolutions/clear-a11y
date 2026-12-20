@@ -19,16 +19,16 @@ export function toPlaywrightSelector(selector: string): string {
 }
 
 /**
- * Screenshot crop around the first element matching `selector` (CSS, or `deepSelector`
- * notation). Returns the artifact path, or undefined when screenshots are off or the element
- * isn't visible.
+ * PNG bytes of a screenshot crop around the first element matching `selector` (CSS, or
+ * `deepSelector` notation), without saving it. For engines that add to the crop before saving it
+ * (engine-states puts a grayscale copy next to it). Undefined when screenshots are off or the
+ * element isn't visible.
  */
-export async function captureElement(
+export async function captureElementPng(
   ctx: PageContext,
   selector: string,
-  name: string,
   pad = 16,
-): Promise<string | undefined> {
+): Promise<Uint8Array | undefined> {
   if (!ctx.config.output.screenshots) return undefined;
   try {
     const box = await ctx.page
@@ -50,12 +50,32 @@ export async function captureElement(
     // caret 'initial': hiding the caret makes Playwright set and then clear an inline caret-color on
     // every input, which leaves `style=""` behind. Live scans (the extension, the Playwright fixture)
     // must not change the page they read.
-    const data = await ctx.page.screenshot({
+    return await ctx.page.screenshot({
       clip,
       fullPage: true,
       animations: 'disabled',
       caret: 'initial',
     });
+  } catch (err) {
+    ctx.log.debug('screenshot failed', { selector, error: String(err) });
+    return undefined;
+  }
+}
+
+/**
+ * Screenshot crop around the first element matching `selector` (CSS, or `deepSelector`
+ * notation). Returns the artifact path, or undefined when screenshots are off or the element
+ * isn't visible.
+ */
+export async function captureElement(
+  ctx: PageContext,
+  selector: string,
+  name: string,
+  pad = 16,
+): Promise<string | undefined> {
+  const data = await captureElementPng(ctx, selector, pad);
+  if (!data) return undefined;
+  try {
     return await ctx.artifacts.save(name, data);
   } catch (err) {
     ctx.log.debug('screenshot failed', { selector, error: String(err) });

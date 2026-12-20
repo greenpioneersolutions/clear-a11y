@@ -44,6 +44,10 @@ If the green adds nothing people need, because every wrong field already has a m
 <p id="name-msg" class="accepted">Accepted</p>
 ```
 
+## Evidence
+
+`evidence.screenshot` is a crop of the field, taken after the submit in colour, with the same crop in grayscale to its right, so a reviewer sees what a person who sees no colour sees (`evidence.data.screenshotGrayscale` is `true`). See [grayscale evidence](chart-color-only.md#grayscale-evidence).
+
 ## Examples
 
 - Barrier: [`fixtures/site/states/valid-color-only.html`](../../../fixtures/site/states/valid-color-only.html)

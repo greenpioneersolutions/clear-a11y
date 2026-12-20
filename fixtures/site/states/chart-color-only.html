@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: chart series told apart only by colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      figure { margin: 24px 0; max-width: 640px; }
+      svg.chart { display: block; width: 100%; height: auto; }
+      .axis text { font-size: 12px; fill: #444; }
+      .axis line { stroke: #444; }
+      .grid line { stroke: #ddd; }
+      .legend text { font-size: 13px; fill: #1a1a1a; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+      .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #555; padding: 4px 8px; text-align: left; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report, first half of the year</h1>
+      <!-- Seeded barrier (1.4.1, G111 not used): the series of both charts differ only by colour.
+           1. Visits by source: three solid lines (red, green, blue) of about the same lightness, no
+              markers, no labels at the ends of the lines. The legend inside the SVG keys them only
+              with coloured squares. In grayscale the three lines look the same.
+           2. Orders by channel: grouped bars in purple and orange, keyed by coloured squares in an
+              HTML legend. A data table sits in a details element under the chart, so whether the
+              chart alone must carry the series is for a person to judge.
+           A human auditor logs each chart under 1.4.1: people who can't tell the colours apart
+           can't tell which line or bar belongs to which series.
+           Expected findings live in fixtures/expected/states/chart-color-only.json -->
+      <figure>
+        <figcaption>Visits by source, January to June (thousands)</figcaption>
+        <svg id="visits-chart" class="chart" viewBox="0 0 600 320" role="img" aria-label="Visits by source, January to June: search grew from 120 to 190 thousand, social from 80 to 170 thousand, email from 60 to 120 thousand.">
+          <g class="grid">
+            <line x1="60" y1="50" x2="560" y2="50" />
+            <line x1="60" y1="150" x2="560" y2="150" />
+          </g>
+          <g class="axis">
+            <line x1="60" y1="250" x2="560" y2="250" />
+            <line x1="60" y1="20" x2="60" y2="250" />
+            <text x="50" y="254" text-anchor="end">0</text>
+            <text x="50" y="154" text-anchor="end">100</text>
+            <text x="50" y="54" text-anchor="end">200</text>
+            <text x="60" y="270" text-anchor="middle">Jan</text>
+            <text x="160" y="270" text-anchor="middle">Feb</text>
+            <text x="260" y="270" text-anchor="middle">Mar</text>
+            <text x="360" y="270" text-anchor="middle">Apr</text>
+            <text x="460" y="270" text-anchor="middle">May</text>
+            <text x="560" y="270" text-anchor="middle">Jun</text>
+          </g>
+          <g class="series" fill="none" stroke-width="2">
+            <polyline stroke="rgb(200, 30, 30)" points="60,130 160,115 260,100 360,90 460,75 560,60" />
+            <polyline stroke="rgb(0, 120, 0)" points="60,170 160,150 260,155 360,120 460,110 560,80" />
+            <polyline stroke="rgb(30, 90, 200)" points="60,190 160,180 260,160 360,165 460,140 560,130" />
+          </g>
+          <g class="legend" transform="translate(60, 290)">
+            <rect x="0" y="0" width="12" height="12" fill="rgb(200, 30, 30)" />
+            <text x="18" y="11">Search</text>
+            <rect x="100" y="0" width="12" height="12" fill="rgb(0, 120, 0)" />
+            <text x="118" y="11">Social</text>
+            <rect x="200" y="0" width="12" height="12" fill="rgb(30, 90, 200)" />
+            <text x="218" y="11">Email</text>
+          </g>
+        </svg>
+      </figure>
+
+      <figure>
+        <figcaption>Orders by channel and quarter</figcaption>
+        <svg id="orders-chart" class="chart" viewBox="0 0 600 290" role="img" aria-label="Orders by channel and quarter: online orders rose from 120 to 200, in-store orders fell from 160 to 110.">
+          <g class="axis">
+            <line x1="60" y1="250" x2="580" y2="250" />
+            <text x="135" y="270" text-anchor="middle">Q1</text>
+            <text x="260" y="270" text-anchor="middle">Q2</text>
+            <text x="385" y="270" text-anchor="middle">Q3</text>
+            <text x="510" y="270" text-anchor="middle">Q4</text>
+          </g>
+          <g class="series">
+            <rect x="93" y="130" width="40" height="120" fill="rgb(110, 60, 160)" />
+            <rect x="218" y="100" width="40" height="150" fill="rgb(110, 60, 160)" />
+            <rect x="343" y="80" width="40" height="170" fill="rgb(110, 60, 160)" />
+            <rect x="468" y="50" width="40" height="200" fill="rgb(110, 60, 160)" />
+            <rect x="137" y="90" width="40" height="160" fill="rgb(190, 80, 0)" />
+            <rect x="262" y="110" width="40" height="140" fill="rgb(190, 80, 0)" />
+            <rect x="387" y="120" width="40" height="130" fill="rgb(190, 80, 0)" />
+            <rect x="512" y="140" width="40" height="110" fill="rgb(190, 80, 0)" />
+          </g>
+        </svg>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(110, 60, 160)"></span>Online</li>
+          <li><span class="swatch" style="background: rgb(190, 80, 0)"></span>In store</li>
+        </ul>
+        <details>
+          <summary>Orders by channel as a table</summary>
+          <table>
+            <thead>
+              <tr><th scope="col">Quarter</th><th scope="col">Online</th><th scope="col">In store</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Q1</th><td>120</td><td>160</td></tr>
+              <tr><th scope="row">Q2</th><td>150</td><td>140</td></tr>
+              <tr><th scope="row">Q3</th><td>170</td><td>130</td></tr>
+              <tr><th scope="row">Q4</th><td>200</td><td>110</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </figure>
+    </main>
+  </body>
+</html>

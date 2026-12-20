@@ -75,8 +75,12 @@ function screenshotAlt(f: Finding): string {
   const what = name
     ? `the ${f.target.role ? `${f.target.role} ` : ''}“${name}”`
     : `the element ${f.target.selector}`;
-  return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.`;
+  const gray = withGrayscale(f) ? ' Left: in colour. Right: the same crop in grayscale.' : '';
+  return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.${gray}`;
 }
+
+/** The crop has a grayscale copy to its right (engine-states' colour-only findings, 1.4.1). */
+const withGrayscale = (f: Finding) => f.evidence.data?.['screenshotGrayscale'] === true;
 
 function evidenceDetails(f: Finding, voice: VoiceCommand | undefined): string {
   const parts: string[] = [];
@@ -211,7 +215,7 @@ export function renderFinding(item: RenderedFinding): string {
   ].join('');
 
   const shot = item.screenshot
-    ? `<figure class="shot"><img src="${item.screenshot}" alt="${escapeHtml(screenshotAlt(f))}"><figcaption>Screenshot of the element as it appeared during the scan.</figcaption></figure>`
+    ? `<figure class="shot"><img src="${item.screenshot}" alt="${escapeHtml(screenshotAlt(f))}"><figcaption>${withGrayscale(f) ? 'Screenshot of the element as it appeared during the scan, in colour on the left and in grayscale on the right, as people who see no colour see it.' : 'Screenshot of the element as it appeared during the scan.'}</figcaption></figure>`
     : item.screenshotNote
       ? `<p class="note">${escapeHtml(item.screenshotNote)}</p>`
       : '';
