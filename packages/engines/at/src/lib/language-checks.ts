@@ -1,8 +1,10 @@
-import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
+import { ensureHelpers, type Page, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import {
   detectPageLanguage,
+  pageLanguageGap,
   pageLanguageMismatchRule,
+  type PageLanguageGap,
   type PageLanguageResult,
 } from '../rules/page-language-mismatch.js';
 import {
@@ -73,11 +75,7 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
     );
     return [];
   }
-  await ensureHelpers(ctx.page);
-  const read = await ctx.page.evaluate(readLanguageSegments, {
-    max: MAX_SEGMENTS,
-    maxChars: MAX_SEGMENT_CHARS,
-  });
+  const read = await readPageLanguage(ctx.page);
   let claims: RawClaimSources | undefined;
   try {
     claims = await ctx.page.evaluate(readClaimSources);
@@ -85,7 +83,53 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
     // The claims only add to the text checks: without them the page is judged on its text alone.
     ctx.log.warn(`engine-at: page language claims not read: ${String(err)}`);
   }
-  return judgeLanguageRead(ctx, claims ? { ...read, claims } : read, detector);
+  const full = claims ? { ...read, claims } : read;
+  const findings = judgeLanguageRead(ctx, full, detector);
+  // Say what wasn't checked (#209, ADR 0026): a page too short to judge, or in a language the
+  // detector doesn't know, is listed as not checked for this rule instead of passing silently.
+  const gap = findings.some((f) => f.ruleId === pageLanguageMismatchRule.id)
+    ? null
+    : pageLanguageGapOf(full, detector);
+  if (gap) {
+    ctx.reportIncomplete?.('incomplete', { ruleId: pageLanguageMismatchRule.id });
+    ctx.log.debug(`engine-at: page language not checked on ${ctx.url}: ${gap}`, {
+      ruleId: pageLanguageMismatchRule.id,
+      reason: gap,
+    });
+  }
+  return findings;
+}
+
+/** Reads the page's text grouped by the element its language comes from (`readLanguageSegments`). */
+export async function readPageLanguage(page: Page): Promise<RawLanguageRead> {
+  await ensureHelpers(page);
+  return page.evaluate(readLanguageSegments, { max: MAX_SEGMENTS, maxChars: MAX_SEGMENT_CHARS });
+}
+
+/**
+ * Pure: the element that sets the page's language and the text that takes it (capped like the
+ * check reads it), or null when no text takes the page's language.
+ */
+export function pageTextOf(read: RawLanguageRead): { el: RawLangElement; texts: string[] } | null {
+  const index = read.langs.findIndex((l) => l.page);
+  const el = read.langs[index];
+  if (!el) return null;
+  const texts = read.segments.filter((s) => s.langIndex === index).map((s) => s.text);
+  return texts.length ? { el, texts: capped(texts) } : null;
+}
+
+/**
+ * Pure: why at/page-language-mismatch couldn't check this read (`pageLanguageGap`), or null. A page
+ * with no text that takes its language has nothing to check, so it isn't a gap.
+ */
+export function pageLanguageGapOf(
+  read: RawLanguageRead,
+  detector: LanguageDetector,
+): PageLanguageGap | null {
+  const page = pageTextOf(read);
+  if (!page) return null;
+  const claims = read.claims ? languageClaims(read.claims) : [];
+  return pageLanguageGap({ lang: page.el.lang, texts: page.texts, claims }, detector);
 }
 
 /** Turns a page read into findings. Exported for tests. */

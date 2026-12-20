@@ -57,6 +57,23 @@ It asks about the page when the claims name another language and either:
 
 When the text matches `lang`, the claims are ignored: stale metadata isn't a 3.1.1 problem, and the text is what the screen reader reads. The `Content-Language` response header isn't read yet.
 
+### Language switchers in single-page apps
+
+Many apps have a language switcher that rewrites the text in place, without loading a new page, and leaves `<html lang>` alone. In the page's default state, engine-at looks for one such control: a visible button, or a link to a `#fragment` or `javascript:`, whose name is a language's own name ("Français", "Deutsch", "日本語") or its name in the page's language ("French" on an English page). The name may have the language code beside it ("FR Français"), and a bare code ("FR") counts when the control's `hreflang` or `lang` names that language. It has to be a language other than the page's, and not a close neighbour the detector can't tell apart.
+
+engine-at reloads the page, presses that one control, waits for the page to settle and checks the page's language again with the script check and the detector. It reports the switcher when the text now reads as the language the switcher named (or is written in that language's script) and `lang` still names the old language. The finding points at the switcher, because its handler is where `lang` has to be updated. Nothing is reported when the app updates `lang`, when the text doesn't change to that language (the control did something else), or when the page's language was already reported before the press.
+
+Only one switcher is pressed per page, and only when button probes are on (`at.probeButtons` above 0). Links to other addresses aren't pressed: those are pages of their own, scanned when they are in the target list. Switchers hidden inside a closed menu, and `<select>` language pickers, aren't pressed yet: opening them is the state explorer's job (engine-states), which needs a runner change to hand engine-at the switched state.
+
+## Pages it can't check
+
+When the rule can't compare the page's language with its text, and no signal found a problem, the page is listed as not checked instead of passing in silence (ADR 0026): the scan result gets an `incompletePages` entry for `at/page-language-mismatch` on that page view, with reason `incomplete`. That happens when:
+
+- `lang` names a language the detector doesn't know (Welsh, Irish, Swahili and others). The script check still runs, so `lang="cy"` on Cyrillic text is reported, but Latin text on a Welsh page can't be confirmed as Welsh.
+- the text that takes the page's language has fewer than 10 letters (after addresses and digits are removed), so the detector can't judge it. A short page in another script is still reported by the script check, and a short page whose other claims disagree is still asked about.
+
+A page with no usable `lang` isn't listed (engine-static reports a missing or invalid `lang`), and neither is a page where no text takes the page's language. Like every `incompletePages` entry from a default engine, it makes the run `partial`, and diffs and retests don't count an earlier finding of this rule on that page as fixed. The entry doesn't say which of the two reasons applied: the reason enum has no values for them yet. The scan's debug log does (`page language not checked on <url>: too-little-text`).
+
 ## Who it affects
 
 Screen readers choose their voice and pronunciation rules from `lang`. With the wrong language, every word is read with the wrong accent and stress, often too garbled to follow. Braille translation tables, hyphenation, spell checkers and browser translation also go by `lang`, so they go wrong too.
@@ -66,6 +83,8 @@ Screen readers choose their voice and pronunciation rules from `lang`. With the 
 The script check: `likely` from 10 letters, `needs-review` from 5. In a script with capital letters it is `likely` only when fewer than half the words are capitalised, and Latin text on a page in another script needs 60 letters, because brand and product names are written in Latin everywhere.
 
 The page's other claims: always `needs-review`, because metadata is often copied from a template and never updated.
+
+A language switcher: the tier of the check that found the problem after the press (the script check or the detector), so `likely` for a long passage that clearly reads as the switcher's language.
 
 The detector: `likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical, and the script check stays below `violation` until reviewers' verdicts show it can meet the 0.95 precision bar.
 
@@ -78,6 +97,8 @@ The detector: `likely` when the text has 60 letters or more, `lang`'s language s
 - `claims` and `claims+detector`: the language the claims name (`claimed`), and for `claims+detector` the detector's reading and score share.
 
 `claims` lists the page's other language claims (`source` and `value`) that agree with the language found, on every basis.
+
+A finding from a language switcher points at the switcher and has `trigger: "language-switcher"`, the switcher's selector and name (`switcher`, `switcherName`), the language it switches to (`target`), and the script or detector data above for the page after the press. Its `fix` says to set `lang` in the switcher's handler.
 
 ## How to fix
 
@@ -172,4 +193,5 @@ document.documentElement.lang = newLocale; // for example 'fr' or 'pt-BR'
 - Barrier: [`fixtures/site/at/page-language-mismatch.html`](../../../fixtures/site/at/page-language-mismatch.html)
 - Correct pattern: [`fixtures/site/at/page-language-mismatch-ok.html`](../../../fixtures/site/at/page-language-mismatch-ok.html)
 - Barriers found by the script check, one per script, each with its correct pattern (`-ok`): [Cyrillic](../../../fixtures/site/at/page-language-script-cyrillic.html), [Arabic](../../../fixtures/site/at/page-language-script-arabic.html), [Han](../../../fixtures/site/at/page-language-script-han.html), [Ethiopic](../../../fixtures/site/at/page-language-script-ethiopic.html), and a page whose only text is a short Thai greeting, too short for the detector ([`page-language-script-short.html`](../../../fixtures/site/at/page-language-script-short.html))
+- Barrier found by pressing a language switcher: [`fixtures/site/at/page-language-switcher.html`](../../../fixtures/site/at/page-language-switcher.html) (a "Français" button rewrites the page in French and leaves `lang="en"`), with its correct pattern [`page-language-switcher-ok.html`](../../../fixtures/site/at/page-language-switcher-ok.html), whose switcher sets `document.documentElement.lang`
 - Barrier found by the page's other claims: [`fixtures/site/at/page-language-claims.html`](../../../fixtures/site/at/page-language-claims.html) (a French welcome page marked `lang="en"`, whose `content-language`, own `hreflang` link and `og:locale` say French), with its correct pattern [`page-language-claims-ok.html`](../../../fixtures/site/at/page-language-claims-ok.html)

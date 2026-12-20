@@ -1,8 +1,11 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import {
   assessLanguage,
+  cleanForDetection,
+  countLetters,
   judgeLanguage,
   MIN_LETTERS_DECLARED,
+  primaryLanguage,
   type LanguageVerdict,
 } from '../lib/content-language.js';
 import {
@@ -104,4 +107,36 @@ export function detectPageLanguage(
     };
   const fromClaims = combineClaims(input.lang, claims, assessment);
   return fromClaims ? { basis: 'claims', verdict: fromClaims } : null;
+}
+
+/**
+ * Why at/page-language-mismatch couldn't check the page's language against its text (#209):
+ * - `unsupported-language`: `lang` names a language the detector doesn't know (Welsh, Irish,
+ *   Swahili and others). The script check may have passed, but the language itself is unconfirmed.
+ * - `too-little-text`: the text that takes the page's language has fewer letters than the
+ *   detector needs.
+ */
+export type PageLanguageGap = 'unsupported-language' | 'too-little-text';
+
+/**
+ * Pure: the gap to record when at/page-language-mismatch couldn't judge the page, or null when it
+ * could (a finding, or text the detector read). Only when no signal found a problem: a script,
+ * detector or claims finding settles the page. A page with no usable `lang` isn't a gap here
+ * (engine-static reports a missing or invalid `lang`), and neither is text the detector read
+ * without a clear answer (a name, an unsure or borderline result): it was checked.
+ */
+export function pageLanguageGap(
+  input: PageLanguageInput,
+  detector: LanguageDetector,
+): PageLanguageGap | null {
+  const declared = primaryLanguage(input.lang);
+  if (!declared) return null;
+  // The same order as `assessLanguage`, without running the detector on long text.
+  const gap: PageLanguageGap | null = !detector.languages.has(declared)
+    ? 'unsupported-language'
+    : countLetters(cleanForDetection(input.texts.join(' '))) < MIN_LETTERS_DECLARED
+      ? 'too-little-text'
+      : null;
+  if (!gap) return null;
+  return detectPageLanguage(input, detector) ? null : gap;
 }
