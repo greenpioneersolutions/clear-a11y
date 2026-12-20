@@ -38,6 +38,8 @@ import { tableHeaderEmptyRule } from './table-header-empty.js';
 import { tableHeaderNestedTableRule } from './table-header-nested-table.js';
 import { columnHeaderNoCellsRule } from './column-header-no-cells.js';
 import { layoutTableHeaderMarkupRule } from './layout-table-header-markup.js';
+import { altTextInstructionsRule } from './alt-text-instructions.js';
+import { complexImageNoLongDescriptionRule } from './complex-image-no-long-description.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
@@ -80,4 +82,6 @@ export const rules: RuleMeta[] = [
   tableHeaderNestedTableRule,
   columnHeaderNoCellsRule,
   layoutTableHeaderMarkupRule,
+  altTextInstructionsRule,
+  complexImageNoLongDescriptionRule,
 ];

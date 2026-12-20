@@ -22,6 +22,7 @@ Neither is a measurement against real human audits of real sites, and neither me
 4. **Match.** A finding matches an expected issue when it is on the same page, shares a WCAG success criterion and its selector matches one of the accepted selectors.
 5. **Score.**
    - **Recall** = matched expected issues ÷ expected issues, counting findings of **any tier**. It is reported overall, by WCAG success criterion and by engine layer, so we know which layer earned what.
+   - **Recall by success criterion** counts an issue that lists several criteria under each of them, and as matched under a criterion only when a matching finding cites that criterion. A tooltip that fails both 2.1.1 and 1.4.13, found by a 1.4.13 finding, counts as found for 1.4.13 and missed for 2.1.1. Overall recall and recall by layer count each issue once, so the criterion rows can add up to more than the total.
    - **Precision of `violation`** = `violation` findings that match an expected issue ÷ all `violation` findings. Only `violation`s can fail CI, so they must be right: precision must stay at or above **0.95**.
    - **Noise** = findings of any tier on correct-pattern pages. It should be zero; every item erodes trust.
 

@@ -207,6 +207,8 @@ describe('scoreNativeBenchmark', () => {
       { screen: 'ok-layout', ruleId: 'native/target-size', selector: 'id=x', tier: 'likely' },
     ]);
     expect(a?.bySc['4.1.2']).toEqual({ expected: 1, matched: 1, recall: 1 });
+    // The issue also lists 1.1.1, but no matching finding cites it.
+    expect(a?.bySc['1.1.1']).toEqual({ expected: 1, matched: 0, recall: 0 });
     expect(a?.byScreen['ok-layout']).toEqual({ expected: 0, matched: 0, recall: 1 });
     expect(r.platforms.ios).toBeUndefined();
   });

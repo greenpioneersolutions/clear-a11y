@@ -37,7 +37,7 @@ engine-keyboard probes for overlays by behaviour in the `default` state, after e
 - `packages/engines/keyboard/src/lib/overlay.ts`: export `focusInto`, `isOpen`.
 - `packages/engines/keyboard/src/lib/engine.ts`: call `probeOverlays` in the default state after `watch.stop()`.
 - Fixtures (generator): `keyboard/overlay-without-role.html` (focus not moved, mouse-only close), `keyboard/overlay-focus-not-contained.html`, `keyboard/overlay-focus-not-contained-ok.html` (correct focus handling, plus a fixed toast and a fixed disclosure menu that must not count).
-- Docs: `docs/rules/keyboard/overlay-focus-not-contained.md` (new), `overlay-focus-not-moved.md`, `focus-not-returned.md`, `escape-does-not-close.md`, `click-not-focusable.md`, engine README, `docs/DECISIONS.md`.
+- Docs: `docs/rules/keyboard/overlay-focus-not-contained.md` (new), `overlay-focus-not-moved.md`, `focus-not-returned.md`, `escape-does-not-close.md`, `click-not-focusable.md`, engine README, `docs/decisions/`.
 
 ## Tests
 

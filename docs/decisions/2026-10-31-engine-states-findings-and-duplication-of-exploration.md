@@ -1,0 +1,5 @@
+## 2026-10-31: engine-states findings and duplication of exploration
+
+- **Decision:** `engine-states.run(ctx)` re-explores what it needs (aria-expanded triggers and forms) on its own fresh page in the default state, and returns nothing in replayed states. The runner skips `engine-states` for replayed states. Three rules: `states/error-not-associated` (3.3.1 + 1.3.1; `violation` when visible error text appears next to a field and nothing programmatic ties it, `likely` when only `aria-invalid` is set), `states/error-not-in-text` (3.3.1 + 1.4.1, `likely`: style change or new `aria-invalid` with no text anywhere), `states/expanded-state-mismatch` (4.1.2; `violation` with `aria-controls`, `likely` without).
+- **Why:** Engines stay independent of the discoverer (no shared cache between the runner's discoverer and the engine). The extra cost is small: only `aria-expanded` triggers and forms, capped by the same limits.
+- **Alternatives:** A per-scan cache shared by the discoverer and the engine; more coupling for a small saving.

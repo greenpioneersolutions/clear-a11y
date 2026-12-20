@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" xml:lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery page: lang and xml:lang disagree</title>
+  </head>
+  <body>
+    <main>
+      <!-- Seeded barrier: the page is in English and lang="en" says so, but xml:lang="fr", left
+           over from a French template, names another language. Tools that read xml:lang use the
+           wrong one (WCAG 3.1.1). -->
+      <h1>Delivery</h1>
+      <p>We deliver to your door in two to four working days.</p>
+    </main>
+  </body>
+</html>

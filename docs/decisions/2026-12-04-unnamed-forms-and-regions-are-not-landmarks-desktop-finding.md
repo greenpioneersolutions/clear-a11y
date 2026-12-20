@@ -1,0 +1,5 @@
+## 2026-12-04: Unnamed forms and regions are not landmarks; desktop finding buttons are short
+
+- **Decision:** `at/landmark-navigation` skips `form` and `region` landmarks without an accessible name. The desktop app's finding buttons show the tier and the first sentence of the message (at most 18 spoken words, `findingSummary`); the full message opens with the finding.
+- **Why:** The dogfood scans found both on our own UIs. HTML-AAM and WAI-ARIA expose a form or region as a landmark only when it has a name, so real screen readers don't list the HTML report's two unnamed forms: the virtual screen reader's "form" was a modelling gap, now covered by the correct-pattern fixture. The desktop finding buttons really did read up to 62 words each time; a short label is the fix, not an exception in the test.
+- **Alternatives:** Naming the report's forms (hides the rule's false positive instead of fixing it); exempting headings-with-buttons from the verbose check (the long name is a real cost for screen reader users).

@@ -1,0 +1,5 @@
+## 2026-12-05: The real-reader check must hear the page's heading
+
+- **Decision:** The opt-in real-reader test passes only when the reader announced each fixture page's main heading as a heading. engine-at moves the reader into the page first (`enterWebContent`, adapted from @guidepup/playwright), retries once when a reading heard only one phrase, and logs at debug level what the reader said while it was being moved. NVDA stays in the workflow as experimental.
+- **Why:** The first run on a macOS runner passed while VoiceOver read only the browser's tab strip: the test checked that findings never got worse, not that anything was read. With the fix, VoiceOver reads all three pages and confirms 3 of 4 findings. NVDA reads some pages, but on the Windows runner the OS keyboard focus can stay in Chrome's toolbar, which Playwright can't move.
+- **Alternatives:** Keep the safety-only check (a green run that read nothing); drop NVDA from the workflow (hides a known gap instead of recording it); click the page with the OS mouse (could activate a real page's controls).

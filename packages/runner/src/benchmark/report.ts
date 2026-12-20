@@ -1,4 +1,5 @@
 import { getSuccessCriterion } from '@clear-a11y/core';
+import { PER_CRITERION_NOTE } from './criteria.js';
 import { gapsToMarkdown } from './gaps.js';
 import type { BenchmarkResult } from './types.js';
 
@@ -43,6 +44,8 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
   lines.push(
     '',
     '## Recall by WCAG success criterion',
+    '',
+    PER_CRITERION_NOTE,
     '',
     '| SC | Title | Recall | Matched / expected |',
     '|---|---|---|---|',

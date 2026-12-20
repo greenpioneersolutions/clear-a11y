@@ -59,7 +59,7 @@ Any library or app project, generators (S00b), CI workflows and community files 
 - `eslint.config.mjs`, `.prettierrc`, `.prettierignore`
 - `vitest.config.mts` (root workspace config, optional), `.vscode/extensions.json`
 - `.gitignore` (append Nx/Vitest entries only; keep existing lines)
-- `docs/DECISIONS.md` (record anything you had to choose, e.g. exact versions, Nx flags)
+- `docs/decisions/` (record anything you had to choose, e.g. exact versions, Nx flags)
 
 ## Tests
 
@@ -74,7 +74,7 @@ None in this slice.
 
 ## Docs to update
 
-- `docs/DECISIONS.md`: toolchain versions actually installed, any Nx 24 flag changes.
+- `docs/decisions/`: toolchain versions actually installed, any Nx 24 flag changes.
 - `AGENTS.md` Commands section only if a command differs from what is listed (S00d does the full pass).
 
 ## Acceptance criteria

@@ -1,0 +1,6 @@
+## 2026-12-05: Clear A11Y inside Playwright tests (ADR 0021)
+
+- **Decision:** ADR number 0021 (0018 is engine observations, 0019 the human verdict layer, 0020 AI recommendations). New public package `@clear-a11y/playwright` (`packages/playwright`, `type:feature`, `scope:playwright`, `publish:public`), generated with `@nx/js:library`. It only adapts: the logic is `scanLivePage` in `@clear-a11y/runner`. `@playwright/test` is a peer dependency (`>=1.50.0`). See [ADR 0021](../adr/0021-playwright-fixture.md).
+- **Decision:** Engines with `mutatesPage: false` (`static`, `voice`, `ai`) run on the test's page in place. Every other engine is interactive: off by default, and with `interactive: true` it runs through the runner's normal scanner on a new tab of the test's browser context (`contextSession`), so the login carries over and the test's page is never touched.
+- **Why:** Scanning must never change what the test does. A new tab in the same context keeps everything the test configured on the context (credentials, headers, locale, permissions); a fresh context with copied storage state would lose those.
+- **Alternatives:** Interactive engines on by default (slow, and the state explorer submits forms in a context that shares cookies with the test); a fresh context per scan (loses context options).

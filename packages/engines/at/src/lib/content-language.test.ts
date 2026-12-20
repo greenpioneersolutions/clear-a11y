@@ -1,4 +1,5 @@
 import {
+  assessLanguage,
   cleanForDetection,
   closeLanguages,
   countLetters,
@@ -85,8 +86,8 @@ describe('text helpers', () => {
 });
 
 describe('judgeLanguage with eld', () => {
-  // The strings docs/DECISIONS.md relies on, through the real detector, so a threshold or eld
-  // change that brings them back shows up here.
+  // The strings the decision relies on (docs/decisions/2026-12-13-content-language-is-checked-with-an-offline-n-gram-detector.md),
+  // through the real detector, so a threshold or eld change that brings them back shows up here.
   it('keeps the ACT failing strings detectable from 10 letters', async () => {
     const d = await loadLanguageDetector();
     expect(judgeLanguage('Bonne année !', 'nl', d, { minLetters: 10 })?.detected).toBe('fr');
@@ -203,5 +204,66 @@ describe('judgeLanguage', () => {
       minLetters: 10,
     });
     expect(d.seen).toEqual(['Visit in and read the full report today.']);
+  });
+});
+
+describe('assessLanguage', () => {
+  const opts = { minLetters: 10 };
+
+  it('says why text was not judged', () => {
+    expect(assessLanguage(LONG_EN, null, stubDetector(), opts)).toEqual({
+      kind: 'unchecked',
+      reason: 'no-lang',
+    });
+    expect(assessLanguage(LONG_EN, 'cy', stubDetector(), opts)).toEqual({
+      kind: 'unchecked',
+      reason: 'unsupported-language',
+      declared: 'cy',
+    });
+    expect(assessLanguage('Merci', 'en', stubDetector(), opts)).toMatchObject({
+      reason: 'too-little-text',
+      letters: 5,
+    });
+    expect(assessLanguage('Outdoor Gear Store', 'en', stubDetector(), opts)).toMatchObject({
+      reason: 'name',
+    });
+    expect(assessLanguage(LONG_EN, 'fr', stubDetector({ reliable: false }), opts)).toMatchObject({
+      reason: 'unsure',
+    });
+  });
+
+  it('reports a match, including close languages', () => {
+    expect(assessLanguage(LONG_EN, 'en-GB', stubDetector(), opts)).toMatchObject({
+      kind: 'match',
+      declared: 'en',
+    });
+    const d = stubDetector({ language: 'no', scores: { no: 0.8, da: 0.5 } });
+    expect(assessLanguage(LONG_EN, 'da', d, opts).kind).toBe('match');
+  });
+
+  it('reports a borderline result when the declared language scores above the margin', () => {
+    const d = stubDetector({ scores: { en: 0.75, nl: 0.65 } });
+    expect(assessLanguage(LONG_EN, 'nl', d, opts)).toMatchObject({
+      kind: 'borderline',
+      declared: 'nl',
+      detected: 'en',
+      ratio: 0.87,
+    });
+  });
+
+  it('reports "Fireworks over Paris" on a Dutch page as borderline English', async () => {
+    const d = await loadLanguageDetector();
+    expect(assessLanguage('Fireworks over Paris', 'nl', d, opts)).toMatchObject({
+      kind: 'borderline',
+      detected: 'en',
+    });
+  });
+
+  it('wraps the same verdict judgeLanguage returns', () => {
+    const a = assessLanguage(LONG_EN, 'da', stubDetector(), opts);
+    expect(a).toEqual({
+      kind: 'mismatch',
+      verdict: judgeLanguage(LONG_EN, 'da', stubDetector(), opts),
+    });
   });
 });

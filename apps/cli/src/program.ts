@@ -92,6 +92,7 @@ import { renderWatchEvent } from './watch-output.js';
 import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
 import { addCoverageCommand } from './coverage.js';
+import { addSampleCommand } from './sample.js';
 import { addReviewCommand } from './review.js';
 import { addHistoryCommand, scanIndexOption } from './history.js';
 
@@ -568,6 +569,7 @@ export function createProgram(io: Io = processIo): Command {
   addAiCommand(program, io);
   addHistoryCommand(program, io);
   addCoverageCommand(program, io);
+  addSampleCommand(program, io);
 
   program
     .command('watch')

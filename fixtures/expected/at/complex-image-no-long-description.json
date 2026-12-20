@@ -1,0 +1,31 @@
+{
+  "page": "at/complex-image-no-long-description.html",
+  "title": "Quarterly report: charts with only a short alt",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/complex-image-no-long-description#1",
+      "wcag": ["1.1.1"],
+      "selector": "#sales-chart",
+      "layer": "at",
+      "description": "The bar chart's alt (\"Sales by quarter, 2025: bar chart\") only names it; the sales figures are given nowhere in text.",
+      "ruleId": "at/complex-image-no-long-description"
+    },
+    {
+      "id": "at/complex-image-no-long-description#2",
+      "wcag": ["1.1.1"],
+      "selector": "#org-chart",
+      "layer": "at",
+      "description": "The organisation chart is labelled \"Organisation chart of the support team\", but who leads the team and who reports to whom is not described anywhere.",
+      "ruleId": "at/complex-image-no-long-description"
+    },
+    {
+      "id": "at/complex-image-no-long-description#3",
+      "wcag": ["1.1.1"],
+      "selector": "#campus-map",
+      "layer": "at",
+      "description": "The campus map's alt is only \"Campus map\"; where the buildings are is not described in text.",
+      "ruleId": "at/complex-image-no-long-description"
+    }
+  ]
+}

@@ -27,16 +27,18 @@ Closes #
 - [ ] A correct-pattern page that produces no findings.
 - [ ] Entries in `fixtures/expected/` for both pages.
 - [ ] Benchmark delta pasted above (precision of `violation` stays at or above 0.95).
+- [ ] No changes to `bench-results/`, the README benchmark block or `CHANGELOG.md` (a dedicated refresh PR and `nx release` update those).
 
 **Docs**
 
 - [ ] Docs updated in this PR: rule page, README, CLI reference, as relevant.
 - [ ] An ADR in `docs/adr/` if this makes an architecture, Finding schema, provider policy or public API decision.
+- [ ] Smaller decisions recorded as new files in `docs/decisions/` (`YYYY-MM-DD-<slug>.md`), not in a shared log.
 - [ ] If this touches a Dockerfile, an ignore file, a container command in the docs, or how the bridge or server starts: it works and is documented for both Docker and Podman ([ADR 0029](../docs/adr/0029-container-runtimes.md), `tools/containers/smoke.sh`).
 
 **Commits**
 
-- [ ] PR title and commits follow Conventional Commits, with scope = project name without `@clear-a11y/` (for example `feat(engine-keyboard): ...`).
+- [ ] PR title and commits follow Conventional Commits, with scope = project name without `@clear-a11y/` (for example `feat(engine-keyboard): ...`). PRs are squash-merged, so the title becomes the changelog line.
 - [ ] Every commit is signed off for the DCO (`git commit -s`).
 
 **Architecture and trust**
