@@ -72,6 +72,13 @@ export function createVoiceEngine(): Engine {
                 accessibleName: c.name,
                 suggestedName: suggested,
                 reaches: r.reaches.map((t) => t.selector),
+                // Parallel to `reaches`, so the report can name each control instead of giving its
+                // selector. Names are page text: consumers treat them as untrusted.
+                reachedControls: r.reaches.map((t) => ({
+                  selector: t.selector,
+                  role: t.role,
+                  name: t.name.slice(0, 200),
+                })),
               },
             },
           }),

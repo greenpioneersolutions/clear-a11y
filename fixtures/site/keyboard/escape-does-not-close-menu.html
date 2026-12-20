@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account dropdown drawn over the page ignores Escape</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      nav { position: relative; display: inline-block; }
+      .account-menu { position: absolute; top: 100%; left: 0; z-index: 10; min-width: 14em; list-style: none; margin: 4px 0 0; padding: 4px 0; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; }
+      .account-menu a { display: block; padding: 8px 12px; color: #1a4f8b; }
+      button { font: inherit; padding: 8px 12px; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier: the button opens a list of links drawn over the page (position:
+           absolute), like a popup menu. Escape does nothing: the only ways to close it are the
+           button again or a click elsewhere, so keyboard users must find their way back to the
+           button to uncover the page. A human auditor would ask for Escape to close it
+           (keyboard/escape-does-not-close, needs-review under 2.1.1).
+           WCAG: 2.1.1. Expected findings live in fixtures/expected/keyboard/escape-does-not-close-menu.json -->
+      <nav aria-label="Account">
+        <button id="account-toggle" type="button" aria-expanded="false" aria-controls="account-menu">My account</button>
+        <ul id="account-menu" class="account-menu" hidden>
+          <li><a href="/account/orders/">Orders</a></li>
+          <li><a href="/account/addresses/">Addresses</a></li>
+          <li><a href="/account/sign-in/">Sign-in settings</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Your orders</h1>
+      <p>You have no orders yet. Orders you place appear here with their delivery dates.</p>
+      <p>Returns are free within 30 days.</p>
+    </main>
+    <script>
+      const toggle = document.getElementById('account-toggle');
+      const menu = document.getElementById('account-menu');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        menu.hidden = !open;
+      });
+      document.addEventListener('click', (event) => {
+        if (menu.hidden || event.target.closest('nav')) return;
+        toggle.setAttribute('aria-expanded', 'false');
+        menu.hidden = true;
+      });
+    </script>
+  </body>
+</html>

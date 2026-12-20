@@ -1,4 +1,5 @@
 import type { Page } from '@clear-a11y/browser';
+import type { OverlayLayerFacts } from '../rules/escape-does-not-close.js';
 import type { ContainStep, DialogModality } from '../rules/overlay-focus-not-contained.js';
 import { describeActive, nextFrames } from './page-scripts.js';
 import { MIN_PRESS_GAP_MS } from './walker.js';
@@ -17,6 +18,8 @@ export interface OverlayInfo {
   modal: DialogModality;
   /** Keyboard-focusable elements inside (bounds the containment check). */
   focusables: number;
+  /** Whether it is drawn over the page or shown in the page flow (`isOverlayLayer`). */
+  layer: OverlayLayerFacts;
 }
 
 /** Runs in the page. */
@@ -52,6 +55,66 @@ function locateOverlay(triggerSelector: string | null): OverlayInfo | null {
       'a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable=""], [contenteditable="true"]',
     ),
   ).filter((c) => h.isFocusable(c) && (c as HTMLElement).tabIndex >= 0).length;
+
+  // Is it drawn over the page? Parents across shadow roots, so a box inside a component counts.
+  const parentOf = (el: Element): Element | null =>
+    el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
+  const holds = (box: Element, el: Element | null): boolean => {
+    for (let p: Element | null = el; p; p = parentOf(p)) if (p === box) return true;
+    return false;
+  };
+  // The content itself and the boxes around it up to (not including) the one that also holds
+  // the trigger: a popup is positioned inside a wrapper next to its button, a fixed header that
+  // holds the button and an in-flow list is not a box the press opened.
+  let positioned = false;
+  for (let p: Element | null = overlay; p && p !== document.body; p = parentOf(p)) {
+    if (trigger && holds(p, trigger)) break;
+    const position = getComputedStyle(p).position;
+    if (position === 'absolute' || position === 'fixed') {
+      positioned = true;
+      break;
+    }
+  }
+  // Content painted under it that isn't one of its ancestors, at a few points inside its box.
+  const ancestors = new Set<Element>();
+  for (let p: Element | null = overlay; p; p = parentOf(p)) ancestors.add(p);
+  const root = overlay.getRootNode() as Document | ShadowRoot;
+  const rect = overlay.getBoundingClientRect();
+  const left = Math.max(rect.left, 0);
+  const right = Math.min(rect.right, window.innerWidth);
+  const top = Math.max(rect.top, 0);
+  const bottom = Math.min(rect.bottom, window.innerHeight);
+  let coversContent = false;
+  if (right - left >= 4 && bottom - top >= 4) {
+    const xs = [left + 2, (left + right) / 2, right - 2];
+    const ys = [top + 2, (top + bottom) / 2, bottom - 2];
+    for (const x of xs) {
+      for (const y of ys) {
+        const stack = root.elementsFromPoint(x, y);
+        const at = stack.findIndex((el) => el === overlay || overlay.contains(el));
+        if (at < 0) continue;
+        const under = stack
+          .slice(at)
+          .find((el) => !ancestors.has(el) && !overlay.contains(el) && el !== overlay);
+        if (under) {
+          coversContent = true;
+          break;
+        }
+      }
+      if (coversContent) break;
+    }
+  }
+  const role = (overlay.getAttribute('role') ?? '').trim().toLowerCase();
+  const layer = {
+    dialog: overlay.tagName === 'DIALOG' || role === 'dialog' || role === 'alertdialog',
+    modal: overlay.getAttribute('aria-modal') === 'true',
+    popupRole: role === 'menu' || role === 'listbox',
+    popover:
+      (overlay.matches('[popover]') && overlay.matches(':popover-open')) ||
+      overlay.matches('dialog:modal'),
+    positioned,
+    coversContent,
+  };
   return {
     selector: h.deepSelector(overlay),
     focusInside: !!active && (overlay === active || overlay.contains(active)),
@@ -62,6 +125,7 @@ function locateOverlay(triggerSelector: string | null): OverlayInfo | null {
         ? 'aria'
         : null,
     focusables,
+    layer,
   };
 }
 

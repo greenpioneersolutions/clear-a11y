@@ -63,6 +63,49 @@ describe('createVoiceEngine', () => {
     expect(f?.evidence.data).toMatchObject({ suggestedName: 'Search products' });
   });
 
+  it('gives the role and name of each control the command reaches instead, beside the selectors', async () => {
+    const offers = {
+      selector: '#offers',
+      role: 'checkbox',
+      name: 'Marketing consent',
+      visibleLabel: 'Email me offers',
+      labelSource: 'label' as const,
+      tag: 'input',
+    };
+    const news = {
+      selector: '#news',
+      role: 'link',
+      name: 'Email me offers and news',
+      visibleLabel: 'Email me offers and news',
+      labelSource: 'content' as const,
+      tag: 'a',
+    };
+    collect.mockResolvedValueOnce({ controls: [offers, news], clickables: [], truncated: false });
+    const { ctx } = setup();
+    const [f] = await createVoiceEngine().run(ctx);
+    expect(f?.ruleId).toBe('voice/no-match');
+    expect(f?.target.selector).toBe('#offers');
+    expect(f?.evidence.data).toMatchObject({
+      reaches: ['#news'],
+      reachedControls: [{ selector: '#news', role: 'link', name: 'Email me offers and news' }],
+    });
+  });
+
+  it('gives empty reached lists when nothing answers to the command', async () => {
+    const offers = {
+      selector: '#offers',
+      role: 'checkbox',
+      name: 'Marketing consent',
+      visibleLabel: 'Email me offers',
+      labelSource: 'label' as const,
+      tag: 'input',
+    };
+    collect.mockResolvedValueOnce({ controls: [offers], clickables: [], truncated: false });
+    const { ctx } = setup();
+    const [f] = await createVoiceEngine().run(ctx);
+    expect(f?.evidence.data).toMatchObject({ reaches: [], reachedControls: [] });
+  });
+
   it('tags icon-only controls with 2.4.6, not 2.5.3', async () => {
     const ruler = {
       selector: '#size-guide',

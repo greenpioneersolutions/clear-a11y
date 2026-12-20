@@ -1,8 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  createFinding,
+  instanceKey,
+  SCAN_RESULT_SCHEMA_VERSION,
+  summarize,
+  type Finding,
+  type ScanResult,
+} from '@clear-a11y/core';
+import {
   applyVerdict,
   buildQueue,
+  decideItem,
   type LiveReviewOptions,
   type LiveReviewResult,
 } from '@clear-a11y/review';
@@ -14,7 +23,7 @@ import type {
   ScanRecord,
   Target,
 } from '../shared/api-types.js';
-import { createHarness, until, type Harness } from '../../test/support/services.js';
+import { createHarness, stubFns, until, type Harness } from '../../test/support/services.js';
 import { dispatchIpc } from './ipc.js';
 import type { RunLiveReview } from './live-review.js';
 
@@ -24,10 +33,10 @@ async function call<T>(h: Harness, channel: string, payload?: unknown): Promise<
   return res.value as T;
 }
 
-async function finishedScan(h: Harness): Promise<string> {
+async function finishedScan(h: Harness, url = 'http://127.0.0.1:9/p'): Promise<string> {
   const target = await call<Target>(h, 'targets:add', {
     kind: 'url',
-    value: 'http://127.0.0.1:9/p',
+    value: url,
   });
   const [started] = await call<ScanRecord[]>(h, 'scans:start', { targetIds: [target.id] });
   const done = await until(async () => {
@@ -67,6 +76,34 @@ function fakeWindow(decide: number, reason: LiveReviewResult['reason'] = 'closed
   return { run, calls };
 }
 
+/** The same unnamed icon button in the header of five pages: one problem, five instances. */
+function repeatedButtonResult(url: string): ScanResult {
+  const findings = Array.from({ length: 5 }, (_, i) =>
+    createFinding({
+      ruleId: 'static/button-name',
+      wcag: ['4.1.2'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: 'engine-static',
+      page: { url: `${url}/p${i + 1}.html` },
+      target: { selector: `#hdr-${i + 1} > button` },
+      message: 'The button has no accessible name.',
+      evidence: { html: '<button class="icon-btn"><svg></svg></button>' },
+    }),
+  );
+  return {
+    schemaVersion: SCAN_RESULT_SCHEMA_VERSION,
+    tool: { name: 'clear-a11y', version: '0.0.0' },
+    startedAt: '2026-12-20T10:00:00.000Z',
+    finishedAt: '2026-12-20T10:00:05.000Z',
+    targets: [url],
+    pages: findings.map((f) => ({ url: f.page.url, viewport: 'desktop', states: ['default'] })),
+    findings,
+    errors: [],
+    summary: summarize(findings),
+  };
+}
+
 describe('live review from the desktop app', () => {
   let h: Harness;
   afterEach(async () => h?.close());
@@ -85,6 +122,8 @@ describe('live review from the desktop app', () => {
       skipped: 0,
       pending: 1,
       manual: 0,
+      // A fresh data folder: nothing to carry from.
+      carried: 0,
     });
     // A real, visible window by default, with the installed browser and the settings' config.
     expect(win.calls[0]?.headless).toBe(false);
@@ -172,7 +211,107 @@ describe('live review from the desktop app', () => {
     expect(win.calls[1]?.session.id).toBe(win.calls[0]?.session.id);
     expect(Object.keys(win.calls[1]?.session.verdicts ?? {})).toHaveLength(1);
     expect(second.pending).toBe(2);
+    // Resuming carries nothing: the verdict is the session's own.
+    expect(second.carried).toBe(0);
     expect(await h.services.calibration.list()).toHaveLength(2);
+  });
+
+  it('carries verdicts from an earlier review of the same pages into a new scan’s review', async () => {
+    const win = fakeWindow(3);
+    h = await createHarness({ liveReview: win.run, exists: () => true });
+    const firstScan = await finishedScan(h);
+    await call(h, 'review:live', { scanId: firstScan });
+    const firstSession = win.calls[0]?.session.id as string;
+
+    // A new scan of the same page finds the same problems with the same evidence.
+    const secondScan = await finishedScan(h);
+    expect(secondScan).not.toBe(firstScan);
+    const summary = await call<LiveReviewSummary>(h, 'review:live', { scanId: secondScan });
+
+    // The three earlier verdicts are filled in and not asked again; the fourth item is.
+    const started = win.calls[1]?.session;
+    expect(started?.id).not.toBe(firstSession);
+    const carried = Object.values(started?.verdicts ?? {});
+    expect(carried).toHaveLength(3);
+    expect(carried.every((v) => v.carried?.session === firstSession)).toBe(true);
+    expect(summary).toMatchObject({ scanId: secondScan, carried: 3, pending: 0 });
+    expect(summary.confirmed + summary.rejected).toBe(4);
+
+    const opening = h.events
+      .filter((e) => e.channel === 'review:progress')
+      .map((e) => e.data as LiveReviewProgress)
+      .filter((p) => p.scanId === secondScan && p.phase === 'opening');
+    expect(opening[0]?.message).toMatch(
+      /^Opening a browser window to review 1 finding\(s\)\. 3 verdicts carried from an earlier review of these pages/,
+    );
+
+    // Carried verdicts are not stored again (they were counted for the first scan); the new one is.
+    const rows = await h.services.calibration.list();
+    expect(rows).toHaveLength(4);
+    expect(rows.filter((r) => r.scanId === firstScan)).toHaveLength(3);
+    expect(rows.filter((r) => r.scanId === secondScan)).toHaveLength(1);
+    // The audit report says where they came from.
+    const audit = JSON.parse(await readFile(join(summary.sessionDir, 'audit.json'), 'utf-8'));
+    expect(audit.summary.carried).toBe(3);
+  });
+
+  it('does not carry from a review of other pages', async () => {
+    const win = fakeWindow(2);
+    h = await createHarness({ liveReview: win.run, exists: () => true });
+    await call(h, 'review:live', { scanId: await finishedScan(h) });
+    const other = await finishedScan(h, 'http://127.0.0.1:9/other');
+    const summary = await call<LiveReviewSummary>(h, 'review:live', { scanId: other });
+    expect(Object.keys(win.calls[1]?.session.verdicts ?? {})).toEqual([]);
+    expect(summary.carried).toBe(0);
+  });
+
+  it('stores the group marker and drops the answers a disagreeing spot-check withdrew', async () => {
+    let during: CalibrationAnswer[] = [];
+    let key = '';
+    const run: RunLiveReview = async (options) => {
+      let session = options.session;
+      const [first] = buildQueue(session);
+      const rep = first?.finding as Finding;
+      key = instanceKey(rep);
+      // Agree for the whole group, then spot-check two instances.
+      session = decideItem(session, {
+        findingId: rep.id,
+        verdict: 'confirmed',
+        mode: 'spot-check',
+        random: () => 0.999,
+      }).session;
+      await options.save(session);
+      during = await h.services.calibration.list();
+      // The first spot-check disagrees: the group verdict is withdrawn from the unseen instances.
+      const check = session.groups?.[key]?.spotChecks[0] as string;
+      session = decideItem(session, { findingId: check, verdict: 'rejected' }).session;
+      await options.save(session);
+      return { session, reason: 'closed' };
+    };
+    h = await createHarness({
+      liveReview: run,
+      exists: () => true,
+      fns: stubFns({ result: repeatedButtonResult }),
+    });
+    const scanId = await finishedScan(h);
+    await call(h, 'review:live', { scanId });
+
+    // After the group decision: the representative and two applied answers with the marker.
+    expect(during).toHaveLength(3);
+    expect(during.filter((r) => r.appliedFromGroup === key)).toHaveLength(2);
+    expect(during.filter((r) => r.appliedFromGroup === undefined)).toHaveLength(1);
+
+    // After the spot-check: only what the tester judged is left, as in the session's own export.
+    const rows = await h.services.calibration.list();
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.appliedFromGroup === undefined)).toBe(true);
+    expect(rows.map((r) => r.verdict).sort()).toEqual(['confirmed', 'rejected']);
+    const exported = JSON.parse(
+      await readFile(join(h.dir, 'data', 'review', scanId, 'calibration.json'), 'utf-8'),
+    );
+    expect(exported.answers.map((a: CalibrationAnswer) => a.findingId).sort()).toEqual(
+      rows.map((r) => r.findingId).sort(),
+    );
   });
 
   it('allows one live review at a time', async () => {
