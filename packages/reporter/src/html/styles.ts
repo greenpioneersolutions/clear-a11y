@@ -150,9 +150,11 @@ figcaption { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0; }
 details.evidence { margin-top: 0.75rem; }
 details.evidence > summary { cursor: pointer; font-weight: 600; min-height: 24px; padding: 0.15rem 0; }
 .note { color: var(--muted); font-style: italic; }
-.question { border: 1px solid var(--border); border-radius: 6px; margin: 0 0 1rem; padding: 0.75rem 1rem 1rem; }
+/* A fieldset is at least as wide as its widest unbreakable text (min-inline-size: min-content), so a
+   long page URL in the context line pushed it past 320 px. Let it shrink, and let that line wrap. */
+.question { border: 1px solid var(--border); border-radius: 6px; margin: 0 0 1rem; padding: 0.75rem 1rem 1rem; min-width: 0; }
 .question legend { font-weight: 700; padding: 0 0.25rem; }
-.question-context { margin: 0.25rem 0 0.25rem; }
+.question-context { margin: 0.25rem 0 0.25rem; overflow-wrap: anywhere; }
 .question-link { margin: 0 0 0.75rem; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .choices label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-weight: 600; }
