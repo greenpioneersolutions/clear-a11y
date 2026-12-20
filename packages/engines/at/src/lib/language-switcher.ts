@@ -220,7 +220,9 @@ function readSwitcherCandidates(max: number): {
     if (el instanceof HTMLAnchorElement && el.hasAttribute('href')) {
       // Only links that stay on this document: another address is a page of its own.
       const href = (el.getAttribute('href') ?? '').trim().toLowerCase();
-      if (!href.startsWith('#') && !href.startsWith('javascript:')) continue;
+      // A javascript: link runs the page's own switcher; data: and vbscript: links open something else.
+      const scheme = ['javascript:', 'data:', 'vbscript:'].find((s) => href.startsWith(s));
+      if (!href.startsWith('#') && scheme !== 'javascript:') continue;
     }
     if (!h.isVisible(el)) continue;
     const name = (
