@@ -56,7 +56,7 @@ If the content must live elsewhere (a portal that escapes `overflow: hidden`), m
 
 The check runs in the `menu`, `popover`, `disclosure` and `accordion` states the state explorer opens (`ctx.stateMeta`), before the other checks of the state:
 
-1. The content is the state explorer's revealed content (`stateMeta.contentSelectors`), or else the trigger's `aria-controls`. Nothing is checked when the content isn't showing, holds the trigger (a `<details>` element), holds nothing Tab can reach, or already has focus: the page moved focus into it when it opened.
+1. Only a control that says it opens something is checked: `aria-expanded="true"`, `aria-controls`, `aria-haspopup` or `popovertarget`. Content that appeared for another reason, such as a bar shown when the page scrolls, was not opened by the control. The content is what the control names (`aria-controls`, `popovertarget`) when that is showing, else the state explorer's revealed content (`stateMeta.contentSelectors`). Live regions (toasts, status messages) are left out. Nothing is checked when no content is left, it holds the trigger (a `<details>` element), it holds nothing Tab can reach, or it already has focus: the page moved focus into it when it opened.
 2. The engine focuses the trigger and presses Tab, up to 12 times, until focus is in the content, leaves the page, or the content closes. Presses are 50 ms apart, so a focus guard that forwards focus into a portal has done so before each read.
 3. `stopsUntilContent` counts the distinct stops outside the content before focus reached it, and `detectFocusOrderOpenedContent` sets the tier.
 
@@ -66,7 +66,7 @@ When the presses went further than the first stop, or the content closed, the en
 
 ## Limitations
 
-- Only content the state explorer opens is checked. Content opened by a hover that the mouse move before the check closes isn't checked.
+- Only content the state explorer opens is checked, from a control that says it opens something. A plain link that shows a mega menu on hover, with no `aria-expanded`, isn't checked, and neither is content that a hover opened and the mouse move before the check closes.
 - Content that closes as soon as focus leaves the trigger is not reported: it is reached another way (arrow keys in an ARIA menu) or not at all, which the widget contracts in engine-widgets check.
 - Tab panels are not checked: in the ARIA tabs pattern, Tab from the tab list goes to the panel, and a panel far from its tabs is not covered yet.
 - Dialogs are left to `keyboard/overlay-focus-not-moved`. A non-modal dialog right after its trigger that doesn't take focus is still reported by that rule.

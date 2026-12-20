@@ -343,11 +343,21 @@ describe('engine-keyboard (integration)', () => {
       ]);
     });
 
-    it('uses the content the state explorer revealed', async () => {
-      const state = menuState('#shop-button');
+    it('uses the content the state explorer revealed when the button names none', async () => {
       const findings = await scan(page, {
-        ...state,
-        stateMeta: { ...state.stateMeta, contentSelectors: ['#shop-menu'] },
+        state: 'menu:open#shop-menu',
+        stateMeta: {
+          kind: 'menu',
+          triggerSelector: '#shop-button',
+          contentSelectors: ['#shop-menu'],
+          replay: async (p: Page) => {
+            // Only aria-expanded says the button opens something.
+            await p.evaluate(() =>
+              document.getElementById('shop-button')?.removeAttribute('aria-controls'),
+            );
+            await p.click('#shop-button');
+          },
+        },
       });
       expectFinding(findings, {
         ruleId: 'keyboard/focus-order-opened-content',

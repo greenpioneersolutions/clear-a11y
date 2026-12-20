@@ -13,24 +13,38 @@ export interface OpenedContent {
 }
 
 /**
- * Runs in the page: the content the state opened, from the state explorer's revealed roots, or
- * else the trigger's `aria-controls`. Null when nothing is showing, or when the trigger is part of
- * the content (a `<details>` whose summary opens it: the content follows the trigger by design).
+ * Runs in the page: the content the state opened. Only a control that says it opens something
+ * counts (`aria-expanded="true"`, `aria-controls`, `aria-haspopup` or `popovertarget`): content
+ * that appeared for another reason (a bar shown on scroll, a toast) was not opened by it. The
+ * content is what the control names (`aria-controls`, `popovertarget`) when that is showing, else
+ * the state explorer's revealed roots. Live regions (toasts, status messages) are left out. Null
+ * when nothing is left, or when the trigger is part of the content (a `<details>` whose summary
+ * opens it: the content follows the trigger by design).
  */
 export function openedContent(args: { trigger: string; content: string[] }): OpenedContent | null {
   const h = window.__clearA11y;
   if (!h) return null;
   const trigger = h.query(args.trigger);
   if (!trigger || !h.isVisible(trigger)) return null;
-  const showing = (el: Element | null): el is Element => !!el && h.isVisible(el);
-  let roots = args.content.map((s) => h.query(s)).filter(showing);
-  if (!roots.length) {
-    roots = (trigger.getAttribute('aria-controls') ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((id): Element | null => document.getElementById(id))
-      .filter(showing);
-  }
+  const haspopup = (trigger.getAttribute('aria-haspopup') ?? '').trim().toLowerCase();
+  const declares =
+    trigger.getAttribute('aria-expanded') === 'true' ||
+    trigger.hasAttribute('aria-controls') ||
+    trigger.hasAttribute('popovertarget') ||
+    (haspopup !== '' && haspopup !== 'false');
+  if (!declares) return null;
+  const live =
+    '[role=status], [role=alert], [role=log], [role=marquee], [role=timer], [role=tooltip], [aria-live=polite], [aria-live=assertive]';
+  const showing = (el: Element | null): el is Element =>
+    !!el && h.isVisible(el) && !el.matches(live);
+  const named = [
+    ...(trigger.getAttribute('aria-controls') ?? '').split(/\s+/),
+    trigger.getAttribute('popovertarget') ?? '',
+  ]
+    .filter(Boolean)
+    .map((id): Element | null => document.getElementById(id))
+    .filter(showing);
+  let roots = named.length ? named : args.content.map((s) => h.query(s)).filter(showing);
   // Outermost roots only, without the trigger or anything that holds it.
   roots = roots.filter((r, i) => !roots.some((o, j) => j !== i && o !== r && o.contains(r)));
   if (!roots.length || roots.some((r) => r === trigger || r.contains(trigger))) return null;
