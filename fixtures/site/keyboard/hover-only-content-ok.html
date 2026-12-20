@@ -9,7 +9,6 @@
       main { max-width: 40rem; }
       label { display: block; font-weight: 600; margin-top: 16px; }
       input { font: inherit; padding: 4px 8px; border: 2px solid #1a1a1a; }
-      .hint-button { font: inherit; min-width: 32px; min-height: 32px; margin-left: 4px; padding: 0 8px; border: 2px solid #1a1a1a; border-radius: 16px; background: #1a1a1a; color: #fff; }
       /* Correct pattern: the hint shows on hover and while focus is inside the wrapper. */
       .hint-text { display: none; padding: 4px 8px; background: #f3f2f1; border-left: 4px solid #1a1a1a; }
       .hint-wrap:hover .hint-text,
@@ -23,14 +22,14 @@
     <main>
       <h1>Apply for a parking permit</h1>
       <form action="#" onsubmit="return false">
-        <label for="licence">Driving licence number</label>
-        <!-- Correct pattern: the hint opener is a button with visible text; focusing it shows
-             the same hint. -->
-        <span id="licence-hint" class="hint-wrap"
-          ><button type="button" class="hint-button" aria-describedby="licence-hint-text">Help</button
-          ><span id="licence-hint-text" class="hint-text">You can find it in section 5 of your photocard driving licence.</span></span
-        >
-        <input id="licence" name="licence" type="text" autocomplete="off" />
+        <!-- Correct pattern: the hint shows when the pointer is over the field and while the
+             field has focus, and the field points to it with aria-describedby. No extra button:
+             focusing the field is how keyboard users get it. -->
+        <div id="licence-hint" class="hint-wrap">
+          <label for="licence">Driving licence number</label>
+          <span id="licence-hint-text" class="hint-text">Look on the front of your photocard driving licence, under your name.</span>
+          <input id="licence" name="licence" type="text" autocomplete="off" aria-describedby="licence-hint-text" />
+        </div>
 
         <!-- Correct pattern: Bootstrap-style tooltip on a button, shown on mouseenter and focus. -->
         <p>

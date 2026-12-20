@@ -33,7 +33,7 @@ Keyboard-only users, switch users and many voice control users never see the inf
 
 ## How to fix
 
-Make the trigger a real control and show the content on focus too:
+Show the content on focus too, from something a keyboard user can focus (the field itself, or a real control):
 
 ```html
 <!-- Before: the hint shows on hover only -->
@@ -53,14 +53,13 @@ Make the trigger a real control and show the content on focus too:
   }
 </style>
 
-<!-- After: a button with visible text (so voice control users can say it), and the hint
-     shows on hover and while focus is inside -->
-<label for="licence">Driving licence number</label>
-<span class="hint-wrap">
-  <button type="button" aria-describedby="licence-hint">Help</button>
-  <span id="licence-hint" class="hint-text">Section 5 of your photocard.</span>
-</span>
-<input id="licence" />
+<!-- After: the hint shows on hover and while the field has focus, and the field points to it
+     with aria-describedby so screen readers read it too -->
+<div class="hint-wrap">
+  <label for="licence">Driving licence number</label>
+  <span id="licence-hint" class="hint-text">On the front of your photocard.</span>
+  <input id="licence" aria-describedby="licence-hint" />
+</div>
 <style>
   .hint-text {
     display: none;
