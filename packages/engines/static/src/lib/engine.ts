@@ -14,6 +14,7 @@ import {
   labelMismatchSelectors,
   refineLabelMismatches,
 } from './label-mismatch.js';
+import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 
@@ -59,6 +60,31 @@ async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Find
 }
 
 /**
+ * Settles frames that share a name from what they load (ACT 4b1c6c): drops axe-core's
+ * `frame-title-unique` question when they show the same content, and reports
+ * `static/frame-same-name-different-content` when they don't. Pages with fewer than two frames
+ * are left alone.
+ */
+async function withFrameChecks(
+  page: Page,
+  findings: Finding[],
+  ref: { url: string; state: string; viewport: string },
+): Promise<Finding[]> {
+  const selectors = frameTitleUniqueSelectors(findings);
+  await ensureHelpers(page);
+  const read = await page.evaluate(collectFrames, selectors).catch(() => undefined);
+  if (!read || read.frames.length < 2) return findings;
+  return refineFrameFindings(
+    findings,
+    {
+      frames: read.frames,
+      targets: new Map(selectors.map((s, i) => [s, read.targets[i] ?? null])),
+    },
+    ref,
+  );
+}
+
+/**
  * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
  * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
  * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
@@ -92,9 +118,13 @@ export function createStaticEngine(): Engine {
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);
       const page = { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name };
-      const findings = await withRenderedLabels(
+      const findings = await withFrameChecks(
         ctx.page,
-        await withSharedSelectors(ctx.page, mapAxeResults(results, page)),
+        await withRenderedLabels(
+          ctx.page,
+          await withSharedSelectors(ctx.page, mapAxeResults(results, page)),
+        ),
+        page,
       );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);

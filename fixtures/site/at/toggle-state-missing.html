@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recipe: a favourite button that only looks pressed</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 24px; }
+      .fav {
+        display: inline-flex; align-items: center; gap: 8px; font: inherit; padding: 6px 12px;
+        border: 1px solid #4a4a4a; border-radius: 4px; background: #fff; color: #1a1a1a;
+      }
+      .fav svg { width: 20px; height: 20px; fill: none; stroke: #b3261e; stroke-width: 2; }
+      .fav.saved { border-width: 3px; }
+      .fav.saved svg { fill: #b3261e; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Lentil soup</h1>
+      <p>A warming soup for cold evenings. Ready in 40 minutes.</p>
+      <!-- Seeded barrier: the button fills its heart and thickens its border when pressed, and
+           empties it when pressed again, but has no aria-pressed and keeps the same name, so a
+           screen reader can't tell whether the recipe is saved (4.1.2). -->
+      <button id="favourite" class="fav" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z" />
+        </svg>
+        Favourite
+      </button>
+    </main>
+    <script>
+      const fav = document.getElementById('favourite');
+      fav.addEventListener('click', () => fav.classList.toggle('saved'));
+    </script>
+  </body>
+</html>

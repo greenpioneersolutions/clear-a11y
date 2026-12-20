@@ -14,6 +14,7 @@ import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
 import { loadGuidepup, readAloud } from './guidepup.js';
 import { Prober } from './probes.js';
+import { probeToggles } from './toggle-probes.js';
 import { probeTransientMessages } from './transient-messages.js';
 import { runTreeChecks } from './tree-checks.js';
 import { runVirtualChecks } from './virtual-checks.js';
@@ -114,6 +115,8 @@ export function createAtEngine(): Engine {
         const prober = new Prober(ctx, config);
         await prober.install();
         if (phases.buttons) findings.push(...(await prober.probeButtons()));
+        if (phases.buttons && !prober.outOfTime())
+          findings.push(...(await probeToggles(prober, config.probeButtons > 0)));
         if (phases.forms && !prober.outOfTime()) findings.push(...(await prober.probeForms()));
         if (phases.replay) findings.push(...(await prober.probeReplay()));
         if (phases.buttons && !prober.outOfTime())

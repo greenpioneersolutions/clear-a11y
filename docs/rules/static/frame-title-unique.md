@@ -6,7 +6,7 @@ wcag: [4.1.2]
 
 # Frames that share a title
 
-**Rule:** `static/frame-title-unique` · **WCAG:** 4.1.2 · **Tier:** always `needs-review` (axe can't tell whether two frames show the same thing) · **Engine:** `engine-static` (axe-core rule `frame-title-unique`)
+**Rule:** `static/frame-title-unique` · **WCAG:** 4.1.2 · **Tier:** `needs-review` (axe can't tell whether two frames show the same thing; the static engine settles the frames it can read) · **Engine:** `engine-static` (axe-core rule `frame-title-unique`)
 
 ## What it catches
 
@@ -16,7 +16,12 @@ Common causes are a component that embeds every map, video or form with the same
 
 axe compares titles after trimming spaces and ignoring case, so `"Map"` and `"map "` count as the same. Frames with no title, or that are hidden, aren't compared; a missing title is [`frame-title`](frame-title.md)'s job.
 
-The same title isn't always wrong. Two frames that show the same content can share a name. axe can't tell, so it always asks a person (`needs-review`) and never reports a `violation`. Answer "no" when the frames really do show different things.
+The same title isn't always wrong. Two frames that show the same content can share a name. axe can't tell, so it asks a person (`needs-review`) and never reports a `violation`. The static engine then opens the frames it can read (same origin, loaded) and settles the question itself:
+
+- Same address, or pages with the same document title or text: the question is dropped.
+- Different pages: the question becomes one [`frame-same-name-different-content`](frame-same-name-different-content.md) finding (`likely`) for the whole group, which also covers frames named by `aria-label` or `aria-labelledby` that axe doesn't compare.
+
+Only frames it can't read (another origin, not loaded) keep the question. Answer "no" when the frames really do show different things.
 
 ## Who it affects
 
@@ -74,11 +79,11 @@ Or check every finding from an earlier report, including this one ([Retest](../.
 clear-a11y retest audit-1/report.json
 ```
 
-A finding counts as fixed when `static/frame-title-unique` no longer fires on those frames. If the frames really do show the same thing, answer the review question "no" instead of renaming them.
+A finding counts as fixed when `static/frame-title-unique` (or `static/frame-same-name-different-content`) no longer fires on those frames. If the frames really do show the same thing, answer the review question "no" instead of renaming them.
 
 ## Examples
 
-- Barrier: [`fixtures/site/static/frame-title-duplicate.html`](../../../fixtures/site/static/frame-title-duplicate.html) (two different maps, both titled "Map")
+- Barrier: [`fixtures/site/static/frame-title-duplicate.html`](../../../fixtures/site/static/frame-title-duplicate.html) (two different maps, both titled "Map"; both frames load, so the engine reports it as `static/frame-same-name-different-content`)
 - Correct pattern: [`fixtures/site/static/frame-title-unique-ok.html`](../../../fixtures/site/static/frame-title-unique-ok.html) (the code above)
 
 ## Further reading
@@ -87,4 +92,4 @@ A finding counts as fixed when `static/frame-title-unique` no longer fires on th
 - [Understanding SC 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) (W3C)
 - [H64: Using the title attribute of the iframe element](https://www.w3.org/WAI/WCAG22/Techniques/html/H64) (W3C)
 - [ACT rule: Iframe elements with identical accessible names have equivalent purpose](https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/) (W3C)
-- Related Clear A11Y rule: [`frame-title`](frame-title.md)
+- Related Clear A11Y rules: [`frame-title`](frame-title.md), [`frame-same-name-different-content`](frame-same-name-different-content.md)

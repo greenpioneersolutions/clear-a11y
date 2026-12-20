@@ -9,7 +9,7 @@
       "selector": "#shop-frame | #pickup-frame",
       "layer": "static",
       "description": "Two iframes show different maps but are both titled Map, so screen reader users can't tell which frame shows the shop and which the pickup point.",
-      "ruleId": "static/frame-title-unique"
+      "ruleId": "static/frame-same-name-different-content"
     }
   ]
 }

@@ -1,0 +1,15 @@
+{
+  "page": "static/frame-same-name-different-content.html",
+  "title": "Find us: two maps named alike with aria-label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/frame-same-name-different-content#1",
+      "wcag": ["4.1.2"],
+      "selector": "#shop-map-frame | #pickup-map-frame",
+      "layer": "static",
+      "description": "Two iframes show different maps but are both named Store map with aria-label, so screen reader users can't tell which frame shows the shop and which the pickup point.",
+      "ruleId": "static/frame-same-name-different-content"
+    }
+  ]
+}

@@ -57,6 +57,9 @@ import { complexImageNoLongDescriptionRule } from './complex-image-no-long-descr
 import { labelDuplicateRule } from './label-duplicate.js';
 import { labelNoTextRule } from './label-no-text.js';
 import { labelPurposeMismatchRule } from './label-purpose-mismatch.js';
+import { toggleStateNotUpdatedRule } from './toggle-state-not-updated.js';
+import { toggleStateMissingRule } from './toggle-state-missing.js';
+import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
@@ -118,4 +121,7 @@ export const rules: RuleMeta[] = [
   labelDuplicateRule,
   labelNoTextRule,
   labelPurposeMismatchRule,
+  toggleStateNotUpdatedRule,
+  toggleStateMissingRule,
+  nameNotUpdatedRule,
 ];
