@@ -17,6 +17,7 @@ const finding = (tier: Tier, ruleId = 'static/label-content-name-mismatch'): Fin
     target: { selector: 'body > button' },
     message: 'Elements must have their visible text as part of their accessible name',
     evidence: { data: { axeRule: 'label-content-name-mismatch' } },
+    ...(tier === 'needs-review' ? { question: 'Does the accessible name contain the label?' } : {}),
   });
 
 const text = (t: string, fontFamily = 'system-ui, sans-serif'): LabelPiece => ({
