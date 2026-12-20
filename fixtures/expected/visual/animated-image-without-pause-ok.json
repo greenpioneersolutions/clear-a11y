@@ -1,0 +1,6 @@
+{
+  "page": "visual/animated-image-without-pause-ok.html",
+  "title": "Winter sale: animations that stop or can be paused",
+  "correctPattern": true,
+  "issues": []
+}

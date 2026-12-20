@@ -10,6 +10,7 @@ import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
 import { loadGuidepup, readAloud } from './guidepup.js';
 import { Prober } from './probes.js';
+import { probeTransientMessages } from './transient-messages.js';
 import { runTreeChecks } from './tree-checks.js';
 import { runVirtualChecks } from './virtual-checks.js';
 
@@ -97,6 +98,8 @@ export function createAtEngine(): Engine {
         if (phases.replay) findings.push(...(await prober.probeReplay()));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await prober.probeInteractions()));
+        if (phases.buttons && !prober.outOfTime())
+          findings.push(...(await probeTransientMessages(prober, config)));
         if (findings.some((f) => f.tier === 'violation')) {
           await prober.fresh().catch(() => undefined);
           await addScreenshots(ctx, findings);
