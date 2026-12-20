@@ -1,8 +1,10 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-05T18:17:11.435Z",
+  "generatedAt": "2026-12-14T13:12:16.633Z",
+  "label": "axe-only",
   "overall": {
-    "generatedAt": "2026-12-05T18:17:11.435Z",
+    "generatedAt": "2026-12-14T13:12:16.633Z",
+    "label": "axe-only",
     "pages": 695,
     "correctPatternPages": 340,
     "expectedIssues": 427,
@@ -3132,7 +3134,15 @@
       }
     ],
     "correctPatternPagesWithNoise": 27,
-    "outsideScope": 366
+    "outsideScope": 366,
+    "gaps": {
+      "scans": 695,
+      "scansPartial": 0,
+      "pageViews": 693,
+      "pageViewsWithGap": 0,
+      "pageViewsPartial": 0,
+      "entries": []
+    }
   },
   "sources": [
     {
@@ -3150,7 +3160,7 @@
       },
       "excluded": 30,
       "result": {
-        "generatedAt": "2026-12-05T18:17:11.435Z",
+        "generatedAt": "2026-12-14T13:12:16.633Z",
         "pages": 608,
         "correctPatternPages": 336,
         "expectedIssues": 272,
@@ -4459,7 +4469,15 @@
           }
         ],
         "correctPatternPagesWithNoise": 23,
-        "outsideScope": 350
+        "outsideScope": 350,
+        "gaps": {
+          "scans": 608,
+          "scansPartial": 0,
+          "pageViews": 606,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "entries": []
+        }
       }
     },
     {
@@ -4477,7 +4495,7 @@
       },
       "excluded": 60,
       "result": {
-        "generatedAt": "2026-12-05T18:17:11.435Z",
+        "generatedAt": "2026-12-14T13:12:16.633Z",
         "pages": 79,
         "correctPatternPages": 0,
         "expectedIssues": 82,
@@ -5189,7 +5207,15 @@
           }
         ],
         "correctPatternNoise": [],
-        "correctPatternPagesWithNoise": 0
+        "correctPatternPagesWithNoise": 0,
+        "gaps": {
+          "scans": 79,
+          "scansPartial": 0,
+          "pageViews": 79,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "entries": []
+        }
       }
     },
     {
@@ -5207,7 +5233,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-05T18:17:11.435Z",
+        "generatedAt": "2026-12-14T13:12:16.633Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -6621,7 +6647,15 @@
           }
         ],
         "correctPatternPagesWithNoise": 4,
-        "outsideScope": 16
+        "outsideScope": 16,
+        "gaps": {
+          "scans": 8,
+          "scansPartial": 0,
+          "pageViews": 8,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "entries": []
+        }
       }
     }
   ]

@@ -78,6 +78,10 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Blog',
+          items: [{ label: 'Top 25 WCAG failures', slug: 'blog/top-25-wcag-failures' }],
+        },
+        {
           label: 'Reference',
           items: [
             'reference/cli',
