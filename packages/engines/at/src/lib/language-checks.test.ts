@@ -1,4 +1,10 @@
-import { judgeLanguageRead, type RawLanguageRead, type RawSegment } from './language-checks.js';
+import {
+  judgeLanguageRead,
+  pageLanguageGapOf,
+  pageTextOf,
+  type RawLanguageRead,
+  type RawSegment,
+} from './language-checks.js';
 import { loadLanguageDetector } from './language-detector.js';
 
 const ctx = {
@@ -183,5 +189,50 @@ describe('judgeLanguageRead with the page’s other signals (#209)', () => {
       ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
     ]);
     expect(judgeLanguageRead(ctx, ru, d)).toEqual([]);
+  });
+});
+
+describe('pageLanguageGapOf', () => {
+  it('records a page whose text is too short to judge', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'en', page: true } }, [['h1', 'Sign in', 'html']]);
+    expect(pageLanguageGapOf(r, d)).toBe('too-little-text');
+    expect(judgeLanguageRead(ctx, r, d)).toEqual([]);
+  });
+
+  it('records a page in a language the detector does not know', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'cy', page: true } }, [
+      ['p', 'Mae’r llyfrgell ar agor bob dydd o’r wythnos o naw tan chwech gyda’r nos.', 'html'],
+    ]);
+    expect(pageLanguageGapOf(r, d)).toBe('unsupported-language');
+  });
+
+  it('records nothing when no text takes the page language, or the text was read', async () => {
+    const d = await loadLanguageDetector();
+    expect(
+      pageLanguageGapOf(
+        read({ html: { lang: 'en', page: true }, '#q': { lang: 'fr' } }, [
+          ['#q', 'Bonjour à tous', '#q'],
+        ]),
+        d,
+      ),
+    ).toBeNull();
+    expect(pageLanguageGapOf(read({ html: { lang: 'en', page: true } }, []), d)).toBeNull();
+    expect(
+      pageLanguageGapOf(read({ html: { lang: 'en', page: true } }, [['p', EN, 'html']]), d),
+    ).toBeNull();
+  });
+
+  it('pageTextOf returns the page element and the text that takes its language', () => {
+    const r = read({ html: { lang: 'en', page: true }, '#q': { lang: 'fr' } }, [
+      ['h1', 'Opening hours', 'html'],
+      ['#q', 'Bonjour', '#q'],
+      ['p', EN, 'html'],
+    ]);
+    expect(pageTextOf(r)).toEqual({
+      el: { selector: 'html', html: '<html>', lang: 'en', page: true },
+      texts: ['Opening hours', EN],
+    });
   });
 });

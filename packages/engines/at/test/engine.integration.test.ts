@@ -1164,6 +1164,67 @@ describe('engine-at (integration)', () => {
       expect(sources).toEqual(expect.arrayContaining(['content-language', 'og:locale']));
       expect(await scan('at/page-language-claims-ok.html')).toEqual([]);
     });
+
+    it('presses a language switcher that rewrites the page and leaves lang alone', async () => {
+      const findings = await scan('at/page-language-switcher.html');
+      const f = expectFinding(findings, {
+        ruleId: 'at/page-language-mismatch',
+        selector: '#switch-fr',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({
+        basis: 'detector',
+        trigger: 'language-switcher',
+        target: 'fr',
+        declared: 'en',
+        detected: 'fr',
+      });
+      expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toHaveLength(1);
+      expect(await scan('at/page-language-switcher-ok.html')).toEqual([]);
+    });
+
+    it('does not press a language switcher when button probes are off', async () => {
+      const findings = await scan('at/page-language-switcher.html', {
+        config: { at: { probeButtons: 0 } },
+      });
+      expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
+    });
+
+    describe('pages the language check could not judge (#209)', () => {
+      const gaps = async (html: string) => {
+        const fx = await harness.open('blank.html');
+        await fx.page.setContent(html);
+        const seen: string[] = [];
+        const findings = await createAtEngine().run({
+          ...fx.ctx,
+          reportIncomplete: (reason, options) => seen.push(`${reason} ${options?.ruleId ?? ''}`),
+        });
+        return { findings, seen };
+      };
+
+      it('lists a page with too little text as not checked, with no finding', async () => {
+        const { findings, seen } = await gaps(
+          '<!doctype html><html lang="en"><head><title>Sign in</title></head><body><main><h1>Sign in</h1></main></body></html>',
+        );
+        expect(seen).toContain('incomplete at/page-language-mismatch');
+        expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
+      });
+
+      it('lists a page in a language the detector does not know as not checked', async () => {
+        const { findings, seen } = await gaps(
+          '<!doctype html><html lang="cy"><head><title>Llyfrgell</title></head><body><main><h1>Llyfrgell y dref</h1><p>Mae’r llyfrgell ar agor bob dydd o’r wythnos o naw tan chwech gyda’r nos.</p></main></body></html>',
+        );
+        expect(seen).toContain('incomplete at/page-language-mismatch');
+        expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
+      });
+
+      it('lists nothing for a page it could judge', async () => {
+        const { seen } = await gaps(
+          '<!doctype html><html lang="en"><head><title>Library</title></head><body><main><h1>Town library</h1><p>The library is open every weekday from nine until six in the evening.</p></main></body></html>',
+        );
+        expect(seen.filter((s) => s.endsWith('at/page-language-mismatch'))).toEqual([]);
+      });
+    });
   });
 
   it('honors probe limits from config', async () => {
