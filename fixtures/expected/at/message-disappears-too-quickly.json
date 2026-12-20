@@ -1,0 +1,23 @@
+{
+  "page": "at/message-disappears-too-quickly.html",
+  "title": "Book a visit: messages that vanish before you can read them",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/message-disappears-too-quickly#1",
+      "wcag": ["2.2.1"],
+      "selector": "#time-notice",
+      "layer": "at",
+      "description": "Focusing the visit reference field shows \"This booking is held for 15 minutes only\" for less than a second, then hides it again. Nobody can read it in that time, and there is no way to bring it back.",
+      "ruleId": "at/message-disappears-too-quickly"
+    },
+    {
+      "id": "at/message-disappears-too-quickly#2",
+      "wcag": ["2.2.1"],
+      "selector": "#toast-area | #copy-toast | #copy-code",
+      "layer": "at",
+      "description": "Pressing \"Copy booking code\" shows a confirmation that is removed after 0.8 seconds, before it can be read.",
+      "ruleId": "at/message-disappears-too-quickly"
+    }
+  ]
+}

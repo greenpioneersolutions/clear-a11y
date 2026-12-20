@@ -21,6 +21,13 @@ export const AtConfigSchema = z.object({
   probeButtons: z.number().int().nonnegative().default(20),
   /** Submit up to this many forms empty per page to check error messages. 0 disables. */
   probeForms: z.number().int().nonnegative().default(3),
+  /**
+   * Focus up to this many fields (with a focus handler) and press up to this many buttons (with a
+   * click handler) per page to find messages that disappear before they can be read. 0 disables.
+   */
+  transientMessages: z.number().int().nonnegative().default(6),
+  /** Time budget for that probe (ms); a message is watched for at most about 11.5 s. */
+  transientBudgetMs: z.number().int().positive().default(8_000),
   /** A probe ends once the DOM has been quiet this long (ms)... */
   settleMs: z.number().int().positive().default(250),
   /** ...or after this long at most (ms). */

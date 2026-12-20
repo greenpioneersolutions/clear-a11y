@@ -19,26 +19,27 @@ const engine = createVisualEngine();
 const findings = await engine.run(pageContext); // PageContext from @clear-a11y/browser
 ```
 
-The engine changes the viewport, injects styles and moves the mouse, so it keeps the default `mutatesPage` (the runner gives it a fresh page load). Every check restores what it changed. The motion check (2.2.2) watches the page for a few seconds on a second page of the same browser context, with `prefers-reduced-motion: no-preference` and then `reduce`, in parallel with the other checks; it closes that page when it is done.
+The engine changes the viewport, injects styles and moves the mouse, so it keeps the default `mutatesPage` (the runner gives it a fresh page load). Every check restores what it changed. The motion check (2.2.2) watches the page for a few seconds on a second page of the same browser context, with `prefers-reduced-motion: no-preference` and then `reduce`, in parallel with the other checks; it closes that page when it is done. The animated-image check (2.2.2) runs last: it downloads the image files the page shows through the browser context and reads their frame headers (`readImageAnimation`), and it may click a pause control.
 
 ## Rules
 
-| Rule                                   | WCAG          | Tier                                    | Measures                                                          |
-| -------------------------------------- | ------------- | --------------------------------------- | ----------------------------------------------------------------- |
-| `visual/reflow-horizontal-scroll`      | 1.4.10        | violation                               | Page scrolls sideways at 320 × 256 CSS px; reports root causes    |
-| `visual/reflow-two-dimensional`        | 1.4.10        | needs-review                            | Sideways-scrolling regions that aren't tables, code, maps, media  |
-| `visual/text-resize-clipped`           | 1.4.4         | violation (zoom) / likely (text-only)   | Text cut off at the 200% zoom layout or with font sizes doubled   |
-| `visual/text-spacing-clipped`          | 1.4.12        | violation (clipped) / likely (overlap)  | Text cut off or overlapping with the WCAG text-spacing overrides  |
-| `visual/text-overlap`                  | 1.4.4, 1.4.10 | likely                                  | Text running into other text or controls after resize or reflow   |
-| `visual/contrast-over-background`      | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of text over images, gradients, overlaps      |
-| `visual/non-text-contrast`             | 1.4.11        | likely                                  | Border, fill and icon contrast of fields and icon-only buttons    |
-| `visual/link-color-only`               | 1.4.1         | violation (under 3:1) / needs-review    | Links in text set apart from the text by color alone              |
-| `visual/target-size`                   | 2.5.8         | violation                               | Targets under 24 × 24 CSS px failing the 24px circle test         |
-| `visual/hover-content-not-dismissible` | 1.4.13        | violation                               | Covering hover/focus content that Escape doesn't close            |
-| `visual/hover-content-not-hoverable`   | 1.4.13        | likely                                  | Hover content that vanishes when the pointer moves onto it        |
-| `visual/hover-content-not-persistent`  | 1.4.13        | likely                                  | Hover/focus content that hides itself                             |
-| `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause control |
-| `visual/orientation-locked`            | 1.3.4         | violation (rotate message) / likely     | Content hidden or turned in portrait or landscape                 |
+| Rule                                   | WCAG          | Tier                                    | Measures                                                             |
+| -------------------------------------- | ------------- | --------------------------------------- | -------------------------------------------------------------------- |
+| `visual/reflow-horizontal-scroll`      | 1.4.10        | violation                               | Page scrolls sideways at 320 × 256 CSS px; reports root causes       |
+| `visual/reflow-two-dimensional`        | 1.4.10        | needs-review                            | Sideways-scrolling regions that aren't tables, code, maps, media     |
+| `visual/text-resize-clipped`           | 1.4.4         | violation (zoom) / likely (text-only)   | Text cut off at the 200% zoom layout or with font sizes doubled      |
+| `visual/text-spacing-clipped`          | 1.4.12        | violation (clipped) / likely (overlap)  | Text cut off or overlapping with the WCAG text-spacing overrides     |
+| `visual/text-overlap`                  | 1.4.4, 1.4.10 | likely                                  | Text running into other text or controls after resize or reflow      |
+| `visual/contrast-over-background`      | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of text over images, gradients, overlaps         |
+| `visual/non-text-contrast`             | 1.4.11        | likely                                  | Border, fill and icon contrast of fields and icon-only buttons       |
+| `visual/link-color-only`               | 1.4.1         | violation (under 3:1) / needs-review    | Links in text set apart from the text by color alone                 |
+| `visual/target-size`                   | 2.5.8         | violation                               | Targets under 24 × 24 CSS px failing the 24px circle test            |
+| `visual/hover-content-not-dismissible` | 1.4.13        | violation                               | Covering hover/focus content that Escape doesn't close               |
+| `visual/hover-content-not-hoverable`   | 1.4.13        | likely                                  | Hover content that vanishes when the pointer moves onto it           |
+| `visual/hover-content-not-persistent`  | 1.4.13        | likely                                  | Hover/focus content that hides itself                                |
+| `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause control    |
+| `visual/animated-image-without-pause`  | 2.2.2         | likely / needs-review                   | Animated GIF/APNG/WebP looping or playing 5+ s with no pause control |
+| `visual/orientation-locked`            | 1.3.4         | violation (rotate message) / likely     | Content hidden or turned in portrait or landscape                    |
 
 Each rule has a page in [`docs/rules/visual/`](../../../docs/rules/visual/) with the measurement method and its limits. Plain solid-color text contrast is left to axe-core in `@clear-a11y/engine-static`, so findings are never duplicated.
 
@@ -59,6 +60,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
     "hover": true,
     "motion": true,
     "orientation": true,
+    "animatedImages": true,
     "motionObserveMs": 2100,
     "motionCarouselObserveMs": 5500,
     "maxContrastCandidates": 40,
@@ -72,7 +74,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
 
 `targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review`. Slow checks (contrast, non-text contrast, hover) stop early when the engine's time budget (80% of `timeoutMs`, at least 5 seconds) is nearly used up. The engine then reports the page view as cut short, and the scan result lists it in `incompletePages`, so findings missing there don't count as fixed (ADR 0026).
 
-The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `glyphContrast`, `decodePng` and more.
+The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `glyphContrast`, `decodePng`, `readImageAnimation` and more.
 
 ## Development
 
