@@ -14,6 +14,7 @@ const raw = (o: Partial<RawControl>): RawControl => ({
   pointer: true,
   onclick: false,
   excluded: false,
+  nested: false,
   name: 'Notify me',
   ...o,
 });
@@ -64,6 +65,7 @@ describe('classifyCustomControls', () => {
       { inComposite: true }, // tabs, menu, listbox... contracts
       { ownContract: true }, // aria-expanded: disclosure contract
       { excluded: true },
+      { nested: true }, // a card holding a link: the click may land on the link
       { role: 'presentation' },
       { role: 'slider' },
       { name: 'Delete my account' },

@@ -32,6 +32,11 @@ export interface RawControl {
   onclick: boolean;
   /** Inside an editable region or hidden from assistive technology. */
   excluded: boolean;
+  /**
+   * Holds a link, button or other focusable element: a click may land on that instead, which the
+   * keyboard reaches on its own.
+   */
+  nested: boolean;
   name: string;
 }
 
@@ -49,7 +54,15 @@ const NATIVE = new Set(['button', 'input', 'select', 'textarea', 'summary', 'opt
 export function classifyCustomControls(raw: readonly RawControl[]): Widget[] {
   const out: Array<Widget & { rank: number }> = [];
   for (const e of raw) {
-    if (!e.visible || !e.tabbable || e.disabled || e.inComposite || e.ownContract || e.excluded)
+    if (
+      !e.visible ||
+      !e.tabbable ||
+      e.disabled ||
+      e.inComposite ||
+      e.ownContract ||
+      e.excluded ||
+      e.nested
+    )
       continue;
     if (NATIVE.has(e.tag)) continue;
     if (isDestructiveName(e.name)) continue;
@@ -103,6 +116,11 @@ export function collectCustomControls(): RawControl[] {
       pointer: getComputedStyle(el).cursor === 'pointer',
       onclick: el.hasAttribute('onclick'),
       excluded: el.isContentEditable || !!el.closest('[aria-hidden="true"], [inert]'),
+      nested: Array.from(
+        el.querySelectorAll(
+          'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]',
+        ),
+      ).some((n) => n instanceof HTMLElement && n.tabIndex >= 0),
       name: (el.getAttribute('aria-label') || el.innerText || el.getAttribute('title') || '')
         .replace(/\s+/g, ' ')
         .trim()
@@ -190,6 +208,8 @@ async function tryAction(
   await drv.page.waitForTimeout(AFTER_MS);
   const still = await drv.evaluate(readSnapshot, selector);
   if (!before || !still || !same(before, still)) return null;
+  // A key press only means something when it goes to the control.
+  if (action !== 'click' && before.focus !== selector) return null;
   const navigations = guard.navigations;
   try {
     if (action === 'click') {
