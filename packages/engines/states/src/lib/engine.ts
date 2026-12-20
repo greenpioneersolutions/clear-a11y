@@ -42,6 +42,15 @@ import {
   type FieldLook,
 } from '../rules/error-color-only.js';
 import { detectValidColorOnly, validColorOnlyRule } from '../rules/valid-color-only.js';
+import { detectSelectedColorOnly, selectedColorOnlyRule } from '../rules/selected-color-only.js';
+import { detectRequiredColorOnly, requiredColorOnlyRule } from '../rules/required-color-only.js';
+import {
+  colorCodedContentRule,
+  detectColorCodedList,
+  findColorInstructions,
+  matchColorInstruction,
+} from '../rules/color-coded-content.js';
+import { collectColorCandidates, type ColorCandidates } from './color-in-page.js';
 import {
   contextChangeOnInputRule,
   describeInputChange,
@@ -349,6 +358,144 @@ async function findRenderedErrors(ex: Explorer): Promise<void> {
   }
 }
 
+const MARK_WORDS: Record<string, string> = {
+  'aria-selected': 'selected',
+  'aria-current': 'current',
+  'aria-pressed': 'pressed',
+  class: 'active',
+};
+
+/**
+ * On the default page, before anything is clicked: selected or current items, required-field
+ * labels and colour-coded content that only colour tells apart (states/selected-color-only,
+ * states/required-color-only, states/color-coded-content; SC 1.4.1).
+ */
+async function checkColorCues(ex: Explorer): Promise<void> {
+  if (outOfTime(ex)) return;
+  let found: ColorCandidates;
+  try {
+    found = await ex.page.evaluate(collectColorCandidates, { maxGroups: 20, maxPeers: 12 });
+  } catch (err) {
+    ex.ctx.log.debug('states: could not read colour cues', { error: String(err) });
+    return;
+  }
+  for (const s of found.selected) {
+    const hit = detectSelectedColorOnly({ mark: s.mark, selected: s.style, peers: s.peers });
+    if (!hit) continue;
+    const label = s.name ? `"${s.name}"` : `\`${s.selector}\``;
+    const word = MARK_WORDS[s.mark] ?? 'selected';
+    const how =
+      s.mark === 'class'
+        ? `The page marks ${label} as ${word} only with the class "${s.markValue}", and it`
+        : `${label} is marked ${s.mark}="${s.markValue}", but it`;
+    keep(
+      ex,
+      finding(ex, selectedColorOnlyRule, {
+        tier: hit.tier,
+        state: 'default',
+        selector: s.selector,
+        name: s.name,
+        message: `${how} differs from the items next to it only by colour (${hit.channels.join(', ')}; lightness contrast ${hit.ratio}:1, under 3:1). No underline, border, weight or icon shows it. People who can't tell the colours apart can't see which item is ${word}.${s.mark === 'class' ? ' Screen readers are not told either.' : ''}`,
+        html: s.html,
+        data: {
+          mark: s.mark,
+          markValue: s.markValue,
+          channels: hit.channels,
+          ratio: hit.ratio,
+          peersAlike: hit.peersAlike,
+          selectedLook: { color: s.style.color, background: s.style.background },
+          peerLook: { color: s.peers[0]?.color, background: s.peers[0]?.background },
+          peers: s.peerSelectors,
+        },
+        ...(hit.tier === 'needs-review'
+          ? {
+              question: `Can someone who doesn't see colour tell that ${label} is the ${word} item, from its shape, weight, an icon or text, and not only from its colour?`,
+            }
+          : {}),
+      }),
+    );
+  }
+  for (const form of found.required) {
+    for (const hit of detectRequiredColorOnly(form.labels)) {
+      const label = form.labels.find((l) => l.selector === hit.selector);
+      keep(
+        ex,
+        finding(ex, requiredColorOnlyRule, {
+          tier: 'likely',
+          state: 'default',
+          selector: hit.selector,
+          name: hit.name,
+          message: `The label "${hit.name}" belongs to a required field and differs from the labels of the optional fields only by its colour (${hit.channels.join(', ')}). It has no asterisk, no "required" text and no icon. People who can't tell the colours apart can't see that they must fill it in.`,
+          html: label?.html,
+          data: {
+            form: form.form,
+            channels: hit.channels,
+            color: hit.color,
+            optionalColor: hit.referenceColor,
+          },
+        }),
+      );
+    }
+  }
+  for (const list of found.lists) {
+    const hit = detectColorCodedList({ items: list.items, nearbyText: list.nearbyText });
+    if (!hit) continue;
+    const groups = hit.groups
+      .map((g) => `${g.count} in ${g.hue} ("${g.samples.join('", "')}")`)
+      .join('; ');
+    keep(
+      ex,
+      finding(ex, colorCodedContentRule, {
+        tier: 'needs-review',
+        state: 'default',
+        selector: list.selector,
+        message: `The items of this list differ only by colour (${groups}), and the text next to it refers to them by colour (${hit.named.join(', ')}). Nothing but colour shows which items are which, so people who can't tell the colours apart miss the information.`,
+        html: list.html,
+        question: `The text near this list refers to items by colour (${hit.named.join(', ')}). Can someone who doesn't see colour tell which items it means, from text, an icon or grouping?`,
+        data: {
+          kind: 'list',
+          named: hit.named,
+          groups: hit.groups,
+          nearbyText: list.nearbyText.slice(0, 300),
+        },
+      }),
+    );
+  }
+  for (const block of found.texts) {
+    for (const instruction of findColorInstructions(block.text)) {
+      const targets = matchColorInstruction(instruction, block.text, found.controls);
+      if (targets.length === 0) continue;
+      const names = targets
+        .slice(0, 3)
+        .map((t) => (t.name ? `"${t.name}"` : `\`${t.selector}\``))
+        .join(', ');
+      keep(
+        ex,
+        finding(ex, colorCodedContentRule, {
+          tier: 'needs-review',
+          state: 'default',
+          selector: block.selector,
+          message: `The text "${block.text.slice(0, 120)}" tells people to "${instruction.phrase}" and names the ${instruction.kind} only by its colour. It seems to mean ${names}. People who can't tell the colours apart can't tell which ${instruction.kind} to use.`,
+          html: block.html,
+          question: `The instruction "${instruction.phrase}" refers to a ${instruction.kind} by its colour. Does the text also say which ${instruction.kind} it means, by its name, position or shape?`,
+          data: {
+            kind: 'instruction',
+            phrase: instruction.phrase,
+            hues: instruction.hues,
+            controls: targets.slice(0, 5).map((t) => ({
+              selector: t.selector,
+              name: t.name,
+              color: t.color,
+              background: t.background,
+            })),
+          },
+        }),
+      );
+      break;
+    }
+  }
+}
+
 /** Submits each form empty and with invalid values, then checks how errors are identified. */
 async function checkForms(ex: Explorer): Promise<void> {
   const { forms } = await ex.page.evaluate(collectForms, {
@@ -582,6 +729,7 @@ export function createStatesEngine(): Engine {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
       });
+      await checkColorCues(ex);
       await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);

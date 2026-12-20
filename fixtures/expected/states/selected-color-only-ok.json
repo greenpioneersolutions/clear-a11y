@@ -1,0 +1,6 @@
+{
+  "page": "states/selected-color-only-ok.html",
+  "title": "Your orders: the current page, selected tab and pressed button shown by more than colour",
+  "correctPattern": true,
+  "issues": []
+}
