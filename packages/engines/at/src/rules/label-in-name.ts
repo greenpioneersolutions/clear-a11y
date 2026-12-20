@@ -59,6 +59,8 @@ export interface LabelInNameInput {
   visibleLabel: string;
   /** The control holds text that is in the DOM but not on screen (clipped, off the page). */
   hiddenText?: boolean;
+  /** `visibleLabel` is the control's own text (it has no <label>), not a separate label. */
+  labelFromContent?: boolean;
 }
 
 /**
@@ -66,11 +68,17 @@ export interface LabelInNameInput {
  * drift from the visible text; a name from content can only differ when hidden text sits inside
  * it, so those are checked only when `hiddenText` is set ("Buy <hidden>this tent</hidden> now").
  * A hint in parentheses at the end of the label ("Date (YYYY-MM-DD)") may be left out of the name
- * (Understanding 2.5.3, "Text in parentheses"). Icon-only controls and one-character symbols ("X",
- * "+") are skipped: Understanding 2.5.3 does not count text used as a symbol as a label.
+ * (Understanding 2.5.3, "Text in parentheses"). The own text of a role that doesn't take its name
+ * from content (a select-only combobox showing its value) is not its label. Icon-only controls
+ * and one-character symbols ("X", "+") are skipped: Understanding 2.5.3 does not count text used
+ * as a symbol as a label.
  */
 export function detectLabelInName(input: LabelInNameInput): boolean {
   if (!LABELLED_ROLES.has(input.role)) return false;
+  // A combobox, slider or text box shows its value, not its label ("All regions" in a Region
+  // combobox): only roles that take their name from content have a label in their own text
+  // (ACT 2ee8b8 applies to widgets that support name from content).
+  if (input.labelFromContent && !CONTENT_NAMED_ROLES.has(input.role)) return false;
   const authored = input.nameSource === 'aria-label' || input.nameSource === 'aria-labelledby';
   const fromContents =
     input.nameSource === 'contents' && CONTENT_NAMED_ROLES.has(input.role) && !!input.hiddenText;

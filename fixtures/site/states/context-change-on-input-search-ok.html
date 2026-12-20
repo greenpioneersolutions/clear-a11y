@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help centre: a topic search that opens the chosen topic</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; font-weight: 600; margin: 0 0 4px; }
+      .combo { position: relative; max-width: 260px; }
+      input { display: block; width: 100%; min-height: 44px; padding: 8px; font: inherit; border: 1px solid #595959; box-sizing: border-box; }
+      .popup { position: absolute; left: 0; right: 0; z-index: 1; margin: 2px 0 0; padding: 0; list-style: none; background: #fff; border: 1px solid #595959; }
+      [role='option'] { padding: 8px; cursor: pointer; }
+      [role='option'][aria-selected='true'] { outline: 2px solid #1a5fb4; outline-offset: -2px; }
+      [hidden] { display: none !important; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Help centre</h1>
+      <!-- Correct pattern (SC 3.2.2): a topic search, like a command palette. Up and Down Arrow move
+           through the suggestions and change nothing else. Enter opens the chosen topic: the search
+           closes, the topic is shown and its heading takes focus. That Enter activates a result,
+           like following a link; it doesn't change a setting, because nothing keeps the chosen
+           value (Understanding 3.2.2). The hint says what Enter does. -->
+      <section id="finder" aria-labelledby="finder-h">
+        <h2 id="finder-h">Find a help topic</h2>
+        <label for="topic-q">Topic</label>
+        <div class="combo">
+          <input id="topic-q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="topic-list" aria-describedby="topic-hint" autocomplete="off" />
+          <ul class="popup" role="listbox" id="topic-list" aria-label="Topics" hidden>
+            <li role="option" id="topic-opt-0" aria-selected="false">Delivery times</li>
+            <li role="option" id="topic-opt-1" aria-selected="false">Returns and refunds</li>
+            <li role="option" id="topic-opt-2" aria-selected="false">Gift cards</li>
+          </ul>
+        </div>
+        <p id="topic-hint">Up and down arrows choose a topic, Enter opens it.</p>
+      </section>
+
+      <section id="topic-0" aria-labelledby="topic-0-h" hidden>
+        <h2 id="topic-0-h" tabindex="-1">Delivery times</h2>
+        <p>Orders placed before 2 pm on a working day arrive the next working day.</p>
+      </section>
+      <section id="topic-1" aria-labelledby="topic-1-h" hidden>
+        <h2 id="topic-1-h" tabindex="-1">Returns and refunds</h2>
+        <p>Send an item back within 30 days and we refund it within five working days.</p>
+      </section>
+      <section id="topic-2" aria-labelledby="topic-2-h" hidden>
+        <h2 id="topic-2-h" tabindex="-1">Gift cards</h2>
+        <p>Gift cards can be used in our shops and online for two years.</p>
+      </section>
+    </main>
+    <script>
+      // Editable combobox with list autocomplete (APG). Enter opens the chosen topic.
+      const finder = document.getElementById('finder');
+      const input = document.getElementById('topic-q');
+      const list = document.getElementById('topic-list');
+      const topics = [...list.querySelectorAll('[role=option]')];
+      let active = -1;
+      const shown = () => topics.filter((o) => !o.hidden);
+      function setActive(index) {
+        const s = shown();
+        active = index < 0 ? -1 : (index + s.length) % s.length;
+        for (const o of topics) o.setAttribute('aria-selected', String(o === s[active]));
+        if (active >= 0) input.setAttribute('aria-activedescendant', s[active].id);
+        else input.removeAttribute('aria-activedescendant');
+      }
+      function openList() {
+        const q = input.value.toLowerCase();
+        for (const o of topics) o.hidden = !o.textContent.toLowerCase().includes(q);
+        const open = shown().length > 0;
+        list.hidden = !open;
+        input.setAttribute('aria-expanded', String(open));
+        setActive(-1);
+      }
+      function closeList() {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        setActive(-1);
+      }
+      function openTopic(option) {
+        const n = topics.indexOf(option);
+        closeList();
+        finder.hidden = true;
+        document.querySelectorAll('section[id^="topic-"]').forEach((s, i) => (s.hidden = i !== n));
+        document.getElementById('topic-' + n + '-h').focus();
+      }
+      input.addEventListener('input', openList);
+      input.addEventListener('blur', closeList);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (list.hidden) openList();
+          setActive(active + (event.key === 'ArrowDown' ? 1 : -1));
+        } else if (event.key === 'Enter' && active >= 0) {
+          event.preventDefault();
+          openTopic(shown()[active]);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          closeList();
+        }
+      });
+      for (const o of topics) {
+        o.addEventListener('mousedown', (event) => event.preventDefault());
+        o.addEventListener('click', () => openTopic(o));
+      }
+    </script>
+  </body>
+</html>

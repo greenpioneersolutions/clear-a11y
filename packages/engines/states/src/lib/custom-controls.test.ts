@@ -1,0 +1,209 @@
+import {
+  COMBOBOX_KEYS,
+  listboxStep,
+  mergeCandidates,
+  planCustomControl,
+  sliderKey,
+  type CustomControlRaw,
+  type InputCandidate,
+} from './custom-controls.js';
+import { DESTRUCTIVE_NAME } from './safety.js';
+
+const raw = (over: Partial<CustomControlRaw> = {}): CustomControlRaw => ({
+  order: 1,
+  selector: '#c',
+  role: 'checkbox',
+  native: false,
+  focusSelector: '#c',
+  name: 'Control',
+  context: 'Settings',
+  editable: false,
+  hasPopup: null,
+  multiselectable: false,
+  checked: 'false',
+  valueNow: null,
+  valueMin: null,
+  valueMax: null,
+  options: [],
+  ...over,
+});
+
+const opt = (text: string, selected = false, disabled = false) => ({
+  selector: `#${text.toLowerCase().replace(/\W+/g, '-')}`,
+  text,
+  selected,
+  disabled,
+});
+
+describe('sliderKey', () => {
+  it('steps up, or down when the slider is at its maximum', () => {
+    expect(sliderKey(5, 0, 10)).toBe('ArrowRight');
+    expect(sliderKey(10, 0, 10)).toBe('ArrowLeft');
+  });
+
+  it('uses the ARIA defaults when values are missing', () => {
+    expect(sliderKey(null, null, null)).toBe('ArrowRight');
+    expect(sliderKey(100, null, null)).toBe('ArrowLeft');
+  });
+
+  it('leaves a slider with no range alone', () => {
+    expect(sliderKey(3, 3, 3)).toBeNull();
+    expect(sliderKey(3, 10, 0)).toBeNull();
+  });
+});
+
+describe('listboxStep', () => {
+  it('moves down from the selected option, or up from the last one', () => {
+    expect(listboxStep([opt('A', true), opt('B'), opt('C')])).toEqual({
+      key: 'ArrowDown',
+      index: 1,
+      reaches: [1],
+    });
+    expect(listboxStep([opt('A'), opt('B'), opt('C', true)])).toEqual({
+      key: 'ArrowUp',
+      index: 1,
+      reaches: [1],
+    });
+  });
+
+  it('may reach the first or second option when nothing is selected', () => {
+    expect(listboxStep([opt('A'), opt('B')])).toMatchObject({ index: 1, reaches: [0, 1] });
+  });
+
+  it('skips a list with one option or a disabled next option', () => {
+    expect(listboxStep([opt('A', true)])).toBeNull();
+    expect(listboxStep([opt('A', true), opt('B', false, true)])).toBeNull();
+  });
+});
+
+describe('planCustomControl', () => {
+  it('clicks ARIA checkboxes and switches, and an unchecked ARIA radio only', () => {
+    expect(planCustomControl(raw({ role: 'switch' }), DESTRUCTIVE_NAME)).toMatchObject({
+      kind: 'switch',
+      aria: true,
+    });
+    expect(planCustomControl(raw({ role: 'checkbox' }), DESTRUCTIVE_NAME)).toMatchObject({
+      kind: 'checkbox',
+    });
+    expect(planCustomControl(raw({ role: 'radio' }), DESTRUCTIVE_NAME)).toMatchObject({
+      kind: 'radio',
+    });
+    expect(planCustomControl(raw({ role: 'radio', checked: 'true' }), DESTRUCTIVE_NAME)).toBeNull();
+  });
+
+  it('steps a slider with one arrow key, and a native range input the same way', () => {
+    expect(
+      planCustomControl(
+        raw({ role: 'slider', valueNow: 5, valueMin: 0, valueMax: 10 }),
+        DESTRUCTIVE_NAME,
+      ),
+    ).toMatchObject({ kind: 'slider', keys: ['ArrowRight'], focusSelector: '#c', aria: true });
+    const range = planCustomControl(
+      raw({ role: 'slider', native: true, valueNow: 200, valueMin: 0, valueMax: 200 }),
+      DESTRUCTIVE_NAME,
+    );
+    expect(range).toMatchObject({ kind: 'slider', keys: ['ArrowLeft'] });
+    expect(range?.aria).toBeUndefined();
+    // Nothing takes focus: there is no key to press.
+    expect(
+      planCustomControl(raw({ role: 'slider', focusSelector: null }), DESTRUCTIVE_NAME),
+    ).toBeNull();
+  });
+
+  it('moves a single-select listbox with an arrow key, or clicks an option when nothing takes focus', () => {
+    const options = [opt('Antwerp', true), opt('Ghent')];
+    expect(planCustomControl(raw({ role: 'listbox', options }), DESTRUCTIVE_NAME)).toMatchObject({
+      kind: 'listbox',
+      focusSelector: '#c',
+      keys: ['ArrowDown'],
+      value: 'Ghent',
+      valueLabel: 'Ghent',
+    });
+    const click = planCustomControl(
+      raw({ role: 'listbox', options, focusSelector: null }),
+      DESTRUCTIVE_NAME,
+    );
+    expect(click).toMatchObject({ kind: 'listbox', clickSelector: '#ghent' });
+    expect(click?.keys).toBeUndefined();
+  });
+
+  it('never chooses a destructive option and skips multi-select listboxes', () => {
+    expect(
+      planCustomControl(
+        raw({ role: 'listbox', options: [opt('Keep', true), opt('Delete account')] }),
+        DESTRUCTIVE_NAME,
+      ),
+    ).toBeNull();
+    expect(
+      planCustomControl(
+        raw({ role: 'listbox', multiselectable: true, options: [opt('A', true), opt('B')] }),
+        DESTRUCTIVE_NAME,
+      ),
+    ).toBeNull();
+  });
+
+  it('opens a combobox with a listbox popup and moves once; Enter is decided in the page', () => {
+    expect(planCustomControl(raw({ role: 'combobox' }), DESTRUCTIVE_NAME)).toMatchObject({
+      kind: 'combobox',
+      keys: [...COMBOBOX_KEYS],
+      editable: false,
+    });
+    expect(
+      planCustomControl(
+        raw({ role: 'combobox', hasPopup: 'listbox', editable: true, focusSelector: '#c input' }),
+        DESTRUCTIVE_NAME,
+      ),
+    ).toMatchObject({ editable: true, focusSelector: '#c input' });
+  });
+
+  it('does not open a dialog, grid, tree or menu popup, but types into its text field', () => {
+    for (const hasPopup of ['dialog', 'grid', 'tree', 'menu', 'true']) {
+      expect(planCustomControl(raw({ role: 'combobox', hasPopup }), DESTRUCTIVE_NAME)).toBeNull();
+      // <input role="combobox" aria-haspopup="dialog">: a text field (a date field with a picker).
+      expect(
+        planCustomControl(
+          raw({ role: 'combobox', hasPopup, native: true, editable: true, focusSelector: '#d' }),
+          DESTRUCTIVE_NAME,
+        ),
+      ).toEqual({
+        selector: '#c',
+        name: 'Control',
+        context: 'Settings',
+        kind: 'text',
+        focusSelector: '#d',
+        value: 'test',
+        valueLabel: 'test',
+      });
+    }
+    expect(
+      planCustomControl(raw({ role: 'combobox', focusSelector: null }), DESTRUCTIVE_NAME),
+    ).toBeNull();
+  });
+});
+
+describe('mergeCandidates', () => {
+  const native = (order: number, selector: string): InputCandidate & { order: number } => ({
+    order,
+    selector,
+    kind: 'checkbox',
+    name: selector,
+    value: '',
+    valueLabel: '',
+    context: '',
+  });
+
+  it('keeps DOM order, drops controls the plan leaves alone, and caps the list', () => {
+    const merged = mergeCandidates(
+      [native(1, '#a'), native(4, '#d')],
+      [
+        raw({ order: 2, selector: '#b', role: 'switch' }),
+        raw({ order: 3, selector: '#x', role: 'radio', checked: 'true' }),
+        raw({ order: 5, selector: '#e', role: 'switch' }),
+      ],
+      DESTRUCTIVE_NAME,
+      3,
+    );
+    expect(merged.map((c) => c.selector)).toEqual(['#a', '#b', '#d']);
+    expect(merged[0]).not.toHaveProperty('order');
+  });
+});

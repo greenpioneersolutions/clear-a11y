@@ -47,6 +47,12 @@ describe('at/fake-heading', () => {
     ).toBe(false);
   });
 
+  it('ignores text that labels a form control or group through aria-labelledby', () => {
+    // <span id="region-label">Region</span> labelling a custom combobox or a radio group.
+    expect(detectFakeHeading(input({ text: 'Region', labelsControl: true }))).toBe(false);
+    expect(detectFakeHeading(input({ text: 'Region', labelsControl: false }))).toBe(true);
+  });
+
   it('ignores text broken over lines', () => {
     expect(detectFakeHeading(input({ text: 'Advice line: 01632 960 000', lines: 2 }))).toBe(false);
   });

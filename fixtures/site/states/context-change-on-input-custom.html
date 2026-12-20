@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store settings: custom controls that act as soon as they change</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      section { margin: 0 0 24px; }
+      .label { display: block; font-weight: 600; margin: 0 0 4px; }
+      .combo { position: relative; max-width: 260px; }
+      [role='combobox'] { display: block; min-height: 44px; padding: 8px 32px 8px 8px; border: 1px solid #595959; box-sizing: border-box; cursor: pointer; background: #fff; }
+      [role='combobox']::after { content: '▾'; position: absolute; right: 10px; top: 10px; }
+      .popup { position: absolute; left: 0; right: 0; z-index: 1; margin: 2px 0 0; padding: 0; background: #fff; border: 1px solid #595959; }
+      [role='listbox'] { max-width: 260px; margin: 0; padding: 0; list-style: none; border: 1px solid #595959; }
+      [role='option'] { padding: 8px; cursor: pointer; }
+      [role='option'][aria-selected='true'] { font-weight: 600; }
+      [role='option'][aria-selected='true']::before { content: '✓ '; }
+      [role='option'].active { outline: 2px solid #1a5fb4; outline-offset: -2px; }
+      .switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; font: inherit; color: #1a1a1a; background: #fff; border: 1px solid #595959; border-radius: 4px; cursor: pointer; }
+      .track { position: relative; width: 36px; height: 20px; border: 2px solid #1a1a1a; border-radius: 12px; }
+      .track::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #1a1a1a; }
+      [aria-checked='true'] .track { background: #1a5fb4; border-color: #1a5fb4; }
+      [aria-checked='true'] .track::before { left: 18px; background: #fff; }
+      [aria-checked='true'] .off, [aria-checked='false'] .on { display: none; }
+      [role='radio'] { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+      [role='radio']::before { content: ''; width: 16px; height: 16px; border: 2px solid #1a1a1a; border-radius: 50%; }
+      [role='radio'][aria-checked='true']::before { background: radial-gradient(#1a5fb4 45%, #fff 50%); }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop settings</h1>
+      <!-- Seeded barriers (SC 3.2.2): four custom controls, each built to the ARIA Authoring
+           Practices keyboard pattern, that change the context as soon as their value changes.
+           Nothing on the page says so and there is no Go or Save button.
+           1. #language, a select-only combobox: choosing a language loads another page.
+           2. #store-list, a listbox where selection follows focus: Down Arrow loads that store's page.
+           3. #prices-vat, a switch: turning it on submits the settings form.
+           4. #currency, a radio group: choosing another currency loads another page. -->
+      <section>
+        <span class="label" id="language-label">Language</span>
+        <div class="combo">
+          <div id="language" role="combobox" tabindex="0" aria-labelledby="language-label" aria-controls="language-list" aria-expanded="false" aria-haspopup="listbox">English</div>
+          <div class="popup" role="listbox" id="language-list" aria-labelledby="language-label" hidden>
+            <div role="option" id="language-en" aria-selected="true" data-value="en">English</div>
+            <div role="option" id="language-nl" aria-selected="false" data-value="nl">Nederlands</div>
+            <div role="option" id="language-fr" aria-selected="false" data-value="fr">Français</div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="label" id="store-label">Your store</h2>
+        <ul role="listbox" id="store-list" tabindex="0" aria-labelledby="store-label" aria-activedescendant="store-antwerp">
+          <li role="option" id="store-antwerp" aria-selected="true" data-value="antwerp">Antwerp, Meir 12</li>
+          <li role="option" id="store-ghent" aria-selected="false" data-value="ghent">Ghent, Veldstraat 40</li>
+          <li role="option" id="store-bruges" aria-selected="false" data-value="bruges">Bruges, Steenstraat 5</li>
+        </ul>
+      </section>
+
+      <form id="settings" action="context-change-on-input-custom.html" method="get">
+        <section>
+          <input type="hidden" name="vat" id="vat" value="off" />
+          <button type="button" class="switch" id="prices-vat" role="switch" aria-checked="false">
+            <span>Show prices with VAT</span>
+            <span class="track" aria-hidden="true"></span>
+            <span class="on" aria-hidden="true">On</span><span class="off" aria-hidden="true">Off</span>
+          </button>
+        </section>
+      </form>
+
+      <section>
+        <span class="label" id="currency-label">Currency</span>
+        <div id="currency" role="radiogroup" aria-labelledby="currency-label">
+          <div id="currency-eur" role="radio" aria-checked="true" tabindex="0" data-value="eur">Euro</div>
+          <div id="currency-usd" role="radio" aria-checked="false" tabindex="-1" data-value="usd">US dollar</div>
+          <div id="currency-gbp" role="radio" aria-checked="false" tabindex="-1" data-value="gbp">Pound sterling</div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const here = 'context-change-on-input-custom.html';
+      // Query values come from these lists, not from page text, so no DOM text reaches a URL.
+      const LANGS = ['en', 'nl', 'fr'];
+      const STORES = ['antwerp', 'ghent', 'bruges'];
+      const CURRENCIES = ['eur', 'usd', 'gbp'];
+
+      // 1. Select-only combobox (APG). The barrier: choose() loads another page.
+      const combo = document.getElementById('language');
+      const popup = document.getElementById('language-list');
+      const langs = [...popup.querySelectorAll('[role=option]')];
+      let chosen = 0;
+      let active = 0;
+      function setActive(i) {
+        active = Math.max(0, Math.min(langs.length - 1, i));
+        langs.forEach((o, j) => o.classList.toggle('active', j === active));
+        combo.setAttribute('aria-activedescendant', langs[active].id);
+      }
+      function openList() {
+        popup.hidden = false;
+        combo.setAttribute('aria-expanded', 'true');
+        setActive(chosen);
+      }
+      function closeList() {
+        popup.hidden = true;
+        combo.setAttribute('aria-expanded', 'false');
+        combo.removeAttribute('aria-activedescendant');
+      }
+      function choose(i) {
+        chosen = i;
+        langs.forEach((o, j) => o.setAttribute('aria-selected', String(j === i)));
+        combo.textContent = langs[i].textContent;
+        closeList();
+        window.location.href = here + '?lang=' + LANGS[i];
+      }
+      combo.addEventListener('keydown', (event) => {
+        if (popup.hidden) {
+          if (!['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) return;
+          openList();
+        } else if (event.key === 'ArrowDown') setActive(active + 1);
+        else if (event.key === 'ArrowUp') setActive(active - 1);
+        else if (event.key === 'Home') setActive(0);
+        else if (event.key === 'End') setActive(langs.length - 1);
+        else if (event.key === 'Enter' || event.key === ' ') choose(active);
+        else if (event.key === 'Escape') closeList();
+        else return;
+        event.preventDefault();
+      });
+      combo.addEventListener('click', () => (popup.hidden ? openList() : closeList()));
+      combo.addEventListener('blur', closeList);
+      langs.forEach((o, i) => {
+        o.addEventListener('mousedown', (event) => event.preventDefault());
+        o.addEventListener('click', () => choose(i));
+      });
+
+      // 2. Single-select listbox, selection follows focus (APG). The barrier: every selection loads a page.
+      const stores = document.getElementById('store-list');
+      const storeOptions = [...stores.querySelectorAll('[role=option]')];
+      let store = 0;
+      function selectStore(i) {
+        const next = Math.max(0, Math.min(storeOptions.length - 1, i));
+        if (next === store) return;
+        store = next;
+        storeOptions.forEach((o, j) => o.setAttribute('aria-selected', String(j === store)));
+        stores.setAttribute('aria-activedescendant', storeOptions[store].id);
+        window.location.href = here + '?store=' + STORES[store];
+      }
+      stores.addEventListener('keydown', (event) => {
+        const next = { ArrowDown: store + 1, ArrowUp: store - 1, Home: 0, End: storeOptions.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        selectStore(next);
+      });
+      storeOptions.forEach((o, i) => o.addEventListener('click', () => selectStore(i)));
+
+      // 3. Switch. The barrier: turning it on submits the form.
+      const vatSwitch = document.getElementById('prices-vat');
+      vatSwitch.addEventListener('click', () => {
+        const on = vatSwitch.getAttribute('aria-checked') !== 'true';
+        vatSwitch.setAttribute('aria-checked', String(on));
+        document.getElementById('vat').value = on ? 'on' : 'off';
+        document.getElementById('settings').requestSubmit();
+      });
+
+      // 4. Radio group (APG, roving tabindex). The barrier: checking a radio loads another page.
+      const radios = [...document.querySelectorAll('[role=radio]')];
+      function check(radio) {
+        for (const r of radios) {
+          r.setAttribute('aria-checked', String(r === radio));
+          r.tabIndex = r === radio ? 0 : -1;
+        }
+        radio.focus();
+        window.location.assign(here + '?currency=' + CURRENCIES[radios.indexOf(radio)]);
+      }
+      radios.forEach((radio) => radio.addEventListener('click', () => check(radio)));
+      radios.forEach((radio, i) => {
+        radio.addEventListener('keydown', (event) => {
+          const next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1 }[event.key];
+          if (next !== undefined) check(radios[(next + radios.length) % radios.length]);
+          else if (event.key === ' ') check(radio);
+          else return;
+          event.preventDefault();
+        });
+      });
+    </script>
+  </body>
+</html>
