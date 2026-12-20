@@ -18,6 +18,7 @@ A short line of text that looks like a heading but is a `<div>`, `<p>` or `<span
 - all of its text is bold (font weight 600 or more), or at least 1.25 times the size of most of the page's text;
 - the next block of text starts below it (not beside it, as in a label and value row), isn't a heading, and is longer and plainer (not bold, or clearly smaller);
 - it doesn't end like a sentence or a form label (`.` `,` `;` `:` `!`), and holds no link, button or field;
+- it isn't mostly digits, and isn't an amount with a currency (`12 euros a month`, `From $9`): a phone number or a price shown large is not a section title;
 - it isn't already a heading, a label, a legend, a caption, a list item, a table cell, or inside navigation, a page header or a page footer.
 
 Up to 10 per page. Navigation, page headers and footers aren't read, and the check stops after the first 3,000 other elements on very large pages.

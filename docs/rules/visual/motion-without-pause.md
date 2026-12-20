@@ -38,7 +38,7 @@ The check runs once per page (default state), on a second page of the same brows
 
 Honouring `prefers-reduced-motion` helps the people affected, but WCAG doesn't list it as a sufficient way to meet SC 2.2.2: the SC asks for a mechanism on the page, and most people never change the system setting. Because that interpretation is debated, it lowers the finding to `needs-review` instead of hiding it. The scanner's other checks keep running with reduced motion (the scanner's default), so they measure a still page.
 
-Not covered: animated GIFs and videos, motion that starts later than the watch window, and carousels that rotate more slowly than the longer window.
+Not covered: videos, motion that starts later than the watch window, and carousels that rotate more slowly than the longer window. Animated GIF, APNG and WebP images are covered by [`visual/animated-image-without-pause`](animated-image-without-pause.md).
 
 ## How to fix
 

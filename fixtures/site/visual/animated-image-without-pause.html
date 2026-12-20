@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Winter sale: animated banner with no pause button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      figure { margin: 0 0 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Winter sale</h1>
+      <!-- Seeded barrier: an animated GIF that loops forever next to the text, with no pause,
+           stop or hide control. WCAG: 2.2.2. Expected findings live in
+           fixtures/expected/visual/animated-image-without-pause.json -->
+      <figure>
+        <img id="sale-animation" src="../_assets/animated/loop-forever.gif" width="96" height="96" alt="A blue square moving around the corners of a box" />
+      </figure>
+      <p>Everything in the shop is 20% off until the end of the month. Orders over £30 ship free.</p>
+    </main>
+  </body>
+</html>

@@ -2,7 +2,8 @@
  * Listener spy. Installed with `page.addInitScript` (after the helpers and the announcement
  * recorder, so their own listeners are not counted) before the page's scripts run. It records
  * which event types have listeners on which targets, so probes can find shortcut keys, pointer
- * down handlers, drag/swipe handlers and motion listeners without guessing from markup.
+ * down handlers, drag/swipe handlers, motion listeners and focus handlers without guessing from
+ * markup.
  *
  * Delegated listeners (one listener on a parent, as React and many frameworks use) are seen on
  * the parent, not on the element; rules that need a listener on the element itself say so.
@@ -21,6 +22,8 @@ export interface WatchEffects {
 export interface ListenerSpy {
   /** Event types with a listener on the target (addEventListener or an on* property/attribute). */
   types(target: EventTarget | null): string[];
+  /** True when the target has a `focus` or `focusin` listener (kept apart from `types`). */
+  hasFocusListener(target: EventTarget | null): boolean;
   /**
    * Starts watching for side effects: DOM mutations (class/style attribute changes only when
    * `withStyle`), focus moves, scrolling and URL changes.
@@ -59,6 +62,8 @@ export function installListenerSpy(): void {
     'deviceorientationabsolute',
     'paste',
   ];
+  const FOCUS = ['focus', 'focusin'];
+  const counted = (type: string) => WATCHED.includes(type) || FOCUS.includes(type);
   const counts = new WeakMap<EventTarget, Map<string, number>>();
   const proto = EventTarget.prototype;
   const add = proto.addEventListener;
@@ -69,7 +74,7 @@ export function installListenerSpy(): void {
     listener: EventListenerOrEventListenerObject | null,
     options?: boolean | AddEventListenerOptions,
   ) {
-    if (listener && WATCHED.includes(type)) {
+    if (listener && counted(type)) {
       let m = counts.get(this);
       if (!m) counts.set(this, (m = new Map()));
       m.set(type, (m.get(type) ?? 0) + 1);
@@ -134,6 +139,12 @@ export function installListenerSpy(): void {
       const m = counts.get(target);
       const props = target as unknown as Record<string, unknown>;
       return WATCHED.filter((t) => (m?.get(t) ?? 0) > 0 || typeof props[`on${t}`] === 'function');
+    },
+    hasFocusListener(target) {
+      if (!target) return false;
+      const m = counts.get(target);
+      const props = target as unknown as Record<string, unknown>;
+      return FOCUS.some((t) => (m?.get(t) ?? 0) > 0 || typeof props[`on${t}`] === 'function');
     },
   };
 }
