@@ -11,8 +11,8 @@
       .thumb { display: block; padding: 0; border: 1px solid #767676; background: none; cursor: zoom-in; }
       .thumb img { display: block; width: 120px; height: 90px; object-fit: cover; }
       .thumb-label { display: block; padding: 4px; font: inherit; color: #1a1a1a; }
-      .lightbox { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.85); }
-      .lightbox[hidden] { display: none; }
+      .lightbox { padding: 0; border: 0; background: #fff; }
+      .lightbox::backdrop { background: rgba(0, 0, 0, 0.85); }
       .lightbox figure { margin: 0; padding: 16px; background: #fff; }
       .lightbox button { font: inherit; min-height: 32px; }
       .menu-panel { border: 1px solid #767676; padding: 8px; }
@@ -37,13 +37,15 @@
       <button type="button" id="extras-toggle" aria-expanded="true" aria-controls="extras">Extras</button>
       <div id="extras" class="menu-panel">Bike hire and late check-out on request.</div>
     </main>
-    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+    <!-- Correct pattern: a native <dialog> opened with showModal() keeps focus inside, closes on
+         Escape, and focus goes back to the thumbnail that opened it. -->
+    <dialog id="lightbox" class="lightbox" aria-label="Photo">
       <figure>
         <img id="lightbox-image" src="../_assets/pale-photo.png" alt="" width="320" height="240" />
         <figcaption id="lightbox-caption"></figcaption>
         <button type="button" id="lightbox-close">Close</button>
       </figure>
-    </div>
+    </dialog>
     <script>
       const lightbox = document.getElementById('lightbox');
       let opener = null;
@@ -53,17 +55,11 @@
         opener = thumb;
         document.getElementById('lightbox-image').alt = thumb.textContent.trim();
         document.getElementById('lightbox-caption').textContent = thumb.dataset.caption;
-        lightbox.hidden = false;
+        lightbox.showModal();
         document.getElementById('lightbox-close').focus();
       });
-      const close = () => {
-        lightbox.hidden = true;
-        opener?.focus();
-      };
-      document.getElementById('lightbox-close').addEventListener('click', close);
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !lightbox.hidden) close();
-      });
+      document.getElementById('lightbox-close').addEventListener('click', () => lightbox.close());
+      lightbox.addEventListener('close', () => opener?.focus());
       const toggle = document.getElementById('extras-toggle');
       const extras = document.getElementById('extras');
       toggle.addEventListener('click', () => {
