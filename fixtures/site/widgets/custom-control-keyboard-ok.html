@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: custom controls that work with Enter and Space</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      .btn { display: inline-block; padding: 10px 16px; margin: 6px 0; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; font: inherit; text-decoration: none; cursor: pointer; }
+      .switch { display: inline-block; padding: 10px 16px; margin: 6px 0; border: 2px solid #1a4f8b; border-radius: 20px; color: #1a4f8b; cursor: pointer; }
+      .switch[aria-checked='true'] { background: #1a4f8b; color: #fff; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      p, div { margin: 8px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoe</h1>
+      <p>Grippy, light and waterproof. Size 42 is out of stock.</p>
+      <p id="status" role="status"></p>
+      <!-- Correct pattern, from the ARIA Authoring Practices Guide button and switch patterns
+           (https://www.w3.org/WAI/ARIA/apg/patterns/button/,
+           https://www.w3.org/WAI/ARIA/apg/patterns/switch/). A native button needs no script for
+           the keyboard. Where a custom element must stay, a keydown handler does what the click
+           does: Enter and Space for a button, Space (and Enter) for a switch. A link given
+           role="button" also answers Space. -->
+      <div><button id="copy-link" class="btn" type="button">Copy a link to this shoe</button></div>
+      <div><span id="notify" class="btn" role="button" tabindex="0">Notify me when size 42 is back</span></div>
+      <div><span id="newsletter" class="switch" role="switch" aria-checked="false" tabindex="0">Email me about new trails</span></div>
+      <p><a id="continue" class="btn" href="#delivery" role="button">Continue to delivery</a></p>
+      <section id="delivery" aria-labelledby="delivery-heading">
+        <h2 id="delivery-heading">Delivery</h2>
+        <p>Free delivery in two to four working days.</p>
+      </section>
+    </main>
+    <script>
+      const say = (text) => {
+        document.getElementById('status').textContent = text;
+      };
+      // Enter and Space activate a custom button; Space must not scroll the page.
+      const pressable = (el, keys, action) => {
+        el.addEventListener('click', action);
+        el.addEventListener('keydown', (event) => {
+          if (!keys.includes(event.key)) return;
+          event.preventDefault();
+          action();
+        });
+      };
+      document.getElementById('copy-link').addEventListener('click', () => say('Link copied.'));
+      pressable(document.getElementById('notify'), ['Enter', ' '], () =>
+        say('We will email you when size 42 is back.'),
+      );
+      const newsletter = document.getElementById('newsletter');
+      pressable(newsletter, ['Enter', ' '], () => {
+        const on = newsletter.getAttribute('aria-checked') !== 'true';
+        newsletter.setAttribute('aria-checked', String(on));
+        say(on ? 'You will get trail news.' : 'No more trail news.');
+      });
+      // Enter already follows the link; Space does the same, as it would on a button.
+      const next = document.getElementById('continue');
+      next.addEventListener('keydown', (event) => {
+        if (event.key !== ' ') return;
+        event.preventDefault();
+        next.click();
+      });
+    </script>
+  </body>
+</html>

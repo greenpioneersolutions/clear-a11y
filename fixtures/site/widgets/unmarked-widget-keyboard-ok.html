@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: tabs, FAQ and account menu with ARIA</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      header { display: flex; justify-content: flex-end; }
+      .account-menu { list-style: none; margin: 0; padding: 0; }
+      .account-menu a { display: inline-block; padding: 8px 12px; color: #1a4f8b; }
+      button { font: inherit; padding: 8px 12px; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
+      [role='tab'][aria-selected='true'] { font-weight: 700; }
+      .faq-question { margin: 8px 0; font-size: 1rem; }
+      .faq-question button { border: 0; padding: 8px 0; font-weight: 700; }
+      .toc a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct patterns, from the ARIA Authoring Practices Guide disclosure navigation, tabs
+           and accordion patterns (https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/,
+           https://www.w3.org/WAI/ARIA/apg/patterns/tabs/,
+           https://www.w3.org/WAI/ARIA/apg/patterns/accordion/): native buttons open each part,
+           so Enter and Space work, and roles and aria-expanded say what each one is. They have
+           the same structure as the unmarked versions, so this page also shows the engine leaves
+           marked components to their own contracts. -->
+      <nav aria-label="Account">
+        <button id="account-toggle" type="button" aria-expanded="false" aria-controls="account-menu">My account</button>
+        <ul id="account-menu" class="account-menu" hidden>
+          <li><a href="/account/orders/">Orders</a></li>
+          <li><a href="/account/addresses/">Addresses</a></li>
+          <li><a href="/account/sign-in/">Sign-in settings</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Trail running shoe</h1>
+      <!-- Links to sections that are all shown are a table of contents, not tabs. -->
+      <ul class="toc">
+        <li><a href="#size-guide">Size guide</a></li>
+        <li><a href="#questions">Questions</a></li>
+      </ul>
+      <h2 id="size-guide">Size guide</h2>
+      <div class="tabs">
+        <div role="tablist" id="size-tabs" aria-label="Size systems">
+          <button role="tab" id="tab-eu" aria-selected="true" aria-controls="sizes-eu" tabindex="0">EU sizes</button>
+          <button role="tab" id="tab-uk" aria-selected="false" aria-controls="sizes-uk" tabindex="-1">UK sizes</button>
+          <button role="tab" id="tab-us" aria-selected="false" aria-controls="sizes-us" tabindex="-1">US sizes</button>
+        </div>
+        <div role="tabpanel" id="sizes-eu" aria-labelledby="tab-eu" tabindex="0"><p>EU 40 to 46, in whole sizes.</p></div>
+        <div role="tabpanel" id="sizes-uk" aria-labelledby="tab-uk" tabindex="0" hidden><p>UK 6.5 to 11.5, in whole sizes.</p></div>
+        <div role="tabpanel" id="sizes-us" aria-labelledby="tab-us" tabindex="0" hidden><p>US 7 to 12, in whole sizes.</p></div>
+      </div>
+      <h2 id="questions">Questions</h2>
+      <div id="faq" class="faq">
+        <h3 class="faq-question"><button type="button" id="q-waterproof" aria-expanded="false" aria-controls="a-waterproof">Are they waterproof?</button></h3>
+        <div id="a-waterproof" hidden><p>Yes, the upper has a waterproof membrane.</p></div>
+        <h3 class="faq-question"><button type="button" id="q-fit" aria-expanded="false" aria-controls="a-fit">How do they fit?</button></h3>
+        <div id="a-fit" hidden><p>True to size, with a roomy toe box.</p></div>
+        <h3 class="faq-question"><button type="button" id="q-returns" aria-expanded="false" aria-controls="a-returns">Can I return worn shoes?</button></h3>
+        <div id="a-returns" hidden><p>Yes, within 30 days if they were only worn indoors.</p></div>
+      </div>
+    </main>
+    <script>
+      for (const button of document.querySelectorAll('[aria-expanded]')) {
+        button.addEventListener('click', () => {
+          const open = button.getAttribute('aria-expanded') !== 'true';
+          button.setAttribute('aria-expanded', String(open));
+          document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+        });
+      }
+
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      const select = (tab) => {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+        tab.focus();
+      };
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          select(tabs[(next + tabs.length) % tabs.length]);
+        });
+      });
+    </script>
+  </body>
+</html>

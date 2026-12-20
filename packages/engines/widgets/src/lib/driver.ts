@@ -93,6 +93,26 @@ export class Driver {
     return true;
   }
 
+  /**
+   * Moves the mouse over an element without clicking, so hover effects show before a script
+   * records the page; a later click then changes only what the click itself does.
+   */
+  async hover(selector: string): Promise<boolean> {
+    this.dirty = true;
+    try {
+      await this.page.locator(selector).first().hover({ timeout: 1_500 });
+    } catch {
+      return false;
+    }
+    await this.settle();
+    return true;
+  }
+
+  /** Marks the page as changed, so the next `fresh()` reloads it. */
+  touch(): void {
+    this.dirty = true;
+  }
+
   async focused(virtual = false): Promise<string | null> {
     await ensureHelpers(this.page);
     return this.page.evaluate(readFocused, virtual);

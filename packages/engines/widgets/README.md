@@ -21,27 +21,31 @@ const findings = await engine.run(pageContext); // PageContext from @clear-a11y/
 
 ## How it works
 
-1. **Detect** widgets by role and markup: `role="tablist"`, menu buttons (`aria-haspopup="menu"`), `role="menubar"`, `role="combobox"`, standalone `role="listbox"`, `role="grid"`, disclosure buttons (`aria-expanded` outside a composite widget), hidden dialogs with their triggers, custom sliders (`role="slider"`, not `<input type="range">`), radio groups with `role="radio"` options and `role="tree"`.
+1. **Detect** widgets by role and markup: `role="tablist"`, menu buttons (`aria-haspopup="menu"`), `role="menubar"`, `role="combobox"`, standalone `role="listbox"`, `role="grid"`, disclosure buttons (`aria-expanded` outside a composite widget), hidden dialogs with their triggers, custom sliders (`role="slider"`, not `<input type="range">`), radio groups with `role="radio"` options and `role="tree"`. Then custom controls: focusable non-native elements with `role="button"`, `"link"`, `"checkbox"`, `"switch"`, `"tab"` or `"menuitem"`, links given `role="button"`, and focusable elements with a pointer cursor and no role. Last, components with no ARIA at all, recognized by structure: links to sibling panels (tabs), look-alike headings followed by hidden content (accordions) and a control followed by a hidden list of links (drop-down menus).
 2. **Drive** each widget with a keyboard script (Arrow keys, Home, End, Enter, Space, Escape) and read back focus, `aria-selected`, `aria-expanded`, `aria-activedescendant` and visibility. Every script starts from a fresh load of the page, so one widget's leftovers (an open popup, moved focus) never affect the next.
 3. **Judge** the recorded steps with small pure evaluators (`evaluateTabsKeyboard(obs)`, `evaluateMenuButton(obs)`, ...) that are unit tested without a browser.
 
 The engine runs once per page and viewport, in the `default` state: its scripts reload the page anyway, so running them in every discovered state would only duplicate findings.
 
+Custom controls and unmarked components are clicked as well as pressed, so their scripts run under a press guard, the same safety rules as engine-keyboard's overlay probe: requests other than GET and HEAD are aborted, navigations to another page are answered with an empty `204`, `window.open` does nothing, cookies and storage are put back before every fresh load, and controls with destructive names (delete, pay, sign out...) are never tested.
+
 ## Rules
 
-| Rule                                                                                  | WCAG         | Tier                     | Catches                                                                                                                   |
-| ------------------------------------------------------------------------------------- | ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| [`widgets/tabs-keyboard`](../../../docs/rules/widgets/tabs-keyboard.md)               | 2.1.1        | violation / needs-review | Tabs neither in the Tab sequence nor reachable with arrow keys; Tab-only tabs for review                                  |
-| [`widgets/tabs-selected-state`](../../../docs/rules/widgets/tabs-selected-state.md)   | 4.1.2        | violation                | `aria-selected` not following the shown panel                                                                             |
-| [`widgets/menu-keyboard`](../../../docs/rules/widgets/menu-keyboard.md)               | 2.1.1, 4.1.2 | violation / needs-review | Menus that open only with the mouse, unreachable items, stale `aria-expanded`; missing keys or Escape for review          |
-| [`widgets/combobox-keyboard`](../../../docs/rules/widgets/combobox-keyboard.md)       | 2.1.1, 4.1.2 | violation / needs-review | Popups that open only with the mouse, unreachable options, stale `aria-expanded`, visual-only active option               |
-| [`widgets/listbox-keyboard`](../../../docs/rules/widgets/listbox-keyboard.md)         | 2.1.1, 4.1.2 | violation / needs-review | Unfocusable listboxes, arrows that do nothing, visual-only active option                                                  |
-| [`widgets/dialog-initial-focus`](../../../docs/rules/widgets/dialog-initial-focus.md) | 2.4.3, 4.1.2 | likely / violation       | Focus left behind an opened dialog (likely); dialog without a name (violation)                                            |
-| [`widgets/disclosure-keyboard`](../../../docs/rules/widgets/disclosure-keyboard.md)   | 2.1.1, 4.1.2 | violation / needs-review | Click-only toggles, `aria-expanded` that disagrees with what is shown                                                     |
-| [`widgets/grid-keyboard`](../../../docs/rules/widgets/grid-keyboard.md)               | 2.1.1        | violation / needs-review | Grid controls unreachable because arrow keys do nothing                                                                   |
-| [`widgets/slider-keyboard`](../../../docs/rules/widgets/slider-keyboard.md)           | 2.1.1, 4.1.2 | violation / needs-review | Sliders no key moves, thumbs that move while `aria-valuenow` stays; Home/End that miss the ends for review                |
-| [`widgets/radio-group-keyboard`](../../../docs/rules/widgets/radio-group-keyboard.md) | 2.1.1, 4.1.2 | violation / needs-review | Radios the arrow keys can't reach, a checked look `aria-checked` doesn't follow; Tab-only groups for review               |
-| [`widgets/tree-keyboard`](../../../docs/rules/widgets/tree-keyboard.md)               | 2.1.1, 4.1.2 | violation / needs-review | Items Down Arrow can't reach, branches that open only with a click, stale `aria-expanded`; Enter-only branches for review |
+| Rule                                                                                          | WCAG         | Tier                     | Catches                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------- | ------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`widgets/tabs-keyboard`](../../../docs/rules/widgets/tabs-keyboard.md)                       | 2.1.1        | violation / needs-review | Tabs neither in the Tab sequence nor reachable with arrow keys; Tab-only tabs for review                                                                  |
+| [`widgets/tabs-selected-state`](../../../docs/rules/widgets/tabs-selected-state.md)           | 4.1.2        | violation                | `aria-selected` not following the shown panel                                                                                                             |
+| [`widgets/menu-keyboard`](../../../docs/rules/widgets/menu-keyboard.md)                       | 2.1.1, 4.1.2 | violation / needs-review | Menus that open only with the mouse, unreachable items, stale `aria-expanded`; missing keys or Escape for review                                          |
+| [`widgets/combobox-keyboard`](../../../docs/rules/widgets/combobox-keyboard.md)               | 2.1.1, 4.1.2 | violation / needs-review | Popups that open only with the mouse, unreachable options, stale `aria-expanded`, visual-only active option                                               |
+| [`widgets/listbox-keyboard`](../../../docs/rules/widgets/listbox-keyboard.md)                 | 2.1.1, 4.1.2 | violation / needs-review | Unfocusable listboxes, arrows that do nothing, visual-only active option                                                                                  |
+| [`widgets/dialog-initial-focus`](../../../docs/rules/widgets/dialog-initial-focus.md)         | 2.4.3, 4.1.2 | likely / violation       | Focus left behind an opened dialog (likely); dialog without a name (violation)                                                                            |
+| [`widgets/disclosure-keyboard`](../../../docs/rules/widgets/disclosure-keyboard.md)           | 2.1.1, 4.1.2 | violation / needs-review | Click-only toggles, `aria-expanded` that disagrees with what is shown                                                                                     |
+| [`widgets/grid-keyboard`](../../../docs/rules/widgets/grid-keyboard.md)                       | 2.1.1        | violation / needs-review | Grid controls unreachable because arrow keys do nothing                                                                                                   |
+| [`widgets/slider-keyboard`](../../../docs/rules/widgets/slider-keyboard.md)                   | 2.1.1, 4.1.2 | violation / needs-review | Sliders no key moves, thumbs that move while `aria-valuenow` stays; Home/End that miss the ends for review                                                |
+| [`widgets/radio-group-keyboard`](../../../docs/rules/widgets/radio-group-keyboard.md)         | 2.1.1, 4.1.2 | violation / needs-review | Radios the arrow keys can't reach, a checked look `aria-checked` doesn't follow; Tab-only groups for review                                               |
+| [`widgets/tree-keyboard`](../../../docs/rules/widgets/tree-keyboard.md)                       | 2.1.1, 4.1.2 | violation / needs-review | Items Down Arrow can't reach, branches that open only with a click, stale `aria-expanded`; Enter-only branches for review                                 |
+| [`widgets/custom-control-keyboard`](../../../docs/rules/widgets/custom-control-keyboard.md)   | 2.1.1, 4.1.2 | violation / needs-review | Custom controls a click works but no key does; for review, a button without Space or Enter, a link without Enter, a checkbox or switch without Space      |
+| [`widgets/unmarked-widget-keyboard`](../../../docs/rules/widgets/unmarked-widget-keyboard.md) | 2.1.1        | likely / needs-review    | Tabs, accordions and menus built without ARIA whose content a click shows but Enter and Space don't (likely), or whose controls can't take focus (review) |
 
 ### Tier policy: APG is guidance, WCAG is the bar
 
@@ -50,18 +54,18 @@ The ARIA Authoring Practices Guide (APG) describes conventions, not requirements
 - keyboard operation is actually **blocked** (WCAG 2.1.1): something works with the mouse but cannot be reached or operated with the keyboard at all; or
 - the **reported state is wrong** (WCAG 4.1.2): `aria-selected`, `aria-expanded` or the active option contradict what is on screen, or a dialog has no name.
 
-Widgets that work but deviate from the APG (Tab-only tabs, a menu that ignores Down Arrow, Escape that does nothing) are `needs-review` with a yes/no question. Focus left behind a dialog is `likely`. Dialog Escape handling and focus return belong to `engine-keyboard` and are not repeated here.
+Widgets that work but deviate from the APG (Tab-only tabs, a menu that ignores Down Arrow, Escape that does nothing, a custom button that ignores Space) are `needs-review` with a yes/no question. Focus left behind a dialog is `likely`. Components recognized by structure, not by ARIA, are never a `violation`: a measured failure there is `likely`, and controls that can't take focus are `needs-review`. Dialog Escape handling and focus return belong to `engine-keyboard` and are not repeated here.
 
 ## Configuration
 
 Options live under `widgets` in the Clear A11Y config and are validated with Zod:
 
-| Option            | Default | Meaning                                                                                                                        |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `contracts`       | all     | Which contracts run: `tabs`, `menu-button`, `menubar`, `combobox`, `listbox`, `dialog`, `disclosure`, `grid`                   |
-| `maxPerKind`      | `5`     | At most this many widgets of each kind are driven per page                                                                     |
-| `maxDialogProbes` | `8`     | For hidden dialogs with no linked trigger, try this many visible non-submit buttons to find the opener (`0` turns probing off) |
-| `budgetMs`        | `20000` | Stop starting new widget scripts after this long, so large pages stay inside the scan timeout                                  |
+| Option            | Default | Meaning                                                                                                                                                                                                                |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts`       | all     | Which contracts run: `tabs`, `menu-button`, `menubar`, `combobox`, `listbox`, `dialog`, `disclosure`, `grid`, `slider`, `radiogroup`, `tree`, `custom-control`, `unmarked-tabs`, `unmarked-accordion`, `unmarked-menu` |
+| `maxPerKind`      | `5`     | At most this many widgets of each kind are driven per page                                                                                                                                                             |
+| `maxDialogProbes` | `8`     | For hidden dialogs with no linked trigger, try this many visible non-submit buttons to find the opener (`0` turns probing off)                                                                                         |
+| `budgetMs`        | `20000` | Stop starting new widget scripts after this long, so large pages stay inside the scan timeout                                                                                                                          |
 
 ```json
 { "widgets": { "contracts": ["tabs", "disclosure"], "maxPerKind": 3 } }

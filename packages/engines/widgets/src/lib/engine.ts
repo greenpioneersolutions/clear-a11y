@@ -3,6 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import { rules } from '../rules/index.js';
 import { parseWidgetsConfig, type WidgetsConfig } from './config.js';
 import { runCombobox } from './contracts/combobox.js';
+import { runCustomControl } from './contracts/custom-control.js';
 import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
 import { runDisclosure } from './contracts/disclosure.js';
 import { runGrid } from './contracts/grid.js';
@@ -12,6 +13,7 @@ import { runRadioGroup } from './contracts/radio-group.js';
 import { runSlider } from './contracts/slider.js';
 import { runTabs } from './contracts/tabs.js';
 import { runTree } from './contracts/tree.js';
+import { runUnmarked } from './contracts/unmarked.js';
 import { detectWidgets, type Detection } from './detect.js';
 import { Driver } from './driver.js';
 import { ENGINE_NAME } from './engine-name.js';
@@ -32,6 +34,10 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   slider: runSlider,
   radiogroup: runRadioGroup,
   tree: runTree,
+  'custom-control': runCustomControl,
+  'unmarked-tabs': runUnmarked,
+  'unmarked-accordion': runUnmarked,
+  'unmarked-menu': runUnmarked,
 };
 
 /** Screenshot crops per page are capped to keep scans fast. */
@@ -59,8 +65,10 @@ export function planWidgets(detection: Detection, config: WidgetsConfig): Widget
 /**
  * Widget engine: drives custom widgets with the keyboard and checks them against the ARIA
  * Authoring Practices keyboard contracts (tabs, menu button, menubar, combobox, listbox, dialog,
- * disclosure, grid). Violations only when keyboard operation is blocked (2.1.1) or reported
- * state is wrong (4.1.2); other APG deviations are needs-review.
+ * disclosure, grid, slider, radio group, tree, custom controls), plus components recognized by
+ * structure without ARIA (unmarked tabs, accordions and menus). Violations only when keyboard
+ * operation is blocked (2.1.1) or reported state is wrong (4.1.2); other APG deviations are
+ * needs-review, and unmarked components are never violations.
  */
 export function createWidgetsEngine(): Engine {
   return {
