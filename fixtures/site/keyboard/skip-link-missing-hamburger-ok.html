@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop home: a menu button on small screens</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .utility { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .title { font-size: 28px; font-weight: 700; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+      #menu-button { display: none; font: inherit; margin: 8px 0; }
+      @media (max-width: 640px) {
+        #menu-button { display: inline-block; }
+        #menu-button[aria-expanded='false'] + nav { display: none; }
+        nav ul { flex-direction: column; gap: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern at every width: on small screens the menu is closed behind a "Menu"
+         button, so there is no block of links to get past; on wide screens the menu shows and the
+         content is in a main landmark that starts with a heading after it. -->
+    <header id="site-header">
+      <a href="#home">Trail Shop</a>
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="site-nav">
+        Menu
+      </button>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#shoes">Shoes</a></li>
+          <li><a href="#clothing">Clothing</a></li>
+          <li><a href="#accessories">Accessories</a></li>
+          <li><a href="#sale">Sale</a></li>
+          <li><a href="#stores">Stores</a></li>
+          <li><a href="#blog">Blog</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>New this week</h1>
+      <p><a href="#trail">Trail running shoe</a>, 120 euros.</p>
+    </main>
+    <script>
+      const button = document.getElementById('menu-button');
+      button.addEventListener('click', () => {
+        button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+      });
+    </script>
+  </body>
+</html>

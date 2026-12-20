@@ -3,6 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
 import { runContentChecks } from './content-checks.js';
 import { runFormChecks } from './form-checks.js';
+import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runSequenceChecks } from './sequence-checks.js';
@@ -55,7 +56,9 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    sequence checks read words spelled with spaces between their letters, columns and tables
  *    made of spaces, and layout tables that break a sentence or numbered steps read row by row;
  *    form checks read radio and checkbox groups with no question or group name and required
- *    markers that aren't exposed, or required fields nothing visible marks;
+ *    markers that aren't exposed, or required fields nothing visible marks; label checks read
+ *    the wording of field labels (the same label twice with nothing to tell the fields apart, a
+ *    label that is only a symbol or a number, a label that says nothing of the field's purpose);
  *    language checks ask an offline n-gram detector whether text is in the language its `lang`
  *    says (page and parts); page-title checks flag default and placeholder titles, a second
  *    `<title>` that fits better than the first, and a title that names only the site;
@@ -85,6 +88,7 @@ export function createAtEngine(): Engine {
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
+      findings.push(...(await runLabelChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runSequenceChecks(ctx)));
       findings.push(...(await runLanguageChecks(ctx)));

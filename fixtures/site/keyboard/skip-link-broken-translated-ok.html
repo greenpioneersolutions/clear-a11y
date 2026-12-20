@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boutique : un lien pour aller au contenu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .utility { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .title { font-size: 28px; font-weight: 700; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the French skip link "Aller au contenu" moves keyboard users past the
+         menu. The keyboard engine recognizes it by its French name, follows it and records a
+         pass. -->
+    <a id="skip-link" class="skip" href="#contenu">Aller au contenu</a>
+    <header>
+      <nav aria-label="Menu principal">
+        <ul>
+          <li><a href="#chaussures">Chaussures</a></li>
+          <li><a href="#vetements">Vêtements</a></li>
+          <li><a href="#accessoires">Accessoires</a></li>
+          <li><a href="#soldes">Soldes</a></li>
+          <li><a href="#magasins">Magasins</a></li>
+          <li><a href="#aide">Aide</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="contenu" tabindex="-1">
+      <h1>Nouveautés de la semaine</h1>
+      <p><a href="#trail">Chaussure de trail</a>, 120 euros.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-missing-main-wraps-nav.html",
+  "title": "Shop home: the main landmark holds the menu",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-missing-main-wraps-nav#1",
+      "wcag": ["2.4.1"],
+      "selector": "#site-header | #site-nav",
+      "layer": "keyboard",
+      "description": "The main landmark wraps the header and its menu, so it is no way past them, and there is no skip link and no heading after the menu.",
+      "ruleId": "keyboard/skip-link-missing"
+    }
+  ]
+}

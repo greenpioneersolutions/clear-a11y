@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop home: the skip link comes first</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .utility { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .title { margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the same header, with the skip link as the first Tab stop. It is hidden
+         off screen until it has focus. -->
+    <a id="skip" class="skip" href="#content">Skip to main content</a>
+    <header id="site-header">
+      <a href="#home">Trail Shop</a>
+      <ul class="utility">
+        <li><a href="#account">Your account</a></li>
+        <li><a href="#basket">Basket</a></li>
+        <li><a href="#find-store">Find a store</a></li>
+        <li><a href="#delivery">Delivery</a></li>
+        <li><a href="#language">English</a></li>
+        <li><a href="#currency">Euro</a></li>
+      </ul>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#shoes">Shoes</a></li>
+          <li><a href="#clothing">Clothing</a></li>
+          <li><a href="#accessories">Accessories</a></li>
+          <li><a href="#sale">Sale</a></li>
+          <li><a href="#stores">Stores</a></li>
+          <li><a href="#blog">Blog</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content" id="content">
+      <div class="title">New this week</div>
+      <p><a href="#trail">Trail running shoe</a>, 120 euros.</p>
+    </div>
+  </body>
+</html>

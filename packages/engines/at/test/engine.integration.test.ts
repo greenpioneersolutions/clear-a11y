@@ -1175,6 +1175,64 @@ describe('engine-at (integration)', () => {
 
   // One test per page: a single sweep over every fixture page outgrew any sensible timeout, and a
   // failure now names the page.
+  describe('headings and labels (2.4.6, #202)', () => {
+    const labels = async (page: string) =>
+      (await scan(page))
+        .filter((f) => f.ruleId.startsWith('at/label-'))
+        .map((f) => `${f.ruleId} ${f.target.selector} ${f.tier}`)
+        .sort();
+
+    it('asks about fields that share a label with nothing to tell them apart', async () => {
+      expect(await labels('at/label-duplicate.html')).toEqual([
+        'at/label-duplicate #password needs-review',
+        'at/label-duplicate #ship-name needs-review',
+        'at/label-duplicate #ship-street needs-review',
+      ]);
+      const name = expectFinding(await scan('at/label-duplicate.html'), {
+        ruleId: 'at/label-duplicate',
+        selector: '#ship-name',
+      });
+      expect(name.evidence.data).toMatchObject({ fields: ['#ship-name', '#bill-name'] });
+      // The headings moved off screen already say which is which: the fix quotes them.
+      expect(name.fix).toContain('"Shipping address", "Billing address"');
+      expect(await labels('at/label-duplicate-ok.html')).toEqual([]);
+    });
+
+    it('finds labels that are only a symbol or a number', async () => {
+      expect(await labels('at/label-no-text.html')).toEqual([
+        'at/label-no-text #answer-1 likely',
+        'at/label-no-text #answer-2 likely',
+        'at/label-no-text #email-field likely',
+      ]);
+      expect(await labels('at/label-no-text-ok.html')).toEqual([]);
+    });
+
+    it("asks about short labels that say nothing of what the field's code says", async () => {
+      expect(await labels('at/label-purpose-mismatch.html')).toEqual([
+        'at/label-purpose-mismatch #dob needs-review',
+        'at/label-purpose-mismatch #fname needs-review',
+        'at/label-purpose-mismatch #phone needs-review',
+      ]);
+      expect(await labels('at/label-purpose-mismatch-ok.html')).toEqual([]);
+    });
+
+    it('asks one outline question for repeated and numbered headings', async () => {
+      const outline = async (page: string) =>
+        (await scan(page))
+          .filter((f) => f.ruleId === 'at/heading-outline')
+          .map((f) => `${f.target.selector} ${f.tier} [${f.wcag.join(',')}]`);
+      expect(await outline('at/heading-outline-duplicate.html')).toEqual([
+        '#details-2 needs-review [2.4.6]',
+      ]);
+      expect(await outline('at/heading-outline-duplicate-ok.html')).toEqual([]);
+      const [numbered] = (await scan('wcag/2-4-6-headings-labels.html')).filter(
+        (f) => f.ruleId === 'at/heading-outline',
+      );
+      expect(numbered?.target.selector).toBe('#heading-1');
+      expect(numbered?.fix).toContain('Orders usually arrive in 3 to 5 working days.');
+    });
+  });
+
   describe('reports nothing on any correct-pattern page and no stray violations elsewhere', () => {
     const pages = expectedPages();
 

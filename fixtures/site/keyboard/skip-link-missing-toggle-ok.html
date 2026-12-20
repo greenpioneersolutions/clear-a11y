@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop home: a button that hides the menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .utility { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .title { margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+      .compact { font-size: 14px; }
+      #menu-toggle { font: inherit; margin: 8px 0; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the "Hide menu" button takes the menu out of the page, links and all
+         (SCR28). There is no in-page link, heading or main landmark, so axe-core can't tell and
+         asks; the keyboard engine presses the button, sees the links leave the Tab order and
+         records a pass that settles the question (ADR 0003). -->
+    <header id="site-header">
+      <a href="?page=home">Trail Shop</a>
+      <button type="button" id="menu-toggle" aria-expanded="true" aria-controls="site-menu">
+        Hide menu
+      </button>
+      <nav id="site-menu" aria-label="Main">
+        <ul>
+          <li><a href="?section=shoes">Shoes</a></li>
+          <li><a href="?section=clothing">Clothing</a></li>
+          <li><a href="?section=accessories">Accessories</a></li>
+          <li><a href="?section=sale">Sale</a></li>
+          <li><a href="?section=stores">Stores</a></li>
+          <li><a href="?section=blog">Blog</a></li>
+          <li><a href="?section=help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content">
+      <div class="title">New this week</div>
+      <p><a href="?product=trail">Trail running shoe</a>, 120 euros.</p>
+    </div>
+    <script>
+      const toggle = document.getElementById('menu-toggle');
+      const menu = document.getElementById('site-menu');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!open));
+        toggle.textContent = open ? 'Show menu' : 'Hide menu';
+        menu.hidden = open;
+      });
+    </script>
+  </body>
+</html>

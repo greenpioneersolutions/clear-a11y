@@ -7,6 +7,7 @@ import { landmarkNavigationRule } from '../rules/landmark-navigation.js';
 import { readingOrderRule } from '../rules/reading-order.js';
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
+import { outlineReview } from './outline-review.js';
 import {
   duplicateLandmarks,
   findRedundancies,
@@ -111,40 +112,25 @@ export function virtualFindings(
     return h ? [{ ...h, ...(s.selector ? { selector: s.selector } : {}) }] : [];
   });
   const outline = outlineText(headings);
-  for (const p of outlineProblems(headings)) {
-    if (!p.heading.selector) continue;
-    if (p.kind === 'empty') {
-      add(
-        atFinding(ctx, headingOutlineRule, {
-          selector: p.heading.selector,
-          role: 'heading',
-          tier: 'likely',
-          confidence: 0.75,
-          message: `Heading navigation stops on a level ${p.heading.level} heading that has no text: a screen reader says only "heading, level ${p.heading.level}", so the user doesn't know what the section is.`,
-          evidence: {
-            announcement: `heading, level ${p.heading.level}`,
-            data: { problem: 'empty', level: p.heading.level, outline },
-          },
-        }),
-      );
-    } else {
-      add(
-        atFinding(ctx, headingOutlineRule, {
-          selector: p.heading.selector,
-          role: 'heading',
-          name: p.heading.name,
-          wcag: ['1.3.1'],
-          confidence: 0.5,
-          message: `Heading navigation goes from h${p.previous.level} ${quote(p.previous.name, 40)} straight to h${p.heading.level} ${quote(p.heading.name, 40)}. A screen reader user skimming by heading expects a level ${p.previous.level + 1} section in between.`,
-          question: `Is ${quote(p.heading.name, 40)} really ${p.heading.level - p.previous.level} levels below ${quote(p.previous.name, 40)}, or should it be an h${p.previous.level + 1}?`,
-          evidence: {
-            announcement: `heading, ${p.heading.name}, level ${p.heading.level}`,
-            data: { problem: 'skipped', from: p.previous.level, to: p.heading.level, outline },
-          },
-        }),
-      );
-    }
+  const problems = outlineProblems(headings);
+  for (const p of problems) {
+    if (!p.heading.selector || p.kind !== 'empty') continue;
+    add(
+      atFinding(ctx, headingOutlineRule, {
+        selector: p.heading.selector,
+        role: 'heading',
+        tier: 'likely',
+        confidence: 0.75,
+        message: `Heading navigation stops on a level ${p.heading.level} heading that has no text: a screen reader says only "heading, level ${p.heading.level}", so the user doesn't know what the section is.`,
+        evidence: {
+          announcement: `heading, level ${p.heading.level}`,
+          data: { problem: 'empty', level: p.heading.level, outline },
+        },
+      }),
+    );
   }
+  const outlineQuestion = outlineReview(ctx, problems, headings, reading.items, outline);
+  if (outlineQuestion) add(outlineQuestion);
 
   const landmarks: Array<Landmark & { selector?: string }> = reading.landmarks.flatMap((s) => {
     const l = parseLandmark(s.phrase);

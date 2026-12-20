@@ -1,4 +1,10 @@
-import { ensureHelpers, type Page, type PassInput, type StateMeta } from '@clear-a11y/browser';
+import {
+  ensureHelpers,
+  VIEWPORTS,
+  type Page,
+  type PassInput,
+  type StateMeta,
+} from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createKeyboardEngine } from '../src/index.js';
@@ -58,6 +64,12 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-missing-layout-nav-ok.html',
       'keyboard/skip-link-lands-before-nav-ok.html',
       'keyboard/skip-button-ok.html',
+      'keyboard/skip-link-late-ok.html',
+      'keyboard/skip-link-broken-translated-ok.html',
+      'keyboard/skip-link-missing-main-after-nav-ok.html',
+      'keyboard/skip-link-missing-toggle-ok.html',
+      'keyboard/skip-link-missing-content-first-ok.html',
+      'keyboard/skip-link-missing-hamburger-ok.html',
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/context-change-on-focus-moved-ok.html',
       'keyboard/focus-removed-ok.html',
@@ -631,6 +643,118 @@ describe('engine-keyboard (integration)', () => {
     it('records no pass when the only skip link is broken', async () => {
       const { passes } = await scanWithPasses('keyboard/skip-link-broken.html');
       expect(passes).toEqual([]);
+    });
+
+    it('puts the Tab presses to get past the block in the evidence (#206)', async () => {
+      const f = expectFinding(await scan('keyboard/skip-link-missing.html'), {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#site-header',
+      });
+      const count = f.evidence.data?.['leadingNavStops'] as number;
+      expect(f.evidence.data?.['tabPresses']).toEqual({
+        withoutSkip: count + 1,
+        withSkip: null,
+        enter: 0,
+      });
+      expect(f.message).toContain(`${count + 1} Tab presses`);
+    });
+
+    it('records the Tab presses with and without the skip links in the pass', async () => {
+      const { passes } = await scanWithPasses('keyboard/skip-link-late-ok.html');
+      expect(passes).toHaveLength(1);
+      expect(passes[0]?.evidence?.data).toMatchObject({
+        mechanism: 'skip-link',
+        skipLinks: [{ href: '#content' }],
+        tabPresses: { withSkip: 2, enter: 1 },
+      });
+    });
+
+    it('asks about a skip link that comes after more than five stops (#206)', async () => {
+      const { findings, passes } = await scanWithPasses('keyboard/skip-link-late.html');
+      const f = expectFinding(findings, { ruleId: 'keyboard/skip-link-late', selector: '#skip' });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({ stopsBefore: 7 });
+      // One question about the block, not two.
+      expect(summary(findings)).toEqual(['keyboard/skip-link-late [needs-review] #skip']);
+      expect(passes).toEqual([]);
+    });
+
+    it('does not count a main landmark that holds the menu (#206)', async () => {
+      const { findings } = await scanWithPasses('keyboard/skip-link-missing-main-wraps-nav.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/skip-link-missing',
+        selector: '#site-header',
+      });
+      expect(f.evidence.data).toMatchObject({
+        hasMainLandmark: true,
+        hasMainLandmarkAfterBlock: false,
+      });
+      expect(summary(findings)).toEqual(['keyboard/skip-link-missing [needs-review] #site-header']);
+    });
+
+    it('presses a button that hides the menu and records the pass it verified (SCR28)', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-toggle-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({ ruleId: 'keyboard/skip-link-missing', selector: 'html' }),
+      ]);
+      expect(passes[0]?.evidence?.data).toMatchObject({
+        mechanism: 'toggle',
+        toggle: '#menu-toggle',
+        collapsedStops: 7,
+      });
+    });
+
+    it('leaves the page as it loaded after pressing the toggle', async () => {
+      const fx = await harness.open('keyboard/skip-link-missing-toggle-ok.html');
+      await createKeyboardEngine().run(fx.ctx);
+      const state = await fx.page.evaluate(() => ({
+        hidden: (document.getElementById('site-menu') as HTMLElement).hidden,
+        expanded: document.getElementById('menu-toggle')?.getAttribute('aria-expanded'),
+      }));
+      await fx.close();
+      expect(state).toEqual({ hidden: false, expanded: 'true' });
+    });
+
+    it('still asks when the hide-menu button leaves the links in the Tab order', async () => {
+      const { findings, passes } = await scanWithPasses('keyboard/skip-link-missing-toggle.html');
+      expect(summary(findings)).toEqual(['keyboard/skip-link-missing [needs-review] #site-header']);
+      expect(passes).toEqual([]);
+    });
+
+    it('records a pass when the content comes before the menu (ACT cf77f2)', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-content-first-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({ ruleId: 'keyboard/skip-link-missing', selector: 'html' }),
+      ]);
+      expect(passes[0]?.evidence?.data).toMatchObject({ mechanism: 'content-first' });
+    });
+
+    it('recognizes skip links in other languages (#206)', async () => {
+      const broken = expectFinding(await scan('keyboard/skip-link-broken-translated.html'), {
+        ruleId: 'keyboard/skip-link-broken',
+        selector: '#skip-link',
+      });
+      expect(broken.tier).toBe('violation');
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-broken-translated-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes[0]?.evidence?.data).toMatchObject({ skipLinks: [{ href: '#contenu' }] });
+    });
+
+    it('finds nothing to bypass behind a closed menu button on a small screen', async () => {
+      const fx = await harness.open('keyboard/skip-link-missing-hamburger-ok.html', {
+        viewport: VIEWPORTS.mobile,
+      });
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      await fx.close();
+      expect(summary(findings)).toEqual([]);
     });
   });
 

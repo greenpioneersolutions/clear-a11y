@@ -1,0 +1,31 @@
+{
+  "page": "at/label-purpose-mismatch.html",
+  "title": "Your details: labels that don't match the fields",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/label-purpose-mismatch#1",
+      "wcag": ["2.4.6"],
+      "selector": "#fname",
+      "layer": "at",
+      "description": "The first name field (name \"fname\") is labelled \"Menu\" (ACT cc0f0a failed example 1).",
+      "ruleId": "at/label-purpose-mismatch"
+    },
+    {
+      "id": "at/label-purpose-mismatch#2",
+      "wcag": ["2.4.6"],
+      "selector": "#dob",
+      "layer": "at",
+      "description": "The date of birth field (name \"dob\") is labelled \"Info:\" (ACT cc0f0a failed example 6).",
+      "ruleId": "at/label-purpose-mismatch"
+    },
+    {
+      "id": "at/label-purpose-mismatch#3",
+      "wcag": ["2.4.6"],
+      "selector": "#phone",
+      "layer": "at",
+      "description": "The phone field (autocomplete \"tel\") is labelled \"Details\", which doesn't say what to enter.",
+      "ruleId": "at/label-purpose-mismatch"
+    }
+  ]
+}

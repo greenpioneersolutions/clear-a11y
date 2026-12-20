@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/skip-link-missing-main-after-nav-ok.html",
+  "title": "Shop home: the main landmark starts after the menu",
+  "correctPattern": true,
+  "issues": []
+}

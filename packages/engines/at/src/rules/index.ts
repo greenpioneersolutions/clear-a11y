@@ -54,6 +54,9 @@ import { columnHeaderNoCellsRule } from './column-header-no-cells.js';
 import { layoutTableHeaderMarkupRule } from './layout-table-header-markup.js';
 import { altTextInstructionsRule } from './alt-text-instructions.js';
 import { complexImageNoLongDescriptionRule } from './complex-image-no-long-description.js';
+import { labelDuplicateRule } from './label-duplicate.js';
+import { labelNoTextRule } from './label-no-text.js';
+import { labelPurposeMismatchRule } from './label-purpose-mismatch.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
@@ -112,4 +115,7 @@ export const rules: RuleMeta[] = [
   layoutTableHeaderMarkupRule,
   altTextInstructionsRule,
   complexImageNoLongDescriptionRule,
+  labelDuplicateRule,
+  labelNoTextRule,
+  labelPurposeMismatchRule,
 ];
