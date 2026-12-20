@@ -26,6 +26,8 @@ Browsers use the first `<title>` in the document and ignore the rest, so this pa
 
 The rule reads the text of every HTML `<title>` in the document (SVG `<title>` elements name graphics and are left out). Empty titles and titles with the same text count once. It counts how many of each title's words appear on the page (the main heading and the start of the visible text; words like "the" and "page" are left out, and "ferns" matches "fern"). It reports when a later title shares more words with the page than the first. When the page has no text to compare with, it reports any later title that differs. The rule reads the titles once per page, in the default state.
 
+When a scan covers several pages and more than one of them gets this question about the same title, they share a cause (one template), so the runner asks once: one finding, on the first of those pages in scan order, whose question names every page and whose `evidence.data.pages` lists them.
+
 ## Who it affects
 
 Screen reader users hear the first title when the page opens, and everyone sees it in the browser tab, history and bookmarks. When it is a leftover title for another page, people are told they are somewhere they are not.

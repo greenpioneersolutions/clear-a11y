@@ -1,0 +1,15 @@
+{
+  "page": "at/page-title-route-unchanged.html",
+  "title": "Order history app whose title stays the same on every route",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-title-route-unchanged#1",
+      "wcag": ["2.4.2"],
+      "selector": "title",
+      "layer": "at",
+      "description": "Following \"Account settings\" changes the address and the heading without loading a new page, but the title stays \"Order history – Northwind Shop\", so the tab, history and announced title still name the order history.",
+      "ruleId": "at/page-title-route-unchanged"
+    }
+  ]
+}

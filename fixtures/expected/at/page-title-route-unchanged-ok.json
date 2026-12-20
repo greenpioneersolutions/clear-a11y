@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-route-unchanged-ok.html",
+  "title": "Order history app that sets the title on every route",
+  "correctPattern": true,
+  "issues": []
+}

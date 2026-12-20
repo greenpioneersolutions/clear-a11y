@@ -32,6 +32,17 @@ Long-running callers (the API server, the desktop app) can pass `onProgress({ do
 
 Cost grows with states x engines x viewports; `config.states.maxStates` (default 10) caps states per page and viewport.
 
+## Page titles across pages and routes
+
+Some 2.4.2 checks need more than one page view, so the runner runs them (#203). They report as `engine-at`, next to its one-page title rules, and only when engine-at is part of the scan.
+
+- **Titles per page.** In the default state of the first viewport, the runner reads each page's title, main heading and a hash of the start of its main text (`PageScanResult.titleViews`).
+- **Shared titles.** After the last page, `siteTitlePass` (in `collectScan`, so `scan`, `scanUrls` and `retest` all run it) groups pages by title and asks one [`at/page-title-duplicate`](../../docs/rules/at/page-title-duplicate.md) question per title shared by different pages (addresses that differ only by query string or fragment are one page) whose heading or text differs.
+- **One question per shared title.** Per-page title findings that judge the same title on several pages (`at/page-title-site-name-only`, `at/page-title-multiple`, `at/page-title-route-unchanged`; see `COLLAPSIBLE_TITLE_RULES`) become one finding on the first page, naming every page (`collapseTitleQuestions`).
+- **Stale route titles.** A step like the hover-link check (`src/route-titles.ts`) runs on a fresh load of pages that have a script and a link to another route. A window-level click listener cancels the clicks the page's script doesn't take; the first link a client-side router takes is followed, and a new address and heading with the old title is [`at/page-title-route-unchanged`](../../docs/rules/at/page-title-route-unchanged.md). Its budget is a quarter of `timeoutMs`, at most 10 s.
+
+`scanUrl` alone (live mode, repo story scans) never compares pages. The benchmark runs the comparison on each fixture page set (pages in a folder inside an area, `at/page-title-duplicate/*.html`), as if the set were one scan (`applySitePasses`).
+
 ## Repo scans
 
 `scanRepo({ path, config, repo })` scans a source repo: static lint from `@clear-a11y/repo`, then the runtime layer. With a built Storybook (or `repo.storybookUrl` on localhost) every story's `iframe.html?id=<id>&viewMode=story` goes through the same pipeline (the scanner waits for `#storybook-root` to render via the `prepare` hook); with `repo.boot: true` the dev server is started, crawled same-origin and always stopped. Runtime findings are mapped to source (attributes and React debug info read from the live page, then literal search, then the story file) and merged with the static ones into one `ScanResult`. `result.runtime` says what ran. See [docs/repo-scanning.md](../../docs/repo-scanning.md).

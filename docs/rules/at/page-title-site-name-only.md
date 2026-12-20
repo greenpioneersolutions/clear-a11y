@@ -36,6 +36,8 @@ The rule compares the title with the page's main heading: the first visible `<h1
 
 Words are compared without case or punctuation, words like "the", "of" and "home" are left out, and plurals and "-ing" forms match ("ferns" and "fern"). The page is the home page when its address is `/`, `/index.html`, `/home` or a language folder such as `/en/`, or when a home link points at the page itself. The home page may be titled with the site name alone. Pages with no heading are skipped, and so are titles and headings in Chinese, Japanese, Thai and other scripts written without spaces. The rule reads the title once per page, in the default state.
 
+When a scan covers several pages and more than one of them gets this question about the same title, they share a cause (one template), so the runner asks once: one finding, on the first of those pages in scan order, whose question names every page and whose `evidence.data.pages` lists them.
+
 A title that shares no word at all with the heading isn't reported by this rule: titles that describe the page in other words are common, and code can't tell them from wrong ones. That judgment is left to the AI layer.
 
 ## Who it affects

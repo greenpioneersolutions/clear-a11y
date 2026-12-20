@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Correct pattern: the same single-page app sets the title from the new view heading on every route change. -->
+    <title>Order history – Northwind Shop</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; padding: 0; margin: 0; list-style: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Account">
+        <ul>
+          <li><a href="page-title-route-unchanged-ok.html">Order history</a></li>
+          <li><a href="page-title-route-unchanged-ok/settings">Account settings</a></li>
+          <li><a href="page-title-route-unchanged-ok/addresses">Saved addresses</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Order history</h1>
+      <p id="view-text">Order 1042: trail shoes, delivered 3 October. Order 1017: rain jacket, delivered 12 September.</p>
+    </main>
+    <script>
+      // A tiny client-side router: the links change the address with history.pushState and
+      // swap the view, without loading a new document.
+      const views = {
+        'page-title-route-unchanged-ok.html': {
+          heading: 'Order history',
+          text: 'Order 1042: trail shoes, delivered 3 October. Order 1017: rain jacket, delivered 12 September.',
+        },
+        settings: { heading: 'Account settings', text: 'Change your email address, password and newsletter choices.' },
+        addresses: { heading: 'Saved addresses', text: 'Add, change or remove the addresses we deliver to.' },
+      };
+      const nav = document.querySelector('nav');
+      const heading = document.querySelector('h1');
+      const text = document.querySelector('#view-text');
+      const show = () => {
+        // The last part of the address names the view.
+        const view = views[location.pathname.split('/').pop()] ?? views['page-title-route-unchanged-ok.html'];
+        heading.textContent = view.heading;
+        text.textContent = view.text;
+        document.title = `${view.heading} – Northwind Shop`;
+      };
+      nav.addEventListener('click', (event) => {
+        const link = event.target.closest('a');
+        if (!link) return;
+        event.preventDefault();
+        history.pushState(null, '', link.href);
+        show();
+      });
+      window.addEventListener('popstate', show);
+      show();
+    </script>
+  </body>
+</html>

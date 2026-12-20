@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Seeded barrier (set of 2 pages): the same single-page app at two routes. Following a link to the other route changes the address and the heading, but the title stays "Northwind Shop" on every route. One router causes it on both pages, so it is logged once, here. WCAG 2.4.2. -->
+    <title>Northwind Shop</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; padding: 0; margin: 0; list-style: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Account">
+        <ul>
+          <li><a href="account.html">Account settings</a></li>
+          <li><a href="orders.html">Order history</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Account settings</h1>
+      <p id="view-text">Change your email address, password and newsletter choices.</p>
+    </main>
+    <script>
+      // The same single-page app is served at every route. Its links change the address with
+      // history.pushState and swap the view without loading a new document. The title is the
+      // one in index.html and is never updated.
+      const views = {
+        'account.html': { heading: 'Account settings', text: 'Change your email address, password and newsletter choices.' },
+        'orders.html': {
+          heading: 'Order history',
+          text: 'Order 1042: trail shoes, delivered 3 October. Order 1017: rain jacket, delivered 12 September.',
+        },
+      };
+      const nav = document.querySelector('nav');
+      const heading = document.querySelector('h1');
+      const text = document.querySelector('#view-text');
+      const show = () => {
+        const view = views[location.pathname.split('/').pop()];
+        if (!view) return;
+        heading.textContent = view.heading;
+        text.textContent = view.text;
+      };
+      nav.addEventListener('click', (event) => {
+        const link = event.target.closest('a');
+        if (!link) return;
+        event.preventDefault();
+        history.pushState(null, '', link.href);
+        show();
+      });
+      window.addEventListener('popstate', show);
+    </script>
+  </body>
+</html>

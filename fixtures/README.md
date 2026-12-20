@@ -46,6 +46,8 @@ The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `
 
 A finding counts toward recall when it is on the same page, shares a success criterion and matches the selector. A `violation` finding that matches no expected issue is a false positive.
 
+**Page sets.** Pages in a folder inside an area (`at/page-title-duplicate/*.html`, `wcag/3-2-3-consistent-navigation/*.html`) form a small site. The benchmark scans every page on its own, then runs the checks that compare pages (shared titles, one question per shared title) on each set as if it were one scan, in file-name order. A finding about the set lands on its first page in that order, so log the issue there and mark the set's other pages `correctPattern`.
+
 ## WCAG 2.2 A/AA area (`site/wcag/`)
 
 One barrier page and one correct-pattern page per WCAG 2.2 Level A/AA success criterion that the engine-specific areas don't already cover, so the benchmark reports recall across the whole standard and not only where we have detections. Pages are named after the criterion: `wcag/2-4-2-page-titled.html` and `wcag/2-4-2-page-titled-ok.html`.
