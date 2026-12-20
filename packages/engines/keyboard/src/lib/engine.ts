@@ -26,6 +26,7 @@ import {
   escapeDoesNotCloseRule,
   isDialogKind,
   isOverlayKind,
+  isOverlayLayer,
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
 import {
@@ -500,7 +501,8 @@ const REOPEN_ATTEMPTS = 2;
  * Overlay states (from the state explorer): focus should move into a dialog when it opens,
  * Escape should close it, and closing should return focus to the trigger. Afterwards the state
  * is replayed so the walk sees the overlay open. Returns the overlay selector for the walk (null
- * when none is found), or `STATE_LOST` when the state could not be opened again.
+ * when none is found or a menu or popover state's content sits in the page flow), or
+ * `STATE_LOST` when the state could not be opened again.
  */
 async function checkOverlay(
   ctx: PageContext,
@@ -511,6 +513,16 @@ async function checkOverlay(
   const overlay = await findOverlay(page, meta?.triggerSelector);
   if (!overlay) {
     ctx.log.debug('overlay state but no visible overlay found', { state: ctx.state });
+    return null;
+  }
+  // A menu or popover state whose content opened in the page flow, such as a disclosure
+  // navigation list, is not an overlay: nothing to close with Escape, and the walk reads the
+  // whole page as it does for any other shown content.
+  if (!isDialogKind(meta?.kind) && !isOverlayLayer(overlay.layer)) {
+    ctx.log.debug('overlay state opened content in the page flow', {
+      state: ctx.state,
+      content: overlay.selector,
+    });
     return null;
   }
   const trigger = meta?.triggerSelector;
