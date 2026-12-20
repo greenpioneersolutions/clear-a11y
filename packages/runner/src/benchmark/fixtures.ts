@@ -1,9 +1,13 @@
 import { startStaticServer } from '@clear-a11y/browser';
 import type { ClearA11yConfigInput } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
+import type { PageTitleView } from '../page-titles.js';
 import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
-import { runBenchmark } from './run.js';
+import { pagePathOf } from './match.js';
+import { applySitePasses } from './page-sets.js';
+import { collectFindings } from './run.js';
+import { scoreBenchmark } from './score.js';
 import type { BenchmarkResult } from './types.js';
 
 export interface FixtureBenchmarkOptions extends Omit<ScannerOptions, 'config'> {
@@ -45,17 +49,22 @@ export async function runFixtureBenchmark(
     const tally = createGapTally({
       pageOf: (u) => (u.startsWith(base) ? u.slice(base.length) : u),
     });
-    const result = await runBenchmark({
+    // Title views per page, for the checks that compare the pages of a fixture set.
+    const views = new Map<string, PageTitleView[]>();
+    const byPage = await collectFindings({
       expected,
       baseUrl: base,
-      label: options.label,
       concurrency: options.concurrency,
       scan: async (url) => {
         const scan = await scanner.scanUrl(url);
         tally.add(scan);
+        if (scan.titleViews?.length) views.set(pagePathOf(url, base), scan.titleViews);
         return scan.findings;
       },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
+    });
+    const result = scoreBenchmark(expected, applySitePasses(byPage, expected, views, base), {
+      label: options.label,
     });
     return { ...result, gaps: tally.summary() };
   } finally {

@@ -51,6 +51,8 @@ import {
 import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
+import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
 import { withTimeout } from './timeout.js';
 
 export const VERSION: string = (
@@ -107,6 +109,11 @@ export interface PageScanResult {
    * core's `incompletePagesField` / `orderIncompletePages`.
    */
   incompletePages?: IncompletePage[];
+  /**
+   * The page's title, main heading and a content hash, read once in the default state of the first
+   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
+   */
+  titleViews?: PageTitleView[];
 }
 
 export interface Scanner {
@@ -148,9 +155,12 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   // the default state: hover-revealed links checked from the keyboard (states + keyboard, #131).
   // Each is asked first, on the loaded page, whether the page needs it, so most pages skip the
   // extra page load.
-  const crossEngine: CrossEngineStep[] = hoverLinkCheckEnabled(engines, statesEnabled)
-    ? [createHoverLinkCheck()]
-    : [];
+  // Runner steps of the same kind: stale titles after a client-side route change (#203).
+  const titleChecks = routeTitleCheckEnabled(engines);
+  const crossEngine: CrossEngineStep[] = [
+    ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
+    ...(titleChecks ? [createRouteTitleCheck()] : []),
+  ];
 
   async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
     const opened = await session.newPage(viewport);
@@ -206,6 +216,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
 
     let states: DiscoveredState[] = [DEFAULT_STATE];
     page.title = await base.page.title().catch(() => '');
+    // Titles are compared across pages after the scan (siteTitlePass): read once per page.
+    if (titleChecks && viewport === config.viewports[0]) {
+      const view = await readTitleView(base.page, viewport.name).catch(() => undefined);
+      if (view) (out.titleViews ??= []).push({ ...view, url });
+    }
     if (discover !== noStates) {
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
       // pristine (no leftover hover, focus, route guard or submitted values).
@@ -390,6 +405,7 @@ export async function collectScan(
 ): Promise<CollectedScan> {
   const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [], checked: [] };
   const incompletePages: IncompletePage[] = [];
+  const titleViews: PageTitleView[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -406,6 +422,7 @@ export async function collectScan(
     all.pages.push(...r.pages);
     all.errors.push(...r.errors);
     all.resolved.push(...(r.resolved ?? []));
+    titleViews.push(...(r.titleViews ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
   }
@@ -415,9 +432,13 @@ export async function collectScan(
     errors: all.errors,
     incompletePages,
   });
+  // Titles compared across pages: shared titles, and one question per shared title (#203).
+  const findings = routeTitleCheckEnabled(scanner.engines)
+    ? siteTitlePass(all.findings, titleViews)
+    : all.findings;
   return {
     ...all,
-    findings: finalizeFindings(all.findings),
+    findings: finalizeFindings(findings),
     ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
     ...incompletePagesField(incompletePages),
   };

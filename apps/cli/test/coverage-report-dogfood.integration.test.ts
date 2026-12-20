@@ -136,23 +136,28 @@ describe('coverage map dogfood (integration)', () => {
   });
 
   it('passes a full Clear A11Y scan at desktop and 320 px: zero findings', async () => {
-    const result = await scan({
-      targets: urls,
-      session,
-      config: {
-        viewports: [
-          { name: 'desktop', width: 1280, height: 800 },
-          { name: 'reflow', width: 320, height: 256 },
-        ],
-      },
-    });
-    const summary = result.findings.map(
-      (f) =>
-        `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.url} ${f.page.viewport}]: ${f.message}`,
-    );
-    expect(result.errors).toEqual([]);
-    expect(result.pages.map((p) => p.error)).toEqual(result.pages.map(() => undefined));
-    expect(summary).toEqual([]);
+    // Each map is its own deliverable, opened on its own: one scan each, so the scan never
+    // compares them as pages of one site (the full and the empty map share a title).
+    for (const url of urls) {
+      const result = await scan({
+        targets: [url],
+        session,
+        config: {
+          viewports: [
+            { name: 'desktop', width: 1280, height: 800 },
+            { name: 'reflow', width: 320, height: 256 },
+          ],
+        },
+      });
+      const summary = result.findings.map(
+        (f) =>
+          `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.url} ${f.page.viewport}]: ${f.message}`,
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.pages.map((p) => p.error)).toEqual(result.pages.map(() => undefined));
+      expect(result.pages.length).toBeGreaterThan(0);
+      expect(summary).toEqual([]);
+    }
   }, 600_000);
 
   it('does not overflow the page sideways at 320 px', async () => {

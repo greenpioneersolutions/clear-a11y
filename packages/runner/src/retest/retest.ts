@@ -30,7 +30,9 @@ import { nativeEngines } from '../app/engines.js';
 import { scanApp, type AppScanOptions } from '../app/scan-app.js';
 import { assertLandedOnTarget } from '../egress.js';
 import { createEngines } from '../engines.js';
+import { RUNNER_ENGINE } from '../page-titles.js';
 import { scanRepo, type RepoScanOptions } from '../repo.js';
+import { routeTitleCheckEnabled } from '../route-titles.js';
 import { allRules } from '../rules.js';
 import {
   collectScan,
@@ -307,7 +309,11 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
       : reopen.urls;
     const collected = await collectScan(scanner, urls, { ...options, log });
     const findings = collected.findings;
-    const ran = scanner.engines.map((e) => e.name);
+    // The runner's own title checks (site pass, route step) ran when engine-at did.
+    const ran = [
+      ...scanner.engines.map((e) => e.name),
+      ...(routeTitleCheckEnabled(scanner.engines) ? [RUNNER_ENGINE] : []),
+    ];
     const verifiers = new Map(
       (options.verifiers ?? FIX_VERIFIERS).map((v) => [v.ruleId, v] as const),
     );

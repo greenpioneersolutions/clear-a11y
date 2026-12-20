@@ -105,6 +105,8 @@ Page title (2.4.2), read once per page:
 | `at/page-title-multiple`       | 2.4.2 | `needs-review` | More than one `<title>`, and a later one fits the page better than the first (the one browsers use)         |
 | `at/page-title-site-name-only` | 2.4.2 | `needs-review` | Inner page titled with only the site name, or only the site part of its heading                             |
 
+Titles compared across pages and routes need the whole scan, so `@clear-a11y/runner` runs them when engine-at runs, and its findings name `runner` as their engine ([runner README](../../runner/README.md#page-titles-across-pages-and-routes)): `at/page-title-duplicate` (`needs-review`, different pages that share one title) and `at/page-title-route-unchanged` (`likely`, a single-page app route that keeps the old title). The runner also asks the questions above once per shared title, not once per page.
+
 ## Configuration
 
 All options live under `at` in `clear-a11y` config:

@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-route-unchanged-pages/orders.html",
+  "title": "Order history route of the same app; the set's stale title is logged on the account page",
+  "correctPattern": true,
+  "issues": []
+}
