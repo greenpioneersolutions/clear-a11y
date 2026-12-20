@@ -36,11 +36,36 @@ For each finding the overlay:
 - outlines the element on the page (scrolled into view),
 - shows the finding's message, WCAG success criterion, tier and, for `needs-review` items, the yes/no question,
 - for keyboard findings, draws the focus path on the page as numbered stops, with backward jumps dashed in red,
-- offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**.
+- offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**,
+- for a problem repeated on other pages or in other components, says how often it appears and lets you apply your verdict to all of them (see [the next section](#the-same-problem-on-many-pages)).
 
 The panel sits in the corner farthest from the element. When you move keyboard focus on the page to something the panel covers, the panel moves to another corner so it never hides focus. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something else you need to see.
 
 When a finding was seen in a hidden state (an open menu, a dialog, a form after submitting), the page is put back in that state first, using the same state explorer the scan used. If the state can't be reopened, the panel says so and you can open it yourself.
+
+## The same problem on many pages
+
+Real sites repeat the same broken component on many pages: the header, the footer, a card, a form field from a design system. Guided review shows such a problem once, as "This problem appears 23 times on 9 pages", and you judge that one, the representative. Under the verdict buttons, **Apply your verdict to** offers:
+
+| Choice                                         | What happens                                                                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **All 23 instances** (the default)             | Every other instance gets the same verdict and is not shown.                                                                            |
+| **All 23, then spot-check 2 of them**          | Every other instance but two gets the verdict. Two random instances open next, on other pages where possible. Offered from 4 instances. |
+| **This one only; judge the others one by one** | Only this instance is decided. Every other instance joins the queue on its own.                                                         |
+
+The panel remembers your last choice for the next repeated problem.
+
+**Spot-checks protect the group.** If a spot-check gets a different verdict than the group (Agree where the group was Disagree, or the other way), the group verdict is withdrawn from every instance you didn't see, and they all join the queue to be judged one by one. The panel tells you so. Skipping a spot-check changes nothing.
+
+**What counts as the same problem.** Two findings are the same problem when they have the same rule and the same target signature: the source location when the scan knows it, else the element's HTML structure with text and ids removed, else its selector. The rules lean toward splitting: a split costs you one more question, a wrong merge would put your verdict on a different problem. See [the instance key decision](decisions/2026-12-20-instance-key.md).
+
+**Rules that keep verdicts honest:**
+
+- A verdict you gave on an instance itself (a spot-check, or one judged one by one) is never overwritten by a group verdict. Going back to the representative and choosing again replaces only the verdicts the group applied.
+- **Skip** never spreads. Skipping the representative withdraws an earlier group verdict, and the other instances stay "not reviewed".
+- A representative decided outside a group (an answer imported from the HTML report, or a session from before this feature) speaks only for itself: the other instances are queued one by one.
+
+Each instance still gets its own verdict, so the audit report, calibration data and counts stay per finding (ADR 0019 is unchanged). In the audit report, an instance that got the group's verdict without being shown says "Decided: for the group". The review time per item counts only the items you saw, so a group verdict shows up as time saved.
 
 ## Keyboard shortcuts
 
@@ -62,6 +87,7 @@ Single-letter keys only work while focus is in the panel and not in a text field
 1. Pages with `needs-review` findings first, then pages whose least certain finding is `likely`, then pages with only violations.
 2. Within a page: the default state first, then each hidden state. Each page and state is loaded once.
 3. Within a page state: `needs-review`, then `likely`, then `violation` (a quick confirm).
+4. A problem repeated on several pages is shown once, on the first page in this order. Its spot-checks open right after you decide it; then the queue goes on where it was.
 
 ## Log an issue the scan missed
 
@@ -135,12 +161,12 @@ The page is untrusted. The overlay only acts on real key presses and clicks, and
 
 Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
 
-| File               | What it is                                                                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts, time per item, new issues (with their sanitized page copy). |
-| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                 |
-| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                       |
-| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                      |
+| File               | What it is                                                                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts, group decisions, time per item, new issues (with their sanitized page copy). |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                  |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                        |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                       |
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
@@ -148,7 +174,9 @@ The audit report lists confirmed findings, issues you logged, rejected findings,
 
 ## Calibration format
 
-`calibration.json` uses the desktop app's export format (`format: "clear-a11y-calibration"`, version 1). Each answer has `answer` (`yes`, `no` or `skip`, following the question convention above: `no` means a barrier) and, from guided review, `verdict` (`confirmed`, `rejected` or `skipped`).
+`calibration.json` uses the desktop app's export format (`format: "clear-a11y-calibration"`, version 1). Each answer has `answer` (`yes`, `no` or `skip`, following the question convention above: `no` means a barrier) and, from guided review, `verdict` (`confirmed`, `rejected` or `skipped`). An answer copied from a group verdict to an instance you didn't see also has `appliedFromGroup`, the group's instance key, so tuning can weigh it apart from answers given on the element itself.
+
+In `session.json`, such a verdict has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. Sessions without `groups` still load.
 
 ## Options
 

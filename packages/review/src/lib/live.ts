@@ -28,9 +28,16 @@ import {
   type OverlayItem,
   type OverlayMessage,
 } from './overlay/types.js';
-import { buildQueue, groupOf, nextPending, startIndex } from './queue.js';
-import { VerdictValueSchema, type QueueItem, type ReviewSession } from './schema.js';
-import { addManualFinding, applyVerdict, recordRun, setCursor, sessionStats } from './session.js';
+import { decideItem, groupModesFor } from './groups.js';
+import { buildQueue, groupOf, nextIndex, startIndex } from './queue.js';
+import {
+  GroupModeSchema,
+  VerdictValueSchema,
+  type GroupMode,
+  type QueueItem,
+  type ReviewSession,
+} from './schema.js';
+import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
 
 const TIER_LABEL = { violation: 'Violation', likely: 'Likely', 'needs-review': 'Needs review' };
@@ -42,6 +49,7 @@ const MessageSchema = z.discriminatedUnion('type', [
     findingId: z.string().min(1).max(200),
     verdict: VerdictValueSchema,
     note: z.string().max(4000).optional(),
+    mode: GroupModeSchema.optional(),
   }),
   z.object({ type: z.literal('back') }),
   z.object({ type: z.literal('finish') }),
@@ -69,6 +77,35 @@ export function overlayConfig(token: string): OverlayConfig {
   };
 }
 
+/** What the overlay says about a queued finding's group, if it has one. Pure. */
+function overlayGroup(item: QueueItem, lastMode: GroupMode): OverlayItem['group'] {
+  const g = item.group;
+  if (!g) return undefined;
+  const base = { instances: g.instances, pages: g.pages, role: g.role };
+  if (g.role === 'representative') {
+    const modes = groupModesFor(g.instances);
+    // Re-deciding shows the mode chosen before; otherwise the tester's last choice.
+    const wanted = g.decision?.representative === item.finding.id ? g.decision.mode : lastMode;
+    return { ...base, modes, mode: modes.includes(wanted) ? wanted : 'all' };
+  }
+  if (g.role === 'spot-check' && g.decision) {
+    const n = g.decision.spotChecks.indexOf(item.finding.id) + 1;
+    return {
+      ...base,
+      groupVerdict: g.decision.verdict,
+      ...(n > 0 ? { check: { n, of: g.decision.spotChecks.length } } : {}),
+    };
+  }
+  return base;
+}
+
+export interface OverlayItemExtras {
+  /** The group mode the tester chose last (default `all`). */
+  mode?: GroupMode;
+  /** What the last verdict did to other instances. */
+  notice?: string;
+}
+
 /** What the overlay shows for a queued finding. Pure. */
 export function toOverlayItem(
   item: QueueItem,
@@ -76,8 +113,10 @@ export function toOverlayItem(
   total: number,
   pending: number,
   stateNote?: string,
+  extras: OverlayItemExtras = {},
 ): OverlayItem {
   const f = item.finding;
+  const group = overlayGroup(item, extras.mode ?? 'all');
   const criteria = f.wcag.length
     ? f.wcag
         .map((sc) => {
@@ -120,6 +159,8 @@ export function toOverlayItem(
         }
       : {}),
     ...(stateNote ? { stateNote } : {}),
+    ...(group ? { group } : {}),
+    ...(extras.notice ? { notice: extras.notice } : {}),
   };
 }
 
@@ -204,6 +245,13 @@ export interface LiveReviewOptions {
   onShow?(event: ShowEvent): void | Promise<void>;
   /** Milliseconds clock (tests). */
   clock?: () => number;
+  /**
+   * Show the same problem repeated across pages once, with a group verdict (default true). `false`
+   * queues every finding on its own.
+   */
+  groups?: boolean;
+  /** Random numbers in [0, 1) for choosing spot-checks (tests). */
+  random?: () => number;
 }
 
 export interface LiveReviewResult {
@@ -223,7 +271,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   const log = options.log ?? silentLogger;
   const config = resolveConfig(options.config);
   let session = options.session;
-  let queue = buildQueue(session);
+  const groups = options.groups !== false;
+  let queue = buildQueue(session, { groups });
   let index = startIndex(session, queue);
   if (index === -1) return { session, reason: 'empty' };
 
@@ -274,6 +323,10 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   let stateNote: string | undefined;
   /** Time on screen for items left with Previous, added when they are decided. */
   const carried = new Map<string, number>();
+  /** The group mode chosen last, offered again for the next group. */
+  let lastMode: GroupMode = 'all';
+  /** What the last verdict did to other instances, shown with the next item. */
+  let notice: string | undefined;
   const loop = async (): Promise<LiveReviewResult['reason']> => {
     for (;;) {
       const item = queue[index] as QueueItem;
@@ -297,9 +350,13 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
       const pending = queue.filter((q) => !q.verdict).length;
       await showInOverlay(
         page,
-        toOverlayItem(item, index + 1, queue.length, pending, stateNote),
+        toOverlayItem(item, index + 1, queue.length, pending, stateNote, {
+          mode: lastMode,
+          ...(notice ? { notice } : {}),
+        }),
         token,
       );
+      notice = undefined;
       const shownAt = clock();
       session = setCursor(session, f.id);
       await persist();
@@ -319,17 +376,33 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           moved = true;
         } else if (e.type === 'verdict') {
           if (e.findingId !== f.id) continue; // stale or forged: not the item on screen
-          session = applyVerdict(session, {
-            findingId: f.id,
-            verdict: e.verdict,
-            ...(e.note ? { note: e.note } : {}),
-            timeSpentMs: clock() - shownAt + (carried.get(f.id) ?? 0),
-            now: new Date(clock()),
-          });
+          // The mode only counts for a group's representative, and only if it was offered,
+          // whatever the page sent.
+          const g = item.group;
+          const mode =
+            g?.role === 'representative' && e.mode && groupModesFor(g.instances).includes(e.mode)
+              ? e.mode
+              : undefined;
+          const decided = decideItem(
+            session,
+            {
+              findingId: f.id,
+              verdict: e.verdict,
+              ...(e.note ? { note: e.note } : {}),
+              ...(mode ? { mode } : {}),
+              timeSpentMs: clock() - shownAt + (carried.get(f.id) ?? 0),
+              now: new Date(clock()),
+              ...(options.random ? { random: options.random } : {}),
+            },
+            { groups },
+          );
+          session = decided.session;
+          notice = decided.notice;
+          if (mode) lastMode = mode;
           carried.delete(f.id);
           await persist();
-          queue = buildQueue(session);
-          const after = nextPending(queue, index + 1);
+          queue = buildQueue(session, { groups });
+          const after = nextIndex(queue, f.id);
           if (after === -1) {
             session = setCursor(session, undefined);
             return 'complete';

@@ -25,6 +25,12 @@ export const CalibrationAnswerSchema = z.object({
   answer: z.enum(['yes', 'no', 'skip']),
   verdict: VerdictValueSchema.optional(),
   note: z.string().optional(),
+  /**
+   * The instance key of the group decision this answer was copied from (#177), when the tester
+   * judged another instance of the same problem and did not see this one. Lets tuning weigh such
+   * answers apart from ones given on the element itself. Optional, so older files still parse.
+   */
+  appliedFromGroup: z.string().optional(),
   answeredAt: z.string(),
   appVersion: z.string(),
 });
@@ -69,6 +75,7 @@ export function toCalibrationAnswer(
     answer: verdictToAnswer(verdict.verdict),
     verdict: verdict.verdict,
     ...(verdict.note ? { note: verdict.note } : {}),
+    ...(verdict.group?.applied ? { appliedFromGroup: verdict.group.key } : {}),
     answeredAt: verdict.decidedAt,
     appVersion,
   });
