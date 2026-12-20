@@ -19,8 +19,10 @@ import type { StatusObservation } from './status-messages.js';
  * button that rewrites the text in place and leaves `<html lang>` alone, so a screen reader keeps
  * reading the new language with the old one's pronunciation. engine-at presses one such control
  * per page (in the default state, from a fresh load) and judges the page's language again.
- * Switchers that load another address are pages the crawler scans on their own; switchers hidden
- * in a menu need the state explorer to open it first (left for a runner change).
+ * Switchers that load another address are pages the crawler scans on their own. Switchers hidden
+ * in a menu, and `<select>` pickers, are tried by the state explorer: the runner hands it
+ * `loadLanguageSwitchPicker()` to name the languages, and engine-at judges the `language` state it
+ * records (`checkSwitchedState`).
  */
 
 /** Controls read per page, at most. */
@@ -199,6 +201,27 @@ export function judgeLanguageSwitch(
   return null;
 }
 
+/** Names the language a control switches the page to, or null (`switcherTarget`). */
+export type LanguageSwitchPicker = (
+  control: Pick<SwitcherCandidate, 'name' | 'lang' | 'hreflang'>,
+  pageLang: string | null,
+) => string | null;
+
+/**
+ * `switcherTarget` over the detector's languages, for the state explorer (#209): the runner passes
+ * it to engine-states, which tries switchers in menus and `<select>` pickers. Null when the
+ * detector can't be loaded (no language would be judged anyway).
+ */
+export async function loadLanguageSwitchPicker(): Promise<LanguageSwitchPicker | null> {
+  let detector: LanguageDetector;
+  try {
+    detector = await loadLanguageDetector();
+  } catch {
+    return null;
+  }
+  return (control, pageLang) => switcherTarget(control, pageLang, detector.languages);
+}
+
 /** Runs in the page (needs the page helpers): visible controls that may switch the language. */
 function readSwitcherCandidates(max: number): {
   pageLang: string;
@@ -328,13 +351,92 @@ export async function probeLanguageSwitcher(
       detector,
     );
     return result
-      ? [switchFinding(d.ctx, switcher, page.el.lang, page.texts, result, detector)]
+      ? [switchFinding(d.ctx, switcher, page.el.lang, page.texts, result, detector, 'button')]
       : [];
   } catch (err) {
     // The other checks' findings stand; only this probe is lost, and said so (ADR 0026).
     d.ctx.reportIncomplete?.('incomplete', { ruleId: pageLanguageMismatchRule.id });
     d.ctx.log.warn(`engine-at: language switcher probe failed on ${d.ctx.url}: ${String(err)}`);
     return [];
+  }
+}
+
+/**
+ * In a `language` state (#209): the state explorer reached it by choosing another language in a
+ * menu or a `<select>` (`ctx.stateMeta.language`). Judges the page's language against that
+ * language (`judgeLanguageSwitch`), and when the text now reads as it while `lang` still names
+ * another, reports on the control that switched it, in place of the page-level finding the
+ * language checks made in this state (one finding says `lang` is wrong). Otherwise returns
+ * `found` unchanged.
+ */
+export async function checkSwitchedState(
+  ctx: Pick<PageContext, 'page' | 'log' | 'url' | 'state' | 'viewport' | 'stateMeta'>,
+  found: Finding[],
+): Promise<Finding[]> {
+  const meta = ctx.stateMeta;
+  const selector = meta?.triggerSelector;
+  if (meta?.kind !== 'language' || !meta.language || !selector) return found;
+  let detector: LanguageDetector;
+  try {
+    detector = await loadLanguageDetector();
+  } catch {
+    return found;
+  }
+  try {
+    const page = pageTextOf(await readPageLanguage(ctx.page));
+    if (!page) return found;
+    const { target, name, control } = meta.language;
+    const result = judgeLanguageSwitch({ target, lang: page.el.lang, texts: page.texts }, detector);
+    if (!result) return found;
+    const html = await ctx.page
+      .evaluate((sel) => {
+        const el = document.querySelector(sel);
+        return el ? window.__clearA11y!.snippet(el) : '';
+      }, selector)
+      .catch(() => '');
+    const switcher: LanguageSwitcher = { selector, html, name, lang: '', hreflang: '', target };
+    return replacePageFinding(
+      found,
+      switchFinding(ctx, switcher, page.el.lang, page.texts, result, detector, control),
+    );
+  } catch (err) {
+    ctx.log.warn(`engine-at: switched language not judged on ${ctx.url}: ${String(err)}`);
+    return found;
+  }
+}
+
+/** Pure: `found` without its at/page-language-mismatch findings, plus `finding`. */
+export function replacePageFinding(found: readonly Finding[], finding: Finding): Finding[] {
+  return [...found.filter((f) => f.ruleId !== pageLanguageMismatchRule.id), finding];
+}
+
+/** How the language was switched: a button on the page, an item in a menu, or a select option. */
+export type SwitchControlKind = 'button' | 'menu' | 'select';
+
+/** Pure: what the person did, for the message ("After …") and the question. */
+export function switchedBy(
+  kind: SwitchControlKind,
+  name: string,
+): {
+  message: string;
+  question: string;
+} {
+  switch (kind) {
+    case 'menu':
+      return {
+        message: `choosing ${quote(name)} in the language menu`,
+        question: `choosing ${quote(name)} in the language menu`,
+      };
+    case 'select':
+      return {
+        message: `choosing ${quote(name)} in the language picker`,
+        question: `choosing ${quote(name)} in the language picker`,
+      };
+    default:
+      return {
+        message: `pressing the language switcher ${quote(name)}`,
+        question: `pressing ${quote(name)}`,
+      };
   }
 }
 
@@ -348,8 +450,10 @@ function switchFinding(
   texts: string[],
   result: SwitchResult,
   detector: LanguageDetector,
+  control: SwitchControlKind,
 ): Finding {
   const target = switcher.target;
+  const by = switchedBy(control, switcher.name);
   const declared = primaryLanguage(lang) ?? lang;
   const sample = texts.join(' ');
   const reads =
@@ -362,14 +466,15 @@ function switchFinding(
     name: switcher.name,
     tier,
     confidence: tier === 'likely' ? 0.75 : 0.5,
-    message: `After pressing the language switcher ${quote(switcher.name)}, the page's text ${reads}, for example ${quote(sample)}, but the page still says its language is ${languageName(declared)} (lang="${lang}"). Screen readers keep reading the page with ${languageName(declared)} pronunciation.`,
-    question: `After pressing ${quote(switcher.name)}, is most of this page in ${languageName(target)}? If yes, the switcher should also set the page's lang to "${target}".`,
+    message: `After ${by.message}, the page's text ${reads}, for example ${quote(sample)}, but the page still says its language is ${languageName(declared)} (lang="${lang}"). Screen readers keep reading the page with ${languageName(declared)} pronunciation.`,
+    question: `After ${by.question}, is most of this page in ${languageName(target)}? If yes, the switcher should also set the page's lang to "${target}".`,
     fix: `When the language changes, update the page's language in the same step: set \`document.documentElement.lang\` to "${target}" (or let your framework set \`<html lang>\` from the active locale), and set it back when switching back.`,
     evidence: {
-      html: switcher.html,
+      ...(switcher.html ? { html: switcher.html } : {}),
       data: {
         basis: result.basis,
         trigger: 'language-switcher',
+        control,
         switcher: switcher.selector,
         switcherName: switcher.name,
         target,

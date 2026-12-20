@@ -1,9 +1,13 @@
+import { createFinding, type Finding } from '@clear-a11y/core';
 import { loadLanguageDetector } from './language-detector.js';
 import {
   judgeLanguageSwitch,
   labelNames,
+  loadLanguageSwitchPicker,
   normalizeLabel,
   pickLanguageSwitcher,
+  replacePageFinding,
+  switchedBy,
   switcherTarget,
   type SwitcherCandidate,
 } from './language-switcher.js';
@@ -156,5 +160,51 @@ describe('judgeLanguageSwitch', () => {
   it('skips a page with no lang', async () => {
     const d = await loadLanguageDetector();
     expect(judgeLanguageSwitch({ target: 'fr', lang: null, texts: [FR] }, d)).toBeNull();
+  });
+});
+
+describe('loadLanguageSwitchPicker', () => {
+  it('names the language of a switcher over the detector’s languages, for the state explorer', async () => {
+    const pick = await loadLanguageSwitchPicker();
+    expect(pick).not.toBeNull();
+    expect(pick!(control('Français', { lang: 'fr' }), 'en')).toBe('fr');
+    expect(pick!(control('Deutsch'), 'en')).toBe('de');
+    expect(pick!(control('English', { lang: 'en' }), 'en')).toBeNull();
+    expect(pick!(control('Opening hours'), 'en')).toBeNull();
+  });
+});
+
+describe('switchedBy', () => {
+  it('says how the language was switched: a button, a menu item or a select option', () => {
+    expect(switchedBy('button', 'Français')).toEqual({
+      message: 'pressing the language switcher "Français"',
+      question: 'pressing "Français"',
+    });
+    expect(switchedBy('menu', 'Français').message).toBe('choosing "Français" in the language menu');
+    expect(switchedBy('select', 'Français').question).toBe(
+      'choosing "Français" in the language picker',
+    );
+  });
+});
+
+describe('replacePageFinding', () => {
+  const finding = (ruleId: string, selector: string): Finding =>
+    createFinding({
+      ruleId,
+      wcag: ['3.1.1'],
+      tier: 'likely',
+      confidence: 0.75,
+      engine: 'engine-at',
+      page: { url: 'http://localhost/', state: 'language#fr', viewport: 'desktop' },
+      target: { selector },
+      evidence: {},
+      message: 'm',
+    });
+
+  it('keeps one finding saying lang is wrong: the one on the control that switched it', () => {
+    const page = finding('at/page-language-mismatch', 'html');
+    const part = finding('at/part-language-mismatch', '#quote');
+    const onSwitch = finding('at/page-language-mismatch', '#lang-fr');
+    expect(replacePageFinding([page, part], onSwitch)).toEqual([part, onSwitch]);
   });
 });
