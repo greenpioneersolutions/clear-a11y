@@ -100,6 +100,18 @@ starlight-theme-select select {
 #starlight__search .pagefind-ui__search-input:not(:focus) {
   border-color: var(--sl-color-gray-3);
 }
+/*
+ * visual/control-text-not-resized (WCAG 1.4.4, failure F80): Pagefind sizes its controls in px
+ * (`calc(21px * var(--pagefind-ui-scale))`), so when people raise the browser's text size the
+ * page text grows but the search field and the "Load more results" button stay at 16.8px and
+ * 12.8px. The same sizes in rem follow the setting (21px and 16px times Pagefind's 0.8 scale).
+ */
+#starlight__search .pagefind-ui__search-input {
+  font-size: calc(1.3125rem * var(--pagefind-ui-scale));
+}
+#starlight__search .pagefind-ui__button {
+  font-size: calc(1rem * var(--pagefind-ui-scale));
+}
 #starlight__search .pagefind-ui__form::before,
 #starlight__search .pagefind-ui__result-link::after,
 #starlight__search .pagefind-ui__result-inner > .pagefind-ui__result-title::before,
