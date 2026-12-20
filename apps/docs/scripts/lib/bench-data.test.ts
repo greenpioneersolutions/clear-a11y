@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   benchRatio,
   buildBenchData,
+  markdownTableCell,
   parseBenchmarkFile,
   parseExternalFile,
   percent,
@@ -48,6 +49,14 @@ describe('formatting', () => {
       display: 'n/a',
       ratio: 'n/a',
     });
+  });
+
+  it('escapes table cells fully: backslashes, every pipe and every line break', () => {
+    expect(markdownTableCell('a | b | c')).toBe('a \\| b \\| c');
+    expect(markdownTableCell('path\\to\\file')).toBe('path\\\\to\\\\file');
+    // A backslash before a pipe must not cancel the pipe's escape and end the cell early.
+    expect(markdownTableCell('a\\|b')).toBe('a\\\\\\|b');
+    expect(markdownTableCell('one\ntwo\r\nthree\rfour')).toBe('one two three four');
   });
 
   it('writes run dates in UTC, whatever the locale', () => {

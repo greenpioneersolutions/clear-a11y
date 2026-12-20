@@ -63,9 +63,8 @@ export async function readBenchFiles(repoRoot: string): Promise<ReadBench> {
       if (result) history.push({ name: base, result });
     }
 
-  const files: BenchFiles | undefined = latest && {
-    latest,
-    history,
+  // Read every file before deciding, so one bad latest.json doesn't hide problems in the others.
+  const optional = {
     ...defined('final', await seeded('final')),
     ...defined('axeOnly', await seeded('axeOnly')),
     ...defined('baseline', await seeded('baseline')),
@@ -73,6 +72,7 @@ export async function readBenchFiles(repoRoot: string): Promise<ReadBench> {
     ...defined('external', await external('external')),
     ...defined('externalAxeOnly', await external('externalAxeOnly')),
   };
+  const files: BenchFiles | undefined = latest && { latest, history, ...optional };
   return { ...(files ? { files } : {}), problems };
 }
 

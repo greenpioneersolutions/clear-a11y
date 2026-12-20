@@ -526,7 +526,15 @@ export const README_BENCH_END = '<!-- BENCH:END -->';
 /** The precision the project holds `violation` findings to (AGENTS.md, "Definition of coverage"). */
 export const VIOLATION_PRECISION_TARGET = 0.95;
 
-const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+/**
+ * Text made safe for one GitHub Markdown table cell. Backslashes are escaped first, so a `\`
+ * already in the text can't swallow the escape we add before a `|`; line breaks become spaces.
+ */
+export const markdownTableCell = (s: string) =>
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r\n|\r|\n/g, ' ');
 const precisionCell = (r: BenchRatio) =>
   r.value === null ? 'n/a (no `violation` findings)' : r.ratio;
 
@@ -567,7 +575,7 @@ export function renderReadmeBench(data: BenchData): string {
       '| --- | --- | --- | --- | --- |',
       ...rows.map(
         ({ label, run: r }) =>
-          `| ${cell(label)} | ${r.recall.ratio} | ${precisionCell(r.precision)} | ${r.noise.display} | ${r.runDate} |`,
+          `| ${markdownTableCell(label)} | ${r.recall.ratio} | ${precisionCell(r.precision)} | ${r.noise.display} | ${r.runDate} |`,
       ),
     ].join('\n'),
   );
