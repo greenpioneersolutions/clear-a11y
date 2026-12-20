@@ -772,7 +772,10 @@ describe('engine-keyboard (integration)', () => {
       expect(summary(await scan('keyboard/overlay-focus-not-moved.html'))).toEqual([]);
       expect(
         summary(await scan('keyboard/overlay-focus-not-moved.html', dialogState('#open-help'))),
-      ).toEqual(['keyboard/overlay-focus-not-moved [likely] #help-dialog']);
+      ).toEqual([
+        'keyboard/overlay-focus-not-moved [likely] #help-dialog',
+        'keyboard/overlay-focus-not-contained [likely] #help-dialog',
+      ]);
     });
 
     it('never sends data, leaves the page or keeps a written setting while probing', async () => {
