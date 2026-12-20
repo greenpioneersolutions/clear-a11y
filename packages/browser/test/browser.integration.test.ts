@@ -8,6 +8,7 @@ import {
   gotoAndSettle,
   launchBrowser,
   memoryArtifactSink,
+  renderedLabelText,
   startStaticServer,
 } from '../src/index.js';
 
@@ -105,6 +106,34 @@ describe('shadow DOM helpers (integration)', () => {
       expect(await captureElement(ctx, result.deep[3]!, 'shadow-button')).toBe(
         'memory:shadow-button.png',
       );
+      await close();
+    } finally {
+      await session.close();
+      await server.close();
+    }
+  });
+});
+
+describe('labelPieces (integration)', () => {
+  it('reads the label people see: clipped text out, icon-font words out, CSS text in (#205)', async () => {
+    const server = await startStaticServer({ root: siteDir });
+    const session = await launchBrowser();
+    try {
+      const { page, close } = await session.newPage({ name: 'desktop', width: 1280, height: 800 });
+      await gotoAndSettle(page, server.url('at/label-in-name-rendered-ok.html'));
+      await ensureHelpers(page);
+      const read = async (sel: string) =>
+        renderedLabelText(
+          await page.evaluate(
+            (s) => window.__clearA11y!.labelPieces(document.querySelector(s)!),
+            sel,
+          ),
+        );
+      expect(await read('#price-list')).toBe('Download price list');
+      expect(await read('#filters')).toBe('');
+      expect(await read('#price-filter')).toBe('Filter by price (EUR)');
+      expect(await read('#delivery')).toBe('Read more');
+      expect(await read('#next')).toBe('Next');
       await close();
     } finally {
       await session.close();

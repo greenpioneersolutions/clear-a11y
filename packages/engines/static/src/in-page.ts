@@ -1,6 +1,11 @@
 import { installHelpers } from '@clear-a11y/browser/page-helpers';
 import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
+import {
+  collectLabelPieces,
+  labelMismatchSelectors,
+  refineLabelMismatches,
+} from './lib/label-mismatch.js';
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
 
@@ -26,5 +31,8 @@ export async function scanDocument(page: {
   const plain = [...new Set(findings.map((f) => f.target.selector))].filter(
     (s) => !s.includes('>>>'),
   );
-  return applySharedSelectors(findings, collectSharedSelectors(plain));
+  const shared = applySharedSelectors(findings, collectSharedSelectors(plain));
+  const selectors = labelMismatchSelectors(shared);
+  const pieces = collectLabelPieces(selectors);
+  return refineLabelMismatches(shared, new Map(selectors.map((s, i) => [s, pieces[i] ?? null])));
 }

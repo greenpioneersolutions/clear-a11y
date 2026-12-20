@@ -18,6 +18,18 @@ export {
 } from './session.js';
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
 export { installHelpers, ensureHelpers, selectorFor } from './helpers.js';
+export {
+  clipPathHidesAll,
+  clipRectHidesAll,
+  isHiddenPiece,
+  isIconFont,
+  isIconPiece,
+  primaryFontFamily,
+  renderedLabelText,
+  stripTrailingHint,
+  suggestName,
+} from './label-text.js';
+export type { ClipBox, LabelPiece } from './label-text.js';
 export { installAtRecorder } from './recorder.js';
 export type {
   Announcement,

@@ -9,6 +9,11 @@ import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
+import {
+  collectLabelPieces,
+  labelMismatchSelectors,
+  refineLabelMismatches,
+} from './label-mismatch.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 
 export { ENGINE_NAME };
@@ -37,6 +42,19 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
   await ensureHelpers(page);
   const shared = await page.evaluate(collectSharedSelectors, plain);
   return applySharedSelectors(findings, shared);
+}
+
+/**
+ * Checks axe's label-in-name results against the text the page draws (icon fonts, clipped text,
+ * one-letter symbols), so an icon-font ligature is not reported as a mismatch (#205).
+ */
+async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = labelMismatchSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const pieces = await page.evaluate(collectLabelPieces, selectors).catch(() => undefined);
+  if (!pieces) return findings;
+  return refineLabelMismatches(findings, new Map(selectors.map((s, i) => [s, pieces[i] ?? null])));
 }
 
 /**
@@ -71,13 +89,16 @@ export function createStaticEngine(): Engine {
         resultTypes: ['violations', 'incomplete'],
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);
-      const findings = await withSharedSelectors(
+      const findings = await withRenderedLabels(
         ctx.page,
-        mapAxeResults(results, {
-          url: ctx.url,
-          state: ctx.state,
-          viewport: ctx.viewport.name,
-        }),
+        await withSharedSelectors(
+          ctx.page,
+          mapAxeResults(results, {
+            url: ctx.url,
+            state: ctx.state,
+            viewport: ctx.viewport.name,
+          }),
+        ),
       );
 
       let shots = 0;

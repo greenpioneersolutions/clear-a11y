@@ -9,6 +9,7 @@ import type {
   Viewport,
 } from '@clear-a11y/core';
 import type { Page } from 'playwright';
+import type { LabelPiece } from './label-text.js';
 
 export interface Logger {
   debug(message: string, data?: Record<string, unknown>): void;
@@ -166,6 +167,13 @@ export interface PageHelpers {
   isFocusable(el: Element): boolean;
   rect(el: Element): Rect;
   snippet(el: Element, max?: number): string;
+  /**
+   * The element's text as it is drawn, piece by piece: text nodes and CSS `::before`/`::after`
+   * strings with their rendered box, font and clipping ancestors, and a break between blocks.
+   * Skips `display: none` and `visibility: hidden` text and the contents of menus and text areas.
+   * Turn it into the label a sighted user reads with `renderedLabelText` (label-text.ts).
+   */
+  labelPieces(el: Element): LabelPiece[];
 }
 
 declare global {

@@ -1,6 +1,13 @@
-import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
+import {
+  ensureHelpers,
+  isHiddenPiece,
+  renderedLabelText,
+  suggestName,
+  type LabelPiece,
+  type PageContext,
+} from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
-import { detectLabelInName, labelInNameRule } from '../rules/label-in-name.js';
+import { CONTENT_NAMED_ROLES, detectLabelInName, labelInNameRule } from '../rules/label-in-name.js';
 import {
   detectPlaceholderOnlyLabel,
   detectSelectOptionOnlyLabel,
@@ -28,17 +35,26 @@ function selectorOf(cdp: Cdp, objectId: string): Promise<string | undefined> {
   });
 }
 
-/** The text a sighted user reads as the control's label: its <label>s for fields, else its rendered text. */
-function visibleLabelOf(cdp: Cdp, objectId: string): Promise<string | undefined> {
-  return cdp.call(objectId, function (this: Element) {
+/**
+ * The rendered pieces of the text a sighted user reads as the control's label: its <label>s for
+ * fields, else its own text, ::before/::after content included. `renderedLabelText` turns them
+ * into the label (text clipped away and icon-font words left out).
+ */
+function visibleLabelPieces(cdp: Cdp, objectId: string): Promise<LabelPiece[] | undefined> {
+  return cdp.call(objectId, function (this: Element): LabelPiece[] {
+    const h = window.__clearA11y;
+    if (!h) return [];
     const el = this as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
     if (el.labels && el.labels.length > 0) {
-      return Array.from(el.labels)
-        .map((l) => l.innerText)
-        .join(' ');
+      const out: LabelPiece[] = [];
+      for (const l of Array.from(el.labels)) {
+        if (out.length) out.push({ kind: 'break' });
+        out.push(...h.labelPieces(l));
+      }
+      return out;
     }
-    if (el.matches('input, textarea, select')) return '';
-    return el.innerText ?? '';
+    if (el.matches('input, textarea, select')) return [];
+    return h.labelPieces(el);
   });
 }
 
@@ -169,24 +185,39 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     );
   }
 
-  // at/label-in-name
-  for (const { node, objectId, selector } of await nodesWithSelector(
+  // at/label-in-name: names given by aria-label or aria-labelledby, then names from content
+  // that hidden text splits (each with its own cap, so one kind can't crowd out the other).
+  const named = await nodesWithSelector(
     cdp,
     model,
     (n) => n.nameSource === 'aria-label' || n.nameSource === 'aria-labelledby',
-  )) {
-    const visibleLabel = (await visibleLabelOf(cdp, objectId)) ?? '';
-    if (!detectLabelInName({ ...node, visibleLabel })) continue;
+  );
+  const fromContents = await nodesWithSelector(
+    cdp,
+    model,
+    (n) => n.nameSource === 'contents' && CONTENT_NAMED_ROLES.has(n.role),
+  );
+  for (const { node, objectId, selector } of [...named, ...fromContents]) {
+    const pieces = (await visibleLabelPieces(cdp, objectId)) ?? [];
+    const visibleLabel = renderedLabelText(pieces);
+    const hiddenText = pieces.some((p) => isHiddenPiece(p) && p.kind === 'text' && !!p.text.trim());
+    if (!detectLabelInName({ ...node, visibleLabel, hiddenText })) continue;
+    const suggested = suggestName(visibleLabel, node.name);
+    const why =
+      node.nameSource === 'contents'
+        ? `its accessible name, built from its content including text that is hidden on screen, is ${quote(node.name)}`
+        : `its accessible name is ${quote(node.name)} (from ${node.nameSource})`;
     findings.push(
       atFinding(ctx, labelInNameRule, {
         selector,
         role: node.role,
         name: node.name,
-        confidence: 0.8,
-        message: `The ${node.role} shows ${quote(visibleLabel)} on screen but its accessible name is ${quote(node.name)} (from ${node.nameSource}). Speech-input users who say what they see cannot activate it.`,
+        confidence: node.nameSource === 'contents' ? 0.75 : 0.8,
+        message: `The ${node.role} shows ${quote(visibleLabel)} on screen but ${why}. Speech-input users who say what they see cannot activate it.`,
+        fix: `${labelInNameRule.fix} Suggested name: ${quote(suggested, 120)}.`,
         evidence: {
           axTree: axSnippet(model, node, [`name from ${node.nameSource}`]),
-          data: { visibleLabel, accessibleName: node.name },
+          data: { visibleLabel, accessibleName: node.name, suggestedName: suggested },
         },
       }),
     );

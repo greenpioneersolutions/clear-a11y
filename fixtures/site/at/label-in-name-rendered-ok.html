@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: names that contain the label people see</title>
+    <!-- Correct pattern for at/label-in-name, voice/no-match and static/label-content-name-mismatch:
+         each control's accessible name contains the text a sighted user reads as its label, once
+         text that isn't on screen, icon-font words and a hint in parentheses are set aside. -->
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      button { font: inherit; padding: 6px 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      /* An icon font: the word "tune" is drawn as one filter icon once the font loads. The page
+         is scanned offline, so the font never loads; its name is what tells it apart. */
+      .icon { font-family: "Material Symbols Outlined", sans-serif; font-size: 24px; }
+      .next::after { content: "Next"; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: names that contain the label people see</h1>
+      <!-- Text that is clipped away is not part of the visible label. -->
+      <p><a id="price-list" href="#prices" aria-label="Download price list">Download <span class="visually-hidden">winter</span> price list</a></p>
+      <!-- An icon-font word is an icon, not a label. -->
+      <p><button id="filters" type="button" aria-label="Filter results"><span class="icon">tune</span></button></p>
+      <!-- A hint in parentheses may be left out of the name (Understanding 2.5.3). -->
+      <p><button id="price-filter" type="button" aria-label="Filter by price">Filter by price (EUR)</button></p>
+      <!-- A single letter used as a symbol is not a text label. -->
+      <p><button id="close-panel" type="button" aria-label="Close panel">X</button></p>
+      <!-- Hidden words at the end of a name from content keep the visible words together. -->
+      <p><a id="delivery" href="#delivery-times">Read more<span class="visually-hidden"> about delivery times</span></a></p>
+      <!-- A label drawn with CSS that the name starts with. -->
+      <p><button id="next" class="next" type="button" aria-label="Next page"></button></p>
+      <h2 id="prices">Prices</h2>
+      <h2 id="delivery-times">Delivery times</h2>
+    </main>
+  </body>
+</html>
