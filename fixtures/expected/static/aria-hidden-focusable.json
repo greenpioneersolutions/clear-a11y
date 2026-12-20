@@ -1,0 +1,15 @@
+{
+  "page": "static/aria-hidden-focusable.html",
+  "title": "Product list: hidden image link that keyboard focus still reaches",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/aria-hidden-focusable#1",
+      "wcag": ["4.1.2"],
+      "selector": "#jacket-image-link",
+      "layer": "static",
+      "description": "The product image link is hidden with aria-hidden=true but is still in the Tab order, so keyboard and screen reader users land on a link that is announced with no name.",
+      "ruleId": "static/aria-hidden-focus"
+    }
+  ]
+}

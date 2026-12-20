@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-hidden-focus-ok.html",
+  "title": "Correct pattern: aria-hidden only on content that can't take focus",
+  "correctPattern": true,
+  "issues": []
+}
