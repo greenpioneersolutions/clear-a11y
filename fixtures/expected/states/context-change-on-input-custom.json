@@ -1,0 +1,39 @@
+{
+  "page": "states/context-change-on-input-custom.html",
+  "title": "Store settings: custom controls that act as soon as they change",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-custom#1",
+      "wcag": ["3.2.2"],
+      "selector": "#language",
+      "layer": "states",
+      "description": "Choosing a language in the custom language list (a select-only combobox) loads another page straight away, with no Go button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-custom#2",
+      "wcag": ["3.2.2"],
+      "selector": "#store-list",
+      "layer": "states",
+      "description": "Pressing Down Arrow in the store list selects the next store and loads its page at once, so keyboard users can't move through the list to read it.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-custom#3",
+      "wcag": ["3.2.2"],
+      "selector": "#prices-vat",
+      "layer": "states",
+      "description": "Turning on the \"Show prices with VAT\" switch submits the settings form, with no Save button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-custom#4",
+      "wcag": ["3.2.2"],
+      "selector": "#currency-usd | #currency-gbp | #currency",
+      "layer": "states",
+      "description": "Choosing another currency in the custom radio group loads another page straight away, with no warning.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

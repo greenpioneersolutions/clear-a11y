@@ -54,6 +54,23 @@ describe('states/context-change-on-input', () => {
     ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
   });
 
+  it('asks for review when Enter on a suggestion in an editable combobox loads a page or submits', () => {
+    expect(
+      detectContextChangeOnInput(obs({ navigations: ['http://x/?q=a'], acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
+    expect(
+      detectContextChangeOnInput(obs({ submitted: ['#search'], acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'form-submit', tier: 'needs-review' });
+    // Other changes after a suggestion stay likely: Enter doesn't explain a window or moved focus.
+    expect(
+      detectContextChangeOnInput(obs({ focusMovedTo: '#next', acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'focus-moved', tier: 'likely' });
+    // A select-only combobox (no suggestion) that loads a page is likely, as a native select is.
+    expect(detectContextChangeOnInput(obs({ navigations: ['http://x/?lang=nl'] }))).toMatchObject({
+      tier: 'likely',
+    });
+  });
+
   it('asks for review when most of the page is replaced', () => {
     expect(detectContextChangeOnInput(obs({ visibleBefore: 50, visibleRemoved: 40 }))).toEqual({
       kind: 'content-replaced',

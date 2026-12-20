@@ -62,21 +62,21 @@ Exploring must never change data on the site being scanned.
 - A route guard (`page.route`) is installed for discovery, for the engine's own run and for every replayed state, and stays for the life of the page. It aborts every non-GET request, and answers any main-frame navigation away from the page (another origin, path or query) with a local `204 No Content`, so the browser stays on the page and the request never reaches the server. Form posts are therefore evaluated in the page only.
 - Controls whose name matches a destructive pattern (`delete`, `remove`, `log out`, `sign out`, `buy`, `pay`, `purchase`, `checkout`, `unsubscribe`, `cancel subscription`, ...) are never clicked, and forms whose submit button has such a name are never submitted. Skipped controls are logged.
 - Links to other documents are never followed.
-- When it changes form controls to test SC 3.2.2 (choose another option, toggle a checkbox, type into a field), it never presses a submit button, `window.open()` is answered with `null` (no window opens), and destructive-looking controls and options are skipped. Any submit or navigation the page starts on its own is caught by the route guard above.
+- When it changes form controls to test SC 3.2.2 (choose another option, toggle a checkbox, switch or radio button, type into a field, step a slider; native controls and custom ones built with ARIA roles), it never presses a submit button, `window.open()` is answered with `null` (no window opens), and destructive-looking controls and options are skipped. Any submit or navigation the page starts on its own is caught by the route guard above.
 
 ## Options (`config.states`)
 
-| Option               | Default            | Meaning                                     |
-| -------------------- | ------------------ | ------------------------------------------- |
-| `maxStates`          | `10`               | Most states per page and viewport           |
-| `maxCandidates`      | `60`               | Most controls tried per page and viewport   |
-| `maxForms`           | `5`                | Most forms submitted per page               |
-| `maxInputs`          | `10`               | Most form controls changed per page (3.2.2) |
-| `candidateTimeoutMs` | `2000`             | Time allowed for one click, hover or submit |
-| `settleMs`           | `150`              | Wait after an action before comparing       |
-| `budgetMs`           | 80% of `timeoutMs` | Total discovery time per page and viewport  |
-| `viewports`          | all scanned        | Viewport names where discovery runs         |
-| `maxElements`        | `5000`             | Visible elements compared per snapshot      |
+| Option               | Default            | Meaning                                                      |
+| -------------------- | ------------------ | ------------------------------------------------------------ |
+| `maxStates`          | `10`               | Most states per page and viewport                            |
+| `maxCandidates`      | `60`               | Most controls tried per page and viewport                    |
+| `maxForms`           | `5`                | Most forms submitted per page                                |
+| `maxInputs`          | `10`               | Most form controls changed per page (3.2.2), native and ARIA |
+| `candidateTimeoutMs` | `2000`             | Time allowed for one click, hover or submit                  |
+| `settleMs`           | `150`              | Wait after an action before comparing                        |
+| `budgetMs`           | 80% of `timeoutMs` | Total discovery time per page and viewport                   |
+| `viewports`          | all scanned        | Viewport names where discovery runs                          |
+| `maxElements`        | `5000`             | Visible elements compared per snapshot                       |
 
 When a limit is reached, the remaining candidates are logged as not explored.
 

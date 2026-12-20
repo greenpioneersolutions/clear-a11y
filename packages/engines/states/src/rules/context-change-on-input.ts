@@ -7,7 +7,7 @@ export const contextChangeOnInputRule: RuleMeta = {
   tier: 'likely',
   title: 'Changing a form control causes a change of context',
   description:
-    'Choosing an option, ticking a box or typing into a field (without pressing a submit button) navigates to another page, submits the form, opens a window or dialog, or moves focus, and nothing on the page warned about it. Keyboard and screen reader users often change a value just to explore the options and are taken somewhere they did not choose to go.',
+    'Choosing an option, ticking a box, flipping a switch, moving a slider or typing into a field, in a native or a custom (ARIA) control and without pressing a submit button, navigates to another page, submits the form, opens a window or dialog, or moves focus, and nothing on the page warned about it. Keyboard and screen reader users often change a value just to explore the options and are taken somewhere they did not choose to go.',
   fix: 'Let people change values freely and start the change of context with an explicit button ("Go", "Apply", "Submit"). If the control must act on change, say so in visible text before it, for example in its label or hint.',
 };
 
@@ -32,6 +32,12 @@ export interface InputChangeObservation {
   visibleRemoved: number;
   /** Visible text around the control (label, hint, legend, form) may announce the behaviour. */
   warned: boolean;
+  /**
+   * The change was accepting a suggestion with Enter in an editable combobox (a search or
+   * autocomplete field). Enter in a text field is also how people submit, so a page load or a form
+   * submission after it may be what they expect: it is asked about, not reported as likely.
+   */
+  acceptedSuggestion?: boolean;
 }
 
 export interface InputContextChange {
@@ -59,15 +65,18 @@ export function mayAnnounceChange(text: string): boolean {
 /**
  * Pure analysis for states/context-change-on-input (SC 3.2.2). A form submission, navigation, new
  * window, modal or moved focus caused only by changing a value is `likely` (`needs-review` when
- * text near the control may have announced it). Most of the page being replaced is always
- * `needs-review`: it can be a legitimate filter.
+ * text near the control may have announced it). A form submission or page load right after Enter
+ * accepted a suggestion in an editable combobox is `needs-review` too. Most of the page being
+ * replaced is always `needs-review`: it can be a legitimate filter. Opening a list or showing
+ * suggestions is not a change of context, so it is never an input here.
  */
 export function detectContextChangeOnInput(obs: InputChangeObservation): InputContextChange | null {
   const tier: Tier = obs.warned ? 'needs-review' : 'likely';
+  const submitTier: Tier = obs.acceptedSuggestion ? 'needs-review' : tier;
   const form = obs.submitted[0];
-  if (form !== undefined) return { kind: 'form-submit', tier, detail: form };
+  if (form !== undefined) return { kind: 'form-submit', tier: submitTier, detail: form };
   const nav = obs.navigations[0];
-  if (nav !== undefined) return { kind: 'navigation', tier, detail: nav };
+  if (nav !== undefined) return { kind: 'navigation', tier: submitTier, detail: nav };
   const win = obs.windowsOpened[0];
   if (win !== undefined) return { kind: 'new-window', tier, detail: win };
   const modal = obs.modalsOpened[0];

@@ -9,6 +9,7 @@ import { createFinding, type Finding, type RuleMeta, type Tier } from '@clear-a1
 import { describe, performAction, reload, snapshot } from './actions.js';
 import { significant, type Candidate } from './classify.js';
 import { formAction, submitAndObserve, type FormMode } from './forms.js';
+import { mergeCandidates } from './custom-controls.js';
 import { collectInputs, inputWarned, probeInput } from './inputs.js';
 import {
   collectCandidates,
@@ -462,13 +463,18 @@ const INPUT_ACTION: Record<string, string> = {
   checkbox: 'Ticking or unticking',
   radio: 'Selecting',
   text: 'Typing into',
+  switch: 'Turning on or off',
+  combobox: 'Choosing',
+  listbox: 'Choosing',
+  slider: 'Moving',
 };
 
 /**
  * SC 3.2.2: changes each form control without submitting (choose another option, toggle a
- * checkbox or radio, type into a field and leave it) on a fresh, route-guarded page and looks for
- * a change of context: a submitted form, a navigation, a new window, a modal, moved focus, or most
- * of the page replaced.
+ * checkbox, switch or radio, type into a field and leave it, step a slider; native controls and
+ * custom ones built with ARIA roles) on a fresh, route-guarded page and looks for a change of
+ * context: a submitted form, a navigation, a new window, a modal, moved focus, or most of the page
+ * replaced.
  */
 async function checkInputs(ex: Explorer): Promise<void> {
   if (ex.opts.maxInputs === 0) return;
@@ -481,8 +487,13 @@ async function checkInputs(ex: Explorer): Promise<void> {
       return null;
     });
   if (!collected) return;
-  const { inputs, skipped } = collected;
-  for (const s of skipped) {
+  const inputs = mergeCandidates(
+    collected.inputs,
+    collected.custom,
+    DESTRUCTIVE_NAME,
+    ex.opts.maxInputs,
+  );
+  for (const s of collected.skipped) {
     ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
   }
   for (const input of inputs) {
@@ -497,8 +508,14 @@ async function checkInputs(ex: Explorer): Promise<void> {
     const change = detectContextChangeOnInput({ ...obs, warned });
     if (!change) continue;
     const label = input.name ? `"${input.name}"` : `\`${input.selector}\``;
-    const value = input.kind === 'select' ? ` the option "${input.valueLabel}" in` : '';
-    const action = `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}`;
+    const option = obs.chosen ?? input.valueLabel;
+    const value =
+      ['select', 'combobox', 'listbox'].includes(input.kind) && option
+        ? ` the option "${option}" in`
+        : '';
+    const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
+    const action = `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}${keys}`;
+    const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
     keep(
       ex,
       finding(ex, contextChangeOnInputRule, {
@@ -511,7 +528,10 @@ async function checkInputs(ex: Explorer): Promise<void> {
           change: change.kind,
           ...(change.detail ? { detail: change.detail } : {}),
           control: input.kind,
-          value: input.value,
+          ...(input.aria ? { aria: true } : {}),
+          value: obs.chosen ?? input.value,
+          ...(obs.keys?.length ? { keys: obs.keys } : {}),
+          ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
           visibleBefore: obs.visibleBefore,
           visibleRemoved: obs.visibleRemoved,
           warned,
@@ -521,7 +541,9 @@ async function checkInputs(ex: Explorer): Promise<void> {
               question:
                 change.kind === 'content-replaced'
                   ? `Is it clear to users, before they change ${label}, that most of the page will be replaced?`
-                  : `Does the text near ${label} tell users, before they change it, that doing so ${describeInputChange(change)}?`,
+                  : suggestion
+                    ? `Do people expect that choosing a suggestion in ${label} and pressing Enter ${describeInputChange(change)}, as a site search does?`
+                    : `Does the text near ${label} tell users, before they change it, that doing so ${describeInputChange(change)}?`,
             }
           : {}),
       }),

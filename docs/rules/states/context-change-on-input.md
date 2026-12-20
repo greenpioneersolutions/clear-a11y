@@ -12,7 +12,7 @@ tier: likely
 
 ## What it catches
 
-Changing the value of a form control, without pressing any submit button, changes the context:
+Changing the value of a form control, without pressing any submit button, changes the context. This covers native controls and custom ones built with ARIA roles (a select-only or editable combobox, a listbox, a switch, an ARIA checkbox or radio button, a slider):
 
 - the form is submitted;
 - another page loads (also a reload, or a new URL through the history API);
@@ -21,22 +21,30 @@ Changing the value of a form control, without pressing any submit button, change
 - focus jumps to another element (for example "auto-tab" when a short field is full);
 - most of the page is replaced (`needs-review`: it can be a legitimate filter).
 
-The classic example is a "jump menu": a country or language list that loads a page as soon as an option is chosen.
+The classic example is a "jump menu": a country or language list that loads a page as soon as an option is chosen. Custom selects do the same thing when choosing an option in their popup, or moving through a listbox with the arrow keys, loads a page.
+
+Opening a combobox's list, showing suggestions while someone types, or a tab panel that follows the arrow keys are changes of content, not of context, and are not reported. The [Understanding document](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html) lists what counts as a change of context: a new window, moved focus, a page load, or content that changes so much it changes the meaning of the page.
 
 ## Who it affects
 
-Keyboard users change a `<select>` with the arrow keys, and every arrow press is a change, so they are sent to the first option they pass. Screen reader users and people with cognitive disabilities often change a value just to explore the options and don't expect to be taken somewhere else. Moved focus makes people lose their place.
+Keyboard users change a `<select>` or a listbox with the arrow keys, and every arrow press is a change, so they are sent to the first option they pass. Screen reader users and people with cognitive disabilities often change a value just to explore the options and don't expect to be taken somewhere else. Moved focus makes people lose their place.
 
 ## How it's measured
 
-The state explorer collects visible, enabled form controls in DOM order (`states.maxInputs`, 10 by default): single selects, checkboxes, one unchecked radio button per group and text-like inputs. For each, on a freshly loaded page, it:
+The state explorer collects visible, enabled form controls in DOM order (`states.maxInputs`, 10 by default): single selects, checkboxes and switches, one unchecked radio button per group, text-like inputs and text areas, range inputs, and custom controls by ARIA role (`combobox`, single-select `listbox`, `checkbox`, `switch`, `radio`, `slider`; `aria-disabled` and `aria-readonly` ones are skipped). For each, on a freshly loaded page, it:
 
-1. focuses the control and changes it: chooses another option, clicks the checkbox or radio button, or types a value (a field with a short `maxlength` is filled to its maximum, because auto-submit and auto-tab usually trigger there), then leaves a text field so `change` fires;
+1. focuses the control and changes it the way its [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern expects:
+   - a select: chooses another option;
+   - a checkbox, switch or radio button (native or ARIA): clicks it;
+   - a text field or text area: types a value (a field with a short `maxlength` is filled to its maximum, because auto-submit and auto-tab usually trigger there), then leaves it so `change` fires;
+   - a slider or range input: presses Right Arrow once (Left Arrow at the maximum);
+   - a single-select listbox: presses Down Arrow once (Up Arrow from the last option), or clicks the next option when nothing in the listbox takes focus;
+   - a combobox whose popup is a listbox: presses Down Arrow twice (open the list, move to the next option), then Enter when an option is active. An editable combobox that shows no option is typed into like a text field. Comboboxes whose popup is a dialog, grid or tree (a date picker, for example) are left alone;
 2. records submit events and `form.submit()` calls, main-frame navigations, `window.open()` calls and popups, modal dialogs that appeared, where focus went, and how much of the page stopped being visible.
 
-It never presses a submit button. The [route guard](../../../packages/engines/states/README.md#safety-model) stays installed: non-GET requests are aborted and navigations to another document are answered locally with `204 No Content`, so nothing reaches the server and the browser stays on the page. `window.open()` is answered with `null`, so no window opens. Controls and options whose name looks destructive (`delete`, `pay`, `sign out`, ...) are skipped.
+It never presses a submit button. The [route guard](../../../packages/engines/states/README.md#safety-model) stays installed: non-GET requests are aborted and navigations to another document are answered locally with `204 No Content`, so nothing reaches the server and the browser stays on the page. `window.open()` is answered with `null`, so no window opens. Controls and options whose name looks destructive (`delete`, `pay`, `sign out`, ...) are skipped, including the option a combobox or listbox would land on.
 
-**Tier.** The change itself is observed, but SC 3.2.2 allows it when users were advised before using the control, and the engine can't be sure it saw every warning. So findings are `likely`, and `needs-review` (with a yes/no question) when text near the control (its label, hint, `aria-describedby` text, fieldset legend, or its form) may announce the behaviour, such as "updates automatically", "opens in a new window" or "the page reloads when you choose". Most of the page being replaced is always `needs-review`.
+**Tier.** The change itself is observed, but SC 3.2.2 allows it when users were advised before using the control, and the engine can't be sure it saw every warning. So findings are `likely`, and `needs-review` (with a yes/no question) when text near the control (its label, hint, `aria-describedby` text, fieldset legend, or its form) may announce the behaviour, such as "updates automatically", "opens in a new window" or "the page reloads when you choose". Most of the page being replaced is always `needs-review`. A page load or form submission right after Enter accepted a suggestion in an editable combobox is `needs-review` too: Enter in a text field is also how people submit, so a site search that opens the chosen result may be what they expect. The evidence lists the control kind (`aria: true` for ARIA controls), the option chosen and the keys pressed.
 
 Changes made only to the URL fragment (`#section`) and content that changes in place (a filtered list, a revealed hint) are not reported.
 
@@ -68,3 +76,5 @@ Start the change of context with an explicit button, or tell people before the c
 
 - Barrier: [`fixtures/site/states/context-change-on-input.html`](../../../fixtures/site/states/context-change-on-input.html) (choosing a country loads its page)
 - Correct pattern: [`fixtures/site/states/context-change-on-input-ok.html`](../../../fixtures/site/states/context-change-on-input-ok.html) (a Go button; filters change content in place)
+- Barrier: [`fixtures/site/states/context-change-on-input-custom.html`](../../../fixtures/site/states/context-change-on-input-custom.html) (custom controls: a select-only combobox and a listbox that load a page, a switch that submits the form, a radio group that loads a page)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-custom-ok.html`](../../../fixtures/site/states/context-change-on-input-custom-ok.html) (custom combobox, editable combobox, listbox, switch, radio group, sliders and a text area that change content in place)
