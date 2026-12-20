@@ -267,4 +267,22 @@ describe('matchAudit and scoreAudit', () => {
     expect(md).toContain('| Recall range once those are decided | 20.0% to 60.0% |');
     expect(md).toContain('nothing was sent anywhere');
   });
+
+  it('counts a decided issue under every criterion it lists, matched only where cited', () => {
+    const multi: AuditIssue[] = [
+      {
+        id: 'focus',
+        page: CART,
+        wcag: ['2.4.7', '2.4.11'],
+        description: 'focus ring hidden under the sticky footer',
+        selector: '#checkout',
+      },
+    ];
+    const s = scoreAudit('audit.csv', matchAudit(multi, byPage), byPage, new Date(0));
+    expect(s.matched).toBe(1);
+    expect(s.bySc).toEqual({
+      '2.4.7': { expected: 1, matched: 1, recall: 1 },
+      '2.4.11': { expected: 1, matched: 0, recall: 0 },
+    });
+  });
 });

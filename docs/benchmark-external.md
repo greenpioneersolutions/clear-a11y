@@ -134,12 +134,17 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 
 `needs-review` noise costs a reviewer a yes/no answer. It never fails a build, but too many questions make people ignore them, so it is tracked.
 
+## Results by page
+
+The report has a "Results by page" table: for each page with expected issues, how many were found, the rules whose findings matched them, the criteria of the issues that were missed, and the criteria of found issues that no matching finding cites. `latest.json` has the same detail per issue in `overall.matched` and `overall.missed`, so a match can be traced to the rule that earned it without scanning again.
+
 ## Gaps
 
 The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
 
 ## Caveats
 
+- **Issues with several criteria.** Since #187, an issue counts under every criterion it lists, and as matched under a criterion only when a matching finding cites it. Before that, it counted only under its first criterion, matched or not by findings on any of them. The tables above are from a run before the change; the next run's per-criterion rows and the ranked misses will move, while overall recall stays the same.
 - **`*` selectors.** None of the sources name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.
 - **Our mapping of GDS barriers to WCAG.** GDS doesn't give criteria. `fixtures/external/alphagov/wcag-map.json` maps each test from its name and markup, written before any scan. Changing it changes the score, visibly in review.
 - **ACT examples are fragments.** Many have no title, language or landmarks. Findings outside the rule's success criteria are reported as "outside scope" (577 on ACT pages) and not counted as noise.

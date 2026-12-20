@@ -39,7 +39,7 @@ The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `
 }
 ```
 
-- `wcag`: the first SC is the primary one (used for recall by SC). Others are accepted alternatives.
+- `wcag`: every SC the barrier fails. A finding that cites any of them can match. Recall by SC counts the issue under each listed SC, and as matched under an SC only when a matching finding cites that SC (overall recall counts it once), so list only criteria the barrier really fails.
 - `selector`: alternatives are separated by `|`. A finding matches when its selector equals or contains one of them (or vice versa). `*` matches any element.
 - `layer`: the engine layer we expect to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `ai`, `persona`, `repo`.
 - Correct-pattern pages have `"correctPattern": true` and no issues. Any finding on them is noise.
