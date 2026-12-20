@@ -206,6 +206,8 @@ export function engineKeyOf(engine: string): string | null {
   const layer = layerOf(engine);
   if (layer === 'repo') return null;
   if (layer === 'persona') return 'personas';
+  // The runner's site pass (titles compared across pages) runs when engine-at does.
+  if (layer === 'runner') return 'at';
   return layer;
 }
 

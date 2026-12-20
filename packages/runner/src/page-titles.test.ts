@@ -144,7 +144,8 @@ describe('duplicateTitleFinding', () => {
     const f = duplicateTitleFinding(group!);
     expect(f.ruleId).toBe('at/page-title-duplicate');
     expect(f.tier).toBe('needs-review');
-    expect(f.engine).toBe('engine-at');
+    // Produced by the runner's site pass, not by engine-at.
+    expect(f.engine).toBe('runner');
     expect(f.wcag).toEqual(['2.4.2']);
     expect(f.page.url).toBe('https://shop.test/help/delivery');
     expect(f.target.selector).toBe('title');
@@ -206,7 +207,7 @@ describe('collapseTitleQuestions', () => {
         wcag: ['2.4.2'],
         tier: 'likely',
         confidence: 0.8,
-        engine: 'engine-at',
+        engine: 'runner',
         page: { url: `https://shop.test${url}` },
         target: { selector: 'title' },
         message: 'The title stayed the same.',
@@ -249,7 +250,7 @@ describe('siteTitlePass', () => {
         wcag: ['2.4.2'],
         tier: 'likely',
         confidence: 0.8,
-        engine: 'engine-at',
+        engine: 'runner',
         page: { url: `https://shop.test${url}` },
         target: { selector: 'title' },
         message: 'The title stayed the same.',
@@ -321,10 +322,10 @@ describe('isStaleRouteTitle', () => {
 });
 
 describe('pageTitleSiteRules', () => {
-  it('are engine-at 2.4.2 rules: a question for shared titles, likely for stale routes', () => {
+  it('are 2.4.2 rules of the runner under at/ ids: a question for shared titles, likely for stale routes', () => {
     expect(pageTitleSiteRules.map((r) => [r.id, r.tier, r.engine])).toEqual([
-      ['at/page-title-duplicate', 'needs-review', 'engine-at'],
-      ['at/page-title-route-unchanged', 'likely', 'engine-at'],
+      ['at/page-title-duplicate', 'needs-review', 'runner'],
+      ['at/page-title-route-unchanged', 'likely', 'runner'],
     ]);
     expect(pageTitleDuplicateRule.wcag).toEqual(['2.4.2']);
   });

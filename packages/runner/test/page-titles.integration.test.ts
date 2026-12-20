@@ -28,6 +28,7 @@ describe('page titles across pages and routes (integration, #203)', () => {
       selector: 'title',
     });
     expect(finding.tier).toBe('needs-review');
+    expect(finding.engine).toBe('runner');
     expect(finding.page.url).toMatch(/page-title-duplicate\/delivery\.html$/);
     const pages = finding.evidence.data?.['pages'] as { url: string; heading?: string }[];
     expect(pages.map((p) => p.heading)).toEqual(['Delivery', 'Returns']);
@@ -57,6 +58,7 @@ describe('page titles across pages and routes (integration, #203)', () => {
       selector: 'title',
     });
     expect(finding.tier).toBe('likely');
+    expect(finding.engine).toBe('runner');
     expect(finding.evidence.data).toMatchObject({
       title: 'Order history – Northwind Shop',
       headingBefore: 'Order history',

@@ -1,14 +1,14 @@
 ---
 id: at/page-title-route-unchanged
 title: Title stays the same when a single-page app changes route
-engine: engine-at
+engine: runner
 wcag: [2.4.2]
 tier: likely
 ---
 
 # Title stays the same when a single-page app changes route
 
-**Rule:** `at/page-title-route-unchanged` · **WCAG:** 2.4.2 · **Tier:** `likely` · **Engine:** `engine-at` (run by the runner as a step on a fresh page load)
+**Rule:** `at/page-title-route-unchanged` · **WCAG:** 2.4.2 · **Tier:** `likely` · **Engine:** `runner` (a step of the site pass, on a fresh page load; it runs when engine-at runs)
 
 ## What it catches
 
@@ -31,6 +31,8 @@ On a fresh load of each page (default state, first viewport only, since titles d
 - and the title is the same as before.
 
 Only pages with a `<script>` and at least one link to another route get the extra page load. When the same stale title shows up on several pages of a scan, the findings become one, on the first page, listing every page (`evidence.data.pages`): one router causes it, so one fix solves it. Those pages then get no [`at/page-title-duplicate`](page-title-duplicate.md) question for the same title.
+
+The rule id is under `at/`, with the other page-title rules, but the finding's `engine` is `runner`: the runner's site pass produces it, not engine-at. It runs only when engine-at is part of the scan (`--engines at`).
 
 ## Who it affects
 

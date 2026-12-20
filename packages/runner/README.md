@@ -34,7 +34,7 @@ Cost grows with states x engines x viewports; `config.states.maxStates` (default
 
 ## Page titles across pages and routes
 
-Some 2.4.2 checks need more than one page view, so the runner runs them (#203). They report as `engine-at`, next to its one-page title rules, and only when engine-at is part of the scan.
+Some 2.4.2 checks need more than one page view, so the runner runs them (#203). Their findings name `runner` as their engine (it produced them; the rule ids stay under `at/`, next to engine-at's one-page title rules), and they run only when engine-at is part of the scan. Per-page findings that the site pass collapses keep the engine of the finding it keeps.
 
 - **Titles per page.** In the default state of the first viewport, the runner reads each page's title, main heading and a hash of the start of its main text (`PageScanResult.titleViews`).
 - **Shared titles.** After the last page, `siteTitlePass` (in `collectScan`, so `scan`, `scanUrls` and `retest` all run it) groups pages by title and asks one [`at/page-title-duplicate`](../../docs/rules/at/page-title-duplicate.md) question per title shared by different pages (addresses that differ only by query string or fragment are one page) whose heading or text differs.

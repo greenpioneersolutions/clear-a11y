@@ -7,6 +7,7 @@ import {
   isStaleRouteTitle,
   pageTitleRouteUnchangedRule,
   quote,
+  RUNNER_ENGINE,
   routeChange,
   shortPath,
   type PageTitleView,
@@ -249,7 +250,7 @@ export function routeTitleFinding(
     wcag: pageTitleRouteUnchangedRule.wcag,
     tier: pageTitleRouteUnchangedRule.tier,
     confidence: 0.8,
-    engine: AT_ENGINE,
+    engine: RUNNER_ENGINE,
     page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
     target: { selector: 'title' },
     message: `Following a link to ${shortPath(after.url)} changed the address and the main heading (from ${quote(before.heading ?? '', 60)} to ${quote(after.heading ?? '', 60)}) without loading a new page, but the title stayed ${title}. The browser tab, history and the title a screen reader announces still name the page you came from.`,
@@ -275,14 +276,14 @@ export function routeTitleFinding(
  * cancels every click the page's own script didn't take, so plain links never load a document;
  * the first link the page does take (a client-side router) is followed, and when the address and
  * main heading changed but the title didn't, it reports `at/page-title-route-unchanged`. Only
- * pages with a script and such a link pay for the extra load (`worthRunning`). Reports as
- * engine-at.
+ * pages with a script and such a link pay for the extra load (`worthRunning`). Its findings,
+ * errors and incomplete reports name the runner (`RUNNER_ENGINE`).
  */
 export function createRouteTitleCheck(deps: RouteTitleDeps = defaultDeps): CrossEngineStep {
   const firstViewport = (ctx: PageContext) =>
     ctx.viewport.name === (ctx.config.viewports[0]?.name ?? ctx.viewport.name);
   return {
-    name: AT_ENGINE,
+    name: RUNNER_ENGINE,
     mutatesPage: true,
     async worthRunning(ctx) {
       return ctx.state === 'default' && firstViewport(ctx) && deps.precheck(ctx);

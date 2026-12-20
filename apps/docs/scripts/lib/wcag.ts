@@ -29,6 +29,7 @@ export const LAYER_NAMES: Record<string, string> = {
   repo: 'Repo (source lint)',
   pdf: 'PDF documents (veraPDF)',
   native: 'Native apps (Appium)',
+  runner: 'Site pass (runner): checks that compare pages',
 };
 
 export const LAYER_ORDER = Object.keys(LAYER_NAMES);

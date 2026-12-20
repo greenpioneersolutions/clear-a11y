@@ -22,7 +22,7 @@ export function allRules(): RuleMeta[] {
     ...statesRules,
     ...visualRules,
     ...atRules,
-    // engine-at rules that compare pages, run by the runner (#203).
+    // Title rules that compare pages: the runner's site pass, run when engine-at runs (#203).
     ...pageTitleSiteRules,
     ...widgetsRules,
     ...voiceRules,

@@ -46,10 +46,10 @@ describe('routeCandidates', () => {
 });
 
 describe('createRouteTitleCheck', () => {
-  it('reports a route change that kept the title, as engine-at', async () => {
+  it('reports a route change that kept the title, as the runner', async () => {
     const d = deps({ before, after: stale, link: 'https://shop.test/settings' });
     const step = createRouteTitleCheck(d);
-    expect(step.name).toBe('engine-at');
+    expect(step.name).toBe('runner');
     expect(step.mutatesPage).toBe(true);
     const ctx = ctxIn();
     const [f, ...rest] = await step.run(ctx);

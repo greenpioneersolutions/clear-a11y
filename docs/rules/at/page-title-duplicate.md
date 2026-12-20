@@ -1,14 +1,14 @@
 ---
 id: at/page-title-duplicate
 title: Different pages share one title
-engine: engine-at
+engine: runner
 wcag: [2.4.2]
 tier: needs-review
 ---
 
 # Different pages share one title
 
-**Rule:** `at/page-title-duplicate` · **WCAG:** 2.4.2 · **Tier:** `needs-review` · **Engine:** `engine-at` (run by the runner, which sees every page of a scan)
+**Rule:** `at/page-title-duplicate` · **WCAG:** 2.4.2 · **Tier:** `needs-review` · **Engine:** `runner` (the site pass, which sees every page of a scan; it runs when engine-at runs)
 
 ## What it catches
 
@@ -32,6 +32,8 @@ One page view can't see this, so the runner checks it after the last page of a s
 Empty titles are left to [`static/document-title`](../static/document-title.md). The rule reports **one finding per shared title**, on the first of those pages in scan order, and lists every page with its heading in `evidence.data.pages`. When another finding already names the cause of the shared title, this rule adds nothing: [`at/page-title-site-name-only`](page-title-site-name-only.md) (the site name on every inner page) or [`at/page-title-route-unchanged`](page-title-route-unchanged.md) (a single-page app that never sets the title). Their findings, collapsed into one, list the pages.
 
 Scanning one page never fires this rule. Scan several pages (a list of URLs, or `--crawl`) to use it.
+
+The rule id is under `at/`, with the other page-title rules, but the finding's `engine` is `runner`: the runner's site pass produces it, not engine-at. It runs only when engine-at is part of the scan (`--engines at`).
 
 ## Who it affects
 

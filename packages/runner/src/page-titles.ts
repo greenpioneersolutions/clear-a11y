@@ -1,16 +1,19 @@
 import { createFinding, type Finding, type RuleMeta } from '@clear-a11y/core';
-import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 
 /**
  * Page titles compared across the pages and routes of one scan (2.4.2, #203 items 3 and 5). One
  * page view can't tell whether its title is shared with other pages or goes stale on a route
- * change, so these checks live in the runner, which sees every page. They report as engine-at,
- * next to its one-page title rules, so the 2.4.2 checks are one layer.
+ * change, so these checks live in the runner, which sees every page. Their findings name the
+ * runner as their engine (`RUNNER_ENGINE`); the rule ids stay under `at/`, next to engine-at's
+ * one-page title rules, because that is the name users see. They run when engine-at does.
  */
+
+/** The engine name on findings the runner itself produces (the site pass, the route step). */
+export const RUNNER_ENGINE = 'runner';
 
 export const pageTitleDuplicateRule: RuleMeta = {
   id: 'at/page-title-duplicate',
-  engine: AT_ENGINE,
+  engine: RUNNER_ENGINE,
   wcag: ['2.4.2'],
   tier: 'needs-review',
   title: 'Different pages share one title',
@@ -21,7 +24,7 @@ export const pageTitleDuplicateRule: RuleMeta = {
 
 export const pageTitleRouteUnchangedRule: RuleMeta = {
   id: 'at/page-title-route-unchanged',
-  engine: AT_ENGINE,
+  engine: RUNNER_ENGINE,
   wcag: ['2.4.2'],
   tier: 'likely',
   title: 'Title stays the same when a single-page app changes route',
@@ -162,7 +165,7 @@ export function duplicateTitleFinding(group: DuplicateTitleGroup): Finding {
     wcag: pageTitleDuplicateRule.wcag,
     tier: pageTitleDuplicateRule.tier,
     confidence: 0.5,
-    engine: AT_ENGINE,
+    engine: RUNNER_ENGINE,
     page: { url: first.url, state: 'default', viewport: first.viewport },
     target: { selector: 'title' },
     message: `${group.pages.length} different pages have the same title, ${title}: ${listPages(urls)}.${headings.length ? ` Their main headings differ (${headings.slice(0, LISTED_PAGES).join(', ')}).` : ''} Screen readers announce the title first, and it is what people see in browser tabs and history, so these pages sound and look the same.`,
