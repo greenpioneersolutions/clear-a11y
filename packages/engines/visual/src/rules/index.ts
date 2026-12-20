@@ -1,4 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { controlTextNotResizedRule } from './control-text-not-resized.js';
+import { textNotResizableRule } from './text-not-resizable.js';
 import { animatedImageWithoutPauseRule } from './animated-image-without-pause.js';
 import { linkColorOnlyRule } from './link-color-only.js';
 import { orientationLockedRule } from './orientation-locked.js';
@@ -17,6 +19,8 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  controlTextNotResizedRule,
+  textNotResizableRule,
   animatedImageWithoutPauseRule,
   linkColorOnlyRule,
   orientationLockedRule,

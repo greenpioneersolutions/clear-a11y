@@ -2,6 +2,7 @@ import { ensureHelpers, installHelpers, type Page } from '@clear-a11y/browser';
 import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
 import type { Box, TextBox } from './geometry.js';
+import type { FontMeasure } from './text-size.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 
 export interface ReflowCulprit {
@@ -112,7 +113,28 @@ export interface NewContent {
 
 /** In-page API installed as `window.__ca11yVisual`. */
 export interface VisualProbe {
+  /**
+   * Elements that clip their content (`overflow: hidden | clip`) and hold visible text, with how
+   * much they hide. Walks open shadow roots and same-origin frames (`__ca11yComposed`).
+   */
   clipping(): ClipMeasure[];
+  /**
+   * Ids of every element that has visible text of its own, plus all their composed ancestors:
+   * the elements on screen with text in them. Taken at a baseline so `newlyClipped` can tell an
+   * element that only starts clipping after a change from one the change created.
+   */
+  renderedTextIds(): number[];
+  /**
+   * Computed font sizes of up to `max` rendered elements with visible text of their own, and of
+   * text-based form controls (text inputs, selects, text areas, buttons), in composed tree order.
+   */
+  fontSizes(max: number): FontMeasure[];
+  /**
+   * The browser's default text sizes in px: `standard` (`font-size: medium`), `fixed` (medium
+   * monospace) and `control` (its own form-control font, `-webkit-small-control` in Chromium;
+   * NaN when the browser doesn't know that keyword).
+   */
+  defaultFontSizes(): { standard: number; fixed: number; control: number };
   textBoxes(maxText: number, maxControls: number): TextBox[];
   reflow(): ReflowMeasure;
   targets(equivalentSelectors: string[]): TargetInfo[];
@@ -287,7 +309,8 @@ export function installVisualProbe(): void {
     });
 
   const hasVisibleText = (el: Element): boolean => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    // The element's own document: it may be in a frame.
+    const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const parent = n.parentElement;
       if (!parent || SKIP_TEXT.has(parent.tagName)) continue;
@@ -305,13 +328,19 @@ export function installVisualProbe(): void {
       return typeof d === 'number' && (!Number.isFinite(d) || d > 5000);
     });
 
+  /** An HTML element, from any frame (`instanceof HTMLElement` is false across realms). */
+  const isHtml = (el: Element): el is HTMLElement =>
+    el.namespaceURI === 'http://www.w3.org/1999/xhtml';
+
   const clipping = (): ClipMeasure[] => {
     renderCache.clear();
     const out: ClipMeasure[] = [];
-    for (const el of all()) {
-      if (!(el instanceof HTMLElement)) continue;
-      if (el.matches('input, select, textarea, iframe, video, canvas, img, svg, svg *')) continue;
-      const cs = getComputedStyle(el);
+    // Composed (#198): boxes in open shadow roots and same-origin frames clip text too.
+    for (const el of C.elements()) {
+      if (!isHtml(el)) continue;
+      if (el.matches('input, select, textarea, iframe, frame, video, canvas, img')) continue;
+      if (el.closest('svg')) continue;
+      const cs = C.style(el);
       const cx = clips(cs.overflowX);
       const cy = clips(cs.overflowY);
       if (!cx && !cy) continue;
@@ -320,10 +349,12 @@ export function installVisualProbe(): void {
       // A marquee or ticker clips its moving content by design, and the content's position
       // changes between measurements; visual/motion-without-pause (2.2.2) reports it instead.
       // Chromium animates <marquee> internally, out of reach of getAnimations(), so it is named.
-      if (el.localName === 'marquee' || el.closest('marquee') || scrollsForever(el)) continue;
+      if (el.localName === 'marquee' || C.closest(el, 'marquee') || scrollsForever(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
       out.push({
         id: idOf(el),
-        selector: H.selector(el),
+        selector,
         clientWidth: el.clientWidth,
         clientHeight: el.clientHeight,
         scrollWidth: cx ? el.scrollWidth : el.clientWidth,
@@ -337,6 +368,81 @@ export function installVisualProbe(): void {
       });
     }
     return out;
+  };
+
+  /** Has visible text of its own (not only in descendants). */
+  const hasOwnVisibleText = (el: Element): boolean =>
+    !SKIP_TEXT.has(el.tagName) && ownText(el).length > 0 && H.isVisible(el);
+
+  const renderedTextIds = (): number[] => {
+    renderCache.clear();
+    const seen = new Set<number>();
+    for (const el of C.elements()) {
+      if (!hasOwnVisibleText(el) || !isRendered(el)) continue;
+      // Stop at the first ancestor already added: its own ancestors are in the set too.
+      for (let n: Element | null = el; n; n = C.parent(n)) {
+        const id = idOf(n);
+        if (seen.has(id)) break;
+        seen.add(id);
+      }
+    }
+    return [...seen];
+  };
+
+  /** Form controls whose text people type or read: not checkboxes, radios, sliders or pickers. */
+  const TEXT_CONTROL =
+    'textarea, select, button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])' +
+    ':not([type="range"]):not([type="color"]):not([type="file"]):not([type="image"])';
+
+  const fontSizes = (max: number): FontMeasure[] => {
+    renderCache.clear();
+    const out: FontMeasure[] = [];
+    const measured = new Map<Element, number>();
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (!isHtml(el) || el.closest('svg')) continue;
+      const control = el.matches(TEXT_CONTROL);
+      if (control ? !H.isVisible(el) : !hasOwnVisibleText(el)) continue;
+      if (!isRendered(el)) continue;
+      const fontSize = parseFloat(C.style(el).fontSize);
+      if (!(fontSize > 0)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      let parent: number | undefined;
+      for (let n = C.parent(el); n && parent === undefined; n = C.parent(n))
+        parent = measured.get(n);
+      const id = idOf(el);
+      measured.set(el, id);
+      out.push({
+        id,
+        selector,
+        fontSize,
+        ...(control ? { control: true as const } : {}),
+        ...(parent !== undefined ? { parent } : {}),
+      });
+    }
+    return out;
+  };
+
+  const defaultFontSizes = (): { standard: number; fixed: number; control: number } => {
+    /** NaN when the browser drops the declaration (then the div would only inherit a size). */
+    const read = (css: string): number => {
+      const d = document.createElement('div');
+      d.style.cssText = css;
+      if (!d.style.fontSize && !d.style.font) return NaN;
+      d.style.position = 'absolute';
+      d.style.visibility = 'hidden';
+      d.textContent = 'x';
+      document.documentElement.appendChild(d);
+      const size = parseFloat(getComputedStyle(d).fontSize);
+      d.remove();
+      return size;
+    };
+    return {
+      standard: read('font-family:serif;font-size:medium'),
+      fixed: read('font-family:monospace;font-size:medium'),
+      control: read('font:-webkit-small-control'),
+    };
   };
 
   /** Nearest ancestor (or self) that clips or scrolls its content, excluding the viewport. */
@@ -1345,6 +1451,9 @@ export function installVisualProbe(): void {
 
   const probe: VisualProbe = {
     clipping,
+    renderedTextIds,
+    fontSizes,
+    defaultFontSizes,
     textBoxes,
     reflow,
     targets,

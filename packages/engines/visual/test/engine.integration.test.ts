@@ -35,6 +35,11 @@ const OK_PAGES = [
   'visual/reflow-horizontal-scroll-ok.html',
   'visual/reflow-two-dimensional-ok.html',
   'visual/text-resize-clipped-ok.html',
+  // #198: a narrow-screen style and a 512 px zoom layout, text sizes and form control text.
+  'visual/text-resize-clipped-breakpoint-ok.html',
+  'visual/text-resize-clipped-narrow-ok.html',
+  'visual/text-not-resizable-ok.html',
+  'visual/control-text-not-resized-ok.html',
   'visual/text-spacing-clipped-ok.html',
   'visual/text-overlap-ok.html',
   'visual/contrast-over-background-ok.html',
@@ -126,6 +131,48 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('violation');
       expect(f.evidence.data).toMatchObject({ mode: 'zoom' });
+    });
+
+    it('finds a box that only clips in the zoomed layout (a narrow-screen style)', async () => {
+      // ACT 59br37 Failed Example 3: the fixed height and overflow: hidden come from a media
+      // query, so the note doesn't clip at all at full size.
+      const f = expectFinding(await scan('visual/text-resize-clipped-breakpoint.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#delivery-note',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ mode: 'zoom', before: 'not clipping' });
+    });
+
+    it('finds a box that holds its text at 640 px but cuts it off at 512 px', async () => {
+      const f = expectFinding(await scan('visual/text-resize-clipped-narrow.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#services',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({
+        mode: 'zoom',
+        layout: '512x320',
+        window: '1024x640',
+      });
+    });
+
+    it('finds text sized in viewport units that does not grow when zoomed (F94)', async () => {
+      const f = expectFinding(await scan('visual/text-not-resizable.html'), {
+        ruleId: 'visual/text-not-resizable',
+        selector: '#sale-banner',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ fontSize: 25.6, viewport: '1280x800' });
+    });
+
+    it('finds the form field whose text keeps its size when the text size is doubled (F80)', async () => {
+      const f = expectFinding(await scan('visual/control-text-not-resized.html'), {
+        ruleId: 'visual/control-text-not-resized',
+        selector: '#contact-email',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ fontSizeBefore: 16, fontSizeAfter: 16 });
     });
 
     it('finds the heading that overlaps the paragraph when text is enlarged', async () => {

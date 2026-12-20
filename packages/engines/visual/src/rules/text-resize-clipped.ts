@@ -4,6 +4,7 @@ import {
   newlyClipped,
   type ClipMeasure,
   type NewClip,
+  type NewClipOptions,
 } from '../lib/clipping.js';
 
 export const textResizeClippedRule: RuleMeta = {
@@ -30,13 +31,18 @@ export const TEXT_RESIZE_TRUNCATED_QUESTION =
  * because the engine's own inline styles can break layouts that browser zoom would not.
  * Text truncated at a clean edge is `needs-review` in either mode: W3C ACT rule 59br37 passes it,
  * and it only loses content when the full text isn't available another way.
+ *
+ * Pass `renderedBefore` (the baseline's `renderedTextIds()`) to also count boxes that only start
+ * clipping in the resized layout, such as a fixed height with `overflow: hidden` set in a media
+ * query (ACT 59br37 Failed Example 3).
  */
 export function detectTextResizeClipped(
   before: readonly ClipMeasure[],
   after: readonly ClipMeasure[],
   mode: ResizeMode,
+  options: Pick<NewClipOptions, 'renderedBefore'> = {},
 ): (NewClip & { tier: Tier; truncated: boolean })[] {
-  return newlyClipped(before, after).map((c) => {
+  return newlyClipped(before, after, options).map((c) => {
     const truncated = isCleanTruncation(c);
     const tier: Tier = truncated ? 'needs-review' : mode === 'zoom' ? 'violation' : 'likely';
     return { ...c, tier, truncated };

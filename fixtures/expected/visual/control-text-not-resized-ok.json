@@ -1,0 +1,6 @@
+{
+  "page": "visual/control-text-not-resized-ok.html",
+  "title": "Contact us: the email field follows the text size",
+  "correctPattern": true,
+  "issues": []
+}

@@ -45,6 +45,33 @@ describe('clipping', () => {
   it('ignores elements without a baseline', () => {
     expect(newlyClipped([], [m(1, 48, 96)])).toHaveLength(0);
   });
+
+  it('counts an element that only clips after the change when it was on screen before', () => {
+    // ACT 59br37 Failed Example 3: the fixed height and overflow: hidden come from a media query
+    // that only matches the zoomed layout, so the box has no clipping measure at the baseline.
+    const [c] = newlyClipped([], [m(1, 48, 96)], { renderedBefore: new Set([1]) });
+    expect(c).toMatchObject({ extra: { x: 0, y: 48 }, startedClipping: true });
+    expect(c?.before).toMatchObject({ clientHeight: 48, scrollHeight: 48 });
+  });
+
+  it('still ignores elements that only clip after the change but were not on screen before', () => {
+    expect(newlyClipped([], [m(2, 48, 96)], { renderedBefore: new Set([1]) })).toHaveLength(0);
+  });
+
+  it('does not report an element that starts clipping without hiding anything', () => {
+    expect(newlyClipped([], [m(1, 48, 49)], { renderedBefore: new Set([1]) })).toHaveLength(0);
+  });
+
+  it('keeps the measured baseline when there is one', () => {
+    const [c] = newlyClipped([m(1, 48, 72)], [m(1, 48, 96)], { renderedBefore: new Set([1]) });
+    expect(c?.startedClipping).toBeUndefined();
+    expect(c?.extra.y).toBe(24);
+  });
+
+  it('accepts the minimum growth as a number or an option', () => {
+    expect(newlyClipped([m(1, 48, 48)], [m(1, 48, 52)], 5)).toHaveLength(0);
+    expect(newlyClipped([m(1, 48, 48)], [m(1, 48, 52)], { minExtra: 3 })).toHaveLength(1);
+  });
 });
 
 describe('isCleanTruncation (ACT 59br37 exceptions)', () => {

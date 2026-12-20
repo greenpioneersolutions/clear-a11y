@@ -19,7 +19,15 @@ export {
   type Box,
   type TextBox,
 } from './lib/geometry.js';
-export { hiddenOverflow, newlyClipped, type ClipMeasure, type NewClip } from './lib/clipping.js';
+export {
+  hiddenOverflow,
+  newlyClipped,
+  type ClipMeasure,
+  type NewClip,
+  type NewClipOptions,
+} from './lib/clipping.js';
+export { effectiveGrowth, type FontMeasure, type TextSizeSample } from './lib/text-size.js';
+export { zoomLayouts, type ZoomLayout } from './lib/resize.js';
 export {
   diffMask,
   glyphContrast,
