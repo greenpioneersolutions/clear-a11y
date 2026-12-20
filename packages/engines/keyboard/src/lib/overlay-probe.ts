@@ -492,7 +492,8 @@ function explorerClicks(t: TriggerFacts): boolean {
   return t.tag === 'button' || t.role === 'button';
 }
 
-interface SavedStorage {
+/** Cookies and storage saved before a check presses controls that may write them. */
+export interface SavedStorage {
   cookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>>;
   local: [string, string][];
   session: [string, string][];
@@ -527,12 +528,14 @@ function writeStorage(saved: { local: [string, string][]; session: [string, stri
   }
 }
 
-async function saveStorage(page: Page): Promise<SavedStorage> {
+/** Saves the context's cookies and the origin's storage (to put back with `restoreStorage`). */
+export async function saveStorage(page: Page): Promise<SavedStorage> {
   const cookies = await page.context().cookies();
   return { cookies, ...(await page.evaluate(readStorage)) };
 }
 
-async function restoreStorage(page: Page, saved: SavedStorage): Promise<void> {
+/** Puts back cookies and storage saved with `saveStorage`. */
+export async function restoreStorage(page: Page, saved: SavedStorage): Promise<void> {
   await page.context().clearCookies();
   if (saved.cookies.length) await page.context().addCookies(saved.cookies);
   await page.evaluate(writeStorage, { local: saved.local, session: saved.session });

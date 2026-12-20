@@ -655,6 +655,137 @@ export function leadingStopFacts(
 }
 
 /**
+ * Document-order positions of the block's stops (in order; -1 for a stop in a shadow root or a
+ * frame) and of each `main` landmark shown on the page (its first and last element), for
+ * `landmarkAfterBlock`.
+ */
+export function blockPositions(selectors: string[]): {
+  stops: number[];
+  mains: { start: number; end: number }[];
+} {
+  const order = new Map<Node, number>();
+  const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT);
+  let i = 0;
+  for (let n: Node | null = walker.currentNode; n; n = walker.nextNode()) order.set(n, i++);
+  const stops: number[] = [];
+  for (const s of selectors) {
+    const el = window.__clearA11y?.query(s) ?? null;
+    stops.push((el ? order.get(el) : undefined) ?? -1);
+  }
+  const mains: { start: number; end: number }[] = [];
+  for (const m of Array.from(document.querySelectorAll<HTMLElement>('main, [role=main]'))) {
+    const check = (m as HTMLElement & { checkVisibility?: (o: object) => boolean }).checkVisibility;
+    const shown = check
+      ? check.call(m, { visibilityProperty: true })
+      : getComputedStyle(m).display !== 'none' && getComputedStyle(m).visibility !== 'hidden';
+    if (!shown) continue;
+    let last: Element = m;
+    while (last.lastElementChild) last = last.lastElementChild;
+    const start = order.get(m);
+    const end = order.get(last);
+    if (start !== undefined && end !== undefined) mains.push({ start, end });
+  }
+  return { stops, mains };
+}
+
+/**
+ * Facts for `contentFirst`: how much content text comes before the first Tab stop, and whether
+ * that stop is a navigation link. Text in navigation, banner, footer, complementary, search,
+ * dialog and alert markup, hidden text, and text in anything fixed or sticky on screen (cookie
+ * bars, promos) don't count. When the page has a `main` landmark, only text inside it counts.
+ * Mirrors `ContentFirstFacts` in rules/skip-link-missing.ts.
+ */
+export function leadContentFacts(selector: string): {
+  leadTextChars: number;
+  firstStopInNav: boolean;
+} {
+  const first = window.__clearA11y?.query(selector) ?? null;
+  if (!first) return { leadTextChars: 0, firstStopInNav: false };
+  const NOT_CONTENT =
+    'nav, header, footer, aside, [role=navigation], [role=banner], [role=contentinfo], [role=complementary], [role=search], dialog, [role=dialog], [role=alertdialog], [role=alert], [role=status], [aria-hidden=true]';
+  const SKIP_PARENTS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const pinned = new Map<Element, boolean>();
+  const isPinned = (el: Element | null): boolean => {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    const known = pinned.get(el);
+    if (known !== undefined) return known;
+    const position = getComputedStyle(el).position;
+    const result = position === 'fixed' || position === 'sticky' || isPinned(el.parentElement);
+    pinned.set(el, result);
+    return result;
+  };
+  const main = Array.from(document.querySelectorAll('main, [role=main]')).find((m) => {
+    const check = (m as HTMLElement & { checkVisibility?: (o: object) => boolean }).checkVisibility;
+    return check ? check.call(m, { visibilityProperty: true }) : true;
+  });
+  const root = main ?? document.body;
+  if (!root) return { leadTextChars: 0, firstStopInNav: false };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let text = '';
+  for (let n = walker.nextNode(); n && text.length <= 400; n = walker.nextNode()) {
+    if (
+      first.contains(n) ||
+      !!(first.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)
+    )
+      break;
+    const parent = n.parentElement;
+    if (!parent || SKIP_PARENTS.has(parent.tagName) || parent.closest(NOT_CONTENT)) continue;
+    const check = (parent as HTMLElement & { checkVisibility?: (o: object) => boolean })
+      .checkVisibility;
+    if (check && !check.call(parent, { visibilityProperty: true })) continue;
+    if (isPinned(parent)) continue;
+    text += ` ${n.textContent ?? ''}`;
+  }
+  return {
+    leadTextChars: text.replace(/\s+/g, ' ').trim().length,
+    firstStopInNav: !!first.closest('nav, header, [role=navigation], [role=banner]'),
+  };
+}
+
+/**
+ * Facts for `isBlockToggleCandidate` about the control at `selector`, given the stops of the block
+ * after it, plus which of those stops sit in the element its `aria-controls` names (all false when
+ * it names none). Mirrors `ToggleFacts` in rules/skip-link-missing.ts.
+ */
+export function toggleFacts([selector, block]: readonly [string, string[]]): {
+  name: string;
+  pressable: boolean;
+  expanded: string | null;
+  controlsBlock: boolean;
+  controlled: boolean[];
+} | null {
+  const el = window.__clearA11y?.query(selector) ?? null;
+  if (!el) return null;
+  const pressable =
+    el.matches('button, [role=button], input[type=button]') ||
+    (el instanceof HTMLAnchorElement && (el.getAttribute('href') ?? '').startsWith('#'));
+  const regions = (el.getAttribute('aria-controls') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id))
+    .filter((r): r is HTMLElement => !!r);
+  const controlled = block.map((s) => {
+    const stop = window.__clearA11y?.query(s) ?? null;
+    return !!stop && regions.some((r) => r.contains(stop));
+  });
+  return {
+    name: (
+      el.getAttribute('aria-label') ||
+      (el instanceof HTMLInputElement ? el.value : '') ||
+      (el as HTMLElement).innerText ||
+      el.textContent ||
+      ''
+    )
+      .trim()
+      .slice(0, 200),
+    pressable,
+    expanded: el.getAttribute('aria-expanded'),
+    controlsBlock: controlled[0] === true,
+    controlled,
+  };
+}
+
+/**
  * The finding target for a navigation block: the navigation container around its first stop, or
  * else the nearest element that holds all its stops.
  */

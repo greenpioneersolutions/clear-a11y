@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { namesContentSkip } from './skip-phrases.js';
 
 export const skipLinkBrokenRule: RuleMeta = {
   id: 'keyboard/skip-link-broken',
@@ -13,10 +14,13 @@ export const skipLinkBrokenRule: RuleMeta = {
 
 const SKIP_TEXT = /\b(skip|jump|bypass)\b|\bgo to (the )?(main )?content\b|^main content$/i;
 
-/** True when an in-page link looks like a skip link (its name talks about skipping to content). */
+/**
+ * True when an in-page link looks like a skip link: its name talks about skipping to content, in
+ * English or with a phrase from skip-phrases.ts ("Aller au contenu", "Zum Inhalt springen").
+ */
 export function isSkipLinkCandidate(name: string, href: string | null): boolean {
   if (!href || !href.startsWith('#') || href.length < 2) return false;
-  return SKIP_TEXT.test(name.trim());
+  return SKIP_TEXT.test(name.trim().slice(0, 200)) || namesContentSkip(name);
 }
 
 const SKIP_BUTTON_TEXT =
@@ -28,7 +32,7 @@ const SKIP_BUTTON_TEXT =
  * "Skip this step" or "Skip intro" do something else, and the engine presses them.
  */
 export function isSkipButtonCandidate(name: string): boolean {
-  return SKIP_BUTTON_TEXT.test(name.trim());
+  return SKIP_BUTTON_TEXT.test(name.trim().slice(0, 200)) || namesContentSkip(name);
 }
 
 /** The fragment id a skip link points at (`#main%20content` → `main content`). */

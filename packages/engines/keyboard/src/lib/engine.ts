@@ -69,18 +69,33 @@ import {
   skipTargetId,
 } from '../rules/skip-link-broken.js';
 import {
+  detectSkipLinkLate,
+  MAX_STOPS_BEFORE_SKIP,
+  skipLinkLateRule,
+} from '../rules/skip-link-late.js';
+import {
+  blockCollapsed,
   bypassVerified,
+  contentFirst,
   continueInDocumentOrder,
   detectSkipLinkMissing,
+  isBlockToggleCandidate,
+  landmarkAfterBlock,
   leadingBlockLength,
   MAX_SKIP_HOPS,
+  MIN_REPEATED_STOPS,
   skipLinkMissingRule,
+  tabPresses,
+  type LeadingStopFacts,
+  type SkipHop,
+  type TabPresses,
 } from '../rules/skip-link-missing.js';
+import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
 import { startContextWatch, type ContextWatch } from './context-watch.js';
 import { collectClickCandidates } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
 import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
-import { probeOverlays } from './overlay-probe.js';
+import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
 import {
   countTabbable,
   describeActive,
@@ -91,6 +106,9 @@ import {
   hasFocusableAfter,
   landedAfter,
   blockContainer,
+  blockPositions,
+  leadContentFacts,
+  toggleFacts,
   documentSelector,
   headingAfter,
   landingIndex,
@@ -387,10 +405,15 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // Default state only, like the skip links: the frames are the same in every state.
   if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
   await checkClickable(ctx, walk, options, out);
-  if (!meta || meta.kind === 'default') await checkSkipLinks(ctx, walk, out);
+  const toggle = !meta || meta.kind === 'default' ? await checkSkipLinks(ctx, walk, out) : null;
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
+  // A control that may hide the leading block (2.4.1, SCR28) is pressed after every check that
+  // reads the page as it loaded, while the watch still holds navigations, and the page is
+  // reloaded once the watch is gone.
+  const pressed = toggle ? await pressBypassToggle(ctx, toggle) : null;
   await watch?.stop();
+  if (toggle && pressed) await settleBypassToggle(ctx, toggle, pressed, out);
   // Overlays without a dialog role (#132): presses triggers on fresh loads, so it runs last and
   // after the context watch is gone. Its findings are about content hidden in this state, so no
   // screenshot: the page is reloaded when the probe ends.
@@ -1152,16 +1175,24 @@ export async function checkClickable(
  * SC 2.4.1. Follows the page's skip links from the top (a skip link can land on another one, as
  * in a site header around an embedded app), reporting broken ones among the first stops. From
  * where the skip links get furthest (or the top of the page), a block of five or more navigation
- * stops with no skip link, no main landmark and no heading after it is `skip-link-missing`. When
- * the skip links leave no such block, the bypass is verified and recorded as a pass for the page
- * (ADR 0003), so axe's page-level `bypass` question is settled by the runner.
+ * stops with no skip link, no main landmark after it and no heading after it is
+ * `skip-link-missing` (or `skip-link-late`, when the page's skip link sits behind more than five
+ * of its stops). When the skip links leave no such block, or the page puts its content first, the
+ * bypass is verified and recorded as a pass for the page (ADR 0003), so axe's page-level `bypass`
+ * question is settled by the runner. A control that may hide the block (SCR28) is returned to be
+ * pressed later by `settleBypassToggle`, since that press needs a reload afterwards.
  */
-async function checkSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
+async function checkSkipLinks(
+  ctx: PageContext,
+  walk: WalkResult,
+  out: Findings,
+): Promise<PendingToggle | null> {
   try {
-    await followSkipLinks(ctx, walk, out);
+    return await followSkipLinks(ctx, walk, out);
   } catch (err) {
     // A skip control that navigated or reloaded the page: keep the walk's other findings.
     ctx.log.debug('skip link check failed', { error: String(err) });
+    return null;
   }
 }
 
@@ -1169,7 +1200,31 @@ async function checkSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings)
 type SkipResult =
   { landing: number; pastContent: boolean } | { unverified: true } | { navigated: true };
 
-async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
+/** Skip links followed, for evidence and the pass record. */
+type Followed = { selector: string; href: string; landedAt: number }[];
+
+/**
+ * A control before the leading block that may hide it (SCR28), to press once the other checks are
+ * done: `draft` is the `skip-link-missing` finding to report if pressing it leaves the block in
+ * the Tab order.
+ */
+interface PendingToggle {
+  toggle: string;
+  block: string[];
+  draft: Draft | null;
+  presses: TabPresses;
+}
+
+/** Skip controls checked from the top of the page: up to five stops may come before one. */
+const FIRST_HOP_WINDOW = MAX_STOPS_BEFORE_SKIP + 1;
+/** Skip controls checked after each landing, and reported broken from the top. */
+const HOP_WINDOW = 3;
+
+async function followSkipLinks(
+  ctx: PageContext,
+  walk: WalkResult,
+  out: Findings,
+): Promise<PendingToggle | null> {
   const { page } = ctx;
   const selectors = walk.stops.map((s) => s.selector);
   const checked = new Set<number>();
@@ -1180,14 +1235,19 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
   // Tab left the skip target's content behind (it holds text but nothing focusable): the user
   // reached the content, and what follows (a footer) isn't a block in front of it.
   let pastContent = false;
-  const followed: { selector: string; href: string; landedAt: number }[] = [];
+  const followed: Followed = [];
+  const hops: SkipHop[] = [];
   for (let hop = 0; hop < MAX_SKIP_HOPS; hop++) {
-    let next: { landing: number; pastContent: boolean } | null = null;
-    for (const stop of walk.stops.slice(start, start + 3)) {
+    let next: { landing: number; pastContent: boolean; skipIndex: number } | null = null;
+    const window = hop === 0 ? FIRST_HOP_WINDOW : HOP_WINDOW;
+    for (const [offset, stop] of walk.stops.slice(start, start + window).entries()) {
       if (checked.has(stop.index)) continue;
       checked.add(stop.index);
+      // Past the first three stops, only a control that names the content is tried, and only a
+      // working one counts: "Jump to comments" further in is not the page's bypass.
+      const late = offset >= HOP_WINDOW;
       const info = await page.evaluate(linkInfo, stop.selector);
-      if (!info) continue;
+      if (!info || (late && !pointsAtContent(info.name))) continue;
       let result: SkipResult | null = null;
       let href = info.href ?? '';
       if (info.isButton && isSkipButtonCandidate(info.name)) {
@@ -1198,34 +1258,38 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
         result = await followSkipLink(page, walk, stop, info.href as string, selectors, {
           // Broken links are reported among the page's first stops only: further in, an in-page
           // link named "Jump to comments" is not the page's bypass mechanism.
-          report: hop === 0 ? out : null,
+          report: hop === 0 && !late ? out : null,
         });
       }
       if (!result) continue;
+      if ('navigated' in result) return null;
+      const landed = 'landing' in result && result.landing > stop.index ? result : null;
+      if (late && !landed) continue;
       sawSkipControl = true;
-      if ('navigated' in result) return;
-      if ('unverified' in result || result.landing <= stop.index) {
+      if (!landed) {
         unverified = true;
         continue;
       }
-      // "Skip to footer" or "Skip to navigation" works but doesn't bypass to the content: it's
-      // not followed and counts for neither a pass nor "no skip link".
+      // "Skip to footer" or "Skip to search" works but doesn't bypass to the content: it's not
+      // followed and counts for neither a pass nor "no skip link".
       if (!isContentSkip(info.name)) continue;
       workingSkipLinks++;
-      followed.push({ selector: stop.selector, href, landedAt: result.landing });
-      if (!next || result.landing > next.landing) next = result;
+      followed.push({ selector: stop.selector, href, landedAt: landed.landing });
+      if (!next || landed.landing > next.landing) next = { ...landed, skipIndex: stop.index };
     }
     if (next === null) break;
+    hops.push({ skipIndex: next.skipIndex, landedAt: next.landing });
     start = next.landing;
     pastContent = next.pastContent;
   }
   // A skip control that is broken, couldn't be checked or goes elsewhere: skip-link-broken reports
   // the first, and a human can see the others. Don't also call the bypass missing.
-  if (workingSkipLinks === 0 && sawSkipControl) return;
-  if (start >= walk.stops.length) return;
+  if (workingSkipLinks === 0 && sawSkipControl) return null;
+  if (start >= walk.stops.length) return null;
   if (pastContent) {
-    if (!unverified) await recordBypassPass(ctx, workingSkipLinks, 0, followed);
-    return;
+    if (!unverified)
+      await recordBypassPass(ctx, workingSkipLinks, 0, followed, tabPresses(start, hops));
+    return null;
   }
 
   let ahead = selectors.slice(start, start + 40);
@@ -1243,28 +1307,49 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
       count = leadingBlockLength(facts);
     }
   }
+  // Nothing was followed: the check starts at the top of the page.
+  const fromTop = workingSkipLinks === 0;
+  if (fromTop) {
+    // Content placed before the block (ACT cf77f2): nobody has to get past the block to reach it.
+    const lead = await page.evaluate(leadContentFacts, ahead[0] as string);
+    if (contentFirst(lead)) {
+      recordMechanismPass(ctx, await page.evaluate(documentSelector).catch(() => null), {
+        mechanism: 'content-first',
+        leadTextChars: lead.leadTextChars,
+      });
+      return null;
+    }
+  }
   const walked = Math.min(count, walk.stops.length - start);
-  const hasSkipLinkAhead = unverified;
+  const block = ahead.slice(0, count);
   const structure = await page.evaluate(pageStructure);
   const hasHeadingAfter = await page.evaluate(headingAfter, ahead[0] as string);
+  // A main landmark counts only when it gets past the block, the way headings already do.
+  const hasMainAfter =
+    count >= MIN_REPEATED_STOPS && structure.hasMainLandmark
+      ? mainGetsPast(await page.evaluate(blockPositions, block), facts)
+      : structure.hasMainLandmark;
+  const presses = tabPresses(start + count, hops);
+  let draft: Draft | null = null;
   if (
     detectSkipLinkMissing({
-      hasSkipLink: hasSkipLinkAhead,
-      hasMainLandmark: structure.hasMainLandmark,
+      hasSkipLink: unverified,
+      hasMainLandmark: hasMainAfter,
       hasHeadings: hasHeadingAfter,
       leadingNavStops: count,
     })
   ) {
-    const container = await page.evaluate(blockContainer, ahead.slice(0, count));
-    if (!container) return;
+    const container = await page.evaluate(blockContainer, block);
+    if (!container) return null;
+    if (fromTop && (await reportLateSkip(page, walk, ahead, count, container, out))) return null;
     const after = followed.at(-1);
-    await out.add({
+    draft = {
       rule: skipLinkMissingRule,
       selector: container,
       confidence: 0.5,
       message: after
-        ? `The skip link \`${after.href}\` lands before this block of navigation, and ${WHO_LOWER} must still press Tab ${count} times to get past it. Nothing after the skip link lets them jump past it: no further skip link, no main landmark and no heading after the block.`
-        : `${WHO} must press Tab ${count} times to get past this navigation, and the page has no skip link, no main landmark and no heading after it to jump past it.`,
+        ? `The skip link \`${after.href}\` lands before this block of navigation, and ${WHO_LOWER} must still press Tab ${count} times to get past it (${presses.withSkip ?? presses.withoutSkip} Tab presses from the top of the page with the skip link, ${presses.withoutSkip} without). Nothing after the skip link lets them jump past it: no further skip link, no main landmark after the block and no heading after it.`
+        : `${WHO} must press Tab ${count} times to get past this navigation (${presses.withoutSkip} Tab presses from the top of the page to the first stop after it), and the page has no skip link, no main landmark after it and no heading after it to jump past it.`,
       question: 'Can keyboard users skip this repeated navigation block some other way?',
       evidence: {
         focusPath: walk.stops.slice(start, start + walked + 1).map((s) => toFocusStop(s)),
@@ -1272,23 +1357,164 @@ async function followSkipLinks(ctx: PageContext, walk: WalkResult, out: Findings
           leadingNavStops: count,
           ...(walked < count ? { stopsAfterFocusLost: count - walked } : {}),
           hasMainLandmark: structure.hasMainLandmark,
+          hasMainLandmarkAfterBlock: hasMainAfter,
           hasHeadings: structure.hasHeadings,
           hasHeadingAfterBlockStart: hasHeadingAfter,
           skipLinksFollowed: followed.map((f) => f.href),
+          tabPresses: presses,
         },
       },
+    };
+  }
+  // A control that may hide the block (SCR28): pressed after the other checks, then reloaded.
+  // Only from the top, and only when the page leaves something to settle: a question about the
+  // block, or no landmark and no heading at all (axe asks about `bypass` then).
+  if (fromTop && !unverified && (draft || (!structure.hasMainLandmark && !structure.hasHeadings))) {
+    const toggle = await findBlockToggle(page, ahead, facts);
+    if (toggle) return { ...toggle, draft, presses };
+  }
+  if (draft) {
+    await out.add(draft);
+    return null;
+  }
+  // The pass counts the presses to where the skip links led: what is left there is no block.
+  if (!unverified)
+    await recordBypassPass(ctx, workingSkipLinks, count, followed, tabPresses(start, hops));
+  return null;
+}
+
+/** True when any `main` landmark on the page gets past the block (`landmarkAfterBlock`). */
+function mainGetsPast(
+  positions: { stops: number[]; mains: { start: number; end: number }[] },
+  facts: readonly LeadingStopFacts[],
+): boolean {
+  const block = positions.stops.map((at, i) => ({ at, inNav: facts[i]?.inNav ?? false }));
+  return positions.mains.some((m) => landmarkAfterBlock(block, m));
+}
+
+/**
+ * Looks for the page's skip control further into the leading block than the engine follows one,
+ * and reports `skip-link-late` when there is one: it replaces the `skip-link-missing` question.
+ * Returns true when it reported.
+ */
+async function reportLateSkip(
+  page: Page,
+  walk: WalkResult,
+  ahead: readonly string[],
+  count: number,
+  container: string,
+  out: Findings,
+): Promise<boolean> {
+  for (let i = FIRST_HOP_WINDOW; i <= Math.min(count, ahead.length - 1); i++) {
+    const info = await page.evaluate(linkInfo, ahead[i] as string);
+    if (!info || !pointsAtContent(info.name) || !isContentSkip(info.name)) continue;
+    const skip = info.isButton
+      ? isSkipButtonCandidate(info.name)
+      : isSkipLinkCandidate(info.name, info.href);
+    if (!skip) continue;
+    if (!detectSkipLinkLate({ stopsBefore: i, otherBypass: false })) return false;
+    const stop = walk.stops[i];
+    await out.add({
+      rule: skipLinkLateRule,
+      selector: stop?.selector ?? (ahead[i] as string),
+      ...(stop ? { role: stop.role, name: stop.name } : {}),
+      confidence: 0.6,
+      message: `The skip link "${info.name.slice(0, 60)}" is Tab stop ${i + 1}: ${WHO_LOWER} press Tab ${i} times, through the navigation it should let them skip, before they reach it. Nothing else gets them past the block: no main landmark after it and no heading after it.`,
+      question: `Is a skip link after ${i} other Tab stops early enough for keyboard users to bypass this block?`,
+      evidence: {
+        focusPath: walk.stops.slice(0, i + 1).map((s) => toFocusStop(s)),
+        data: { stopsBefore: i, leadingNavStops: count, block: container },
+      },
+    });
+    return true;
+  }
+  return false;
+}
+
+/**
+ * A control among the first three stops that may hide the navigation block right after it
+ * (`isBlockToggleCandidate`), with the stops it should take out of the Tab order. Null when there
+ * is none.
+ */
+async function findBlockToggle(
+  page: Page,
+  ahead: readonly string[],
+  facts: readonly LeadingStopFacts[],
+): Promise<{ toggle: string; block: string[] } | null> {
+  for (let t = 0; t < Math.min(HOP_WINDOW, ahead.length - 1); t++) {
+    const selector = ahead[t] as string;
+    const length = leadingBlockLength(facts.slice(t + 1));
+    if (length === 0) continue;
+    const block = ahead.slice(t + 1, t + 1 + length);
+    const toggle = await page.evaluate(toggleFacts, [selector, block] as [string, string[]]);
+    if (!toggle || !isBlockToggleCandidate(toggle)) continue;
+    if (!(await page.evaluate(safeToPress, selector))) continue;
+    // A control that names what it hides (`aria-controls`): its block is the stops in there, not
+    // the content links that follow the menu.
+    return {
+      toggle: selector,
+      block: toggle.controlsBlock ? block.filter((_, i) => toggle.controlled[i]) : block,
+    };
+  }
+  return null;
+}
+
+/**
+ * Presses the control that may hide the leading block (SCR28) and checks that the block's stops
+ * left the Tab order (`blockCollapsed`). Runs while the context watch still holds navigations, so
+ * a control that tries to leave the page can't. Cookies and storage are saved first so that
+ * `restoreAfterToggle` can put back a remembered choice.
+ */
+async function pressBypassToggle(
+  ctx: PageContext,
+  pending: PendingToggle,
+): Promise<{ collapsed: boolean; saved: SavedStorage | null }> {
+  const { page } = ctx;
+  const saved = await saveStorage(page).catch(() => null);
+  try {
+    const before = await page.evaluate(locationState);
+    await page.evaluate(refocus, pending.toggle);
+    await page.keyboard.press('Enter');
+    await page.evaluate(nextFrames);
+    const after = await page.evaluate(locationState).catch(() => null);
+    if (!after || after.page !== before.page) return { collapsed: false, saved };
+    const tabbable = await page.evaluate(listTabbable).catch(() => null);
+    return { collapsed: !!tabbable && blockCollapsed(pending.block, tabbable.selectors), saved };
+  } catch (err) {
+    ctx.log.debug('bypass toggle check failed', { error: String(err) });
+    return { collapsed: false, saved };
+  }
+}
+
+/**
+ * After `pressBypassToggle`, with the context watch stopped: puts back cookies and storage and
+ * reloads the page so the checks after it see the page as it loaded, then records the pass when
+ * the toggle hid the block, or reports the `skip-link-missing` question it was holding.
+ */
+async function settleBypassToggle(
+  ctx: PageContext,
+  pending: PendingToggle,
+  pressed: { collapsed: boolean; saved: SavedStorage | null },
+  out: Findings,
+): Promise<void> {
+  const { page } = ctx;
+  const base = page.url().replace(/#.*$/, '');
+  if (pressed.saved) await restoreStorage(page, pressed.saved).catch(() => undefined);
+  await gotoAndSettle(page, base, ctx.config.timeoutMs)
+    .then(() => preparePage(page))
+    .catch((err: unknown) =>
+      ctx.log.debug('reload after bypass toggle failed', { error: String(err) }),
+    );
+  if (pressed.collapsed) {
+    recordMechanismPass(ctx, await page.evaluate(documentSelector).catch(() => 'html'), {
+      mechanism: 'toggle',
+      toggle: pending.toggle,
+      collapsedStops: pending.block.length,
+      tabPresses: pending.presses,
     });
     return;
   }
-  if (!unverified) await recordBypassPass(ctx, workingSkipLinks, count, followed);
-}
-
-/** Skip controls whose name says where they go, when that isn't the content. */
-const NOT_CONTENT_SKIP = /\b(footer|bottom|end of (the )?page|top|search|nav|navigation|menu)\b/i;
-
-/** True when a working skip control counts as a way past the repeated block to the content. */
-function isContentSkip(name: string): boolean {
-  return !NOT_CONTENT_SKIP.test(name);
+  if (pending.draft) await out.add(pending.draft);
 }
 
 /**
@@ -1365,20 +1591,33 @@ async function recordBypassPass(
   ctx: PageContext,
   workingSkipLinks: number,
   leadingNavStopsAfter: number,
-  followed: readonly { selector: string; href: string; landedAt: number }[],
+  followed: Followed,
+  presses: TabPresses,
 ): Promise<void> {
   if (!ctx.recordPass || !bypassVerified({ workingSkipLinks, leadingNavStopsAfter })) return;
-  const selector = await ctx.page.evaluate(documentSelector).catch(() => null);
-  if (!selector) return;
+  recordMechanismPass(ctx, await ctx.page.evaluate(documentSelector).catch(() => null), {
+    mechanism: 'skip-link',
+    skipLinks: followed.map((f) => ({ selector: f.selector, href: f.href })),
+    leadingNavStopsAfter,
+    tabPresses: presses,
+  });
+}
+
+/**
+ * Records a page-level 2.4.1 pass on the document element (ADR 0003, Amendment 1) for a bypass
+ * the engine operated and saw work: skip links, content placed first, or a toggle that hides the
+ * block. `data` says which and what was measured.
+ */
+function recordMechanismPass(
+  ctx: PageContext,
+  selector: string | null,
+  data: Record<string, unknown>,
+): void {
+  if (!ctx.recordPass || !selector) return;
   ctx.recordPass({
     ruleId: skipLinkMissingRule.id,
     wcag: [...skipLinkMissingRule.wcag],
     selector,
-    evidence: {
-      data: {
-        skipLinks: followed.map((f) => ({ selector: f.selector, href: f.href })),
-        leadingNavStopsAfter,
-      },
-    },
+    evidence: { data },
   });
 }

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop home: a hide-menu button that leaves the links in place</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .utility { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .title { font-size: 28px; font-weight: 700; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+      .compact { font-size: 14px; }
+      #menu-toggle { font: inherit; margin: 8px 0; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier: the "Hide menu" button only makes the menu smaller. Its seven links stay
+         in the Tab order, and there is no skip link, no main landmark and no heading after the
+         menu (2.4.1, needs review). -->
+    <header id="site-header">
+      <a href="#home">Trail Shop</a>
+      <button type="button" id="menu-toggle">Hide menu</button>
+      <nav id="site-menu" aria-label="Main">
+        <ul>
+          <li><a href="#shoes">Shoes</a></li>
+          <li><a href="#clothing">Clothing</a></li>
+          <li><a href="#accessories">Accessories</a></li>
+          <li><a href="#sale">Sale</a></li>
+          <li><a href="#stores">Stores</a></li>
+          <li><a href="#blog">Blog</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content">
+      <div class="title">New this week</div>
+      <p><a href="#trail">Trail running shoe</a>, 120 euros.</p>
+    </div>
+    <script>
+      document.getElementById('menu-toggle').addEventListener('click', () => {
+        document.getElementById('site-menu').classList.toggle('compact');
+      });
+    </script>
+  </body>
+</html>
