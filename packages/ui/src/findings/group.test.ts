@@ -13,6 +13,7 @@ const f = (n: number, over: Partial<AppFinding> = {}): AppFinding => ({
   selector: `#e${n}`,
   wcag: ['1.4.3'],
   focusPath: false,
+  readingOrder: false,
   question: false,
   ...over,
 });

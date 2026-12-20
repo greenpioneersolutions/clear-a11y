@@ -6,6 +6,7 @@ export type ViewId =
   | 'pages'
   | 'review'
   | 'focus-paths'
+  | 'reading-order'
   | 'since-last'
   /** A fragment naming an element; the app works out which view shows it. */
   | 'anchor';
@@ -28,6 +29,7 @@ const SIMPLE = new Map<string, ViewId>([
   ['pages', 'pages'],
   ['review-queue', 'review'],
   ['focus-paths', 'focus-paths'],
+  ['reading-order', 'reading-order'],
   ['since-last', 'since-last'],
 ]);
 

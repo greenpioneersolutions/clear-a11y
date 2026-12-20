@@ -4,7 +4,7 @@ import { detachAllForPrint, Mount, reattachAfterPrint } from '../components/Moun
 import { groupKey } from '../findings/group.js';
 import type { GroupBy, ReportAppData, Tier } from '../types.js';
 import { FindingsView } from './FindingsView.js';
-import { FocusPathsView } from './FocusPathsView.js';
+import { FocusPathsView, ReadingOrderView } from './FocusPathsView.js';
 import { formatRoute, parseRoute, type Route } from './route.js';
 import { isSearchShortcut } from './shortcut.js';
 import { SideNav, type NavItem } from './SideNav.js';
@@ -42,6 +42,7 @@ const HEADING: Partial<Record<Route['view'], string>> = {
   review: 'review-queue-h',
   'since-last': 'since-last-h',
   'focus-paths': 'ca-fp-h',
+  'reading-order': 'ca-ro-h',
 };
 
 function focusTarget(route: Route): HTMLElement | null {
@@ -191,6 +192,7 @@ export function App({ data, sections, articles }: AppProps) {
 
   const questions = data.findings.filter((f) => f.question).length;
   const withPaths = data.findings.filter((f) => f.focusPath);
+  const withOrders = data.findings.filter((f) => f.readingOrder);
   const items: NavItem[] = [
     ...(sections.summary ? [{ id: 'summary', label: 'Summary', href: '#summary' }] : []),
     { id: 'findings', label: `Findings (${data.findings.length})`, href: '#findings' },
@@ -203,6 +205,15 @@ export function App({ data, sections, articles }: AppProps) {
       : []),
     ...(withPaths.length
       ? [{ id: 'focus-paths', label: `Focus paths (${withPaths.length})`, href: '#focus-paths' }]
+      : []),
+    ...(withOrders.length
+      ? [
+          {
+            id: 'reading-order',
+            label: `Reading order (${withOrders.length})`,
+            href: '#reading-order',
+          },
+        ]
       : []),
     ...(sections.sinceLast
       ? [{ id: 'since-last', label: 'Since your last report', href: '#since-last' }]
@@ -233,6 +244,9 @@ export function App({ data, sections, articles }: AppProps) {
       break;
     case 'focus-paths':
       view = <FocusPathsView findings={withPaths} />;
+      break;
+    case 'reading-order':
+      view = <ReadingOrderView findings={withOrders} />;
       break;
     case 'pages':
       view = hosted(sections.pages);

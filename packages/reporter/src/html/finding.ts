@@ -4,6 +4,7 @@ import type { RuleInfo } from '../rules.js';
 import { whoItAffects } from './affects.js';
 import { escapeHtml, linkOrText, safeHttpUrl } from './escape.js';
 import { renderFocusPath } from './focus-path.js';
+import { renderOrderComparison } from './reading-order.js';
 import { tabPressesOf, tabPressesText } from './tab-presses.js';
 import {
   reachedHtml,
@@ -223,6 +224,7 @@ export function renderFinding(item: RenderedFinding): string {
     `<dl class="facts">${facts}</dl>` +
     shot +
     (f.evidence.focusPath?.length ? renderFocusPath(f.evidence.focusPath, id) : '') +
+    renderOrderComparison(f, id) +
     evidenceDetails(f, voice) +
     `</article>`
   );
