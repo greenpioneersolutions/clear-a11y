@@ -1,6 +1,6 @@
-# Clear A11Y external benchmark
+# Clear A11Y external benchmark: axe-only
 
-Generated 2026-12-05T18:17:11.435Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-14T13:12:16.633Z. Test material we did not write: 3 source(s), 695 scored pages (340 passing examples), 427 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
@@ -138,3 +138,7 @@ Findings: 597 counted (violation 412, likely 0, needs-review 185).
 | 32 | 1.4.12 | Text Spacing | 1/14 | act-rules 1 | act-rules: Important line height in style attributes is wide enough: Failed Example 2 |
 | 33 | 2.2.1 | Timing Adjustable | 1/5 | alphagov 1 | alphagov: Keyboard Access: Alert shows for a short time |
 | 34 | 3.3.3 | Error Suggestion | 1/1 | alphagov 1 | alphagov: Forms: Error messages - no suggestion for corrections given, e.g. required format |
+
+## Gaps (ADR 0026)
+
+0 of 693 page views (0.0%) had a gap; 0 page views in 0 of 695 scans would make a run partial.
