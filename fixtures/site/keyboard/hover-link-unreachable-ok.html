@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Web Studio: submenu with a disclosure button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .site-nav > ul { display: flex; align-items: flex-start; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .site-nav a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .site-nav button { font: inherit; padding: 8px 4px; color: #1a5fb4; background: none; border: 0; cursor: pointer; }
+      .site-nav ul ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern (SC 2.1.1), the ARIA Authoring Practices "disclosure navigation menu"
+         (https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/):
+         the submenu still opens on hover, and a native button opens it from the keyboard with
+         Enter or Space. aria-expanded follows whichever opened it, and Escape closes it and
+         returns focus to the button. -->
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li id="nav-services">
+            <button id="services-toggle" type="button" aria-expanded="false" aria-controls="sub-services">Services</button>
+            <ul id="sub-services" hidden>
+              <li><a id="sub-web" href="/services/web-design/">Web design</a></li>
+              <li><a id="sub-hosting" href="/services/hosting/">Hosting</a></li>
+              <li><a id="sub-support" href="/services/support/">Support plans</a></li>
+            </ul>
+          </li>
+          <li><a href="/about/">About</a></li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Websites for small harbours and marinas</h1>
+      <p>We design, host and look after websites for boat clubs, chandlers and marinas.</p>
+    </main>
+    <script>
+      const item = document.getElementById('nav-services');
+      const toggle = document.getElementById('services-toggle');
+      const submenu = document.getElementById('sub-services');
+      // Opened with the button (click, Enter or Space): stays open until the button or Escape
+      // closes it. Opened by hover: closes when the pointer leaves.
+      let pinned = false;
+      const setOpen = (open) => {
+        submenu.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+      };
+      toggle.addEventListener('click', () => {
+        pinned = !pinned || submenu.hidden;
+        setOpen(pinned);
+      });
+      item.addEventListener('mouseenter', () => setOpen(true));
+      item.addEventListener('mouseleave', () => {
+        if (!pinned && !item.contains(document.activeElement)) setOpen(false);
+      });
+      item.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || submenu.hidden) return;
+        pinned = false;
+        setOpen(false);
+        toggle.focus();
+      });
+    </script>
+  </body>
+</html>

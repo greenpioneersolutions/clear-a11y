@@ -110,6 +110,15 @@ const DESTRUCTIVE_NAME =
 const SETTING_NAME =
   /\b(accept|reject|agree|consent|allow\s+all|deny|decline|dismiss|got\s+it|dark|light\s+mode|theme|language|currency|region|country)\b/i;
 
+/**
+ * True when a control's name says pressing it could change data or a setting the site keeps
+ * (`DESTRUCTIVE_NAME`, `SETTING_NAME`). Pure.
+ */
+export function unsafeToPress(name: string): boolean {
+  const n = name.replace(/\s+/g, ' ');
+  return DESTRUCTIVE_NAME.test(n) || SETTING_NAME.test(n);
+}
+
 /** Roles of controls that toggle or select, where pressing Enter changes a setting. */
 const NOT_TRIGGER_ROLES = new Set([
   'switch',

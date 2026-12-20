@@ -46,6 +46,8 @@ const pieces = await page.evaluate(() =>
 renderedLabelText(pieces); // "Buy now" for <button id="buy">Buy <span class="visually-hidden">this tent</span> now</button>
 ```
 
+`findHoverTriggers(page, { max, sources, events })` lists the elements that show hidden content on hover or focus: stylesheet rules that reveal something under `:hover` or a focus pseudo-class (when that something is hidden now), navigation list items with a hidden nested list of links, `aria-describedby` pointing at hidden content, and tooltip data attributes. It only reads the page; callers hover and diff. Engines share it so trigger discovery is written once ([decision](../../docs/decisions/2026-12-19-shared-hover-trigger-discovery.md)).
+
 ## Egress guard (for servers)
 
 When a scan runs on behalf of someone else, launch the browser behind the egress guard. Every request (each redirect hop, image, frame, script, fetch and WebSocket) then goes through a local proxy that allows only listed origins or public addresses and connects to the address it checked:
