@@ -28,12 +28,14 @@ export interface StatusField {
   /** For `select`: the option to choose. */
   option?: { index: number; label: string };
   radio?: boolean;
+  /** For `type`: a number field, which gets `TYPED_NUMBER` instead of `TYPED_TEXT`. */
+  number?: boolean;
 }
 
 /** Typed into search, filter, counted and number fields: short, and long enough for a search. */
 export const TYPED_TEXT = 'abc';
 /** Typed into number fields (a quantity). */
-const TYPED_NUMBER = '2';
+export const TYPED_NUMBER = '2';
 
 /**
  * Runs in the page (needs the page helpers and the listener spy): visible, enabled fields where
@@ -130,7 +132,7 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
           (type === 'text' && (SEARCHY.test(`${idents} ${el.placeholder}`) || el.maxLength > 0));
         if (!searchy && type !== 'number') continue;
         if (!listens(el, typing, delegated)) continue;
-        field = { selector: h.selector(el), kind: 'type', name };
+        field = { selector: h.selector(el), kind: 'type', name, number: type === 'number' };
       }
     }
     out.push(field);
@@ -142,10 +144,7 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
 async function perform(page: Page, f: StatusField): Promise<void> {
   const field = page.locator(f.selector).first();
   if (f.kind === 'type') {
-    const isNumber = await field
-      .evaluate((el) => (el as HTMLInputElement).type === 'number')
-      .catch(() => false);
-    await page.keyboard.type(isNumber ? TYPED_NUMBER : TYPED_TEXT, { delay: 30 });
+    await page.keyboard.type(f.number ? TYPED_NUMBER : TYPED_TEXT, { delay: 30 });
   } else if (f.kind === 'select' && f.option) {
     await field.selectOption({ index: f.option.index }, { timeout: 1_000 }).catch(() => undefined);
   } else {
@@ -162,7 +161,7 @@ export function fieldPhrase(f: StatusField, selectorFallback = f.selector): stri
   const name = f.name ? quote(f.name) : selectorFallback;
   if (f.kind === 'select') return `Choosing ${quote(f.option?.label ?? '')} in ${name}`;
   if (f.kind === 'check') return `${f.radio ? 'Choosing' : 'Ticking'} ${name}`;
-  return `Typing ${quote(TYPED_TEXT)} into ${name}`;
+  return `Typing ${quote(f.number ? TYPED_NUMBER : TYPED_TEXT)} into ${name}`;
 }
 
 /**
