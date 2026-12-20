@@ -63,7 +63,18 @@ Many apps have a language switcher that rewrites the text in place, without load
 
 engine-at reloads the page, presses that one control, waits for the page to settle and checks the page's language again with the script check and the detector. It reports the switcher when the text now reads as the language the switcher named (or is written in that language's script) and `lang` still names the old language. The finding points at the switcher, because its handler is where `lang` has to be updated. Nothing is reported when the app updates `lang`, when the text doesn't change to that language (the control did something else), or when the page's language was already reported before the press.
 
-Only one switcher is pressed per page, and only when button probes are on (`at.probeButtons` above 0). Links to other addresses aren't pressed: those are pages of their own, scanned when they are in the target list. Switchers hidden inside a closed menu, and `<select>` language pickers, aren't pressed yet: opening them is the state explorer's job (engine-states), which needs a runner change to hand engine-at the switched state.
+Only one switcher is pressed per page, and only when button probes are on (`at.probeButtons` above 0). Links to other addresses aren't pressed: those are pages of their own, scanned when they are in the target list.
+
+#### Switchers in menus and language pickers
+
+Many sites hide the language choices in a menu ("Language", a globe icon) or offer them as a `<select>`. The state explorer (engine-states) reaches those:
+
+- **In a menu:** after it opens a menu, popover, disclosure or dialog, it reads the buttons, menu items and same-document links inside it, and asks engine-at (through the runner) whether each one names another language, with the same name rules as above.
+- **In a `<select>`:** it reads the options of each visible single select on the page as it loaded, and asks the same about each option's label (and its `lang`).
+
+It then tries up to three of them, from a fresh load (open the menu, then choose; or choose the option), and keeps the first that changes the page's text in place without loading another address. That becomes one extra state per page, `language#<code>` (for example `language#fr`), which every engine scans like any other state. In that state, engine-at judges the page's language against the language chosen, the same way as after pressing a switcher, and reports on the menu item or the select. Its finding replaces the page-level one the language checks would make in that state, so the problem is reported once.
+
+The state is only tried when engine-at runs (the switched page is only judged there) and engine-states runs, and it counts towards `states.maxStates` and the explorer's time budget. A switcher that loads another address (`/fr/`, `?lang=fr`), or that changes the URL path with the history API, isn't followed: that address is a page of its own.
 
 ## Pages it can't check
 
@@ -84,7 +95,7 @@ The script check: `likely` from 10 letters, `needs-review` from 5. In a script w
 
 The page's other claims: always `needs-review`, because metadata is often copied from a template and never updated.
 
-A language switcher: the tier of the check that found the problem after the press (the script check or the detector), so `likely` for a long passage that clearly reads as the switcher's language.
+A language switcher (a button, a menu item or a select option): the tier of the check that found the problem after the switch (the script check or the detector), so `likely` for a long passage that clearly reads as the switcher's language.
 
 The detector: `likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical, and the script check stays below `violation` until reviewers' verdicts show it can meet the 0.95 precision bar.
 
@@ -98,7 +109,7 @@ The detector: `likely` when the text has 60 letters or more, `lang`'s language s
 
 `claims` lists the page's other language claims (`source` and `value`) that agree with the language found, on every basis.
 
-A finding from a language switcher points at the switcher and has `trigger: "language-switcher"`, the switcher's selector and name (`switcher`, `switcherName`), the language it switches to (`target`), and the script or detector data above for the page after the press. Its `fix` says to set `lang` in the switcher's handler.
+A finding from a language switcher points at the switcher and has `trigger: "language-switcher"`, how it was switched (`control`: `button` for a switcher on the page, `menu` for an item in a menu, `select` for an option of a `<select>`), the switcher's selector and name (`switcher`, `switcherName`; for a select, the name is the option's label), the language it switches to (`target`), and the script or detector data above for the page after the switch. Findings from menus and selects are in the `language#<code>` state. Its `fix` says to set `lang` in the switcher's handler.
 
 ## How to fix
 
@@ -194,4 +205,5 @@ document.documentElement.lang = newLocale; // for example 'fr' or 'pt-BR'
 - Correct pattern: [`fixtures/site/at/page-language-mismatch-ok.html`](../../../fixtures/site/at/page-language-mismatch-ok.html)
 - Barriers found by the script check, one per script, each with its correct pattern (`-ok`): [Cyrillic](../../../fixtures/site/at/page-language-script-cyrillic.html), [Arabic](../../../fixtures/site/at/page-language-script-arabic.html), [Han](../../../fixtures/site/at/page-language-script-han.html), [Ethiopic](../../../fixtures/site/at/page-language-script-ethiopic.html), and a page whose only text is a short Thai greeting, too short for the detector ([`page-language-script-short.html`](../../../fixtures/site/at/page-language-script-short.html))
 - Barrier found by pressing a language switcher: [`fixtures/site/at/page-language-switcher.html`](../../../fixtures/site/at/page-language-switcher.html) (a "Français" button rewrites the page in French and leaves `lang="en"`), with its correct pattern [`page-language-switcher-ok.html`](../../../fixtures/site/at/page-language-switcher-ok.html), whose switcher sets `document.documentElement.lang`
+- Barriers found through the state explorer, each with its correct pattern (`-ok`), whose switcher sets `document.documentElement.lang`: a "Français" item in a collapsed "Language" menu ([`page-language-switcher-menu.html`](../../../fixtures/site/at/page-language-switcher-menu.html)), and a "Français" option in a `<select>` that rewrites the text in place ([`page-language-switcher-select.html`](../../../fixtures/site/at/page-language-switcher-select.html))
 - Barrier found by the page's other claims: [`fixtures/site/at/page-language-claims.html`](../../../fixtures/site/at/page-language-claims.html) (a French welcome page marked `lang="en"`, whose `content-language`, own `hreflang` link and `og:locale` say French), with its correct pattern [`page-language-claims-ok.html`](../../../fixtures/site/at/page-language-claims-ok.html)

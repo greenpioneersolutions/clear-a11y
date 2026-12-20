@@ -1,5 +1,6 @@
 import { isAbsolute, join } from 'node:path';
 import type { Finding, Tier } from '@clear-a11y/core';
+import { fixCause } from './causes.js';
 import { KNOWLEDGE } from './data.js';
 import { explainRuleEntry } from './explain.js';
 import { hasOwnPage, ruleGuide } from './guide.js';
@@ -26,6 +27,11 @@ export interface FixGuidance {
   message: string;
   /** The finding's own suggested fix. */
   findingFix?: string;
+  /**
+   * What the evidence says caused the finding, when it names a cause with a fix of its own (a skip
+   * link aimed at a missing id, one hidden when focused...). Its fix leads the steps.
+   */
+  cause?: string;
   /** For needs-review findings: the yes/no question to answer before changing code. */
   question?: string;
   location: {
@@ -140,7 +146,9 @@ export function fixGuidance(
     : target.kind === 'app'
       ? appWhere(finding)
       : `Find the element in location.selector on ${finding.page.url}${finding.page.state !== 'default' ? ` in the "${finding.page.state}" state` : ''}${finding.page.viewport !== 'desktop' ? ` at the ${finding.page.viewport} viewport` : ''}, then the source that renders it.`;
-  const fixText = finding.fix ?? rule?.fix ?? guide?.rule.fix;
+  // A fix for the cause the evidence names comes first; the rule's fix covers every cause.
+  const cause = fixCause(finding);
+  const fixText = cause?.fix ?? finding.fix ?? rule?.fix ?? guide?.rule.fix;
   const steps = [
     where,
     TIER_STEP[finding.tier],
@@ -163,6 +171,7 @@ export function fixGuidance(
     confidence: finding.confidence,
     message: finding.message,
     ...(finding.fix ? { findingFix: finding.fix } : {}),
+    ...(cause ? { cause: cause.id } : {}),
     ...(finding.question ? { question: finding.question } : {}),
     location: {
       page: { url: finding.page.url, state: finding.page.state, viewport: finding.page.viewport },

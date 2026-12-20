@@ -25,10 +25,16 @@ export interface ArtifactSink {
 
 /** How the current state was reached, so engines can re-open it (focus return, announcements). */
 export interface StateMeta {
-  /** "default", "dialog", "menu", "disclosure", "tabs", "tooltip", "form-empty", "form-invalid", ... */
+  /** "default", "dialog", "menu", "disclosure", "tabs", "tooltip", "form-empty", "form-invalid", "language", ... */
   kind: string;
   /** Selector of the control that opens the state, when there is one. */
   triggerSelector?: string;
+  /**
+   * For a state reached by choosing another language (kind "language", #209): the language the
+   * control switches to (a primary subtag such as "fr"), the control's name, and whether it sat in
+   * a menu or was an option of a `<select>`. The control is `triggerSelector`.
+   */
+  language?: { target: string; name: string; control: 'menu' | 'select' };
   /** Re-creates the state on a freshly loaded page. */
   replay?: (page: Page) => Promise<void>;
 }

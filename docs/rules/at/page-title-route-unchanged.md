@@ -32,6 +32,8 @@ On a fresh load of each page (default state, first viewport only, since titles d
 
 Only pages with a `<script>` and at least one link to another route get the extra page load. When the same stale title shows up on several pages of a scan, the findings become one, on the first page, listing every page (`evidence.data.pages`): one router causes it, so one fix solves it. Those pages then get no [`at/page-title-duplicate`](page-title-duplicate.md) question for the same title.
 
+**In Playwright tests**, the [`@clear-a11y/playwright`](../../playwright.md#page-titles-across-a-test) fixture records the title of each view the test goes through (after each scan, and on each navigation with `autoScan: 'navigation'`) and reports the same rule when a view reached without a new document, at another route and with another main heading, kept the previous view's title. It reads the title again for up to 1.5 seconds first. There the finding has no `link` (the test may get to the route by other means) and its message starts "Going to".
+
 The rule id is under `at/`, with the other page-title rules, but the finding's `engine` is `runner`: the runner's site pass produces it, not engine-at. It runs only when engine-at is part of the scan (`--engines at`).
 
 ## Who it affects
@@ -44,7 +46,7 @@ The title is what screen readers announce when a page changes, and what browser 
 
 ## Evidence
 
-`evidence.data` has the `title`, the addresses before and after (`from`, `to`), the `link` followed, and the headings before and after (`headingBefore`, `headingAfter`).
+`evidence.data` has the `title`, the addresses before and after (`from`, `to`), the `link` followed (when the route step clicked one), and the headings before and after (`headingBefore`, `headingAfter`).
 
 ## How to fix
 

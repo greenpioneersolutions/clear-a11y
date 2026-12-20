@@ -3,6 +3,7 @@ import { getSuccessCriterion } from '@clear-a11y/core';
 import type { AuditItem, AuditReport } from './audit.js';
 import { byPage } from './audit.js';
 import { describeCarried } from './carry.js';
+import { isEvidenceImage } from './evidence.js';
 import { formatDuration } from './session.js';
 
 export function escapeHtml(value: unknown): string {
@@ -35,6 +36,41 @@ function criteria(f: Finding): string {
         : escapeHtml(sc);
     })
     .join(', ');
+}
+
+/**
+ * Evidence captured with an issue the tester logged (#182): the screenshots, the keyboard path to
+ * the element and its accessibility tree. Only well-formed image data URIs are shown; text is
+ * escaped. The alt texts are fixed: page text never goes into them.
+ */
+function loggedEvidence(f: Finding): [string, string][] {
+  const e = f.evidence;
+  const rows: [string, string][] = [];
+  if (isEvidenceImage(e.screenshot))
+    rows.push([
+      'Screenshot',
+      `<img class="shot" src="${escapeHtml(e.screenshot)}" alt="The element with the issue, with a margin around it, when the issue was logged">`,
+    ]);
+  const view = e.data?.['viewportScreenshot'];
+  if (isEvidenceImage(view))
+    rows.push([
+      'Visible page',
+      `<img class="thumb" src="${escapeHtml(view)}" alt="The part of the page that was on screen when the issue was logged">`,
+    ]);
+  if (e.focusPath?.length)
+    rows.push([
+      'Keyboard path',
+      `<ol class="path">` +
+        e.focusPath
+          .map(
+            (s) =>
+              `<li><code>${escapeHtml(s.selector)}</code>${s.role ? ` ${escapeHtml(s.role)}` : ''}${s.name ? ` "${escapeHtml(s.name)}"` : ''}</li>`,
+          )
+          .join('') +
+        `</ol>`,
+    ]);
+  if (e.axTree) rows.push(['Accessibility tree', `<pre class="ax">${escapeHtml(e.axTree)}</pre>`]);
+  return rows;
 }
 
 function issue(
@@ -70,6 +106,7 @@ function issue(
   }
   if (v?.note) facts.push(['Tester note', escapeHtml(v.note)]);
   if (f.evidence.html) facts.push(['HTML', `<code>${escapeHtml(f.evidence.html)}</code>`]);
+  if (opts.kind === 'manual') facts.push(...loggedEvidence(f));
   return (
     `<li class="issue"><h4>${n}. ${escapeHtml(f.message)}</h4><dl>` +
     facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('') +
@@ -127,6 +164,10 @@ li.issue{border:1px solid #6b6b6b;border-left:6px solid #b3261e;border-radius:6p
 li.issue dl{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margin:0}
 li.issue dt{font-weight:600}
 li.issue dd{margin:0;overflow-wrap:anywhere}
+img.shot,img.thumb{display:block;max-width:100%;height:auto;border:1px solid #6b6b6b}
+img.thumb{max-width:min(100%,24rem)}
+ol.path{margin:0;padding-left:1.5rem}
+pre.ax{margin:0;font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f5;padding:.4rem .6rem;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{background:#f6f7f9;border-left:4px solid #6b6b6b;padding:.5rem .75rem}
 @media (max-width:40rem){dl.meta,li.issue dl{grid-template-columns:1fr}dl.meta dd,li.issue dd{margin-bottom:.4rem}}
 @media print{h2{break-before:auto}li.issue{break-inside:avoid}a{color:inherit}}

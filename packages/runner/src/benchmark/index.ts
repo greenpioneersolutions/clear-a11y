@@ -13,3 +13,4 @@ export * from './native.js';
 export * from './external.js';
 export * from './external-report.js';
 export * from './audit/index.js';
+export * from './bypass-diagnostic.js';

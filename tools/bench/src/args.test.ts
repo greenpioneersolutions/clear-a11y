@@ -1,4 +1,4 @@
-import { parseArgs } from './args.js';
+import { parseArgs, runsBypassDiagnostic } from './args.js';
 
 describe('parseArgs', () => {
   it('uses defaults', () => {
@@ -34,5 +34,15 @@ describe('parseArgs', () => {
 
   it('rejects labels that could escape the output directory', () => {
     expect(() => parseArgs(['--label=../x'])).toThrow(/simple name/);
+  });
+});
+
+describe('runsBypassDiagnostic', () => {
+  it('runs with the ACT source, unless a filter points elsewhere', () => {
+    expect(runsBypassDiagnostic({})).toBe(true);
+    expect(runsBypassDiagnostic({ sources: ['act-rules', 'w3c-bad'] })).toBe(true);
+    expect(runsBypassDiagnostic({ filter: 'act-rules/WAI' })).toBe(true);
+    expect(runsBypassDiagnostic({ sources: ['w3c-bad'] })).toBe(false);
+    expect(runsBypassDiagnostic({ filter: 'alphagov/tests' })).toBe(false);
   });
 });

@@ -34,19 +34,20 @@ const findings = await createStatesEngine().run(pageContext);
 ```ts
 interface StateDescriptor {
   id: string; // "dialog:open#settings-dialog", "menu:open#site-menu", "form-invalid#signup"
-  kind: StateKind; // menu | dialog | accordion | tab | tooltip | disclosure | popover | form-empty | form-invalid
+  kind: StateKind; // menu | dialog | accordion | tab | tooltip | disclosure | popover | form-empty | form-invalid | language
   trigger: string; // selector of the control that opens it (the submit button for forms)
   label: string; // human description for reports
-  action: StateAction; // click | hover | focus on a selector, or submit a form with typed values
+  action: StateAction; // click | hover | focus | select (an option index) on a selector, a sequence of those, or submit a form with typed values
   content: string[]; // selectors of what the state reveals
+  language?: { target: string; name: string; control: 'menu' | 'select' }; // kind "language" only
   open(page: Page): Promise<void>; // replays the action on a freshly loaded page
   verify(page: Page): Promise<boolean>; // the state really is open
 }
 ```
 
-Ids are `<kind>:open#<target>` for widgets and `form-empty#<form>` / `form-invalid#<form>` for forms. The target is the id of the revealed content when it has one (else the trigger's id or name), sanitized to letters, digits, `-` and `_`.
+Ids are `<kind>:open#<target>` for widgets, `form-empty#<form>` / `form-invalid#<form>` for forms and `language#<code>` for a language switch. The target is the id of the revealed content when it has one (else the trigger's id or name), sanitized to letters, digits, `-` and `_`.
 
-The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta = { kind, triggerSelector: trigger, replay: open }`, so the keyboard and accessibility-tree engines can re-open a state (focus return, announcements) without importing this package.
+The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta = { kind, triggerSelector: trigger, language, replay: open }`, so the keyboard and accessibility-tree engines can re-open a state (focus return, announcements) without importing this package.
 
 ## How discovery works
 
@@ -54,6 +55,7 @@ The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta =
 2. For each candidate, the engine snapshots the visible elements, activates the candidate (click; for tooltip candidates hover, then focus, then click), snapshots again and diffs the two (`visibleSetDiff`). The roots of newly visible subtrees are classified (`classifyState`): a dialog inside → `dialog`; `role=menu` or a list of links → `menu`; `role=tabpanel` → `tab`; hover or focus reveals → `tooltip`; a button inside a heading → `accordion`; otherwise `disclosure`. The page is reloaded before the next candidate whenever it changed.
 3. Forms with a submit control: `form-empty` submits with text fields cleared; `form-invalid` types values a correct form must reject (`invalidValueFor`: `not-an-email`, a number outside `min`/`max`, text that breaks `pattern` or `minlength`) and submits. A state is recorded when new text appears, a field becomes `aria-invalid="true"`, or native validation blocks the submit (browser bubbles are not in the DOM; the label says "native validation").
 4. States that reveal the same content are recorded once.
+5. Language switchers (#209, SC 3.1.1), only when the caller passes `hooks.languageTarget` (`discoverStates(ctx, overrides, { languageTarget })`): a function that names the language a control switches the page to, or null. The runner passes engine-at's (`loadLanguageSwitchPicker`), and only when engine-at runs, so engines never import each other. Candidates are the buttons, menu items and same-document links inside each menu, popover, disclosure or dialog step 2 opened (read while it is open), then the options of visible single `<select>`s on the page as loaded. Up to three, one per language, are tried from a fresh load (open the menu, then choose; or choose the option). The first that keeps the page on this document and changes at least 20 letters of its text is recorded as one `language` state, replayed as a `sequence` (menu) or a `select` action. `verify` checks that the longest new text is on the page again. engine-at judges the page's language in that state.
 
 ## Hover menus
 

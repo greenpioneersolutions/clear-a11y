@@ -1,7 +1,6 @@
 import {
   colorDifferences,
   colorWordsIn,
-  hueName,
   nonColorCues,
   words,
   type ItemStyle,
@@ -80,27 +79,6 @@ describe('colorDifferences', () => {
       look({ borders: [0, 0, 3, 0], borderColors: ['', '', 'rgb(220, 220, 220)', ''] }),
     );
     expect(diffs.map((d) => d.channel)).toEqual(['border']);
-  });
-});
-
-describe('hueName', () => {
-  it('names the usual colours', () => {
-    expect(hueName('rgb(161, 21, 11)')).toBe('red'); // GDS #a1150b
-    expect(hueName('rgb(10, 103, 3)')).toBe('green'); // GDS #0a6703
-    expect(hueName('rgb(217, 119, 6)')).toBe('orange');
-    expect(hueName('rgb(255, 221, 0)')).toBe('yellow');
-    expect(hueName('rgb(29, 78, 216)')).toBe('blue');
-    expect(hueName('rgb(124, 58, 237)')).toBe('purple');
-    expect(hueName('rgb(219, 39, 119)')).toBe('pink');
-    expect(hueName('rgb(92, 51, 23)')).toBe('brown');
-  });
-
-  it('has no name for greys, black, white and transparent', () => {
-    expect(hueName('rgb(26, 26, 26)')).toBeUndefined();
-    expect(hueName('rgb(118, 118, 118)')).toBeUndefined();
-    expect(hueName('rgb(255, 255, 255)')).toBeUndefined();
-    expect(hueName('rgba(255, 0, 0, 0)')).toBeUndefined();
-    expect(hueName('rgb(110, 105, 100)')).toBeUndefined();
   });
 });
 

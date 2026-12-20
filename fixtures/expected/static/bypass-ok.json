@@ -1,0 +1,6 @@
+{
+  "page": "static/bypass-ok.html",
+  "title": "Correct pattern: a skip link, a main landmark and a heading past the site menu",
+  "correctPattern": true,
+  "issues": []
+}

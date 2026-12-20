@@ -23,6 +23,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
 - [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`button-name`](button-name.md): button without a name.
+- [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`document-title`](document-title.md): page without a title.
 - [`frame-title`](frame-title.md): frame without a title.

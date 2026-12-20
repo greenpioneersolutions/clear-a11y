@@ -1,13 +1,11 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import { hueName, type HueName, type RuleMeta } from '@clear-a11y/core';
 import {
   colorDifferences,
   colorWord,
   colorWordsIn,
-  hueName,
   lookKey,
   nonColorCues,
   words,
-  type HueName,
   withoutBox,
   type ItemStyle,
 } from '../lib/color-cues.js';

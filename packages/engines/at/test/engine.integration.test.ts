@@ -1110,6 +1110,35 @@ describe('engine-at (integration)', () => {
       expect(tea.evidence.data?.['kind']).toBe('steps');
       expect(await scan('at/layout-table-reading-order-ok.html')).toEqual([]);
     });
+
+    it('asks about columns built from floats row by row, so a headline is read before its story (F1)', async () => {
+      const findings = await scan('at/reading-order-float-columns.html');
+      const news = expectFinding(findings, {
+        ruleId: 'at/reading-order',
+        selector: '#news-stories',
+      });
+      expect(news.tier).toBe('needs-review');
+      expect(news.wcag).toEqual(['1.3.2']);
+      expect(news.question).toMatch(/\?$/);
+      expect(news.evidence.data).toMatchObject({
+        reorderedBy: 'float (columns built row by row)',
+        columns: 2,
+        spokenOrder: [
+          'Heat wave linked to hot weather',
+          'Man gets nine months for stealing a violin',
+          expect.stringMatching(/^After three years/),
+          expect.stringMatching(/^The thief/),
+        ],
+        visualOrder: [
+          'Heat wave linked to hot weather',
+          expect.stringMatching(/^After three years/),
+          'Man gets nine months for stealing a violin',
+          expect.stringMatching(/^The thief/),
+        ],
+      });
+      const ok = await scan('at/reading-order-float-columns-ok.html');
+      expect(ok.filter((f) => f.ruleId === 'at/reading-order')).toEqual([]);
+    });
   });
 
   describe('content language', () => {

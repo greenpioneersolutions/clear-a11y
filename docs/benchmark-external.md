@@ -139,6 +139,16 @@ The benchmark refresh of 20 December 2026 (#278) had GDS precision of `violation
 
 From the next run these findings count outside the source's scope, as above.
 
+The ACT examples have the same problem: an example tests one rule, so a passed example can have a real barrier on the same criterion that another rule catches. These are recorded in `fixtures/external/act-rules/scoring.json` (#189, proposed in #277), in the same shape. Every ACT rule we score maps to one or two criteria, so an unlisted barrier usually leaves the example nothing to measure. Then the example is listed under "excluded" with the check note instead of being scored. After the CI run of 20 December 2026, three passed examples are recorded:
+
+| Example                                                                                             | Rule and selector                                          | Barrier                                                                                                                                                                                                             | SC    |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| e086e5 "Form field has non-empty accessible name", Passed Example 6                                 | `static/aria-required-attr` on `body > div:nth-of-type(2)` | A disabled `role="combobox"` with no `aria-expanded`. WAI-ARIA 1.2 requires it and dropped its implicit `false`. ACT rule [4e8ab6](https://www.w3.org/WAI/standards-guidelines/act/rules/4e8ab6/) Failed Example 5. | 4.1.2 |
+| e086e5 "Form field has non-empty accessible name", Passed Example 7                                 | `static/aria-required-attr` on `body > div`                | A `role="checkbox"` with no `aria-checked`. WAI-ARIA 1.2 requires it and has no implicit value. ACT rule 4e8ab6 Failed Example 3.                                                                                   | 4.1.2 |
+| 4b1c6c "Iframe elements with identical accessible names have equivalent purpose", Passed Example 10 | `static/frame-title` on `#container`                       | The outer `srcdoc` frame has no accessible name, no negative `tabindex` and isn't decorative, so it fails ACT rule [cae760](https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/).                         | 4.1.2 |
+
+ACT rule 4e8ab6 maps to 4.1.2 only as a secondary requirement, because some browsers fall back on a default value when a required state is missing. We keep axe's `violation` anyway: the DOM proves a MUST in WAI-ARIA 1.2 is broken, and the state a person hears then depends on the browser (decision of 20 December 2026, `docs/decisions/2026-12-20-toggle-states-stale-names-and-frame-purpose.md`). From the next run these three examples leave the 336 scored passed examples (333 remain), so the ACT row has no false `violation` left.
+
 ### Known disagreements with a source
 
 Sometimes a source lists a barrier that WCAG itself accepts as met. We don't change an engine to agree with the source then. The item is marked `outOfScope` in the mapping with the reason, so it is listed under "excluded" in `fixtures/expected/external/<source>.json` instead of being scored as a miss.
@@ -174,6 +184,14 @@ The report ends with a "Gaps (ADR 0026)" section: how many page views had an eng
 - **No AI provider.** The default configuration; see miss group 1.
 - **Not a real audit.** These are demonstration and test pages. The number that matters for your team comes from your own audit: [Score against your own audit](audit-import.md).
 
+## 2.4.1 diagnostic: one row per bypass mechanism
+
+Five 2.4.1 issues across the scored sources don't say much about how each way past a repeated block is handled. W3C ACT splits Bypass Blocks (`cf77f2`, scored) into four atomic rules, one per mechanism: a block that can be collapsed (`3e12e1`), an instrument to move focus such as a skip link (`ye5d6e`), a heading at the start of the content (`047fe0`) and a landmark around it (`b40fd1`). They map to no WCAG criterion on their own, so they are excluded from scoring, but their 38 passed and failed examples are vendored in `fixtures/external/act-rules` and run as an unscored diagnostic with the ACT source (#206).
+
+Each example is scanned on its own and sorted by what the scan said about 2.4.1: **flagged** (a `violation` or `likely` finding), **asked** (a `needs-review` question), **verified** (an engine operated a bypass and recorded a pass, [ADR 0003](adr/0003-engine-pass-records.md)) or **silent**. On passed examples, every "asked" is a question a reviewer answers for nothing; on failed examples, "verified" or "silent" is a miss. The report is `bench-results/external/bypass-diagnostic.{md,json}`, separate from recall and precision, and the external workflow adds it to the job summary.
+
+The heading and landmark rows are expected to stay mostly silent on passed examples: headings and landmarks satisfy axe's `bypass` rule, and Clear A11Y doesn't yet navigate them the way a screen reader user does (the issue's follow-up on virtual screen reader navigation).
+
 ## Reproduce it
 
 ```sh
@@ -183,7 +201,7 @@ pnpm nx run bench:run -- --suite=external --engines=static   # axe-core layer on
 pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
 ```
 
-Results are written to `bench-results/external/latest.{json,md}`. The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.
+Results are written to `bench-results/external/latest.{json,md}`, and the 2.4.1 diagnostic to `bench-results/external/bypass-diagnostic.{json,md}` (when the ACT source runs). The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.
 
 ## In CI, and refreshing the committed results
 

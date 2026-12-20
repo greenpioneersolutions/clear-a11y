@@ -1,0 +1,15 @@
+{
+  "page": "static/bypass-no-structure.html",
+  "title": "Camping page: a site menu with no skip link, heading or main landmark",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/bypass-no-structure#1",
+      "wcag": ["2.4.1"],
+      "selector": "html | #site-header | #site-nav",
+      "layer": "static",
+      "description": "Eight header and menu links come before the content, and the page has no skip link, no heading and no main landmark, so keyboard and screen reader users have no way to jump past them.",
+      "ruleId": "static/bypass"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import type { Revealed } from './classify.js';
 import type { StatesOptions } from './options.js';
 import type { Snapshot } from './visible-set-diff.js';
 
-/** Performs one state action on `page`, then waits `settleMs`. */
+/** Performs one state action on `page`, then waits `settleMs` (after each step of a sequence). */
 export async function performAction(
   page: Page,
   action: StateAction,
@@ -23,6 +23,15 @@ export async function performAction(
     case 'focus':
       await page.locator(action.selector).first().focus({ timeout });
       break;
+    case 'select':
+      await page
+        .locator(action.selector)
+        .first()
+        .selectOption({ index: action.index }, { timeout });
+      break;
+    case 'sequence':
+      for (const step of action.steps) await performAction(page, step, opts);
+      return;
     case 'submit':
       for (const [selector, value] of Object.entries(action.fill)) {
         await page.locator(selector).first().fill(value, { timeout });

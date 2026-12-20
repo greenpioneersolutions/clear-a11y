@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shoes: Trail Shop</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: a page of the shop that the spring sale landing page (index) links to. The
+         site menu is on every page like this one, and the skip link gets past it. -->
+    <a class="skip" href="#main">Skip to main content</a>
+    <header>
+      <a href="shoes.html">Trail Shop</a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="shoes.html">Shoes</a></li>
+          <li><a href="shoes.html?section=clothing">Clothing</a></li>
+          <li><a href="shoes.html?section=camping">Camping</a></li>
+          <li><a href="shoes.html?section=stores">Stores</a></li>
+          <li><a href="help.html">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="main">
+      <h1>Shoes</h1>
+      <p>Trail, walking and approach shoes, fitted in store by people who wear them on the hills every weekend.</p>
+      <p><a href="shoes.html?item=trail-shoe">Trail running shoe, 120 euros</a></p>
+    </main>
+  </body>
+</html>
