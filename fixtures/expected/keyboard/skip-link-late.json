@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-late.html",
+  "title": "Shop home: the skip link comes after the account links",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-late#1",
+      "wcag": ["2.4.1"],
+      "selector": "#skip",
+      "layer": "keyboard",
+      "description": "The skip link is the eighth Tab stop: keyboard users press Tab seven times, through the account and store links, before they reach it, and no landmark or heading gets them past the header.",
+      "ruleId": "keyboard/skip-link-late"
+    }
+  ]
+}

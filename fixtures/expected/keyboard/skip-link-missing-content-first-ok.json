@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/skip-link-missing-content-first-ok.html",
+  "title": "Story: the chapter comes before the menu",
+  "correctPattern": true,
+  "issues": []
+}

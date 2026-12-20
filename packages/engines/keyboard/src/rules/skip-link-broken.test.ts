@@ -33,6 +33,21 @@ describe('keyboard/skip-link-broken', () => {
     expect(isSkipLinkCandidate('Skip to content', '#')).toBe(false);
   });
 
+  it('recognizes skip links in other languages (skip-phrases.ts)', () => {
+    expect(isSkipLinkCandidate('Aller au contenu', '#contenu')).toBe(true);
+    expect(isSkipLinkCandidate('Zum Inhalt springen', '#inhalt')).toBe(true);
+    expect(isSkipLinkCandidate('Saltar al contenido', '#main')).toBe(true);
+    expect(isSkipLinkCandidate('本文へスキップ', '#honbun')).toBe(true);
+    expect(isSkipLinkCandidate('Zum Inhaltsverzeichnis', '#toc')).toBe(false);
+    expect(isSkipLinkCandidate('Aller au contenu', '/contenu')).toBe(false);
+  });
+
+  it('recognizes skip buttons in other languages', () => {
+    expect(isSkipButtonCandidate('Passer au contenu principal')).toBe(true);
+    expect(isSkipButtonCandidate('Navigation überspringen')).toBe(true);
+    expect(isSkipButtonCandidate('Weiter')).toBe(false);
+  });
+
   it('resolves the target id from the fragment', () => {
     expect(skipTargetId('#main')).toBe('main');
     expect(skipTargetId('#main%20content')).toBe('main content');
