@@ -566,7 +566,7 @@ async function checkOpenedContent(
       message: `Pressing \`${trigger}\` opens this ${kind} but does not move focus into it, and from the control ${where}. ${WHO} have to Tab through unrelated parts of the page to reach what they just opened (F85).`,
       ...(tier === 'needs-review'
         ? {
-            question: `Tab from the control goes to ${stops} before the ${kind} it opened. Do those stops belong with the control, so reaching the ${kind} after them still makes sense?`,
+            question: `Tab from the control goes to ${stops} before the ${kind} it opened. ${n === 1 ? 'Does that stop' : 'Do those stops'} belong with the control, so reaching the ${kind} after ${n === 1 ? 'it' : 'them'} still makes sense?`,
           }
         : {}),
       evidence: {
