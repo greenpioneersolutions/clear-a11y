@@ -129,6 +129,20 @@ describe('stripTrailingHint', () => {
     expect(stripTrailingHint('Name (required)')).toBe('Name');
     expect(stripTrailingHint('Order (two) now')).toBe('Order (two) now');
     expect(stripTrailingHint('(optional)')).toBe('(optional)');
+    expect(stripTrailingHint('Name (a) (b) ')).toBe('Name (a)');
+    expect(stripTrailingHint('Name (a)b)')).toBe('Name (a)b)');
+    expect(stripTrailingHint('Plain label  ')).toBe('Plain label');
+  });
+
+  it('runs in linear time on long runs of whitespace (no ReDoS on page text)', () => {
+    const evil = [
+      `a(${'\t'.repeat(100_000)}`,
+      `a${' \t'.repeat(100_000)})`,
+      `${'('.repeat(100_000)}x`,
+    ];
+    const start = performance.now();
+    for (const s of evil) stripTrailingHint(s);
+    expect(performance.now() - start).toBeLessThan(200);
   });
 });
 

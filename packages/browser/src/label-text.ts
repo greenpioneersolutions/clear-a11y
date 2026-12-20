@@ -140,8 +140,15 @@ export function renderedLabelText(pieces: readonly LabelPiece[]): string {
  * label is returned unchanged when there is no such hint, or nothing would be left without it.
  */
 export function stripTrailingHint(label: string): string {
-  const core = label.replace(/\s*\([^()]*\)\s*$/u, '').trim();
-  return /[\p{L}\p{N}]/u.test(core) ? core : label.trim();
+  // Parsed by hand, not with a regex: page text is untrusted, and a pattern such as
+  // /\s*\([^()]*\)\s*$/ takes quadratic time on a long run of spaces after a "(".
+  const trimmed = label.trim();
+  if (!trimmed.endsWith(')')) return trimmed;
+  const open = trimmed.lastIndexOf('(');
+  // The hint is the last "(" up to the final ")", with no other ")" between them.
+  if (open < 0 || trimmed.indexOf(')', open) !== trimmed.length - 1) return trimmed;
+  const core = trimmed.slice(0, open).trim();
+  return /[\p{L}\p{N}]/u.test(core) ? core : trimmed;
 }
 
 const words = (text: string): string[] =>
