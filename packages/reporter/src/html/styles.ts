@@ -114,6 +114,8 @@ button:hover { background: var(--surface); }
 .fact { display: grid; grid-template-columns: minmax(7.5rem, 11rem) 1fr; gap: 0.75rem; }
 .fact dt { font-weight: 700; }
 .fact dd { margin: 0; min-width: 0; }
+.voice-reached { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.voice-reached li { overflow-wrap: anywhere; }
 @media (max-width: 34rem) { .fact { grid-template-columns: 1fr; gap: 0; } }
 .shot, .focus-path { margin: 1rem 0 0; }
 .shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); background: #ffffff; }

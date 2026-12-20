@@ -4,6 +4,12 @@ import type { RuleInfo } from '../rules.js';
 import { whoItAffects } from './affects.js';
 import { escapeHtml, linkOrText, safeHttpUrl } from './escape.js';
 import { renderFocusPath } from './focus-path.js';
+import {
+  reachedHtml,
+  suggestedNameOf,
+  voiceCommandOf,
+  type VoiceCommand,
+} from './voice-command.js';
 
 export const TIER_LABEL: Record<Tier, string> = {
   violation: 'Violation',
@@ -71,11 +77,12 @@ function screenshotAlt(f: Finding): string {
   return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.`;
 }
 
-function evidenceDetails(f: Finding): string {
+function evidenceDetails(f: Finding, voice: VoiceCommand | undefined): string {
   const parts: string[] = [];
   const block = (summary: string, body: string) =>
     `<details class="evidence"><summary>${summary}</summary><pre><code>${escapeHtml(body)}</code></pre></details>`;
-  if (f.evidence.announcement)
+  // A voice finding's announcement is the command it spoke, shown as "Voice command" in the facts.
+  if (f.evidence.announcement && f.evidence.announcement !== voice?.said)
     parts.push(block('Screen reader announcement', f.evidence.announcement));
   if (f.evidence.axTree) parts.push(block('Accessibility tree', f.evidence.axTree));
   if (f.evidence.html) parts.push(block('HTML snippet', f.evidence.html));
@@ -135,12 +142,30 @@ function fixFacts(item: RenderedFinding): string[] {
   ];
 }
 
+/**
+ * "Voice command" (what a voice control user says), "What it reached" and "Suggested name", for
+ * findings that carry them (#205 item 5). The suggested name is shown on its own because "How to
+ * fix" may be our rule page's summary rather than the finding's own fix.
+ */
+function voiceFacts(f: Finding, voice: VoiceCommand | undefined): string[] {
+  const out: string[] = [];
+  if (voice) {
+    out.push(fact('Voice command', `“${escapeHtml(voice.said)}”`));
+    const reached = reachedHtml(voice);
+    if (reached) out.push(fact('What it reached', reached));
+  }
+  const suggested = suggestedNameOf(f);
+  if (suggested) out.push(fact('Suggested name', `“${escapeHtml(suggested)}”`));
+  return out;
+}
+
 /** One finding as an `<article>` with an h4 heading. */
 export function renderFinding(item: RenderedFinding): string {
   const { finding: f, n, rule } = item;
   const id = `finding-${n}`;
   const title = rule?.title ?? f.ruleId;
   const page = f.page;
+  const voice = voiceCommandOf(f);
   const target = [
     `<code>${escapeHtml(f.target.selector)}</code>`,
     f.target.name ? ` named “${escapeHtml(f.target.name)}”` : '',
@@ -150,6 +175,7 @@ export function renderFinding(item: RenderedFinding): string {
     fact('Who it affects', escapeHtml(whoItAffects(f.wcag))),
     ...fixFacts(item),
     fact('Element', target),
+    ...voiceFacts(f, voice),
     fact(
       'Page',
       `${linkOrText(page.url)}<br>State: ${escapeHtml(page.state)} · Viewport: ${escapeHtml(page.viewport)}`,
@@ -189,7 +215,7 @@ export function renderFinding(item: RenderedFinding): string {
     `<dl class="facts">${facts}</dl>` +
     shot +
     (f.evidence.focusPath?.length ? renderFocusPath(f.evidence.focusPath, id) : '') +
-    evidenceDetails(f) +
+    evidenceDetails(f, voice) +
     `</article>`
   );
 }
