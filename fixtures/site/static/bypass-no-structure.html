@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: camping</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier: the site header and menu come first, and the page has nothing axe-core
+         accepts as a way past them: no in-page link, no heading and no main landmark. axe-core's
+         bypass rule asks (static/bypass, needs review), and the keyboard engine counts the eight
+         Tab stops in front of the content (keyboard/skip-link-missing, 2.4.1). -->
+    <header id="site-header">
+      <a href="?section=home">Trail Shop</a>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="?section=shoes">Shoes</a></li>
+          <li><a href="?section=clothing">Clothing</a></li>
+          <li><a href="?section=camping">Camping</a></li>
+          <li><a href="?section=sale">Sale</a></li>
+          <li><a href="?section=stores">Stores</a></li>
+          <li><a href="?section=blog">Blog</a></li>
+          <li><a href="?section=help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content">
+      <p>
+        Camping. Tents, sleeping bags and stoves for a night out or a month on the trail, all
+        tested by our staff before they reach the shop floor.
+      </p>
+      <p><a href="?item=tent">Two-person tent, 249 euros</a></p>
+    </div>
+  </body>
+</html>

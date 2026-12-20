@@ -106,3 +106,13 @@ What counts as "the whole success criterion" stays as in Amendment 1: each pass 
 Pass and finding evidence also gain `tabPresses` (`withoutSkip`, `withSkip`, `enter`): the key presses from the top of the page to the content with and without the skip controls followed. Evidence data is free-form, so the Finding schema doesn't change.
 
 Consequences: ACT rule `cf77f2` passed examples 1 and 11 (a control that hides the table of contents) and 7 (content before the repeated block) are expected to stop asking `static/bypass`; the benchmark CI job measures it.
+
+## Amendment 3 (2026-12-20, #206): the runner settles bypass questions about blocks that don't repeat
+
+2.4.1 applies to blocks of content repeated on multiple pages, and one page view can't tell whether its block repeats. When a scan covers several pages of one site, the runner reads the names of each page's links and controls once (default state, first viewport, when engine-keyboard runs) and, after the last page, compares the block of each `keyboard/skip-link-missing` question with the other pages of the same origin (`repeatedBlockPass` in `packages/runner`):
+
+- **The block is on another page** (at least 80% of its distinct link and control names): it repeats and nothing gets past it, so the question becomes `likely` (confidence 0.8). The finding keeps engine-keyboard as its engine; the runner only changes its tier, and lists the pages in `evidence.data.repeatedOn`.
+- **The block is on none of at least two other pages of the site**: it is the page's own content, not a repeated block, so the question is dropped and listed in `ScanResult.resolved`. Its `resolvedBy` is a pass record with engine `runner`, rule `keyboard/skip-link-missing`, SC 2.4.1, the finding's selector and page, and `evidence.data` with `mechanism: 'not-repeated'` and the pages compared.
+- Anything else (a single-page scan, only one other page, a block with fewer than three distinct names) keeps the question.
+
+This is the first pass record that is not recorded by an engine during a page view. It never resolves anything but this one rule's questions, it is built from measurements (names read from each page), and it is auditable in the report like an engine pass. Single-page scans (`scanUrl`, live mode, Storybook stories) never run it.

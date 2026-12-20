@@ -53,6 +53,12 @@ import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-fami
 import { runEngine, takeDocuments } from './run-engine.js';
 import { siteTitlePass, type PageTitleView } from './page-titles.js';
 import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
+import {
+  readControlNamesView,
+  repeatedBlockCheckEnabled,
+  repeatedBlockPass,
+  type PageControlNames,
+} from './repeated-blocks.js';
 import { withTimeout } from './timeout.js';
 
 export const VERSION: string = (
@@ -114,6 +120,12 @@ export interface PageScanResult {
    * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
    */
   titleViews?: PageTitleView[];
+  /**
+   * The names of the page's links and controls, read once in the default state of the first
+   * viewport when engine-keyboard runs. `collectScan` compares repeated blocks across pages
+   * (`repeatedBlockPass`).
+   */
+  controlNames?: PageControlNames[];
 }
 
 export interface Scanner {
@@ -157,6 +169,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   // extra page load.
   // Runner steps of the same kind: stale titles after a client-side route change (#203).
   const titleChecks = routeTitleCheckEnabled(engines);
+  // Blocks of links compared across pages after the scan (repeatedBlockPass, #206).
+  const blockChecks = repeatedBlockCheckEnabled(engines);
   const crossEngine: CrossEngineStep[] = [
     ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
     ...(titleChecks ? [createRouteTitleCheck()] : []),
@@ -220,6 +234,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (titleChecks && viewport === config.viewports[0]) {
       const view = await readTitleView(base.page, viewport.name).catch(() => undefined);
       if (view) (out.titleViews ??= []).push({ ...view, url });
+    }
+    if (blockChecks && viewport === config.viewports[0]) {
+      const names = await readControlNamesView(base.page).catch(() => undefined);
+      if (names) (out.controlNames ??= []).push({ ...names, url });
     }
     if (discover !== noStates) {
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
@@ -406,6 +424,7 @@ export async function collectScan(
   const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [], checked: [] };
   const incompletePages: IncompletePage[] = [];
   const titleViews: PageTitleView[] = [];
+  const controlNames: PageControlNames[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -423,6 +442,7 @@ export async function collectScan(
     all.errors.push(...r.errors);
     all.resolved.push(...(r.resolved ?? []));
     titleViews.push(...(r.titleViews ?? []));
+    controlNames.push(...(r.controlNames ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
   }
@@ -433,9 +453,15 @@ export async function collectScan(
     incompletePages,
   });
   // Titles compared across pages: shared titles, and one question per shared title (#203).
-  const findings = routeTitleCheckEnabled(scanner.engines)
+  const titled = routeTitleCheckEnabled(scanner.engines)
     ? siteTitlePass(all.findings, titleViews)
     : all.findings;
+  // Blocks of links repeated across pages: raise or settle the bypass questions (#206).
+  const bypass = repeatedBlockCheckEnabled(scanner.engines)
+    ? repeatedBlockPass(titled, controlNames)
+    : { findings: titled, resolved: [] };
+  const findings = bypass.findings;
+  all.resolved.push(...bypass.resolved);
   return {
     ...all,
     findings: finalizeFindings(findings),

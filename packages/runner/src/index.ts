@@ -33,6 +33,12 @@ export {
   siteTitlePass,
   type PageTitleView,
 } from './page-titles.js';
+export {
+  blockRepetition,
+  repeatedBlockPass,
+  type BlockRepetition,
+  type PageControlNames,
+} from './repeated-blocks.js';
 export { readConfigFile } from './config-file.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';
 export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './repo.js';
