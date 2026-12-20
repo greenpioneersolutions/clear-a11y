@@ -76,7 +76,12 @@ const VISUAL_CHECKS = [
 const ZERO_DISABLES = {
   visual: ['maxContrastCandidates', 'maxNonTextCandidates', 'maxHoverTriggers'],
   at: ['probeButtons', 'probeForms', 'probeFields', 'transientMessages'],
-  keyboard: ['focusVisibleMaxStops', 'maxOverlayProbes'],
+  keyboard: [
+    'focusVisibleMaxStops',
+    'maxOverlayProbes',
+    'maxPointerProbes',
+    'maxHoverContentProbes',
+  ],
   states: ['maxStates', 'maxForms', 'maxInputs'],
   widgets: ['maxDialogProbes'],
 } as const;
@@ -115,7 +120,8 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * accessibility-tree engine's virtual screen reader, a `visual.*` check set to `false`, a
  * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
  * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `at.probeButtons`, `at.probeForms`,
- * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`, `keyboard.maxOverlayProbes`, `states.maxStates`,
+ * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`, `keyboard.maxOverlayProbes`,
+ * `keyboard.maxPointerProbes`, `keyboard.maxHoverContentProbes`, `states.maxStates`,
  * `states.maxForms`, `states.maxInputs`, `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
  * `widgets.contracts` leaving out a widget kind.
  *

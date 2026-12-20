@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/hover-only-content-ok.html",
+  "title": "Apply for a parking permit: help shown on hover and on focus",
+  "correctPattern": true,
+  "issues": []
+}

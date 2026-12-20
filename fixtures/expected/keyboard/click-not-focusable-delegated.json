@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/click-not-focusable-delegated.html",
+  "title": "Holiday cottage: photo gallery opened by a delegated click handler",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/click-not-focusable-delegated#1",
+      "wcag": ["2.1.1"],
+      "selector": "#thumb-garden",
+      "layer": "keyboard",
+      "description": "A document-level click listener opens the large photo for any .thumb image. The image can't take focus, so keyboard users can't open it (F54).",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "keyboard/click-not-focusable-delegated#2",
+      "wcag": ["2.1.1"],
+      "selector": "#thumb-kitchen",
+      "layer": "keyboard",
+      "description": "Same as the first thumbnail.",
+      "ruleId": "keyboard/click-not-focusable"
+    }
+  ]
+}
