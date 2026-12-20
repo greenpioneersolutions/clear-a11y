@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inbox: dismiss button inside a clickable message row</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      .messages { list-style: none; margin: 0; padding: 0; max-width: 32rem; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 8px; border: 1px solid #595959; border-radius: 4px; cursor: pointer; }
+      .row strong { margin-right: 4px; }
+      .dismiss { margin-left: auto; min-height: 32px; padding: 4px 12px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Inbox</h1>
+      <ul class="messages">
+        <li>
+          <!-- Seeded barrier: the whole row is a button (role="button") and the Dismiss button is
+               inside it. The children of a button are presentational, so screen readers don't
+               announce the Dismiss button as a button, and some never reach it (WCAG 4.1.2). -->
+          <div id="message-42" class="row" role="button" tabindex="0">
+            <strong>Sam Lee</strong> Your order has shipped
+            <button type="button" class="dismiss">Dismiss</button>
+          </div>
+        </li>
+      </ul>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const row = document.getElementById('message-42');
+      const status = document.getElementById('status');
+      const open = () => (status.textContent = 'Opened: Your order has shipped');
+      row.addEventListener('click', open);
+      row.addEventListener('keydown', (event) => {
+        if (event.target !== row) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        }
+      });
+      row.querySelector('.dismiss').addEventListener('click', (event) => {
+        event.stopPropagation();
+        status.textContent = 'Message dismissed';
+      });
+    </script>
+  </body>
+</html>

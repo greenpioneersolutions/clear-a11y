@@ -154,3 +154,13 @@ mobile-starlight-toc .dropdown {
     margin-top: 0.5rem;
   }
 }
+
+/*
+ * states/selected-color-only (WCAG 1.4.1): the "On this page" list marked the section in view
+ * (aria-current="true") only with the accent colour, under 3:1 in lightness against the other
+ * entries in both themes. Bold text adds a cue that isn't colour. The mobile list already adds a
+ * tick.
+ */
+starlight-toc a[aria-current='true'] {
+  font-weight: 600;
+}

@@ -1,6 +1,7 @@
 export * from './lib/schema.js';
 export * from './lib/session.js';
 export * from './lib/queue.js';
+export * from './lib/groups.js';
 export * from './lib/calibration.js';
 export * from './lib/import.js';
 export * from './lib/manual.js';
@@ -16,6 +17,7 @@ export {
   showInOverlay,
   overlayConfig,
   toOverlayItem,
+  type OverlayItemExtras,
   type LiveReviewOptions,
   type LiveReviewResult,
   type ShowEvent,

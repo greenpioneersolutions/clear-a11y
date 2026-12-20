@@ -9,6 +9,8 @@ import {
 import type { ScanResult } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
 import { startFixtureServer } from '@clear-a11y/test-utils';
+import { instanceKey } from '@clear-a11y/core';
+import { finding, scanResult } from './data.js';
 import {
   buildMissedExport,
   buildQueue,
@@ -172,6 +174,8 @@ describe('live review (integration)', () => {
       browser,
       headless: true,
       onShow,
+      // This flow judges each finding on its own; group verdicts have their own test below.
+      groups: false,
     });
     expect(problems).toEqual([]);
     expect(out.reason).toBe('complete');
@@ -188,7 +192,7 @@ describe('live review (integration)', () => {
     // step back: from #last-name-field to the skipped #country-field and forward again.
     const label = (f: { page: { url: string }; target: { selector: string } }) =>
       `${f.page.url.split('/').pop()} ${f.target.selector}`;
-    const order = buildQueue(session).map((i) => label(i.finding));
+    const order = buildQueue(session, { groups: false }).map((i) => label(i.finding));
     const back = order.indexOf('focus-order-backward.html #last-name-field');
     expect(back).toBeGreaterThan(0);
     expect(order[back - 1]).toBe('focus-order-backward.html #country-field');
@@ -198,7 +202,7 @@ describe('live review (integration)', () => {
       ...order.slice(back),
     ]);
     // A page with a needs-review finding comes first.
-    const firstPage = buildQueue(session)[0]?.finding.page.url;
+    const firstPage = buildQueue(session, { groups: false })[0]?.finding.page.url;
     expect(
       session.findings.some((f) => f.page.url === firstPage && f.tier === 'needs-review'),
     ).toBe(true);
@@ -274,6 +278,7 @@ describe('live review (integration)', () => {
       session,
       save: async () => undefined,
       browser,
+      groups: false,
       onShow: async ({ item, page }) => {
         shown.push(item.finding.target.selector);
         if (shown.length === 1) await page.keyboard.press('Alt+Shift+KeyA');
@@ -291,6 +296,7 @@ describe('live review (integration)', () => {
       session: first.session,
       save: async () => undefined,
       browser,
+      groups: false,
       onShow: async ({ item, page }) => {
         again.push(item.finding.target.selector);
         await page.locator('clear-a11y-review').getByRole('button', { name: 'Finish' }).click();
@@ -299,5 +305,180 @@ describe('live review (integration)', () => {
     expect(again).toEqual([shown[1]]);
     expect(second.reason).toBe('finished');
     expect(second.session.runs).toHaveLength(2);
+  }, 120_000);
+});
+
+/**
+ * Group verdicts (#177): the same problem on five pages is shown once, judged with "apply to all,
+ * spot-check 2", and a spot-check that disagrees puts the rest of the group back one by one. The
+ * findings are built by hand (the same header widget on five fixture pages), so the test depends
+ * on the review flow only, not on what the engines find.
+ */
+describe('live review with group verdicts (integration)', () => {
+  const PAGES_WITH_H1 = [
+    'blank.html',
+    'keyboard/ok.html',
+    'keyboard/skip-link-missing-ok.html',
+    'keyboard/focus-not-visible-ok.html',
+    'keyboard/click-not-focusable-ok.html',
+  ];
+  let fixtures: StaticServer;
+  let browser: BrowserSession;
+
+  beforeAll(async () => {
+    fixtures = await startFixtureServer();
+    browser = await launchBrowser();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await fixtures?.close();
+  });
+
+  const repeated = (pages: readonly string[]) =>
+    pages.map((p) =>
+      finding({
+        ruleId: 'at/heading-widget',
+        wcag: ['1.3.1'],
+        url: fixtures.url(p),
+        selector: 'h1',
+        evidence: { html: '<h1 class="page-title"></h1>' },
+        message: 'The page title widget is styled as a heading but read as plain text.',
+      }),
+    );
+
+  it('judges a repeated problem once, opens two spot-checks, and splits the group when one differs', async () => {
+    const list = repeated(PAGES_WITH_H1);
+    expect(new Set(list.map(instanceKey)).size).toBe(1);
+    const session = createSession({
+      result: scanResult(list),
+      reportPath: 'report.json',
+      tester: 'Demo Tester',
+    });
+    const shown: { url: string; title: string | null; text: string }[] = [];
+    const problems: unknown[] = [];
+    const onShow = async ({ item, page }: ShowEvent) => {
+      try {
+        await panel(page).waitFor({ state: 'visible' });
+        const host = page.locator('clear-a11y-review');
+        const text = (await panel(page).textContent()) ?? '';
+        shown.push({
+          url: item.finding.page.url,
+          title: await host.locator('#cr-title').textContent(),
+          text,
+        });
+        const click = (name: string) =>
+          host
+            .getByRole('button', { name, exact: true })
+            .click()
+            .catch((err: unknown) => {
+              if (!page.isClosed()) throw err;
+            });
+        if (shown.length === 1) {
+          // The representative: shown once for the whole group, with the choice of how to apply.
+          expect(text).toContain('This problem appears 5 times on 5 pages.');
+          const spot = host.getByRole('radio', { name: 'All 5, then spot-check 2 of them' });
+          await spot.check();
+          expect(await spot.isChecked()).toBe(true);
+          await click('Agree');
+        } else if (shown.length === 2) {
+          expect(text).toContain(
+            'Agreed for 2 other instances. Next, spot-check 2 more instances.',
+          );
+          expect(text).toContain('Spot-check 1 of 2');
+          expect(await host.getByRole('group', { name: 'Apply your verdict to' }).isVisible()).toBe(
+            false,
+          );
+          await click('Agree');
+        } else if (shown.length === 3) {
+          expect(text).toContain('Spot-check 2 of 2');
+          await click('Disagree');
+        } else {
+          if (shown.length === 4) expect(text).toContain('group verdict was withdrawn');
+          expect(text).toContain('you are judging each one');
+          await click('Agree');
+        }
+      } catch (err) {
+        problems.push(err);
+        await page.close().catch(() => undefined);
+      }
+    };
+
+    const out = await runLiveReview({
+      session,
+      save: async () => undefined,
+      browser,
+      headless: true,
+      onShow,
+      // Always the last candidate: the spot-checks are the 2nd and 3rd pages.
+      random: () => 0.999,
+    });
+    expect(problems).toEqual([]);
+    expect(out.reason).toBe('complete');
+    expect(shown.map((s) => s.url)).toEqual(PAGES_WITH_H1.map((p) => fixtures.url(p)));
+    // One item at first, then the representative and its two spot-checks, then (after the
+    // split) all five.
+    expect(shown.map((s) => s.title)).toEqual([
+      'Item 1 of 1',
+      'Item 2 of 3',
+      'Item 3 of 3',
+      'Item 4 of 5',
+      'Item 5 of 5',
+    ]);
+
+    const s = out.session;
+    const key = instanceKey(list[0] as (typeof list)[number]);
+    const [p1, p2, p3, p4, p5] = list.map((f) => f.id);
+    expect(s.groups?.[key]).toMatchObject({
+      representative: p1,
+      verdict: 'confirmed',
+      mode: 'one-by-one',
+      spotChecks: [p2, p3],
+      overruledBy: p3,
+    });
+    expect(s.verdicts[p3 as string]?.verdict).toBe('rejected');
+    for (const id of [p1, p2, p4, p5]) {
+      expect(s.verdicts[id as string]).toMatchObject({
+        verdict: 'confirmed',
+        group: { key, applied: false },
+      });
+    }
+    expect(sessionStats(s)).toMatchObject({
+      confirmed: 4,
+      rejected: 1,
+      groupApplied: 0,
+      pending: 0,
+    });
+    expect(s.findings).toEqual(session.findings);
+  }, 120_000);
+
+  it('applies one verdict to every instance with "apply to all"', async () => {
+    const list = repeated(PAGES_WITH_H1.slice(0, 3));
+    const session = createSession({
+      result: scanResult(list),
+      reportPath: 'report.json',
+      tester: 'Demo Tester',
+    });
+    const shown: string[] = [];
+    const out = await runLiveReview({
+      session,
+      save: async () => undefined,
+      browser,
+      headless: true,
+      onShow: async ({ item, page }) => {
+        shown.push(item.finding.id);
+        await panel(page).waitFor({ state: 'visible' });
+        // "All 3 instances" is selected by default; Alt+Shift+A agrees from anywhere.
+        await page.keyboard.press('Alt+Shift+KeyA').catch(() => undefined);
+      },
+    });
+    expect(out.reason).toBe('complete');
+    expect(shown).toEqual([list[0]?.id]);
+    expect(sessionStats(out.session)).toMatchObject({
+      confirmed: 3,
+      pending: 0,
+      liveDecided: 1,
+      groupApplied: 2,
+    });
   }, 120_000);
 });

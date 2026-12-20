@@ -1,3 +1,4 @@
+import type { GroupMode } from '../schema.js';
 import type {
   OverlayApi,
   OverlayConfig,
@@ -68,7 +69,7 @@ h2,h3{margin:0;font-size:15px;font-weight:700}
 h2:focus,h3:focus{outline:3px solid #ffbf47;outline-offset:2px}
 .body{padding:10px;background:#fff}
 /* Own opaque backgrounds: contrast tools resolve the colour on the text itself, whatever the page has underneath the fixed panel. */
-.body p,.body label,.body li,.body summary,.body h3,.body section{background:#fff}
+.body p,.body label,.body li,.body summary,.body h3,.body section,.body fieldset,.body legend{background:#fff}
 p{margin:0 0 8px}
 code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
 .tier{display:inline-block;font-weight:700;padding:0 6px;border:1px solid #1b1b1b;border-radius:4px}
@@ -79,12 +80,18 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 label{display:block;font-weight:600;margin:8px 0 4px}
 textarea,select{display:block;width:100%;font:inherit;color:#1b1b1b;background:#fff;border:1px solid #5c5c5c;border-radius:4px;padding:6px;min-height:44px}
 textarea{resize:vertical}
+.group-count{font-weight:600}
+.notice{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:6px 8px}
+fieldset{margin:8px 0 0;padding:4px 8px 8px;border:1px solid #5c5c5c;border-radius:4px;min-width:0}
+legend{font-weight:600;padding:0 4px}
+label.radio{display:flex;align-items:center;gap:8px;font-weight:400;margin:4px 0;min-height:32px}
+input[type=radio]{width:24px;height:24px;margin:0;flex:none;accent-color:#0b4dbd}
 .actions,.more{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 button{font:inherit;font-weight:600;min-height:32px;min-width:44px;padding:4px 10px;border-radius:6px;border:2px solid #1b1b1b;background:#fff;color:#1b1b1b;cursor:pointer}
 button.primary{background:#0b4dbd;border-color:#0b4dbd;color:#fff}
 button.danger{background:#8a1c14;border-color:#8a1c14;color:#fff}
 .bar button{border-color:#fff;background:#1b1b1b;color:#fff}
-button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ffbf47;outline-offset:2px;box-shadow:0 0 0 5px #1b1b1b}
+button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ffbf47;outline-offset:2px;box-shadow:0 0 0 5px #1b1b1b}
 button[aria-disabled=true]{opacity:.7;cursor:progress}
 .keys{margin:6px 0 0;font-size:13px;color:#333}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
@@ -107,6 +114,7 @@ ul{margin:6px 0 0;padding-left:18px}
   </div>
   <div class="body" id="cr-body">
     <section class="item-view" aria-label="Finding">
+      <p class="notice" hidden></p>
       <p><span class="tier"></span> <span class="sc"></span></p>
       <p class="msg"></p>
       <p class="question" hidden><strong>Question:</strong> <span class="qtext"></span></p>
@@ -114,6 +122,15 @@ ul{margin:6px 0 0;padding-left:18px}
       <p><strong>Element:</strong> <code class="sel"></code></p>
       <p class="path-note" hidden></p>
       <p class="saved" hidden></p>
+      <div class="group" hidden>
+        <p class="group-count"></p>
+        <fieldset class="group-modes">
+          <legend>Apply your verdict to</legend>
+          <label class="radio"><input type="radio" name="cr-mode" value="all"> <span class="mode-text"></span></label>
+          <label class="radio"><input type="radio" name="cr-mode" value="spot-check"> <span class="mode-text"></span></label>
+          <label class="radio"><input type="radio" name="cr-mode" value="one-by-one"> <span class="mode-text"></span></label>
+        </fieldset>
+      </div>
       <label for="cr-note">Note (optional)</label>
       <textarea id="cr-note" rows="2" aria-keyshortcuts="Alt+Shift+N"></textarea>
       <div class="actions" role="group" aria-label="Verdict">
@@ -158,6 +175,28 @@ ul{margin:6px 0 0;padding-left:18px}
   </div>
   <p class="status" role="status"></p>
 </aside>`;
+
+  const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const VERDICT_WORD = { confirmed: 'Agreed', rejected: 'Disagreed' };
+  /** One sentence about the item's group: how often the problem appears, and this item's part. */
+  const describeGroup = (it: OverlayItem): string => {
+    const g = it.group;
+    if (!g) return '';
+    const where = `${times(g.instances, 'time', 'times')} on ${times(g.pages, 'page', 'pages')}`;
+    if (g.role === 'representative') return `This problem appears ${where}.`;
+    if (g.role === 'spot-check') {
+      const n = g.check ? ` ${g.check.n} of ${g.check.of}` : '';
+      const was = g.groupVerdict ? ` The group was marked ${VERDICT_WORD[g.groupVerdict]}.` : '';
+      return `Spot-check${n}: this problem appears ${where}.${was} Is it the same here?`;
+    }
+    return `This problem appears ${where}; you are judging each one.`;
+  };
+  const modeLabel = (mode: GroupMode, instances: number): string =>
+    mode === 'all'
+      ? `All ${instances} instances`
+      : mode === 'spot-check'
+        ? `All ${instances}, then spot-check 2 of them`
+        : 'This one only; judge the others one by one';
 
   const inOverlay = (e: Event) => !!host && e.composedPath().includes(host);
   const text = (sel: string, value: string) => {
@@ -477,11 +516,17 @@ ul{margin:6px 0 0;padding-left:18px}
               ? 'Disagreed. Saving.'
               : 'Skipped. Saving.',
         );
+        const mode =
+          item.group?.role === 'representative'
+            ? (root?.querySelector<HTMLInputElement>('input[name=cr-mode]:checked')?.value as
+                GroupMode | undefined)
+            : undefined;
         send({
           type: 'verdict',
           findingId: item.findingId,
           verdict: action,
           ...(note ? { note } : {}),
+          ...(mode ? { mode } : {}),
         });
         return;
       }
@@ -701,6 +746,28 @@ ul{margin:6px 0 0;padding-left:18px}
           ? `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
           : '';
       }
+      const notice = q('.notice');
+      if (notice) {
+        notice.hidden = !next.notice;
+        notice.textContent = next.notice ?? '';
+      }
+      const groupText = describeGroup(next);
+      const groupBox = q('.group');
+      if (groupBox) groupBox.hidden = !next.group;
+      text('.group-count', groupText);
+      const modes = q('.group-modes');
+      const g = next.group;
+      if (modes) modes.hidden = g?.role !== 'representative';
+      root?.querySelectorAll<HTMLInputElement>('input[name=cr-mode]').forEach((input) => {
+        const value = input.value as GroupMode;
+        const offered = !!g?.modes?.includes(value);
+        const label = input.closest('label');
+        if (label) label.hidden = !offered;
+        input.disabled = !offered;
+        input.checked = offered && value === (g?.mode ?? 'all');
+        const words = label?.querySelector('.mode-text');
+        if (words && g) words.textContent = modeLabel(value, g.instances);
+      });
       const note = q<HTMLTextAreaElement>('#cr-note');
       if (note) note.value = next.verdict?.note ?? '';
       const mnote = q<HTMLTextAreaElement>('#cr-mnote');
@@ -711,7 +778,7 @@ ul{margin:6px 0 0;padding-left:18px}
       showView('item', first || refocus);
       refocus = false;
       announce(
-        `Item ${next.position} of ${next.total}, ${next.pending} left. ${next.tierLabel}, ${next.criteria}. ${next.message}`,
+        `${next.notice ? `${next.notice} ` : ''}Item ${next.position} of ${next.total}, ${next.pending} left. ${groupText ? `${groupText} ` : ''}${next.tierLabel}, ${next.criteria}. ${next.message}`,
         'item',
       );
       schedule();

@@ -22,8 +22,53 @@ export const VerdictSchema = z.object({
   timeSpentMs: z.number().int().nonnegative(),
   /** `live`: decided on the live page. `import`: read from the HTML report's answers file. */
   source: z.enum(['live', 'import']),
+  /**
+   * Set when the verdict belongs to a group decision (#177): `key` is the instance key of the
+   * group, the key of `ReviewSession.groups`. `applied: true` means the verdict was copied from the
+   * group decision and the tester did not see this instance; `false` means the tester judged this
+   * instance itself (the group's representative or a spot-check).
+   */
+  group: z.object({ key: z.string().min(1), applied: z.boolean() }).optional(),
 });
 export type Verdict = z.infer<typeof VerdictSchema>;
+
+/**
+ * How a verdict on a group's representative reaches the other instances of the same problem:
+ * - `all`: every other instance gets the same verdict.
+ * - `spot-check`: every other instance but two gets it; those two are opened to check it.
+ * - `one-by-one`: only the representative is decided; every instance is queued on its own.
+ */
+export const GROUP_MODES = ['all', 'spot-check', 'one-by-one'] as const;
+export const GroupModeSchema = z.enum(GROUP_MODES);
+export type GroupMode = z.infer<typeof GroupModeSchema>;
+
+/**
+ * A tester's decision for one group of findings that share an instance key (the same problem
+ * repeated across pages and components). Each instance still gets its own `Verdict`, pointing
+ * here through `Verdict.group`, so reports and calibration stay per finding (ADR 0019).
+ */
+export const GroupDecisionSchema = z.object({
+  /** The instance key (`instanceKey` in `@clear-a11y/core`). */
+  key: z.string().min(1),
+  ruleId: z.string(),
+  /** The finding the tester judged for the group. */
+  representative: z.string().min(1),
+  /** The representative's verdict, applied to the other instances in `all` and `spot-check`. */
+  verdict: z.enum(['confirmed', 'rejected']),
+  note: z.string().optional(),
+  mode: GroupModeSchema,
+  /** Every in-scope finding of the group when it was decided, the representative first. */
+  members: z.array(z.string()),
+  /** Instances opened to check the decision (`spot-check` mode). */
+  spotChecks: z.array(z.string()),
+  decidedAt: z.string(),
+  /**
+   * The spot-check whose verdict differed. The applied verdicts were then withdrawn and the
+   * group switched to `one-by-one`.
+   */
+  overruledBy: z.string().optional(),
+});
+export type GroupDecision = z.infer<typeof GroupDecisionSchema>;
 
 /** One stretch of live reviewing (from opening the browser to closing it). */
 export const ReviewRunSchema = z.object({
@@ -54,6 +99,8 @@ export const ReviewSessionSchema = z.object({
   findings: z.array(FindingSchema),
   /** Verdicts keyed by finding id. */
   verdicts: z.record(z.string(), VerdictSchema),
+  /** Group decisions keyed by instance key. Optional: sessions from before #177 have none. */
+  groups: z.record(z.string(), GroupDecisionSchema).optional(),
   /** Issues the tester logged themselves (engine "human"). */
   manual: z.array(FindingSchema),
   runs: z.array(ReviewRunSchema),
@@ -62,8 +109,26 @@ export const ReviewSessionSchema = z.object({
 });
 export type ReviewSession = z.infer<typeof ReviewSessionSchema>;
 
+/** Where a queued finding stands in its group of instances (findings sharing an instance key). */
+export interface QueueGroup {
+  /** The instance key. */
+  key: string;
+  /** In-scope findings with this key, this one included. Always 2 or more. */
+  instances: number;
+  /** Distinct pages they are on. */
+  pages: number;
+  /**
+   * `representative`: judged for the whole group. `spot-check`: opened to check a group decision.
+   * `member`: queued on its own because the group is judged one by one.
+   */
+  role: 'representative' | 'spot-check' | 'member';
+  decision?: GroupDecision;
+}
+
 /** A queued finding plus the verdict it has so far. */
 export interface QueueItem {
   finding: Finding;
   verdict?: Verdict;
+  /** Set when other in-scope findings share its instance key. */
+  group?: QueueGroup;
 }

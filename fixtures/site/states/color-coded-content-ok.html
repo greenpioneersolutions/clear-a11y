@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mushroom basket: colours with the same information in text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .poisonous { color: #a1150b; }
+      .safe { color: #0a6703; }
+      .actions { display: flex; gap: 8px; }
+      .actions button { padding: 8px 16px; border: 0; border-radius: 4px; color: #fff; font: inherit; }
+      .actions .go { background: #0a6703; }
+      .actions .stop { background: #a1150b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your mushroom basket</h1>
+      <!-- Correct pattern (1.4.1, G14): the colours are still there, but the information is in text.
+           Each mushroom says whether it is safe, the sentence above the list doesn't rely on colour,
+           and the instruction names the button ("Pay now") as well as its colour. -->
+      <p>Mushrooms marked "poisonous" will kill you. The others are OK to eat.</p>
+      <ul id="mushrooms">
+        <li class="poisonous">Amanita (poisonous)</li>
+        <li class="safe">Chanterelle</li>
+        <li class="safe">Porcini</li>
+        <li class="safe">Shiitake</li>
+        <li class="poisonous">Tylopilus (poisonous)</li>
+      </ul>
+      <h2>Check out</h2>
+      <p>When your basket is ready, press Pay now (the green button).</p>
+      <div class="actions">
+        <button type="button" class="go">Pay now</button>
+        <button type="button" class="stop">Empty basket</button>
+      </div>
+    </main>
+  </body>
+</html>

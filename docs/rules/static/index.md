@@ -17,11 +17,15 @@ Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/c
 
 For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
 
+- [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
+- [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
+- [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
 - [`button-name`](button-name.md): button without a name.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`document-title`](document-title.md): page without a title.
 - [`frame-title`](frame-title.md): frame without a title.
+- [`frame-title-unique`](frame-title-unique.md): frames that share a title.
 - [`html-has-lang`](html-has-lang.md): page without a language.
 - [`html-lang-valid`](html-lang-valid.md): page language is not a valid language code.
 - [`html-xml-lang-mismatch`](html-xml-lang-mismatch.md): page `lang` and `xml:lang` name different languages.
@@ -32,6 +36,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`link-name`](link-name.md): link without a name.
 - [`list`](list.md): list with children that aren't list items.
 - [`meta-refresh`](meta-refresh.md): page that reloads or redirects on a timer.
+- [`nested-interactive`](nested-interactive.md): control inside another control.
 - [`no-autoplay-audio`](no-autoplay-audio.md): sound that plays on its own.
 - [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.

@@ -9,6 +9,7 @@ export {
   type ContractCheck,
   type KeyboardContract,
   type Problem,
+  type RevealPair,
   type Step,
   type Widget,
   type WidgetKind,
@@ -22,3 +23,12 @@ export { evaluateListbox } from './rules/listbox-keyboard.js';
 export { evaluateDialog } from './rules/dialog-initial-focus.js';
 export { evaluateDisclosure } from './rules/disclosure-keyboard.js';
 export { evaluateGrid } from './rules/grid-keyboard.js';
+export { activationVerdict, type ActivationObservation } from './rules/custom-control-keyboard.js';
+export {
+  evaluateUnmarked,
+  type RevealResult,
+  type UnmarkedKind,
+  type UnmarkedObservation,
+} from './rules/unmarked-widget-keyboard.js';
+export { classifyCustomControls, type RawControl } from './lib/contracts/custom-control.js';
+export { classifyUnmarked, type RawPair } from './lib/contracts/unmarked.js';
