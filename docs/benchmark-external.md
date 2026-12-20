@@ -115,7 +115,7 @@ On two BAD "before" pages, W3C fails 1.4.3 because of technique F24: a foregroun
 
 ### Fixed after the first run
 
-The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in `docs/DECISIONS.md`, 2026-12-07):
+The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in [`docs/decisions/2026-12-07-false-violations-found-by-the-external-benchmark.md`](decisions/2026-12-07-false-violations-found-by-the-external-benchmark.md)):
 
 - **`keyboard/keyboard-trap` (2, ACT passed examples).** The page tells users which key leaves the widget ("Press Ctrl+M to exit"). ACT rule 80af7b accepts that. The engine now reads modifier key combinations from the page text, presses them, and reports a trap only if focus still can't leave. [Rule page](rules/keyboard/keyboard-trap.md).
 - **`visual/text-resize-clipped` (3).** Two ACT examples shorten text on purpose (`white-space: nowrap` with an ellipsis, or a box exactly one line tall). ACT rule 59br37 lists both as exceptions, but the full text may still be missing, so these are now `needs-review` with a question. The GDS marquee page was measured mid-scroll; `<marquee>` and endlessly scrolling text are now skipped. [Rule page](rules/visual/text-resize-clipped.md).
@@ -134,12 +134,17 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 
 `needs-review` noise costs a reviewer a yes/no answer. It never fails a build, but too many questions make people ignore them, so it is tracked.
 
+## Results by page
+
+The report has a "Results by page" table: for each page with expected issues, how many were found, the rules whose findings matched them, the criteria of the issues that were missed, and the criteria of found issues that no matching finding cites. `latest.json` has the same detail per issue in `overall.matched` and `overall.missed`, so a match can be traced to the rule that earned it without scanning again.
+
 ## Gaps
 
 The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
 
 ## Caveats
 
+- **Issues with several criteria.** Since #187, an issue counts under every criterion it lists, and as matched under a criterion only when a matching finding cites it. Before that, it counted only under its first criterion, matched or not by findings on any of them. The tables above are from a run before the change; the next run's per-criterion rows and the ranked misses will move, while overall recall stays the same.
 - **`*` selectors.** None of the sources name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.
 - **Our mapping of GDS barriers to WCAG.** GDS doesn't give criteria. `fixtures/external/alphagov/wcag-map.json` maps each test from its name and markup, written before any scan. Changing it changes the score, visibly in review.
 - **ACT examples are fragments.** Many have no title, language or landmarks. Findings outside the rule's success criteria are reported as "outside scope" (577 on ACT pages) and not counted as noise.
@@ -157,3 +162,28 @@ pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
 ```
 
 Results are written to `bench-results/external/latest.{json,md}`. The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.
+
+## In CI, and refreshing the committed results
+
+The `External benchmark` workflow (`.github/workflows/bench-external.yml`) runs `bench:run -- --suite=external` on GitHub Actions. It needs no network beyond installing dependencies and Chromium, uses no secrets, and runs:
+
+- on every push to `main` that changes something the results depend on (the engines, `core`, `browser`, `ai`, `crawler`, `runner`, `test-utils`, `fixtures/external`, `fixtures/expected/external`, `tools/bench`, or the lockfile);
+- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`).
+
+Each run writes `latest.md` to its job summary and uploads `bench-results/external/` as the artifact `bench-results-external`. The seeded benchmark runs in `ci.yml` and uploads `bench-results/` as the artifact `bench-results`.
+
+A refresh PR (`chore(bench): refresh benchmark results`) takes both from CI instead of running them locally. Use a CI run and an external run for the same `main` commit: the external run's title and job summary name the commit it benchmarked.
+
+```sh
+gh run list --workflow=ci.yml --branch=main --status=success --limit=5
+gh run list --workflow=bench-external.yml --status=success --limit=5
+
+tmp=$(mktemp -d)
+gh run download <ci-run-id> -n bench-results -D "$tmp/seeded"
+gh run download <external-run-id> -n bench-results-external -D "$tmp/external"
+
+cp "$tmp"/seeded/latest.json "$tmp"/seeded/latest.md bench-results/
+cp "$tmp"/external/latest.json "$tmp"/external/latest.md bench-results/external/
+```
+
+Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. The workflow doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, run it locally into a separate folder, so it doesn't replace `latest.*`, and copy `external/axe-only.*` from there: `pnpm nx run bench:run -- --suite=external --engines=static --label=axe-only --out="$tmp/axe-only"`.

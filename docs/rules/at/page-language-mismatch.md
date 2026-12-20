@@ -16,6 +16,20 @@ A page whose `<html lang>` names one language while its text is written in anoth
 
 The page's language is `<html lang>`, or `<body lang>` when `<html>` has none. The rule reads all the text that takes its language from it, in reading order: visible text with no closer `lang`, and the names of images (`alt`, `aria-label`, `aria-labelledby`) that inherit it, up to about 6,000 characters. Text inside an element with its own `lang` is left out, because it doesn't use the page's language (`at/part-language-mismatch` checks it), even when that `lang` repeats the page's. Code (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`), form fields, `translate="no"`, hidden text and text inside `role="img"` are skipped too.
 
+Three signals are checked, from the most certain to the least. The first one that finds a problem reports it.
+
+### 1. The script
+
+Every language is usually written in one script: English in Latin letters, Russian in Cyrillic, Arabic in Arabic script, Chinese in Han characters, Amharic in Ethiopic, Thai in Thai. The script a `lang` is written in comes from the language tag itself (`new Intl.Locale(lang).maximize().script`, the Unicode CLDR "likely subtags" data built into Node), and the script of the text comes from its characters. Neither is a guess, so this works on short text and on languages the detector below doesn't know. The rule reports the page when:
+
+- the text has at least 5 letters;
+- at most 20% of them are in the script `lang`'s language is written in, and at least 60% are in one other script. Han characters count three times and kana, Hangul, Ethiopic and other syllables twice, because one of them carries about as much as two or three Latin letters, so a Chinese page with an English menu isn't read as mostly Latin;
+- short text (under 60 letters) in a script with capital letters (Latin, Cyrillic, Greek, Armenian) isn't all capitalised words, which are usually names.
+
+Japanese counts Han, hiragana and katakana as its own, Korean counts Hangul and Han, and Chinese counts Han in both simplified and traditional forms. Languages written in more than one script in everyday use (Serbian, Bosnian, Kurdish, Azerbaijani, Punjabi, Uzbek, Kazakh, Turkmen, Mongolian, Malay, Sindhi, Kashmiri, Uyghur, Hausa, Fula, Vai and the Berber languages) are skipped unless the tag names the script (`sr-Latn`, `pa-Arab`). So are `und`, `mul`, `zxx` and private-use tags.
+
+### 2. The language detector
+
 An offline language detector ([eld](https://github.com/nitotm/efficient-language-detector-js), character n-grams, nothing sent over the network) guesses the language of that text. eld reads only about 350 bytes at a time, so longer text is read in windows of up to 320 bytes and the scores are combined, weighted by letters; a short banner at the top of the page doesn't decide the result. The rule reports the page when all of these hold:
 
 - the text has at least 10 letters, after web addresses, e-mail addresses and digits are removed;
@@ -27,17 +41,43 @@ An offline language detector ([eld](https://github.com/nitotm/efficient-language
 
 Languages the detector knows: Amharic, Arabic, Azerbaijani, Belarusian, Bulgarian, Bengali, Catalan, Czech, Danish, German, Greek, English, Spanish, Estonian, Basque, Persian, Finnish, French, Gujarati, Hebrew, Hindi, Croatian, Hungarian, Armenian, Icelandic, Italian, Japanese, Georgian, Kannada, Korean, Kurdish, Lao, Lithuanian, Latvian, Malayalam, Marathi, Malay, Dutch, Norwegian, Oriya, Punjabi, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Albanian, Serbian, Swedish, Tamil, Telugu, Thai, Tagalog, Turkish, Ukrainian, Urdu, Vietnamese, Yoruba and Chinese.
 
+### 3. The page's other language claims
+
+Pages often say what language they are in somewhere besides `lang`. When the text couldn't settle it (too little text, all capitalised words, a language the detector doesn't know, or a detector result too close to call), the rule reads these claims:
+
+- `<meta http-equiv="content-language" content="fr">`, when it names one language (a list such as `"en, fr"` describes the audience, and browsers ignore it);
+- the `hreflang` of a `<link rel="alternate">` that points at the page itself (ignoring the `#fragment` and a trailing slash);
+- `<meta property="og:locale" content="fr_FR">`;
+- a language in one of the first two path segments of the address: `/fr/`, `/fr-ca/`, `/shop/de-de/`. Two-letter words and abbreviations that are often not languages (`/it/`, `/my/`, `/id/`, `/hr/`, `/no/` and others) don't count.
+
+It asks about the page when the claims name another language and either:
+
+- the detector leaned towards that same language but too narrowly to report on the text alone (any one claim is enough), or
+- the claims are strong enough on their own: a `content-language` or `hreflang` claim, or two sources naming the same language, with more sources naming it than agree with `lang`.
+
+When the text matches `lang`, the claims are ignored: stale metadata isn't a 3.1.1 problem, and the text is what the screen reader reads. The `Content-Language` response header isn't read yet.
+
 ## Who it affects
 
 Screen readers choose their voice and pronunciation rules from `lang`. With the wrong language, every word is read with the wrong accent and stress, often too garbled to follow. Braille translation tables, hyphenation, spell checkers and browser translation also go by `lang`, so they go wrong too.
 
 ## Tier
 
-`likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical.
+The script check: `likely` from 10 letters, `needs-review` from 5. In a script with capital letters it is `likely` only when fewer than half the words are capitalised, and Latin text on a page in another script needs 60 letters, because brand and product names are written in Latin everywhere.
+
+The page's other claims: always `needs-review`, because metadata is often copied from a template and never updated.
+
+The detector: `likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical, and the script check stays below `violation` until reviewers' verdicts show it can meet the 0.95 precision bar.
 
 ## Evidence
 
-`evidence.data` has the declared and detected language codes, the number of letters judged, the declared language's score as a share of the detected one (`scoreRatio`), the detector and its database, and the start of the text.
+`evidence.data.basis` says which signal found the problem: `script`, `detector`, `claims`, or `claims+detector` (a borderline detector result that the claims agree with). Every finding has the declared language code (`declared`), the number of letters judged (`letters`) and the start of the text (`text`).
+
+- `script`: the scripts `lang` is written in (`expectedScripts`), the script found (`foundScript`) and its share of the letters (`foundShare`), and the detector's language (`detected`) when it names one written in that script.
+- `detector`: the detected language (`detected`), the declared language's score as a share of the detected one (`scoreRatio`), and the detector and its database (`detector`).
+- `claims` and `claims+detector`: the language the claims name (`claimed`), and for `claims+detector` the detector's reading and score share.
+
+`claims` lists the page's other language claims (`source` and `value`) that agree with the language found, on every basis.
 
 ## How to fix
 
@@ -58,7 +98,78 @@ Set `lang` on `<html>` to the language most of the page is written in, and mark 
 </html>
 ```
 
+When the page also sets `content-language`, `og:locale` or `hreflang`, make them agree with `lang`.
+
+### Set `lang` from the active locale
+
+A site in several languages should set `lang` from the locale it is showing, not hard-code it in a shared layout. A single-page app that switches language without reloading must update `lang` when it switches.
+
+**Next.js (App Router)**, with the locale as the first segment of the route:
+
+```tsx
+// app/[lang]/layout.tsx
+export default async function RootLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ lang: string }>;
+}) {
+  const { lang } = await params;
+  return (
+    <html lang={lang}>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+With the Pages Router, the `i18n` setting in `next.config.js` sets `<html lang>` for you.
+
+**Nuxt** with `@nuxtjs/i18n`:
+
+```vue
+<!-- app.vue -->
+<script setup lang="ts">
+const { locale } = useI18n();
+useHead({ htmlAttrs: { lang: locale } });
+</script>
+```
+
+**Angular:** `ng build --localize` writes each locale's `lang` into its own `index.html`. If your app switches language at run time, set it yourself:
+
+```ts
+import { DOCUMENT } from '@angular/common';
+import { inject } from '@angular/core';
+
+export function setPageLanguage(locale: string) {
+  inject(DOCUMENT).documentElement.lang = locale;
+}
+```
+
+Call it from an injection context, such as a constructor.
+
+**Astro** with i18n routing:
+
+```astro
+---
+// src/layouts/Base.astro
+const lang = Astro.currentLocale ?? 'en';
+---
+<html lang={lang}>
+  <body><slot /></body>
+</html>
+```
+
+**Any single-page app:** when the user picks a language, update the page language along with the text:
+
+```js
+document.documentElement.lang = newLocale; // for example 'fr' or 'pt-BR'
+```
+
 ## Examples
 
 - Barrier: [`fixtures/site/at/page-language-mismatch.html`](../../../fixtures/site/at/page-language-mismatch.html)
 - Correct pattern: [`fixtures/site/at/page-language-mismatch-ok.html`](../../../fixtures/site/at/page-language-mismatch-ok.html)
+- Barriers found by the script check, one per script, each with its correct pattern (`-ok`): [Cyrillic](../../../fixtures/site/at/page-language-script-cyrillic.html), [Arabic](../../../fixtures/site/at/page-language-script-arabic.html), [Han](../../../fixtures/site/at/page-language-script-han.html), [Ethiopic](../../../fixtures/site/at/page-language-script-ethiopic.html), and a page whose only text is a short Thai greeting, too short for the detector ([`page-language-script-short.html`](../../../fixtures/site/at/page-language-script-short.html))
+- Barrier found by the page's other claims: [`fixtures/site/at/page-language-claims.html`](../../../fixtures/site/at/page-language-claims.html) (a French welcome page marked `lang="en"`, whose `content-language`, own `hreflang` link and `og:locale` say French), with its correct pattern [`page-language-claims-ok.html`](../../../fixtures/site/at/page-language-claims-ok.html)

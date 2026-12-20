@@ -44,7 +44,7 @@ S06 (SARIF + HTML), S09/S10 (repo static + Storybook runtime, source mapping), S
 
 **Browsers**: document that the workflow must install Chromium (`npx playwright install --with-deps chromium`) before the action; the action checks `chromium.executablePath()` and fails with that instruction if missing. Provide an example workflow with checkout (fetch-depth 0), setup-node, browser install, the action, `github/codeql-action/upload-sarif`, and `actions/upload-artifact` for the HTML report.
 
-**Bundle**: esbuild single-file bundle at `apps/action/dist/index.js` with all JS dependencies inlined (GitHub runs `main` without installing anything). Bundle `playwright-core`; browsers come from the documented install step. If a dependency can't be bundled, record why and the workaround in `docs/DECISIONS.md`. The `build` target produces the bundle; committing it for releases is wave 7's job.
+**Bundle**: esbuild single-file bundle at `apps/action/dist/index.js` with all JS dependencies inlined (GitHub runs `main` without installing anything). Bundle `playwright-core`; browsers come from the documented install step. If a dependency can't be bundled, record why and the workaround in `docs/decisions/`. The `build` target produces the bundle; committing it for releases is wave 7's job.
 
 ## Out of scope
 
@@ -66,7 +66,7 @@ No new barrier pages. Reuse `fixtures/repos/storybook-sample` and `fixtures/site
 
 ## Docs to update
 
-`apps/action/README.md` (inputs/outputs table, example workflow, permissions: `contents: read`, `security-events: write` only for SARIF upload; fork PR behavior), reporter README (Markdown summary), `docs/DECISIONS.md` (node runtime, bundling approach, git-diff over API).
+`apps/action/README.md` (inputs/outputs table, example workflow, permissions: `contents: read`, `security-events: write` only for SARIF upload; fork PR behavior), reporter README (Markdown summary), `docs/decisions/` (node runtime, bundling approach, git-diff over API).
 
 ## Acceptance criteria
 
@@ -85,7 +85,7 @@ No new barrier pages. Reuse `fixtures/repos/storybook-sample` and `fixtures/site
 - **Tags/boundaries:** app → feature, engine, data-access, util. `action` is `publish:private`, so it may depend on public packages freely. Test files may import `test-utils`.
 - **Tiers:** `violation` (may fail CI), `likely`, `needs-review`. Only `violation` fails by default. AI never `violation`.
 - **Offline tests:** simulated events, temp git repos, localhost fixtures.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

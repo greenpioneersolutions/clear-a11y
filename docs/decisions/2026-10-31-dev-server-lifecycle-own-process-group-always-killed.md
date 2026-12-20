@@ -1,0 +1,5 @@
+## 2026-10-31: Dev-server lifecycle: own process group, always killed, readiness from output or port
+
+- **Decision:** The dev script is spawned `detached` (its own process group on POSIX) with `PORT`/`HOST=127.0.0.1`/`BROWSER=none`/`CI=1`, and port flags appended only when the script runs the framework's dev command directly (`vite`, `next dev`, `ng serve`...). Readiness = the first localhost URL it prints (ANSI stripped), else the free port we picked, polled until any HTTP response. Stop = SIGTERM to the group, SIGKILL after 3 s (`taskkill /T /F` on Windows), in a `finally`, on boot failure/timeout, and from `exit`/SIGINT/SIGTERM/SIGHUP hooks. Integration tests assert the group is gone after success, timeout and crash.
+- **Why:** Watchers (esbuild, webpack) survive killing only the npm process; servers pick other ports when busy; wrapped scripts (`concurrently`, `&&`) would receive appended flags in the wrong place.
+- **Alternatives:** Calling `node_modules/.bin/<framework>` directly (bypasses the user's script and its env setup); polling only the port (misses servers that ignore `PORT`).

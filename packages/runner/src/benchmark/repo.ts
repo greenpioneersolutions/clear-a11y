@@ -5,6 +5,7 @@ import { storyIdFromUrl } from '@clear-a11y/repo';
 import { z } from 'zod';
 import { scanRepo } from '../repo.js';
 import { selectorsMatch } from './match.js';
+import { tallyCriteria, type CriterionTally } from './criteria.js';
 import { round } from './score.js';
 import type { Ratio } from './types.js';
 
@@ -86,6 +87,7 @@ export interface RepoBenchmarkResult {
     precision: number | null;
   };
   findings: { total: number; byTier: Record<Tier, number> };
+  /** Per criterion, counting every criterion an issue lists (rule in `criteria.ts`). */
   bySc: Record<string, Ratio>;
   byRepo: Record<string, Ratio>;
   /** Recall by the layer expected to catch each issue (`repo` for static lint, engine layers for stories). */
@@ -132,7 +134,7 @@ const ratio = (e: number, m: number): Ratio => ({
 /** Scores repo scans against their expected.json files. Pure. */
 export function scoreRepoBenchmark(entries: readonly RepoBenchmarkEntry[]): RepoBenchmarkResult {
   const byTier: Record<Tier, number> = { violation: 0, likely: 0, 'needs-review': 0 };
-  const bySc: Record<string, { e: number; m: number }> = {};
+  const bySc: CriterionTally = {};
   const byRepo: Record<string, { e: number; m: number }> = {};
   const byLayer: Record<string, { e: number; m: number }> = {};
   const r: RepoBenchmarkResult = {
@@ -174,16 +176,14 @@ export function scoreRepoBenchmark(entries: readonly RepoBenchmarkEntry[]): Repo
       else r.falsePositives.push({ repo, ruleId: f.ruleId, where: whereOf(f), message: f.message });
     }
     for (const issue of expected.issues) {
-      const sc = issue.wcag[0] as string;
-      bySc[sc] ??= { e: 0, m: 0 };
+      const hits = findings.filter((f) => repoFindingMatchesIssue(f, issue));
+      tallyCriteria(bySc, issue.wcag, hits);
       byLayer[issue.layer] ??= { e: 0, m: 0 };
       r.expectedIssues++;
-      bySc[sc].e++;
       byRepo[repo].e++;
       byLayer[issue.layer].e++;
-      if (findings.some((f) => repoFindingMatchesIssue(f, issue))) {
+      if (hits.length) {
         r.matchedIssues++;
-        bySc[sc].m++;
         byRepo[repo].m++;
         byLayer[issue.layer].m++;
       } else

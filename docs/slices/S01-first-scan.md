@@ -29,7 +29,7 @@ S00a–S00c (S00d may land before or after; no overlap).
 **browser** (`@nx/js:library`; dep `playwright`):
 
 - Types: `PageContext { page, url, state, viewport: {name,width,height}, config: ClearA11yConfig, artifacts: ArtifactSink, log: Logger, stateMeta?: StateMeta }`, `StateMeta { kind: string; triggerSelector?: string; replay?: (page: Page) => Promise<void> }`, `Engine { name; run(ctx): Promise<Finding[]> }`, `ArtifactSink { saveScreenshot(name, buffer): Promise<string /* relative path */> }`, `Logger`.
-- `stateMeta` is an **additive, optional** extension of the ADR 0001 contract, set by the runner when a page is in a non-default state, so engines can re-open the state (focus return, announcements) without importing `engine-states`. Record it in `docs/DECISIONS.md` and add an "Amendment" note to ADR 0001.
+- `stateMeta` is an **additive, optional** extension of the ADR 0001 contract, set by the runner when a page is in a non-default state, so engines can re-open the state (focus return, announcements) without importing `engine-states`. Record it in `docs/decisions/` and add an "Amendment" note to ADR 0001.
 - `launchBrowser({ headless })`, `createSession(browser, { viewport, storageState? })` (auth via Playwright storage state file path; never commit one), `VIEWPORTS` (desktop 1280×800, mobile 375×812, reflow 320×256), `getCdpSession(page)`, `selectorFor(elementHandle)` (the one shared stable-selector helper: `#id` if unique, else a short CSS path through stable attributes; every engine uses it so dedupe and benchmark matching line up), `FsArtifactSink(outDir)`, `MemoryArtifactSink`, `consoleLogger`, `silentLogger`.
 
 **crawler** (`@nx/js:library`): `discoverUrls({ start, include?: string[], maxPages, browser })`: BFS over same-origin `a[href]`, plus the explicit list; normalize (strip hash, sort query, drop trailing slash), skip non-HTML (by extension), `mailto:`/`tel:`/`javascript:`; never leave the start origin(s). Pure helpers `normalizeUrl`, `isSameOrigin`, `shouldVisit` unit-tested. Explicit target list only; never crawl beyond what the user named.
@@ -65,7 +65,7 @@ Other engines, states, SARIF/HTML, AI, repo scanning, recorded flows, robots.txt
 
 ## Files to create/change
 
-`packages/browser/**`, `packages/crawler/**`, `packages/engines/static/**`, `packages/reporter/**`, `packages/runner/src/{scan.ts,engines.ts,dedupe.ts,index.ts}`, `apps/cli/**`, `tools/bench/src/**`, `docs/rules/static/index.md`, `bench-results/{baseline.json,latest.json,latest.md}`, `docs/DECISIONS.md`, `docs/adr/0001-architecture.md` (amendment note only), `docs/PROGRESS.md` (benchmark row), `AGENTS.md` Commands if `cli:scan` usage differs.
+`packages/browser/**`, `packages/crawler/**`, `packages/engines/static/**`, `packages/reporter/**`, `packages/runner/src/{scan.ts,engines.ts,dedupe.ts,index.ts}`, `apps/cli/**`, `tools/bench/src/**`, `docs/rules/static/index.md`, `bench-results/{baseline.json,latest.json,latest.md}`, `docs/decisions/`, `docs/adr/0001-architecture.md` (amendment note only), `docs/PROGRESS.md` (benchmark row), `AGENTS.md` Commands if `cli:scan` usage differs.
 
 ## Tests
 
@@ -80,7 +80,7 @@ Other engines, states, SARIF/HTML, AI, repo scanning, recorded flows, robots.txt
 
 ## Docs to update
 
-READMEs for browser, crawler, engine-static, reporter, runner, cli; `docs/rules/static/index.md`; `docs/DECISIONS.md` (`stateMeta`, axe tier mapping, dedupe policy, per-engine fresh navigation); ADR 0001 amendment note; `docs/PROGRESS.md` baseline row.
+READMEs for browser, crawler, engine-static, reporter, runner, cli; `docs/rules/static/index.md`; `docs/decisions/` (`stateMeta`, axe tier mapping, dedupe policy, per-engine fresh navigation); ADR 0001 amendment note; `docs/PROGRESS.md` baseline row.
 
 ## Acceptance criteria
 

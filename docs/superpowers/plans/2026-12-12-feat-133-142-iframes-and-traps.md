@@ -36,7 +36,7 @@ Walked the ACT pages and the new seeded fixtures with the walker and the engine.
 6. **Focus measurement:** `measureFocusIndicator` returns null without touching focus when the stop no longer has focus before the focused shot, and null when the stop has focus again after the unfocused shot.
 7. **Context watch:** `ContextWatch.discard()` empties the press log; the engine calls it after each focus measurement, so the engine's own blur and refocus are never blamed on the next press (keydowns inside frames don't restart the log).
 8. **Tests:** rule unit tests; walker unit tests (late return ends the walk in a cycle; press gap); escape check with a late return; engine integration tests on the five fixtures, the correct-pattern list.
-9. **Docs:** `docs/rules/keyboard/iframe-excluded-from-tab-order.md`, `docs/rules/keyboard/keyboard-trap.md`, engine README, `docs/DECISIONS.md`.
+9. **Docs:** `docs/rules/keyboard/iframe-excluded-from-tab-order.md`, `docs/rules/keyboard/keyboard-trap.md`, engine README, `docs/decisions/`.
 10. **Benchmarks:** seeded and external against #157's results. Named rows: `act-rules/80af7b/failed-example-1`, `failed-example-2`, `act-rules/akn7bn/failed-example-1`. ACT 80af7b passed examples stay clean (passed example 7 traps forward only; Shift+Tab leaves). GDS `violation` precision: stop on any new GDS false positive.
 
 ## Decisions

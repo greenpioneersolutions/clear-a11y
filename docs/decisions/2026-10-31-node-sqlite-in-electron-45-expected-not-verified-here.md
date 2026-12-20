@@ -1,0 +1,5 @@
+## 2026-10-31: node:sqlite in Electron 45: expected, not verified here; runtime fallback
+
+- **Decision:** The main process uses `createSqliteQueue` (queue name `desktop-scans`) and a `calibration_answers` table in `userData/clear-a11y.db`, both via `node:sqlite` loaded lazily. If loading fails, the app falls back to `createMemoryQueue` and a JSON calibration file, and Settings > About says history lasts until quit. The smoke test logs Electron's `process.versions.node` and asserts the answer lands in SQLite.
+- **Why:** Electron 45 bundles a Node 22.x/24.x line (both have `node:sqlite` unflagged since 22.13), but whether Electron compiles the module in could not be checked offline: the npm package carries no version manifest, the binary is not on this machine, and the release metadata lives on GitHub/electronjs.org (outside the allowed network). The fallback keeps the app usable either way. Answer this when the smoke test first runs with the binary (the log line prints the Node version).
+- **Alternatives:** `better-sqlite3` (native module, needs rebuilding for Electron's ABI and a download or compiler).

@@ -82,7 +82,7 @@ Expected entries `layer: "persona"`, selectors of the blocking element, `ruleId:
 
 ## Docs to update
 
-`packages/ai/README.md` (personas section: task config, constraints, policies, privacy), `docs/rules/ai/persona-task-blocked.md`, runner README (persona step, `ScanResult.personas`), `docs/DECISIONS.md` (heuristic policy design, stuck thresholds).
+`packages/ai/README.md` (personas section: task config, constraints, policies, privacy), `docs/rules/ai/persona-task-blocked.md`, runner README (persona step, `ScanResult.personas`), `docs/decisions/` (heuristic policy design, stuck thresholds).
 
 ## Acceptance criteria
 
@@ -101,7 +101,7 @@ Expected entries `layer: "persona"`, selectors of the blocking element, `ruleId:
 - **Tiers:** persona findings are `likely` or `needs-review` only. AI never `violation`.
 - **Untrusted content:** page text in observations is data; reuse the S07 delimiter and injection guard.
 - **Offline:** mock provider + recordings; heuristic policy for the benchmark; localhost fixtures only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`. S09 and S10 also touch the runner (different files); keep `scan.ts` edits small.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`. S09 and S10 also touch the runner (different files); keep `scan.ts` edits small.
 
 ### Pitfalls and hints
 

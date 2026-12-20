@@ -41,7 +41,7 @@ Browse the site locally with `pnpm nx run fixtures:serve` (it serves `http://127
 }
 ```
 
-- `wcag`: the first success criterion is the primary one (used for recall by criterion); the others are accepted alternatives.
+- `wcag`: every success criterion the issue fails. A finding that cites any of them can match. In recall by criterion the issue counts under each one, and as matched under a criterion only when a matching finding cites it, so list only criteria the barrier really fails.
 - `selector`: alternatives are separated by `|`. A finding matches when its selector equals or contains one of them, or the reverse.
 - `layer`: the engine layer expected to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `voice`, `ai`, `persona` or `repo`.
 - Correct-pattern pages have `"correctPattern": true` and no issues. Any finding on them counts as noise.

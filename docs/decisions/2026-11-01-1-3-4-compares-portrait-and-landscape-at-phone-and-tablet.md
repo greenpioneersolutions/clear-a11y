@@ -1,0 +1,5 @@
+## 2026-11-01: 1.3.4 compares portrait and landscape at phone and tablet sizes
+
+- **Decision:** `visual/orientation-locked` (default state) lays the page out at 375×812 / 812×375 and 768×1024 / 1024×768 and compares visible text, rotate messages (text pattern, 5×5 viewport coverage) and a ~90° transform on `html`, `body` or a large top-level element. A rotate message present in only one orientation that leaves < 25% of the other orientation's text (or covers >= 60% of the viewport) is a `violation` (F100: content hidden and the message proves intent); a 90° turn in one orientation only, or < 10% of the text without a message, is `likely`. A rotate tip next to content that stays usable is not reported.
+- **Why:** The CSS `orientation` media feature follows the viewport's aspect ratio, so resizing is enough; phone and tablet pairs catch locks written with width limits. The scan's default desktop viewport is always landscape, so a lock is invisible without this comparison.
+- **Alternatives:** Screen Orientation API locks (only apply to installed/full-screen apps; not testable in a normal page); flagging any rotate message (advice is not a restriction).
