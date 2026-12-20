@@ -28,34 +28,84 @@ export function hiddenOverflow(m: ClipMeasure, tolerance = 1): { x: number; y: n
 }
 
 export interface NewClip {
+  /**
+   * The baseline measure. When the element only started clipping after the change (see
+   * `NewClipOptions.renderedBefore`), this stands for "nothing hidden": its scroll size equals its
+   * client size, both taken from `after`, and `startedClipping` is true.
+   */
   before: ClipMeasure;
   after: ClipMeasure;
   /** Extra content hidden after the change, in px. */
   extra: { x: number; y: number };
+  /**
+   * The element didn't clip at all before the change (no `overflow: hidden | clip` then), for
+   * example because the fixed height and `overflow: hidden` come from a media query that only
+   * matches the narrower layout.
+   */
+  startedClipping?: true;
+}
+
+export interface NewClipOptions {
+  /** Growth must exceed this many px (sub-pixel and rounding noise stays below it). Default 2. */
+  minExtra?: number;
+  /**
+   * Ids of the elements that were rendered with visible text before the change (the probe's
+   * `renderedTextIds()` at the baseline). An element that clips after the change but had no
+   * clipping measure before is compared with "nothing hidden" when its id is here: it was on
+   * screen and didn't clip. Without this set, such elements are ignored.
+   */
+  renderedBefore?: ReadonlySet<number>;
 }
 
 /**
  * Elements that hide more content after a change than before it. Text that was already cut off
- * and is cut off even more also counts: the change made content disappear. Elements that only
- * exist on one side are ignored (the page re-rendered them; we can't compare).
+ * and is cut off even more also counts: the change made content disappear. An element that only
+ * clips after the change counts when `renderedBefore` says it was on screen before (it started
+ * clipping); other elements that only exist on one side are ignored (the page created or
+ * re-rendered them, so there is nothing to compare).
+ *
+ * Pure and change-agnostic: text resize (1.4.4), text spacing (1.4.12) and reflow (1.4.10) all
+ * compare a baseline with a changed layout the same way.
  */
 export function newlyClipped(
   before: readonly ClipMeasure[],
   after: readonly ClipMeasure[],
-  /** Growth must exceed this many px (sub-pixel and rounding noise stays below it). */
-  minExtra = 2,
+  options: NewClipOptions | number = {},
 ): NewClip[] {
+  // A number is the old `minExtra` argument, kept so existing callers keep working.
+  const { minExtra = 2, renderedBefore } =
+    typeof options === 'number' ? { minExtra: options } : options;
   const base = new Map(before.map((m) => [m.id, m]));
   const out: NewClip[] = [];
   for (const a of after) {
-    const b = base.get(a.id);
-    if (!b) continue;
+    const known = base.get(a.id);
+    const started = !known && renderedBefore?.has(a.id) === true;
+    if (!known && !started) continue;
+    const b = known ?? notClipping(a);
     const hb = hiddenOverflow(b);
     const ha = hiddenOverflow(a);
     const extra = { x: Math.max(0, ha.x - hb.x), y: Math.max(0, ha.y - hb.y) };
-    if (extra.x > minExtra || extra.y > minExtra) out.push({ before: b, after: a, extra });
+    if (extra.x > minExtra || extra.y > minExtra)
+      out.push({
+        before: b,
+        after: a,
+        extra,
+        ...(started ? { startedClipping: true as const } : {}),
+      });
   }
   return out;
+}
+
+/** A baseline that hides nothing, for an element that didn't clip before the change. */
+function notClipping(after: ClipMeasure): ClipMeasure {
+  return {
+    id: after.id,
+    selector: after.selector,
+    clientWidth: after.clientWidth,
+    clientHeight: after.clientHeight,
+    scrollWidth: after.clientWidth,
+    scrollHeight: after.clientHeight,
+  };
 }
 
 /**

@@ -1,0 +1,6 @@
+{
+  "page": "wcag/1-3-5-input-purpose-off-ok.html",
+  "title": "Sign-up form with autocomplete tokens and a one-time code",
+  "correctPattern": true,
+  "issues": []
+}

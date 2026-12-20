@@ -1,5 +1,10 @@
 import type { RuleMeta } from '@clear-a11y/core';
-import { isBackwardJump, type BackwardJumpOptions, type StopGeometry } from '../lib/geometry.js';
+import {
+  isBackwardJump,
+  isReturnFromNested,
+  type BackwardJumpOptions,
+  type StopGeometry,
+} from '../lib/geometry.js';
 
 export const focusOrderBackwardRule: RuleMeta = {
   id: 'keyboard/focus-order-backward',
@@ -14,7 +19,8 @@ export const focusOrderBackwardRule: RuleMeta = {
 
 /**
  * Pure analysis for keyboard/focus-order-backward: indices of stops that were reached by a
- * backward jump from the stop before them.
+ * backward jump from the stop before them. A return from nested content (Tab leaving a sub-panel
+ * inside a list item for the item's next sibling) follows the structure and is not reported.
  */
 export function detectFocusOrderBackward(
   stops: readonly StopGeometry[],
@@ -22,7 +28,10 @@ export function detectFocusOrderBackward(
 ): number[] {
   const out: number[] = [];
   for (let i = 1; i < stops.length; i++) {
-    if (isBackwardJump(stops[i - 1] as StopGeometry, stops[i] as StopGeometry, options)) {
+    if (
+      isBackwardJump(stops[i - 1] as StopGeometry, stops[i] as StopGeometry, options) &&
+      !isReturnFromNested(stops, i, options)
+    ) {
       out.push(i);
     }
   }

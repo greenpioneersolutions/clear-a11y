@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-11-01T07:36:39.053Z",
+  "pages": 10,
+  "correctPatternPages": 4,
+  "expectedIssues": 5,
+  "matchedIssues": 1,
+  "recall": 0.2,
+  "violation": {
+    "total": 2,
+    "truePositive": 2,
+    "falsePositive": 0,
+    "precision": 1
+  },
+  "findings": {
+    "total": 9,
+    "byTier": {
+      "violation": 5,
+      "likely": 3,
+      "needs-review": 1
+    }
+  },
+  "bySc": {
+    "1.1.1": {
+      "expected": 4,
+      "matched": 3,
+      "recall": 0.75
+    },
+    "1.4.10": {
+      "expected": 2,
+      "matched": 1,
+      "recall": 0.5
+    },
+    "2.4.3": {
+      "expected": 2,
+      "matched": 2,
+      "recall": 1
+    }
+  },
+  "byLayer": {
+    "visual": {
+      "expected": 2,
+      "matched": 1,
+      "recall": 0.5
+    },
+    "static": {
+      "expected": 6,
+      "matched": 5,
+      "recall": 0.833
+    }
+  },
+  "foundBy": {
+    "visual": 1,
+    "static": 5
+  },
+  "missed": [],
+  "falsePositives": [],
+  "correctPatternNoise": [
+    {
+      "page": "static/alt-ok.html",
+      "ruleId": "image-alt",
+      "selector": "img",
+      "tier": "violation"
+    }
+  ],
+  "label": "final-axe-only"
+}

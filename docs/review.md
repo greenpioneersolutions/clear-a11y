@@ -67,6 +67,40 @@ Single-letter keys only work while focus is in the panel and not in a text field
 
 Press **New issue**, or focus the element on the page and press Alt+Shift+M. Choose the element (**Choose element on page** and click it, or **Use last focused element**), pick the WCAG success criterion, describe what is wrong and **Save issue**. It becomes a finding from engine `human`, rule `human/manual`, with the selector of the element you chose.
 
+The session also keeps a sanitized copy of the element and its nearest meaningful ancestor (a landmark, form, list, table or anything with a role), with computed styles inlined, so it can become a fixture draft later. The copy is sanitized before it is saved: see the next section.
+
+## Export missed issues as fixture drafts
+
+Every issue you log is something the scan missed, which is exactly what our fixtures and benchmark need. Export them as drafts:
+
+```sh
+clear-a11y review .clear-a11y/review/20261204-101500-1a2b3c4d --export-missed missed-drafts
+```
+
+For each logged issue it writes:
+
+| File                                           | What it is                                                                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fixtures/site/wcag/<sc>-missed-<id>.html`     | A minimal fixture page: the element (id `missed-issue`) and its nearest meaningful ancestor, computed styles inlined. Never the full page. |
+| `fixtures/expected/wcag/<sc>-missed-<id>.json` | The expected-findings entry: success criterion, selector `#missed-issue`, your description. `layer` is `TODO` for you to set.              |
+| `issues/<sc>-missed-<id>.md`                   | A "Missed issue (false negative)" report with the fields of the issue form, to paste or file with `gh issue create --body-file`.           |
+| `README.md`                                    | What was removed from each draft and what is left for you to check.                                                                        |
+
+It opens no browser and needs a session folder, not a report.
+
+**Nothing is filed or sent.** The export is local files only. Sanitizing is not optional, and it happens before the copy is even saved in the session:
+
+- All text, and text in attributes (`alt`, `title`, `aria-label`, `placeholder`, `value`), is replaced by placeholder words of the same lengths, so the layout stays close. Empty `alt` stays empty. Numbers become zeros.
+- URLs are removed: links point at `#`, images become a grey placeholder, `srcset`, form actions and CSS `url()` go.
+- Scripts, inline event handlers, `class`, `style` and `data-*` attributes are removed. Computed styles are inlined instead; font families become `sans-serif`, `serif` or `monospace`.
+- Ids are renamed (`id-1`, `id-2`, ...) and references to them (`for`, `aria-labelledby`, `aria-describedby`, ...) follow. Form field names become `field-1`, ... Custom element names become `custom-element-1`, ...
+- Your note keeps its words, but URLs, emails and long numbers in it become `[url]`, `[email]` and `[number]`.
+- No screenshots.
+
+A person must still check every file before sharing it: a distinctive layout or a name in your own note can still identify a site. Hover and focus styles, scripts and shadow DOM are not copied, so barriers that depend on them need a little hand work; each draft's notes say what applies. Issues logged before this copy existed export as stubs with a `TODO` selector.
+
+See "From a missed issue to a fixture" in [CONTRIBUTING.md](../CONTRIBUTING.md) for the rest of the way into the benchmark.
+
 ## Verdicts never change findings
 
 Your verdict is stored next to the finding, not in it:
@@ -101,12 +135,12 @@ The page is untrusted. The overlay only acts on real key presses and clicks, and
 
 Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
 
-| File               | What it is                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts, time per item, new issues. |
-| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                |
-| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                      |
-| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                     |
+| File               | What it is                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts, time per item, new issues (with their sanitized page copy). |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                 |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                       |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                      |
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
@@ -127,5 +161,6 @@ The audit report lists confirmed findings, issues you logged, rejected findings,
 | `--page <list>`           | Only review findings on these page URLs.                                |
 | `--import-answers <file>` | Merge the answers downloaded from the HTML report.                      |
 | `--no-browser`            | Do not open a browser: only import answers and write the audit report.  |
+| `--export-missed <dir>`   | Write fixture drafts for the issues logged in a session (local only).   |
 
 `clear-a11y review --help` lists every option; the docs site has the generated CLI reference.

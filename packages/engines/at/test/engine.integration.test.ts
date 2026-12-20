@@ -259,14 +259,65 @@ describe('engine-at (integration)', () => {
       for (const selector of ['#news-1', '#news-2', '#news-3']) {
         expectFinding(findings, { ruleId: 'at/link-text-generic', selector, wcag: '2.4.4' });
       }
+      // A row "header" in a <td> is no context; the column header is the same for both.
+      for (const selector of ['#policy-shipping', '#policy-returns']) {
+        expectFinding(findings, { ruleId: 'at/link-text-generic', selector });
+      }
       const ai = await scan('ai/link-purpose.html');
       expect(ai.filter((f) => f.ruleId === 'at/link-text-generic')).toHaveLength(3);
       expect(await scan('at/link-text-generic-ok.html')).toEqual([]);
     });
 
-    it('leaves a single generic link to the AI layer', async () => {
+    it('finds links with no purpose and no context', async () => {
+      const findings = await scan('at/link-purpose-unclear.html');
+      const reasons: Record<string, string> = {
+        '#promo-more': 'generic-alone',
+        '#visit-dot': 'symbols',
+        '#sport-read-more': 'hidden-text',
+        '#report-continue': 'generic-alone',
+      };
+      for (const [selector, reason] of Object.entries(reasons)) {
+        const f = expectFinding(findings, { ruleId: 'at/link-purpose-unclear', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data?.['reason']).toBe(reason);
+      }
+      expect(
+        expectFinding(findings, { ruleId: 'at/link-purpose-unclear', selector: '#sport-read-more' })
+          .evidence.data?.['hiddenText'],
+      ).toBe('about the football results');
+      // The heading above the arrow is context, so a person decides.
+      const arrow = expectFinding(findings, {
+        ruleId: 'at/link-purpose-unclear',
+        selector: '#next-page',
+      });
+      expect(arrow.tier).toBe('needs-review');
+      expect(arrow.question).toBeTruthy();
+      expect(await scan('at/link-purpose-unclear-ok.html')).toEqual([]);
+    });
+
+    it('asks about links with the same name and context that go to different places', async () => {
+      const findings = await scan('at/link-same-name-different-destination.html');
+      const contact = expectFinding(findings, {
+        ruleId: 'at/link-same-name-different-destination',
+        selector: '#contact-ghent',
+      });
+      expect(contact.tier).toBe('needs-review');
+      expect(contact.question).toBeTruthy();
+      expect(contact.evidence.data?.['links']).toEqual(['#contact-ghent', '#contact-leeds']);
+      expectFinding(findings, {
+        ruleId: 'at/link-same-name-different-destination',
+        selector: '#prices-ghent',
+      });
+      expect(
+        findings.filter((f) => f.ruleId === 'at/link-same-name-different-destination'),
+      ).toHaveLength(2);
+      expect(await scan('at/link-same-name-different-destination-ok.html')).toEqual([]);
+    });
+
+    it('leaves a single generic link with context to the AI layer', async () => {
       const findings = await scan('ai/prompt-injection.html');
       expectNoFinding(findings, { ruleId: 'at/link-text-generic' });
+      expectNoFinding(findings, { ruleId: 'at/link-purpose-unclear' });
       expectNoFinding(findings, { ruleId: 'at/alt-text-suspicious' });
     });
 
@@ -552,6 +603,58 @@ describe('engine-at (integration)', () => {
       ]);
       expect(findings.every((f) => f.ruleId === 'at/autocomplete-missing')).toBe(true);
       expect(await scan('wcag/1-3-5-input-purpose-ok.html')).toEqual([]);
+    });
+
+    it('reads more purposes, split fields, password and number fields (1.3.5)', async () => {
+      const findings = await scan('wcag/1-3-5-input-purpose-more.html');
+      const expected = Object.fromEntries(
+        findings.map((f) => [
+          f.target.selector,
+          (f.evidence.data as { expected: string }).expected,
+        ]),
+      );
+      expect(expected).toMatchObject({
+        '#title': 'honorific-prefix',
+        '#county': 'address-level1',
+        '#dob-day': 'bday-day',
+        '#dob-year': 'bday-year',
+        '#new-password': 'new-password',
+        '#card-number': 'cc-number',
+        '#exp-month': 'cc-exp-month',
+      });
+      expect(await scan('wcag/1-3-5-input-purpose-more-ok.html')).toEqual([]);
+    });
+
+    it('asks about autocomplete="off" on personal-data fields', async () => {
+      const findings = await scan('wcag/1-3-5-input-purpose-off.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual(['#email', '#full-name']);
+      expect(findings.every((f) => f.tier === 'needs-review' && f.question)).toBe(true);
+      expect(await scan('wcag/1-3-5-input-purpose-off-ok.html')).toEqual([]);
+    });
+
+    it('stays quiet on settings fields that are not about the user (1.3.5)', async () => {
+      expect(await scan('wcag/1-3-5-input-purpose-settings-ok.html')).toEqual([]);
+    });
+
+    it('reports tokens that name the wrong purpose (F107)', async () => {
+      const findings = await scan('at/autocomplete-wrong-purpose.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual([
+        '#first-name',
+        '#last-name',
+        '#phone',
+        '#postcode',
+      ]);
+      expect(findings.every((f) => f.ruleId === 'at/autocomplete-wrong-purpose')).toBe(true);
+      expect(await scan('at/autocomplete-wrong-purpose-ok.html')).toEqual([]);
+    });
+
+    it('reads German, French and Spanish labels', async () => {
+      for (const lang of ['de', 'fr', 'es']) {
+        const findings = await scan(`wcag/1-3-5-input-purpose-${lang}.html`);
+        expect(findings.length).toBeGreaterThanOrEqual(7);
+        expect(findings.every((f) => f.ruleId === 'at/autocomplete-missing')).toBe(true);
+        expect(await scan(`wcag/1-3-5-input-purpose-${lang}-ok.html`)).toEqual([]);
+      }
     });
 
     it('finds a password field that blocks paste', async () => {

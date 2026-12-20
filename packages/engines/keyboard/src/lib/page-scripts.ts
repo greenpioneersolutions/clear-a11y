@@ -5,6 +5,7 @@
  */
 import type { Rect } from '@clear-a11y/core';
 import type { HitSample } from '../rules/focus-obscured.js';
+import type { NestLevel } from './geometry.js';
 
 /** Everything the engine records about the focused element at one stop. */
 export interface ActiveInfo {
@@ -33,6 +34,11 @@ export interface ActiveInfo {
   inOverlay: boolean;
   /** elementFromPoint samples: `other` = covered by fixed/sticky author content. */
   hits: HitSample[];
+  /**
+   * The list items (and `<details>`) that hold the element, outermost first, for the order
+   * check's "return from nested content" case. Only set by `describeActive`, and only when any.
+   */
+  nest?: NestLevel[];
   /**
    * Tab moved focus here and a script removed it before the read: nothing has focus now
    * (failure F55). Only set by a read with `lastFocused` (see `installFocusLog`).
@@ -283,6 +289,22 @@ export async function describeActive(
     }
   }
 
+  // The list items that hold the element (nested navigation), outermost first.
+  const nest: NestLevel[] = [];
+  for (let n: Element | null = el, child: Element = el; n && n !== document.body;) {
+    if (n.matches('li, [role=listitem], [role=treeitem], details')) {
+      const parent = n.parentElement;
+      nest.unshift({
+        item: h.deepSelector(n),
+        list: parent ? h.deepSelector(parent) : '',
+        pos: parent ? Array.prototype.indexOf.call(parent.children, n) : 0,
+        branch: n === el ? -1 : Array.prototype.indexOf.call(n.children, child),
+      });
+    }
+    child = n;
+    n = n.parentElement;
+  }
+
   return {
     // Unique across shadow roots: two instances of one component must never share a stop selector.
     selector: h.deepSelector(el),
@@ -301,6 +323,7 @@ export async function describeActive(
     frame: el.tagName === 'IFRAME' || el.tagName === 'FRAME',
     inOverlay,
     hits,
+    ...(nest.length ? { nest } : {}),
     ...(dropped ? { dropped: true } : {}),
   };
 }

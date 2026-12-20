@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: modal dialog that keeps focus inside</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
+      .backdrop[hidden] { display: none; }
+      [role='dialog'] { background: #fff; padding: 24px; border-radius: 8px; width: min(420px, 90vw); }
+      .field { display: flex; flex-direction: column; margin-bottom: 12px; }
+      input { max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery</h1>
+      <p>Your order ships to 12 Harbour Street.</p>
+      <button id="open-address" type="button" aria-haspopup="dialog">Change address</button>
+      <p><a href="#orders">Order history</a></p>
+    </main>
+    <!-- Correct pattern (ARIA Authoring Practices "Modal Dialog"): focus moves to the first field,
+         Tab from the last control goes back to the first and Shift+Tab from the first goes to the
+         last, Escape and Close close it, and focus returns to Change address. -->
+    <div class="backdrop" id="backdrop" hidden>
+      <div id="address-dialog" role="dialog" aria-modal="true" aria-labelledby="address-title">
+        <h2 id="address-title">Change address</h2>
+        <div class="field">
+          <label for="street">Street</label>
+          <input id="street" autocomplete="address-line1" />
+        </div>
+        <p>
+          <button id="save-address" type="button">Save</button>
+          <button id="close-address" type="button">Close</button>
+        </p>
+      </div>
+    </div>
+    <script>
+      const backdrop = document.getElementById('backdrop');
+      const dialog = document.getElementById('address-dialog');
+      const opener = document.getElementById('open-address');
+      const focusables = () => Array.from(dialog.querySelectorAll('input, button'));
+      const close = () => {
+        backdrop.hidden = true;
+        opener.focus();
+      };
+      opener.addEventListener('click', () => {
+        backdrop.hidden = false;
+        focusables()[0].focus();
+      });
+      document.getElementById('save-address').addEventListener('click', close);
+      document.getElementById('close-address').addEventListener('click', close);
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          close();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const list = focusables();
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    </script>
+  </body>
+</html>

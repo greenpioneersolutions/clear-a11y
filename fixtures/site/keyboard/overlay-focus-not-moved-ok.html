@@ -20,7 +20,8 @@
       <p><a href="#orders">Order history</a></p>
     </main>
     <!-- Correct pattern: opening the dialog moves focus to the dialog itself (tabindex="-1"),
-         so screen readers announce its title; Escape and Close return focus to Get help. -->
+         so screen readers announce its title; Tab and Shift+Tab stay inside it; Escape and Close
+         return focus to Get help. -->
     <div class="backdrop" id="backdrop" hidden>
       <div id="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
         <h2 id="help-title">Get help</h2>
@@ -43,6 +44,18 @@
       document.getElementById('close-help').addEventListener('click', close);
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !backdrop.hidden) close();
+      });
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const first = document.getElementById('help-chat');
+        const last = document.getElementById('close-help');
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       });
     </script>
   </body>

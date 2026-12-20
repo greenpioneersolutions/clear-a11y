@@ -10,12 +10,14 @@ import type { ScanResult } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
 import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
+  buildMissedExport,
   buildQueue,
   BINDING_NAME,
   createSession,
   runLiveReview,
   sessionStats,
   type ReviewSession,
+  writeMissedExport,
   writeSessionOutputs,
   type ShowEvent,
 } from '../src/index.js';
@@ -220,6 +222,39 @@ describe('live review (integration)', () => {
       page: { url: fixtures.url('keyboard/skip-link-missing.html') },
     });
     expect(s.manual[0]?.target.selector).toMatch(/a/);
+
+    // The logged issue exports as a fixture draft that renders the same link, sanitized.
+    const exp = buildMissedExport(s);
+    if (SHOTS) await writeMissedExport(join(SHOTS, 'missed'), exp);
+    const draft = exp.drafts[0];
+    expect(exp.drafts).toHaveLength(1);
+    expect(draft?.fromSnapshot).toBe(true);
+    expect(draft?.expected.issues[0]).toMatchObject({ wcag: ['2.4.4'], selector: '#missed-issue' });
+    expect(draft?.html).not.toContain('Trail Shop');
+    expect(draft?.html).not.toContain(fixtures.url(''));
+    const opened = await browser.newPage({ name: 'desktop', width: 1280, height: 800 });
+    try {
+      const looks = (sel: string) =>
+        opened.page.locator(sel).evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return {
+            tag: el.localName,
+            inBanner: el.closest('header') !== null,
+            color: cs.color,
+            fontSize: cs.fontSize,
+            fontWeight: cs.fontWeight,
+            text: (el.textContent ?? '').trim().length,
+          };
+        });
+      await opened.page.goto(fixtures.url('keyboard/skip-link-missing.html'));
+      const original = await looks('#site-header a >> nth=0');
+      await opened.page.setContent(draft?.html ?? '');
+      expect(await opened.page.locator('#missed-issue').isVisible()).toBe(true);
+      expect(await looks('#missed-issue')).toEqual(original);
+      expect(await opened.page.locator('script').count()).toBe(0);
+    } finally {
+      await opened.close();
+    }
 
     expect(s.runs).toHaveLength(1);
     expect(sessionStats(s)).toMatchObject({

@@ -2,6 +2,7 @@ import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
+import { createManualFinding } from '@clear-a11y/review';
 import { run } from './program.js';
 import { classifyReviewTarget } from './review.js';
 
@@ -106,6 +107,54 @@ describe('clear-a11y review', () => {
     expect(await run(['review', folder, '--no-browser', '--tester', 'Other'], again.io)).toBe(0);
     expect(again.out.join('')).toContain('this session belongs to Sam');
     expect(again.out.join('')).toContain(`Resuming review session ${id}`);
+  });
+
+  it('exports the issues logged in a session as fixture drafts, and only from a session', async () => {
+    const { dir, report } = await setup();
+    const c = capture();
+    expect(
+      await run(['review', report, '--no-browser', '--tester', 'Sam', '--out', dir], c.io),
+    ).toBe(0);
+    const [id] = await readdir(join(dir, 'review'));
+    const folder = join(dir, 'review', id as string);
+    const file = join(folder, 'session.json');
+    const session = JSON.parse(await readFile(file, 'utf-8'));
+    session.manual.push(
+      createManualFinding({
+        page: { url: 'http://127.0.0.1/form.html', state: 'default', viewport: 'desktop' },
+        selector: '#c',
+        sc: '1.4.3',
+        note: 'Grey text on white is hard to read.',
+        tester: 'Sam',
+        snapshot: {
+          version: 1,
+          root: {
+            tag: 'p',
+            attrs: [],
+            target: true,
+            style: { color: 'rgb(170, 170, 170)' },
+            children: [{ text: 'Secret Corp' }],
+          },
+        },
+      }),
+    );
+    await writeFile(file, JSON.stringify(session));
+
+    const out = join(dir, 'missed');
+    const e = capture();
+    expect(await run(['review', folder, '--export-missed', out], e.io)).toBe(0);
+    expect(e.out.join('')).toContain('Wrote 1 fixture draft(s)');
+    expect(e.out.join('')).toContain('Check every file before you share it');
+    const [page] = await readdir(join(out, 'fixtures', 'site', 'wcag'));
+    expect(page).toMatch(/^1-4-3-missed-[a-z0-9]{8}\.html$/);
+    const html = await readFile(join(out, 'fixtures', 'site', 'wcag', page as string), 'utf-8');
+    expect(html).toContain('<p id="missed-issue" style="color: rgb(170, 170, 170)">');
+    expect(html).not.toContain('Secret');
+    expect(await readdir(join(out, 'issues'))).toHaveLength(1);
+
+    const r = capture();
+    expect(await run(['review', report, '--export-missed', out], r.io)).toBe(2);
+    expect(r.out.join('')).toContain('--export-missed needs a review session folder');
   });
 
   it('classifies targets and fails clearly on bad input', async () => {

@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-multiple-ok.html",
+  "title": "Correct pattern: the first of two titles fits the page; an SVG title names an icon",
+  "correctPattern": true,
+  "issues": []
+}

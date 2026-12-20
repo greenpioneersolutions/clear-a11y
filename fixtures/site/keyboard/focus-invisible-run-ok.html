@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour photos: a closed menu that leaves the Tab order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      a { color: #1a1a1a; }
+      .drawer {
+        position: fixed; top: 0; right: 0; bottom: 0; width: 260px; padding: 16px;
+        box-sizing: border-box; background: #fff; border-left: 3px solid #1a1a1a;
+      }
+      .drawer.closed { transform: translateX(100%); }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern: the closed menu is moved off the right edge and made `inert`, so Tab
+           goes from Menu straight to the page. Opening the menu removes `inert`. -->
+      <button id="menu-button" type="button" aria-expanded="false" aria-controls="site-drawer">Menu</button>
+      <nav id="site-drawer" class="drawer closed" aria-label="Site" inert>
+        <ul>
+          <li><a id="drawer-home" href="#home">Home</a></li>
+          <li><a id="drawer-gallery" href="#gallery">Gallery</a></li>
+          <li><a id="drawer-contact" href="#contact">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Harbour photos</h1>
+      <p>The harbour wall was built in 1840. See <a id="spring" href="#spring">spring</a> and <a id="winter" href="#winter">winter</a> photos.</p>
+    </main>
+    <script>
+      const menu = document.getElementById('menu-button');
+      const drawer = document.getElementById('site-drawer');
+      const setDrawer = (open) => {
+        menu.setAttribute('aria-expanded', String(open));
+        drawer.classList.toggle('closed', !open);
+        drawer.inert = !open;
+      };
+      menu.addEventListener('click', () => setDrawer(menu.getAttribute('aria-expanded') !== 'true'));
+      drawer.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        setDrawer(false);
+        menu.focus();
+      });
+    </script>
+  </body>
+</html>

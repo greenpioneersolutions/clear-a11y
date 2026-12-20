@@ -22,6 +22,7 @@ The visible label is the text the page draws for the control, or its `<label>` t
 - Text clipped out of view (the "visually hidden" pattern: a 1px box with `overflow: hidden`, `clip-path: inset(50%)` or `clip: rect(0 0 0 0)`), drawn under 2px, or moved off the page is left out. So is text hidden with `display: none` or `visibility: hidden`.
 - Text drawn with CSS `::before` or `::after` content counts: people see it.
 - A control hidden as a whole until it takes focus (a skip link moved above the page, or clipped by its own `clip`) is read as it shows once on screen: its label is its text.
+- A combobox, slider, text box or spin button that has no `<label>` shows its value, not its label: a select-only combobox labelled "Region" that shows "All regions" passes. Only roles that take their name from content (buttons, links, checkboxes, tabs, options and the like) have their label in their own text ([ACT rule 2ee8b8](https://www.w3.org/WAI/standards-guidelines/act/rules/2ee8b8/) applies to widgets that support name from content).
 - A word drawn in an icon font (Material Icons, Font Awesome and the like, or a word of four or more letters drawn about one em wide, which is how a ligature icon looks) is an icon, not a label.
 
 Both are compared after ignoring case, whitespace and punctuation, as whole words. A hint in parentheses at the end of the label may be left out of the name: "Search by date (YYYY-MM-DD)" named "Search by date" passes ([Understanding 2.5.3](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html), "Text in parentheses").

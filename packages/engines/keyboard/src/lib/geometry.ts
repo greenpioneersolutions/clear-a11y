@@ -1,5 +1,20 @@
 import type { Rect } from '@clear-a11y/core';
 
+/**
+ * One list item (or `<details>`) that holds a focus stop: where the stop sits in nested
+ * navigation. Recorded per stop by the walk, outermost item first.
+ */
+export interface NestLevel {
+  /** Selector of the item (`li`, `role=listitem`, `role=treeitem` or `details`). */
+  item: string;
+  /** Selector of the item's parent, the list it belongs to. */
+  list: string;
+  /** Position of the item among its parent's element children. */
+  pos: number;
+  /** Which element child of the item holds the stop; -1 when the stop is the item itself. */
+  branch: number;
+}
+
 /** What the order check needs to know about one focus stop. Rects are in page coordinates. */
 export interface StopGeometry {
   rect: Rect;
@@ -9,6 +24,8 @@ export interface StopGeometry {
   fixed?: boolean;
   /** Has a non-empty, on-page box when focused. */
   visible?: boolean;
+  /** The list items that hold the stop, outermost first (see `NestLevel`). */
+  nest?: readonly NestLevel[];
 }
 
 export interface BackwardJumpOptions {
@@ -84,4 +101,40 @@ export function isBackwardJump(
   // Moved up. A column wrap lands entirely after the previous box in the reading direction.
   const columnWrap = rtl ? b.x + b.width <= a.x + threshold : b.x >= a.x + a.width - threshold;
   return !columnWrap;
+}
+
+/**
+ * True when the move to `stops[i]` is a return from nested content: Tab leaves a sub-menu or
+ * sub-panel inside a list item and goes on to a later sibling of that item, like a header menu
+ * whose current item holds a sub-panel drawn below the menu row (the W3C BAD demo header). The
+ * jump up follows the menu's structure, so it is not a backward jump (#196).
+ *
+ * The return must still be forward from where focus was before it went into the nested content:
+ * the item's own stops outside the nested part (its link or button, the "head"), or, when the item
+ * has none, the stop before focus entered the item. So a sibling that CSS draws before the open
+ * item (flex `order`, `row-reverse`) is still reported. Pure.
+ */
+export function isReturnFromNested(
+  stops: readonly StopGeometry[],
+  i: number,
+  options: BackwardJumpOptions = {},
+): boolean {
+  const prev = stops[i - 1];
+  const next = stops[i];
+  if (!prev?.nest?.length || !next?.nest?.length) return false;
+  for (let d = next.nest.length - 1; d >= 0; d--) {
+    const b = next.nest[d] as NestLevel;
+    const a = prev.nest.find((l) => l.list === b.list && l.item !== b.item);
+    if (!a) continue;
+    // Back to an earlier sibling, or `prev` is the item itself (nothing nested): not a return.
+    if (a.pos >= b.pos || a.branch < 0) return false;
+    const levelIn = (s: StopGeometry | undefined) => s?.nest?.find((l) => l.item === a.item);
+    let start = i - 1;
+    while (start > 0 && levelIn(stops[start - 1])) start--;
+    const heads = stops.slice(start, i).filter((s) => levelIn(s)?.branch !== a.branch);
+    const before = start > 0 ? stops[start - 1] : undefined;
+    const refs = heads.length ? heads : before ? [before] : [];
+    return refs.length > 0 && refs.every((r) => !isBackwardJump(r, next, options));
+  }
+  return false;
 }

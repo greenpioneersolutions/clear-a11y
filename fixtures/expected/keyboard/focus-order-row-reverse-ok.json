@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-order-row-reverse-ok.html",
+  "title": "Checkout: buttons in source order",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,4 +1,15 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { RuleMeta, Tier } from '@clear-a11y/core';
+import {
+  DATE_PARTS,
+  GROUPS,
+  HONORIFICS,
+  LABEL_WORDS,
+  NOT_PERSONAL,
+  PHONE_PARTS,
+  SOMEONE_ELSE,
+  normalizeLabel,
+  type PurposeWord,
+} from '../lib/input-purpose-words.js';
 
 export const autocompleteMissingRule: RuleMeta = {
   id: 'at/autocomplete-missing',
@@ -7,8 +18,8 @@ export const autocompleteMissingRule: RuleMeta = {
   tier: 'likely',
   title: 'Personal data field without an autocomplete token',
   description:
-    'A field that asks for the user\'s own name, email, phone, address, birthday or card details has no autocomplete token that names its purpose (missing, "on" or "off"). Browsers and assistive tools cannot fill it in or add familiar icons, so people with memory, motor or cognitive disabilities must type everything by hand.',
-  fix: 'Add the matching HTML autofill token, for example autocomplete="email", "given-name", "tel", "postal-code" or "cc-number".',
+    'A field that asks for the user\'s own name, email, phone, address, birthday, password or card details has no autocomplete token that names its purpose (missing, empty or "on"; "off" is asked as a needs-review question). Browsers and assistive tools cannot fill it in or add familiar icons, so people with memory, motor or cognitive disabilities must type everything by hand.',
+  fix: 'Add the matching HTML autofill token, for example autocomplete="email", "given-name", "tel", "postal-code", "current-password" or "cc-number".',
 };
 
 /** Autofill field names from the HTML standard (the last token of a valid autocomplete value). */
@@ -69,78 +80,298 @@ export const AUTOFILL_FIELDS = new Set([
   'impp',
 ]);
 
+/**
+ * Field names that are not in WCAG 2.2 section 7 (Input Purposes for User Interface Components):
+ * a missing token for them is not a 1.3.5 failure. `one-time-code` was added to HTML later, and
+ * one-time codes are not information about the user.
+ */
+const NOT_IN_WCAG_LIST = new Set(['one-time-code']);
+
 export interface AutocompleteInput {
-  /** Lower-case element type: "text", "email", "tel", "select", "textarea"... */
+  /** Lower-case element type: "text", "email", "tel", "password", "number", "month", "select"... */
   type: string;
   /** The field's accessible label text (label, aria-label/labelledby, placeholder). */
   label: string;
   /** `name` and `id` attributes. */
   name: string;
   id: string;
-  /** The autocomplete attribute, or null when absent. */
+  /** The autocomplete attribute (the field's own, else its form's), or null when absent. */
   autocomplete: string | null;
+  /** The question of the field's group: its fieldset legend or `role="group"` name. */
+  group?: string;
+  /** The field's effective language (`lang` of the nearest ancestor), e.g. "de-DE". */
+  lang?: string;
+  /** Option texts, for a select. */
+  options?: readonly string[];
+  /** Password fields in the same form (two or more means a sign-up or change-password form). */
+  passwordFields?: number;
 }
 
-/** Purposes, most specific first. Each pattern is tested against the label, then name/id. */
-const PURPOSES: Array<[token: string, label: RegExp, attr: RegExp]> = [
-  ['cc-name', /\bname on (the )?card\b|\bcard ?holder\b/, /\bcc-?name\b|card_?holder/],
-  ['cc-number', /\bcard number\b|\bcredit card\b/, /\bcc-?num|card_?number|cardnumber/],
-  ['cc-exp', /\bexpir(y|ation)\b|\bmm ?\/ ?yy\b/, /\bcc-?exp|expir/],
-  ['cc-csc', /\b(cvc|cvv|csc|security code)\b/, /\b(cvc|cvv|csc)\b/],
-  ['email', /\be-?mail\b/, /\be-?mail\b/],
-  ['tel', /\b(phone|telephone|mobile)( number)?\b/, /\b(phone|tel|telephone|mobile)\b/],
-  ['given-name', /\b(first|given) name\b|\bforename\b/, /\b(first|given)[-_ ]?name\b|\bfname\b/],
+/** Where a purpose guess came from. Label, group and options are what people read; type and name/id are code. */
+export type PurposeSource = 'label' | 'group' | 'options' | 'type' | 'attr';
+
+export interface PurposeGuess {
+  /** The autofill token a human auditor would expect. */
+  token: string;
+  source: PurposeSource;
+  /** Every token that fits the field (the expected one first). */
+  accepts: readonly string[];
+}
+
+const NAME_FAMILY = [
+  'name',
+  'honorific-prefix',
+  'given-name',
+  'additional-name',
+  'family-name',
+  'honorific-suffix',
+  'nickname',
+];
+const CC_NAME = ['cc-name', 'cc-given-name', 'cc-additional-name', 'cc-family-name'];
+
+/**
+ * Tokens that also fit a field whose purpose is the key: a whole and its parts (a "Full name"
+ * field with `given-name` is odd but not a different purpose), and identifiers that sign-in forms
+ * legitimately mark as `username` (email, phone).
+ */
+const COMPATIBLE: Readonly<Record<string, readonly string[]>> = {
+  name: [...NAME_FAMILY, ...CC_NAME],
+  'cc-name': ['name', ...CC_NAME],
+  'given-name': ['cc-given-name'],
+  'family-name': ['cc-family-name'],
+  'additional-name': ['cc-additional-name'],
+  email: ['username'],
+  tel: ['username', 'tel-national', 'tel-local'],
+  'tel-national': ['tel', 'tel-local'],
+  username: ['email', 'tel'],
+  'street-address': ['address-line1', 'address-line2', 'address-line3'],
+  'address-line1': ['street-address'],
+  'address-level2': ['address-level3', 'address-level4'],
+  country: ['country-name'],
+  'country-name': ['country'],
+  'cc-exp': ['cc-exp-month', 'cc-exp-year'],
+  'cc-exp-month': ['cc-exp'],
+  'cc-exp-year': ['cc-exp'],
+  bday: ['bday-day', 'bday-month', 'bday-year'],
+  'bday-day': ['bday'],
+  'bday-month': ['bday'],
+  'bday-year': ['bday'],
+};
+
+const guess = (
+  token: string,
+  source: PurposeSource,
+  accepts: readonly string[] = [],
+): PurposeGuess => ({
+  token,
+  source,
+  accepts: [...new Set([token, ...accepts, ...(COMPATIBLE[token] ?? [])])],
+});
+
+/** Word lists to read a label with: the field's language (if we have a list), then English. */
+export function purposeLanguages(lang: string | undefined): string[] {
+  const primary = (lang ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return primary && primary !== 'en' && LABEL_WORDS[primary] ? [primary, 'en'] : ['en'];
+}
+
+/** name/id read as words: "billing_postCode" -> "billing post code". */
+const normalizeAttr = (s: string) =>
+  s
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** Purposes from name/id, used only when the field has no label. Code is written in English. */
+const ATTR_PURPOSES: ReadonlyArray<readonly [token: string, pattern: RegExp]> = [
+  ['one-time-code', /\b(otp|one ?time ?(pass)?code|verification ?code|2fa ?code)\b/],
+  ['cc-name', /\b(cc ?name|card ?holder( ?name)?|cardholder)\b/],
+  ['cc-number', /\b(cc ?num(ber)?|card ?num(ber)?|cardnumber|cc ?no)\b/],
+  ['cc-exp-month', /\b(cc ?)?exp(iry|iration)? ?(month|mm)\b/],
+  ['cc-exp-year', /\b(cc ?)?exp(iry|iration)? ?(year|yy(yy)?)\b/],
+  ['cc-exp', /\b(cc ?exp|expir(y|ation)( ?date)?)\b/],
+  ['cc-csc', /\b(cvc|cvv|csc|cc ?csc)\b/],
+  ['email', /\be ?mail\b/],
+  ['tel', /\b(phone|tel|telephone|mobile)\b/],
+  ['given-name', /\b(first|given) ?name\b|\bfname\b/],
+  ['additional-name', /\bmiddle ?name\b/],
+  ['family-name', /\b(last|family) ?name\b|\blname\b|\bsurname\b/],
+  ['nickname', /\bnick ?name\b/],
+  ['username', /\buser ?name\b/],
   [
-    'family-name',
-    /\b(last|family) name\b|\bsurname\b/,
-    /\b(last|family)[-_ ]?name\b|\blname\b|\bsurname\b/,
+    'new-password',
+    /\bnew ?password\b|\bpassword ?(confirm(ation)?|again|repeat|2)\b|\bconfirm ?password\b/,
   ],
-  ['username', /\buser ?name\b/, /\buser[-_ ]?name\b/],
-  ['organization', /\b(company|organi[sz]ation)( name)?\b/, /\b(company|organi[sz]ation)\b/],
-  [
-    'address-line2',
-    /\baddress line 2\b|\b(apartment|suite|flat)\b/,
-    /\baddress[-_ ]?(line)?[-_ ]?2\b/,
-  ],
-  [
-    'street-address',
-    /\b(street )?address( line 1)?\b|\bstreet\b/,
-    /\b(street|address)([-_ ]?(line)?[-_ ]?1)?\b/,
-  ],
-  ['address-level2', /\b(city|town)\b/, /\b(city|town)\b/],
-  [
-    'postal-code',
-    /\bpost ?code\b|\bpostal code\b|\bzip( code)?\b/,
-    /\b(post[-_ ]?code|postal|zip)\b/,
-  ],
-  ['country', /\bcountry\b/, /\bcountry\b/],
-  ['bday', /\bdate of birth\b|\bbirthday\b|\bbirth date\b/, /\b(dob|bday|birth[-_ ]?date)\b/],
-  ['name', /^(your |full )?name\b/, /^(full[-_ ]?)?name$/],
+  ['current-password', /\b(current|old) ?password\b/],
+  ['organization-title', /\bjob ?title\b/],
+  ['organization', /\b(company|organi[sz]ation)\b/],
+  ['url', /\b(website|homepage)\b/],
+  ['address-line2', /\baddress ?(line)? ?2\b/],
+  ['street-address', /\b(street|address)( ?(line)? ?1)?\b/],
+  ['address-level1', /\b(state|province|county)\b/],
+  ['address-level2', /\b(city|town)\b/],
+  ['postal-code', /\b(post ?code|postal|zip)\b/],
+  ['country', /\bcountry\b/],
+  ['bday', /\b(dob|bday|birth ?date|birthday)\b/],
+  ['name', /^(full ?)?name$/],
 ];
 
-/** Fields about someone else (a gift recipient, a friend) are outside 1.3.5. */
-const ABOUT_SOMEONE_ELSE = /\b(recipient|friend|their|gift|colleague|referr)/;
+/**
+ * Purposes a typed field can hold. A number field holds only digits, a date field a date, a month
+ * field a year and month, a URL field a web address (the HTML autofill control groups, widened for
+ * digits that sites often put in number fields: card, postal and phone numbers). A label word that
+ * names any other purpose is not what the field asks: "Most pages per website scan" on a number
+ * field is a setting, not the user's website. Text, select, textarea, email, tel and password
+ * fields hold free text, so every purpose fits them.
+ */
+const TYPE_FITS: Readonly<Record<string, ReadonlySet<string>>> = {
+  number: new Set([
+    'cc-number',
+    'cc-csc',
+    'cc-exp-month',
+    'cc-exp-year',
+    'bday-day',
+    'bday-month',
+    'bday-year',
+    'postal-code',
+    'one-time-code',
+    'transaction-amount',
+    'tel',
+    'tel-country-code',
+    'tel-national',
+    'tel-area-code',
+    'tel-local',
+    'tel-local-prefix',
+    'tel-local-suffix',
+    'tel-extension',
+  ]),
+  date: new Set(['bday', 'cc-exp']),
+  month: new Set(['cc-exp', 'bday']),
+  url: new Set(['url', 'photo', 'impp']),
+};
 
-const clean = (s: string) => s.toLowerCase().replace(/[*:]/g, ' ').replace(/\s+/g, ' ').trim();
+/** True when a field of this type can hold a value for the purpose. */
+export function fitsType(token: string, type: string): boolean {
+  return TYPE_FITS[type]?.has(token) ?? true;
+}
 
-/** The autofill purpose a human auditor would infer from the field, if any. */
-export function inferPurpose(input: Omit<AutocompleteInput, 'autocomplete'>): string | undefined {
-  const label = clean(input.label);
-  const attrs = [input.name, input.id].map((s) => s.toLowerCase());
-  if (ABOUT_SOMEONE_ELSE.test(label)) return undefined;
-  if (input.type === 'email') return 'email';
-  if (input.type === 'tel') return 'tel';
-  for (const [token, byLabel, byAttr] of PURPOSES) {
-    if (label ? byLabel.test(label) : attrs.some((a) => byAttr.test(a))) return token;
+const passwordToken = (input: Pick<AutocompleteInput, 'passwordFields'>) =>
+  (input.passwordFields ?? 0) >= 2 ? 'new-password' : 'current-password';
+
+/**
+ * A field that is one part of a split question: a fieldset "Date of birth" with fields "Day",
+ * "Month", "Year" (bday-day, bday-month, bday-year), "Expiry date" with "Month"/"Year", or
+ * "Phone number" with "Country code", "Area code", "Number", "Extension".
+ */
+export function inferSplitPart(
+  input: Pick<AutocompleteInput, 'type' | 'label' | 'group' | 'lang'>,
+): PurposeGuess | undefined {
+  const group = normalizeLabel(input.group ?? '');
+  const label = normalizeLabel(input.label);
+  if (!group) return undefined;
+  for (const lang of purposeLanguages(input.lang)) {
+    const g = GROUPS[lang];
+    const date = DATE_PARTS[lang];
+    const phone = PHONE_PARTS[lang];
+    if (!g || !date || !phone) continue;
+    // The field asks the group's whole question itself ("Date of birth" inside "Your details").
+    if (g.bday.test(label) || g.exp.test(label) || g.tel.test(label)) continue;
+    const bday = g.bday.test(group);
+    if (bday || g.exp.test(group)) {
+      const whole = bday ? 'bday' : 'cc-exp';
+      const [day, month, year] = [date.day, date.month, date.year].map((re) => re.test(label));
+      if (month && year) return guess(whole, 'group');
+      if (day && bday) return guess('bday-day', 'group');
+      if (month) return guess(`${whole}-month`, 'group');
+      if (year) return guess(`${whole}-year`, 'group');
+      if (!bday && input.type === 'month') return guess('cc-exp', 'group');
+    }
+    if (g.tel.test(group)) {
+      if (phone.country.test(label)) return guess('tel-country-code', 'group');
+      if (phone.area.test(label)) return guess('tel-area-code', 'group');
+      if (phone.extension.test(label)) return guess('tel-extension', 'group');
+      if (phone.number.test(label)) return guess('tel-national', 'group');
+    }
   }
   return undefined;
 }
 
-/** True when the value names a purpose (an autofill field name as its last token). */
-export function hasPurposeToken(autocomplete: string | null): boolean {
+/** A select whose options are titles (Mr, Mrs, Ms, Dr; Herr, Frau; M., Mme; Sr., Sra.). */
+export function hasHonorificOptions(options: readonly string[] | undefined): boolean {
+  const found = new Set(
+    (options ?? [])
+      .map((o) => normalizeLabel(o).replace(/\.$/, ''))
+      .filter((o) => HONORIFICS.has(o)),
+  );
+  return found.size >= 2;
+}
+
+function fromWord(w: PurposeWord, input: Pick<AutocompleteInput, 'passwordFields'>): PurposeGuess {
+  const passwords = w.accepts?.includes('new-password') && w.accepts.includes('current-password');
+  return guess(passwords ? passwordToken(input) : w.token, 'label', w.accepts);
+}
+
+/**
+ * The autofill purpose a human auditor would infer from the field, if any, and where it came
+ * from. Reads, in order: the group question (split fields), title options, the label in the
+ * field's language and then in English, the field type, and name/id when there is no label.
+ * Only purposes the field's type can hold count (`fitsType`).
+ * Fields about someone else, and labels in a language with no word list that match nothing,
+ * give no guess.
+ */
+export function inferPurposeDetail(
+  input: Omit<AutocompleteInput, 'autocomplete'>,
+): PurposeGuess | undefined {
+  const label = normalizeLabel(input.label);
+  const group = normalizeLabel(input.group ?? '');
+  const langs = purposeLanguages(input.lang);
+  const someoneElse = langs.map((l) => SOMEONE_ELSE[l]).filter((re) => re !== undefined);
+  if (someoneElse.some((re) => re.test(label) || re.test(group))) return undefined;
+  if (NOT_PERSONAL.test(label)) return undefined;
+
+  const part = inferSplitPart(input);
+  if (part && fitsType(part.token, input.type)) return part;
+  if (hasHonorificOptions(input.options)) return guess('honorific-prefix', 'options');
+  if (label) {
+    for (const lang of langs) {
+      for (const w of LABEL_WORDS[lang] ?? []) {
+        if (w.types && !w.types.includes(input.type)) continue;
+        if (!fitsType(w.token, input.type)) continue;
+        if (w.pattern.test(label)) return fromWord(w, input);
+      }
+    }
+  }
+  if (input.type === 'email') return guess('email', 'type');
+  if (input.type === 'tel') return guess('tel', 'type');
+  const password =
+    input.type === 'password'
+      ? guess(passwordToken(input), 'type', ['current-password', 'new-password'])
+      : undefined;
+  if (label) return password;
+  const attrs = [input.name, input.id].map(normalizeAttr).filter(Boolean);
+  if (attrs.some((a) => NOT_PERSONAL.test(a))) return password;
+  for (const [token, pattern] of ATTR_PURPOSES) {
+    if (fitsType(token, input.type) && attrs.some((a) => pattern.test(a)))
+      return guess(token, 'attr');
+  }
+  return password;
+}
+
+/** The autofill purpose a human auditor would infer from the field, if any. */
+export function inferPurpose(input: Omit<AutocompleteInput, 'autocomplete'>): string | undefined {
+  return inferPurposeDetail(input)?.token;
+}
+
+/** The autofill field name of a value (its last token, ignoring "webauthn"), if it is one. */
+export function purposeToken(autocomplete: string | null): string | undefined {
   const tokens = (autocomplete ?? '').toLowerCase().trim().split(/\s+/).filter(Boolean);
   const field = tokens.filter((t) => t !== 'webauthn').pop();
-  return field !== undefined && AUTOFILL_FIELDS.has(field);
+  return field !== undefined && AUTOFILL_FIELDS.has(field) ? field : undefined;
+}
+
+/** True when the value names a purpose (an autofill field name as its last token). */
+export function hasPurposeToken(autocomplete: string | null): boolean {
+  return purposeToken(autocomplete) !== undefined;
 }
 
 /** An invalid token (not empty, on or off) is axe's `autocomplete-valid`; not reported twice. */
@@ -149,10 +380,20 @@ const isUnsetOrGeneric = (autocomplete: string | null) =>
 
 /**
  * Pure analysis for at/autocomplete-missing: returns the expected token when the field collects
- * personal data and its autocomplete attribute is missing, "on" or "off".
+ * personal data and its autocomplete attribute is missing, empty, "on" or "off".
  */
 export function detectAutocompleteMissing(input: AutocompleteInput): string | undefined {
   if (hasPurposeToken(input.autocomplete) || !isUnsetOrGeneric(input.autocomplete))
     return undefined;
-  return inferPurpose(input);
+  const token = inferPurpose(input);
+  return token && !NOT_IN_WCAG_LIST.has(token) ? token : undefined;
+}
+
+/**
+ * Tier for a missing token. `autocomplete="off"` is a needs-review question, not `likely`: "off"
+ * removes the purpose, but some personal-data fields turn autofill off for a reason (see
+ * docs/decisions/2026-12-20-autocomplete-off-is-a-needs-review-question.md).
+ */
+export function missingTokenTier(autocomplete: string | null): Tier {
+  return (autocomplete ?? '').toLowerCase().trim() === 'off' ? 'needs-review' : 'likely';
 }

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Services: strip that holds two rows only</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      #services { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+      #services li { box-sizing: border-box; width: 9em; height: 1.5em; line-height: 1.5em; white-space: nowrap; }
+      /* Seeded barrier (like the GDS "boxes that don't expand" page): the strip holds two rows of
+         services and hides the rest. At 200% zoom of a 1280 px window (640 CSS px) the seven
+         services fit in two rows; at 200% zoom of a 1024 px window (512 CSS px) they need three,
+         and the last row is cut off (1.4.4). Its em height follows the text, so text-only resize
+         doesn't show it. */
+      #services { height: 3.5em; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Our services</h1>
+      <ul id="services">
+        <li>Free returns</li>
+        <li>Next day</li>
+        <li>Collection</li>
+        <li>Gift wrap</li>
+        <li>Price match</li>
+        <li>Repairs</li>
+        <li>Rentals</li>
+      </ul>
+    </main>
+  </body>
+</html>

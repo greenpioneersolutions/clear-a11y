@@ -4,6 +4,7 @@ import { consoleLogger } from '@clear-a11y/browser';
 import { resolveConfig, type ClearA11yConfigInput, type ScanResult } from '@clear-a11y/core';
 import { parseScanResult, writeReports } from '@clear-a11y/reporter';
 import {
+  buildMissedExport,
   createSession,
   defaultTester,
   formatDuration,
@@ -14,6 +15,7 @@ import {
   saveSession,
   sessionDir,
   sessionStats,
+  writeMissedExport,
   writeSessionOutputs,
   type ReviewSession,
 } from '@clear-a11y/review';
@@ -31,6 +33,7 @@ export interface ReviewFlags {
   importAnswers?: string;
   browser: boolean;
   headless?: boolean;
+  exportMissed?: string;
 }
 
 const isHttpUrl = (value: string) => {
@@ -91,6 +94,10 @@ export function addReviewCommand(program: Command, io: Io): void {
       'merge the answers downloaded from the HTML report ("Download answers (JSON)")',
     )
     .option('--no-browser', 'do not open a browser: only import answers and write the audit report')
+    .option(
+      '--export-missed <dir>',
+      'write a fixture draft, an expected-findings entry and a missed-issue report for each issue you logged in a session (local files only; check them before sharing). Opens no browser',
+    )
     .addOption(new Option('--headless', 'run the browser without a window (tests)').hideHelp())
     .action(async (targets: string[], flags: ReviewFlags) => {
       await runReview(targets, flags, io);
@@ -99,6 +106,10 @@ export function addReviewCommand(program: Command, io: Io): void {
 
 async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise<void> {
   const target = classifyReviewTarget(targets);
+  if (flags.exportMissed) {
+    await exportMissed(target, flags.exportMissed, io);
+    return;
+  }
   const input: ClearA11yConfigInput = flags.config
     ? JSON.parse(await readFile(flags.config, 'utf-8'))
     : {};
@@ -198,4 +209,27 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
   io.out(`Wrote audit report: ${show(written.auditHtml)} (and ${show(written.auditJson)})\n`);
   io.out(`Wrote calibration answers: ${show(written.calibration)}\n`);
   if (s.pending) io.out(`Resume with: clear-a11y review ${show(dir)}\n`);
+}
+
+/** `review <session> --export-missed <dir>`: fixture drafts from the issues the tester logged. */
+async function exportMissed(target: ReviewTarget, out: string, io: Io): Promise<void> {
+  if (target.kind !== 'session') {
+    throw new Error('--export-missed needs a review session folder (.clear-a11y/review/<id>).');
+  }
+  const { session } = await loadSession(target.path);
+  const exp = buildMissedExport(session);
+  if (!exp.drafts.length) {
+    io.out('This session has no issues you logged, so there is nothing to export.\n');
+    return;
+  }
+  await writeMissedExport(out, exp);
+  const stubs = exp.drafts.filter((d) => !d.fromSnapshot).length;
+  io.out(
+    `Wrote ${exp.drafts.length} fixture draft(s) to ${relative(process.cwd(), out) || '.'}` +
+      (stubs ? ` (${stubs} without a page copy: build those by hand)` : '') +
+      '. Nothing was filed or sent.\n',
+  );
+  io.out(
+    'Check every file before you share it: README.md lists what was removed and what is left to do.\n',
+  );
 }

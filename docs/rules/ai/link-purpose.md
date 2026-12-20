@@ -16,7 +16,7 @@ A link whose purpose can't be determined from its text together with its context
 
 **Sent to the model:** the link text, its accessible description, the text of the enclosing paragraph or list item, the nearest heading and the destination path (no host or query string).
 
-Generic link text with no context is caught without AI by [`at/link-text-generic`](../at/link-text-generic.md).
+Generic link text with no context is caught without AI by [`at/link-text-generic`](../at/link-text-generic.md) (the same generic text for different places) and [`at/link-purpose-unclear`](../at/link-purpose-unclear.md) (a lone generic link, or a name with no letters, with no context); the same specific name for different places is asked about by [`at/link-same-name-different-destination`](../at/link-same-name-different-destination.md).
 
 ## Who it affects
 

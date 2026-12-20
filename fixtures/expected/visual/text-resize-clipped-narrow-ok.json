@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-resize-clipped-narrow-ok.html",
+  "title": "Services: strip grows with its rows",
+  "correctPattern": true,
+  "issues": []
+}

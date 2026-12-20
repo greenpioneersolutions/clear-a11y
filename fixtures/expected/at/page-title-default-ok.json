@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-default-ok.html",
+  "title": "Correct pattern: a real title that contains the word Document",
+  "correctPattern": true,
+  "issues": []
+}

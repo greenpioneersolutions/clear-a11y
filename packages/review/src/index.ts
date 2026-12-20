@@ -4,6 +4,8 @@ export * from './lib/queue.js';
 export * from './lib/calibration.js';
 export * from './lib/import.js';
 export * from './lib/manual.js';
+export * from './lib/snapshot.js';
+export * from './lib/missed.js';
 export * from './lib/audit.js';
 export { auditTitle, renderAuditHtml } from './lib/audit-html.js';
 export * from './lib/store.js';

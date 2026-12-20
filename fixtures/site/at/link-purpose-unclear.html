@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gazette: links that say nothing about where they go</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      .icon-link { display: inline-block; min-width: 24px; min-height: 24px; text-align: center; }
+      .pages { display: flex; gap: 8px; list-style: none; padding: 0; }
+      .pages a { display: inline-block; min-width: 24px; min-height: 24px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barriers (2.4.4). These links come before any heading and stand alone in their
+           paragraphs, so nothing in their sentence, a table header, a description or a heading
+           says where they go. -->
+      <!-- A lone generic link (ACT 5effbb Failed 1). -->
+      <p><a id="promo-more" href="#winter-sale">More</a></p>
+      <!-- A link whose name is only a full stop (GDS "Link contains only a full stop"). -->
+      <p><a id="visit-dot" class="icon-link" href="#visit">.</a></p>
+      <!-- The words that explain "Read more" are hidden from everyone with display:none, not
+           visually hidden, so screen readers skip them too (a misuse of technique C7). -->
+      <p>
+        <a id="sport-read-more" href="#football"
+          >Read more<span style="display: none"> about the football results</span></a
+        >
+      </p>
+      <!-- Bold text styled as a title is not a heading, so it gives the link no context
+           (ACT 5effbb Failed 5). -->
+      <p><strong>Annual report 2025</strong></p>
+      <p><a id="report-continue" href="#annual-report">Continue</a></p>
+    </header>
+    <main>
+      <h1>Gazette</h1>
+      <nav aria-label="Pages">
+        <ul class="pages">
+          <li><a href="#page-1" aria-current="page">1</a></li>
+          <li><a href="#page-2">2</a></li>
+          <!-- An arrow with no text: the heading above is the only context, so a person decides
+               whether "→" under "Gazette" is clear enough. -->
+          <li><a id="next-page" href="#page-2">→</a></li>
+        </ul>
+      </nav>
+      <h2 id="winter-sale">Winter sale</h2>
+      <p>Everything in the shop is 20% off until Sunday.</p>
+      <h2 id="visit">Visit us</h2>
+      <p>The newsroom is open to visitors on Fridays.</p>
+      <h2 id="football">Football results</h2>
+      <p>Ghent won 2–1 at home on Saturday.</p>
+      <h2 id="annual-report">Annual report 2025</h2>
+      <p>What we published, who read it and what it cost.</p>
+      <h2 id="page-2">Page 2</h2>
+      <p>Older stories.</p>
+    </main>
+  </body>
+</html>

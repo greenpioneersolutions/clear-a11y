@@ -1,5 +1,7 @@
 import type { Page } from '@clear-a11y/browser';
+import type { ContainStep, DialogModality } from '../rules/overlay-focus-not-contained.js';
 import { describeActive, nextFrames } from './page-scripts.js';
+import { MIN_PRESS_GAP_MS } from './walker.js';
 
 /** The open overlay of the current state, found from the trigger or from open dialog/menu markup. */
 export interface OverlayInfo {
@@ -8,6 +10,13 @@ export interface OverlayInfo {
   focusInside: boolean;
   /** Selector of the element focused when the engine started. */
   activeSelector: string | null;
+  /**
+   * How the overlay says it is modal: `native` for a `<dialog>` opened with `showModal()`, `aria`
+   * for `aria-modal="true"`, null when it doesn't.
+   */
+  modal: DialogModality;
+  /** Keyboard-focusable elements inside (bounds the containment check). */
+  focusables: number;
 }
 
 /** Runs in the page. */
@@ -38,10 +47,21 @@ function locateOverlay(triggerSelector: string | null): OverlayInfo | null {
   }
   if (!overlay) return null;
   const active = h.deepActive();
+  const focusables = Array.from(
+    overlay.querySelectorAll(
+      'a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable=""], [contenteditable="true"]',
+    ),
+  ).filter((c) => h.isFocusable(c) && (c as HTMLElement).tabIndex >= 0).length;
   return {
     selector: h.deepSelector(overlay),
     focusInside: !!active && (overlay === active || overlay.contains(active)),
     activeSelector: active ? h.deepSelector(active) : null,
+    modal: overlay.matches('dialog:modal')
+      ? 'native'
+      : overlay.getAttribute('aria-modal') === 'true'
+        ? 'aria'
+        : null,
+    focusables,
   };
 }
 
@@ -66,6 +86,46 @@ export function focusInto(selector: string): boolean {
   ).find((el) => !(el as HTMLButtonElement).disabled && window.__clearA11y?.isVisible(el));
   (first ?? overlay).focus();
   return overlay.contains(document.activeElement);
+}
+
+/** Tab presses the containment check makes at most, in each direction. */
+export const MAX_CONTAIN_PRESSES = 12;
+
+/** Runs in the page: where focus is relative to the overlay, and whether it is still open. */
+export function focusPlace(overlay: string): ContainStep {
+  const h = window.__clearA11y;
+  const el = h?.query(overlay) ?? null;
+  const active = h?.deepActive() ?? null;
+  return {
+    overlayOpen: !!el && !!h?.isVisible(el),
+    place: !active ? 'none' : el && (el === active || el.contains(active)) ? 'inside' : 'outside',
+    selector: active && h ? h.deepSelector(active) : null,
+  };
+}
+
+/**
+ * Moves focus to the overlay's first control, then presses `key` (Tab, or Shift+Tab) up to the
+ * number of controls inside plus two (`MAX_CONTAIN_PRESSES` at most), recording where focus goes
+ * after each press. Stops at the first press that puts focus outside or finds the overlay closed.
+ * Empty when focus could not be put inside.
+ */
+export async function containSteps(
+  page: Page,
+  overlay: string,
+  focusables: number,
+  key: 'Tab' | 'Shift+Tab' = 'Tab',
+): Promise<ContainStep[]> {
+  if (!(await page.evaluate(focusInto, overlay))) return [];
+  const steps: ContainStep[] = [];
+  const presses = Math.min(focusables + 2, MAX_CONTAIN_PRESSES);
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(MIN_PRESS_GAP_MS);
+    const step = await page.evaluate(focusPlace, overlay);
+    steps.push(step);
+    if (step.place === 'outside' || !step.overlayOpen) break;
+  }
+  return steps;
 }
 
 /** Runs in the page: selector of a control inside the overlay that looks like it closes it. */

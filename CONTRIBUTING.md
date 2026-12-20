@@ -97,7 +97,7 @@ The `PR title` check (`.github/workflows/pr-title.yml`) fails when the title doe
 Many pull requests are open at once, so a few files are shared by design and others are kept out of pull requests entirely. Follow these rules and most pull requests merge without conflicts:
 
 - **Never edit `CHANGELOG.md`.** `nx release` writes it at release time from the squash-merged titles.
-- **Don't commit benchmark output in a feature PR.** That means `bench-results/` and the `<!-- BENCH:START -->` ... `<!-- BENCH:END -->` block in `README.md`. Paste the before and after numbers into the PR description instead; CI runs the benchmark on every PR and uploads `bench-results/` as an artifact. A dedicated refresh PR (`chore(bench): refresh benchmark results`) updates the committed results and the README block from CI's uploaded `bench-results` artifact for a `main` commit.
+- **Don't commit benchmark output in a feature PR.** That means `bench-results/` and the `<!-- BENCH:START -->` ... `<!-- BENCH:END -->` block in `README.md`. Paste the before and after numbers into the PR description instead; CI runs the benchmark on every PR and uploads `bench-results/` as an artifact. A dedicated refresh PR (`chore(bench): refresh benchmark results`) updates the committed results from CI's uploaded `bench-results` artifact for a `main` commit, then rewrites the README block from them with `pnpm nx run docs:readme-bench`. Never type numbers into that block: the docs site reads the same files, so the two can't disagree.
 - **Record a decision as a new file**, `docs/decisions/YYYY-MM-DD-<slug>.md` (format in [docs/DECISIONS.md](docs/DECISIONS.md)). Never append to a shared log, and don't add it to an index: there is none to edit.
 - **ADR numbers:** take the next free number in `docs/adr/`. If another PR merges first with the same number, the PR that merges later renumbers its ADR (file name, title, the row in `docs/adr/README.md`, its entry in `apps/docs/scripts/lib/routes.ts` and any links to it). When several ADRs are planned together, reserve their numbers in the plan or on the issue first.
 - **Shared lists** (the ADR index table, `IMPORTED_DOCS` in `apps/docs/scripts/lib/routes.ts`, rule registries, `pnpm-workspace.yaml`): add your entry; when resolving a conflict, keep both sides' entries.
@@ -224,6 +224,24 @@ These reports are among the most valuable contributions. Use the issue forms:
 - **Missed issue**: a human found a barrier that Clear A11Y didn't.
 
 Both forms ask for a **minimal HTML reproduction**: the smallest page that shows the problem. That snippet becomes a fixture in `fixtures/site/`, so the fix is measured and the problem can't quietly come back.
+
+### From a missed issue to a fixture
+
+If you found the barrier during guided review (`clear-a11y review`) and logged it with **New issue**, Clear A11Y drafts the fixture for you:
+
+```sh
+clear-a11y review .clear-a11y/review/<session id> --export-missed missed-drafts
+```
+
+For each issue you logged, `missed-drafts/` gets a fixture page (`fixtures/site/wcag/<sc>-missed-<id>.html`), its expected-findings entry (`fixtures/expected/wcag/<sc>-missed-<id>.json`), and a filled-in missed-issue report (`issues/<sc>-missed-<id>.md`). Nothing is filed or sent. The page holds only the element and its nearest meaningful ancestor, with computed styles inlined; text becomes placeholder words, and URLs, scripts, classes, data attributes and ids are removed or renamed. See [docs/review.md](docs/review.md#export-missed-issues-as-fixture-drafts) for the full list.
+
+Then:
+
+1. **Check every file** before it leaves your machine. Sanitizing is automatic, but only you can tell whether something private is left (a distinctive layout, a name in your own note). Never add real-site screenshots, credentials or auth state.
+2. **Make the draft show the barrier.** Open the page. If the barrier is about wording (a vague link, a wrong label), write text that shows it; if it needs a hover or focus style or a script, add the smallest one. The draft's notes in `README.md` say what applies.
+3. **Fill in the expected entry.** Set `layer` to the engine layer that should catch it, rename the page to say what the barrier is, and update `page` and `id` to match.
+4. **Add it to the repo** under `fixtures/`, with a correct-pattern page if the area needs one. Run `pnpm nx test fixtures` and `pnpm nx run bench:run`: the new page shows up as a miss until a rule catches it.
+5. **Or file it first**: `gh issue create --label false-negative --label needs-repro --title "missed: <criterion>" --body-file missed-drafts/issues/<page>.md`, and attach the fixture in a later PR.
 
 ## Before you open a PR
 
