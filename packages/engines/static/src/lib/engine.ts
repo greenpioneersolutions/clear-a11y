@@ -17,6 +17,14 @@ import {
 import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
+import {
+  collectControls,
+  collectPopupCovers,
+  controlsQuestionSelectors,
+  popupOverlapSelectors,
+  settleControlsQuestions,
+  settlePopupOverlaps,
+} from './popup-questions.js';
 
 export { ENGINE_NAME };
 
@@ -85,6 +93,40 @@ async function withFrameChecks(
 }
 
 /**
+ * Settles two kinds of axe question that open popups cause (#255):
+ * - in a state the explorer opened, a contrast question about page content that the state's own
+ *   popup is drawn over (the content is measured in the default state, where it is visible);
+ * - an `aria-controls` question on an element with `aria-haspopup`, when every id it names exists
+ *   and one of them has the role `aria-haspopup` promises.
+ * When the page can't be read, the questions stay.
+ */
+async function withPopupQuestions(
+  page: Page,
+  findings: Finding[],
+  state: string,
+  triggerSelector: string | undefined,
+): Promise<Finding[]> {
+  const covered = popupOverlapSelectors(findings, state);
+  const controls = controlsQuestionSelectors(findings);
+  if (!covered.length && !controls.length) return findings;
+  await ensureHelpers(page);
+  let out = findings;
+  if (covered.length) {
+    const covers = await page
+      .evaluate(collectPopupCovers, { selectors: covered, triggerSelector })
+      .catch(() => undefined);
+    if (covers)
+      out = settlePopupOverlaps(out, new Map(covered.map((s, i) => [s, covers[i] ?? null])));
+  }
+  if (controls.length) {
+    const reads = await page.evaluate(collectControls, controls).catch(() => undefined);
+    if (reads)
+      out = settleControlsQuestions(out, new Map(controls.map((s, i) => [s, reads[i] ?? null])));
+  }
+  return out;
+}
+
+/**
  * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
  * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
  * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
@@ -118,13 +160,19 @@ export function createStaticEngine(): Engine {
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);
       const page = { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name };
-      const findings = await withFrameChecks(
+      const framed = await withFrameChecks(
         ctx.page,
         await withRenderedLabels(
           ctx.page,
           await withSharedSelectors(ctx.page, mapAxeResults(results, page)),
         ),
         page,
+      );
+      const findings = await withPopupQuestions(
+        ctx.page,
+        framed,
+        ctx.state,
+        ctx.stateMeta?.triggerSelector,
       );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);

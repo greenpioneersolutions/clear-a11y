@@ -10,6 +10,14 @@ import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from '.
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { collectMetaViewports, metaViewportFindings } from './lib/meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
+import {
+  collectControls,
+  collectPopupCovers,
+  controlsQuestionSelectors,
+  popupOverlapSelectors,
+  settleControlsQuestions,
+  settlePopupOverlaps,
+} from './lib/popup-questions.js';
 
 /**
  * Runs the static (axe-core) layer on the current document, without Playwright. Used by the
@@ -54,5 +62,20 @@ export async function scanDocument(page: {
           },
           ref,
         );
-  return [...settled, ...metaViewportFindings(collectMetaViewports(), ref, settled)];
+  const covered = popupOverlapSelectors(settled, ref.state);
+  const uncovered = covered.length
+    ? settlePopupOverlaps(
+        settled,
+        new Map(
+          collectPopupCovers({ selectors: covered }).map((c, i) => [covered[i] ?? '', c] as const),
+        ),
+      )
+    : settled;
+  const controls = controlsQuestionSelectors(uncovered);
+  const reads = collectControls(controls);
+  const answered = settleControlsQuestions(
+    uncovered,
+    new Map(controls.map((s, i) => [s, reads[i] ?? null])),
+  );
+  return [...answered, ...metaViewportFindings(collectMetaViewports(), ref, answered)];
 }
