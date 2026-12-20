@@ -1,0 +1,31 @@
+{
+  "page": "at/required-not-exposed.html",
+  "title": "Delivery details: required markers screen readers don't get",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/required-not-exposed#1",
+      "wcag": ["1.3.1"],
+      "selector": "#full-name",
+      "layer": "at",
+      "description": "Full name is marked required by an asterisk hidden from screen readers, and the field has no required attribute, so it is announced as optional.",
+      "ruleId": "at/required-not-exposed"
+    },
+    {
+      "id": "at/required-not-exposed#2",
+      "wcag": ["1.3.1"],
+      "selector": "#email",
+      "layer": "at",
+      "description": "Email address shows an asterisk that screen readers read as \"star\"; the page explains it, but the field isn't required in code.",
+      "ruleId": "at/required-not-exposed"
+    },
+    {
+      "id": "at/required-not-exposed#3",
+      "wcag": ["1.3.1"],
+      "selector": "#speed",
+      "layer": "at",
+      "description": "The Delivery speed legend marks the radio group as required with a hidden asterisk, but no radio button is required.",
+      "ruleId": "at/required-not-exposed"
+    }
+  ]
+}

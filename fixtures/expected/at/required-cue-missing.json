@@ -1,0 +1,39 @@
+{
+  "page": "at/required-cue-missing.html",
+  "title": "Contact us: required fields nobody marks",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/required-cue-missing#1",
+      "wcag": ["3.3.2"],
+      "selector": "#name",
+      "layer": "at",
+      "description": "Your name is required, but nothing visible says so, and the optional Company field looks the same.",
+      "ruleId": "at/required-cue-missing"
+    },
+    {
+      "id": "at/required-cue-missing#2",
+      "wcag": ["3.3.2"],
+      "selector": "#email",
+      "layer": "at",
+      "description": "Email address is required, but nothing visible says so.",
+      "ruleId": "at/required-cue-missing"
+    },
+    {
+      "id": "at/required-cue-missing#3",
+      "wcag": ["3.3.2"],
+      "selector": "#message",
+      "layer": "at",
+      "description": "Your message is required, but nothing visible says so.",
+      "ruleId": "at/required-cue-missing"
+    },
+    {
+      "id": "at/required-cue-missing#4",
+      "wcag": ["3.3.2"],
+      "selector": "#news-email",
+      "layer": "at",
+      "description": "The newsletter labels mark required fields with an asterisk that no text on the page explains.",
+      "ruleId": "at/required-cue-missing"
+    }
+  ]
+}

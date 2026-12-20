@@ -55,6 +55,10 @@ The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta =
 3. Forms with a submit control: `form-empty` submits with text fields cleared; `form-invalid` types values a correct form must reject (`invalidValueFor`: `not-an-email`, a number outside `min`/`max`, text that breaks `pattern` or `minlength`) and submits. A state is recorded when new text appears, a field becomes `aria-invalid="true"`, or native validation blocks the submit (browser bubbles are not in the DOM; the label says "native validation").
 4. States that reveal the same content are recorded once.
 
+## Hover menus
+
+`discoverHoverMenus(ctx)` moves the real mouse onto up to 8 hover triggers and records the links each one shows (`{ menus, triggers, cut }`). Triggers come from `findHoverTriggers` in `@clear-a11y/browser`: stylesheet rules that show something on `:hover` while it is hidden now, and navigation list items whose own nested list of links is hidden. Only the pointer moves; nothing is clicked, focused or submitted. The runner hands the menus to engine-keyboard, which reports the links the keyboard can't reach ([`keyboard/hover-link-unreachable`](../../../docs/rules/keyboard/hover-link-unreachable.md)). Hovering gets 30% of `timeoutMs` unless `budgetMs` is given (the runner passes its own); when that runs out, `cut` is true. `hasHoverMenuTriggers(ctx)` answers whether a page has any such trigger, reading the page only, so callers can skip loading it again for pages without one.
+
 ## Safety model
 
 Exploring must never change data on the site being scanned.

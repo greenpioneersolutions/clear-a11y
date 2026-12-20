@@ -107,12 +107,14 @@ crawler (your URLs, plus same-origin links with --crawl)
        replay the state, then run static, keyboard, visual, at, widgets, voice
        (and pdf when turned on)
        (and AI judges or personas when configured)
+  -> default state only: engine-states hovers menus, engine-keyboard tries to
+     reach the links that appeared (links shown only on hover, 2.1.1)
   -> merge duplicates across states, drop needs-review findings that another
      engine's verified pass settled (kept in `resolved`), apply the tier policy, sort
   -> Finding[] -> reporter: JSON (canonical), SARIF, HTML, text
 ```
 
-Because the runner replays states and hands the page to every engine, an unlabelled field inside a dialog or a nameless link inside a collapsed menu is found without any engine knowing about the others.
+Because the runner replays states and hands the page to every engine, an unlabelled field inside a dialog or a nameless link inside a collapsed menu is found without any engine knowing about the others. When a check needs two engines, the runner hands one engine's result to the other: the links engine-states saw appear on hover go to engine-keyboard, which reports the ones the keyboard can't reach ([`keyboard/hover-link-unreachable`](/reference/rules/keyboard/hover-link-unreachable/)).
 
 ## The Finding
 
