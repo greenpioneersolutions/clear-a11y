@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your details: labels that match the fields</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <!-- Correct pattern: each label says what the field's code says it is for (ACT cc0f0a
+           passed examples 1 and 7), and short labels use a word of the purpose ("Display name"). -->
+      <form id="details" action="#">
+        <div class="field">
+          <label for="fname">First name</label>
+          <input id="fname" name="fname" type="text" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="display-name">Display name</label>
+          <input id="display-name" name="display-name" type="text" autocomplete="nickname" />
+        </div>
+        <div class="field">
+          <label for="dob">Date of birth</label>
+          <input id="dob" name="dob" type="date" autocomplete="bday" />
+        </div>
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" />
+        </div>
+        <button type="submit">Save details</button>
+      </form>
+    </main>
+  </body>
+</html>

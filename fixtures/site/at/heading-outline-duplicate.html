@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoe: the same heading twice in one section</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ridge runner trail shoe</h1>
+      <!-- Seeded barrier (WCAG 2.4.6): two sections of the product page are both headed
+           "Details", one about the materials and one about care. A screen reader user listing
+           the headings hears "Details" twice and can't tell which is which.
+           Expected findings: fixtures/expected/at/heading-outline-duplicate.json -->
+      <h2 id="details-1">Details</h2>
+      <p>The upper is recycled mesh with a rubber toe cap. The sole is sticky rubber with 5 mm lugs.</p>
+      <h2 id="price">Price</h2>
+      <p>£95, or £85 for members.</p>
+      <h2 id="details-2">Details</h2>
+      <p>Rinse off mud with cold water and let the shoes dry away from a radiator.</p>
+    </main>
+  </body>
+</html>

@@ -348,13 +348,24 @@ export function inferPurposeDetail(
       ? guess(passwordToken(input), 'type', ['current-password', 'new-password'])
       : undefined;
   if (label) return password;
+  const fromAttrs = attrPurpose(input);
+  return fromAttrs ? guess(fromAttrs, 'attr') : password;
+}
+
+/**
+ * The purpose a field's `name` and `id` point to ("fname" -> given-name, "dob" -> bday), if any.
+ * Code is written in English. Only purposes the field's type can hold count, and names of
+ * service settings ("api-key", "server-address") point to none.
+ */
+export function attrPurpose(
+  input: Pick<AutocompleteInput, 'name' | 'id' | 'type'>,
+): string | undefined {
   const attrs = [input.name, input.id].map(normalizeAttr).filter(Boolean);
-  if (attrs.some((a) => NOT_PERSONAL.test(a))) return password;
+  if (attrs.some((a) => NOT_PERSONAL.test(a))) return undefined;
   for (const [token, pattern] of ATTR_PURPOSES) {
-    if (fitsType(token, input.type) && attrs.some((a) => pattern.test(a)))
-      return guess(token, 'attr');
+    if (fitsType(token, input.type) && attrs.some((a) => pattern.test(a))) return token;
   }
-  return password;
+  return undefined;
 }
 
 /** The autofill purpose a human auditor would infer from the field, if any. */

@@ -1,0 +1,31 @@
+{
+  "page": "at/label-duplicate.html",
+  "title": "Checkout: fields in one form share a label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/label-duplicate#1",
+      "wcag": ["2.4.6"],
+      "selector": "#ship-name | #bill-name",
+      "layer": "at",
+      "description": "The shipping and billing name fields are both labelled \"Name\", and only headings moved off screen say which is which (ACT cc0f0a failed example 4).",
+      "ruleId": "at/label-duplicate"
+    },
+    {
+      "id": "at/label-duplicate#2",
+      "wcag": ["2.4.6"],
+      "selector": "#ship-street | #bill-street",
+      "layer": "at",
+      "description": "The shipping and billing street fields are both labelled \"Street\", with nothing on screen to tell them apart.",
+      "ruleId": "at/label-duplicate"
+    },
+    {
+      "id": "at/label-duplicate#3",
+      "wcag": ["2.4.6"],
+      "selector": "#password | #password-2",
+      "layer": "at",
+      "description": "Two password fields are both labelled \"Password\"; the second one doesn't say it confirms the first.",
+      "ruleId": "at/label-duplicate"
+    }
+  ]
+}
