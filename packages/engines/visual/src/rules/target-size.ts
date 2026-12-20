@@ -79,14 +79,19 @@ export interface TargetSizeResult {
 /** The box that takes the click: the measured hit area when there is one. */
 export const clickBox = (t: TargetSizeInput): Box => t.hitBox ?? t.box;
 
+/** Schemes that run or embed something instead of naming a place to go. */
+const NOT_AN_ADDRESS = ['javascript:', 'data:', 'vbscript:'];
+
 /**
  * Pure: an `href` that names a real address both controls go to. `#`, `#top`-style fragments on
- * the same page and `javascript:` URLs say nothing about what a script-driven control does.
+ * the same page and `javascript:`, `data:` and `vbscript:` URLs say nothing about what a
+ * script-driven control does.
  */
 export function comparableHref(href: string | undefined): string | undefined {
   if (!href) return undefined;
   const h = href.trim();
-  if (!h || h.toLowerCase().startsWith('javascript:')) return undefined;
+  const lower = h.toLowerCase();
+  if (!h || NOT_AN_ADDRESS.some((scheme) => lower.startsWith(scheme))) return undefined;
   // A bare fragment ("#", "#menu") is a same-page script hook more often than a link.
   if (h.startsWith('#')) return undefined;
   return h;

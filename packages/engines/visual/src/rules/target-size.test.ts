@@ -215,7 +215,9 @@ describe('visual/target-size', () => {
       expect(out).toHaveLength(2);
     });
 
-    it('ignores fragment-only and javascript: addresses', () => {
+    it('ignores fragment-only, javascript:, data: and vbscript: addresses', () => {
+      expect(comparableHref('data:text/html,hi')).toBeUndefined();
+      expect(comparableHref('VBScript:msgbox')).toBeUndefined();
       expect(comparableHref('#')).toBeUndefined();
       expect(comparableHref('#menu')).toBeUndefined();
       expect(comparableHref(' JavaScript:void(0)')).toBeUndefined();

@@ -54,7 +54,7 @@ export interface TargetInfo {
    * draws for its text with no author styles, measured on a style-free copy in a shadow root.
    */
   authorSized: boolean;
-  /** Absolute address of a link, unless it is a bare fragment or `javascript:`. */
+  /** Absolute address of a link, unless it is a bare fragment or a `javascript:`, `data:` or `vbscript:` URL. */
   href?: string;
   /** Explicit or implied role, and a simple accessible name (for finding equivalent controls). */
   role?: string;
@@ -1170,7 +1170,8 @@ export function installVisualProbe(): void {
   const hrefOf = (el: Element): string | undefined => {
     if (el.localName !== 'a') return undefined;
     const raw = (el.getAttribute('href') ?? '').trim();
-    if (!raw || raw.startsWith('#') || /^javascript:/i.test(raw)) return undefined;
+    if (!raw || raw.startsWith('#') || /^(?:javascript|data|vbscript):/i.test(raw))
+      return undefined;
     return (el as HTMLAnchorElement).href;
   };
   /** Inline formatting a plain link or button may hold and still be "just text". */
