@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-escape-focus.html",
+  "title": "Returns: a tooltip that closes on Escape after hover but not after focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-escape-focus#1",
+      "wcag": ["1.4.13"],
+      "selector": "#returns-help | #returns-info | #returns-tip",
+      "layer": "visual",
+      "description": "Escape closes the return-window tooltip after a hover, but not after the button gets focus from the keyboard, while it covers the paragraph below.",
+      "ruleId": "visual/hover-content-not-dismissible"
+    }
+  ]
+}

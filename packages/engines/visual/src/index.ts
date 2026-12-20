@@ -50,4 +50,16 @@ export {
   type ImageAnimation,
   type ImageFormat,
 } from './lib/image-frames.js';
+export {
+  coverConfirmed,
+  gapBetween,
+  pathSamples,
+  pickTriggers,
+  pointerPath,
+  triggerGroups,
+  type HoverMode,
+  type PointerPath,
+  type TriggerPick,
+} from './lib/hover-analysis.js';
+export { installHoverClock, type ClockHost, type HoverClock } from './lib/hover-clock.js';
 export { rules } from './rules/index.js';

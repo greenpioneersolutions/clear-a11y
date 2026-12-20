@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Web Studio: CSS fly-out menu with no gap that closes on Escape</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .menu { display: flex; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .menu > li { position: relative; }
+      .menu a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .menu > li > ul {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 10;
+        min-width: 200px;
+        margin: 0;
+        padding: 4px 0;
+        list-style: none;
+        background: #ffffff;
+        border: 1px solid #595959;
+      }
+      .menu > li:hover > ul,
+      .menu > li:focus-within > ul { display: block; }
+      .menu > li.dismissed > ul { display: none; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern (1.4.13): the same CSS fly-out, but the submenu touches its item, so the
+         pointer can move onto it, and a small script closes it on Escape until the pointer or
+         focus leaves the item. Links stay reachable with Tab (:focus-within). -->
+    <header>
+      <nav aria-label="Main">
+        <ul class="menu">
+          <li id="nav-services">
+            <a href="/services/">Services</a>
+            <ul id="sub-services">
+              <li><a href="/services/web-design/">Web design</a></li>
+              <li><a href="/services/hosting/">Hosting</a></li>
+              <li><a href="/services/support/">Support plans</a></li>
+            </ul>
+          </li>
+          <li><a href="/about/">About</a></li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Websites for small harbours and marinas</h1>
+      <p>We design, host and look after websites for boat clubs, chandlers and marinas, from a single page to a full booking system.</p>
+      <p>Every site is tested with a keyboard, a screen reader and a screen magnifier before launch.</p>
+    </main>
+    <script>
+      const item = document.getElementById('nav-services');
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && item.matches(':hover, :focus-within')) {
+          item.classList.add('dismissed');
+        }
+      });
+      item.addEventListener('mouseleave', () => item.classList.remove('dismissed'));
+      item.addEventListener('focusout', (event) => {
+        if (!item.contains(event.relatedTarget)) item.classList.remove('dismissed');
+      });
+    </script>
+  </body>
+</html>

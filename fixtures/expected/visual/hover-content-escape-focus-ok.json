@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-escape-focus-ok.html",
+  "title": "Returns: a tooltip that closes on Escape whether hovered or focused",
+  "correctPattern": true,
+  "issues": []
+}

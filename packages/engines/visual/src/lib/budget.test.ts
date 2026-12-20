@@ -63,7 +63,14 @@ const fieldCandidate: NonTextCandidate = {
   shadow: false,
   kind: 'input',
 };
-const trigger: HoverTrigger = { id: 1, selector: '#help', source: 'css' };
+const trigger: HoverTrigger = {
+  id: 1,
+  selector: '#help',
+  source: 'css',
+  signature: 'css|button.help|',
+};
+/** Trigger discovery stubbed out: it reads the page in many steps (#211). */
+const discovered = (list: HoverTrigger[]) => async () => list;
 
 describe('VisualRun.outOfTime', () => {
   it('reports the page view as cut short once, the first time the budget stops a check', () => {
@@ -140,8 +147,8 @@ describe('engine-visual time budget', () => {
   });
 
   it('reports a hover check stopped with triggers left', async () => {
-    const { run, reports } = fakeRun(spent(), [[trigger]]);
-    await checkHoverContent(run);
+    const { run, reports } = fakeRun(spent(), []);
+    await checkHoverContent(run, discovered([trigger]));
     expect(reports).toEqual(['time-budget']);
   });
 
@@ -153,19 +160,34 @@ describe('engine-visual time budget', () => {
       SAVE,
       [fieldCandidate],
       RESTORE,
-      [trigger],
     ]);
     await checkTextContrast(run);
     await checkNonTextContrast(run);
-    await checkHoverContent(run);
+    await checkHoverContent(run, discovered([trigger]));
     expect(reports).toEqual(['time-budget']);
   });
 
   it('does not report when there is nothing left to check', async () => {
-    const { run, reports } = fakeRun(spent(), [SAVE, found([]), RESTORE, SAVE, [], RESTORE, []]);
+    const { run, reports } = fakeRun(spent(), [SAVE, found([]), RESTORE, SAVE, [], RESTORE]);
     await checkTextContrast(run);
     await checkNonTextContrast(run);
-    await checkHoverContent(run);
+    await checkHoverContent(run, discovered([]));
     expect(reports).toEqual([]);
+  });
+
+  it('reports components the trigger cap left untested, but not copies of a tested one (#211)', async () => {
+    const copies = Array.from({ length: 20 }, (_, i) => ({ ...trigger, id: i + 1 }));
+    const { run, reports } = fakeRun(spent(), []);
+    await checkHoverContent(run, discovered(copies));
+    expect(reports).toEqual(['time-budget']);
+
+    const kinds = Array.from({ length: 8 }, (_, i) => ({
+      ...trigger,
+      id: i + 1,
+      signature: `css|button.kind-${i}|`,
+    }));
+    const other = fakeRun(spent(), []);
+    await checkHoverContent(other.run, discovered(kinds));
+    expect(other.reports).toEqual(['cap', 'cap', 'cap', 'time-budget']);
   });
 });

@@ -73,6 +73,16 @@ const OK_PAGES = [
   'visual/hover-content-not-dismissible-ok.html',
   'visual/hover-content-not-hoverable-ok.html',
   'visual/hover-content-not-persistent-ok.html',
+  // #211: a script-only tooltip, 21 help icons, Escape after focus, a status that updates
+  // itself, Bootstrap- and Popper-style tooltips, a CSS fly-out menu, and content 1.4.13 exempts.
+  'visual/hover-content-script-tooltip-ok.html',
+  'visual/hover-content-many-icons-ok.html',
+  'visual/hover-content-escape-focus-ok.html',
+  'visual/hover-content-timer-ok.html',
+  'visual/hover-content-bootstrap-tooltip-ok.html',
+  'visual/hover-content-popover-ok.html',
+  'visual/hover-content-flyout-nav-ok.html',
+  'visual/hover-content-exempt-ok.html',
   // Found by scanning the docs site (S15): inline links wrapping across lines were compared by
   // their bounding boxes, and a hover-revealed heading anchor "covered" only the heading's padding.
   'visual/wrapped-links-ok.html',
@@ -789,6 +799,110 @@ describe('engine-visual (integration)', () => {
         selector: '#password-help',
       });
       expectNoFinding(findings, { ruleId: 'visual/hover-content-not-hoverable' });
+    });
+
+    // #211 item 1: triggers from listeners, and one of each component first.
+    it('finds a tooltip built only by mouseenter and focus listeners', async () => {
+      const f = expectFinding(await scan('visual/hover-content-script-tooltip.html'), {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#delivery-info',
+      });
+      expect(f.evidence.data).toMatchObject({ source: 'listener' });
+    });
+
+    it('tests the one different help icon among twenty copies, within the default cap', async () => {
+      const findings = await scan('visual/hover-content-many-icons.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#export-help',
+      });
+      expect(f.evidence.data).toMatchObject({ triggersTested: 6 });
+      expect(Number(f.evidence.data?.['triggersFound'])).toBeGreaterThan(20);
+      expect(findings.filter((x) => x.target.selector.startsWith('#tip-'))).toEqual([]);
+    });
+
+    // #211 item 2: each requirement in hover mode and in focus mode.
+    it('finds a tooltip that only ignores Escape after it got focus', async () => {
+      const f = expectFinding(await scan('visual/hover-content-escape-focus.html'), {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#returns-help',
+      });
+      expect(f.evidence.data).toMatchObject({ mode: 'focus', modes: ['focus'] });
+    });
+
+    it('reports both modes when a tooltip fails in each', async () => {
+      const f = expectFinding(await scan('visual/hover-content-not-persistent.html'), {
+        ruleId: 'visual/hover-content-not-persistent',
+        selector: '#password-help',
+      });
+      expect(f.evidence.data).toMatchObject({ modes: ['hover', 'focus'], clock: 'controlled' });
+    });
+
+    // #211 item 3: persistence on a controlled clock.
+    it('finds a tooltip that hides after 3 seconds, without waiting 3 seconds', async () => {
+      const started = Date.now();
+      const findings = await scan('visual/hover-content-timer.html', {
+        reflow: false,
+        textResize: false,
+        textSpacing: false,
+        contrast: false,
+        nonTextContrast: false,
+        linkColor: false,
+        targetSize: false,
+        motion: false,
+        orientation: false,
+        animatedImages: false,
+      });
+      const f = expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-persistent',
+        selector: '#sync-help',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ waitedMs: 10_000 });
+      // Two triggers, two modes, ten seconds each on the page's clock: far less in real time.
+      expect(Date.now() - started).toBeLessThan(20_000);
+    });
+
+    // #211 item 4: the pointer path.
+    it('proves a tooltip with no gap is not hoverable (violation, F95)', async () => {
+      const f = expectFinding(await scan('visual/hover-content-bootstrap-tooltip.html'), {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#promo-help',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ gapPx: 0, pathInsideBoxes: true });
+    });
+
+    it('keeps a tooltip across a gap likely, with the gap recorded', async () => {
+      const f = expectFinding(await scan('visual/hover-content-popover.html'), {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#size-guide',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ gapPx: 8, pathInsideBoxes: false });
+    });
+
+    it('existing gap fixture stays likely', async () => {
+      const f = expectFinding(await scan('visual/hover-content-not-hoverable.html'), {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#shipping-info',
+      });
+      expect(f.tier).toBe('likely');
+    });
+
+    // #211 item 5: a CSS fly-out menu.
+    it('finds a CSS fly-out menu that covers the page, ignores Escape and has a gap', async () => {
+      const findings = await scan('visual/hover-content-flyout-nav.html');
+      expect(
+        expectFinding(findings, {
+          ruleId: 'visual/hover-content-not-dismissible',
+          selector: '#nav-services',
+        }).tier,
+      ).toBe('violation');
+      expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#nav-services',
+      });
     });
   });
 

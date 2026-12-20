@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product page: popover the pointer can't reach across its gap</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      #size-guide { min-height: 32px; font: inherit; }
+      .popover { position: absolute; inset: 0 auto auto 0; z-index: 10; width: 240px; max-width: calc(100vw - 48px); color: #1a1a1a; background: #ffffff; border: 1px solid #595959; border-radius: 6px; }
+      .popover[hidden] { display: none; }
+      .popover-header { margin: 0; padding: 6px 10px; font-size: 1rem; border-bottom: 1px solid #595959; }
+      .popover-body { margin: 0; padding: 6px 10px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ridge 3 trail shoes</h1>
+      <p><button id="size-guide" type="button" aria-describedby="size-pop">Size guide</button></p>
+      <div class="popover" id="size-pop" role="tooltip" data-popper-placement="right" hidden>
+        <p class="popover-header">Sizing</p>
+        <p class="popover-body">These run half a size small. If you are between sizes, choose the larger one.</p>
+      </div>
+      <p>Grippy outsole, rock plate and a roomy toe box for long days on technical trails.</p>
+      <p>Free returns within 30 days.</p>
+    </main>
+    <script>
+      // Seeded barrier (1.4.13): a popover placed by a positioning library 8px to the right of the
+      // button (Popper's default offset), hidden on the button's mouseleave. The pointer leaves
+      // the button in the gap and the popover is gone before it gets there. Escape works; no
+      // timer.
+      const btn = document.getElementById('size-guide');
+      const pop = document.getElementById('size-pop');
+      const place = () => {
+        const r = btn.getBoundingClientRect();
+        // What Popper writes: a transform from the top left of the page, 8px past the button.
+        pop.style.transform = `translate(${r.right + window.scrollX + 8}px, ${r.top + window.scrollY}px)`;
+      };
+      const show = () => {
+        place();
+        pop.hidden = false;
+      };
+      const hide = () => {
+        pop.hidden = true;
+      };
+      btn.addEventListener('mouseenter', show);
+      btn.addEventListener('focus', show);
+      btn.addEventListener('blur', hide);
+      btn.addEventListener('mouseleave', hide);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') hide();
+      });
+    </script>
+  </body>
+</html>

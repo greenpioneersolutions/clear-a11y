@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-timer.html",
+  "title": "Sync settings: a tooltip that hides itself after three seconds",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-timer#1",
+      "wcag": ["1.4.13"],
+      "selector": "#sync-help | #sync-hint | #sync-tip",
+      "layer": "visual",
+      "description": "The syncing tooltip hides itself 3 seconds after it appears, while the pointer or focus is still on the button.",
+      "ruleId": "visual/hover-content-not-persistent"
+    }
+  ]
+}

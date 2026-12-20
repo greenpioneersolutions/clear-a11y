@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-script-tooltip.html",
+  "title": "Delivery options: a tooltip built only with script",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-script-tooltip#1",
+      "wcag": ["1.4.13"],
+      "selector": "#delivery-info",
+      "layer": "visual",
+      "description": "A tooltip built only by mouseenter and focus listeners (no ARIA, data attribute or CSS rule) covers the delivery text below the button, and Escape does not close it.",
+      "ruleId": "visual/hover-content-not-dismissible"
+    }
+  ]
+}
