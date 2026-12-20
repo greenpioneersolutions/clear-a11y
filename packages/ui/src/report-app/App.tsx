@@ -5,7 +5,7 @@ import { groupKey } from '../findings/group.js';
 import type { GroupBy, ReportAppData, Tier } from '../types.js';
 import { FindingsView } from './FindingsView.js';
 import { FocusPathsView, ReadingOrderView } from './FocusPathsView.js';
-import { formatRoute, parseRoute, type Route } from './route.js';
+import { formatRoute, parseRoute, regroupRoute, type Route } from './route.js';
 import { isSearchShortcut } from './shortcut.js';
 import { SideNav, type NavItem } from './SideNav.js';
 import { loadGroup, saveGroup } from './storage.js';
@@ -185,9 +185,10 @@ export function App({ data, sections, articles }: AppProps) {
     (g: GroupBy) => {
       saveGroup(g);
       setSavedGroup(g);
-      go(formatRoute({ view: 'findings', group: g }), false);
+      // A finding that is open stays open; only the list regroups (WCAG 3.2.2).
+      go(formatRoute(regroupRoute(route, data.findings, group, g, tier)), false);
     },
-    [go],
+    [go, route, data, group, tier],
   );
 
   const questions = data.findings.filter((f) => f.question).length;

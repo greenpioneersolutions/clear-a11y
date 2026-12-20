@@ -186,10 +186,10 @@ describe('renderOrderComparison', () => {
   it('shows both orders as labelled ordered lists, side by side', () => {
     expect(html).toContain('<figure class="order-compare">');
     expect(html).toContain(
-      '<p class="oc-label" id="oc-finding-1-read">Screen reader order</p><ol class="oc-list" aria-labelledby="oc-finding-1-read">',
+      '<h5 class="oc-label" id="oc-finding-1-read">Screen reader order</h5><ol class="oc-list" aria-labelledby="oc-finding-1-read">',
     );
     expect(html).toContain(
-      '<p class="oc-label" id="oc-finding-1-shown">On-screen order</p><ol class="oc-list" aria-labelledby="oc-finding-1-shown">',
+      '<h5 class="oc-label" id="oc-finding-1-shown">On-screen order</h5><ol class="oc-list" aria-labelledby="oc-finding-1-shown">',
     );
     // Read order: step 3 first, and the page shows it 3rd.
     expect(html).toContain(

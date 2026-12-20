@@ -153,7 +153,7 @@ function list(
     })
     .join('');
   return (
-    `<div class="oc-col"><p class="oc-label" id="${id}">${escapeHtml(label)}</p>` +
+    `<div class="oc-col"><h5 class="oc-label" id="${id}">${escapeHtml(label)}</h5>` +
     `<ol class="oc-list" aria-labelledby="${id}">${rows}</ol></div>`
   );
 }

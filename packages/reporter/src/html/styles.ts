@@ -152,7 +152,7 @@ figcaption { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0; }
 .order-compare { margin: 1rem 0 0; }
 .oc-cols { display: grid; gap: 0.75rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin-top: 0.25rem; }
 .oc-col { min-width: 0; border: 1px solid var(--border); border-radius: 4px; padding: 0.5rem 0.75rem; }
-.oc-label { margin: 0 0 0.25rem; font-weight: 700; }
+.oc-label { margin: 0 0 0.25rem; font-size: 1rem; line-height: 1.35; font-weight: 700; }
 .oc-list { margin: 0; padding-left: 1.75rem; }
 .oc-list li { margin: 0.25rem 0; overflow-wrap: anywhere; }
 .oc-tag { display: inline-block; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: 0.85rem; }

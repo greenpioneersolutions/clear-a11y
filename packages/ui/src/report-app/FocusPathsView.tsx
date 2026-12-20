@@ -24,15 +24,17 @@ function EvidenceList({ findings, headingId, title, intro, noun, empty }: Eviden
         {title} ({findings.length})
       </h2>
       <p>{intro}</p>
+      {/* The link is named by the finding's title and number only, short and unique; where it
+          is (tier, page, state, viewport) is plain text after it, not part of every link's name. */}
       <ol class="ca-rows">
         {slice.items.map((f) => (
-          <li key={f.n} class="ca-row">
+          <li key={f.n} class="ca-ev-row">
             <a href={formatRoute({ view: 'findings', group: 'problem', key: f.ruleId, n: f.n })}>
-              <span class="ca-row-title">{f.title}</span>
-              <span class="ca-meta">
-                {TIER_LABEL[f.tier]} · {f.pageLabel} · {f.state} · {f.viewport}
-              </span>
+              {f.title} (finding {f.n})
             </a>
+            <span class="ca-meta">
+              {TIER_LABEL[f.tier]} · {f.pageLabel} · {f.state} · {f.viewport}
+            </span>
           </li>
         ))}
       </ol>

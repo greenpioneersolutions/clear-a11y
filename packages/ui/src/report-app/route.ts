@@ -1,4 +1,5 @@
-import type { GroupBy, Tier } from '../types.js';
+import { filterByTier, groupKey } from '../findings/group.js';
+import type { AppFinding, GroupBy, Tier } from '../types.js';
 
 export type ViewId =
   | 'summary'
@@ -95,4 +96,27 @@ export function formatRoute(route: Route): string {
     default:
       return `#${route.view}`;
   }
+}
+
+/**
+ * Where the Group switch goes. With a finding open (`n`, or the first finding of the open group
+ * in the current tier), it stays open, in its group under the new grouping: the list changes,
+ * not what the user is reading (WCAG 3.2.2). Otherwise it opens the new grouping's list. Pure.
+ */
+export function regroupRoute(
+  route: Route,
+  findings: readonly AppFinding[],
+  from: GroupBy,
+  to: GroupBy,
+  tier: Tier | 'all',
+): Route {
+  const list = { view: 'findings', group: to } as const;
+  if (route.view !== 'findings') return list;
+  const open =
+    route.n !== undefined
+      ? findings[route.n - 1]
+      : route.key !== undefined
+        ? filterByTier(findings, tier).find((f) => groupKey(f, from) === route.key)
+        : undefined;
+  return open ? { ...list, key: groupKey(open, to), n: open.n } : list;
 }

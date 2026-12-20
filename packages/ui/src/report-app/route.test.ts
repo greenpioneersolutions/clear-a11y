@@ -1,4 +1,5 @@
-import { formatRoute, parseRoute, type Route } from './route.js';
+import type { AppFinding } from '../types.js';
+import { formatRoute, parseRoute, regroupRoute, type Route } from './route.js';
 
 describe('parseRoute', () => {
   it.each([
@@ -58,5 +59,83 @@ describe('formatRoute', () => {
     expect(formatRoute({ view: 'findings', group: 'problem', key: 'static/image-alt', n: 2 })).toBe(
       '#findings/problem/static%2Fimage-alt/2',
     );
+  });
+});
+
+describe('regroupRoute', () => {
+  const f = (n: number, over: Partial<AppFinding> = {}): AppFinding => ({
+    n,
+    tier: 'likely',
+    ruleId: 'at/reading-order',
+    title: 'Reading order',
+    url: 'https://x.test/a',
+    pageLabel: 'x.test/a',
+    state: 'default',
+    viewport: 'desktop',
+    selector: `#e${n}`,
+    wcag: ['1.3.2'],
+    focusPath: false,
+    readingOrder: true,
+    question: false,
+    ...over,
+  });
+  const findings = [
+    f(1, { tier: 'violation', ruleId: 'static/image-alt', wcag: ['1.1.1'] }),
+    f(2, { url: 'https://x.test/b' }),
+    f(3),
+  ];
+
+  it('keeps the open finding open, in its group under the new grouping', () => {
+    const route: Route = { view: 'findings', group: 'problem', key: 'at/reading-order', n: 3 };
+    expect(regroupRoute(route, findings, 'problem', 'page', 'all')).toEqual({
+      view: 'findings',
+      group: 'page',
+      key: 'https://x.test/a',
+      n: 3,
+    });
+  });
+
+  it('keeps the first finding of an open group, in the current tier', () => {
+    const route: Route = { view: 'findings', group: 'problem', key: 'at/reading-order' };
+    expect(regroupRoute(route, findings, 'problem', 'wcag', 'all')).toEqual({
+      view: 'findings',
+      group: 'wcag',
+      key: '1.3.2',
+      n: 2,
+    });
+    expect(
+      regroupRoute(
+        { view: 'findings', group: 'page', key: 'https://x.test/a' },
+        findings,
+        'page',
+        'problem',
+        'likely',
+      ),
+    ).toEqual({
+      view: 'findings',
+      group: 'problem',
+      key: 'at/reading-order',
+      n: 3,
+    });
+  });
+
+  it("opens the new grouping's list when nothing is open", () => {
+    expect(regroupRoute({ view: 'findings' }, findings, 'problem', 'page', 'all')).toEqual({
+      view: 'findings',
+      group: 'page',
+    });
+    expect(regroupRoute({ view: 'summary' }, findings, 'problem', 'page', 'all')).toEqual({
+      view: 'findings',
+      group: 'page',
+    });
+    expect(
+      regroupRoute(
+        { view: 'findings', group: 'problem', key: 'gone' },
+        findings,
+        'problem',
+        'page',
+        'all',
+      ),
+    ).toEqual({ view: 'findings', group: 'page' });
   });
 });
