@@ -14,6 +14,7 @@ import {
   labelMismatchSelectors,
   refineLabelMismatches,
 } from './label-mismatch.js';
+import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 
 export { ENGINE_NAME };
@@ -75,7 +76,8 @@ async function injectAxe(page: PageContext['page']): Promise<void> {
 
 /**
  * axe-core rules layer: fast, deterministic checks mapped to Clear A11Y findings.
- * axe violations become `violation`; axe "incomplete" results become `needs-review`.
+ * axe violations become `violation`; axe "incomplete" results become `needs-review`. A few
+ * checks of our own cover forms axe misses (`static/meta-viewport-zoom-blocked`).
  */
 export function createStaticEngine(): Engine {
   return {
@@ -89,16 +91,15 @@ export function createStaticEngine(): Engine {
         resultTypes: ['violations', 'incomplete'],
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);
+      const page = { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name };
       const findings = await withRenderedLabels(
         ctx.page,
-        await withSharedSelectors(
-          ctx.page,
-          mapAxeResults(results, {
-            url: ctx.url,
-            state: ctx.state,
-            viewport: ctx.viewport.name,
-          }),
-        ),
+        await withSharedSelectors(ctx.page, mapAxeResults(results, page)),
+      );
+      // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
+      await ensureHelpers(ctx.page);
+      findings.push(
+        ...metaViewportFindings(await ctx.page.evaluate(collectMetaViewports), page, findings),
       );
 
       let shots = 0;

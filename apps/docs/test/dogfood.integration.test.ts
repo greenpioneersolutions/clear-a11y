@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { launchBrowser, type BrowserSession, type Page } from '@clear-a11y/browser';
-import type { Finding, Viewport } from '@clear-a11y/core';
+import type { Finding, ScanResult, Viewport } from '@clear-a11y/core';
 import { scan } from '@clear-a11y/runner';
 import { startStaticServer, type StaticServer } from '@clear-a11y/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -46,6 +46,10 @@ const VIEWPORTS: Viewport[] = [
 
 const describeFinding = (f: Finding) =>
   `${f.tier} ${f.ruleId} on ${f.page.url} [${f.page.viewport}, ${f.page.state}] ${f.target.selector}: ${f.message}`;
+
+/** An engine that stopped with an error, on one line: engine, page, viewport, state, first line. */
+const describeError = (e: ScanResult['errors'][number]) =>
+  `${e.engine} errored on ${e.url} [${e.viewport}, ${e.state}]: ${e.message.split('\n')[0]}`;
 
 async function builtPages(dir: string): Promise<BuiltPage[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
@@ -175,8 +179,10 @@ describe('docs site dogfood (integration)', () => {
         join(outDir, 'findings', `${path.replace(/\/+$/, '').replaceAll('/', '_') || 'home'}.json`),
         JSON.stringify(result, null, 2),
       );
-      expect(result.errors).toEqual([]);
-      expect(result.pages.every((p) => !p.error)).toBe(true);
+      expect(result.errors.map(describeError)).toEqual([]);
+      expect(
+        result.pages.filter((p) => p.error).map((p) => `${p.url} [${p.viewport}]: ${p.error}`),
+      ).toEqual([]);
       expect(summary).toEqual([]);
     },
     PAGE_SCAN_TIMEOUT_MS,
@@ -190,7 +196,7 @@ describe('docs site dogfood (integration)', () => {
       states: false,
       prepare: openSearch,
     });
-    expect(result.errors).toEqual([]);
+    expect(result.errors.map(describeError)).toEqual([]);
     expect(result.findings.map(describeFinding)).toEqual([]);
   }, 600_000);
 });
