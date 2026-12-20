@@ -59,6 +59,8 @@ const OK_PAGES = [
   'visual/contrast-modern-color-ok.html',
   'visual/contrast-in-shadow-root-ok.html',
   'visual/contrast-in-frame-ok.html',
+  // #188: symbols measured against 1.4.11's 3:1, including stars at 3.4:1.
+  'visual/symbol-contrast-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -259,6 +261,26 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('likely');
       expect(f.wcag).toEqual(['1.4.4']);
+    });
+
+    it('does not count an open listbox drawn over the list under it as an overlap (#188)', async () => {
+      // The states engine scans this page with the region popup open; at 200% text the options
+      // sit over other stores than before, which is not text running into text.
+      const fx = await harness.open('states/context-change-on-input-custom-ok.html', {
+        config: {
+          visual: {
+            ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+            motion: false,
+            textResize: true,
+            reflow: true,
+          },
+        },
+      });
+      await fx.page.click('#region');
+      expect(await fx.page.getAttribute('#region', 'aria-expanded')).toBe('true');
+      const findings = await createVisualEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'visual/text-overlap' });
     });
   });
 
@@ -482,6 +504,37 @@ describe('engine-visual (integration)', () => {
         expect((await passesOn('visual/contrast-in-frame-ok.html')).map((p) => p.selector)).toEqual(
           ['#promo-frame >>> #frame-title'],
         );
+      });
+
+      it('reports a faint arrow that is all its link shows (1.4.11)', async () => {
+        const f = expectFinding(await scan('visual/symbol-contrast.html'), {
+          ruleId: 'visual/symbol-contrast',
+          selector: '#next-offers',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.wcag).toEqual(['1.4.11']);
+        expect(f.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          threshold: 3,
+          content: 'symbols',
+          background: 'solid',
+          alone: true,
+        });
+        expect(f.evidence.data?.['median']).toBeLessThan(2);
+      });
+
+      it('records passes for symbols on a solid background, settling axe questions', async () => {
+        const passes = await passesOn('visual/symbol-contrast-ok.html');
+        const bySelector = Object.fromEntries(passes.map((p) => [p.selector, p]));
+        for (const selector of ['#next-offers', '#in-stock-mark', '#rating-stars']) {
+          expect(bySelector[selector]).toMatchObject({
+            ruleId: 'visual/symbol-contrast',
+            wcag: ['1.4.3', '1.4.11'],
+          });
+        }
+        // 3.4:1 is below the 4.5:1 text bar and above the 3:1 non-text bar.
+        expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeGreaterThan(3);
+        expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeLessThan(4.5);
       });
 
       it('walks open shadow roots in tree order (the composed tree)', async () => {

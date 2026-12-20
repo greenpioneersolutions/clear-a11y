@@ -24,7 +24,7 @@ People who zoom in or enlarge text. Overlapping words can't be read, and text ov
 
 For every element with its own text, the engine collects the line boxes of its text nodes (`Range.getClientRects()`), clipped to the nearest scrolling or clipping container. Interactive controls are collected as boxes. It does this for the baseline layout and again at the 200% zoom layout, with text-only resize, and at 320 × 256 CSS px.
 
-A pair is reported when the boxes overlap by more than 2px in both directions after the change but did not before. An element is never compared with its own ancestors or descendants, two controls are never compared, and `position: fixed`/`sticky` elements are skipped (they overlap scrolling content by design). Elements created during the change aren't compared.
+A pair is reported when the boxes overlap by more than 2px in both directions after the change but did not before. An element is never compared with its own ancestors or descendants, two controls are never compared, and `position: fixed`/`sticky` elements are skipped (they overlap scrolling content by design). An open popup is never compared with the page under it, because it is meant to cover it: an absolutely or fixed positioned listbox, menu, dialog, alert dialog, tooltip, tree or grid, an open popover, or the element an expanded control opens (`aria-expanded="true"` with `aria-controls`). Text inside one popup is still compared with the rest of that popup. Elements created during the change aren't compared.
 
 **Limits.** Text inside `svg`, canvas or images isn't measured. Overlap that existed before the change is not reported.
 
@@ -55,3 +55,4 @@ Avoid absolute positioning for boxes that hold text next to other content.
 
 - Barrier: [`fixtures/site/visual/text-overlap.html`](../../../fixtures/site/visual/text-overlap.html)
 - Correct pattern: [`fixtures/site/visual/text-overlap-ok.html`](../../../fixtures/site/visual/text-overlap-ok.html)
+- Correct pattern with an open listbox over the list under it: [`fixtures/site/states/context-change-on-input-custom-ok.html`](../../../fixtures/site/states/context-change-on-input-custom-ok.html) (open the region combobox)

@@ -4,6 +4,7 @@ import { VisualRun } from './context.js';
 import {
   checkNonTextContrast,
   clampClip,
+  contrastGaps,
   isVerifiedPass,
   measureBoundary as measureOrUndefined,
   unmeasuredSidesMatch,
@@ -305,5 +306,34 @@ describe('checkNonTextContrast scroll restore', () => {
     } as unknown as PageContext;
     const run = new VisualRun(ctx, parseVisualConfig(undefined), Date.now() + 60_000);
     await expect(checkNonTextContrast(run)).rejects.toThrow('screenshot failed');
+  });
+});
+
+describe('contrastGaps (ADR 0026, #188)', () => {
+  const rules = ['visual/contrast-over-background', 'visual/symbol-contrast'];
+
+  it('reports nothing when every candidate was handed over and measured', () => {
+    expect(contrastGaps({ truncated: false, unmeasured: 0 }, 0)).toEqual([]);
+  });
+
+  it('reports the cap for both text rules when candidates were left over', () => {
+    expect(contrastGaps({ truncated: true, unmeasured: 0 }, 0)).toEqual(
+      rules.map((ruleId) => ({ reason: 'cap', ruleId })),
+    );
+  });
+
+  it('reports gradient text, transparent fills and unreadable colors as incomplete', () => {
+    const incomplete = rules.map((ruleId) => ({ reason: 'incomplete', ruleId }));
+    expect(contrastGaps({ truncated: false, unmeasured: 2 }, 0)).toEqual(incomplete);
+    expect(contrastGaps({ truncated: false, unmeasured: 0 }, 1)).toEqual(incomplete);
+  });
+
+  it('reports both reasons when both happened', () => {
+    expect(contrastGaps({ truncated: true, unmeasured: 1 }, 0).map((g) => g.reason)).toEqual([
+      'incomplete',
+      'incomplete',
+      'cap',
+      'cap',
+    ]);
   });
 });

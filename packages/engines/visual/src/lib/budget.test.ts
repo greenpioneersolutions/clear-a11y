@@ -4,7 +4,12 @@ import { parseVisualConfig } from './config.js';
 import { VisualRun } from './context.js';
 import { checkNonTextContrast, checkTextContrast } from './contrast.js';
 import { checkHoverContent } from './hover.js';
-import type { ContrastCandidate, HoverTrigger, NonTextCandidate } from './probe.js';
+import type {
+  ContrastCandidate,
+  ContrastCandidates,
+  HoverTrigger,
+  NonTextCandidate,
+} from './probe.js';
 
 /**
  * A page context whose `page.evaluate` answers in call order, recording every `reportIncomplete`.
@@ -44,6 +49,11 @@ const textCandidate = (color: string): ContrastCandidate => ({
   reason: 'background-image',
   text: 'Summer sale',
 });
+/** What the probe hands over for text contrast: the candidates, nothing capped or skipped. */
+const found = (
+  candidates: ContrastCandidate[],
+  more: Partial<ContrastCandidates> = {},
+): ContrastCandidates => ({ candidates, truncated: false, unmeasured: 0, ...more });
 const fieldCandidate: NonTextCandidate = {
   id: 1,
   selector: '#email',
@@ -74,7 +84,11 @@ describe('engine-visual time budget', () => {
   const spent = () => Date.now() - 1;
 
   it('reports a contrast check stopped with candidates left', async () => {
-    const { run, reports } = fakeRun(spent(), [SAVE, [textCandidate('rgb(0, 0, 0)')], RESTORE]);
+    const { run, reports } = fakeRun(spent(), [
+      SAVE,
+      found([textCandidate('rgb(0, 0, 0)')]),
+      RESTORE,
+    ]);
     await checkTextContrast(run);
     expect(reports).toEqual(['time-budget']);
   });
@@ -82,7 +96,7 @@ describe('engine-visual time budget', () => {
   it('counts text in a modern color syntax as work, not as skipped (#188)', async () => {
     const { run, reports } = fakeRun(spent(), [
       SAVE,
-      [textCandidate('oklch(0.97 0.01 90)')],
+      found([textCandidate('oklch(0.97 0.01 90)')]),
       RESTORE,
     ]);
     await checkTextContrast(run);
@@ -90,9 +104,33 @@ describe('engine-visual time budget', () => {
   });
 
   it('does not report a contrast candidate that would be skipped anyway', async () => {
-    const { run, reports } = fakeRun(spent(), [SAVE, [textCandidate('transparent')], RESTORE]);
+    const { run, reports } = fakeRun(spent(), [
+      SAVE,
+      found([textCandidate('transparent')]),
+      RESTORE,
+    ]);
     await checkTextContrast(run);
     expect(reports).toEqual([]);
+  });
+
+  it('reports text left over by the candidate cap (#188)', async () => {
+    const { run, reports } = fakeRun(Date.now() + 60_000, [
+      SAVE,
+      found([], { truncated: true }),
+      RESTORE,
+    ]);
+    await checkTextContrast(run);
+    expect(reports).toEqual(['cap', 'cap']);
+  });
+
+  it('reports gradient text and colors it cannot read as incomplete, not as passed (#188)', async () => {
+    const { run, reports } = fakeRun(Date.now() + 60_000, [
+      SAVE,
+      found([textCandidate('paint(sparkle)')], { unmeasured: 1 }),
+      RESTORE,
+    ]);
+    await checkTextContrast(run);
+    expect(reports).toEqual(['incomplete', 'incomplete']);
   });
 
   it('reports a non-text contrast check stopped with candidates left', async () => {
@@ -110,7 +148,7 @@ describe('engine-visual time budget', () => {
   it('reports once per page view when several checks are stopped', async () => {
     const { run, reports } = fakeRun(spent(), [
       SAVE,
-      [textCandidate('rgb(0, 0, 0)')],
+      found([textCandidate('rgb(0, 0, 0)')]),
       RESTORE,
       SAVE,
       [fieldCandidate],
@@ -124,7 +162,7 @@ describe('engine-visual time budget', () => {
   });
 
   it('does not report when there is nothing left to check', async () => {
-    const { run, reports } = fakeRun(spent(), [SAVE, [], RESTORE, SAVE, [], RESTORE, []]);
+    const { run, reports } = fakeRun(spent(), [SAVE, found([]), RESTORE, SAVE, [], RESTORE, []]);
     await checkTextContrast(run);
     await checkNonTextContrast(run);
     await checkHoverContent(run);

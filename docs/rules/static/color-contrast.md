@@ -19,6 +19,8 @@ Light gray body text (`#999` on white is 2.85:1), white text on a bright orange 
 
 When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. When the visual layer runs, it measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when it can verify that the text passes, the question is dropped.
 
+axe also asks when an element shows only symbols, such as an arrow link (`→`) or a check mark (`✓`): "only non-text characters". WCAG counts characters used as symbols as non-text content, so the bar is the 3:1 of SC 1.4.11, not 4.5:1. The visual layer measures those symbols on any background ([`visual/symbol-contrast`](../visual/symbol-contrast.md)): at 3:1 or more the question is dropped, and below 3:1 it becomes a measured finding.
+
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
 ## Who it affects
