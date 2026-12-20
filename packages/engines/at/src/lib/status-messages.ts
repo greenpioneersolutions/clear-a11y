@@ -14,9 +14,13 @@ import {
   detectStatusMessagePartial,
   statusMessagePartialRule,
 } from '../rules/status-message-partial.js';
+import {
+  detectStatusMessagePoliteness,
+  statusMessagePolitenessRule,
+} from '../rules/status-message-politeness.js';
 import { formatAnnouncements, heardAnnouncements } from './announcements.js';
 import { atFinding, quote } from './findings.js';
-import type { ChangedElement, ProbeReport } from './recorder.js';
+import type { Announcement, ChangedElement, ProbeReport } from './recorder.js';
 import type { WatchedMessage } from './transient-messages.js';
 
 /** At most this many messages are reported per action. */
@@ -168,6 +172,8 @@ export function judgeStatusMessages(
     );
   }
 
+  out.push(...judgePoliteness(ctx, report.announcements, action));
+
   for (const a of detectStatusMessagePartial(report.announcements)) {
     const spoken = a.spoken ?? '';
     out.push(
@@ -184,4 +190,43 @@ export function judgeStatusMessages(
     );
   }
   return out;
+}
+
+/**
+ * at/status-message-politeness for one action: questions about announcements whose politeness
+ * doesn't fit how urgent their text reads. Used after presses, typing and changes, and after a
+ * form submit.
+ */
+export function judgePoliteness(
+  ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
+  announcements: readonly Announcement[],
+  action: { selector: string; kind: StatusAction['kind'] | 'submit'; phrase: string },
+): Finding[] {
+  return detectStatusMessagePoliteness(announcements).map(({ announcement: a, urgency }) => {
+    const said = quote(a.text);
+    const routine = urgency === 'routine';
+    return atFinding(ctx, statusMessagePolitenessRule, {
+      selector: a.selector,
+      confidence: 0.5,
+      message: routine
+        ? `${action.phrase} announces ${said} assertively (role="alert" or aria-live="assertive"), which cuts off whatever a screen reader is reading. It reads like a routine message (a confirmation, a result count or progress), which belongs in role="status" (ARIA22); role="alert" is for important, time-sensitive messages (ARIA19).`
+        : `${action.phrase} announces ${said} politely (role="status" or aria-live="polite"), so a screen reader waits until it has finished reading before saying it. It reads like a time-sensitive warning, which belongs in role="alert" (ARIA19) so it is heard right away.`,
+      question: routine
+        ? `The message ${said} interrupts whatever the screen reader is reading. Is it urgent enough to interrupt the user?`
+        : `The message ${said} waits until the screen reader has finished reading. Can it wait that long?`,
+      fix: routine
+        ? 'Write routine messages into a role="status" (or aria-live="polite") region that is on the page from load, and keep role="alert" for messages the user must hear right away.'
+        : 'Write time-sensitive warnings into a role="alert" (or aria-live="assertive") region that is on the page from load, so they are spoken right away.',
+      evidence: {
+        announcement: `${a.politeness}: ${quote(a.text, 300)}`,
+        data: {
+          trigger: action.selector,
+          action: action.kind,
+          text: a.text,
+          politeness: a.politeness,
+          urgency,
+        },
+      },
+    });
+  });
 }

@@ -1,0 +1,31 @@
+{
+  "page": "at/status-message-techniques.html",
+  "title": "Library account: an error, a log and a stock count that are never announced",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/status-message-techniques#1",
+      "wcag": ["4.1.3"],
+      "selector": "#renew-message | #renew-loans",
+      "layer": "at",
+      "description": "Pressing \"Renew my loans\" shows the error \"Could not renew: 2 books are reserved by other readers\" in a plain paragraph, not in role=\"alert\" (ARIA19), and focus stays on the button, so screen reader users are not told.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-techniques#2",
+      "wcag": ["4.1.3"],
+      "selector": "#roll-1 | #roll-2 | #challenge-log | #roll-challenge",
+      "layer": "at",
+      "description": "Each roll (\"Roll 1: read a book with 4 in the title\") is added to a plain block, not to a role=\"log\" region (ARIA23), so screen reader users don't hear the new entry.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-techniques#3",
+      "wcag": ["4.1.3"],
+      "selector": "#copies-message | #check-copies",
+      "layer": "at",
+      "description": "\"3 copies on the shelf\" is written into a region with aria-live=\"off\", so neither its role nor its properties say it is a status message (F103), and it is never announced.",
+      "ruleId": "at/status-message-not-announced"
+    }
+  ]
+}

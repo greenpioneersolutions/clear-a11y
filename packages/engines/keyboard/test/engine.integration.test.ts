@@ -55,6 +55,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-order-row-reverse-ok.html',
       'keyboard/focus-order-positive-tabindex-ok.html',
       'keyboard/focus-order-nested-nav-ok.html',
+      'keyboard/focus-order-rtl-ok.html',
+      'keyboard/focus-order-opened-content-ok.html',
       'keyboard/focus-invisible-run-ok.html',
       'keyboard/overlay-focus-not-contained-dialog-ok.html',
       'keyboard/focus-not-visible-ok.html',
@@ -116,6 +118,15 @@ describe('engine-keyboard (integration)', () => {
             'keyboard/escape-does-not-close-disclosure-ok.html',
             menuState('#account-toggle'),
           ),
+        ),
+      ).toEqual([]);
+    });
+
+    // F85 correct pattern: the menu follows its button, so the next Tab goes into it (#196).
+    it('keyboard/focus-order-opened-content-ok.html in its menu state', async () => {
+      expect(
+        summary(
+          await scan('keyboard/focus-order-opened-content-ok.html', menuState('#shop-button')),
         ),
       ).toEqual([]);
     });
@@ -266,9 +277,100 @@ describe('engine-keyboard (integration)', () => {
     ['keyboard/focus-order-row-reverse.html', '#back'],
     ['keyboard/focus-order-positive-tabindex.html', '#password'],
     ['keyboard/focus-order-nested-nav.html', '#news'],
+    ['keyboard/focus-order-rtl.html', '#continue'],
   ])('finds the backward focus jump on %s', async (path, selector) => {
     const findings = await scan(path);
     expect(summary(findings)).toEqual([`keyboard/focus-order-backward [likely] ${selector}`]);
+  });
+
+  describe('the cause of a backward jump, in the evidence (#196)', () => {
+    it.each([
+      ['keyboard/focus-order-backward.html', '#last-name', 'grid-placement'],
+      ['keyboard/focus-order-row-reverse.html', '#back', 'flex-reverse'],
+      ['keyboard/focus-order-positive-tabindex.html', '#password', 'positive-tabindex'],
+      ['keyboard/focus-order-rtl.html', '#continue', 'flex-reverse'],
+    ])('%s: %s', async (path, selector, cause) => {
+      const f = expectFinding(await scan(path), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector,
+      });
+      expect(f.evidence.data).toMatchObject({ cause });
+      expect(typeof f.evidence.data?.['causeSelector']).toBe('string');
+    });
+
+    it('names the container and the property in the message', async () => {
+      const f = expectFinding(await scan('keyboard/focus-order-row-reverse.html'), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector: '#back',
+      });
+      expect(f.evidence.data).toMatchObject({
+        causeProperty: 'flex-direction: row-reverse',
+        direction: 'ltr',
+      });
+      expect(f.message).toContain('`flex-direction: row-reverse`');
+    });
+
+    it('reads a right-to-left row from the right', async () => {
+      const f = expectFinding(await scan('keyboard/focus-order-rtl.html'), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector: '#continue',
+      });
+      expect(f.evidence.data).toMatchObject({ direction: 'rtl', from: '#back', to: '#continue' });
+      expect(f.message).toContain('right-to-left');
+    });
+  });
+
+  describe('content opened far from its control in the Tab order (F85, #196)', () => {
+    const page = 'keyboard/focus-order-opened-content.html';
+
+    it('reports a menu added at the end of the page, from the trigger aria-controls', async () => {
+      const findings = await scan(page, menuState('#shop-button'));
+      expect(summary(findings)).toEqual([
+        'keyboard/focus-order-opened-content [likely] #shop-menu',
+      ]);
+      const f = findings[0] as Finding;
+      expect(f.evidence.data).toMatchObject({
+        failure: 'F85',
+        kind: 'menu',
+        trigger: '#shop-button',
+        outcome: 'reached',
+        stopsBefore: 4,
+      });
+      expect(f.evidence.focusPath?.map((s) => s.selector)).toEqual([
+        '#shop-button',
+        expect.any(String),
+        expect.any(String),
+        expect.any(String),
+        expect.any(String),
+        expect.stringContaining('shop-menu'),
+      ]);
+    });
+
+    it('uses the content the state explorer revealed when the button names none', async () => {
+      const findings = await scan(page, {
+        state: 'menu:open#shop-menu',
+        stateMeta: {
+          kind: 'menu',
+          triggerSelector: '#shop-button',
+          contentSelectors: ['#shop-menu'],
+          replay: async (p: Page) => {
+            // Only aria-expanded says the button opens something.
+            await p.evaluate(() =>
+              document.getElementById('shop-button')?.removeAttribute('aria-controls'),
+            );
+            await p.click('#shop-button');
+          },
+        },
+      });
+      expectFinding(findings, {
+        ruleId: 'keyboard/focus-order-opened-content',
+        selector: '#shop-menu',
+      });
+    });
+
+    it('reports nothing in the default state', async () => {
+      expectNoFinding(await scan(page), { ruleId: 'keyboard/focus-order-opened-content' });
+    });
   });
 
   describe('web components (#82)', () => {
