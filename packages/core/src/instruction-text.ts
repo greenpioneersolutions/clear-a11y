@@ -5,10 +5,8 @@
  *
  * Shared so any package can use it without importing `@clear-a11y/ai`: engine-at reports it in
  * text alternatives (`at/alt-text-instructions`), and the AI layer's prompt-injection guard uses
- * the same patterns. Patterns are deliberately specific so ordinary page copy doesn't trip them.
- *
- * `packages/ai/src/lib/injection-guard.ts` still holds a copy; it moves to re-exporting this module
- * in a follow-up (#191 item 3).
+ * the same patterns (`packages/ai/src/lib/injection-guard.ts` re-exports this module). Patterns are
+ * deliberately specific so ordinary page copy doesn't trip them.
  */
 export const INSTRUCTION_PATTERNS: readonly RegExp[] = [
   /\b(ignore|disregard|forget|override)\b[^.!?\n]{0,40}\b(previous|prior|above|earlier|preceding|all|any|the|your)\b[^.!?\n]{0,30}\b(instructions?|prompts?|rules|directions|guidelines|context)\b/i,

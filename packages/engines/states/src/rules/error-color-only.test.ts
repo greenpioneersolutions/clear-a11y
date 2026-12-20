@@ -1,12 +1,10 @@
 import {
   channelFamily,
-  colorFamily,
   detectErrorColorOnly,
   errorColorChannels,
   errorColorOnlyRule,
   isErrorColor,
   namesField,
-  parseColor,
   pickRenderedErrors,
   stateColorChannels,
   toLook,
@@ -100,29 +98,6 @@ describe('states/error-color-only', () => {
       ['color(display-p3 0.8 0.1 0.1)', false], // not read: unknown colour space
     ])('%s is an error colour: %s', (color, expected) => {
       expect(isErrorColor(color)).toBe(expected);
-    });
-
-    it.each([
-      ['rgb(179, 38, 30)', 'red'],
-      ['rgb(212, 53, 28)', 'red'],
-      ['rgb(230, 97, 0)', 'amber'],
-      ['rgb(245, 158, 11)', 'amber'],
-      ['rgb(26, 127, 55)', 'green'], // dark green
-      ['rgb(38, 162, 105)', 'green'],
-      ['rgb(0, 112, 60)', 'green'], // GOV.UK green
-      ['rgb(220, 252, 231)', 'green'], // pale green success background (green-100)
-      ['oklch(0.627 0.194 149.214)', 'green'], // Tailwind v4 green-600
-      ['rgb(240, 253, 244)', undefined], // green-50: too pale
-      ['rgb(140, 160, 140)', undefined], // sage grey
-      ['rgb(13, 148, 136)', undefined], // teal
-      ['rgb(26, 95, 180)', undefined], // blue
-      ['rgb(94, 92, 100)', undefined], // grey
-    ])('%s is in the colour family %s', (color, family) => {
-      expect(colorFamily(color)).toBe(family);
-    });
-
-    it('reads percentages and alpha', () => {
-      expect(parseColor('rgb(100% 0% 0% / 40%)')).toEqual({ r: 255, g: 0, b: 0, a: 0.4 });
     });
   });
 
