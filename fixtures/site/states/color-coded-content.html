@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mushroom basket: content told apart only by colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .poisonous { color: #a1150b; }
+      .safe { color: #0a6703; }
+      .actions { display: flex; gap: 8px; }
+      .actions button { padding: 8px 16px; border: 0; border-radius: 4px; color: #fff; font: inherit; }
+      .actions .go { background: #0a6703; }
+      .actions .stop { background: #a1150b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your mushroom basket</h1>
+      <!-- Seeded barrier (1.4.1): two cases where the text refers to content by its colour and only
+           colour shows which content it means.
+           - A list where poisonous and safe mushrooms differ only by red and green text, explained
+             by a sentence that names the colours (the GDS "colour alone is used to convey content"
+             test).
+           - An instruction that names a button only by its colour ("press the green button").
+           Expected findings: fixtures/expected/states/color-coded-content.json -->
+      <p>The green mushrooms listed here are OK to eat. The red mushrooms will kill you.</p>
+      <ul id="mushrooms">
+        <li class="poisonous">Amanita</li>
+        <li class="safe">Chanterelle</li>
+        <li class="safe">Porcini</li>
+        <li class="safe">Shiitake</li>
+        <li class="poisonous">Tylopilus</li>
+      </ul>
+      <p id="pay-hint">When your basket is ready, press the green button.</p>
+      <div class="actions">
+        <button type="button" class="go">Pay now</button>
+        <button type="button" class="stop">Empty basket</button>
+      </div>
+    </main>
+  </body>
+</html>

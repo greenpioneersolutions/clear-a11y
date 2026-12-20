@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Register: required fields marked in red and in text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      .field label { color: #1a1a1a; }
+      .field label.needed { color: #b3261e; }
+      input { border: 2px solid #5e5c64; padding: 4px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create an account</h1>
+      <!-- Correct pattern (1.4.1, G14 and H90): the labels of required fields are still red, but each
+           also says "(required)" in text, and the fields have the required attribute. The colour is
+           an extra cue. -->
+      <form id="register" action="#">
+        <div class="field">
+          <label class="needed" for="register-name">Full name (required)</label>
+          <input id="register-name" type="text" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label class="needed" for="register-email">Email address (required)</label>
+          <input id="register-email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="register-phone">Phone number</label>
+          <input id="register-phone" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label for="register-company">Company</label>
+          <input id="register-company" type="text" autocomplete="organization" />
+        </div>
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+  </body>
+</html>
