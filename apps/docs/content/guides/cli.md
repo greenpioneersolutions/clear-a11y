@@ -364,3 +364,22 @@ Other options:
 - `-f, --format json,html`: which files to write.
 
 Coverage works for URL scans only. Repo and app scans in the index are ignored. The [coverage map guide](/guides/coverage-map/) walks through planning an audit with it.
+
+## Page sample (WCAG-EM)
+
+`clear-a11y sample` proposes which pages to audit, the way the W3C's [WCAG-EM](https://www.w3.org/TR/WCAG-EM/) method picks a sample:
+
+```sh
+clear-a11y sample https://example.com/ --essential /cart,/checkout
+```
+
+It finds the site's pages (its sitemap and links, within your config's `crawl` settings, or `--urls <file>`), loads each one once and groups them into templates by their DOM structure (tags and ARIA roles only) and URL pattern. The sample is the home, contact, help, legal and accessibility statement pages it finds, the `--essential` pages, one page of each template, and a random extra 10%. It writes `sample.json` (templates, the sample with the reason for each page, and which sampled page covers each page left out) and `sample.txt` (the sampled URLs, one per line) to `.clear-a11y/sample` (change it with `--out`). It only fetches the site you name.
+
+- `--essential <list>`: pages of essential flows, as URLs or paths on the site, comma-separated. Always included.
+- `--per-template 1|2`: pages per template (default 1). The second is the page least like the first.
+- `--random <percent>`: random extra pages as a percentage of the pages above, rounded up (default 10).
+- `--seed <text>`: the seed for the random pages. Without it a new seed is made and printed; the same pages and seed give the same sample.
+- `--urls <file>`: sample from these pages instead of crawling (one URL per line; other sites are left out).
+- `-c, --config <file>`: the config file with your crawl settings, timeouts and login state.
+
+Template grouping is a heuristic, so treat the sample as a proposal and check it. The [coverage map guide](/guides/coverage-map/#choose-a-sample-first-wcag-em) explains how the pages are picked.
