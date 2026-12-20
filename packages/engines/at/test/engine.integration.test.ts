@@ -126,6 +126,34 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/label-in-name-ok.html')).toEqual([]);
     });
 
+    it('reads a label drawn with CSS ::before (#205)', async () => {
+      const f = expectFinding(await scan('at/label-in-name-css.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#subscribe',
+      });
+      expect(f.evidence.data).toMatchObject({
+        visibleLabel: 'Subscribe',
+        accessibleName: 'Join mailing list',
+      });
+      expect(f.fix).toContain('Suggested name: "Subscribe mailing list"');
+    });
+
+    it('finds hidden words that split a name from content (#205)', async () => {
+      const f = expectFinding(await scan('at/label-in-name-hidden-words.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#buy',
+      });
+      expect(f.evidence.data).toMatchObject({
+        visibleLabel: 'Buy now',
+        accessibleName: 'Buy this tent now',
+        suggestedName: 'Buy now',
+      });
+    });
+
+    it('leaves out clipped text, icon-font words and a trailing hint (ACT 2ee8b8 passes, #205)', async () => {
+      expect(await scan('at/label-in-name-rendered-ok.html')).toEqual([]);
+    });
+
     it("skips the browser's own fields of labelled date and time inputs (#93)", async () => {
       expect(await scan('at/native-date-time-inputs-ok.html')).toEqual([]);
     });

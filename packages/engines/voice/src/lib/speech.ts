@@ -8,6 +8,7 @@
  * numbers" puts a number on every visible actionable element, so an element the tree does not
  * expose as a control gets no number. No browser I/O here.
  */
+import { stripTrailingHint } from '@clear-a11y/browser/page-helpers';
 
 /**
  * Roles voice software can act on (CDP accessibility roles). Static text, headings, images and
@@ -123,7 +124,9 @@ const MAX_PHRASE_WORDS = 8;
 /**
  * The phrases a sighted user might say for a visible label: the whole label when it is short,
  * and each of its lines (a card link reads "Ridge trail guide / Twelve kilometres..."; people say
- * the first line). Unspeakable pieces (icons, symbols) are dropped.
+ * the first line). Unspeakable pieces (icons, symbols) are dropped. A hint in parentheses at the
+ * end ("Search by date (YYYY-MM-DD)") is also tried without it: people leave it out, and
+ * Understanding 2.5.3 lets the name leave it out too.
  */
 export function spokenPhrases(visibleLabel: string): string[] {
   const lines = visibleLabel
@@ -132,10 +135,13 @@ export function spokenPhrases(visibleLabel: string): string[] {
     .filter((l) => isSpeakable(l));
   const whole = lines.join(' ');
   const out = new Set<string>();
-  if (whole && normalizeSpeech(whole).split(' ').length <= MAX_PHRASE_WORDS) out.add(whole);
-  for (const l of lines) {
-    if (normalizeSpeech(l).split(' ').length <= MAX_PHRASE_WORDS) out.add(l);
-  }
+  const add = (phrase: string) => {
+    for (const p of [phrase, stripTrailingHint(phrase)]) {
+      if (p && normalizeSpeech(p).split(' ').length <= MAX_PHRASE_WORDS) out.add(p);
+    }
+  };
+  if (whole) add(whole);
+  for (const l of lines) add(l);
   return [...out];
 }
 

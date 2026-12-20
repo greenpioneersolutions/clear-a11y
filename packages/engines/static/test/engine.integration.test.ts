@@ -80,6 +80,12 @@ describe('engine-static (integration)', () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });
 
+  it('sets aside icon-font words and one-letter symbols in label-in-name results (#205)', async () => {
+    expectNoFinding(await scan('at/label-in-name-rendered-ok.html'), {
+      ruleId: 'static/label-content-name-mismatch',
+    });
+  });
+
   it('reports nothing on the color-contrast page example (docs/rules/static/color-contrast.md)', async () => {
     expect(await scan('static/color-contrast-ok.html')).toEqual([]);
   });

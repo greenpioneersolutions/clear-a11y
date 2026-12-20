@@ -48,6 +48,15 @@ describe('spokenPhrases', () => {
     expect(spokenPhrases('Cart\n3')).toEqual(['Cart 3', 'Cart', '3']);
   });
 
+  it('also tries the label without a hint in parentheses at the end', () => {
+    // ACT 2ee8b8, Passed Example 14.
+    expect(spokenPhrases('Search by date (YYYY-MM-DD)')).toEqual([
+      'Search by date (YYYY-MM-DD)',
+      'Search by date',
+    ]);
+    expect(spokenPhrases('Order (two) now')).toEqual(['Order (two) now']);
+  });
+
   it('drops icons and symbols', () => {
     expect(spokenPhrases('×')).toEqual([]);
     expect(spokenPhrases('')).toEqual([]);
