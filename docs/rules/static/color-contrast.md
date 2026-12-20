@@ -31,7 +31,7 @@ axe can't measure text inside an SVG (chart axis labels, legends, diagram labels
 - a solid colour is drawn behind its whole box: the last unrotated `<rect>` behind it that covers the box (inside its rounded corners and stroke), or, with no shape behind it, the first background colour from the `<svg>` up (white when there is none and the page doesn't ask for a dark colour scheme);
 - no other shape, image or text lies across the box, nothing is drawn over it, and nothing from the text up to the root, or from the rect up to the SVG, is translucent, filtered, blended or masked.
 
-Text that meets 4.5:1 (3:1 for large text, at the size it is drawn after the SVG's scaling) is dropped. Text under that keeps its question, with the measurement in `evidence.data.svgText` (`ratio`, `required`, `fill`, `background`). When the background can't be known, the question stays as axe asked it.
+Text with a contrast ratio of at least 4.5:1 (3:1 for large text, at the size it is drawn after the SVG's scaling) is dropped. Text under that keeps its question, with the measurement in `evidence.data.svgText` (`ratio`, `required`, `fill`, `background`). When the background can't be known, the question stays as axe asked it.
 
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
