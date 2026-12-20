@@ -40,8 +40,14 @@ import { browserLinkSource, browserTextSource, crawl } from '@clear-a11y/crawler
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
+import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
-import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+import {
+  createStateExplorer,
+  noStates,
+  type DiscoveredState,
+  type StateDiscoverer,
+} from './states.js';
 import {
   createHoverLinkCheck,
   hoverLinkCheckEnabled,
@@ -153,7 +159,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const statesEnabled =
     options.states !== false &&
     (options.only?.length ? options.only.includes('states') : config.engines.states !== false);
-  const discover = !statesEnabled ? noStates : (options.discoverStates ?? exploreStates);
+  // Language switchers in menus and selects become a state only when engine-at runs to judge it.
+  const discover = !statesEnabled
+    ? noStates
+    : (options.discoverStates ??
+      createStateExplorer({ languageSwitches: engines.some((e) => e.name === AT_ENGINE) }));
   const ownSession = !options.session;
   const session =
     options.session ??

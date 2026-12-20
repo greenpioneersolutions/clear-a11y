@@ -8,7 +8,11 @@ import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runSequenceChecks } from './sequence-checks.js';
 import { runLanguageChecks } from './language-checks.js';
-import { findLanguageSwitcher, probeLanguageSwitcher } from './language-switcher.js';
+import {
+  checkSwitchedState,
+  findLanguageSwitcher,
+  probeLanguageSwitcher,
+} from './language-switcher.js';
 import { runPageTitleChecks } from './page-title-checks.js';
 import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
@@ -72,7 +76,9 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    counted fields and change selects and checkboxes, and compare what changed on screen
  *    (including messages that come late or go away again) with what a screen reader would have
  *    been told. One language switcher (a "Français" button that rewrites the page in place) is
- *    pressed and the page's language judged again.
+ *    pressed and the page's language judged again. Switchers in menus and `<select>` pickers are
+ *    tried by the state explorer; in the `language` state it records, the page's language is
+ *    judged against the language chosen.
  */
 export function createAtEngine(): Engine {
   return {
@@ -94,7 +100,8 @@ export function createAtEngine(): Engine {
       findings.push(...(await runLabelChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runSequenceChecks(ctx)));
-      findings.push(...(await runLanguageChecks(ctx)));
+      // In a state the explorer reached by choosing another language, judged against that language.
+      findings.push(...(await checkSwitchedState(ctx, await runLanguageChecks(ctx))));
       // Read before any probe changes the page; pressed with the probes below.
       const switcher = phases.buttons ? await findLanguageSwitcher(ctx, config) : null;
       if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));

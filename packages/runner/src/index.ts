@@ -16,7 +16,14 @@ export {
   type EngineRegistration,
   type EngineShared,
 } from './engines.js';
-export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+export {
+  createStateExplorer,
+  exploreStates,
+  noStates,
+  type DiscoveredState,
+  type StateDiscoverer,
+  type StateExplorerOptions,
+} from './states.js';
 export {
   dropStateDuplicates,
   finalizeFindings,
