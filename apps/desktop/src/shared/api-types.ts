@@ -152,6 +152,11 @@ export interface CalibrationAnswer {
   /** What the person decided: `confirmed` = a real barrier, `rejected` = a false positive. */
   verdict?: ReviewVerdict;
   note?: string;
+  /**
+   * Set when a live review copied this answer from a group decision to an instance the person did
+   * not see (#177): the group's instance key.
+   */
+  appliedFromGroup?: string;
   answeredAt: string;
   appVersion: string;
 }
@@ -178,6 +183,11 @@ export interface LiveReviewSummary {
   skipped: number;
   pending: number;
   manual: number;
+  /**
+   * Verdicts carried from an earlier review of the same pages (#178): nothing they depend on
+   * changed, so they were not asked again. Included in the counts above.
+   */
+  carried: number;
   totalTimeMs: number;
   /** Folder with session.json, audit.html, audit.json and calibration.json. */
   sessionDir: string;
