@@ -129,6 +129,22 @@ A GDS page is built to show one barrier, and some pages have a second, real one.
 
 The GDS background-image page is recorded this way (#197): `.warning-icon` is `width: 30em` plus 40px of padding, 520px at 320 CSS px wide, so the page really scrolls sideways (1.4.10). From the next run, that `visual/reflow-horizontal-scroll` finding is counted outside the source's scope. The table above is from the earlier run.
 
+The benchmark refresh of 20 December 2026 (#278) had GDS precision of `violation` at 93.8% (60/64). All four remaining false `violation`s were checked by hand on the vendored pages, found to be real barriers, and recorded the same way:
+
+| Page                                                                      | Rule and selector                                                           | Barrier                                                                                                                                                                                                                 | SC     |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `tests/css-content-is-not-readable-and-functional-when-text-is-increased` | `visual/reflow-clipped` on `body > main > p`                                | `.resize` is `max-height: 64px; overflow: hidden`. At 320 CSS px the text wraps to more lines and the rest is cut off. The page is built to show the 1.4.4 text-only zoom barrier; the reflow clipping is a second one. | 1.4.10 |
+| `example-pages/keyboardtrap.html`                                         | `visual/target-size` on `li:nth-of-type(1) > a` and `li:nth-of-type(2) > a` | Two stacked list links about 17 CSS px tall with no space between them. They are not in a sentence (no Inline exception) and are author links, not a browser-drawn control (no User agent control exception).           | 2.5.8  |
+| `tests/page-layout-wide-page-forces-users-to-scroll-horizontally`         | `static/scrollable-region-focusable` on `body > main > div`                 | `.constrained-box` is `overflow: scroll` and holds nothing focusable, so a keyboard user can't reach it to scroll it in browsers that don't focus scroll containers themselves (ACT rule 0ssw9k).                       | 2.1.1  |
+
+From the next run these findings count outside the source's scope, as above.
+
+### Known disagreements with a source
+
+Sometimes a source lists a barrier that WCAG itself accepts as met. We don't change an engine to agree with the source then. The item is marked `outOfScope` in the mapping with the reason, so it is listed under "excluded" in `fixtures/expected/external/<source>.json` instead of being scored as a miss.
+
+- **GDS "Placeholder no label"** (`tests/forms-placeholder-no-label.html`). The search field has only a placeholder, but it sits next to a submit button labelled "Search". [Technique G167: Using an adjacent button to label the purpose of a field](https://www.w3.org/WAI/WCAG22/Techniques/general/G167) is a sufficient technique for [3.3.2 Labels or Instructions](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html), so `at/placeholder-only-label` deliberately doesn't report a single field shown next to a button that names its purpose. GDS lists the page as a failure. Reason recorded: "G167: the adjacent Search button labels the field".
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).

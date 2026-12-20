@@ -5,7 +5,7 @@ export const errorNotAssociatedRule: RuleMeta = {
   engine: 'engine-states',
   wcag: ['3.3.1', '1.3.1'],
   tier: 'violation',
-  title: 'Error message not associated with its field',
+  title: 'Error shown after submitting the form is not linked to its field',
   description:
     'After the form is submitted, an error message appears next to a field, but the field is not marked invalid (aria-invalid) and the message is not linked to it (aria-describedby or aria-errormessage). Screen reader users who move to the field hear nothing about the error, so they cannot tell which field is wrong or why.',
   fix: 'When a field fails validation, set aria-invalid="true" on it and point aria-describedby (or aria-errormessage) at the element that holds the message. Remove both when the error is fixed.',
