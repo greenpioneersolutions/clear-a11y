@@ -48,6 +48,12 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
 
+      # The README BENCH block is written from the committed bench-results/ by
+      # `pnpm nx run docs:readme-bench` (docs/decisions/2026-12-20-bench-data-layer.md).
+      - name: Check the README benchmark block matches bench-results/
+        working-directory: apps/docs
+        run: node scripts/readme-bench.ts --check
+
       - name: Lint, typecheck, test and build affected projects
         run: pnpm nx affected -t lint typecheck test build
 
