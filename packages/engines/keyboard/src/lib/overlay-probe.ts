@@ -28,6 +28,7 @@ import { collectClickCandidates } from './listeners.js';
 import type { KeyboardOptions } from './options.js';
 import { closeOverlay, containSteps, isOpen } from './overlay.js';
 import { focusInView, nextFrames } from './page-scripts.js';
+import { pressGuard } from './press-guard.js';
 import { preparePage } from './screenshot.js';
 import type { WalkResult } from './walker.js';
 
@@ -574,25 +575,7 @@ export async function probeOverlays(
   // The address the page landed on: after a redirect it differs from the one requested.
   const base = page.url();
 
-  const guard: Parameters<Page['route']>[1] = async (route) => {
-    const req = route.request();
-    const method = req.method().toUpperCase();
-    if (method !== 'GET' && method !== 'HEAD') {
-      await route.abort('blockedbyclient').catch(() => undefined);
-      return;
-    }
-    let mainFrame = false;
-    try {
-      mainFrame = req.frame() === page.mainFrame();
-    } catch {
-      // Service worker requests have no frame.
-    }
-    if (req.isNavigationRequest() && mainFrame && !isSameDocument(req.url(), base)) {
-      await route.fulfill({ status: 204, body: '' }).catch(() => undefined);
-      return;
-    }
-    await route.fallback().catch(() => undefined);
-  };
+  const guard = pressGuard(page, base);
   const drafts: Draft[] = [];
   const seen = new Set<string>();
   const saved = await saveStorage(page).catch(() => null);

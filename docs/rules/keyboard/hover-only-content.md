@@ -1,0 +1,98 @@
+---
+id: keyboard/hover-only-content
+title: Content shown on hover that the keyboard can't show
+engine: engine-keyboard
+wcag: [2.1.1]
+tier: likely
+---
+
+# Content shown on hover that the keyboard can't show
+
+**Rule:** `keyboard/hover-only-content` · **WCAG:** 2.1.1 · **Tier:** `likely`, or `needs-review` when the same words are available elsewhere · **Engine:** `engine-keyboard`
+
+## What it catches
+
+A tooltip, help bubble or hint that appears when the mouse pointer rests on something, but that keyboard focus never shows. Common cases:
+
+- a "?" icon next to a form label whose hint opens with a CSS `:hover` rule only (the GDS "tooltips don't receive keyboard focus" page);
+- a tooltip library (Bootstrap, Tippy and the like) attached to a `<span>` or an icon that can't take focus, or set to open on `mouseenter` only;
+- an abbreviation or term explained in a bubble that opens on hover.
+
+Menus of links that open on hover are a different check, [`keyboard/hover-link-unreachable`](hover-link-unreachable.md). Whether hover content can be dismissed, hovered and stays put is 1.4.13, checked by the visual engine's `visual/hover-content-*` rules.
+
+## Who it affects
+
+Keyboard-only users, switch users and many voice control users never see the information. When it explains a form field (where to find a number, what format to use), they have to guess.
+
+## WCAG and tier
+
+[2.1.1 Keyboard](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) requires all functionality to be operable through a keyboard, and showing extra information is functionality ([F54](https://www.w3.org/WAI/WCAG22/Techniques/failures/F54): using only pointing-device-specific event handlers).
+
+- `likely` when the hover shows text, and nothing a keyboard user can focus shows it. The engine proved the hover shows it and focus doesn't, but the information may still be somewhere it can't see.
+- `needs-review` when the same text is already on screen elsewhere on the page (20 characters or more), or is in the accessible name or description of the control a keyboard user would focus (`aria-label`, `aria-labelledby`, `aria-describedby`, `title`, its label). Screen reader users then hear it, but sighted keyboard users may still not see it. A person answers: "Can keyboard users who can see the screen get this information without hovering?"
+
+## How to fix
+
+Show the content on focus too, from something a keyboard user can focus (the field itself, or a real control):
+
+```html
+<!-- Before: the hint shows on hover only -->
+<label for="licence">
+  Driving licence number
+  <span class="hint-wrap"
+    ><span class="hint-icon">?</span
+    ><span class="hint-text">Section 5 of your photocard.</span></span
+  >
+</label>
+<style>
+  .hint-text {
+    display: none;
+  }
+  .hint-wrap:hover .hint-text {
+    display: block;
+  }
+</style>
+
+<!-- After: the hint shows on hover and while the field has focus, and the field points to it
+     with aria-describedby so screen readers read it too -->
+<div class="hint-wrap">
+  <label for="licence">Driving licence number</label>
+  <span id="licence-hint" class="hint-text">On the front of your photocard.</span>
+  <input id="licence" aria-describedby="licence-hint" />
+</div>
+<style>
+  .hint-text {
+    display: none;
+  }
+  .hint-wrap:hover .hint-text,
+  .hint-wrap:focus-within .hint-text {
+    display: block;
+  }
+</style>
+```
+
+For a tooltip library, put it on a `<button>` (or a link) and keep its focus trigger on (Bootstrap's default `trigger: 'hover focus'`). For help about a form field, the simplest fix is no tooltip: show the hint as text under the label and point the field's `aria-describedby` at it.
+
+**React:** render a `<button type="button">` as the tooltip anchor and show the tooltip from `onFocus`/`onBlur` as well as `onMouseEnter`/`onMouseLeave`. **Vue:** the same with `@focus`/`@blur`.
+
+## How it's detected
+
+In the default state the engine finds elements that show something on hover with the shared discovery in `@clear-a11y/browser` (`findHoverTriggers`): stylesheet rules that show hidden content under `:hover`, elements whose `aria-describedby` points at hidden content, and tooltip data attributes (`data-tooltip`, `data-tippy-content`, `data-bs-toggle="tooltip"`). It takes up to `keyboard.maxHoverContentProbes` of them (default 8; `0` turns the check off). For each one it:
+
+1. moves the real mouse pointer straight onto it and records what became visible (new or newly shown elements with text, outermost only). If the pointer is no longer over it by then (other hover content moved it away), it skips the element, since what showed may not be its own;
+2. skips it when that content holds a link or a form control, or when it is still showing half a second after the pointer moved away (it was opened, not shown on hover);
+3. finds where a keyboard user would go: the element itself if it takes focus with Tab, the control around it, the field its `<label>` labels, or a control inside it;
+4. moves focus there with Shift+Tab and Tab back (so `:focus-visible` rules apply) and checks whether the same elements or the same text show.
+
+The check only moves the pointer and focus; it never clicks. It has a fifth of the page time limit; when it runs out, the page view is listed with reason `time-budget` for this rule.
+
+## Limitations
+
+- Browser tooltips from the `title` attribute are drawn by the browser, not the page, so they are not seen.
+- Tooltips drawn only with CSS generated content (`::after { content: attr(aria-label) }`) are not elements, so they are not seen.
+- Triggers found only by a `mouseenter` listener (no stylesheet rule, `aria-describedby` or tooltip attribute) are not discovered yet (#211).
+
+## Examples
+
+- Barrier: [`fixtures/site/keyboard/hover-only-content.html`](../../../fixtures/site/keyboard/hover-only-content.html) (a GDS-style CSS hint inside a field label, and a Bootstrap-style tooltip on a span)
+- Correct pattern: [`fixtures/site/keyboard/hover-only-content-ok.html`](../../../fixtures/site/keyboard/hover-only-content-ok.html)
