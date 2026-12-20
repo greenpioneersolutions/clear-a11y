@@ -25,7 +25,11 @@ import { DESTRUCTIVE_NAME, installRouteGuard } from './safety.js';
 import { stateId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
-import { detectErrorNotInText, errorNotInTextRule } from '../rules/error-not-in-text.js';
+import {
+  detectErrorNotInText,
+  errorNotInTextRule,
+  turnedGreen,
+} from '../rules/error-not-in-text.js';
 import {
   detectErrorColorOnly,
   errorColorOnlyRule,
@@ -390,6 +394,8 @@ async function checkForms(ex: Explorer): Promise<void> {
           );
           continue;
         }
+        const before = obs.looksBefore[field.selector];
+        const after = obs.looksAfter[field.selector];
         const notInText = detectErrorNotInText({
           newTextOnPage: obs.textSelectors.length,
           styleChanged: field.styleChanged,
@@ -397,18 +403,19 @@ async function checkForms(ex: Explorer): Promise<void> {
           ariaInvalidBefore: field.ariaInvalidBefore,
           ariaInvalid: field.ariaInvalid,
           nativeInvalid: obs.nativeInvalid,
+          turnedGreen: !!before && !!after && turnedGreen(toLook(before), toLook(after)),
         });
-        // Text appeared but none of it identifies this field (states/error-not-in-text covers the
-        // case where no text appeared at all, so the two never report the same field).
-        if (!notInText && obs.textSelectors.length > 0 && !obs.nativeInvalid) {
+        // No text names this field: either text appeared but none of it identifies the field
+        // (states/error-color-only), or the field only turned green, with or without other text
+        // (states/valid-color-only). states/error-not-in-text covers an error look with no text at
+        // all, so the rules never report the same field.
+        if (!notInText && !obs.nativeInvalid) {
           const cue = obs.cues.find((c) => c.selector === field.selector);
-          const before = obs.looksBefore[field.selector];
-          const after = obs.looksAfter[field.selector];
           if (cue && before && after) {
             const valid = toLook(before);
             const error = toLook(after);
             const seen = { ...cueInput(cue), valid, error };
-            const hit = detectErrorColorOnly(seen);
+            const hit = obs.textSelectors.length > 0 ? detectErrorColorOnly(seen) : undefined;
             const shown = obs.newText[0] ?? '';
             if (hit) {
               reportColorOnly(ex, cue, hit, {

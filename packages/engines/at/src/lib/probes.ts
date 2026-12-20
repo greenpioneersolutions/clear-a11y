@@ -4,6 +4,7 @@ import { errorNotAnnouncedRule, detectErrorNotAnnounced } from '../rules/error-n
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
   detectErrorNotIdentified,
+  turnedGreenOnly,
   errorNotIdentifiedRule,
   type FieldChange,
 } from '../rules/error-not-identified.js';
@@ -541,6 +542,7 @@ export class Prober implements ProbeDriver {
           invalidBefore: b.invalid,
           invalidAfter: f.invalid,
           styleChanged: !f.focused && !b.focused && f.style !== b.style,
+          turnedGreen: turnedGreenOnly(b.style, f.style),
         },
       ];
     });

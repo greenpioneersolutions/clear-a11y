@@ -15,7 +15,7 @@ tier: violation
 A field that is flagged as invalid after a failed submit with no text anywhere explaining the error. The engine submits the form (or replays a `form-invalid`/`form-empty` state) and compares each field before and after:
 
 - `aria-invalid` became `"true"`; or
-- its border, background or shadow changed. Only fields that don't have focus are compared, so focus rings don't count.
+- its border, background or shadow changed. Only fields that don't have focus are compared, so focus rings don't count. A change that only turns the field green (same border width, and every colour that changed is now a green) marks an accepted answer, not an error, so it doesn't count.
 
 It reports only when no readable text appeared or changed anywhere on the page, nothing was announced, and no field's accessible name or description changed.
 

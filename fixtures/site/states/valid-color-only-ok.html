@@ -20,7 +20,9 @@
       <h1>Update your details</h1>
       <!-- Correct pattern: an accepted answer turns its border green and also gets the text
            "Accepted" next to it, so the green is an extra cue. A wrong answer gets a red border and
-           a message next to it. -->
+           a message next to it. A status region, there from page load, announces the result
+           (4.1.3), so screen reader users hear that the form was checked. -->
+      <p id="details-status" role="status"></p>
       <form id="details" action="#" novalidate>
         <div class="field">
           <label for="details-name">Full name</label>
@@ -59,6 +61,7 @@
       };
       document.getElementById('details').addEventListener('submit', (event) => {
         event.preventDefault();
+        let problems = 0;
         for (const [id, rule] of Object.entries(check)) {
           const input = document.getElementById(id);
           const msg = document.getElementById(id + '-msg');
@@ -69,7 +72,11 @@
           input.classList.toggle('ok', !text);
           if (text) input.setAttribute('aria-invalid', 'true');
           else input.removeAttribute('aria-invalid');
+          if (text) problems += 1;
         }
+        document.getElementById('details-status').textContent = problems
+          ? `There is a problem: ${problems} ${problems === 1 ? 'answer needs' : 'answers need'} fixing.`
+          : 'Your details were saved.';
       });
     </script>
   </body>
