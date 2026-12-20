@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Town news: each column read in full</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 48rem; margin: 0 auto; padding: 1rem; }
+      .news::after { content: ''; display: block; clear: both; }
+      .news article { width: 48%; box-sizing: border-box; margin: 0 0 1rem; }
+      .news .left { float: left; }
+      .news .right { float: right; }
+      .news h2 { font-size: 1.25rem; margin: 0 0 1rem; border-bottom: 2px solid #1a5fb4; }
+      .news p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Town news</h1>
+      <!-- Correct pattern for the W3C "Before and After" news columns: the same two columns,
+           but each story is one element in the DOM, its headline then its text, and the
+           columns are floated as wholes. A screen reader reads the heat wave story in full,
+           then the violin story, matching what is shown. WCAG 1.3.2 (F1). -->
+      <div id="news-stories" class="news">
+        <article id="article-heat" class="left">
+          <h2>Heat wave linked to hot weather</h2>
+          <p>
+            After three years of study, city scientists agree that last summer's heat wave was
+            caused by a long spell of hot air from the south.
+          </p>
+        </article>
+        <article id="article-violin" class="right">
+          <h2>Man gets nine months for stealing a violin</h2>
+          <p>
+            The thief who took a rare violin from the town museum was sentenced on Monday. The
+            violin was found in his garden shed, unharmed.
+          </p>
+        </article>
+      </div>
+      <p>More local news is posted every weekday morning.</p>
+    </main>
+  </body>
+</html>
