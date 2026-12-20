@@ -33,6 +33,8 @@ Empty titles are left to [`static/document-title`](../static/document-title.md).
 
 Scanning one page never fires this rule. Scan several pages (a list of URLs, or `--crawl`) to use it.
 
+**In Playwright tests**, the [`@clear-a11y/playwright`](../../playwright.md#page-titles-across-a-test) reporter runs the same comparison over the titles every test recorded (one view per scan, and per navigation with `autoScan: 'navigation'`). It takes pages in address order, since tests finish in any order, so the finding lands on the same page in every run.
+
 The rule id is under `at/`, with the other page-title rules, but the finding's `engine` is `runner`: the runner's site pass produces it, not engine-at. It runs only when engine-at is part of the scan (`--engines at`).
 
 ## Who it affects

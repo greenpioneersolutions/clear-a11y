@@ -102,6 +102,20 @@ test.describe('autoScan navigation', () => {
     const found = a11y.findings().find((f) => f.target.selector === '#step-two');
     expect(found?.page.url).toMatch(/\/static\/ok\.html\?step=2$/);
   });
+
+  test('records titles across client-side route changes', async ({ page, a11y }) => {
+    await page.goto('at/page-title-route-unchanged.html');
+    await a11y.settled();
+    // The app's router changes the address and the heading, but never the title.
+    await page.getByRole('link', { name: 'Account settings' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Account settings');
+    await a11y.settled();
+    const stale = a11y.findings().filter((f) => f.ruleId === 'at/page-title-route-unchanged');
+    expect(stale.map((f) => new URL(f.page.url).pathname)).toEqual([
+      '/at/page-title-route-unchanged.html',
+    ]);
+    expect(stale[0]?.evidence.data?.['to']).toMatch(/\/at\/page-title-route-unchanged\/settings$/);
+  });
 });
 
 test.describe('autoScan end', () => {
