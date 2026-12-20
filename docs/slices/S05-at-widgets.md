@@ -84,7 +84,7 @@ Expected entries use `layer: "at"` or `layer: "widgets"`, real selectors and `ru
 
 ## Docs to update
 
-`docs/rules/at/*.md`, `docs/rules/widgets/*.md`, both engine READMEs (including Guidepup opt-in steps), `docs/DECISIONS.md` (APG-vs-WCAG tier policy, which axe overlaps are skipped).
+`docs/rules/at/*.md`, `docs/rules/widgets/*.md`, both engine READMEs (including Guidepup opt-in steps), `docs/decisions/` (APG-vs-WCAG tier policy, which axe overlaps are skipped).
 
 ## Acceptance criteria
 
@@ -104,7 +104,7 @@ Expected entries use `layer: "at"` or `layer: "widgets"`, real selectors and `ru
 - **Tiers:** `violation` deterministic, high certainty; `likely`; `needs-review` with a yes/no `question`.
 - **Generators:** `nx g @clear-a11y/workspace-plugin:engine at`, `... engine widgets`, then `:rule` per rule. Run `pnpm nx sync`.
 - **Offline:** localhost fixtures; no screen reader required.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`. Only registry lines in `runner/src/engines.ts`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`. Only registry lines in `runner/src/engines.ts`.
 
 ### Pitfalls and hints
 

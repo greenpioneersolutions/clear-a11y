@@ -36,7 +36,7 @@ Both criteria are always reported together: if no text identifies the field, the
 - `packages/engines/states/src/lib/engine.ts`: `checkRenderedErrors` (default page) and the after-submit branch in `checkForms`.
 - `packages/engines/states/test/engine.integration.test.ts`: barrier and correct-pattern cases.
 - Fixtures (`fixtures/site/states/`, `fixtures/expected/states/`): `error-color-only.html` (after submit, generic summary), `error-color-only-rendered.html` (loads with errors, generic summary), `error-color-only-ok.html` (after submit, summary that names and links each field, red border), `error-color-only-inline-ok.html` (after submit, generic summary plus linked inline text), `error-color-only-rendered-ok.html` (loads with errors, summary links plus inline text).
-- `docs/rules/states/error-color-only.md`, `docs/rules/states/error-not-in-text.md` (cross-link), `docs/DECISIONS.md`.
+- `docs/rules/states/error-color-only.md`, `docs/rules/states/error-not-in-text.md` (cross-link), `docs/decisions/`.
 
 ## Tests
 

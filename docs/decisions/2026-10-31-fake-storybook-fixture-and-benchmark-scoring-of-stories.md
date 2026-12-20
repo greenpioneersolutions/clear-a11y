@@ -1,0 +1,5 @@
+## 2026-10-31: Fake Storybook fixture and benchmark scoring of stories
+
+- **Decision:** `fixtures/repos/storybook-sample/storybook-static/` is a hand-written, format-compatible stand-in (Storybook 8 `index.json` `v: 5`, 8 stories + 2 docs entries; `iframe.html` renders the story by `id` asynchronously into `#storybook-root` with plain JS). `expected.json` adds story issues (`story` + `selector`, scored like site issues on that story) next to source issues (`file` + `line`), and `correctStories`. The repo benchmark now runs the runner's full `scanRepo` (never `--boot`) and reports recall by layer and the number of stories. `static-app-sample` (dev script `node server.mjs --port 0`) is used by integration tests only, not by the benchmark, so the benchmark never executes fixture code outside the browser.
+- **Why:** Offline, light CI; no Storybook or framework install; same scoring rules as the site benchmark.
+- **Alternatives:** A real `storybook build` output checked in (megabytes of bundles, needs a toolchain to regenerate).

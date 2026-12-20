@@ -1,0 +1,6 @@
+## 2026-12-04: AI recommendations are opt-in and always marked (ADR 0020)
+
+- **Decision:** ADR number 0020. ADRs up to 0019 are on `main` (0019 is the human verdict layer from guided review).
+- **Decision:** New config key `ai.recommend` (default `false`) and CLI flag `--recommend` on `scan` and `retest`. Off: the JSON schema sent to the model has no `suggestion` field, and findings carry the verdict and a short reason only. On: each failing element gets `evidence.data.recommendation` (`text`, `aiGenerated: true`, `provider`, `model`, `judge`), `fix` starts with `AI-generated suggestion: "…"`, the HTML report shows a separate "AI-generated suggestion" entry, SARIF adds `properties.suggestion` and `aiGenerated`, and text output adds one marked line. Set judges give one suggestion per member, written to work together. See [ADR 0020](../adr/0020-ai-recommendations.md).
+- **Why:** Suggested text saves time but is the model's opinion; it must be the user's choice, cost nothing when off, and never read as Clear A11Y's own advice or move a tier.
+- **Alternatives:** Always ask and hide in the report (still costs tokens and stores generated text); a new `Finding.suggestion` field (public schema change for an opt-in AI feature); letting confident suggestions raise the tier (a suggestion is not evidence).

@@ -54,7 +54,7 @@ Generators for apps or non-engine libraries (use official `@nx/*` generators), t
 
 - `tools/workspace-plugin/**` (package.json, `generators.json`, `src/index.ts`, `src/utils/names.ts`, `src/generators/{engine,rule,fixture}/{<name>.ts,<name>.spec.ts,schema.json,schema.d.ts,files/**}`)
 - Root `package.json` (devDependency `@clear-a11y/workspace-plugin: workspace:*`), `tsconfig.json` references (via `nx sync`)
-- `docs/DECISIONS.md` (module format decision, see Notes)
+- `docs/decisions/` (module format decision, see Notes)
 
 ## Tests
 
@@ -76,7 +76,7 @@ The generators produce fixtures; this slice commits none. Example output for `ru
 ## Docs to update
 
 - `tools/workspace-plugin/README.md`: each generator, its options and an example.
-- `docs/DECISIONS.md`: plugin module format; rule docs location (`docs/rules/<engine>/<rule>.md`).
+- `docs/decisions/`: plugin module format; rule docs location (`docs/rules/<engine>/<rule>.md`).
 - `AGENTS.md` Commands already lists `nx g @clear-a11y/workspace-plugin:rule <name>`; correct the flags if they differ.
 
 ## Acceptance criteria
@@ -100,7 +100,7 @@ The generators produce fixtures; this slice commits none. Example output for `ru
 
 ### Pitfalls and hints
 
-- Nx loads local plugins through its own transpiler, which is most reliable with CommonJS. Making this one package `"type": "commonjs"` with a `build` (`@nx/js:tsc`) that copies `files/**` templates into `dist`, and pointing `generators.json` at `./dist/...`, is a safe choice. Record it in `docs/DECISIONS.md`. If you do that, `nx g` needs the plugin built first; document `pnpm nx build workspace-plugin` in its README (or make generators resolve from source and prove it works).
+- Nx loads local plugins through its own transpiler, which is most reliable with CommonJS. Making this one package `"type": "commonjs"` with a `build` (`@nx/js:tsc`) that copies `files/**` templates into `dist`, and pointing `generators.json` at `./dist/...`, is a safe choice. Record it in `docs/decisions/`. If you do that, `nx g` needs the plugin built first; document `pnpm nx build workspace-plugin` in its README (or make generators resolve from source and prove it works).
 - Template files must not be picked up by `tsc` or ESLint: use the `.template` suffix and exclude `files/**` from `tsconfig.lib.json`.
 - Use `generateFiles` + `formatFiles`; use `names()` from `@nx/devkit` for casing.
 - The generated engine's `vitest.config.mts` must include `resolve: { conditions: ['@clear-a11y/source', ...] }`, or tests will import `dist/`.

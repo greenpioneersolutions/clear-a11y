@@ -1,0 +1,5 @@
+## 2026-12-04: The overlay dogfood runs in two parts
+
+- **Decision:** (1) The overlay must pass every engine with zero findings of any tier on `fixtures/site/blank.html`, in the item view with a focus path and in the new-issue form. (2) On real fixture pages (`keyboard/ok.html`, `keyboard/skip-link-missing.html`), the page's own findings with the overlay showing must equal the findings without it.
+- **Why:** axe-core works out a text's background from the stack of elements under each line. For text in a fixed layer, that stack includes whatever page content happens to be underneath. On a busy page axe can return "partially overlaps other elements" (a needs-review contrast item) for overlay text, depending on fonts, window size and where page boxes fall. That comes from how the check measures, not from the overlay's colours. Rendering the panel in an iframe would avoid it, but `engine-static` doesn't scan iframes, so the check would pass without testing anything.
+- **Alternatives:** One zero-findings scan of a busy page (fails or passes depending on geometry); an iframe panel (the check passes without testing anything).

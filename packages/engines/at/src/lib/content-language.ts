@@ -4,7 +4,7 @@ import type { LanguageDetector } from './language-detector.js';
  * Pure decisions shared by at/page-language-mismatch (3.1.1) and at/part-language-mismatch
  * (3.1.2): does a piece of text read as a different language from the `lang` it inherits?
  * Thresholds were chosen against the W3C ACT and GDS language examples and every seeded page
- * (docs/DECISIONS.md, 2026-12-13).
+ * (docs/decisions/2026-12-13-content-language-is-checked-with-an-offline-n-gram-detector.md).
  */
 
 /** Fewest letters for all the text an element's `lang` covers, read as one piece (the page, or a part). */

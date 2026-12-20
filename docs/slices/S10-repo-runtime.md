@@ -65,7 +65,7 @@ Building Storybook, installing dependencies, Docker sandboxes for untrusted repo
 
 ## Docs to update
 
-`packages/repo/README.md` (runtime modes, safety: when repo code runs, opt-in flags), CLI README, fixtures README (fake Storybook contract), `docs/DECISIONS.md` (no auto-install, no auto-build, opt-in dev server).
+`packages/repo/README.md` (runtime modes, safety: when repo code runs, opt-in flags), CLI README, fixtures README (fake Storybook contract), `docs/decisions/` (no auto-install, no auto-build, opt-in dev server).
 
 ## Acceptance criteria
 
@@ -84,7 +84,7 @@ Building Storybook, installing dependencies, Docker sandboxes for untrusted repo
 - **Tiers:** unchanged; findings come from existing engines.
 - **Untrusted repos:** running a repo's dev server runs its code: opt-in only, never install, bind to localhost.
 - **Offline:** no real Storybook build, no package installs, no network; localhost only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

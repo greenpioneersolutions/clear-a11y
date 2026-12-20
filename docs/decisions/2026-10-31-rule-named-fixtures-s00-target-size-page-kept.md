@@ -1,0 +1,3 @@
+## 2026-10-31: Rule-named fixtures; S00 target-size page kept
+
+- **Decision:** Fixture pages are named after their rule (the generator's convention) rather than the slice's suggested names (`reflow-fixed-width.html`, ...). The rule generator refuses to overwrite the existing `visual/target-size.html`, so the S00 page and its expected file were moved aside while generating `visual/target-size` and restored afterwards; only `target-size-ok.html` is new. `visual/target-size-inline-link-ok.html` was added with the fixture generator. A small generated texture, `fixtures/site/_assets/pale-photo.png` (240 x 120, made by a deterministic script, no third-party content), backs the image contrast fixtures.

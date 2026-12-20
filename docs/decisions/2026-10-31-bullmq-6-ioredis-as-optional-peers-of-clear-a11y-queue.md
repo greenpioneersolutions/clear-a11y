@@ -1,0 +1,5 @@
+## 2026-10-31: BullMQ 6 + ioredis as optional peers of @clear-a11y/queue
+
+- **Decision:** Catalog `bullmq: ^6.5.0`, `ioredis: ^5.11.1`. BullMQ 6 makes `ioredis` a peer dependency. In `@clear-a11y/queue` both are optional `peerDependencies` (and devDependencies for tests), loaded with dynamic `import()` only by `createBullQueue`; the server lists them as dependencies. Cancellation is a `cancelledAt` marker in the job's data (BullMQ has no cancelled state); a cancelled waiting job is discarded when a worker fetches it, and BullMQ's stalled checker replaces `recoverStale`. The adapter is typed against a structural subset of BullMQ so a fake (in `packages/queue/test/fake-bullmq.ts`) runs the full contract suite without Redis. The Redis contract suite runs only when `REDIS_URL` is set and logs a skip line otherwise.
+- **Why:** The SQLite path and the desktop app never load or install-require Redis libraries; contributors and CI never need Redis.
+- **Alternatives:** `ioredis-mock` (unreliable with BullMQ's Lua scripts, per the slice); hard dependencies (heavier installs for everyone).
