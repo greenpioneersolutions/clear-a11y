@@ -609,6 +609,49 @@ describe('engine-at (integration)', () => {
       expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
       expect(await scan('at/part-language-mismatch-ok.html')).toEqual([]);
     });
+
+    it.each([
+      ['cyrillic', 'Cyrl'],
+      ['arabic', 'Arab'],
+      ['han', 'Hani'],
+      ['ethiopic', 'Ethi'],
+    ])(
+      'finds an English lang on a page in the %s script, and not on its correct pattern',
+      async (name, script) => {
+        const findings = await scan(`at/page-language-script-${name}.html`);
+        const f = expectFinding(findings, {
+          ruleId: 'at/page-language-mismatch',
+          selector: 'html',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          basis: 'script',
+          declared: 'en',
+          foundScript: script,
+        });
+        expect(await scan(`at/page-language-script-${name}-ok.html`)).toEqual([]);
+      },
+    );
+
+    it('asks about a short page in another script', async () => {
+      const findings = await scan('at/page-language-script-short.html');
+      const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({ basis: 'script', foundScript: 'Thai', letters: 8 });
+      expect(await scan('at/page-language-script-short-ok.html')).toEqual([]);
+    });
+
+    it('asks when the page metadata names another language and the text is too short', async () => {
+      const findings = await scan('at/page-language-claims.html');
+      const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({ basis: 'claims', declared: 'en', claimed: 'fr' });
+      const sources = (f.evidence.data?.['claims'] as Array<{ source: string }>).map(
+        (c) => c.source,
+      );
+      expect(sources).toEqual(expect.arrayContaining(['content-language', 'og:locale']));
+      expect(await scan('at/page-language-claims-ok.html')).toEqual([]);
+    });
   });
 
   it('honors probe limits from config', async () => {

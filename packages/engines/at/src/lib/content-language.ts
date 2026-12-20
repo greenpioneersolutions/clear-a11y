@@ -140,6 +140,84 @@ export interface JudgeOptions {
   maxRatio?: number;
 }
 
+/** Why a piece of text wasn't judged against its `lang`. */
+export type UncheckedReason =
+  /** No usable `lang`. */
+  | 'no-lang'
+  /** `lang` names a language the detector doesn't know. */
+  | 'unsupported-language'
+  /** Fewer letters than the check needs. */
+  | 'too-little-text'
+  /** Most of the text is in a script the detector doesn't model for `lang`'s language. */
+  | 'other-script'
+  /** Short text that is all capitalised words: a name or a title. */
+  | 'name'
+  /** The detector isn't sure. */
+  | 'unsure';
+
+/** What the detector says about a piece of text and its `lang`, in full. */
+export type LanguageAssessment =
+  /** A different language, clearly: `judgeLanguage` reports this. */
+  | { kind: 'mismatch'; verdict: LanguageVerdict }
+  /** The detector reliably reads `lang`'s language, or a close neighbour of it. */
+  | { kind: 'match'; declared: string; letters: number }
+  /**
+   * The detector reliably reads another language, but `lang`'s language scores too close to it
+   * (above the margin) to report on the text alone.
+   */
+  | { kind: 'borderline'; declared: string; detected: string; letters: number; ratio: number }
+  /** Not judged. */
+  | { kind: 'unchecked'; reason: UncheckedReason; declared?: string; letters?: number };
+
+/**
+ * Does `text` read as a different language from `lang`? The full answer: a clear mismatch, a
+ * match, a borderline result, or why the text couldn't be judged. Other signals (the page's
+ * other language claims, #209) build on the borderline and unchecked results.
+ */
+export function assessLanguage(
+  text: string,
+  lang: string | null | undefined,
+  detector: LanguageDetector,
+  options: JudgeOptions,
+): LanguageAssessment {
+  const declared = primaryLanguage(lang);
+  if (!declared) return { kind: 'unchecked', reason: 'no-lang' };
+  if (!detector.languages.has(declared))
+    return { kind: 'unchecked', reason: 'unsupported-language', declared };
+  const clean = cleanForDetection(text);
+  const letters = countLetters(clean);
+  if (letters < options.minLetters)
+    return { kind: 'unchecked', reason: 'too-little-text', declared, letters };
+  if (!scriptFits(clean, declared))
+    return { kind: 'unchecked', reason: 'other-script', declared, letters };
+  if (letters < LONG_LETTERS && looksLikeName(clean))
+    return { kind: 'unchecked', reason: 'name', declared, letters };
+  const guess = detector.detect(clean);
+  if (!guess.reliable || !guess.language)
+    return { kind: 'unchecked', reason: 'unsure', declared, letters };
+  if (closeLanguages(guess.language, declared)) return { kind: 'match', declared, letters };
+  const top = guess.scores[guess.language] ?? 0;
+  if (top <= 0) return { kind: 'unchecked', reason: 'unsure', declared, letters };
+  const ratio = Math.round(((guess.scores[declared] ?? 0) / top) * 100) / 100;
+  const exact = (guess.scores[declared] ?? 0) / top;
+  if (exact > (options.maxRatio ?? MAX_SCORE_RATIO))
+    return { kind: 'borderline', declared, detected: guess.language, letters, ratio };
+  return {
+    kind: 'mismatch',
+    verdict: {
+      declared,
+      detected: guess.language,
+      letters,
+      ratio,
+      // Mostly capitalised words read as names (products, places, people): a person decides.
+      tier:
+        letters >= LONG_LETTERS && exact <= LIKELY_SCORE_RATIO && capitalisedShare(clean) < 0.5
+          ? 'likely'
+          : 'needs-review',
+    },
+  };
+}
+
 /**
  * Does `text` read as a different language from `lang`? Returns null when it matches, when the
  * text is too short or looks like a name, when the declared language isn't one the detector
@@ -151,29 +229,8 @@ export function judgeLanguage(
   detector: LanguageDetector,
   options: JudgeOptions,
 ): LanguageVerdict | null {
-  const declared = primaryLanguage(lang);
-  if (!declared || !detector.languages.has(declared)) return null;
-  const clean = cleanForDetection(text);
-  const letters = countLetters(clean);
-  if (letters < options.minLetters || !scriptFits(clean, declared)) return null;
-  if (letters < LONG_LETTERS && looksLikeName(clean)) return null;
-  const guess = detector.detect(clean);
-  if (!guess.reliable || !guess.language || closeLanguages(guess.language, declared)) return null;
-  const top = guess.scores[guess.language] ?? 0;
-  if (top <= 0) return null;
-  const ratio = (guess.scores[declared] ?? 0) / top;
-  if (ratio > (options.maxRatio ?? MAX_SCORE_RATIO)) return null;
-  return {
-    declared,
-    detected: guess.language,
-    letters,
-    ratio: Math.round(ratio * 100) / 100,
-    // Mostly capitalised words read as names (products, places, people): a person decides.
-    tier:
-      letters >= LONG_LETTERS && ratio <= LIKELY_SCORE_RATIO && capitalisedShare(clean) < 0.5
-        ? 'likely'
-        : 'needs-review',
-  };
+  const a = assessLanguage(text, lang, detector, options);
+  return a.kind === 'mismatch' ? a.verdict : null;
 }
 
 const displayNames = new Intl.DisplayNames(['en'], { type: 'language' });

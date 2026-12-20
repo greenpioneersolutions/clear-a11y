@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-script-han.html",
+  "title": "营业时间：河边面包店",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-script-han#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page is written in Chinese (Han characters) but <html lang> says English, so screen readers read it with English pronunciation or skip it.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}
