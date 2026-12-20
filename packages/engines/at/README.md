@@ -41,7 +41,7 @@ The engine mutates the page, so the runner gives it a fresh page load per state.
 | `at/state-missing`                     | 4.1.2               | `violation`               | No tab in a tablist is `aria-selected="true"`                                      |
 | `at/role-missing`                      | 4.1.2               | `likely`                  | Focusable element with a click handler and no role                                 |
 | `at/placeholder-only-label`            | 3.3.2, 1.3.1, 4.1.2 | `likely`                  | Text field named only by its placeholder; menu with no label or text beside it     |
-| `at/label-in-name`                     | 2.5.3               | `likely`                  | Visible label not contained in the `aria-label` name                               |
+| `at/label-in-name`                     | 2.5.3               | `likely`                  | Visible label (as drawn) not in the `aria-label` name, or split by hidden words    |
 | `at/status-message-not-announced`      | 4.1.3               | `likely`                  | Message appears after a press, nothing announced                                   |
 | `at/live-region-inserted-with-content` | 4.1.3               | `likely`                  | Live region added already holding its message                                      |
 | `at/message-disappears-too-quickly`    | 2.2.1               | `likely` / `needs-review` | Message shown on focus or a press hides itself before it can be read               |
