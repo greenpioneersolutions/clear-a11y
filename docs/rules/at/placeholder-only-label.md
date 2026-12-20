@@ -16,6 +16,10 @@ A text field (textbox, searchbox, combobox, spinbutton) whose accessible name co
 
 axe-core accepts a placeholder as an accessible name, so `engine-static` passes these fields. Human auditors log them, which is why this rule exists.
 
+A single text field next to a button whose text names what the field takes ("Search", "Find a store", "Look up", "Apply code") is not reported: the button labels it for sighted users ([G167](https://www.w3.org/WAI/WCAG22/Techniques/general/G167)), as in W3C ACT rule `e086e5`'s Passed Example 5. The button must sit just after the field (or over its end) or just below it, and the field must be the only text field in its form. A button that names only the action ("Go", "Submit", "Subscribe") doesn't say what to enter, so an email field with a "Subscribe" button and only a placeholder is still reported.
+
+A field with no name at all (no placeholder either) and no visible text beside it is [`at/field-no-label`](field-no-label.md).
+
 It also catches a visible single-choice menu (`<select>`, not `multiple`) with no accessible name and no visible text beside it, where the option it shows ("Choose a topic", "QUICKMENU") is the only hint of what it is for. That option is the menu's placeholder: it is replaced as soon as someone picks another. "Beside" means where a sighted user looks for a label: visible text ending up to 320 px before it on the same line (to its left, or to its right when the menu's text direction is right-to-left), or up to 48 px above it, including a floating label over its top edge. A menu with visible text next to it (`Country: <select>`) is labelled for sighted users and is not reported here; axe's `select-name` still reports its missing accessible name (4.1.2). A native menu that is hidden or moved off screen behind a custom dropdown is skipped.
 
 ## Who it affects
@@ -50,4 +54,4 @@ For a menu, label it too, instead of relying on its first option:
 ## Examples
 
 - Barrier: [`fixtures/site/at/placeholder-only-label.html`](../../../fixtures/site/at/placeholder-only-label.html), [`fixtures/site/static/form-missing-label.html`](../../../fixtures/site/static/form-missing-label.html) and, for a menu, [`fixtures/site/at/select-option-only-label.html`](../../../fixtures/site/at/select-option-only-label.html)
-- Correct pattern: [`fixtures/site/at/placeholder-only-label-ok.html`](../../../fixtures/site/at/placeholder-only-label-ok.html) and [`fixtures/site/at/select-option-only-label-ok.html`](../../../fixtures/site/at/select-option-only-label-ok.html)
+- Correct pattern: [`fixtures/site/at/placeholder-only-label-ok.html`](../../../fixtures/site/at/placeholder-only-label-ok.html), [`fixtures/site/at/select-option-only-label-ok.html`](../../../fixtures/site/at/select-option-only-label-ok.html) and, for a search field with a "Search" button (G167), [`fixtures/site/at/field-no-label-ok.html`](../../../fixtures/site/at/field-no-label-ok.html)
