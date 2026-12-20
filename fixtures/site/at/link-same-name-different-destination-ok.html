@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offices: links with the same name, told apart by context</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      td, th { padding: 4px 12px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern (2.4.4): the parent list item ("Products", "Services") is context for
+           each "Overview" link. -->
+      <nav aria-label="Main">
+        <ul>
+          <li>
+            Products
+            <ul>
+              <li><a href="#products">Overview</a></li>
+            </ul>
+          </li>
+          <li>
+            Services
+            <ul>
+              <li><a href="#services">Overview</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Our offices</h1>
+      <!-- Correct patterns (2.4.4). -->
+      <!-- Same name, same destination. -->
+      <p><a href="#help">Help centre</a></p>
+      <p><a href="#help">Help centre</a></p>
+      <!-- Same destination written two ways (index page, tracking parameter). -->
+      <p><a href="../index.html">Fixture index</a></p>
+      <p><a href="../?utm_source=offices">Fixture index</a></p>
+      <!-- The words next to each link in one sentence tell them apart (ACT fd3a94 Passed 5). -->
+      <p>
+        Learn about the team (<a href="#ghent">Visit us</a>) or plan a trip to the north office
+        (<a href="#leeds">Visit us</a>).
+      </p>
+
+      <h2>Price lists</h2>
+      <!-- Row headers (th scope="row") are associated with each link's cell. -->
+      <table>
+        <tr>
+          <th scope="col">Office</th>
+          <th scope="col">Price list</th>
+        </tr>
+        <tr>
+          <th scope="row">Ghent</th>
+          <td><a href="#ghent-prices">Price list (PDF)</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Leeds</th>
+          <td><a href="#leeds-prices">Price list (PDF)</a></td>
+        </tr>
+      </table>
+
+      <!-- A heading before each link tells them apart (technique H80). -->
+      <h2 id="ghent">Ghent</h2>
+      <p>Korenmarkt 1, Ghent. Open weekdays from 9:00 to 17:00.</p>
+      <p><a href="#ghent-map">Contact us</a></p>
+      <p id="ghent-prices">Ghent prices start at 40 euros an hour.</p>
+      <h2 id="leeds">Leeds</h2>
+      <p>Park Row 2, Leeds. Open weekdays from 8:30 to 16:30.</p>
+      <p><a href="#leeds-map">Contact us</a></p>
+      <p id="leeds-prices">Leeds prices start at 35 pounds an hour.</p>
+
+      <h2 id="help">Help centre</h2>
+      <p>Answers to common questions.</p>
+      <h2 id="products">Products</h2>
+      <p>What we make.</p>
+      <h2 id="services">Services</h2>
+      <p>What we do for you.</p>
+      <p id="ghent-map">Map: Korenmarkt 1, Ghent.</p>
+      <p id="leeds-map">Map: Park Row 2, Leeds.</p>
+    </main>
+  </body>
+</html>

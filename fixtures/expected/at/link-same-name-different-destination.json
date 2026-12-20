@@ -1,0 +1,23 @@
+{
+  "page": "at/link-same-name-different-destination.html",
+  "title": "Offices: links with the same name that go to different places",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/link-same-name-different-destination#1",
+      "wcag": ["2.4.4"],
+      "selector": "#contact-ghent | #contact-leeds",
+      "layer": "at",
+      "description": "Two \"Contact us\" links, each alone in its paragraph under the same heading, go to different offices.",
+      "ruleId": "at/link-same-name-different-destination"
+    },
+    {
+      "id": "at/link-same-name-different-destination#2",
+      "wcag": ["2.4.4"],
+      "selector": "#prices-ghent | #prices-leeds",
+      "layer": "at",
+      "description": "Two \"Price list (PDF)\" links in a table whose office names are not row headers go to different price lists.",
+      "ruleId": "at/link-same-name-different-destination"
+    }
+  ]
+}

@@ -72,3 +72,26 @@ export function assignedDataCells<C extends GridCell>(
       : p.col >= colEnd && p.row < rowEnd && pRowEnd > row;
   });
 }
+
+/**
+ * The text of the header cells that label one cell, the way the HTML table model associates them
+ * without a `headers` attribute: column headers above it and row headers before it, in its span.
+ * `rows` and `index` say which cell: the row it is in and its position among that row's cells.
+ * Used as a link's context for 2.4.4 (a header cell associated with the link's cell).
+ */
+export function headerTextFor<C extends GridCell>(rows: C[][], row: number, index: number): string {
+  const target = rows[row]?.[index];
+  if (!target) return '';
+  const placed = placeCells(rows);
+  const cell = placed.find((p) => p.cell === target);
+  if (!cell) return '';
+  return placed
+    .filter(
+      (p) =>
+        p.cell.kind === 'header' &&
+        p.cell.text &&
+        assignedDataCells(placed, p, true).includes(cell),
+    )
+    .map((p) => p.cell.text)
+    .join(' ');
+}

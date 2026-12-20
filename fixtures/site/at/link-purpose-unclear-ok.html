@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gazette: links whose purpose is clear in context</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      .icon-link { display: inline-block; min-width: 24px; min-height: 24px; text-align: center; }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct patterns (2.4.4). These links come before any heading, and each one's purpose
+           is clear from the link and its programmatically determined context. -->
+      <!-- The same sentence says what "Read more" is about. -->
+      <p>Everything in the shop is 20% off until Sunday. <a href="#winter-sale">Read more</a></p>
+      <!-- aria-describedby gives "Continue" its context. -->
+      <p id="report-desc">Annual report 2025: what we published this year.</p>
+      <p><a href="#annual-report" aria-describedby="report-desc">Continue</a></p>
+      <!-- Visually hidden text (technique C7) completes the name for screen readers. -->
+      <p>
+        <a href="#football"
+          >Read more<span class="visually-hidden"> about the football results</span></a
+        >
+      </p>
+      <!-- An arrow with an aria-label that says where it goes. -->
+      <p><a class="icon-link" href="#visit" aria-label="Visit the newsroom">→</a></p>
+    </header>
+    <main>
+      <h1>Gazette</h1>
+      <!-- A generic link under a heading that says what it is about (technique H80). -->
+      <h2>Weather</h2>
+      <p>Rain all weekend, clearing on Monday.</p>
+      <p><a href="#weather">More</a></p>
+      <h2 id="winter-sale">Winter sale</h2>
+      <p>Everything in the shop is 20% off until Sunday.</p>
+      <h2 id="visit">Visit us</h2>
+      <p>The newsroom is open to visitors on Fridays.</p>
+      <h2 id="football">Football results</h2>
+      <p>Ghent won 2–1 at home on Saturday.</p>
+      <h2 id="annual-report">Annual report 2025</h2>
+      <p>What we published, who read it and what it cost.</p>
+      <h2 id="weather">Weather details</h2>
+      <p>Up to 30 mm of rain on Saturday.</p>
+    </main>
+  </body>
+</html>

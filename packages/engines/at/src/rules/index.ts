@@ -1,4 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { linkSameNameDifferentDestinationRule } from './link-same-name-different-destination.js';
+import { linkPurposeUnclearRule } from './link-purpose-unclear.js';
 import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { partLanguageMismatchRule } from './part-language-mismatch.js';
 import { pageLanguageMismatchRule } from './page-language-mismatch.js';
@@ -43,6 +45,8 @@ import { complexImageNoLongDescriptionRule } from './complex-image-no-long-descr
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  linkSameNameDifferentDestinationRule,
+  linkPurposeUnclearRule,
   messageDisappearsTooQuicklyRule,
   partLanguageMismatchRule,
   pageLanguageMismatchRule,

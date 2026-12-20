@@ -2,6 +2,7 @@ import {
   detectLinkTextGeneric,
   findGenericLinkGroups,
   linkTextGenericRule,
+  withTableHeaders,
   type LinkInfo,
 } from './link-text-generic.js';
 
@@ -71,5 +72,80 @@ describe('at/link-text-generic', () => {
     ).toEqual([]);
     // A single generic link.
     expect(findGenericLinkGroups([link('#a', 'Click here', '/a')])).toEqual([]);
+  });
+
+  it('uses associated table headers and parent list items as context', () => {
+    // Row headers in <th scope="row"> tell the "Details" links apart.
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'Details', '/a', { tableHeaders: 'Link Shipping policy' }),
+        link('#b', 'Details', '/b', { tableHeaders: 'Link Returns policy' }),
+      ]),
+    ).toEqual([]);
+    // A row "header" in a <td> is not associated: only the column header is context.
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'Details', '/a', { tableHeaders: 'Link' }),
+        link('#b', 'Details', '/b', { tableHeaders: 'Link' }),
+      ]),
+    ).toHaveLength(1);
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'More', '/a', { parentItems: 'Shipping' }),
+        link('#b', 'More', '/b', { parentItems: 'Returns' }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('keeps the heading as context next to the sentence container', () => {
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'Read more', '/a', { blockText: 'Policy:', heading: 'Shipping' }),
+        link('#b', 'Read more', '/b', { blockText: 'Policy:', heading: 'Returns' }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('groups links with the same description, and normalizes destinations', () => {
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'More', '/a', { description: 'News' }),
+        link('#b', 'More', '/b', { description: 'News' }),
+      ]),
+    ).toHaveLength(1);
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'More', 'https://example.com/news/'),
+        link('#b', 'More', 'https://example.com/news?utm_campaign=x'),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('fills in table header text from the headers attribute or the table model', () => {
+    const th = (text: string, axis: 'col' | 'row' = 'col') =>
+      ({ kind: 'header', axis, text, control: false, colspan: 1, rowspan: 1 }) as const;
+    const td = (text: string) =>
+      ({ kind: 'data', axis: 'row', text, control: false, colspan: 1, rowspan: 1 }) as const;
+    const tables = [
+      [
+        [th('Policy'), th('Link')],
+        [th('Shipping', 'row'), td('Details')],
+      ],
+    ];
+    const [fromModel, fromAttr, outside] = withTableHeaders({
+      tables,
+      links: [
+        { ...link('#a', 'Details', '/a'), cell: { table: 0, row: 1, index: 1, headers: '' } },
+        {
+          ...link('#b', 'Details', '/b'),
+          cell: { table: 0, row: 1, index: 1, headers: 'Returns' },
+        },
+        link('#c', 'Details', '/c'),
+      ],
+    });
+    expect(fromModel!.tableHeaders).toBe('Link Shipping');
+    expect(fromAttr!.tableHeaders).toBe('Returns');
+    expect(outside!.tableHeaders).toBeUndefined();
+    expect(fromModel).not.toHaveProperty('cell');
   });
 });

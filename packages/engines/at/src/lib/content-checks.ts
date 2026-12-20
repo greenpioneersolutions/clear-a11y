@@ -11,10 +11,20 @@ import {
   detectComplexImageNoLongDescription,
   type ComplexImageInput,
 } from '../rules/complex-image-no-long-description.js';
+import { judgeLinkPurpose, linkPurposeUnclearRule } from '../rules/link-purpose-unclear.js';
 import {
+  findSameNameDifferentDestinationGroups,
+  linkSameNameDifferentDestinationRule,
+} from '../rules/link-same-name-different-destination.js';
+import {
+  closeContext,
   findGenericLinkGroups,
   linkTextGenericRule,
+  normalizeLinkText,
+  withTableHeaders,
   type LinkInfo,
+  type RawLink,
+  type RawLinks,
 } from '../rules/link-text-generic.js';
 import { atFinding, quote } from './findings.js';
 
@@ -38,6 +48,9 @@ interface RawComplexImage extends ComplexImageInput {
   selector: string;
   html: string;
 }
+
+/** The context a link finding reports: its close context, else the heading before it. */
+const contextOf = (link: LinkInfo) => closeContext(link) || normalizeLinkText(link.heading);
 
 /** Most complex-image findings per page, so a dashboard of charts stays readable. */
 const MAX_COMPLEX_FINDINGS = 10;
@@ -270,10 +283,14 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
     );
   }
 
-  // at/link-text-generic
-  const links = await ctx.page.evaluate((max: number): LinkInfo[] => {
+  // Link purpose (2.4.4): at/link-text-generic, at/link-same-name-different-destination and
+  // at/link-purpose-unclear read the same links and the context Understanding 2.4.4 accepts.
+  const read = await ctx.page.evaluate((max: number): RawLinks => {
     const h = window.__clearA11y!;
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    // SVG elements have no innerText; their text content is what is read.
+    const textOf = (el: Element | null | undefined) =>
+      !el ? '' : clean(el instanceof HTMLElement ? el.innerText : el.textContent);
     const byIds = (ids: string | null) =>
       clean(
         (ids ?? '')
@@ -282,15 +299,12 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
           .map((id) => document.getElementById(id)?.textContent ?? '')
           .join(' '),
       );
-    const nameOf = (el: Element) =>
-      byIds(el.getAttribute('aria-labelledby')) ||
-      clean(el.getAttribute('aria-label')) ||
+    const contentName = (el: Element) =>
       clean(
-        `${(el as HTMLElement).innerText ?? ''} ${Array.from(el.querySelectorAll('img[alt]'))
+        `${textOf(el)} ${Array.from(el.querySelectorAll('img[alt]'))
           .map((i) => i.getAttribute('alt'))
           .join(' ')}`,
-      ) ||
-      clean(el.getAttribute('title'));
+      );
     const headings = Array.from(
       document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role=heading]'),
     );
@@ -298,37 +312,157 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
       let found = '';
       for (const hd of headings) {
         if (hd.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) {
-          found = clean((hd as HTMLElement).innerText);
+          found = textOf(hd);
         }
       }
       return found;
     };
-    return Array.from(document.querySelectorAll('a[href], [role=link]'))
+    // Text inside the link hidden from everyone: display:none, visibility:hidden or `hidden`.
+    // Scripts, styles and SVG parts (an SVG <title> is display:none) are not text on the page.
+    const hiddenTextOf = (el: Element) => {
+      const parts: string[] = [];
+      const walk = (node: Element) => {
+        for (const child of Array.from(node.children)) {
+          if (!(child instanceof HTMLElement)) continue;
+          if (/^(script|style|template|noscript)$/.test(child.localName)) continue;
+          const cs = getComputedStyle(child);
+          if (child.hidden || cs.display === 'none' || cs.visibility === 'hidden') {
+            const t = clean(child.textContent);
+            if (t) parts.push(t);
+          } else {
+            walk(child);
+          }
+        }
+      };
+      walk(el);
+      return clean(parts.join(' '));
+    };
+    // Text of the list items the link's block sits in, other than the part holding the link
+    // and nested lists ("Products" above a nested "Overview").
+    const parentItemsOf = (link: Element, block: Element | null) => {
+      const out: string[] = [];
+      let item = block?.parentElement?.closest('li, [role=listitem]') ?? null;
+      while (item && out.length < 3) {
+        const own = Array.from(item.childNodes)
+          .filter(
+            (n) => !n.contains(link) && !(n instanceof Element && n.matches('ul, ol, [role=list]')),
+          )
+          .map((n) => (n instanceof Element ? textOf(n) : clean(n.textContent)))
+          .join(' ');
+        if (clean(own)) out.unshift(clean(own));
+        item = item.parentElement?.closest('li, [role=listitem]') ?? null;
+      }
+      return out.join(' ');
+    };
+    const destination = (el: Element) => {
+      const raw =
+        el.getAttribute('href') ?? el.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+      if (raw === null) return '';
+      try {
+        return new URL(raw, document.baseURI).href;
+      } catch {
+        return raw;
+      }
+    };
+    // Tables the links sit in, read once each as rows of header and data cells.
+    const tables = new Map<HTMLTableElement, number>();
+    const tableRows: RawLinks['tables'] = [];
+    const tableIndex = (t: HTMLTableElement) => {
+      const known = tables.get(t);
+      if (known !== undefined) return known;
+      const rows = Array.from(t.rows)
+        .slice(0, 200)
+        .map((row) => {
+          const cells = Array.from(row.cells);
+          const kinds = cells.map((c) => {
+            const role = c.getAttribute('role') ?? '';
+            const header =
+              role === 'columnheader' ||
+              role === 'rowheader' ||
+              (c.tagName === 'TH' && !/^(cell|gridcell|presentation|none)$/.test(role));
+            return { c, role, header };
+          });
+          const allHeaders = kinds.length > 0 && kinds.every((k) => k.header);
+          const section = row.parentElement?.tagName ?? '';
+          return kinds.map(({ c, role, header }) => {
+            const scope = (c.getAttribute('scope') ?? '').toLowerCase();
+            const axis: 'col' | 'row' =
+              role === 'columnheader' || scope === 'col' || scope === 'colgroup'
+                ? 'col'
+                : role === 'rowheader' || scope === 'row' || scope === 'rowgroup'
+                  ? 'row'
+                  : section === 'THEAD' || allHeaders
+                    ? 'col'
+                    : 'row';
+            return {
+              kind: header ? ('header' as const) : ('data' as const),
+              axis,
+              text: textOf(c),
+              control: false,
+              colspan: Math.max(1, c.colSpan || 1),
+              rowspan: Math.max(1, c.rowSpan || 1),
+            };
+          });
+        });
+      tableRows.push(rows);
+      tables.set(t, tableRows.length - 1);
+      return tableRows.length - 1;
+    };
+    const cellOf = (el: Element): RawLink['cell'] => {
+      const cell = el.closest('td, th');
+      const table = cell?.closest('table');
+      if (!(cell instanceof HTMLTableCellElement) || !table) return undefined;
+      if (/^(presentation|none)$/.test(table.getAttribute('role') ?? '')) return undefined;
+      const rowEl = cell.parentElement;
+      if (!(rowEl instanceof HTMLTableRowElement)) return undefined;
+      const row = Array.from(table.rows).indexOf(rowEl);
+      if (row < 0 || row >= 200) return undefined;
+      return {
+        table: tableIndex(table),
+        row,
+        index: Array.from(rowEl.cells).indexOf(cell),
+        headers: byIds(cell.getAttribute('headers')),
+      };
+    };
+    const links = Array.from(document.querySelectorAll('a[href], [role=link]'))
       .filter((el) => h.isVisible(el) && !el.closest('[aria-hidden=true], [inert]'))
       .slice(0, max)
-      .map((el) => {
-        const name = nameOf(el);
+      .map((el): RawLink => {
+        const labelled =
+          byIds(el.getAttribute('aria-labelledby')) || clean(el.getAttribute('aria-label'));
+        const fromContents = contentName(el);
+        const title = clean(el.getAttribute('title'));
+        const name = labelled || fromContents || title;
         const block = el.closest(
           'p, li, td, th, dd, dt, figcaption, caption, [role=listitem], [role=cell]',
         );
-        const blockText = block
-          ? clean((block as HTMLElement).innerText).replace(
-              clean((el as HTMLElement).innerText),
-              '',
-            )
-          : '';
+        const blockText = block ? textOf(block).replace(textOf(el), '') : '';
+        const description = clean(
+          `${byIds(el.getAttribute('aria-describedby'))} ${clean(el.getAttribute('aria-description'))} ${title && title !== name ? title : ''}`,
+        );
+        const cell = cellOf(el);
         return {
           selector: h.selector(el),
           name,
-          href: (el as HTMLAnchorElement).href ?? el.getAttribute('href') ?? '',
+          nameFrom: labelled ? 'attribute' : 'contents',
+          href: destination(el),
           blockText: clean(blockText),
+          parentItems: parentItemsOf(el, block),
           heading: headingBefore(el),
-          description: byIds(el.getAttribute('aria-describedby')),
+          description,
+          hiddenText: labelled ? '' : hiddenTextOf(el),
+          ...(cell ? { cell } : {}),
         };
       });
+    return { links, tables: tableRows };
   }, MAX_ELEMENTS);
+  const links = withTableHeaders(read);
+
+  // at/link-text-generic and at/link-same-name-different-destination
+  const grouped = new Set<LinkInfo>();
   for (const group of findGenericLinkGroups(links)) {
     for (const link of group.links) {
+      grouped.add(link);
       findings.push(
         atFinding(ctx, linkTextGenericRule, {
           selector: link.selector,
@@ -340,13 +474,74 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
             data: {
               linkText: link.name,
               destinations: group.hrefs,
-              context: link.blockText || link.heading,
+              context: contextOf(link),
               links: group.links.map((l) => l.selector),
             },
           },
         }),
       );
     }
+  }
+  for (const group of findSameNameDifferentDestinationGroups(links)) {
+    const [first] = group.links;
+    if (!first) continue;
+    findings.push(
+      atFinding(ctx, linkSameNameDifferentDestinationRule, {
+        selector: first.selector,
+        role: 'link',
+        name: first.name,
+        confidence: 0.5,
+        message: `${group.links.length} links are all named ${quote(first.name)}, have the same context, and go to ${group.hrefs.length} different URLs. If those pages serve different purposes, screen reader users listing the links can't tell which link is which.`,
+        question: `Do the ${group.links.length} links named ${quote(first.name)} lead to pages that serve the same purpose?`,
+        evidence: {
+          data: {
+            linkText: first.name,
+            destinations: group.hrefs,
+            context: contextOf(first),
+            links: group.links.map((l) => l.selector),
+          },
+        },
+      }),
+    );
+  }
+
+  // at/link-purpose-unclear
+  for (const link of links) {
+    const verdict = judgeLinkPurpose(link, grouped.has(link));
+    if (!verdict) continue;
+    const where = verdict.context
+      ? `Its context (${quote(verdict.context, 60)}) may or may not say where it goes.`
+      : 'Nothing around it says where it goes: no sentence, list item, table header, description or heading.';
+    const what =
+      verdict.reason === 'hidden-text'
+        ? `The link reads ${quote(link.name)}; the words that would explain it (${quote(link.hiddenText ?? '', 60)}) are hidden from everyone with display:none or visibility:hidden, so screen readers skip them too.`
+        : verdict.reason === 'symbols'
+          ? `The link's name ${quote(link.name)} has no letters or digits, so it says nothing about where the link goes.`
+          : `The link ${quote(link.name)} is generic text that says nothing about where it goes.`;
+    findings.push(
+      atFinding(ctx, linkPurposeUnclearRule, {
+        selector: link.selector,
+        role: 'link',
+        name: link.name,
+        tier: verdict.tier,
+        confidence: verdict.tier === 'likely' ? 0.8 : 0.5,
+        message: `${what} ${where} Screen reader users listing or tabbing through links hear only the name.`,
+        ...(verdict.tier === 'needs-review'
+          ? {
+              question: `Can you tell where the link ${quote(link.name)} goes from its sentence, list item, table headers or heading?`,
+            }
+          : {}),
+        evidence: {
+          data: {
+            linkText: link.name,
+            reason: verdict.reason,
+            destination: link.href,
+            ...(verdict.context ? { context: verdict.context } : {}),
+            ...(link.hiddenText ? { hiddenText: link.hiddenText } : {}),
+          },
+        },
+      }),
+    );
   }
   return findings;
 }

@@ -8,6 +8,7 @@
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
       a { color: #1a4f8b; }
       article { border-top: 1px solid #ccc; padding: 8px 0; }
+      td, th { padding: 4px 12px; text-align: left; }
     </style>
   </head>
   <body>
@@ -30,6 +31,22 @@
         <li>Shipping policy: <a href="#shipping">read more</a></li>
         <li>Returns policy: <a href="#returns">read more</a></li>
       </ul>
+      <h2>Delivery</h2>
+      <!-- Row headers (th scope="row") are associated with each "Details" link's cell. -->
+      <table>
+        <tr>
+          <th scope="col">Option</th>
+          <th scope="col">Link</th>
+        </tr>
+        <tr>
+          <th scope="row">Standard delivery</th>
+          <td><a href="#standard">Details</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Next-day delivery</th>
+          <td><a href="#next-day">Details</a></td>
+        </tr>
+      </table>
       <h2>Events</h2>
       <p id="meetup-desc">Accessibility meetup, 12 November</p>
       <a href="#meetup" aria-describedby="meetup-desc">Details</a>
