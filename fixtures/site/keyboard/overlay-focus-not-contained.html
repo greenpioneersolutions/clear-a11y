@@ -6,7 +6,8 @@
     <title>Gallery: photo viewer that lets focus out</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
-      .viewer { position: fixed; top: 20%; left: 50%; width: 400px; margin-left: -210px; padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
+      /* Fits a 320 CSS px wide screen too (1.4.10), so this page only shows its keyboard barrier. */
+      .viewer { position: fixed; top: 20%; left: max(0px, calc(50% - 210px)); width: min(400px, calc(100% - 26px)); padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
       .viewer[hidden] { display: none; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>

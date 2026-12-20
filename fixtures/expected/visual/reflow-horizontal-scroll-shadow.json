@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-horizontal-scroll-shadow.html",
+  "title": "Shop: wide promotion inside a web component",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-horizontal-scroll-shadow#1",
+      "wcag": ["1.4.10"],
+      "selector": "#wide-strip",
+      "layer": "visual",
+      "description": "At 320 CSS px wide a promotion inside a web component's shadow root keeps a 720px width and the page scrolls sideways.",
+      "ruleId": "visual/reflow-horizontal-scroll"
+    }
+  ]
+}

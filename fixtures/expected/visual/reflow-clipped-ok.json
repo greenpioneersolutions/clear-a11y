@@ -1,0 +1,6 @@
+{
+  "page": "visual/reflow-clipped-ok.html",
+  "title": "Returns: policy grows on small screens",
+  "correctPattern": true,
+  "issues": []
+}

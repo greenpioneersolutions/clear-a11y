@@ -84,6 +84,25 @@ export class VisualRun {
       ...(input.question ? { question: input.question } : {}),
     });
     // One finding per rule + target: keep the most severe.
+    this.pushFinding(finding);
+  }
+
+  /**
+   * Adds a success criterion to this run's finding of `ruleId` on `selector`, with a sentence for
+   * its message, when the same box fails a second criterion for the same reason. False when there
+   * is no such finding.
+   */
+  alsoCite(ruleId: string, selector: string, sc: string, note: string): boolean {
+    const f = this.findings.find((x) => x.ruleId === ruleId && x.target.selector === selector);
+    if (!f) return false;
+    if (!f.wcag.includes(sc)) {
+      f.wcag = [...f.wcag, sc];
+      f.message += note;
+    }
+    return true;
+  }
+
+  private pushFinding(finding: Finding): void {
     const i = this.findings.findIndex((f) => f.id === finding.id);
     const prev = this.findings[i];
     if (!prev) this.findings.push(finding);

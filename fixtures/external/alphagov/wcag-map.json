@@ -1,5 +1,5 @@
 {
-  "$comment": "Our WCAG 2.2 mapping of the GDS test list (tests.json), written from each test's name and example markup only, before any Clear A11Y scan of these pages. `wcag`: success criteria a human auditor would log, primary first. `page`: where the barrier is when the test page only links to it. `outOfScope`: why the item is not scored (Clear A11Y targets WCAG 2.2 A and AA).",
+  "$comment": "Our WCAG 2.2 mapping of the GDS test list (tests.json), written from each test's name and example markup only, before any Clear A11Y scan of these pages. `wcag`: success criteria a human auditor would log, primary first. `page`: where the barrier is when the test page only links to it. `outOfScope`: why the item is not scored (Clear A11Y targets WCAG 2.2 A and AA). `unlisted`: real barriers on the page that the source does not list, each checked by a person; findings that cite only their criteria count as outside the source's scope (not false positives), see docs/benchmark-external.md.",
   "Content": {
     "Content identified by location": { "wcag": ["1.3.3"] },
     "Plain language is not used": { "outOfScope": "WCAG 3.1.5 Reading Level is AAA." },
@@ -109,7 +109,16 @@
       "outOfScope": "Advisory: the image is decorative and hidden as intended; conflicting markup only."
     },
     "Image with no alt attribute": { "wcag": ["1.1.1"] },
-    "Background image that conveys information does not have a text alternative": { "wcag": ["1.1.1"] },
+    "Background image that conveys information does not have a text alternative": {
+      "wcag": ["1.1.1"],
+      "unlisted": [
+        {
+          "wcag": ["1.4.10"],
+          "selector": ".warning-icon",
+          "checked": "By hand (docs/benchmark-external.md, False positives; #197): .warning-icon is width: 30em plus padding-left: 40px in tests.css, 520px at 320 CSS px wide, so the page scrolls sideways. A real reflow failure the page wasn't built to show."
+        }
+      ]
+    },
     "Image has empty alt and non-empty title": { "wcag": ["1.1.1"] },
     "A distraction is present, an animated gif": { "wcag": ["2.2.2"] },
     "Image that conveys information has an empty alt attribute": { "wcag": ["1.1.1"] },

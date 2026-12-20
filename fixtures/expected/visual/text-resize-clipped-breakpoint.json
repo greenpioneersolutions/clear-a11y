@@ -10,6 +10,14 @@
       "layer": "visual",
       "description": "At 200% zoom a narrow-screen style gives the delivery note a fixed height with overflow hidden, and most of its text is cut off.",
       "ruleId": "visual/text-resize-clipped"
+    },
+    {
+      "id": "visual/text-resize-clipped-breakpoint#2",
+      "wcag": ["1.4.10"],
+      "selector": "#delivery-note",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the narrow-screen style also applies, and the delivery note is cut off (the same box as the 1.4.4 issue).",
+      "ruleId": "visual/reflow-clipped"
     }
   ]
 }

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Returns: policy grows on small screens</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      #returns-policy { margin: 0; padding: 8px; background: #f2f2f2; }
+      /* Correct pattern: on small screens the box gets a minimum height, not a fixed one, so it
+         grows with the text at 320 CSS px. */
+      @media (max-width: 400px) {
+        #returns-policy { min-height: 4.5em; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Returns</h1>
+      <p id="returns-policy">You can return anything you bought from us within 60 days, even if you have worn it outside. Pack the item in any box, print the free label from your order page and drop it at a post office. We refund the full price, including delivery, within five working days of receiving the parcel. Sale items can be returned too.</p>
+    </main>
+  </body>
+</html>

@@ -1,4 +1,8 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { reflowStickyBarsRule } from './reflow-sticky-bars.js';
+import { reflowFixedCutOffRule } from './reflow-fixed-cut-off.js';
+import { reflowContentLostRule } from './reflow-content-lost.js';
+import { reflowClippedRule } from './reflow-clipped.js';
 import { controlTextNotResizedRule } from './control-text-not-resized.js';
 import { textNotResizableRule } from './text-not-resizable.js';
 import { animatedImageWithoutPauseRule } from './animated-image-without-pause.js';
@@ -19,6 +23,10 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  reflowStickyBarsRule,
+  reflowFixedCutOffRule,
+  reflowContentLostRule,
+  reflowClippedRule,
   controlTextNotResizedRule,
   textNotResizableRule,
   animatedImageWithoutPauseRule,
