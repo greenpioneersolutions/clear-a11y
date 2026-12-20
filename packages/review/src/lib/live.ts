@@ -18,6 +18,7 @@ import {
 import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
 import { z } from 'zod';
 import { createManualFinding } from './manual.js';
+import { captureElementSnapshot } from './snapshot-capture.js';
 import { reviewOverlay } from './overlay/page.js';
 import {
   BINDING_NAME,
@@ -51,6 +52,9 @@ const MessageSchema = z.discriminatedUnion('type', [
     note: z.string().min(1).max(4000),
   }),
 ]);
+
+/** Most elements copied around a logged issue (the sanitizer keeps at most 300). */
+const SNAPSHOT_CAPTURE_LIMIT = 200;
 
 type Event = OverlayMessage | { type: 'closed' };
 
@@ -392,6 +396,10 @@ async function saveManual(
         html: e.outerHTML.replace(/\s+/g, ' ').slice(0, 200),
       };
     });
+    // A copy of the element and its surroundings for fixture drafts (sanitized before saving).
+    const snapshot = await el
+      .evaluate(captureElementSnapshot, SNAPSHOT_CAPTURE_LIMIT)
+      .catch(() => undefined);
     const finding = createManualFinding({
       page: { url: group.url, state: group.state, viewport: group.viewport },
       selector,
@@ -401,6 +409,7 @@ async function saveManual(
       ...(info.role ? { role: info.role } : {}),
       ...(info.name ? { name: info.name } : {}),
       html: info.html,
+      ...(snapshot ? { snapshot } : {}),
     });
     return { finding, message: `Saved a new issue against ${sc}. Back to the finding.` };
   } catch (err) {

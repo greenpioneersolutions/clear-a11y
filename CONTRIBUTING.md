@@ -225,6 +225,24 @@ These reports are among the most valuable contributions. Use the issue forms:
 
 Both forms ask for a **minimal HTML reproduction**: the smallest page that shows the problem. That snippet becomes a fixture in `fixtures/site/`, so the fix is measured and the problem can't quietly come back.
 
+### From a missed issue to a fixture
+
+If you found the barrier during guided review (`clear-a11y review`) and logged it with **New issue**, Clear A11Y drafts the fixture for you:
+
+```sh
+clear-a11y review .clear-a11y/review/<session id> --export-missed missed-drafts
+```
+
+For each issue you logged, `missed-drafts/` gets a fixture page (`fixtures/site/wcag/<sc>-missed-<id>.html`), its expected-findings entry (`fixtures/expected/wcag/<sc>-missed-<id>.json`), and a filled-in missed-issue report (`issues/<sc>-missed-<id>.md`). Nothing is filed or sent. The page holds only the element and its nearest meaningful ancestor, with computed styles inlined; text becomes placeholder words, and URLs, scripts, classes, data attributes and ids are removed or renamed. See [docs/review.md](docs/review.md#export-missed-issues-as-fixture-drafts) for the full list.
+
+Then:
+
+1. **Check every file** before it leaves your machine. Sanitizing is automatic, but only you can tell whether something private is left (a distinctive layout, a name in your own note). Never add real-site screenshots, credentials or auth state.
+2. **Make the draft show the barrier.** Open the page. If the barrier is about wording (a vague link, a wrong label), write text that shows it; if it needs a hover or focus style or a script, add the smallest one. The draft's notes in `README.md` say what applies.
+3. **Fill in the expected entry.** Set `layer` to the engine layer that should catch it, rename the page to say what the barrier is, and update `page` and `id` to match.
+4. **Add it to the repo** under `fixtures/`, with a correct-pattern page if the area needs one. Run `pnpm nx test fixtures` and `pnpm nx run bench:run`: the new page shows up as a miss until a rule catches it.
+5. **Or file it first**: `gh issue create --label false-negative --label needs-repro --title "missed: <criterion>" --body-file missed-drafts/issues/<page>.md`, and attach the fixture in a later PR.
+
 ## Before you open a PR
 
 Run these locally. CI runs the same checks.

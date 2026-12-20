@@ -5,6 +5,7 @@ import {
   type Finding,
   type PageRef,
 } from '@clear-a11y/core';
+import { readSnapshot } from './snapshot.js';
 
 /** Engine name of issues a tester logs by hand. */
 export const HUMAN_ENGINE = 'human';
@@ -23,6 +24,11 @@ export interface ManualFindingInput {
   note: string;
   tester: string;
   html?: string;
+  /**
+   * The element and its nearest meaningful ancestor, as captured on the page (untrusted). Stored
+   * only after sanitizing, as `evidence.data.snapshot`, for fixture drafts (`--export-missed`).
+   */
+  snapshot?: unknown;
   now?: Date;
 }
 
@@ -40,6 +46,8 @@ export function createManualFinding(input: ManualFindingInput): Finding {
   const selector = input.selector.trim();
   if (!selector) throw new Error('mark an element for the issue');
   const at = (input.now ?? new Date()).toISOString();
+  const snapshot =
+    input.snapshot === undefined ? undefined : readSnapshot(input.snapshot)?.snapshot;
   return createFinding({
     id: stableHash(
       [MANUAL_RULE_ID, selector, input.page.url, input.page.state, input.sc, at].join('|'),
@@ -57,7 +65,7 @@ export function createManualFinding(input: ManualFindingInput): Finding {
     },
     evidence: {
       ...(input.html ? { html: input.html } : {}),
-      data: { tester: input.tester, loggedAt: at },
+      data: { tester: input.tester, loggedAt: at, ...(snapshot ? { snapshot } : {}) },
     },
     message: note,
   });
