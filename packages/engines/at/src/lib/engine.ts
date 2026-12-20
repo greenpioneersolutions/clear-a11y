@@ -5,6 +5,7 @@ import { runContentChecks } from './content-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runLanguageChecks } from './language-checks.js';
+import { runPageTitleChecks } from './page-title-checks.js';
 import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
@@ -24,6 +25,7 @@ const FORM_STATES = new Set(['form-invalid', 'form-empty']);
 /** Which phases run in a state. Probes start from a fresh load, so they run once per page. */
 export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
   tree: boolean;
+  titles: boolean;
   buttons: boolean;
   forms: boolean;
   replay: boolean;
@@ -32,6 +34,8 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
   const isDefault = ctx.state === 'default' && kind === 'default';
   return {
     tree: true,
+    // The title belongs to the page, not to a state: read it once.
+    titles: isDefault,
     buttons: isDefault,
     forms: isDefault,
     replay: FORM_STATES.has(kind) && typeof ctx.stateMeta?.replay === 'function',
@@ -47,7 +51,8 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    structure checks compare computed styles with the markup (text styled as a heading or a list,
  *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
  *    language checks ask an offline n-gram detector whether text is in the language its `lang`
- *    says (page and parts);
+ *    says (page and parts); page-title checks flag default and placeholder titles, a second
+ *    `<title>` that fits better than the first, and a title that names only the site;
  *    the virtual screen reader reads the page as a screen reader would and checks what it says
  *    (reading order, heading and landmark navigation, repeated announcements). Its findings are
  *    never `violation`.
@@ -73,6 +78,7 @@ export function createAtEngine(): Engine {
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runLanguageChecks(ctx)));
+      if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);

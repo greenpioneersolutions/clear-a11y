@@ -1,4 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { pageTitleSiteNameOnlyRule } from './page-title-site-name-only.js';
+import { pageTitleMultipleRule } from './page-title-multiple.js';
+import { pageTitleDefaultRule } from './page-title-default.js';
 import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { partLanguageMismatchRule } from './part-language-mismatch.js';
 import { pageLanguageMismatchRule } from './page-language-mismatch.js';
@@ -43,6 +46,9 @@ import { complexImageNoLongDescriptionRule } from './complex-image-no-long-descr
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  pageTitleSiteNameOnlyRule,
+  pageTitleMultipleRule,
+  pageTitleDefaultRule,
   messageDisappearsTooQuicklyRule,
   partLanguageMismatchRule,
   pageLanguageMismatchRule,

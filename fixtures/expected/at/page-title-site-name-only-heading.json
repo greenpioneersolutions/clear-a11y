@@ -1,0 +1,15 @@
+{
+  "page": "at/page-title-site-name-only-heading.html",
+  "title": "Search results titled with only the site part of the heading",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-title-site-name-only-heading#1",
+      "wcag": ["2.4.2"],
+      "selector": "title",
+      "layer": "at",
+      "description": "The title \"Northwind Gardens\" is only the end of the heading \"Search results for “ferns” at Northwind Gardens\" and drops the words that say it is a search results page (ACT c4a8a4, failed example 3).",
+      "ruleId": "at/page-title-site-name-only"
+    }
+  ]
+}
