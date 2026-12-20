@@ -323,42 +323,58 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
-  it('reports nothing (any tier) on every correct-pattern page', async () => {
+  // One test per page (like engine-at's sweep), so a slow page can't time out the whole sweep.
+  describe('reports nothing (any tier) on every correct-pattern page', () => {
     const okPages = expectedPages().filter((p) => p.correctPattern);
-    expect(okPages.length).toBeGreaterThan(10);
-    for (const { page } of okPages) {
-      const findings = await scan(page);
-      expect({ page, findings: findings.map((f) => `${f.ruleId} ${f.target.selector}`) }).toEqual({
-        page,
-        findings: [],
-      });
-    }
-  }, 180_000);
 
-  it('raises no violation on barrier pages of other layers that it does not expect', async () => {
+    it('covers the fixture site', () => {
+      expect(okPages.length).toBeGreaterThan(10);
+    });
+
+    it.each(okPages.map((p) => p.page))(
+      '%s',
+      async (page) => {
+        const findings = await scan(page);
+        expect({ page, findings: findings.map((f) => `${f.ruleId} ${f.target.selector}`) }).toEqual(
+          {
+            page,
+            findings: [],
+          },
+        );
+      },
+      120_000,
+    );
+  });
+
+  describe('raises no violation on barrier pages of other layers that it does not expect', () => {
     const others = expectedPages().filter(
       (p) => !p.correctPattern && !p.page.startsWith('widgets/'),
     );
-    for (const { page } of others) {
-      // A violation is fine when it matches an issue a human auditor logged for that page.
-      const issues = (
-        JSON.parse(
-          readFileSync(join(fixturesExpectedDir(), page.replace(/\.html$/, '.json')), 'utf-8'),
-        ) as { issues: Array<{ wcag: string[]; selector: string }> }
-      ).issues;
-      const violations = (await scan(page)).filter(
-        (f) =>
-          f.tier === 'violation' &&
-          !issues.some(
-            (i) =>
-              i.wcag.some((sc) => f.wcag.includes(sc)) &&
-              i.selector.split(' | ').includes(f.target.selector),
-          ),
-      );
-      expect({
-        page,
-        violations: violations.map((f) => `${f.ruleId} ${f.target.selector}`),
-      }).toEqual({ page, violations: [] });
-    }
-  }, 180_000);
+
+    it.each(others.map((p) => p.page))(
+      '%s',
+      async (page) => {
+        // A violation is fine when it matches an issue a human auditor logged for that page.
+        const issues = (
+          JSON.parse(
+            readFileSync(join(fixturesExpectedDir(), page.replace(/\.html$/, '.json')), 'utf-8'),
+          ) as { issues: Array<{ wcag: string[]; selector: string }> }
+        ).issues;
+        const violations = (await scan(page)).filter(
+          (f) =>
+            f.tier === 'violation' &&
+            !issues.some(
+              (i) =>
+                i.wcag.some((sc) => f.wcag.includes(sc)) &&
+                i.selector.split(' | ').includes(f.target.selector),
+            ),
+        );
+        expect({
+          page,
+          violations: violations.map((f) => `${f.ruleId} ${f.target.selector}`),
+        }).toEqual({ page, violations: [] });
+      },
+      120_000,
+    );
+  });
 });
