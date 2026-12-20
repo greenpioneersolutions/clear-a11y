@@ -32,6 +32,8 @@ export interface AppFinding {
   wcag: string[];
   /** The finding has a focus path diagram. */
   focusPath: boolean;
+  /** The finding shows its reading order next to its on-screen order (1.3.2, #199). */
+  readingOrder: boolean;
   /** The finding has a needs-review question. */
   question: boolean;
 }

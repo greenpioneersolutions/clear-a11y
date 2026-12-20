@@ -1,0 +1,6 @@
+{
+  "page": "at/status-message-techniques-ok.html",
+  "title": "Correct pattern: an error in role=alert, a log in role=log, a count in role=status",
+  "correctPattern": true,
+  "issues": []
+}

@@ -480,6 +480,34 @@ describe('engine-at (integration)', () => {
       expect(f.evidence.data?.['spoken']).toBe('3');
       expect(await scan('at/status-message-partial-ok.html')).toEqual([]);
     });
+
+    it("takes a hint that is the focused button's own description as announced (PR #296)", async () => {
+      expect(await scan('at/status-message-described-ok.html')).toEqual([]);
+    });
+
+    it('finds an error, log entries and an aria-live="off" count shown silently (ARIA19, ARIA23, F103)', async () => {
+      const findings = await scan('at/status-message-techniques.html');
+      for (const selector of ['#renew-message', '#roll-1', '#copies-message'])
+        expectFinding(findings, { ruleId: 'at/status-message-not-announced', selector });
+      expect(await scan('at/status-message-techniques-ok.html')).toEqual([]);
+    });
+
+    it('asks about a routine message in role="alert" and a time warning in role="status"', async () => {
+      const findings = await scan('at/status-message-politeness.html');
+      const routine = expectFinding(findings, {
+        ruleId: 'at/status-message-politeness',
+        selector: '#basket-alert',
+      });
+      expect(routine.tier).toBe('needs-review');
+      expect(routine.evidence.data?.['urgency']).toBe('routine');
+      expect(routine.question).toMatch(/\?$/);
+      const urgent = expectFinding(findings, {
+        ruleId: 'at/status-message-politeness',
+        selector: '#hold-warning',
+      });
+      expect(urgent.evidence.data?.['urgency']).toBe('urgent');
+      expect(await scan('at/status-message-politeness-ok.html')).toEqual([]);
+    });
   });
 
   describe('messages that disappear too quickly (2.2.1, #143)', () => {

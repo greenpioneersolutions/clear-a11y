@@ -177,4 +177,36 @@ describe('at/status-message-not-announced', () => {
       detectStatusMessageNotAnnounced({ report: r, revealsSection: false }).map((m) => m.selector),
     ).toEqual(['#panel']);
   });
+
+  it("counts the control's own description as announced (found in PR #296)", () => {
+    // A "Help" button with aria-describedby shows its hint while it has focus: a screen reader
+    // reads the hint with the button, so it is not a silent status message.
+    const hint = 'You can find it in section 5 of your photocard driving licence.';
+    const r = report({
+      changedText: [],
+      shown: [msg({ selector: '#licence-hint-text', text: hint })],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({
+        report: { ...r, descriptions: [hint] },
+        revealsSection: false,
+      }),
+    ).toEqual([]);
+    // Without the description it is still reported.
+    expect(
+      detectStatusMessageNotAnnounced({ report: r, revealsSection: false }).map((m) => m.reason),
+    ).toEqual(['nothing-announced']);
+  });
+
+  it("does not let a description stand for the action's other messages", () => {
+    const hint = 'Saves a copy to your account';
+    const r = report({
+      changedText: [msg({ selector: '#save-status', text: 'Draft saved at 10:42' })],
+      shown: [msg({ selector: '#save-hint', text: hint })],
+      descriptions: [hint],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({ report: r, revealsSection: false }).map((m) => m.selector),
+    ).toEqual(['#save-status']);
+  });
 });

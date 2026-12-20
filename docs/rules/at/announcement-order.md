@@ -29,6 +29,10 @@ Screen reader users who can see the screen hear a different label than they read
 
 `likely`: the difference in order is measured, but whether it changes the meaning ([Understanding 1.3.2](https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html)) is a judgment call, and a real screen reader may phrase the name differently.
 
+## Evidence
+
+`evidence.announcement` is the name as announced; `evidence.data` has `spokenParts` (the pieces of the name in the order they are read) and `visualParts` (the same pieces in the order they are shown). The HTML report shows the two orders side by side, each piece tagged with where it sits in the other order, and lists the finding in its **Reading order** view.
+
 ## How to fix
 
 Put the pieces in the DOM in the order they are shown:

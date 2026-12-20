@@ -147,6 +147,16 @@ figcaption { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0; }
 .fp-list { margin: 0.5rem 0 0; padding-left: 1.75rem; }
 .fp-list li { margin: 0.15rem 0; }
 .fp-back-text { color: var(--back); text-decoration: underline dashed; }
+/* Reading order side by side (#199): two labelled lists that wrap to one column at 320 px. The
+   tags say in words where each item sits in the other order, so nothing depends on colour. */
+.order-compare { margin: 1rem 0 0; }
+.oc-cols { display: grid; gap: 0.75rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin-top: 0.25rem; }
+.oc-col { min-width: 0; border: 1px solid var(--border); border-radius: 4px; padding: 0.5rem 0.75rem; }
+.oc-label { margin: 0 0 0.25rem; font-size: 1rem; line-height: 1.35; font-weight: 700; }
+.oc-list { margin: 0; padding-left: 1.75rem; }
+.oc-list li { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.oc-tag { display: inline-block; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: 0.85rem; }
+.oc-moved { color: var(--text); font-weight: 700; border-style: dashed; border-color: var(--text); }
 details.evidence { margin-top: 0.75rem; }
 details.evidence > summary { cursor: pointer; font-weight: 600; min-height: 24px; padding: 0.15rem 0; }
 .note { color: var(--muted); font-style: italic; }
