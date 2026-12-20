@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Runs CI on merge-queue groups, so a merge queue can be turned on without editing this file.
+  merge_group:
 
 permissions:
   contents: read
@@ -18,25 +20,24 @@ env:
   NX_NO_CLOUD: true
   NX_DAEMON: false
 
+# The jobs run side by side; the slowest (the benchmark, or the shard holding engine-at's
+# integration tests, about 20 minutes each) sets the wall-clock time. "CI passed" fails unless
+# every other job succeeded, so it is the one check to wait for or to require.
 jobs:
-  main:
-    name: Lint, typecheck, test, build, bench
+  checks:
+    name: Checks, lint, typecheck, test, build
     runs-on: ubuntu-latest
-    # A change to the lockfile marks every project affected: about 24 minutes of integration tests
-    # plus about 16 of benchmark, which left no room under the old 45.
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Check out (full history for nx affected)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # Firefox and WebKit run the report app's fragment-focus tests in the other two engines.
-      - name: Set up pnpm, Node.js, dependencies and Playwright browsers
+      - name: Set up pnpm, Node.js, dependencies and Chromium
         uses: ./.github/actions/setup
         with:
           playwright: 'true'
-          browsers: chromium firefox webkit
 
       - name: Derive base and head SHAs for nx affected
         uses: nrwl/nx-set-shas@v4
@@ -50,9 +51,62 @@ jobs:
       - name: Lint, typecheck, test and build affected projects
         run: pnpm nx affected -t lint typecheck test build
 
-      # docs:test-integration is the docs dogfood scan, which dogfood.yml runs on every change.
-      - name: Integration and end-to-end tests for affected projects
-        run: pnpm nx affected -t test-integration e2e --exclude=docs
+  # The affected projects with test-integration or e2e targets, split across the matrix by
+  # .github/scripts/integration-shard.mjs (engine-at gets a shard to itself). Each shard builds what
+  # its projects depend on. To change the shard count, change the matrix: the script reads it.
+  integration:
+    name: Integration and e2e (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    # A change to the lockfile marks every project affected; engine-at alone takes about 20 minutes.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out (full history for nx affected)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup
+
+      - name: Derive base and head SHAs for nx affected
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Pick this shard's affected projects
+        id: plan
+        run: node .github/scripts/integration-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }}
+
+      # Firefox and WebKit only for the shard that runs the report app's fragment-focus tests.
+      - name: Install Playwright browsers
+        if: steps.plan.outputs.projects != ''
+        uses: ./.github/actions/setup
+        with:
+          dependencies: 'false'
+          playwright: 'true'
+          browsers: ${{ steps.plan.outputs.browsers }}
+
+      - name: Integration and end-to-end tests for this shard's projects
+        if: steps.plan.outputs.projects != ''
+        env:
+          PROJECTS: ${{ steps.plan.outputs.projects }}
+        run: pnpm nx run-many -t test-integration e2e --projects="$PROJECTS" --parallel=2
+
+  # The benchmark only needs the projects bench:run builds, so it runs beside the tests.
+  bench:
+    name: Benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
 
       - name: Run the benchmark
         run: pnpm nx run bench:run
@@ -147,3 +201,19 @@ jobs:
           else
             echo "No PDF benchmark results were written." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [checks, integration, bench, pdf]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every CI job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
