@@ -110,6 +110,8 @@ export function axeDrift(
         );
       continue;
     }
+    // A page whose id is static/<file> documents one of our own static engine rules, not an axe rule.
+    if (axe === undefined && doc.data['id'] === `static/${file}`) continue;
     if (axe !== file) {
       errors.push(
         axe === undefined
