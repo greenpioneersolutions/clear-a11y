@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contact us: required fields marked in text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .field { margin-bottom: 1rem; }
+      .field label { display: block; }
+      .star { color: #a4001d; }
+      input, textarea, button { font: inherit; }
+      input, textarea { padding: 6px 8px; border: 1px solid #595959; }
+      button { padding: 6px 12px; }
+      form { margin-bottom: 2rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Contact us</h1>
+      <!-- Correct pattern (the GOV.UK pattern): every field is required except the one marked
+           "(optional)". -->
+      <form id="contact-form" action="#">
+        <div class="field">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="company">Company (optional)</label>
+          <input id="company" name="company" type="text" autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label for="message">Your message</label>
+          <textarea id="message" name="message" rows="4" cols="40" required></textarea>
+        </div>
+        <button type="submit">Send message</button>
+      </form>
+
+      <h2>Newsletter</h2>
+      <!-- Correct pattern: the asterisk is explained in text before the fields. -->
+      <form id="newsletter" action="#">
+        <p><span class="star">*</span> marks a required field.</p>
+        <div class="field">
+          <label for="news-email">Email address <span class="star">*</span></label>
+          <input id="news-email" name="news-email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="news-first-name">First name <span class="star">*</span></label>
+          <input id="news-first-name" name="news-first-name" type="text" autocomplete="given-name" required />
+        </div>
+        <button type="submit">Subscribe</button>
+      </form>
+    </main>
+  </body>
+</html>

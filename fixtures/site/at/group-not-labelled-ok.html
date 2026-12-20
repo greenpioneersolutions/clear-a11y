@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create your account: option groups with their question</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      fieldset, .group { border: 1px solid #767676; margin: 0 0 1.5rem; padding: 0.5rem 1rem 1rem; }
+      legend { font-weight: 600; }
+      .question { margin: 0 0 0.25rem; }
+      label { margin-right: 1rem; }
+      input, button { font: inherit; }
+      button { padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create your account</h1>
+      <form action="#">
+        <!-- Correct pattern: the question is the legend of a fieldset around the radio buttons. -->
+        <fieldset>
+          <legend>Do you already have an account with us?</legend>
+          <label><input type="radio" name="has-account" value="yes" /> Yes</label>
+          <label><input type="radio" name="has-account" value="no" /> No</label>
+        </fieldset>
+
+        <!-- Correct pattern: a group named by its visible question with aria-labelledby. -->
+        <div class="group" role="group" aria-labelledby="contact-question">
+          <p id="contact-question" class="question">How can we contact you?</p>
+          <label><input type="checkbox" name="contact" value="email" /> Email</label>
+          <label><input type="checkbox" name="contact" value="phone" /> Phone</label>
+          <label><input type="checkbox" name="contact" value="post" /> Post</label>
+        </div>
+
+        <!-- A lone checkbox is not a group: its own label is enough. -->
+        <p><label><input type="checkbox" name="remember" /> Remember me on this device</label></p>
+
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+  </body>
+</html>
