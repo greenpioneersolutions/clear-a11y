@@ -12,8 +12,8 @@ import { appendFileSync } from 'node:fs';
 // docs:test-integration is the docs dogfood scan, which dogfood.yml runs on every change.
 const EXCLUDE = new Set(['docs']);
 
-// Run alone in a shard when affected: engine-at's integration file takes about 19 minutes and has
-// hit its 15-minute per-test timeout when it shared a runner with other browser tests.
+// Run alone in a shard when affected: engine-at's integration file takes about 19 minutes, longer
+// than everything else in a shard put together.
 const SOLO = new Set(['@clear-a11y/engine-at']);
 
 // Rough seconds per project on a GitHub-hosted runner, from CI logs (December 2026). Only the
