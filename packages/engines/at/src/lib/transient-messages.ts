@@ -30,6 +30,11 @@ export interface WatchedMessage {
   stillShownElsewhere: boolean;
   /** Removed while a new element with text appeared in the same place (a re-render, not a hide). */
   replaced: boolean;
+  /**
+   * Removed while other text in the same section, card, form or dialog changed: the action moved
+   * the view on (the next question or step), which the user started, not a timer.
+   */
+  viewChanged: boolean;
 }
 
 export interface TransientWatcher {
@@ -37,8 +42,9 @@ export interface TransientWatcher {
   mark(): void;
   /**
    * Resolves once the DOM has been quiet for `quietMs` (at least `quietMs`, at most `maxAppearMs`
-   * after `mark`), and then, if a timer, animation or transition was started since `mark`, once
-   * every new message is gone or has stayed its reading time (at most `maxMs`).
+   * after `mark`), and then, while a timer started since `mark` is still pending or an animation
+   * or transition is running, once every new message is gone or has stayed its reading time (at
+   * most `maxMs`).
    */
   wait(o: {
     quietMs: number;
@@ -65,9 +71,11 @@ declare global {
  * Runs in the page (`page.evaluate`, after load): self-contained, no imports, plain JSON results.
  * A MutationObserver on children, text and the attributes that show and hide things notices text
  * that becomes visible after `mark()`; the same observer and a 50 ms poll notice when it is
- * hidden, removed or emptied again. Timers (`setTimeout`, `setInterval` of 100 ms or more) and
- * CSS animations or transitions started after `mark()` are counted, so the probe only waits for a
- * message when something could still take it away.
+ * hidden, removed or emptied again. Timers (`setTimeout`, `setInterval` of 100 ms or more)
+ * started after `mark()` are tracked until they fire or are cleared, and running CSS animations
+ * and transitions are read from `document.getAnimations()`, so the probe waits for a message only
+ * while something could still take it away. Text that changes around a message when it goes is
+ * recorded too, to tell a view the user moved on from from a message hidden on a timer.
  */
 export function installTransientWatcher(): void {
   if (window.__clearA11yTransient) return;
@@ -81,7 +89,15 @@ export function installTransientWatcher(): void {
     '[role="progressbar"], progress, [aria-busy="true"], [class*="spinner" i], [class*="loader" i], [class*="loading" i], [id*="spinner" i], [id*="loader" i], [id*="loading" i]';
   const CAROUSEL =
     '[aria-roledescription~="carousel" i], [aria-roledescription~="slide" i], [class*="carousel" i], [class*="slideshow" i], [class*="slider" i], [class*="swiper" i], [class*="marquee" i], [class*="ticker" i], marquee';
+  /** The part of the view a message belongs to: when other text in it changes as the message goes, the view moved on. */
+  const VIEW =
+    'section, article, form, fieldset, dialog, main, [role=main], [role=region], [role=dialog], [role=alertdialog], [role=tabpanel], [role=group], [role=form]';
   const MAX_ELEMENTS = 4000;
+  const MAX_CHANGES = 2000;
+  /** A text change this close to a message going (ms) went with it. */
+  const TOGETHER_MS = 150;
+  /** Nothing has been able to hide a message for this long (ms): stop waiting. */
+  const IDLE_MS = 150;
 
   const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
   const visible = (el: Element): boolean => {
@@ -99,6 +115,8 @@ export function installTransientWatcher(): void {
     /** Ancestors when it appeared: a container and its child that appear together are one message. */
     ancestors: Set<Element>;
     parent: Element | null;
+    /** Nearest section, card, form or dialog around it when it appeared (`VIEW`). */
+    view: Element | null;
     text: string;
     appearedAt: number;
     goneAt: number | null;
@@ -107,7 +125,10 @@ export function installTransientWatcher(): void {
     armed: false,
     markAt: 0,
     lastMutation: 0,
-    timers: 0,
+    /** Timers started since `mark()`: id to when they fire (Infinity for an interval). */
+    pending: new Map<unknown, number>(),
+    /** Elements whose text changed (text edited, or an element with text added) since `mark()`. */
+    changes: [] as Array<{ el: Element; at: number }>,
     /** Shown with text at `mark()`. */
     baseline: new WeakSet<Element>(),
     /** In the document at `mark()`, and whether its visibility was read (the first 4000). */
@@ -122,25 +143,45 @@ export function installTransientWatcher(): void {
 
   const origTimeout = window.setTimeout;
   const origInterval = window.setInterval;
-  const count = (delay: unknown) => {
-    if (state.armed && typeof delay === 'number' && delay >= 100) state.timers++;
+  const origClearTimeout = window.clearTimeout;
+  const origClearInterval = window.clearInterval;
+  // Timer ids are numbers in the page; typed `unknown` because Node's timer types are in scope.
+  const track = (id: unknown, delay: unknown, repeats: boolean) => {
+    if (state.armed && typeof delay === 'number' && delay >= 100)
+      state.pending.set(id, repeats ? Infinity : performance.now() + delay);
   };
   window.setTimeout = function (this: unknown, ...args: Parameters<typeof setTimeout>) {
-    count(args[1]);
-    return origTimeout.apply(this, args);
+    const id = origTimeout.apply(this, args);
+    track(id, args[1], false);
+    return id;
   } as typeof setTimeout;
   window.setInterval = function (this: unknown, ...args: Parameters<typeof setInterval>) {
-    count(args[1]);
-    return origInterval.apply(this, args);
+    const id = origInterval.apply(this, args);
+    track(id, args[1], true);
+    return id;
   } as typeof setInterval;
-  for (const type of ['animationstart', 'transitionrun'])
-    document.addEventListener(
-      type,
-      () => {
-        if (state.armed) state.timers++;
-      },
-      true,
+  window.clearTimeout = function (this: unknown, id?: number) {
+    if (id !== undefined) state.pending.delete(id);
+    return origClearTimeout.call(this, id);
+  } as typeof clearTimeout;
+  window.clearInterval = function (this: unknown, id?: number) {
+    if (id !== undefined) state.pending.delete(id);
+    return origClearInterval.call(this, id);
+  } as typeof clearInterval;
+  /** Can anything still hide a message: a timer not yet fired, or a finite animation running? */
+  const busy = (now: number): boolean => {
+    // A timer's callback runs just after its time: allow 50 ms for it.
+    for (const at of state.pending.values()) if (at + 50 > now) return true;
+    const animations = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
+    return animations.some(
+      (a) =>
+        a.playState === 'running' &&
+        Number.isFinite(Number(a.effect?.getComputedTiming().endTime ?? Infinity)),
     );
+  };
+  const changed = (el: Element | null, now: number) => {
+    if (el && state.changes.length < MAX_CHANGES) state.changes.push({ el, at: now });
+  };
 
   const checkGone = (now: number) => {
     for (const e of state.entries) {
@@ -159,6 +200,7 @@ export function installTransientWatcher(): void {
       el,
       ancestors,
       parent: el.parentElement,
+      view: el.parentElement?.closest(VIEW) ?? null,
       text: text(el),
       appearedAt: now,
       goneAt: null,
@@ -170,12 +212,17 @@ export function installTransientWatcher(): void {
     const now = performance.now();
     state.lastMutation = now;
     for (const r of records) {
-      if (r.type === 'characterData') consider(r.target.parentElement, now);
-      else if (r.type === 'attributes') consider(r.target as Element, now);
+      if (r.type === 'characterData') {
+        consider(r.target.parentElement, now);
+        changed(r.target.parentElement, now);
+      } else if (r.type === 'attributes') consider(r.target as Element, now);
       else {
         consider(r.target as Element, now);
-        for (const n of Array.from(r.addedNodes))
+        for (const n of Array.from(r.addedNodes)) {
           if (n.nodeType === Node.ELEMENT_NODE) consider(n as Element, now);
+          if ((n.textContent ?? '').trim())
+            changed(n.nodeType === Node.ELEMENT_NODE ? (n as Element) : (r.target as Element), now);
+        }
       }
     }
     checkGone(now);
@@ -195,7 +242,8 @@ export function installTransientWatcher(): void {
       });
       state.entries = [];
       state.tracked = new WeakSet();
-      state.timers = 0;
+      state.pending = new Map<unknown, number>();
+      state.changes = [];
       state.markAt = performance.now();
       state.lastMutation = state.markAt;
       state.armed = true;
@@ -215,6 +263,7 @@ export function installTransientWatcher(): void {
       const loading = new RegExp(o.loadingPattern, 'i');
       const readingMs = (t: string) =>
         Math.min(o.maxReadingMs, o.noticeMs + (t.match(words) ?? []).length * o.perWordMs);
+      let idleSince: number | null = null;
       return new Promise<void>((resolve) => {
         const tick = () => {
           const now = performance.now();
@@ -224,9 +273,13 @@ export function installTransientWatcher(): void {
             since < o.quietMs || (since < o.maxAppearMs && now - state.lastMutation < o.quietMs);
           if (appearing) return void origTimeout(tick, 25);
           checkGone(now);
-          // Nothing can take a message away without a timer, an animation or a transition.
+          // Nothing can take a message away without a pending timer, an animation or a
+          // transition. Stop once none has been there for a moment (a transition's end event may
+          // still start a timer).
+          if (busy(now)) idleSince = null;
+          else idleSince ??= now;
           const waiting =
-            state.timers > 0 &&
+            (idleSince === null || now - idleSince < IDLE_MS) &&
             state.entries.some(
               (e) =>
                 e.goneAt === null &&
@@ -266,6 +319,21 @@ export function installTransientWatcher(): void {
             Math.abs(o.appearedAt - gone) <= 150,
         );
       };
+      // Other text in its section, card, form or dialog changed as it went: the view the user
+      // acted on moved on (the next question or step), so the user removed it, not a timer.
+      const viewChanged = (e: Entry) => {
+        const gone = e.goneAt;
+        const view = e.view;
+        if (gone === null || !view) return false;
+        return state.changes.some(
+          (c) =>
+            Math.abs(c.at - gone) <= TOGETHER_MS &&
+            c.el !== e.el &&
+            !e.ancestors.has(c.el) &&
+            !e.el.contains(c.el) &&
+            view.contains(c.el),
+        );
+      };
       return top.map((e) => {
         const el = e.el;
         const selector =
@@ -282,6 +350,7 @@ export function installTransientWatcher(): void {
           inLiveRegion: !!el.closest(LIVE) || !!el.querySelector(LIVE),
           stillShownElsewhere: e.goneAt !== null && bodyText.includes(e.text),
           replaced: replaced(e),
+          viewChanged: viewChanged(e),
         };
       });
     },

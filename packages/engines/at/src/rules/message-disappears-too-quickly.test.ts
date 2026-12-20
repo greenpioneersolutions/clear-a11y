@@ -62,6 +62,21 @@ describe('at/message-disappears-too-quickly', () => {
     expect(judgeTransientMessage(msg({ text: '   ' }))).toBeNull();
   });
 
+  it('ignores a message that went when the action moved the view on (user-initiated, not a time limit)', () => {
+    // Pressing "Yes" saves the answer and shows the next question: the saved answer goes with
+    // the old question. SC 2.2.1 counts only what happens without user initiation.
+    expect(
+      judgeTransientMessage(
+        msg({
+          text: 'Your answer: Yes. Answer again to change it.',
+          visibleMs: 0,
+          viewChanged: true,
+        }),
+      ),
+    ).toBeNull();
+    expect(judgeTransientMessage(msg({ viewChanged: false }))).toBe('likely');
+  });
+
   it('recognizes loading text', () => {
     expect(isLoadingText('Loading…')).toBe(true);
     expect(isLoadingText('Saving changes')).toBe(true);

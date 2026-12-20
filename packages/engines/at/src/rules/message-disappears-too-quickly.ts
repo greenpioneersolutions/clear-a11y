@@ -52,6 +52,12 @@ export interface TransientMessage {
   inCarousel: boolean;
   /** The same text is still visible somewhere else on the page afterwards. */
   stillShownElsewhere: boolean;
+  /**
+   * It went at the same moment as other text around it (in the same section, card, form or
+   * dialog) changed: the action moved the view on (the next question, step or item), so the
+   * user, not a timer, removed it. SC 2.2.1 counts only what happens "without user initiation".
+   */
+  viewChanged?: boolean;
 }
 
 /** Messages longer than this are sections of content, not a message. */
@@ -60,13 +66,15 @@ const MAX_TEXT = 300;
 /**
  * Pure verdict for at/message-disappears-too-quickly. A message that was on screen for less than
  * its reading time is `likely`, or `needs-review` when it holds a control (it may stop its timer
- * while focused or hovered, which the probe doesn't test). Loading text, popups, carousels and
- * text that stays visible elsewhere are not messages that vanished.
+ * while focused or hovered, which the probe doesn't test). Loading text, popups, carousels,
+ * text that stays visible elsewhere and text replaced along with the view the user moved on from
+ * are not messages that vanished.
  */
 export function judgeTransientMessage(m: TransientMessage): Tier | null {
   const text = m.text.replace(/\s+/g, ' ').trim();
   if (!text || text.length > MAX_TEXT || wordCount(text) === 0) return null;
   if (m.isPopup || m.progressLike || m.inCarousel || m.stillShownElsewhere) return null;
+  if (m.viewChanged) return null;
   if (m.visibleMs >= readingTimeMs(text)) return null;
   return m.hasFocusable ? 'needs-review' : 'likely';
 }

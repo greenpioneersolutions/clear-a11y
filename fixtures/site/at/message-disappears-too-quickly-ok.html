@@ -23,7 +23,12 @@
            3. "Check availability" shows "Loading…" briefly (a loading indicator, not a message),
               then a result that stays.
            4. "Save draft" shows a short confirmation for 4 seconds, longer than the 3 seconds it
-              needs to be noticed and read. -->
+              needs to be noticed and read.
+           5. Answering a question ("Yes" or "No") shows the saved answer at once, and a moment
+              later the next question replaces the card, taking the saved answer with it. The
+              user moved the view on; no timer hides a message, so it is not a time limit
+              (SC 2.2.1: only what happens "without user initiation"). The page announces the
+              save in a status region outside the card. -->
       <p id="time-notice" class="notice" hidden>This booking is held for 15 minutes only.</p>
       <label for="visit-reference">Visit reference</label>
       <input id="visit-reference" type="text" autocomplete="off" />
@@ -37,6 +42,14 @@
 
       <button type="button" id="save">Save draft</button>
       <p id="save-status" role="status"></p>
+
+      <section class="question-card" aria-labelledby="question-heading">
+        <h2 id="question-heading" tabindex="-1">Question 1 of 2: Is the visit for a child?</h2>
+        <p id="question-answer" hidden></p>
+        <button type="button" id="answer-yes">Yes</button>
+        <button type="button" id="answer-no">No</button>
+      </section>
+      <p id="question-announcer" role="status"></p>
     </main>
     <script>
       document.getElementById('visit-reference').addEventListener('focus', () => {
@@ -69,6 +82,34 @@
           out.textContent = '';
         }, 4000);
       });
+      const questions = ['Is the visit for a child?', 'Do you need step-free access?'];
+      const answers = [];
+      let current = 0;
+      const heading = document.getElementById('question-heading');
+      const saved = document.getElementById('question-answer');
+      const showQuestion = () => {
+        heading.textContent = `Question ${current + 1} of ${questions.length}: ${questions[current]}`;
+        saved.textContent = answers[current]
+          ? `Your answer: ${answers[current]}. Answer again to change it.`
+          : '';
+        saved.hidden = !answers[current];
+      };
+      const answer = (value) => {
+        answers[current] = value;
+        // The saved answer shows at once (an optimistic update)...
+        showQuestion();
+        // ...and once the save is done, the next question replaces the card.
+        setTimeout(() => {
+          document.getElementById('question-announcer').textContent =
+            `Saved: ${value}. Next question.`;
+          if (current + 1 >= questions.length) return;
+          current += 1;
+          showQuestion();
+          heading.focus();
+        }, 50);
+      };
+      document.getElementById('answer-yes').addEventListener('click', () => answer('Yes'));
+      document.getElementById('answer-no').addEventListener('click', () => answer('No'));
     </script>
   </body>
 </html>

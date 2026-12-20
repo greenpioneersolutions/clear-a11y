@@ -216,7 +216,9 @@ describe('engine-at (integration)', () => {
       );
     });
 
-    it('accepts messages that stay, loading text and a toast that stays its reading time', async () => {
+    it('accepts messages that stay, loading text, a toast that stays its reading time and a view the user moved on', async () => {
+      // The page's question card shows "Your answer: Yes" and then the next question replaces
+      // the card: the user moved on, so it is not a time limit (SC 2.2.1).
       expect(await scan('at/message-disappears-too-quickly-ok.html')).toEqual([]);
     });
 
@@ -655,26 +657,37 @@ describe('engine-at (integration)', () => {
     expect(findings).toEqual([]);
   });
 
-  it('reports nothing on any correct-pattern page and no stray violations elsewhere', async () => {
+  // One test per page: a single sweep over every fixture page outgrew any sensible timeout, and a
+  // failure now names the page.
+  describe('reports nothing on any correct-pattern page and no stray violations elsewhere', () => {
     const pages = expectedPages();
-    expect(pages.length).toBeGreaterThan(20);
-    const problems: string[] = [];
-    for (const { page, correctPattern } of pages) {
-      const findings = await scan(page);
-      const flagged = correctPattern ? findings : findings.filter((f) => f.tier === 'violation');
-      const expected = correctPattern
-        ? []
-        : (JSON.parse(readFileSync(join(expectedDir, page.replace(/\.html$/, '.json')), 'utf-8'))
-            .issues as Array<{ selector: string; wcag: string[] }>);
-      for (const f of flagged) {
-        const matched = expected.some(
-          (i) =>
-            i.wcag.some((sc) => f.wcag.includes(sc)) &&
-            i.selector.split(' | ').some((s) => s === f.target.selector || s === '*'),
-        );
-        if (!matched) problems.push(`${page}: ${f.ruleId} [${f.tier}] on ${f.target.selector}`);
-      }
-    }
-    expect(problems, relative(process.cwd(), expectedDir)).toEqual([]);
-  }, 900_000);
+
+    it('covers the fixture site', () => {
+      expect(pages.length).toBeGreaterThan(20);
+    });
+
+    it.each(pages.map((p): [string, boolean] => [p.page, p.correctPattern]))(
+      '%s',
+      async (page, correctPattern) => {
+        const findings = await scan(page);
+        const flagged = correctPattern ? findings : findings.filter((f) => f.tier === 'violation');
+        const expected = correctPattern
+          ? []
+          : (JSON.parse(readFileSync(join(expectedDir, page.replace(/\.html$/, '.json')), 'utf-8'))
+              .issues as Array<{ selector: string; wcag: string[] }>);
+        const problems = flagged
+          .filter(
+            (f) =>
+              !expected.some(
+                (i) =>
+                  i.wcag.some((sc) => f.wcag.includes(sc)) &&
+                  i.selector.split(' | ').some((s) => s === f.target.selector || s === '*'),
+              ),
+          )
+          .map((f) => `${f.ruleId} [${f.tier}] on ${f.target.selector}`);
+        expect(problems, relative(process.cwd(), expectedDir)).toEqual([]);
+      },
+      120_000,
+    );
+  });
 });
