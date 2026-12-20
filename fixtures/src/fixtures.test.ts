@@ -15,6 +15,16 @@ const expectedFiles = walk(expectedDir).filter(
 );
 const pages = walk(siteDir).filter((f) => f.endsWith('.html'));
 
+/**
+ * Barrier pages that only an option that is off by default can find. The benchmark scans with the
+ * default config and has no per-page config, so these have no expected file (they would be a
+ * guaranteed miss) and are covered by their engine's integration tests instead. Add an expected
+ * file when the option is turned on by default.
+ *
+ * - visual/target-size-phone-toolbar.html: `visual.targetSizeNarrow` (#207 item 4).
+ */
+const NOT_SCORED = ['visual/target-size-phone-toolbar.html'];
+
 describe('fixtures', () => {
   it.each(expectedFiles.map((f) => [relative(expectedDir, f), f]))(
     '%s is valid and points at a page',
@@ -33,8 +43,9 @@ describe('fixtures', () => {
     },
   );
 
-  it('every page has an expected-findings file', () => {
+  it('every page has an expected-findings file, except pages only an opt-in setting can find', () => {
     for (const page of pages) {
+      if (NOT_SCORED.includes(relative(siteDir, page))) continue;
       expect(
         existsSync(join(expectedDir, relative(siteDir, page).replace(/\.html$/, '.json'))),
         page,
