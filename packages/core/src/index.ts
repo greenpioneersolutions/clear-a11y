@@ -1,3 +1,4 @@
+// Temporary: marks every project affected so this PR's CI exercises all shards. Reverted before merge.
 export * from './finding.js';
 export * from './tiers.js';
 export * from './rule.js';
