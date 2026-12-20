@@ -12,9 +12,11 @@ import { pageKey, RUNNER_ENGINE, shortPath } from './page-titles.js';
  *
  * - The block is on at least one other scanned page: it repeats and nothing gets past it, so the
  *   question becomes `likely`.
- * - The block is on none of at least `MIN_PAGES_TO_SETTLE` other pages of the site: it is the
- *   page's own content (a landing page's list of offers), not a repeated block, so the question is
- *   dropped and listed as resolved, with the pages compared.
+ * - The block is on none of at least `MIN_PAGES_TO_SETTLE` other pages that share a site template
+ *   (each has `MIN_BLOCK_NAMES` or more names in common with another of them): it is the page's own
+ *   content (a landing page's list of offers), not a repeated block, so the question is dropped and
+ *   listed as resolved, with the pages compared. Pages of one origin that share nothing (demos or
+ *   test pages served from one dev server) are not a site, so they never settle a question.
  * - Otherwise (a single-page scan, one other page, or a block too small to compare by name) the
  *   question stays as it is.
  *
@@ -29,7 +31,7 @@ export const SKIP_LINK_MISSING = 'keyboard/skip-link-missing';
 export const REPEAT_SHARE = 0.8;
 /** Distinct non-empty names a block needs before it is compared: fewer can match by chance. */
 export const MIN_BLOCK_NAMES = 3;
-/** Other pages of the site, without the block, needed before the question is dropped. */
+/** Other pages of the site, sharing a template and without the block, needed to drop the question. */
 export const MIN_PAGES_TO_SETTLE = 2;
 /** Confidence of a raised finding. */
 export const REPEATED_CONFIDENCE = 0.8;
@@ -142,6 +144,28 @@ export interface BlockRepetition {
   repeatedOn: string[];
   /** Other pages of the same origin that were compared. */
   compared: string[];
+  /**
+   * The compared pages that share a site template: each has at least `MIN_BLOCK_NAMES` names in
+   * common with another compared page. Only these can settle a question.
+   */
+  sitePages: string[];
+}
+
+/**
+ * The pages that share a template with another page of the list: at least `MIN_BLOCK_NAMES` names
+ * in common (a site menu, a footer). Pages that share nothing with the rest, such as unrelated demos
+ * served from one origin, are left out. Pure.
+ */
+export function templatePages(views: readonly PageControlNames[]): string[] {
+  const sets = views.map((v) => new Set(v.names));
+  const shared = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
+    let n = 0;
+    for (const name of a) if (b.has(name) && ++n >= MIN_BLOCK_NAMES) return true;
+    return false;
+  };
+  return views
+    .filter((_, i) => sets.some((other, j) => j !== i && shared(sets[i] as Set<string>, other)))
+    .map((v) => v.url);
 }
 
 /**
@@ -167,7 +191,8 @@ export function blockRepetition(
   const repeatedOn: string[] = [];
   for (const v of others.values())
     if (blockShare(block, new Set(v.names)) >= REPEAT_SHARE) repeatedOn.push(v.url);
-  return { repeatedOn, compared: [...others.values()].map((v) => v.url) };
+  const compared = [...others.values()];
+  return { repeatedOn, compared: compared.map((v) => v.url), sitePages: templatePages(compared) };
 }
 
 const listPages = (urls: readonly string[]) => {
@@ -207,8 +232,8 @@ export function notRepeatedRecord(finding: Finding, rep: BlockRepetition): PassR
     evidence: {
       data: {
         mechanism: 'not-repeated',
-        pagesCompared: rep.compared.length,
-        compared: rep.compared.slice(0, EVIDENCE_PAGES),
+        pagesCompared: rep.sitePages.length,
+        compared: rep.sitePages.slice(0, EVIDENCE_PAGES),
       },
     },
   };
@@ -217,7 +242,8 @@ export function notRepeatedRecord(finding: Finding, rep: BlockRepetition): PassR
 /**
  * The repeated-block pass after every page of a scan: each `needs-review` `skip-link-missing`
  * finding whose block is on another page of the site becomes `likely`; one whose block is on none
- * of at least `MIN_PAGES_TO_SETTLE` other pages of the site is dropped and returned as resolved.
+ * of at least `MIN_PAGES_TO_SETTLE` other pages that share a site template (`templatePages`) is
+ * dropped and returned as resolved.
  * Every other finding passes through unchanged, in order. Pure.
  */
 export function repeatedBlockPass(
@@ -233,7 +259,7 @@ export function repeatedBlockPass(
         : undefined;
     if (!rep) kept.push(f);
     else if (rep.repeatedOn.length) kept.push(raiseRepeated(f, rep));
-    else if (rep.compared.length >= MIN_PAGES_TO_SETTLE)
+    else if (rep.sitePages.length >= MIN_PAGES_TO_SETTLE)
       resolved.push({ finding: f, resolvedBy: notRepeatedRecord(f, rep) });
     else kept.push(f);
   }

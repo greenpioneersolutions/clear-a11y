@@ -9,3 +9,4 @@ export * from './robots.js';
 export * from './sitemap.js';
 export * from './sample.js';
 export * from './template.js';
+export * from './titles.js';

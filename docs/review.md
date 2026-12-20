@@ -135,6 +135,19 @@ Single-letter keys only work while focus is in the panel and not in a text field
 
 Press **New issue**, or focus the element on the page and press Alt+Shift+M. Choose the element (**Choose element on page** and click it, or **Use last focused element**), pick the WCAG success criterion, describe what is wrong and **Save issue**. It becomes a finding from engine `human`, rule `human/manual`, with the selector of the element you chose.
 
+When you save the issue, Clear A11Y captures evidence for the developer who will fix it and stores it with the issue:
+
+| Evidence           | What it is                                                                                                                                                                        | Where it is stored                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Screenshot         | The element with a 24 px margin around it (PNG; JPEG if the PNG is over 1 MB). The review panel is hidden while it is taken.                                                      | `evidence.screenshot`              |
+| Visible page       | The part of the page that was on screen (JPEG).                                                                                                                                   | `evidence.data.viewportScreenshot` |
+| Keyboard path      | The elements you moved focus through to reach the element, ending at it (at most 50). Only when you reached the element with the keyboard; a click on the page starts a new path. | `evidence.focusPath`               |
+| Accessibility tree | The element's role, accessible name, states and children, as Playwright's ARIA snapshot (at most 40 lines).                                                                       | `evidence.axTree`                  |
+
+Each part is captured on its own; one that fails is left out and never stops the issue from being saved. Turn screenshots off with `"output": { "screenshots": false }` in the config; the keyboard path and the accessibility tree are still saved. The audit report shows all of it under each logged issue. The fields are the same ones scan findings use; `clear-a11y issues` doesn't file logged issues yet, but its tickets already show these fields for the findings it files.
+
+Screenshots of the site you review are your data. They are stored as image data inside `session.json`, `audit.json` and `audit.html` in the session folder and go nowhere else: they are not in the fixture drafts below, and the session folder must not be committed.
+
 The session also keeps a sanitized copy of the element and its nearest meaningful ancestor (a landmark, form, list, table or anything with a role), with computed styles inlined, so it can become a fixture draft later. The copy is sanitized before it is saved: see the next section.
 
 ## Export missed issues as fixture drafts
@@ -203,12 +216,12 @@ The page is untrusted. The overlay only acts on real key presses and clicks, and
 
 Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
 
-| File               | What it is                                                                                                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from), group decisions, time per item, new issues (with their sanitized page copy). |
-| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                     |
-| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                           |
-| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                          |
+| File               | What it is                                                                                                                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from), group decisions, time per item, new issues (with their evidence and sanitized page copy). |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                                  |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                                        |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                                       |
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 

@@ -38,4 +38,6 @@
 
 Each **failed** example is one expected issue with the rule's A/AA conformance criteria (an ACT failed outcome means "not satisfied" for them). Each **passed** example is a passing page: findings on it are noise. An example is a fragment built to test one rule; it often has no `<title>` or landmarks. So each page's `scope` is the rule's criteria, and findings on other criteria are counted as "outside the source's scope", not as false positives or noise. The selector is `*`: the examples are small and the rule names the target.
 
+An example is built to test one rule, and a few passed examples have a second, real barrier on the same criteria. When a person has checked such a finding, it is recorded in [`scoring.json`](scoring.json), keyed by the example's path, in the same shape as the GDS `wcag-map.json`: `unlisted` (criteria, selector and a note saying who checked it and why) or `outOfScope` (a reason). An unlisted barrier takes its criteria out of the example's scope. When that leaves no criterion, as it does for the three examples recorded so far (all 4.1.2), the example is listed under "excluded" with the note instead of being scored. The generator fails if an entry names the wrong rule or example, or matches no scored example.
+
 Regenerate with `node fixtures/scripts/external-expected.mjs`.

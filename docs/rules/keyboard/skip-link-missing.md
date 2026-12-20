@@ -29,7 +29,7 @@ Keyboard-only and switch users press Tab through the same links on every page. S
 When a scan covers several pages of one site, the runner settles what one page can't: whether the block repeats.
 
 - **Repeated:** at least 80% of the block's link and control names (compared without case or extra spaces) are on another scanned page of the same site. The block is one people meet on every page, so the finding becomes `likely` (confidence 0.8), without the question. `evidence.data.repeatedOn` lists the pages.
-- **Not repeated:** the block is on none of two or more other pages of the site, like a landing page's list of offers. 2.4.1 is about blocks repeated on several pages, so the question is dropped and listed under resolved findings, with the pages compared ([ADR 0003, Amendment 3](../../adr/0003-engine-pass-records.md)).
+- **Not repeated:** the block is on none of two or more other pages that share a site template (three or more link or control names in common with another of them), like a landing page's list of offers. 2.4.1 is about blocks repeated on several pages, so the question is dropped and listed under resolved findings, with the pages compared ([ADR 0003, Amendment 3](../../adr/0003-engine-pass-records.md)).
 - **Otherwise** (a single page, only one other page, or a block with fewer than three distinct names, such as icon links) the question stays.
 
 ## How to fix

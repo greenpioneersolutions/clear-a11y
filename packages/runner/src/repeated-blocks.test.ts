@@ -6,6 +6,7 @@ import {
   distinctNames,
   MIN_PAGES_TO_SETTLE,
   normalizeName,
+  templatePages,
   repeatedBlockCheckEnabled,
   repeatedBlockPass,
   REPEATED_CONFIDENCE,
@@ -105,6 +106,7 @@ describe('blockRepetition', () => {
     expect(rep).toEqual({
       repeatedOn: [`${SITE}/stores`, `${SITE}/blog?page=2`],
       compared: [`${SITE}/stores`, `${SITE}/blog?page=2`],
+      sitePages: [`${SITE}/stores`, `${SITE}/blog?page=2`],
     });
   });
 
@@ -121,7 +123,7 @@ describe('blockRepetition', () => {
       page('/?ref=mail', MENU),
       { url: 'https://other.test/', names: distinctNames(MENU) },
     ]);
-    expect(rep).toEqual({ repeatedOn: [], compared: [] });
+    expect(rep).toEqual({ repeatedOn: [], compared: [], sitePages: [] });
   });
 
   it('counts each other page once', () => {
@@ -132,6 +134,22 @@ describe('blockRepetition', () => {
   it('leaves a block with fewer than three distinct names alone', () => {
     const f = missing('/', ['Read more', 'Read more', 'Read more', 'Next', 'Next']);
     expect(blockRepetition(f, [page('/a', ['Read more', 'Next'])])).toBeUndefined();
+  });
+});
+
+describe('templatePages', () => {
+  it('keeps the pages that share three or more names with another page', () => {
+    expect(
+      templatePages([
+        page('/a', ['Home', 'Shop', 'Help', 'One']),
+        page('/b', ['Home', 'Shop', 'Help', 'Two']),
+        page('/c', ['Home', 'Continue']),
+      ]),
+    ).toEqual([`${SITE}/a`, `${SITE}/b`]);
+  });
+
+  it('keeps none when the pages share nothing (unrelated demos on one server)', () => {
+    expect(templatePages([page('/a', ['Continue']), page('/b', ['Share', 'Close'])])).toEqual([]);
   });
 });
 
@@ -197,6 +215,16 @@ describe('repeatedBlockPass', () => {
         },
       },
     ]);
+  });
+
+  it('keeps the question when the other pages share no template: they are not one site', () => {
+    const f = missing('/');
+    const views = [
+      page('/', MENU),
+      page('/form', ['Continue']),
+      page('/article', ['Share', 'Close']),
+    ];
+    expect(repeatedBlockPass([f], views)).toEqual({ findings: [f], resolved: [] });
   });
 
   it('keeps the question when only one other page was scanned', () => {

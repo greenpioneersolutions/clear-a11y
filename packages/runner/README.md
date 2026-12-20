@@ -41,6 +41,8 @@ Some 2.4.2 checks need more than one page view, so the runner runs them (#203). 
 - **One question per shared title.** Per-page title findings that judge the same title on several pages (`at/page-title-site-name-only`, `at/page-title-multiple`, `at/page-title-route-unchanged`; see `COLLAPSIBLE_TITLE_RULES`) become one finding on the first page, naming every page (`collapseTitleQuestions`).
 - **Stale route titles.** A step like the hover-link check (`src/route-titles.ts`) runs on a fresh load of pages that have a script and a link to another route. A window-level click listener cancels the clicks the page's script doesn't take; the first link a client-side router takes is followed, and a new address and heading with the old title is [`at/page-title-route-unchanged`](../../docs/rules/at/page-title-route-unchanged.md). Its budget is a quarter of `timeoutMs`, at most 10 s.
 
+- **Recorded steps.** Flows someone else drives record their views with `@clear-a11y/crawler`'s `TitleRecorder` (address, title, heading, content hash, and a new document or a client-side route change). `staleTitleFindings(steps)` reports `at/page-title-route-unchanged` for each client-side step that kept the step before's title, and `titleViewsOfSteps(steps)` turns steps into views for `siteTitlePass`. `@clear-a11y/playwright` uses both: per test for stale titles, and across every test in its reporter. `titleChecksSelected(config.engines, only)` says whether engine-at, and so the title checks, is part of a scan.
+
 `scanUrl` alone (live mode, repo story scans) never compares pages. The benchmark runs the comparison on each fixture page set (pages in a folder inside an area, `at/page-title-duplicate/*.html`), as if the set were one scan (`applySitePasses`).
 
 ## Blocks repeated across pages
@@ -48,7 +50,7 @@ Some 2.4.2 checks need more than one page view, so the runner runs them (#203). 
 2.4.1 Bypass Blocks is about blocks repeated on several pages, and engine-keyboard sees one page, so its [`keyboard/skip-link-missing`](../../docs/rules/keyboard/skip-link-missing.md) stays a question (#206). When engine-keyboard is part of a scan, the runner reads the names of each page's links and controls once, in the default state of the first viewport (`PageScanResult.controlNames`). After the last page, `repeatedBlockPass` (in `collectScan`, next to the title pass) compares each question's block with the other pages of the same origin:
 
 - on another page too (80% of its distinct names): `likely`, with `evidence.data.repeatedOn`; the finding keeps engine-keyboard as its engine;
-- on none of two or more other pages: dropped and listed in `resolved`, settled by a pass record from engine `runner` (`mechanism: 'not-repeated'`, [ADR 0003 Amendment 3](../../docs/adr/0003-engine-pass-records.md));
+- on none of two or more other pages that share a site template (`templatePages`: three or more names in common with another of them, so unrelated pages on one origin don't count): dropped and listed in `resolved`, settled by a pass record from engine `runner` (`mechanism: 'not-repeated'`, [ADR 0003 Amendment 3](../../docs/adr/0003-engine-pass-records.md));
 - otherwise unchanged.
 
 The benchmark runs it on fixture page sets too (`applySitePasses`). `runBypassDiagnostic` runs the W3C ACT atomic rules for each bypass mechanism as an unscored diagnostic (`bench:run -- --suite=external` writes `bench-results/external/bypass-diagnostic.md`).
