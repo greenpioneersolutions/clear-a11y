@@ -1,0 +1,6 @@
+{
+  "page": "static/frame-title-unique-ok.html",
+  "title": "Correct pattern: two maps with different frame titles",
+  "correctPattern": true,
+  "issues": []
+}
