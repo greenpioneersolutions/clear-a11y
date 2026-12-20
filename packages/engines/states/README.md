@@ -92,6 +92,9 @@ When a limit is reached, the remaining candidates are logged as not explored.
 | [`states/error-not-in-text`](../../../docs/rules/states/error-not-in-text.md)             | 3.3.1, 1.4.1 | `likely`                  |
 | [`states/error-color-only`](../../../docs/rules/states/error-color-only.md)               | 1.4.1, 3.3.1 | `likely`                  |
 | [`states/valid-color-only`](../../../docs/rules/states/valid-color-only.md)               | 1.4.1        | `needs-review`            |
+| [`states/selected-color-only`](../../../docs/rules/states/selected-color-only.md)         | 1.4.1        | `likely` / `needs-review` |
+| [`states/required-color-only`](../../../docs/rules/states/required-color-only.md)         | 1.4.1        | `likely`                  |
+| [`states/color-coded-content`](../../../docs/rules/states/color-coded-content.md)         | 1.4.1, 1.3.3 | `needs-review`            |
 | [`states/expanded-state-mismatch`](../../../docs/rules/states/expanded-state-mismatch.md) | 4.1.2        | `violation` / `likely`    |
 | [`states/context-change-on-input`](../../../docs/rules/states/context-change-on-input.md) | 3.2.2        | `likely` / `needs-review` |
 

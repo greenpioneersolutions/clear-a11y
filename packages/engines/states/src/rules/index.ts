@@ -1,4 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { colorCodedContentRule } from './color-coded-content.js';
+import { requiredColorOnlyRule } from './required-color-only.js';
+import { selectedColorOnlyRule } from './selected-color-only.js';
 import { validColorOnlyRule } from './valid-color-only.js';
 import { errorColorOnlyRule } from './error-color-only.js';
 import { contextChangeOnInputRule } from './context-change-on-input.js';
@@ -8,6 +11,9 @@ import { errorNotAssociatedRule } from './error-not-associated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  colorCodedContentRule,
+  requiredColorOnlyRule,
+  selectedColorOnlyRule,
   validColorOnlyRule,
   errorColorOnlyRule,
   contextChangeOnInputRule,

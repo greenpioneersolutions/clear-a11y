@@ -1,0 +1,15 @@
+{
+  "page": "static/checkbox-no-checked-state.html",
+  "title": "Newsletter preferences: custom checkbox with no checked state",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/checkbox-no-checked-state#1",
+      "wcag": ["4.1.2"],
+      "selector": "#weekly-news",
+      "layer": "static",
+      "description": "The custom checkbox has role=checkbox but no aria-checked, so screen readers can't tell whether the newsletter is ticked.",
+      "ruleId": "static/aria-required-attr"
+    }
+  ]
+}

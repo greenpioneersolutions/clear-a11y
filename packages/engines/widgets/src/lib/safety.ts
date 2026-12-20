@@ -1,0 +1,167 @@
+import { isSameDocument, type Page } from '@clear-a11y/browser';
+import type { Driver } from './driver.js';
+
+/**
+ * Names of controls the engine never clicks or presses keys on: pressing them could change data
+ * on the site, end the session or spend money. The same words as engine-states'
+ * `DESTRUCTIVE_NAME` and engine-keyboard's overlay probe, repeated here because engines don't
+ * import each other. Names are matched with runs of whitespace collapsed to one space, so the
+ * pattern needs no unbounded whitespace quantifiers.
+ */
+const DESTRUCTIVE_NAME =
+  /\b(delete|remove|erase|destroy|deactivate|close account|log ?-? ?out|sign ?-? ?out|buy|pay|purchase|checkout|check out|place order|order now|subscribe now|unsubscribe|cancel (my )?(account|subscription|order|membership)|reset|transfer|send money|donate)\b/i;
+
+/** Longest name tested: control names are short, and it bounds the regex work on page text. */
+const MAX_NAME = 200;
+
+/** True when a control's name says pressing it could change data or spend money. Pure. */
+export function isDestructiveName(name: string): boolean {
+  return DESTRUCTIVE_NAME.test(name.slice(0, MAX_NAME).replace(/\s+/g, ' '));
+}
+
+interface SavedStorage {
+  cookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>>;
+  local: [string, string][];
+  session: [string, string][];
+}
+
+/** Runs in the page: the origin's localStorage and sessionStorage entries. */
+function readStorage(): { local: [string, string][]; session: [string, string][] } {
+  const entries = (s: Storage): [string, string][] => {
+    const out: [string, string][] = [];
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i);
+      if (k !== null) out.push([k, s.getItem(k) ?? '']);
+    }
+    return out;
+  };
+  try {
+    return { local: entries(localStorage), session: entries(sessionStorage) };
+  } catch {
+    return { local: [], session: [] };
+  }
+}
+
+/** Runs in the page: replaces the origin's storage with what was saved. */
+function writeStorage(saved: { local: [string, string][]; session: [string, string][] }): void {
+  try {
+    localStorage.clear();
+    for (const [k, v] of saved.local) localStorage.setItem(k, v);
+    sessionStorage.clear();
+    for (const [k, v] of saved.session) sessionStorage.setItem(k, v);
+  } catch {
+    // Storage blocked (sandboxed or opaque origin): nothing was written either.
+  }
+}
+
+declare global {
+  interface Window {
+    /** How many times the page called `window.open` while a guard was on. */
+    __ca11yWidgetsOpened?: number;
+  }
+}
+
+/** Runs in the page: `window.open` only counts calls, so a pressed control can't open a window. */
+function stubWindowOpen(): void {
+  window.__ca11yWidgetsOpened ??= 0;
+  window.open = () => {
+    window.__ca11yWidgetsOpened = (window.__ca11yWidgetsOpened ?? 0) + 1;
+    return null;
+  };
+}
+
+/**
+ * The safety rules for scripts that click and press keys on controls the engine knows nothing
+ * about (custom controls, unmarked widgets), the same ones engine-keyboard's overlay probe uses:
+ * requests other than GET and HEAD are aborted, navigations to another document are answered
+ * with an empty `204` (so the browser stays on the page), `window.open` does nothing, and
+ * cookies, localStorage and sessionStorage are put back before every fresh load and at the end.
+ * The guard counts the navigations it stopped, so a link-like control whose only effect is to go
+ * to another page still counts as doing something. Requests are not counted: analytics beacons
+ * and polling fire on their own or on any click, so they would make a dead control look alive.
+ */
+export class PressGuard {
+  /** Main-frame navigations to another document, answered with an empty 204. */
+  navigations = 0;
+  private saved: SavedStorage | null = null;
+  private readonly base: string;
+  private readonly route: Parameters<Page['route']>[1];
+
+  private constructor(private readonly drv: Driver) {
+    const page = drv.page;
+    // The address the page landed on (after a redirect it differs from the one requested).
+    this.base = page.url();
+    const allowed = [drv.ctx.url, this.base];
+    this.route = async (route) => {
+      const req = route.request();
+      const method = req.method().toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD') {
+        await route.abort('blockedbyclient').catch(() => undefined);
+        return;
+      }
+      let mainFrame = false;
+      try {
+        mainFrame = req.frame() === page.mainFrame();
+      } catch {
+        // Service worker requests have no frame.
+      }
+      if (
+        req.isNavigationRequest() &&
+        mainFrame &&
+        !allowed.some((u) => isSameDocument(u, req.url()))
+      ) {
+        this.navigations++;
+        await route.fulfill({ status: 204, body: '' }).catch(() => undefined);
+        return;
+      }
+      await route.fallback().catch(() => undefined);
+    };
+  }
+
+  /** Installs the guard on the driver's page. Call `dispose()` when done. */
+  static async install(drv: Driver): Promise<PressGuard> {
+    await drv.fresh();
+    const guard = new PressGuard(drv);
+    const page = drv.page;
+    guard.saved = await page
+      .context()
+      .cookies()
+      .then(async (cookies) => ({ cookies, ...(await page.evaluate(readStorage)) }))
+      .catch(() => null);
+    await page.route('**/*', guard.route);
+    await page.evaluate(stubWindowOpen).catch(() => undefined);
+    return guard;
+  }
+
+  /** Puts storage back, then a fresh load of the page with `window.open` stubbed. */
+  async fresh(): Promise<void> {
+    await this.restore();
+    await this.drv.fresh();
+    await this.drv.page.evaluate(stubWindowOpen).catch(() => undefined);
+  }
+
+  /** `window.open` calls on the current document. */
+  async opened(): Promise<number> {
+    return this.drv.page.evaluate(() => window.__ca11yWidgetsOpened ?? 0).catch(() => 0);
+  }
+
+  async dispose(): Promise<void> {
+    await this.drv.page.unroute('**/*', this.route).catch(() => undefined);
+    await this.restore();
+    // Whatever the last action left behind, the next script starts from a clean load.
+    this.drv.touch();
+  }
+
+  private async restore(): Promise<void> {
+    const saved = this.saved;
+    if (!saved) return;
+    const page = this.drv.page;
+    try {
+      await page.context().clearCookies();
+      if (saved.cookies.length) await page.context().addCookies(saved.cookies);
+      await page.evaluate(writeStorage, { local: saved.local, session: saved.session });
+    } catch {
+      // A page that went away or blocks storage: the next fresh load starts over anyway.
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "page": "states/required-color-only.html",
+  "title": "Register: required fields marked only in red",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/required-color-only#1",
+      "wcag": ["1.4.1"],
+      "selector": "#register-name-label",
+      "layer": "states",
+      "description": "The \"Full name\" field is required, and only the red colour of its label says so (F81). No asterisk, \"required\" text or icon.",
+      "ruleId": "states/required-color-only"
+    },
+    {
+      "id": "states/required-color-only#2",
+      "wcag": ["1.4.1"],
+      "selector": "#register-email-label",
+      "layer": "states",
+      "description": "The \"Email address\" field is required, and only the red colour of its label says so (F81).",
+      "ruleId": "states/required-color-only"
+    }
+  ]
+}

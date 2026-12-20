@@ -261,6 +261,68 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/custom-control-keyboard', () => {
+    it('finds custom controls a click works but no key does, and asks about a missing key', async () => {
+      const findings = await scan('widgets/custom-control-keyboard.html');
+      const rule = 'widgets/custom-control-keyboard';
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#notify' }).tier,
+      ).toBe('violation');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#copy-link' }).tier,
+      ).toBe('violation');
+      const sw = expectFinding(findings, { ruleId: rule, wcag: '4.1.2', selector: '#newsletter' });
+      expect(sw.tier).toBe('needs-review');
+      expect(sw.question).toMatch(/Space/);
+      // The GDS "Link with a role=button does not work with space bar" pattern.
+      const link = expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#continue' });
+      expect(link.tier).toBe('needs-review');
+    });
+
+    it('finds the seeded retest/after.html miss', async () => {
+      const findings = await scan('retest/after.html');
+      expectFinding(findings, {
+        ruleId: 'widgets/custom-control-keyboard',
+        wcag: '2.1.1',
+        selector: '#notify',
+      });
+      // The wishlist control handles Enter and Space.
+      expect(
+        findings.filter(
+          (f) =>
+            f.ruleId === 'widgets/custom-control-keyboard' &&
+            f.target.selector.includes('wishlist'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('accepts custom controls that handle Enter and Space', async () => {
+      expect(await scan('widgets/custom-control-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('widgets/unmarked-widget-keyboard', () => {
+    it('finds tabs, an accordion and a menu built without ARIA that only a click opens', async () => {
+      const findings = await scan('widgets/unmarked-widget-keyboard.html');
+      const rule = 'widgets/unmarked-widget-keyboard';
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#size-tabs' }).tier,
+      ).toBe('likely');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#account-toggle' }).tier,
+      ).toBe('likely');
+      const faq = expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#faq' });
+      expect(faq.tier).toBe('needs-review');
+      expect(findings.every((f) => f.tier !== 'violation')).toBe(true);
+    });
+
+    it('leaves the APG versions of the same components to their own contracts', async () => {
+      expectNoFinding(await scan('widgets/unmarked-widget-keyboard-ok.html'), {
+        ruleId: 'widgets/unmarked-widget-keyboard',
+      });
+    });
+  });
+
   it('reports nothing (any tier) on every correct-pattern page', async () => {
     const okPages = expectedPages().filter((p) => p.correctPattern);
     expect(okPages.length).toBeGreaterThan(10);

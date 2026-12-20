@@ -80,6 +80,8 @@ export interface VerdictInput {
   /** Time on screen for this visit; added to earlier visits. */
   timeSpentMs?: number;
   source?: Verdict['source'];
+  /** The group decision this verdict belongs to (see groups.ts). */
+  group?: Verdict['group'];
   now?: Date;
 }
 
@@ -101,6 +103,7 @@ export function applyVerdict(session: ReviewSession, input: VerdictInput): Revie
     decidedAt: now,
     timeSpentMs: Math.max(0, Math.round((previous?.timeSpentMs ?? 0) + (input.timeSpentMs ?? 0))),
     source: input.source ?? 'live',
+    ...(input.group ? { group: input.group } : {}),
   };
   return {
     ...session,
@@ -142,8 +145,10 @@ export interface SessionStats {
   totalTimeMs: number;
   /** Sum of time on screen of items decided live. */
   itemTimeMs: number;
-  /** Items decided live (confirmed, rejected or skipped). */
+  /** Items decided live (confirmed, rejected or skipped), not counting verdicts applied from a group. */
   liveDecided: number;
+  /** Verdicts applied from a group decision to instances the tester did not see. */
+  groupApplied: number;
   /** itemTimeMs / liveDecided, or 0. */
   averageItemMs: number;
 }
@@ -155,13 +160,15 @@ export function sessionStats(session: ReviewSession): SessionStats {
   let skipped = 0;
   let itemTimeMs = 0;
   let liveDecided = 0;
+  let groupApplied = 0;
   for (const f of findings) {
     const v = session.verdicts[f.id];
     if (!v) continue;
     if (v.verdict === 'confirmed') confirmed++;
     else if (v.verdict === 'rejected') rejected++;
     else skipped++;
-    if (v.source === 'live') {
+    if (v.group?.applied) groupApplied++;
+    else if (v.source === 'live') {
       liveDecided++;
       itemTimeMs += v.timeSpentMs;
     }
@@ -180,6 +187,7 @@ export function sessionStats(session: ReviewSession): SessionStats {
     totalTimeMs,
     itemTimeMs,
     liveDecided,
+    groupApplied,
     averageItemMs: liveDecided ? Math.round(itemTimeMs / liveDecided) : 0,
   };
 }

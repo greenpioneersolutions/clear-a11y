@@ -133,6 +133,75 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, { ruleId: 'states/error-color-only' });
   });
 
+  it('finds selected and current items shown only by colour (#200)', async () => {
+    const findings = await run('states/selected-color-only.html');
+    const tiers: Record<string, string> = {
+      '#nav-orders': 'needs-review',
+      '#tab-open': 'needs-review',
+      '#view-list': 'needs-review',
+      '#page-2': 'likely',
+    };
+    for (const [selector, tier] of Object.entries(tiers)) {
+      const f = expectFinding(findings, { ruleId: 'states/selected-color-only', selector });
+      expect(f.tier).toBe(tier);
+      expect(f.wcag).toEqual(['1.4.1']);
+      expect(f.page.state).toBe('default');
+      expect(Number(f.evidence.data?.['ratio'])).toBeLessThan(3);
+    }
+    expect(
+      expectFinding(findings, { ruleId: 'states/selected-color-only', selector: '#view-list' })
+        .evidence.data?.['channels'],
+    ).toEqual(['background']);
+    expect(
+      expectFinding(findings, { ruleId: 'states/selected-color-only', selector: '#page-2' })
+        .evidence.data?.['mark'],
+    ).toBe('class');
+    expect(findings.filter((f) => f.ruleId === 'states/selected-color-only')).toHaveLength(4);
+  });
+
+  it('finds required fields marked only by a red label (#200, F81)', async () => {
+    const findings = await run('states/required-color-only.html');
+    for (const selector of ['#register-name-label', '#register-email-label']) {
+      const f = expectFinding(findings, { ruleId: 'states/required-color-only', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data?.['channels']).toEqual(['text']);
+    }
+    expectNoFinding(findings, {
+      ruleId: 'states/required-color-only',
+      selector: '#register-phone-label',
+    });
+  });
+
+  it('asks about a colour-coded list and an instruction that names a button by colour (#200)', async () => {
+    const findings = await run('states/color-coded-content.html');
+    const list = expectFinding(findings, {
+      ruleId: 'states/color-coded-content',
+      selector: '#mushrooms',
+    });
+    expect(list.tier).toBe('needs-review');
+    expect(list.question).toBeTruthy();
+    expect([...(list.evidence.data?.['named'] as string[])].sort()).toEqual(['green', 'red']);
+    const hint = expectFinding(findings, {
+      ruleId: 'states/color-coded-content',
+      selector: '#pay-hint',
+    });
+    expect(hint.evidence.data).toMatchObject({
+      kind: 'instruction',
+      phrase: 'press the green button',
+    });
+    expect(hint.message).toContain('Pay now');
+    expect(hint.wcag).toEqual(['1.4.1', '1.3.3']);
+  });
+
+  it('asks about the colour in an instruction that also relies on shape and position (1.3.3)', async () => {
+    const findings = await run('wcag/1-3-3-sensory-characteristics.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/color-coded-content',
+      selector: '#trial-instructions',
+    });
+    expect(f.evidence.data).toMatchObject({ kind: 'instruction', hues: ['green'] });
+  });
+
   it('finds aria-expanded that never updates', async () => {
     const findings = await run('states/expanded-state-mismatch.html');
     for (const selector of ['#acc-returns', '#acc-delivery']) {
