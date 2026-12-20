@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a visit: messages that stay long enough</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; margin: 16px 0 4px; }
+      input, button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      .notice { margin: 8px 0; padding: 8px; border-left: 4px solid #1d70b8; background: #f3f2f1; }
+      [hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Book a visit</h1>
+      <!-- Correct patterns:
+           1. Focusing the reference field shows a notice that stays on the page.
+           2. "Copy booking code" shows a confirmation that stays until it is dismissed.
+           3. "Check availability" shows "Loading…" briefly (a loading indicator, not a message),
+              then a result that stays.
+           4. "Save draft" shows a short confirmation for 4 seconds, longer than the 3 seconds it
+              needs to be noticed and read.
+           5. Answering a question ("Yes" or "No") shows the saved answer at once, and a moment
+              later the next question replaces the card, taking the saved answer with it. The
+              user moved the view on; no timer hides a message, so it is not a time limit
+              (SC 2.2.1: only what happens "without user initiation"). The page announces the
+              save in a status region outside the card. -->
+      <p id="time-notice" class="notice" hidden>This booking is held for 15 minutes only.</p>
+      <label for="visit-reference">Visit reference</label>
+      <input id="visit-reference" type="text" autocomplete="off" />
+
+      <p>Your booking code is <strong>VX-4471</strong>.</p>
+      <button type="button" id="copy-code">Copy booking code</button>
+      <div id="toast-area" role="status"></div>
+
+      <button type="button" id="check">Check availability</button>
+      <p id="availability" role="status"></p>
+
+      <button type="button" id="save">Save draft</button>
+      <p id="save-status" role="status"></p>
+
+      <section class="question-card" aria-labelledby="question-heading">
+        <h2 id="question-heading" tabindex="-1">Question 1 of 2: Is the visit for a child?</h2>
+        <p id="question-answer" hidden></p>
+        <button type="button" id="answer-yes">Yes</button>
+        <button type="button" id="answer-no">No</button>
+      </section>
+      <p id="question-announcer" role="status"></p>
+    </main>
+    <script>
+      document.getElementById('visit-reference').addEventListener('focus', () => {
+        document.getElementById('time-notice').hidden = false;
+      });
+      document.getElementById('copy-code').addEventListener('click', () => {
+        const area = document.getElementById('toast-area');
+        area.innerHTML = '';
+        const toast = document.createElement('p');
+        toast.className = 'notice';
+        toast.textContent = 'Booking code copied to your clipboard ';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = 'Dismiss';
+        close.addEventListener('click', () => toast.remove());
+        toast.append(close);
+        area.append(toast);
+      });
+      document.getElementById('check').addEventListener('click', () => {
+        const out = document.getElementById('availability');
+        out.textContent = 'Loading…';
+        setTimeout(() => {
+          out.textContent = 'Visits are available every weekday morning.';
+        }, 300);
+      });
+      document.getElementById('save').addEventListener('click', () => {
+        const out = document.getElementById('save-status');
+        out.textContent = 'Draft saved';
+        setTimeout(() => {
+          out.textContent = '';
+        }, 4000);
+      });
+      const questions = ['Is the visit for a child?', 'Do you need step-free access?'];
+      const answers = [];
+      let current = 0;
+      const heading = document.getElementById('question-heading');
+      const saved = document.getElementById('question-answer');
+      const showQuestion = () => {
+        heading.textContent = `Question ${current + 1} of ${questions.length}: ${questions[current]}`;
+        saved.textContent = answers[current]
+          ? `Your answer: ${answers[current]}. Answer again to change it.`
+          : '';
+        saved.hidden = !answers[current];
+      };
+      const answer = (value) => {
+        answers[current] = value;
+        // The saved answer shows at once (an optimistic update)...
+        showQuestion();
+        // ...and once the save is done, the next question replaces the card.
+        setTimeout(() => {
+          document.getElementById('question-announcer').textContent =
+            `Saved: ${value}. Next question.`;
+          if (current + 1 >= questions.length) return;
+          current += 1;
+          showQuestion();
+          heading.focus();
+        }, 50);
+      };
+      document.getElementById('answer-yes').addEventListener('click', () => answer('Yes'));
+      document.getElementById('answer-no').addEventListener('click', () => answer('No'));
+    </script>
+  </body>
+</html>
