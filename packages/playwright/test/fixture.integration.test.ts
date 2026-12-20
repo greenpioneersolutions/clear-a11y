@@ -64,7 +64,7 @@ describe('@clear-a11y/playwright in a real Playwright run (integration)', () => 
       suites: JsonSuite[];
     };
     const byTitle = statuses(results.suites);
-    expect(Object.keys(byTitle)).toHaveLength(12);
+    expect(Object.keys(byTitle)).toHaveLength(13);
     expect(Object.values(byTitle).every((s) => s === 'expected')).toBe(true);
 
     // The reporter merged every test's scans into one report in each format.
@@ -91,6 +91,8 @@ describe('@clear-a11y/playwright in a real Playwright run (integration)', () => 
         'static/image-alt',
         'static/color-contrast',
         'keyboard/focus-order-backward',
+        // A client-side route change that kept the title, from the steps the fixture recorded.
+        'at/page-title-route-unchanged',
       ]),
     );
     expect(run.stdout).toMatch(

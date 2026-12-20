@@ -319,10 +319,16 @@ function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
       { type: 'paragraph', content: [strong('Accessibility tree:')] },
       { type: 'code', lang: '', text: clip(e.axTree, 1500) },
     );
-  if (e.data && Object.keys(e.data).length)
+  // Embedded images (a logged issue's page screenshot, #182) are not measurements.
+  const data = Object.fromEntries(
+    Object.entries(e.data ?? {}).filter(
+      ([, v]) => !(typeof v === 'string' && v.startsWith('data:image/')),
+    ),
+  );
+  if (Object.keys(data).length)
     blocks.push(
       { type: 'paragraph', content: [strong('Measurements:')] },
-      { type: 'code', lang: 'json', text: clip(JSON.stringify(e.data, null, 2), 1200) },
+      { type: 'code', lang: 'json', text: clip(JSON.stringify(data, null, 2), 1200) },
     );
   return blocks;
 }

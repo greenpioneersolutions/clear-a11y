@@ -1,7 +1,6 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import { hueName, type RuleMeta } from '@clear-a11y/core';
 import {
   colorDifferences,
-  hueName,
   lookKey,
   nonColorCues,
   withoutBox,

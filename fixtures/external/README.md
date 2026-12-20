@@ -6,7 +6,7 @@ Accessibility test pages written by other people, vendored so the external bench
 |---|---|---|---|
 | [`alphagov/`](alphagov/SOURCE.md) | GDS accessibility tool audit test pages | MIT | 82 issues on 79 pages |
 | [`w3c-bad/`](w3c-bad/SOURCE.md) | W3C WAI Before and After Demonstration | W3C Document and Software licenses | 73 issues on 4 pages, 4 passing pages |
-| [`act-rules/`](act-rules/SOURCE.md) | W3C ACT Rules test cases | W3C Software and Document License | 272 failed examples, 336 passed examples |
+| [`act-rules/`](act-rules/SOURCE.md) | W3C ACT Rules test cases | W3C Software and Document License | 272 failed examples, 333 passed examples (3 set aside in `scoring.json`) |
 
 Each folder has the source's license file and a `SOURCE.md`: where it came from, the upstream version, what changed, and how its published issue list became expected findings. The expected findings are in `../expected/external/<source>.json`, built by `node fixtures/scripts/external-expected.mjs` from each source's own list, never from Clear A11Y output. The fixtures test rebuilds them and fails on drift.
 

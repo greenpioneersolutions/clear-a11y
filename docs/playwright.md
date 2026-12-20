@@ -86,6 +86,23 @@ test.describe('account pages, every engine', () => {
 });
 ```
 
+## Page titles across a test
+
+Some [2.4.2 Page Titled](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html) problems only show across page views: a single-page app that changes route but keeps the old title, or different pages that share one title. When `at` is among the engines (it is unless you turn it off or pass `engines` without it), the fixture records each view your test goes through, without `interactive`: after every scan, and with `autoScan: 'navigation'` also on each navigation, including routes it doesn't scan again. Each record is the address, the title, the main heading (the first `<h1>` in `<main>`, else the first `<h1>`), a short hash of the start of the main text (never the text itself) and whether the view came from a new document or a client-side route change. Recording only reads the page.
+
+- **Stale route titles.** When a view came from a client-side route change (no new document) to another route (another path, or a hash route such as `#/orders`), shows another main heading and still has the previous view's title, the test gets [`at/page-title-route-unchanged`](rules/at/page-title-route-unchanged.md) (`likely`) on the page it left. Routers often set the title just after the new view renders, so the fixture reads it again for up to 1.5 seconds first. The finding is in that scan's `findings` and in `a11y.findings()`, and fails the test only with `failOn: 'likely'` or lower.
+- **Shared titles.** The reporter compares the titles of every test's pages, as a `clear-a11y scan` compares a crawl's pages: one [`at/page-title-duplicate`](rules/at/page-title-duplicate.md) question (`needs-review`) per title that different pages share while their headings or content differ, and one finding per shared title for the other page-title rules. Pages are taken in address order, so the finding lands on the same page in every run.
+
+```ts
+test('account pages each get their own title', async ({ page, a11y }) => {
+  await page.goto('/account/orders');
+  await a11y.scan();
+  await page.getByRole('link', { name: 'Account settings' }).click(); // a client-side route
+  const { findings } = await a11y.scan();
+  expect(findings.filter((f) => f.ruleId === 'at/page-title-route-unchanged')).toEqual([]);
+});
+```
+
 ## Failing tests
 
 By default a test fails when a scan in it finds a new `violation`, the tier that is deterministic and safe for CI. The scan doesn't throw: the test keeps going, and it fails at the end with every finding listed. The matcher fails at the line that called it.
@@ -181,6 +198,7 @@ Your test's browser context enforces the site's Content-Security-Policy. When th
 
 - Clear A11Y is tested with Chromium, and some engines use Chromium's DevTools protocol. Run your accessibility tests in a Chromium project.
 - Automatic scans run alongside your test: they don't block it, and a scan that a fast test navigates away from keeps what finished and drops the errors the navigation caused.
+- Titles are recorded at scans and (with `autoScan: 'navigation'`) navigations, not continuously: a route the test passes through without either is not compared. A view the test navigates away from before its title is read is not recorded.
 - Cypress is not supported yet (planned; see the [roadmap](ROADMAP.md)).
 
 A complete example, a sign-in flow whose account page is only reachable after signing in, is in [fixtures/playwright-example](../fixtures/playwright-example/README.md).
