@@ -8,11 +8,13 @@
  *   rule catalog (@clear-a11y/engine-static) for our pages on axe rules (`docs/rules/static/<axe-id>.md`),
  * - the CLI reference JSON written by `nx run cli:docs-json` (read as a file: apps never import apps),
  * - the config schemas in @clear-a11y/core and @clear-a11y/repo,
- * - `bench-results/*.json`.
+ * - `bench-results/` (lib/bench-files.ts), which also becomes `apps/docs/src/data/bench.json`, the
+ *   numbers the marketing pages quote (#218).
  *
  * Fails (exit code 1) on drift: a rule without a doc page, a doc page without a rule (or an axe
  * rule page for a rule the static layer doesn't run), an
- * undocumented config option, or a relative link to a file that doesn't exist.
+ * undocumented config option, a relative link to a file that doesn't exist, or a benchmark file
+ * that is missing (`latest.json`) or doesn't have the fields we quote.
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -21,16 +23,12 @@ import { fileURLToPath } from 'node:url';
 import { ConfigSchema, getSuccessCriterion } from '@clear-a11y/core';
 import { AXE_VERSION, axeRuleCatalog } from '@clear-a11y/engine-static';
 import { RULE_MAP, RepoConfigSchema, SKIPPED_RULES } from '@clear-a11y/repo';
-import { allRules, type ExternalBenchmarkResult } from '@clear-a11y/runner';
+import { allRules } from '@clear-a11y/runner';
 import { z } from 'zod';
 import { CONFIG_DESCRIPTIONS } from './config-descriptions.ts';
-import {
-  isHistoryFile,
-  renderBenchmark,
-  renderExternalBenchmark,
-  type BenchmarkFile,
-  type HistoryEntry,
-} from './lib/bench.ts';
+import { renderBenchmark, renderExternalBenchmark } from './lib/bench.ts';
+import { buildBenchData } from './lib/bench-data.ts';
+import { readBenchFiles } from './lib/bench-files.ts';
 import { parseCliReference, renderCliReference } from './lib/cli.ts';
 import { configRows, configTable, type JsonSchema } from './lib/config.ts';
 import { extractTitle, parseFrontmatter, rewriteLinks } from './lib/markdown.ts';
@@ -48,6 +46,7 @@ import {
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = join(appRoot, '..', '..');
 const outDir = join(appRoot, 'src', 'content', 'docs');
+const benchDataFile = join(appRoot, 'src', 'data', 'bench.json');
 const handDir = join(appRoot, 'content');
 const toPosix = (p: string) => p.split(sep).join('/');
 const repoPath = (abs: string) => toPosix(relative(repoRoot, abs));
@@ -59,10 +58,6 @@ async function listMarkdown(dir: string): Promise<string[]> {
     .filter((e) => e.isFile() && e.name.endsWith('.md'))
     .map((e) => join(e.parentPath, e.name))
     .sort();
-}
-
-async function readJson<T>(path: string): Promise<T> {
-  return JSON.parse(await readFile(path, 'utf-8')) as T;
 }
 
 async function main(): Promise<void> {
@@ -96,21 +91,17 @@ async function main(): Promise<void> {
   const rewrite = (body: string, from: string) =>
     rewriteLinks(body, from, makeLinkResolver(linkCtx, problems, from));
 
-  // 2. Benchmark tables (used by the coverage page).
-  const benchDir = join(repoRoot, 'bench-results');
-  const latest = await readJson<BenchmarkFile>(join(benchDir, 'latest.json'));
-  const history: HistoryEntry[] = [];
-  for (const name of (await readdir(benchDir)).sort()) {
-    const base = name.replace(/\.json$/, '');
-    if (name.endsWith('.json') && isHistoryFile(base))
-      history.push({ name: base, result: await readJson<BenchmarkFile>(join(benchDir, name)) });
-  }
-  const benchmark = renderBenchmark(latest, history, lookup);
-  const externalFile = join(benchDir, 'external', 'latest.json');
-  const externalBenchmark = renderExternalBenchmark(
-    existsSync(externalFile) ? await readJson<ExternalBenchmarkResult>(externalFile) : undefined,
-    lookup,
-  );
+  // 2. Benchmark results: one reader for the coverage page, src/data/bench.json (marketing pages)
+  //    and the README's BENCH block (scripts/readme-bench.ts), so they quote the same numbers.
+  const bench = await readBenchFiles(repoRoot);
+  problems.push(...bench.problems);
+  const benchmark = bench.files
+    ? renderBenchmark(bench.files.latest, bench.files.history, lookup)
+    : '';
+  const externalBenchmark = bench.files
+    ? renderExternalBenchmark(bench.files.external, lookup)
+    : '';
+  const benchData = bench.files ? buildBenchData(bench.files) : undefined;
 
   // 3. Hand-written pages.
   for (const f of handFiles) {
@@ -248,7 +239,11 @@ async function main(): Promise<void> {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, renderPage({ ...page, body: prefixRootLinks(page.body, base) }));
   }
-  process.stdout.write(`docs:generate wrote ${pages.length} pages to ${repoPath(outDir)}/\n`);
+  await mkdir(dirname(benchDataFile), { recursive: true });
+  await writeFile(benchDataFile, `${JSON.stringify(benchData, null, 2)}\n`);
+  process.stdout.write(
+    `docs:generate wrote ${pages.length} pages to ${repoPath(outDir)}/ and ${repoPath(benchDataFile)}\n`,
+  );
 }
 
 await main();

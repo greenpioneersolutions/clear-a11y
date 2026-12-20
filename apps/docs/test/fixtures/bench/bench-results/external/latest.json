@@ -1,0 +1,214 @@
+{
+  "suite": "external",
+  "generatedAt": "2026-12-14T13:10:50.335Z",
+  "overall": {
+    "generatedAt": "2026-12-14T13:10:50.335Z",
+    "pages": 20,
+    "correctPatternPages": 8,
+    "expectedIssues": 30,
+    "matchedIssues": 24,
+    "recall": 0.8,
+    "violation": {
+      "total": 20,
+      "truePositive": 19,
+      "falsePositive": 1,
+      "precision": 0.95
+    },
+    "findings": {
+      "total": 9,
+      "byTier": {
+        "violation": 5,
+        "likely": 3,
+        "needs-review": 1
+      }
+    },
+    "bySc": {
+      "1.1.1": {
+        "expected": 4,
+        "matched": 3,
+        "recall": 0.75
+      },
+      "1.4.10": {
+        "expected": 2,
+        "matched": 1,
+        "recall": 0.5
+      },
+      "2.4.3": {
+        "expected": 2,
+        "matched": 2,
+        "recall": 1
+      }
+    },
+    "byLayer": {
+      "visual": {
+        "expected": 2,
+        "matched": 1,
+        "recall": 0.5
+      },
+      "static": {
+        "expected": 6,
+        "matched": 5,
+        "recall": 0.833
+      }
+    },
+    "foundBy": {
+      "visual": 1,
+      "static": 5
+    },
+    "missed": [],
+    "falsePositives": [],
+    "correctPatternNoise": [],
+    "correctPatternPagesWithNoise": 2,
+    "outsideScope": 7
+  },
+  "sources": [
+    {
+      "source": {
+        "id": "act",
+        "name": "Source A",
+        "url": "https://example.org/act",
+        "issueList": "https://example.org/list",
+        "license": "MIT",
+        "licenseFile": "LICENSE",
+        "version": "v1",
+        "retrieved": "2026-12-05",
+        "siteDir": "site",
+        "method": "m"
+      },
+      "excluded": 3,
+      "result": {
+        "generatedAt": "2026-12-14T13:10:50.335Z",
+        "pages": 12,
+        "correctPatternPages": 5,
+        "expectedIssues": 20,
+        "matchedIssues": 17,
+        "recall": 0.85,
+        "violation": {
+          "total": 10,
+          "truePositive": 10,
+          "falsePositive": 0,
+          "precision": 1
+        },
+        "findings": {
+          "total": 9,
+          "byTier": {
+            "violation": 5,
+            "likely": 3,
+            "needs-review": 1
+          }
+        },
+        "bySc": {
+          "1.1.1": {
+            "expected": 4,
+            "matched": 3,
+            "recall": 0.75
+          },
+          "1.4.10": {
+            "expected": 2,
+            "matched": 1,
+            "recall": 0.5
+          },
+          "2.4.3": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          }
+        },
+        "byLayer": {
+          "visual": {
+            "expected": 2,
+            "matched": 1,
+            "recall": 0.5
+          },
+          "static": {
+            "expected": 6,
+            "matched": 5,
+            "recall": 0.833
+          }
+        },
+        "foundBy": {
+          "visual": 1,
+          "static": 5
+        },
+        "missed": [],
+        "falsePositives": [],
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 1
+      }
+    },
+    {
+      "source": {
+        "id": "gds",
+        "name": "Source B",
+        "url": "https://example.org/gds",
+        "issueList": "https://example.org/list",
+        "license": "MIT",
+        "licenseFile": "LICENSE",
+        "version": "v1",
+        "retrieved": "2026-12-05",
+        "siteDir": "site",
+        "method": "m"
+      },
+      "excluded": 2,
+      "result": {
+        "generatedAt": "2026-12-14T13:10:50.335Z",
+        "pages": 8,
+        "correctPatternPages": 3,
+        "expectedIssues": 10,
+        "matchedIssues": 7,
+        "recall": 0.7,
+        "violation": {
+          "total": 10,
+          "truePositive": 9,
+          "falsePositive": 1,
+          "precision": 0.9
+        },
+        "findings": {
+          "total": 9,
+          "byTier": {
+            "violation": 5,
+            "likely": 3,
+            "needs-review": 1
+          }
+        },
+        "bySc": {
+          "1.1.1": {
+            "expected": 4,
+            "matched": 3,
+            "recall": 0.75
+          },
+          "1.4.10": {
+            "expected": 2,
+            "matched": 1,
+            "recall": 0.5
+          },
+          "2.4.3": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          }
+        },
+        "byLayer": {
+          "visual": {
+            "expected": 2,
+            "matched": 1,
+            "recall": 0.5
+          },
+          "static": {
+            "expected": 6,
+            "matched": 5,
+            "recall": 0.833
+          }
+        },
+        "foundBy": {
+          "visual": 1,
+          "static": 5
+        },
+        "missed": [],
+        "falsePositives": [],
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 1
+      }
+    }
+  ]
+}
