@@ -26,6 +26,8 @@ export default defineConfig({
         'Open-source accessibility testing that works like a human accessibility expert, not just a rules scanner.',
       favicon: '/favicon.svg',
       customCss: ['./src/styles/custom.css'],
+      // Footer: keeps the GitHub link and theme picker on narrow pages without a sidebar (1.4.10).
+      components: { Footer: './src/components/Footer.astro' },
       social: [{ icon: 'github', label: 'Clear A11Y on GitHub', href: repoUrl }],
       head: [
         {

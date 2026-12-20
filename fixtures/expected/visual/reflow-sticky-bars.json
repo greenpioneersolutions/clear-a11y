@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-sticky-bars.html",
+  "title": "Winter guide: header and offer bar cover the screen",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-sticky-bars#1",
+      "wcag": ["1.4.10"],
+      "selector": "#site-header | #offer-bar",
+      "layer": "visual",
+      "description": "At 320 x 256 CSS px a tall sticky header and a fixed offer bar stay on screen while the page scrolls and together cover about three quarters of the height, leaving a thin strip to read in.",
+      "ruleId": "visual/reflow-sticky-bars"
+    }
+  ]
+}

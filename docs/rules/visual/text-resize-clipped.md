@@ -29,6 +29,8 @@ The engine measures every element that clips its content and contains visible te
 
 An element is reported when it hides more than 2px more content after resizing than before. Text that was already cut off and gets cut off further counts too. So does a box that only starts clipping in the resized layout, for example because a media query gives it a fixed height and `overflow: hidden` at narrow widths (ACT 59br37 Failed Example 3): the engine records which elements showed text before resizing, and treats such a box as hiding nothing before. Its evidence says `before: "not clipping"`. Elements the page creates or replaces during the resize are ignored, because they can't be compared. Boxes in open shadow roots and same-origin frames are measured too. Visually hidden elements (1px boxes, `clip: rect(0 0 0 0)`) are skipped. All styles and the viewport are restored afterwards.
 
+**Also cut off at 320 CSS px.** A box cut off at a 200% zoom layout is usually cut off at 320 CSS px wide (400% zoom) too, which also fails SC 1.4.10 Reflow. The engine then reports it once, here: the finding adds `1.4.10` to its criteria and says so in its message, because the cause and the fix are the same. Boxes that only cut off their text at 320 px are reported by [`visual/reflow-clipped`](reflow-clipped.md).
+
 **Limits.** Moving content (`<marquee>`, tickers and other animations that run longer than five seconds) is skipped: it clips by design and [`visual/motion-without-pause`](motion-without-pause.md) reports it. Text overflowing a box with `overflow: visible` isn't clipping; when it runs into other text, [`visual/text-overlap`](text-overlap.md) reports it.
 
 ## How to fix

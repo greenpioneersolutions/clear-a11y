@@ -34,6 +34,14 @@ const OK_PAGES = [
   'visual/ok.html',
   'visual/reflow-horizontal-scroll-ok.html',
   'visual/reflow-two-dimensional-ok.html',
+  // #197: clipping, lost content, fixed content cut off and pinned bars at 320 CSS px; a wide
+  // strip in a shadow root; a scrolling carousel whose buttons work.
+  'visual/reflow-clipped-ok.html',
+  'visual/reflow-content-lost-ok.html',
+  'visual/reflow-fixed-cut-off-ok.html',
+  'visual/reflow-sticky-bars-ok.html',
+  'visual/reflow-horizontal-scroll-shadow-ok.html',
+  'visual/reflow-two-dimensional-carousel-ok.html',
   'visual/text-resize-clipped-ok.html',
   // #198: a narrow-screen style and a 512 px zoom layout, text sizes and form control text.
   'visual/text-resize-clipped-breakpoint-ok.html',
@@ -108,6 +116,71 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('needs-review');
       expect(f.question).toMatch(/two-dimensional/);
+    });
+
+    it('finds the text box cut off at 320 CSS px that showed in full at the wide render', async () => {
+      const f = expectFinding(await scan('visual/reflow-clipped.html'), {
+        ruleId: 'visual/reflow-clipped',
+        selector: '#returns-policy',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.wcag).toEqual(['1.4.10']);
+    });
+
+    it('cites 1.4.10 on the 1.4.4 finding when the same box is cut off at 320 CSS px', async () => {
+      const findings = await scan('visual/text-resize-clipped-card.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#plan-description',
+      });
+      expect(f.wcag).toEqual(['1.4.4', '1.4.10']);
+      expect(findings.filter((x) => x.ruleId === 'visual/reflow-clipped')).toHaveLength(0);
+    });
+
+    it('finds navigation that is gone at 320 CSS px with no menu to reach it', async () => {
+      const f = expectFinding(await scan('visual/reflow-content-lost.html'), {
+        ruleId: 'visual/reflow-content-lost',
+        selector: '#site-nav',
+      });
+      expect(f.tier).toBe('likely');
+    });
+
+    it('asks about navigation the menu button does not bring back', async () => {
+      const f = expectFinding(await scan('visual/reflow-content-lost-menu.html'), {
+        ruleId: 'visual/reflow-content-lost',
+        selector: '#main-nav',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toBeTruthy();
+    });
+
+    it('finds the fixed banner whose buttons are cut off at 320 CSS px', async () => {
+      const f = expectFinding(await scan('visual/reflow-fixed-cut-off.html'), {
+        ruleId: 'visual/reflow-fixed-cut-off',
+        selector: '#cookie-banner',
+      });
+      expect(f.tier).toBe('violation');
+    });
+
+    it('asks about pinned bars that cover most of a 320 x 256 screen', async () => {
+      const findings = await scan('visual/reflow-sticky-bars.html');
+      const f = findings.find((x) => x.ruleId === 'visual/reflow-sticky-bars');
+      expect(f?.tier).toBe('needs-review');
+      expect(f?.question).toBeTruthy();
+    });
+
+    it('finds a wide strip inside a shadow root', async () => {
+      const findings = await scan('visual/reflow-horizontal-scroll-shadow.html');
+      const f = findings.find((x) => x.ruleId === 'visual/reflow-horizontal-scroll');
+      expect(f?.target.selector).toContain('#wide-strip');
+    });
+
+    it('asks about a small table-like row that scrolls sideways', async () => {
+      const f = expectFinding(await scan('visual/reflow-two-dimensional-small-table.html'), {
+        ruleId: 'visual/reflow-two-dimensional',
+        selector: '#plan-row',
+      });
+      expect(f.tier).toBe('needs-review');
     });
   });
 

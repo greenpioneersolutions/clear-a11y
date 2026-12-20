@@ -176,6 +176,17 @@ export function buildAlphagov(dir = join(EXTERNAL_DIR, 'alphagov')) {
         issues: [],
         source,
       };
+      // Real barriers the page has but the source doesn't list, each checked by a person: the
+      // page is scored on every A/AA criterion except theirs, so a finding that cites only those
+      // counts as outside the source's scope instead of as a false positive.
+      if (entry.unlisted) {
+        const unlisted = new Set(entry.unlisted.flatMap((u) => u.wcag));
+        for (const sc of unlisted) layerOf(sc);
+        for (const u of entry.unlisted)
+          if (!u.selector || !(u.checked?.length > 20))
+            throw new Error(`alphagov: ${item} unlisted barrier needs a selector and a check note`);
+        p.scope = Object.keys(LAYER_BY_SC).filter((sc) => !unlisted.has(sc));
+      }
       p.issues.push({
         id: `alphagov/${anchor}`,
         wcag,

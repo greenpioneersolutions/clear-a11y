@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: wide promotion inside a web component</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      promo-strip { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Winter sale</h1>
+      <!-- Seeded barrier: inside the component's shadow root the promotion has a fixed width of
+           720px. At 320 CSS px wide the page scrolls sideways (1.4.10). The component itself is
+           as wide as its column, so the wide element is only found by looking inside it. -->
+      <promo-strip id="promo">
+        <template shadowrootmode="open">
+          <style>
+            .strip { width: 720px; margin: 0; padding: 12px; background: #f2f2f2; }
+          </style>
+          <p class="strip" id="wide-strip">Free delivery on every order over 50 euros until the end of January, and free returns all year.</p>
+        </template>
+      </promo-strip>
+      <p>Prices include tax. Sale prices end on Sunday at midnight.</p>
+    </main>
+  </body>
+</html>

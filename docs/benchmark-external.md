@@ -123,6 +123,12 @@ The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% 
 
 The rest are axe-core rules, plus the GDS target-size and reflow cases above. They need a person's decision, not an engine change.
 
+### Real barriers a source doesn't list
+
+A GDS page is built to show one barrier, and some pages have a second, real one. When a person has checked an unmatched `violation` and confirmed it is a real barrier, it is recorded in the source's mapping (`fixtures/external/alphagov/wcag-map.json`) as `unlisted`: its success criteria, the selector, and a note saying who checked it and why. The generator (`node fixtures/scripts/external-expected.mjs`) then scores that page on every WCAG 2.2 A/AA criterion except the unlisted ones, so a finding that cites only those counts as "outside the source's scope": not a false positive, and not a match either, because the source makes no claim about it. Everything else on the page still counts.
+
+The GDS background-image page is recorded this way (#197): `.warning-icon` is `width: 30em` plus 40px of padding, 520px at 320 CSS px wide, so the page really scrolls sideways (1.4.10). From the next run, that `visual/reflow-horizontal-scroll` finding is counted outside the source's scope. The table above is from the earlier run.
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).

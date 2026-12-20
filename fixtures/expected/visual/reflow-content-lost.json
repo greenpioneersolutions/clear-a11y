@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-content-lost.html",
+  "title": "Trailhead: navigation gone on small screens",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-content-lost#1",
+      "wcag": ["1.4.10"],
+      "selector": "#site-nav",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the main navigation is hidden and nothing replaces it (no menu button, no links elsewhere), so its four links can't be reached (failure F102).",
+      "ruleId": "visual/reflow-content-lost"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "page": "visual/reflow-horizontal-scroll-shadow-ok.html",
+  "title": "Shop: promotion inside a web component that wraps",
+  "correctPattern": true,
+  "issues": []
+}

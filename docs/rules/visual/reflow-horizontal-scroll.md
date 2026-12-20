@@ -22,12 +22,12 @@ People with low vision who zoom to 400%, and people on small screens. With horiz
 
 1. The engine resizes the viewport to 320 × 256 CSS px (`VIEWPORTS.reflow`).
 2. If the document's `scrollWidth` is more than 1px wider than its `clientWidth`, the page scrolls horizontally.
-3. It reports the **root causes**: visible elements whose right edge passes the viewport while their parent's does not. Elements inside a container that already scrolls or clips horizontally are skipped (that container is judged by [`visual/reflow-two-dimensional`](reflow-two-dimensional.md)), and so are `position: fixed` elements.
+3. It reports the **root causes**: visible elements whose right edge passes the viewport while their parent's does not. Elements inside a container that already scrolls or clips horizontally are skipped (that container is judged by [`visual/reflow-two-dimensional`](reflow-two-dimensional.md)), and so are `position: fixed` elements ([`visual/reflow-fixed-cut-off`](reflow-fixed-cut-off.md) checks those). The search walks into open shadow roots, so a wide element inside a web component is named (`#promo >>> #wide-strip`) instead of its host, and is found even when the host itself fits.
 4. Culprits that are, or sit inside, content SC 1.4.10 exempts (data tables, `pre`/`code`, `role="grid"`, toolbars, math) are not reported. Image-like culprits (images, SVG, canvas, video, maps) become a `needs-review` question instead, because only a person can tell whether a picture needs two dimensions.
 
 Evidence: the document and element widths, and a screenshot crop taken at 320px. The original viewport is restored afterwards.
 
-**Limits.** Only the page's current state is checked (the runner gives the engine each discovered state). Vertical scrolling is never flagged: SC 1.4.10 only measures width for vertically scrolling content.
+**Limits.** Only the page's current state is checked (the runner gives the engine each discovered state). Vertical scrolling is never flagged: SC 1.4.10 only measures width for vertically scrolling content. Same-origin frames scroll their own content and are not searched; closed shadow roots can't be.
 
 ## How to fix
 
@@ -61,4 +61,7 @@ For grids and flex rows, `min-width: 0` on items lets them shrink below the defa
 ## Examples
 
 - Barrier: [`fixtures/site/visual/reflow-horizontal-scroll.html`](../../../fixtures/site/visual/reflow-horizontal-scroll.html) (fixed 960px layout box), [`fixtures/site/visual/reflow.html`](../../../fixtures/site/visual/reflow.html)
-- Correct pattern: [`fixtures/site/visual/reflow-horizontal-scroll-ok.html`](../../../fixtures/site/visual/reflow-horizontal-scroll-ok.html)
+- Barrier inside a web component: [`fixtures/site/visual/reflow-horizontal-scroll-shadow.html`](../../../fixtures/site/visual/reflow-horizontal-scroll-shadow.html) (a 720px promotion in a shadow root)
+- Correct patterns: [`fixtures/site/visual/reflow-horizontal-scroll-ok.html`](../../../fixtures/site/visual/reflow-horizontal-scroll-ok.html), [`reflow-horizontal-scroll-shadow-ok.html`](../../../fixtures/site/visual/reflow-horizontal-scroll-shadow-ok.html)
+
+Other 1.4.10 checks at the same width: [`visual/reflow-clipped`](reflow-clipped.md) (text cut off), [`visual/reflow-content-lost`](reflow-content-lost.md) (links and controls that disappear), [`visual/reflow-fixed-cut-off`](reflow-fixed-cut-off.md) (fixed content past the edge) and [`visual/reflow-sticky-bars`](reflow-sticky-bars.md) (bars that cover the screen).

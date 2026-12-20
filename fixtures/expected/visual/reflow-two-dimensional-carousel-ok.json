@@ -1,0 +1,6 @@
+{
+  "page": "visual/reflow-two-dimensional-carousel-ok.html",
+  "title": "Deals: carousel with previous and next buttons",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-fixed-cut-off.html",
+  "title": "News: cookie banner wider than small screens",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-fixed-cut-off#1",
+      "wcag": ["1.4.10"],
+      "selector": "#cookie-banner",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the fixed cookie banner is 632px wide, so its text and both buttons run past the right edge, where fixed content can't be scrolled to.",
+      "ruleId": "visual/reflow-fixed-cut-off"
+    }
+  ]
+}

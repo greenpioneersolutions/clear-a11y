@@ -10,6 +10,14 @@
       "layer": "visual",
       "description": "At 200% zoom the plan description wraps onto more lines than its fixed-height box holds, and overflow is hidden, so the end of the description is cut off mid-text.",
       "ruleId": "visual/text-resize-clipped"
+    },
+    {
+      "id": "visual/text-resize-clipped-card#2",
+      "wcag": ["1.4.10"],
+      "selector": "#plan-description",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the plan description is cut off mid-text by its fixed-height box (the same box as the 1.4.4 issue).",
+      "ruleId": "visual/reflow-clipped"
     }
   ]
 }

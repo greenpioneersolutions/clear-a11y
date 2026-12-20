@@ -10,6 +10,14 @@
       "layer": "visual",
       "description": "At 200% zoom the button keeps its viewport-based width, cannot wrap and hides overflow, so \"Subscribe to the newsletter\" is cut off.",
       "ruleId": "visual/text-resize-clipped"
+    },
+    {
+      "id": "visual/text-resize-clipped#2",
+      "wcag": ["1.4.10"],
+      "selector": "#subscribe-button",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the button is narrower still and its label is cut off behind an ellipsis (the same box as the 1.4.4 issue).",
+      "ruleId": "visual/reflow-clipped"
     }
   ]
 }
