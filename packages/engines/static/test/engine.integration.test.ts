@@ -38,6 +38,15 @@ describe('engine-static (integration)', () => {
     });
   });
 
+  it('finds a viewport that blocks zoom with a value axe does not read (#140)', async () => {
+    const f = expectFinding(await scan('static/meta-viewport-zoom-blocked.html'), {
+      ruleId: 'static/meta-viewport-zoom-blocked',
+    });
+    expect(f.tier).toBe('violation');
+    expect(f.target.selector).toContain('meta');
+    expect(await scan('static/meta-viewport-zoom-blocked-ok.html')).toEqual([]);
+  });
+
   it('still runs on a page with a strict Content-Security-Policy', async () => {
     expectFinding(await scan('static/strict-csp.html'), {
       ruleId: 'static/image-alt',

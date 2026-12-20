@@ -74,6 +74,43 @@ describe('engine-keyboard (integration)', () => {
     });
   });
 
+  describe('an overlay state that does not open again after its close check', () => {
+    // On a busy machine the trigger can miss the replay's time limit after the reload (seen on CI
+    // with the docs site's mobile menu). The walk must not run on a page that is not in the state.
+    /** Replays the dialog state; the calls numbered in `fails` (1 = the harness's) time out. */
+    const flaky = (fails: number[]): { state: string; stateMeta: StateMeta } => {
+      let calls = 0;
+      return {
+        state: 'modal:open#open-settings',
+        stateMeta: {
+          kind: 'modal',
+          triggerSelector: '#open-settings',
+          replay: async (page: Page) => {
+            calls += 1;
+            if (fails.includes(calls)) throw new Error('locator.click: Timeout 2000ms exceeded.');
+            await page.click('#open-settings');
+          },
+        },
+      };
+    };
+
+    it('keeps the close checks and reports the rest of the state as incomplete', async () => {
+      const fx = await harness.open('states/ok.html', flaky([2, 3]));
+      const incomplete: string[] = [];
+      fx.ctx.reportIncomplete = (reason) => incomplete.push(reason);
+      expect(summary(await createKeyboardEngine().run(fx.ctx))).toEqual([]);
+      expect(incomplete).toEqual(['incomplete']);
+    });
+
+    it('tries once more before giving up', async () => {
+      const fx = await harness.open('states/ok.html', flaky([2]));
+      const incomplete: string[] = [];
+      fx.ctx.reportIncomplete = (reason) => incomplete.push(reason);
+      expect(summary(await createKeyboardEngine().run(fx.ctx))).toEqual([]);
+      expect(incomplete).toEqual([]);
+    });
+  });
+
   describe('context change on focus (3.2.1)', () => {
     it('reports the field that opens a window when it receives focus, without opening it', async () => {
       const fx = await harness.open('keyboard/context-change-on-focus.html');

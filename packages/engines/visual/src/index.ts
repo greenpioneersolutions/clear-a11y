@@ -28,4 +28,10 @@ export {
   type RgbaImage,
 } from './lib/pixels.js';
 export { decodePng } from './lib/png.js';
+export {
+  readImageAnimation,
+  totalPlayMs,
+  type ImageAnimation,
+  type ImageFormat,
+} from './lib/image-frames.js';
 export { rules } from './rules/index.js';

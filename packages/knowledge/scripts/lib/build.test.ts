@@ -437,6 +437,10 @@ describe('axe rule pages', () => {
         docs: [
           ...input().docs,
           { path: 'docs/rules/static/label.md', source: '# Label\n' },
+          {
+            path: 'docs/rules/static/own-rule.md',
+            source: '---\nid: static/own-rule\n---\n# One of our own static rules\n',
+          },
           { path: 'docs/rules/keyboard/axe.md', source: '---\naxe: label\n---\n# Label\n' },
         ],
       }),

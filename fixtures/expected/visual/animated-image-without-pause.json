@@ -1,0 +1,15 @@
+{
+  "page": "visual/animated-image-without-pause.html",
+  "title": "Winter sale: animated banner with no pause button",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/animated-image-without-pause#1",
+      "wcag": ["2.2.2"],
+      "selector": "#sale-animation",
+      "layer": "visual",
+      "description": "The sale banner is an animated GIF that loops forever next to the text, with no button to pause, stop or hide it.",
+      "ruleId": "visual/animated-image-without-pause"
+    }
+  ]
+}

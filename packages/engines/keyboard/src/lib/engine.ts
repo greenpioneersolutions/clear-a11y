@@ -307,7 +307,16 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   const meta = ctx.stateMeta;
   const overlayState = isOverlayKind(meta?.kind);
   let overlaySelector: string | null = null;
-  if (overlayState) overlaySelector = await checkOverlay(ctx, out);
+  if (overlayState) {
+    const reopened = await checkOverlay(ctx, out);
+    if (reopened === STATE_LOST) {
+      // The close checks ran; the walk and the checks that read it would run on a page that is
+      // no longer in this state, so they are reported as not done (ADR 0026) rather than guessed.
+      ctx.reportIncomplete?.('incomplete');
+      return out.list;
+    }
+    overlaySelector = reopened;
+  }
 
   const measures = new Map<number, FocusMeasure>();
   const contextChanges: FocusContextChange[] = [];
@@ -451,12 +460,21 @@ async function reportFocusRemoved(
   }
 }
 
+/** `checkOverlay` could not put the page back in the overlay state after closing it. */
+const STATE_LOST = Symbol('state lost');
+/** Loads and replays of the overlay state after its close check, before giving up. */
+const REOPEN_ATTEMPTS = 2;
+
 /**
  * Overlay states (from the state explorer): focus should move into a dialog when it opens,
  * Escape should close it, and closing should return focus to the trigger. Afterwards the state
- * is replayed so the walk sees the overlay open. Returns the overlay selector for the walk.
+ * is replayed so the walk sees the overlay open. Returns the overlay selector for the walk (null
+ * when none is found), or `STATE_LOST` when the state could not be opened again.
  */
-async function checkOverlay(ctx: PageContext, out: Findings): Promise<string | null> {
+async function checkOverlay(
+  ctx: PageContext,
+  out: Findings,
+): Promise<string | null | typeof STATE_LOST> {
   const { page } = ctx;
   const meta = ctx.stateMeta;
   const overlay = await findOverlay(page, meta?.triggerSelector);
@@ -557,16 +575,23 @@ async function checkOverlay(ctx: PageContext, out: Findings): Promise<string | n
     );
   }
 
-  // Re-open the state so the walk and the other checks see the overlay.
+  // Re-open the state so the walk and the other checks see the overlay. The reload drops the
+  // helpers, so a failed replay must never fall through to the walk.
   if (!meta?.replay) return null;
-  try {
-    await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
-    await meta.replay(page);
-    await preparePage(page);
-    return (await findOverlay(page, trigger))?.selector ?? null;
-  } catch (err) {
-    ctx.log.warn('could not replay overlay state', { state: ctx.state, error: String(err) });
-    return null;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
+      await meta.replay(page);
+      await preparePage(page);
+      return (await findOverlay(page, trigger))?.selector ?? null;
+    } catch (err) {
+      ctx.log.warn('could not replay overlay state', {
+        state: ctx.state,
+        attempt,
+        error: String(err),
+      });
+      if (attempt >= REOPEN_ATTEMPTS) return STATE_LOST;
+    }
   }
 }
 
