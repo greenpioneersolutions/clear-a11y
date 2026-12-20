@@ -4,7 +4,13 @@ import {
   detectContrastOverBackground,
 } from '../rules/contrast-over-background.js';
 import { detectNonTextContrast, nonTextContrastRule } from '../rules/non-text-contrast.js';
-import { contrastRatio, parseCssColor, textContrastThreshold } from './color.js';
+import {
+  detectSymbolContrast,
+  SYMBOL_THRESHOLD,
+  symbolContrastRule,
+  symbolMeetsContrast,
+} from '../rules/symbol-contrast.js';
+import { contrastRatio, parseCssColor, type Rgba, textContrastThreshold } from './color.js';
 import { round, type VisualRun } from './context.js';
 import type { Box } from './geometry.js';
 import {
@@ -18,7 +24,7 @@ import {
   type RgbaImage,
 } from './pixels.js';
 import { decodePng } from './png.js';
-import type { ContrastCandidate, NonTextCandidate } from './probe.js';
+import type { ContrastCandidate, ContrastCandidates, NonTextCandidate } from './probe.js';
 
 /** Largest region screenshotted per text element (long paragraphs are sampled from the top). */
 const MAX_CLIP = { width: 1200, height: 300 };
@@ -121,99 +127,189 @@ export async function checkTextContrast(run: VisualRun): Promise<void> {
   await withScrollRestored(run.ctx.page, () => measureTextContrast(run));
 }
 
+/**
+ * Pure: the ADR 0026 gaps of one text-contrast pass, by rule. `cap`: candidates were left over
+ * after `visual.maxContrastCandidates`. `incomplete`: visible text the measurement can't handle
+ * (gradient text, a transparent fill, a color it can't read). Each is reported for both text
+ * rules, because a skipped element may be text or a symbol.
+ */
+export function contrastGaps(
+  found: Pick<ContrastCandidates, 'truncated' | 'unmeasured'>,
+  unreadableColors: number,
+): { reason: 'cap' | 'incomplete'; ruleId: string }[] {
+  const ruleIds = [contrastOverBackgroundRule.id, symbolContrastRule.id];
+  const reasons: ('cap' | 'incomplete')[] = [];
+  if (found.unmeasured > 0 || unreadableColors > 0) reasons.push('incomplete');
+  if (found.truncated) reasons.push('cap');
+  return reasons.flatMap((reason) => ruleIds.map((ruleId) => ({ reason, ruleId })));
+}
+
 async function measureTextContrast(run: VisualRun): Promise<void> {
   const { page } = run.ctx;
-  const candidates: ContrastCandidate[] = await page.evaluate(
+  const found: ContrastCandidates = await page.evaluate(
     (max) => window.__ca11yVisual.contrastCandidates(max),
     run.config.maxContrastCandidates,
   );
-  for (const c of candidates) {
-    const fg = parseCssColor(c.color);
-    // A candidate skipped anyway is not work the budget cut, so check that first.
-    if (!fg || fg.a === 0) continue;
-    if (run.outOfTime(2_000)) {
-      run.ctx.log.debug('engine-visual: contrast budget exhausted', {
-        remaining: candidates.length,
-      });
-      break;
-    }
-    const at = await page.evaluate(
-      (id) => ({
-        text: window.__ca11yVisual.textViewportBox(id),
-        viewport: window.__ca11yVisual.viewportSize(),
-        // Text in a frame is only seen through the frame: capture no more than that.
-        frame: window.__ca11yVisual.frameBounds(id),
-      }),
-      c.id,
-    );
-    const clip = at.text && clampClip(at.text, 2, at.viewport, MAX_CLIP, at.frame);
-    if (!at.text || !clip) continue;
-    const shown = await viewportShot(page, clip);
-    await page.evaluate((id) => window.__ca11yVisual.setHidden(id, true), c.id);
-    let hidden: RgbaImage;
-    try {
-      hidden = await viewportShot(page, clip);
-    } finally {
-      await page.evaluate((id) => window.__ca11yVisual.setHidden(id, false), c.id);
-    }
-    if (shown.width !== hidden.width || shown.height !== hidden.height) continue;
-    const measured = glyphContrast(diffMask(shown, hidden), hidden, fg, c.opacity);
-    const threshold = textContrastThreshold(c.fontSize, c.fontWeight);
-    const tier = detectContrastOverBackground(measured, threshold);
-    if (!tier) {
-      // ADR 0003: a complete real-pixel pass settles axe's "background could not be determined".
-      if (isVerifiedPass(measured, clip, at.text)) {
-        run.ctx.recordPass?.({
-          ruleId: contrastOverBackgroundRule.id,
-          wcag: contrastOverBackgroundRule.wcag,
-          selector: c.selector,
-          evidence: {
-            data: {
-              method: 'real-pixel',
-              threshold,
-              median: round(measured.median),
-              p10: round(measured.p10),
-              worst: round(measured.worst),
-              glyphPixels: measured.samples,
-              color: c.color,
-              background: c.reason,
-            },
-          },
+  let unreadableColors = 0;
+  try {
+    for (const c of found.candidates) {
+      const fg = parseCssColor(c.color);
+      if (!fg) unreadableColors++;
+      // A candidate skipped anyway is not work the budget cut, so check that first.
+      if (!fg || fg.a === 0) continue;
+      if (run.outOfTime(2_000)) {
+        run.ctx.log.debug('engine-visual: contrast budget exhausted', {
+          remaining: found.candidates.length,
         });
+        break;
       }
-      continue;
+      await measureCandidate(run, c, fg);
     }
-    if (!measured) continue;
-    const where =
-      c.reason === 'background-image'
-        ? 'a background image or gradient'
-        : c.reason === 'obscured'
-          ? 'a background partly covered by another element'
-          : 'an overlapping element';
-    await run.emit(contrastOverBackgroundRule, {
-      selector: c.selector,
-      tier,
-      message:
-        tier === 'violation'
-          ? `Text "${c.text}" over ${where} has a median contrast of ${round(measured.median)}:1 against the real pixels behind it (needs ${threshold}:1). Most of it is hard to read for people with low vision.`
-          : `Part of the text "${c.text}" over ${where} drops to ${round(measured.p10)}:1 against the pixels behind it (needs ${threshold}:1), although the median is ${round(measured.median)}:1.`,
-      evidence: {
-        data: {
-          method: 'real-pixel',
-          threshold,
-          median: round(measured.median),
-          p10: round(measured.p10),
-          worst: round(measured.worst),
-          glyphPixels: measured.samples,
-          color: c.color,
-          fontSize: c.fontSize,
-          fontWeight: c.fontWeight,
-          background: c.reason,
-        },
-      },
-      screenshot: true,
-    });
+  } finally {
+    // Text left unmeasured is a gap, not a silent pass (ADR 0026, #188).
+    for (const gap of contrastGaps(found, unreadableColors))
+      run.ctx.reportIncomplete?.(gap.reason, { ruleId: gap.ruleId });
   }
+}
+
+/** Screenshots one candidate shown and hidden, and reports or records what the pixels say. */
+async function measureCandidate(run: VisualRun, c: ContrastCandidate, fg: Rgba): Promise<void> {
+  const { page } = run.ctx;
+  const at = await page.evaluate(
+    (id) => ({
+      text: window.__ca11yVisual.textViewportBox(id),
+      viewport: window.__ca11yVisual.viewportSize(),
+      // Text in a frame is only seen through the frame: capture no more than that.
+      frame: window.__ca11yVisual.frameBounds(id),
+    }),
+    c.id,
+  );
+  const clip = at.text && clampClip(at.text, 2, at.viewport, MAX_CLIP, at.frame);
+  if (!at.text || !clip) return;
+  const shown = await viewportShot(page, clip);
+  await page.evaluate((id) => window.__ca11yVisual.setHidden(id, true), c.id);
+  let hidden: RgbaImage;
+  try {
+    hidden = await viewportShot(page, clip);
+  } finally {
+    await page.evaluate((id) => window.__ca11yVisual.setHidden(id, false), c.id);
+  }
+  if (shown.width !== hidden.width || shown.height !== hidden.height) return;
+  const measured = glyphContrast(diffMask(shown, hidden), hidden, fg, c.opacity);
+  const complete = isVerifiedPass(measured, clip, at.text);
+  if (c.symbols) await settleSymbol(run, c, c.symbols.alone, measured, complete);
+  else await settleText(run, c, measured, complete);
+}
+
+const measurement = (m: GlyphContrast) => ({
+  method: 'real-pixel',
+  median: round(m.median),
+  p10: round(m.p10),
+  worst: round(m.worst),
+  glyphPixels: m.samples,
+});
+
+/** SC 1.4.3 for text on a background that is not one solid color. */
+async function settleText(
+  run: VisualRun,
+  c: ContrastCandidate,
+  measured: GlyphContrast | undefined,
+  complete: boolean,
+): Promise<void> {
+  const threshold = textContrastThreshold(c.fontSize, c.fontWeight);
+  const tier = detectContrastOverBackground(measured, threshold);
+  if (!measured) return;
+  if (!tier) {
+    // ADR 0003: a complete real-pixel pass settles axe's "background could not be determined".
+    if (complete) {
+      run.ctx.recordPass?.({
+        ruleId: contrastOverBackgroundRule.id,
+        wcag: contrastOverBackgroundRule.wcag,
+        selector: c.selector,
+        evidence: {
+          data: { ...measurement(measured), threshold, color: c.color, background: c.reason },
+        },
+      });
+    }
+    return;
+  }
+  const where =
+    c.reason === 'background-image'
+      ? 'a background image or gradient'
+      : c.reason === 'obscured'
+        ? 'a background partly covered by another element'
+        : 'an overlapping element';
+  await run.emit(contrastOverBackgroundRule, {
+    selector: c.selector,
+    tier,
+    message:
+      tier === 'violation'
+        ? `Text "${c.text}" over ${where} has a median contrast of ${round(measured.median)}:1 against the real pixels behind it (needs ${threshold}:1). Most of it is hard to read for people with low vision.`
+        : `Part of the text "${c.text}" over ${where} drops to ${round(measured.p10)}:1 against the pixels behind it (needs ${threshold}:1), although the median is ${round(measured.median)}:1.`,
+    evidence: {
+      data: {
+        ...measurement(measured),
+        threshold,
+        color: c.color,
+        fontSize: c.fontSize,
+        fontWeight: c.fontWeight,
+        background: c.reason,
+      },
+    },
+    screenshot: true,
+  });
+}
+
+/**
+ * Content that is only symbols (an arrow link, a check mark) on any background. WCAG counts
+ * characters used as symbols as non-text content (Understanding 1.4.3 and 1.4.11, "symbolic or
+ * graphical text characters"), so the bar is 1.4.11's 3:1. A complete measurement at 3:1 or more
+ * is recorded as a pass for 1.4.3 and 1.4.11 (ADR 0003), which settles axe's open "only non-text
+ * characters" question for the element; under 3:1 it is reported as visual/symbol-contrast.
+ */
+async function settleSymbol(
+  run: VisualRun,
+  c: ContrastCandidate,
+  alone: boolean,
+  measured: GlyphContrast | undefined,
+  complete: boolean,
+): Promise<void> {
+  if (!measured) return;
+  const data = {
+    ...measurement(measured),
+    threshold: SYMBOL_THRESHOLD,
+    content: 'symbols',
+    color: c.color,
+    background: c.reason,
+  };
+  if (symbolMeetsContrast(measured)) {
+    if (complete) {
+      run.ctx.recordPass?.({
+        ruleId: symbolContrastRule.id,
+        wcag: ['1.4.3', ...symbolContrastRule.wcag],
+        selector: c.selector,
+        evidence: { data },
+      });
+    }
+    return;
+  }
+  const tier = detectSymbolContrast(measured, { text: c.text, alone });
+  if (!tier) return;
+  await run.emit(symbolContrastRule, {
+    selector: c.selector,
+    tier,
+    message:
+      tier === 'likely'
+        ? `The symbol "${c.text}" is all this element shows, and it reaches only ${round(measured.median)}:1 against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1). People with low vision may not see it or what it means.`
+        : `The symbol "${c.text}" ${measured.median < SYMBOL_THRESHOLD ? `reaches only ${round(measured.median)}:1` : `drops to ${round(measured.p10)}:1 over part of its background`} against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1 when it is needed to understand the content or use the control).`,
+    ...(tier === 'needs-review'
+      ? {
+          question: `Is the symbol "${c.text}" needed to understand the content or use the control (not only decoration)? If yes, it needs 3:1 contrast against its background.`,
+        }
+      : {}),
+    evidence: { data: { ...data, fontSize: c.fontSize, alone } },
+    screenshot: true,
+  });
 }
 
 type Side = 'top' | 'right' | 'bottom' | 'left';

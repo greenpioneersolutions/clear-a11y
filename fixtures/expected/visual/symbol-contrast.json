@@ -1,0 +1,15 @@
+{
+  "page": "visual/symbol-contrast.html",
+  "title": "Offers: a faint arrow link",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/symbol-contrast#1",
+      "wcag": ["1.4.11"],
+      "selector": "#next-offers",
+      "layer": "visual",
+      "description": "The arrow is the link's only visible content and its light gray reaches about 1.7:1 on white. Characters used as symbols are non-text content, so it needs 3:1 (SC 1.4.11).",
+      "ruleId": "visual/symbol-contrast"
+    }
+  ]
+}

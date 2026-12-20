@@ -74,13 +74,28 @@ export interface TextBox {
   rects: Box[];
   /** Ids of this element's ancestors, so nested elements are never compared with each other. */
   ancestors: number[];
+  /**
+   * Id of the open popup this element is drawn in (a positioned listbox, menu, dialog, tooltip or
+   * popover, or the element an expanded control opens), or undefined for page content.
+   */
+  layer?: number;
 }
 
 const pairKey = (a: number, b: number): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /**
+ * Pure: true when two boxes are drawn in different layers: an open popup and the page under it,
+ * or two popups. A popup is meant to cover what is under it, so that is not text running into
+ * text (the popup's own text is still compared with itself).
+ */
+export function inDifferentLayers(a: TextBox, b: TextBox): boolean {
+  return (a.layer ?? 0) !== (b.layer ?? 0);
+}
+
+/**
  * Pairs of elements whose text overlaps other text or a control. Two controls are never compared
- * (they are not text), and an element is never compared with its own ancestors or descendants.
+ * (they are not text), an element is never compared with its own ancestors or descendants, and
+ * an open popup is never compared with the content it is drawn over.
  * Returns pair keys "idA|idB" with idA < idB.
  */
 export function overlappingPairs(boxes: readonly TextBox[], min = 2): Set<string> {
@@ -95,6 +110,7 @@ export function overlappingPairs(boxes: readonly TextBox[], min = 2): Set<string
       if (p.box.id === q.box.id) continue;
       if (p.box.kind === 'control' && q.box.kind === 'control') continue;
       if (p.box.ancestors.includes(q.box.id) || q.box.ancestors.includes(p.box.id)) continue;
+      if (inDifferentLayers(p.box, q.box)) continue;
       if (overlaps(p.r, q.r, min)) out.add(pairKey(p.box.id, q.box.id));
     }
   }
