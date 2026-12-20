@@ -20,13 +20,20 @@
            readers still read it):
            1. "Save to favourites" shows "Saved to your favourites list"; screen readers hear
               "Ridge loop saved to your favourites", in other words.
-           2. "Copy share link" shows "Share link copied"; screen readers hear the same. -->
+           2. "Copy share link" shows "Share link copied"; screen readers hear the same.
+           3. "Mark Ridge loop as walked" updates the visible tally "Walked this year: 4 walks";
+              screen readers hear "Ridge loop marked as walked", which speaks about the button
+              pressed, so the tally is a detail of that feedback (found by dogfooding the
+              desktop app, where removing a target updates the count in a heading). -->
       <p><button type="button" id="save-favourite">Save to favourites</button></p>
       <p id="favourite-status"></p>
 
       <p><button type="button" id="copy-share">Copy share link</button></p>
       <p id="share-toast"></p>
       <div id="share-status" class="sr-only" role="status"></div>
+
+      <p><button type="button" id="mark-walked">Mark Ridge loop as walked</button></p>
+      <p id="walk-tally">Walked this year: 3 walks</p>
 
       <div id="site-status" class="sr-only" role="status"></div>
     </main>
@@ -38,6 +45,12 @@
       document.getElementById('copy-share').addEventListener('click', () => {
         document.getElementById('share-toast').textContent = 'Share link copied';
         document.getElementById('share-status').textContent = 'Share link copied';
+      });
+      let walked = 3;
+      document.getElementById('mark-walked').addEventListener('click', () => {
+        walked += 1;
+        document.getElementById('walk-tally').textContent = `Walked this year: ${walked} walks`;
+        document.getElementById('site-status').textContent = 'Ridge loop marked as walked';
       });
     </script>
   </body>

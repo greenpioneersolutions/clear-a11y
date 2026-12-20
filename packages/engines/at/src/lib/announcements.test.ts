@@ -1,5 +1,7 @@
 import {
+  announcesTrigger,
   focusMoved,
+  stem,
   formatAnnouncements,
   heardAnnouncements,
   isReadableText,
@@ -108,6 +110,38 @@ describe('textsMatch', () => {
   it('does not match a different message', () => {
     expect(textsMatch('Draft saved', 'Cart updated')).toBe(false);
     expect(textsMatch('Saved', '')).toBe(false);
+  });
+});
+
+describe('announcesTrigger', () => {
+  it('is true when the announcement speaks about the control', () => {
+    expect(announcesTrigger('Remove report.html', 'Removed report.html.')).toBe(true);
+    expect(announcesTrigger('Yes', 'Saved: Yes. Next question.')).toBe(true);
+    expect(announcesTrigger('Skip', 'Saved: Skipped. Next question.')).toBe(true);
+    expect(announcesTrigger('Copy link', 'Link copied')).toBe(true);
+    expect(announcesTrigger('Mark Ridge loop as walked', 'Ridge loop marked as walked')).toBe(true);
+  });
+
+  it('is false for an announcement about something else, or an empty name', () => {
+    expect(announcesTrigger('Save to favourites', 'Basket updated')).toBe(false);
+    expect(announcesTrigger('', 'Basket updated')).toBe(false);
+  });
+});
+
+describe('stem', () => {
+  it('matches a verb with its past tense and a noun with its plural', () => {
+    for (const [a, b] of [
+      ['skip', 'skipped'],
+      ['remove', 'removed'],
+      ['copy', 'copied'],
+      ['add', 'added'],
+      ['save', 'saved'],
+      ['walk', 'walks'],
+      ['load', 'loading'],
+    ])
+      expect(stem(a!)).toBe(stem(b!));
+    expect(stem('yes')).toBe('yes');
+    expect(stem('save')).not.toBe(stem('basket'));
   });
 });
 

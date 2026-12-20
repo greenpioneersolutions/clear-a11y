@@ -371,7 +371,12 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
       ...judgeStatusMessages(
         this.ctx,
         watched,
-        { selector: button.selector, kind: 'press', phrase: `Pressing ${label}` },
+        {
+          selector: button.selector,
+          kind: 'press',
+          phrase: `Pressing ${label}`,
+          ...(button.name ? { name: button.name } : {}),
+        },
         { revealsSection: reverted || button.declaresState || button.controls },
       ),
     );

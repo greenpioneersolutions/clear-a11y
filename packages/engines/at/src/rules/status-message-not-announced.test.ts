@@ -55,6 +55,33 @@ describe('at/status-message-not-announced', () => {
     expect(out.map((m) => [m.selector, m.reason])).toEqual([['#save-status', 'other-announced']]);
   });
 
+  it('takes an announcement about the control as the feedback, and other changes as details', () => {
+    // Found by dogfooding the desktop app: removing a target announces "Removed <url>." from a
+    // visually hidden status region, and the heading's count changes with it.
+    const r = report({
+      changedText: [msg({ selector: '#target-list-heading', text: 'Your targets (3)' })],
+      announcements: [
+        { politeness: 'polite', text: 'Removed example.com/a.html.', selector: '#sr' },
+      ],
+    });
+    expect(
+      detectStatusMessageNotAnnounced({
+        report: r,
+        revealsSection: false,
+        triggerName: 'Remove example.com/a.html',
+      }),
+    ).toEqual([]);
+    // Without the control's name, or with an announcement about something else, it is reported.
+    expect(detectStatusMessageNotAnnounced({ report: r, revealsSection: false })).toHaveLength(1);
+    expect(
+      detectStatusMessageNotAnnounced({
+        report: r,
+        revealsSection: false,
+        triggerName: 'Save to favourites',
+      }).map((m) => m.reason),
+    ).toEqual(['other-announced']);
+  });
+
   it('accepts a reworded announcement of the same message', () => {
     const r = report({
       changedText: [msg({ text: 'Added to basket' })],

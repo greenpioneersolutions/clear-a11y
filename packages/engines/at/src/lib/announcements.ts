@@ -116,6 +116,38 @@ export function textsMatch(message: string, announced: string): boolean {
 }
 
 /**
+ * Pure: a rough English stem, so a control's verb matches its past tense in an announcement
+ * ("Skip" and "Skipped", "Remove" and "Removed", "Copy" and "Copied", "Add" and "Added"). Only
+ * used to compare whole words; it never needs to be a real word.
+ */
+export function stem(word: string): string {
+  let w = word;
+  if (w.length > 4 && w.endsWith('ied')) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
+  else if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3);
+  else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+  const last = w.charAt(w.length - 1);
+  if (w.length > 2 && /[b-df-hj-np-tv-z]/.test(last) && w.charAt(w.length - 2) === last)
+    w = w.slice(0, -1);
+  else if (w.length > 3 && last === 'e') w = w.slice(0, -1);
+  return w;
+}
+
+/**
+ * Pure: does an announcement speak about the control that was acted on? True when at least half
+ * the words of the control's name (leaving out filler words, compared by `stem`) are in the
+ * announcement, as in "Removed report.html" after pressing "Remove report.html", or "Saved:
+ * Skipped. Next question." after pressing "Skip". Such an announcement is the action's own
+ * feedback even when no visible text says the same thing (it came from a visually hidden status
+ * region).
+ */
+export function announcesTrigger(triggerName: string, announced: string): boolean {
+  const t = messageWords(triggerName).map(stem);
+  if (!t.length) return false;
+  return coverage(t, new Set(messageWords(announced).map(stem))) >= 0.5;
+}
+
+/**
  * Pure: what a screen reader heard, as a reduced queue: announcements from rendered regions only,
  * each with the text it would read (`spoken`: only the changed part of a non-atomic region).
  */

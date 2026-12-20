@@ -201,6 +201,7 @@ export async function probeStatusFields(d: StatusFieldDriver): Promise<Finding[]
         selector: f.selector,
         kind: f.kind === 'type' ? 'input' : 'change',
         phrase: fieldPhrase(f),
+        ...(f.name ? { name: f.name } : {}),
       },
       { revealsSection: false },
     );

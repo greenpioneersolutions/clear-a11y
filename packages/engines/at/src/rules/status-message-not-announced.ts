@@ -1,5 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import {
+  announcesTrigger,
   heardAnnouncements,
   isReadableText,
   looksLikeStatusText,
@@ -53,6 +54,12 @@ export interface StatusMessageInput {
    * like a status message (`looksLikeStatusText`) counts, not content the change revealed.
    */
   fieldTrigger?: boolean;
+  /**
+   * The accessible name of the control acted on. An announcement that speaks about it ("Removed
+   * report.html" after "Remove report.html") is the action's own feedback, so the visible changes
+   * that came with it (a count in a heading, the next question) are taken as details of it.
+   */
+  triggerName?: string;
 }
 
 /** A message that vanished counts like one still shown, when it reads as a message. */
@@ -69,8 +76,9 @@ const vanishedMessage = (c: ChangedElement): boolean =>
  * (visible, short, no controls, outside live regions, not focused), plus messages that vanished
  * before the probe ended. Each is matched with what a screen reader heard (`messageAnnounced`):
  *
- * - If any candidate was announced, the action's feedback reached the user: nothing is reported
- *   (other changes are taken as details of it).
+ * - If any candidate was announced, or something heard speaks about the control acted on
+ *   (`announcesTrigger`), the action's feedback reached the user: nothing is reported (other
+ *   changes are taken as details of it).
  * - A candidate whose text went into a hidden live region is reported as `hidden-region`.
  * - With nothing heard at all, every candidate is reported (`nothing-announced`).
  * - With something else heard, candidates of two or more words are reported (`other-announced`);
@@ -80,22 +88,26 @@ export function detectStatusMessageNotAnnounced(input: StatusMessageInput): Sile
   const { report } = input;
   if (report.nativeSubmit) return [];
   // One candidate per text: a message and the container it appeared in are the same message.
+  // Focused elements are dropped first, so an unfocused message is never deduplicated away
+  // against a focused element that happens to show the same text.
   const texts = new Set<string>();
   const once = (c: ChangedElement) => (texts.has(c.text) ? false : (texts.add(c.text), true));
   const still = silentMessages({
     changedText: report.changedText,
     shown: input.revealsSection ? [] : report.shown,
-  }).filter(once);
-  const gone = (input.vanished ?? []).filter((c) => vanishedMessage(c) && once(c));
+  }).filter((c) => !c.hasFocus && once(c));
+  const gone = (input.vanished ?? []).filter((c) => !c.hasFocus && vanishedMessage(c) && once(c));
   let candidates = [
     ...still.map((c) => ({ c, vanished: false })),
     ...gone.map((c) => ({ c, vanished: true })),
-  ].filter(({ c }) => !c.hasFocus);
+  ];
   if (input.fieldTrigger) candidates = candidates.filter(({ c }) => looksLikeStatusText(c.text));
   if (!candidates.length) return [];
 
   const heard = heardAnnouncements(report.announcements);
   if (candidates.some(({ c }) => messageAnnounced(c, heard))) return [];
+  const name = input.triggerName?.trim();
+  if (name && heard.some((a) => announcesTrigger(name, a.text))) return [];
   const hidden = report.announcements.filter((a) => a.hidden);
   return candidates.flatMap(({ c, vanished }): SilentMessage[] => {
     if (hidden.some((a) => textsMatch(c.text, a.text)))

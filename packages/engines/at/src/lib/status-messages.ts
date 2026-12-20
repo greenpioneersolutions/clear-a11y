@@ -39,6 +39,8 @@ export interface StatusAction {
   kind: 'press' | 'input' | 'change';
   /** Sentence start for messages, such as `Pressing "Save"` or `Typing into "Search"`. */
   phrase: string;
+  /** The control's accessible name, when it has one (see `StatusMessageInput.triggerName`). */
+  name?: string;
 }
 
 /**
@@ -123,6 +125,7 @@ export function judgeStatusMessages(
     revealsSection: o.revealsSection,
     vanished: vanishedMessages(obs.messages),
     fieldTrigger,
+    ...(action.name ? { triggerName: action.name } : {}),
   });
   for (const msg of silent.slice(0, MAX_MESSAGES)) {
     const timing = messageTiming(msg, obs.messages);
