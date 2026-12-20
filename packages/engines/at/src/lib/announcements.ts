@@ -169,6 +169,28 @@ export function messageAnnounced(
   return heard.some((a) => textsMatch(message.text, a.text));
 }
 
+/** Lowercased words (letters and digits in any script), filler words kept, joined by spaces. */
+const wordLine = (text: string): string =>
+  (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+
+/**
+ * Pure: is this message the accessible description of the control acted on (or of the element
+ * focused after the action)? That is text an `aria-describedby` element held before the action, or
+ * an `aria-description`, which a screen reader reads with the control, so the message was told to
+ * the user, as with a hint shown while its button has focus. True when the message's words are a
+ * run of words inside one description. A message of one or two words must be a whole description,
+ * so a bare count ("3") is not taken as part of a longer hint.
+ */
+export function inControlDescription(text: string, descriptions: readonly string[] = []): boolean {
+  const m = wordLine(text);
+  if (!m) return false;
+  const short = m.split(' ').length < 3;
+  return descriptions.some((d) => {
+    const line = wordLine(d);
+    return short ? line === m : ` ${line} `.includes(` ${m} `);
+  });
+}
+
 /**
  * Pure: an announcement where a screen reader reads only a piece of the region's text: the
  * region is not atomic, the changed piece sits inside a sentence (`inSentence`, "You have

@@ -25,7 +25,7 @@ import { installListenerSpy } from './listener-spy.js';
 import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
 import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
-import { judgeStatusMessages, type StatusObservation } from './status-messages.js';
+import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher, type WatchedMessage } from './transient-messages.js';
@@ -743,6 +743,16 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
         }),
       );
     }
+
+    // at/status-message-politeness: a routine "Thanks, sent" in role="alert", or a time warning
+    // in a polite region.
+    out.push(
+      ...judgePoliteness(this.ctx, report.announcements, {
+        selector: scope,
+        kind: 'submit',
+        phrase: 'Submitting the form',
+      }),
+    );
     return out;
   }
 }
