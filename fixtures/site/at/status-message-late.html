@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Walking club settings: late and vanishing messages not announced</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .toast { background: #e7f1fb; border: 1px solid #1a5fb4; padding: 8px 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Walking club settings</h1>
+      <!-- Seeded barriers (WCAG 4.1.3). Expected findings live in
+           fixtures/expected/at/status-message-late.json. None of the messages is in a live
+           region, and focus stays on the button:
+           1. "Save settings" shows "Settings saved" 2 seconds later, after a slow save.
+           2. "Copy invite link" shows "Invite link copied" and removes it 1.2 seconds later
+              (also too fast to read: WCAG 2.2.1).
+           3. "Load more walks" shows "Loading…", then 1.8 seconds later "3 more walks loaded". -->
+      <p><button type="button" id="save-settings">Save settings</button></p>
+      <div id="save-area"></div>
+
+      <p><button type="button" id="copy-link">Copy invite link</button></p>
+      <div id="copy-area"></div>
+
+      <ul id="walks">
+        <li><a href="#ridge">Ridge loop</a></li>
+        <li><a href="#harbour">Harbour steps</a></li>
+      </ul>
+      <p><button type="button" id="load-more">Load more walks</button></p>
+      <p id="load-status"></p>
+    </main>
+    <script>
+      document.getElementById('save-settings').addEventListener('click', () => {
+        setTimeout(() => {
+          const toast = document.createElement('p');
+          toast.id = 'save-toast';
+          toast.className = 'toast';
+          toast.textContent = 'Settings saved';
+          document.getElementById('save-area').replaceChildren(toast);
+        }, 2000);
+      });
+      document.getElementById('copy-link').addEventListener('click', () => {
+        const toast = document.createElement('p');
+        toast.id = 'copy-toast';
+        toast.className = 'toast';
+        toast.textContent = 'Invite link copied';
+        document.getElementById('copy-area').replaceChildren(toast);
+        setTimeout(() => toast.remove(), 1200);
+      });
+      document.getElementById('load-more').addEventListener('click', () => {
+        const status = document.getElementById('load-status');
+        status.textContent = 'Loading…';
+        setTimeout(() => {
+          for (const name of ['Beech wood', 'Castle hill', 'Moor edge']) {
+            const li = document.createElement('li');
+            const a = document.createElement('a');
+            a.href = `#${name.toLowerCase().replace(' ', '-')}`;
+            a.textContent = name;
+            li.append(a);
+            document.getElementById('walks').append(li);
+          }
+          status.textContent = '3 more walks loaded';
+        }, 1800);
+      });
+    </script>
+  </body>
+</html>

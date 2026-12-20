@@ -1,0 +1,6 @@
+{
+  "page": "at/status-message-late-ok.html",
+  "title": "Correct pattern: late messages written into status regions",
+  "correctPattern": true,
+  "issues": []
+}

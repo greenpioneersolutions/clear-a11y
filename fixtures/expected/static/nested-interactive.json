@@ -1,0 +1,15 @@
+{
+  "page": "static/nested-interactive.html",
+  "title": "Inbox: dismiss button inside a clickable message row",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/nested-interactive#1",
+      "wcag": ["4.1.2"],
+      "selector": "#message-42",
+      "layer": "static",
+      "description": "The message row has role=button and holds a Dismiss button, so screen readers don't announce the Dismiss button and its role is lost.",
+      "ruleId": "static/nested-interactive"
+    }
+  ]
+}

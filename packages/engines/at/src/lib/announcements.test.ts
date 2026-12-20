@@ -1,9 +1,17 @@
 import {
+  announcesTrigger,
   focusMoved,
+  stem,
   formatAnnouncements,
+  heardAnnouncements,
   isReadableText,
+  looksLikeStatusText,
+  messageAnnounced,
+  messageWords,
+  partialRead,
   reduceAnnouncements,
   silentMessages,
+  textsMatch,
 } from './announcements.js';
 import type { ChangedElement } from './recorder.js';
 
@@ -78,5 +86,119 @@ describe('focusMoved', () => {
 
   it('does not count landing on a button when the trigger is unknown (a replayed state)', () => {
     expect(focusMoved({ before: 'body', after: '#submit', kind: 'control' }, false)).toBe(false);
+  });
+});
+
+describe('messageWords', () => {
+  it('lowercases and drops punctuation and filler words', () => {
+    expect(messageWords('Added to your cart!')).toEqual(['added', 'cart']);
+    expect(messageWords('12 results for “ab”')).toEqual(['12', 'results', 'ab']);
+  });
+
+  it('keeps filler words when that is all there is', () => {
+    expect(messageWords('It is')).toEqual(['it', 'is']);
+  });
+});
+
+describe('textsMatch', () => {
+  it('matches the same message, reworded or summarized', () => {
+    expect(textsMatch('Added to cart', 'Added to cart.')).toBe(true);
+    expect(textsMatch('Added to basket', 'Blue shirt added to your basket')).toBe(true);
+    expect(textsMatch('12 results for "ab"', '12 results')).toBe(true);
+  });
+
+  it('does not match a different message', () => {
+    expect(textsMatch('Draft saved', 'Cart updated')).toBe(false);
+    expect(textsMatch('Saved', '')).toBe(false);
+  });
+});
+
+describe('announcesTrigger', () => {
+  it('is true when the announcement speaks about the control', () => {
+    expect(announcesTrigger('Remove report.html', 'Removed report.html.')).toBe(true);
+    expect(announcesTrigger('Yes', 'Saved: Yes. Next question.')).toBe(true);
+    expect(announcesTrigger('Skip', 'Saved: Skipped. Next question.')).toBe(true);
+    expect(announcesTrigger('Copy link', 'Link copied')).toBe(true);
+    expect(announcesTrigger('Mark Ridge loop as walked', 'Ridge loop marked as walked')).toBe(true);
+  });
+
+  it('is false for an announcement about something else, or an empty name', () => {
+    expect(announcesTrigger('Save to favourites', 'Basket updated')).toBe(false);
+    expect(announcesTrigger('', 'Basket updated')).toBe(false);
+  });
+});
+
+describe('stem', () => {
+  it('matches a verb with its past tense and a noun with its plural', () => {
+    for (const [a, b] of [
+      ['skip', 'skipped'],
+      ['remove', 'removed'],
+      ['copy', 'copied'],
+      ['add', 'added'],
+      ['save', 'saved'],
+      ['walk', 'walks'],
+      ['load', 'loading'],
+    ])
+      expect(stem(a!)).toBe(stem(b!));
+    expect(stem('yes')).toBe('yes');
+    expect(stem('save')).not.toBe(stem('basket'));
+  });
+});
+
+describe('heardAnnouncements', () => {
+  it('drops hidden regions and uses what was spoken', () => {
+    const heard = heardAnnouncements([
+      { politeness: 'polite', text: 'Copied', selector: '#a', hidden: true },
+      { politeness: 'polite', text: 'You have 4 items', spoken: '4', selector: '#b' },
+      { politeness: 'polite', text: 'Removed', spoken: '', selector: '#c' },
+      { politeness: 'assertive', text: 'Saved', selector: '#d' },
+    ]);
+    expect(heard.map((a) => a.text)).toEqual(['4', 'Saved']);
+  });
+});
+
+describe('messageAnnounced', () => {
+  const heard = [{ politeness: 'polite' as const, text: '12 results', selector: '#s' }];
+  it('is true when an announcement says it or focus is on it', () => {
+    expect(messageAnnounced({ text: '12 results found', hasFocus: false }, heard)).toBe(true);
+    expect(messageAnnounced({ text: 'Draft saved', hasFocus: true }, [])).toBe(true);
+  });
+
+  it('is false for an unrelated announcement', () => {
+    expect(messageAnnounced({ text: 'Draft saved', hasFocus: false }, heard)).toBe(false);
+  });
+});
+
+describe('partialRead', () => {
+  const base = {
+    politeness: 'polite' as const,
+    selector: '#n',
+    text: 'You have 4 items in your basket',
+    spoken: '4',
+    inSentence: true,
+  };
+  it('flags a number read without its sentence', () => {
+    expect(partialRead(base)).toBe(true);
+  });
+
+  it('does not flag atomic reads, whole entries, hidden regions or old recorders', () => {
+    expect(partialRead({ ...base, spoken: base.text })).toBe(false);
+    expect(partialRead({ ...base, inSentence: false })).toBe(false);
+    expect(partialRead({ ...base, hidden: true })).toBe(false);
+    expect(partialRead({ politeness: 'polite', selector: '#n', text: base.text })).toBe(false);
+  });
+});
+
+describe('looksLikeStatusText', () => {
+  it('keeps counts and status words', () => {
+    expect(looksLikeStatusText('12 results')).toBe(true);
+    expect(looksLikeStatusText('You have 180 characters remaining')).toBe(true);
+    expect(looksLikeStatusText('No matching products found')).toBe(true);
+    expect(looksLikeStatusText('Sorted by price')).toBe(true);
+  });
+
+  it('drops revealed content', () => {
+    expect(looksLikeStatusText('Delivery takes two working days.')).toBe(false);
+    expect(looksLikeStatusText('Billing address')).toBe(false);
   });
 });

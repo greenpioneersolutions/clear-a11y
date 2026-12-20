@@ -60,8 +60,10 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    (reading order, heading and landmark navigation, repeated announcements). Its findings are
  *    never `violation`.
  * 2. Probes reload the page with an announcement recorder installed before the page's scripts,
- *    press buttons and submit forms (or replay a form-invalid state), and compare what changed
- *    on screen with what a screen reader would have been told.
+ *    press buttons and submit forms (or replay a form-invalid state), type into search and
+ *    counted fields and change selects and checkboxes, and compare what changed on screen
+ *    (including messages that come late or go away again) with what a screen reader would have
+ *    been told.
  */
 export function createAtEngine(): Engine {
   return {
@@ -110,6 +112,7 @@ export function createAtEngine(): Engine {
           findings.push(...(await prober.probeInteractions()));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await probeTransientMessages(prober, config)));
+        if (phases.buttons && !prober.outOfTime()) findings.push(...(await prober.probeFields()));
         if (findings.some((f) => f.tier === 'violation')) {
           await prober.fresh().catch(() => undefined);
           await addScreenshots(ctx, findings);

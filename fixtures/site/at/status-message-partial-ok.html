@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: the whole basket line is announced</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Walking poles</h1>
+      <p>Light carbon poles, sold in pairs.</p>
+      <p><button type="button" id="add-pair">Add a pair</button></p>
+      <!-- Correct pattern (WCAG 4.1.3): the basket line is a polite live region with
+           aria-atomic="true", so when "Add a pair" changes the number, screen readers read the
+           whole line: "You have 3 items in your basket". -->
+      <p id="basket-line" aria-live="polite" aria-atomic="true">You have <span id="basket-count">2</span> items in your basket</p>
+    </main>
+    <script>
+      let count = 2;
+      document.getElementById('add-pair').addEventListener('click', () => {
+        count += 1;
+        document.getElementById('basket-count').textContent = String(count);
+      });
+    </script>
+  </body>
+</html>

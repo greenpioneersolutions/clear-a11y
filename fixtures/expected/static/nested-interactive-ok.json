@@ -1,0 +1,6 @@
+{
+  "page": "static/nested-interactive-ok.html",
+  "title": "Correct pattern: a link and a button side by side",
+  "correctPattern": true,
+  "issues": []
+}

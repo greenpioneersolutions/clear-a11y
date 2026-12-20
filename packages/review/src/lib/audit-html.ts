@@ -58,6 +58,12 @@ function issue(
     facts.push(['Scan tier', TIER_LABEL[f.tier]]);
   }
   if (f.fix && opts.kind !== 'rejected') facts.push(['How to fix', escapeHtml(f.fix)]);
+  if (v?.group?.applied) {
+    facts.push([
+      'Decided',
+      'For the group: the tester judged another instance of the same problem and applied the verdict here',
+    ]);
+  }
   if (v?.note) facts.push(['Tester note', escapeHtml(v.note)]);
   if (f.evidence.html) facts.push(['HTML', `<code>${escapeHtml(f.evidence.html)}</code>`]);
   return (

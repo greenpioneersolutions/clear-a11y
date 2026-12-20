@@ -1,0 +1,15 @@
+{
+  "page": "static/custom-field-no-name.html",
+  "title": "Gift order: custom message field with no name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/custom-field-no-name#1",
+      "wcag": ["4.1.2"],
+      "selector": "#gift-message",
+      "layer": "static",
+      "description": "The gift message field is a div with role=textbox and no aria-label or aria-labelledby. The text above it isn't connected, so screen readers announce an edit field with no name.",
+      "ruleId": "static/aria-input-field-name"
+    }
+  ]
+}

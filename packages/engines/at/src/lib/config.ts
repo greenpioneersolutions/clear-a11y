@@ -19,6 +19,19 @@ export const AtConfigSchema = z.object({
   virtualMaxStops: z.number().int().positive().default(1_500),
   /** Press up to this many buttons per page to watch for status messages and toggles. 0 disables. */
   probeButtons: z.number().int().nonnegative().default(20),
+  /**
+   * Type into, or change, up to this many search, filter, counted and number fields, selects,
+   * checkboxes and radios per page to watch for status messages. 0 disables.
+   */
+  probeFields: z.number().int().nonnegative().default(6),
+  /**
+   * After a press, a change or typing settles, keep listening up to this long (ms) while a timer
+   * the action started is due to fire, so a message shown late (a slow save, a debounced search)
+   * is caught. 0 disables.
+   */
+  lateMessageMs: z.number().int().nonnegative().default(3_000),
+  /** Total time per page view spent listening for late messages (ms). */
+  lateBudgetMs: z.number().int().nonnegative().default(6_000),
   /** Submit up to this many forms empty per page to check error messages. 0 disables. */
   probeForms: z.number().int().nonnegative().default(3),
   /**

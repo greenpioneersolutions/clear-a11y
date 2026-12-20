@@ -67,11 +67,10 @@ export function ConnectionBar({
           Disconnect
         </button>
       </form>
-      {valid ? null : (
-        <p id="port-error" class="error">
-          Enter a port between 1 and 65535.
-        </p>
-      )}
+      {/* Always rendered, so screen readers announce the error when it appears (WCAG 4.1.3). */}
+      <p id="port-error" class="error" aria-live="polite">
+        {valid ? '' : 'Enter a port between 1 and 65535.'}
+      </p>
     </div>
   );
 }
