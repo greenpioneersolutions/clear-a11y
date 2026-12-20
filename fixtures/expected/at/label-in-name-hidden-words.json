@@ -1,0 +1,15 @@
+{
+  "page": "at/label-in-name-hidden-words.html",
+  "title": "Shop: hidden words inside a button's visible label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/label-in-name-hidden-words#1",
+      "wcag": ["2.5.3"],
+      "selector": "#buy",
+      "layer": "at",
+      "description": "The button shows \"Buy now\" but visually hidden words inside it make its name \"Buy this tent now\", so saying \"click Buy now\" does not reach it.",
+      "ruleId": "at/label-in-name"
+    }
+  ]
+}

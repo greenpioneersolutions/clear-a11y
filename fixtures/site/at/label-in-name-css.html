@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter: a button label drawn with CSS that the name lacks</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      input, button { font: inherit; padding: 6px 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .subscribe::before { content: "Subscribe"; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Newsletter: a button label drawn with CSS that the name lacks</h1>
+      <form action="#">
+        <label for="email">Email address</label>
+        <input id="email" type="email" name="email" autocomplete="email" />
+        <!-- Seeded barrier: the button's only text, "Subscribe", is drawn with CSS ::before, and
+             aria-label names it "Join mailing list". Saying "click Subscribe" does nothing (2.5.3).
+             Expected findings live in fixtures/expected/at/label-in-name-css.json -->
+        <button id="subscribe" class="subscribe" type="submit" aria-label="Join mailing list"></button>
+      </form>
+    </main>
+  </body>
+</html>

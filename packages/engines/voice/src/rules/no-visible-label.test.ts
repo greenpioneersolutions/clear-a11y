@@ -4,6 +4,8 @@ describe('voice/no-visible-label', () => {
   it('has rule metadata', () => {
     expect(noVisibleLabelRule.id).toBe('voice/no-visible-label');
     expect(noVisibleLabelRule.tier).toBe('needs-review');
+    // An icon-only control shows no text, so 2.5.3 Label in Name does not apply (#205).
+    expect(noVisibleLabelRule.wcag).toEqual(['2.4.6']);
   });
 
   it('flags an icon-only button whose name is not a conventional icon word', () => {

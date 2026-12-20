@@ -9,6 +9,11 @@ import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
+import {
+  collectLabelPieces,
+  labelMismatchSelectors,
+  refineLabelMismatches,
+} from './label-mismatch.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 
@@ -38,6 +43,19 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
   await ensureHelpers(page);
   const shared = await page.evaluate(collectSharedSelectors, plain);
   return applySharedSelectors(findings, shared);
+}
+
+/**
+ * Checks axe's label-in-name results against the text the page draws (icon fonts, clipped text,
+ * one-letter symbols), so an icon-font ligature is not reported as a mismatch (#205).
+ */
+async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = labelMismatchSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const pieces = await page.evaluate(collectLabelPieces, selectors).catch(() => undefined);
+  if (!pieces) return findings;
+  return refineLabelMismatches(findings, new Map(selectors.map((s, i) => [s, pieces[i] ?? null])));
 }
 
 /**
@@ -74,7 +92,10 @@ export function createStaticEngine(): Engine {
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);
       const page = { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name };
-      const findings = await withSharedSelectors(ctx.page, mapAxeResults(results, page));
+      const findings = await withRenderedLabels(
+        ctx.page,
+        await withSharedSelectors(ctx.page, mapAxeResults(results, page)),
+      );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);
       findings.push(
