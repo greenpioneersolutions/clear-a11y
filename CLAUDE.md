@@ -24,7 +24,7 @@
 ### Verification before saying "done"
 1. `pnpm nx affected -t lint typecheck test build`
 2. `pnpm nx run bench:run` when engines, rules or fixtures changed; record the precision/recall delta.
-3. For report, docs site or desktop UI changes: open it and look at it, and scan it with Clear A11Y itself.
+3. For report, docs site or desktop UI changes: open it and look at it, and scan it with Clear A11Y itself. The website's marketing pages are the only pages allowed findings, and only the ones on their expected-findings list ([ADR 0033](docs/adr/0033-website-demo-target.md)).
 4. Docs updated in the same change (rule page, README, CLI reference, ADR if a decision was made).
 
 ### When unsure

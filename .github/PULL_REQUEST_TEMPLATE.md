@@ -44,4 +44,4 @@ Closes #
 - [ ] No detection logic in `apps/`.
 - [ ] No engine imports another engine (coordination lives in `runner`).
 - [ ] No AI-only `violation`: AI findings are `likely` or `needs-review` unless a deterministic check confirms them.
-- [ ] If this changes a UI we ship (report, docs site, desktop), I opened it, used it with a keyboard, and scanned it with Clear A11Y (zero `violation` findings).
+- [ ] If this changes a UI we ship (report, docs site, desktop), I opened it, used it with a keyboard, and scanned it with Clear A11Y (zero `violation` findings; on the website's marketing pages, exactly the expected findings, per [ADR 0033](../docs/adr/0033-website-demo-target.md)).

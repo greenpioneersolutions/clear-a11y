@@ -360,6 +360,12 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'ADR 0030: AI judges can run through a Copilot, Claude Code or Codex CLI you are already logged into, with every call locked down.',
   },
   {
+    source: 'docs/adr/0033-website-demo-target.md',
+    slug: 'architecture/adr/0033-website-demo-target',
+    description:
+      "ADR 0033: the website's marketing pages carry disclosed, planted accessibility problems, checked by exact match; everything else stays at zero findings.",
+  },
+  {
     source: 'CONTRIBUTING.md',
     slug: 'contributing',
     title: 'Contributing',
