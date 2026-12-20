@@ -8,6 +8,7 @@ import {
   gotoAndSettle,
   launchBrowser,
   memoryArtifactSink,
+  renderedLabelText,
   startStaticServer,
 } from '../src/index.js';
 
@@ -105,6 +106,44 @@ describe('shadow DOM helpers (integration)', () => {
       expect(await captureElement(ctx, result.deep[3]!, 'shadow-button')).toBe(
         'memory:shadow-button.png',
       );
+      await close();
+    } finally {
+      await session.close();
+      await server.close();
+    }
+  });
+});
+
+describe('labelPieces (integration)', () => {
+  it('reads the label people see: clipped text out, icon-font words out, CSS text in, skip links read as shown (#205)', async () => {
+    const server = await startStaticServer({ root: siteDir });
+    const session = await launchBrowser();
+    try {
+      const { page, close } = await session.newPage({ name: 'desktop', width: 1280, height: 800 });
+      await gotoAndSettle(page, server.url('at/label-in-name-rendered-ok.html'));
+      await ensureHelpers(page);
+      const read = async (sel: string, options?: { whenShown?: boolean }) =>
+        renderedLabelText(
+          await page.evaluate(
+            ([s, o]) => window.__clearA11y!.labelPieces(document.querySelector(s)!, o),
+            [sel, options ?? {}] as const,
+          ),
+        );
+      expect(await read('#price-list')).toBe('Download price list');
+      expect(await read('#filters')).toBe('');
+      expect(await read('#price-filter')).toBe('Filter by price (EUR)');
+      expect(await read('#delivery')).toBe('Read more');
+      // A control hidden as a whole until it takes focus reads as the text it then shows; a
+      // control's own clip does not hide its label, but a <label>-style read keeps it hidden.
+      expect(await read('#skip', { whenShown: true })).toBe('Skip to content');
+      expect(await read('#skip')).toBe('');
+      await gotoAndSettle(page, server.url('at/label-in-name-css.html'));
+      await ensureHelpers(page);
+      expect(await read('#subscribe')).toBe('Subscribe');
+      await gotoAndSettle(page, server.url('voice/no-visible-label-ok.html'));
+      await ensureHelpers(page);
+      expect(await read('#skip', { whenShown: true })).toBe('Skip to the product');
+      expect(await read('#skip')).toBe('');
       await close();
     } finally {
       await session.close();

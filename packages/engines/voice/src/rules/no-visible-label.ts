@@ -5,11 +5,13 @@ import type { VoiceControl } from '../lib/types.js';
 export const noVisibleLabelRule: RuleMeta = {
   id: 'voice/no-visible-label',
   engine: 'engine-voice',
-  wcag: ['2.5.3'],
+  // Not 2.5.3: Label in Name applies only to controls that show text. The icon is the control's
+  // label, and whether it tells people what to say is a 2.4.6 Headings and Labels question (#205).
+  wcag: ['2.4.6'],
   tier: 'needs-review',
   title: 'Icon-only control: no visible label to say',
   description:
-    'Finds buttons and links that show only an icon, whose accessible name is not a conventional icon word ("Close", "Menu", "Search"...). A voice control user has to guess the name from the picture ("click ruler"? "click sizes"?) or fall back to "show numbers". WCAG 2.5.3 does not require a visible label, so a person decides whether the icon is clear enough.',
+    'Finds buttons and links that show only an icon, whose accessible name is not a conventional icon word ("Close", "Menu", "Search"...). A voice control user has to guess the name from the picture ("click ruler"? "click sizes"?) or fall back to "show numbers". WCAG 2.5.3 Label in Name applies only to controls that show text, so this is reported under 2.4.6 Headings and Labels (does the label describe the purpose?), and a person decides whether the icon is clear enough.',
   fix: 'Show a short text label next to the icon ("Size guide") and use it as the accessible name. If space is tight, at least make the accessible name the word people would use for the icon.',
 };
 

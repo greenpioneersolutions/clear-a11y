@@ -1,0 +1,15 @@
+{
+  "page": "at/label-in-name-css.html",
+  "title": "Newsletter: a button label drawn with CSS that the name lacks",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/label-in-name-css#1",
+      "wcag": ["2.5.3"],
+      "selector": "#subscribe",
+      "layer": "at",
+      "description": "The button shows \"Subscribe\" (drawn with CSS ::before) but aria-label names it \"Join mailing list\", so speech-input users who say what they see cannot activate it.",
+      "ruleId": "at/label-in-name"
+    }
+  ]
+}

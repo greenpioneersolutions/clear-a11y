@@ -1,4 +1,11 @@
-import { ensureHelpers, getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
+import {
+  ensureHelpers,
+  getCdpSession,
+  renderedLabelText,
+  type CDPSession,
+  type LabelPiece,
+  type Page,
+} from '@clear-a11y/browser';
 import { isActionableRole } from './speech.js';
 import type { ClickableInfo, LabelSource, VoiceControl } from './types.js';
 
@@ -48,11 +55,55 @@ export interface ControlFacts {
   tag: string;
 }
 
+/** A place the visible label of a control may come from, with its rendered text. */
+export interface LabelCandidate {
+  source: Exclude<LabelSource, 'none'>;
+  pieces: LabelPiece[];
+}
+
+/** What `controlFacts` reads in the page: the label candidates, in the order they win. */
+export interface RawControlFacts extends Omit<ControlFacts, 'visibleLabel' | 'labelSource'> {
+  candidates: LabelCandidate[];
+}
+
+/** Longest text beside a field that we take as its label when it isn't a <label>. */
+const MAX_ADJACENT_CHARS = 60;
+const MAX_ADJACENT_WORDS = 8;
+
 /**
- * Runs in the page with `this` bound to a control: the label a sighted user reads for it.
- * Self-contained (it is serialized), so no imports and no closures over module scope.
+ * The label a sighted user reads for a control: the first candidate with rendered text (text
+ * clipped away and icon-font words left out, see `renderedLabelText`). Text beside a field
+ * counts only when it is short enough to be a label. Pure.
  */
-function controlFacts(this: Element): ControlFacts | null {
+export function pickVisibleLabel(candidates: readonly LabelCandidate[]): {
+  visibleLabel: string;
+  labelSource: LabelSource;
+} {
+  for (const c of candidates) {
+    const text = renderedLabelText(c.pieces);
+    if (!text) continue;
+    if (
+      c.source === 'adjacent' &&
+      (text.length > MAX_ADJACENT_CHARS || text.split(/\s+/).length > MAX_ADJACENT_WORDS)
+    )
+      continue;
+    return { visibleLabel: text, labelSource: c.source };
+  }
+  return { visibleLabel: '', labelSource: 'none' };
+}
+
+/** Resolves the label of in-page facts (see `pickVisibleLabel`). */
+export function toControlFacts(raw: RawControlFacts): ControlFacts {
+  const { candidates, ...rest } = raw;
+  return { ...rest, ...pickVisibleLabel(candidates) };
+}
+
+/**
+ * Runs in the page with `this` bound to a control: where its label may come from, with the
+ * rendered text of each (`labelPieces`). Self-contained (it is serialized), so no imports and no
+ * closures over module scope.
+ */
+function controlFacts(this: Element): RawControlFacts | null {
   const h = window.__clearA11y;
   if (!h) return null;
   // The browser's own parts of native controls (the buttons of <video controls>, the fields and
@@ -64,46 +115,47 @@ function controlFacts(this: Element): ControlFacts | null {
     placeholder?: string;
     value?: string;
   };
-  const clean = (s: string | null | undefined) =>
-    (s ?? '')
-      .split('\n')
-      .map((l) => l.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
-      .join('\n');
   const shown = (e: Element) => h.isVisible(e);
-  const facts = (visibleLabel: string, labelSource: LabelSource): ControlFacts => ({
+  const valueText = (text: string | null | undefined): LabelPiece[] =>
+    text ? [{ kind: 'text', from: 'value', text }] : [];
+  const piecesOf = (els: Element[]): LabelPiece[] => {
+    const out: LabelPiece[] = [];
+    for (const e of els) {
+      if (out.length) out.push({ kind: 'break' });
+      out.push(...h.labelPieces(e));
+    }
+    return out;
+  };
+  const candidates: LabelCandidate[] = [];
+  const facts = (): RawControlFacts => ({
     selector: h.selector(el),
     visible: shown(el),
-    visibleLabel,
-    labelSource: visibleLabel ? labelSource : 'none',
+    candidates,
     href: (el as HTMLAnchorElement).href ?? '',
     tag: el.tagName.toLowerCase(),
   });
   if (el.matches('input[type=submit], input[type=button], input[type=reset]')) {
-    return facts(clean(el.value), 'content');
+    candidates.push({ source: 'content', pieces: valueText(el.value) });
+    return facts();
   }
   // Fields and composite widgets are named by a label, not by their content (a listbox's
   // content is its options).
   const isField = el.matches(
     'input:not([type=image]), textarea, select, [role=listbox], [role=combobox], [role=textbox], [role=searchbox], [role=slider], [role=spinbutton], [role=tree], [role=grid], [role=treegrid], [role=menu], [role=menubar], [role=tablist], [role=radiogroup]',
   );
-  if (!isField) return facts(clean(el.innerText), 'content');
+  if (!isField) {
+    candidates.push({ source: 'content', pieces: h.labelPieces(el, { whenShown: true }) });
+    return facts();
+  }
 
   if (el.labels && el.labels.length > 0) {
-    const text = clean(
-      Array.from(el.labels)
-        .filter(shown)
-        .map((l) => l.innerText)
-        .join('\n'),
-    );
-    if (text) return facts(text, 'label');
+    candidates.push({ source: 'label', pieces: piecesOf(Array.from(el.labels).filter(shown)) });
   }
   const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
   const referenced = ids
     .map((id) => document.getElementById(id))
     .filter((e): e is HTMLElement => !!e && shown(e));
-  if (referenced.length)
-    return facts(clean(referenced.map((e) => e.innerText).join(' ')), 'labelledby');
+  if (referenced.length) candidates.push({ source: 'labelledby', pieces: piecesOf(referenced) });
 
   // A label that isn't a <label>: the field's wrapper holds only the field and one short text.
   const parent = el.parentElement;
@@ -121,16 +173,20 @@ function controlFacts(this: Element): ControlFacts | null {
         o.nodeType === Node.ELEMENT_NODE &&
         ((o as Element).matches('a, button, input, select, textarea, [tabindex], [role]') ||
           (o as Element).querySelector('a, button, input, select, textarea, [tabindex]') !== null);
-      const text = clean(
-        o.nodeType === Node.ELEMENT_NODE ? (o as HTMLElement).innerText : o.textContent,
-      );
-      if (!holdsControls && text && text.length <= 60 && text.split(/\s+/).length <= 8) {
-        return facts(text, 'adjacent');
+      if (!holdsControls) {
+        candidates.push({
+          source: 'adjacent',
+          pieces:
+            o.nodeType === Node.ELEMENT_NODE
+              ? h.labelPieces(o as Element)
+              : [{ kind: 'text', from: 'node', text: o.textContent ?? '' }],
+        });
       }
     }
   }
-  if (el.placeholder && !el.value) return facts(clean(el.placeholder), 'placeholder');
-  return facts('', 'none');
+  if (el.placeholder && !el.value)
+    candidates.push({ source: 'placeholder', pieces: valueText(el.placeholder) });
+  return facts();
 }
 
 interface ClickableFacts {
@@ -347,7 +403,8 @@ export async function collectVoiceView(
     const ax = await cdp.axNodes();
     const { controls, truncated } = await readControls(ax, limits.maxControls, async (id) => {
       const objectId = await cdp.resolve(id);
-      return objectId ? cdp.call(objectId, controlFacts) : undefined;
+      const raw = objectId ? await cdp.call(objectId, controlFacts) : undefined;
+      return raw ? toControlFacts(raw) : raw;
     });
 
     const listened = await cdp.listenerTargets();

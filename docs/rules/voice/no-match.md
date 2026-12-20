@@ -19,9 +19,11 @@ The visible label is:
 - for buttons, links, tabs and menu items, their own text (each line of a long text counts: on a card, people say the first line);
 - for form fields, their `<label>`, the visible text `aria-labelledby` points at, or, when neither exists, the only short text next to the field inside its wrapper (a label that isn't a `<label>`); an empty field's placeholder counts too.
 
-Words are compared after ignoring case, punctuation and spacing, as whole words. A control counts as reached when the words are anywhere in its name, even if other controls match too: voice software then offers it among numbered choices. The finding says what the command reaches instead, if anything.
+The label is read as the page draws it: text clipped out of view (the "visually hidden" pattern) or moved off the page is left out, CSS `::before`/`::after` text counts, and a word drawn in an icon font (a Material Icons ligature such as "search") is an icon, not something to say. A hint in parentheses at the end ("Search by date (YYYY-MM-DD)") is also tried without it, since people leave it out and [Understanding 2.5.3](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) lets the name leave it out too.
 
-Icon-only controls and one-character symbols are left to [`voice/no-visible-label`](no-visible-label.md). Controls with no accessible name at all are left to axe-core's `button-name`, `link-name` and `label` rules.
+Words are compared after ignoring case, punctuation and spacing, as whole words. A control counts as reached when the words are anywhere in its name, even if other controls match too: voice software then offers it among numbered choices. The finding says what the command reaches instead, if anything. Its `evidence.announcement` is the command it tested ("click Email me offers"), and its fix suggests a name that starts with the visible label (also in `evidence.data.suggestedName`): "Search" named "Find products" gets "Search products".
+
+Icon-only controls and one-character symbols are left to [`voice/no-visible-label`](no-visible-label.md), which reports them under 2.4.6, not 2.5.3: they show no text label. Controls with no accessible name at all are left to axe-core's `button-name`, `link-name` and `label` rules.
 
 ### Overlap with other rules
 
@@ -49,4 +51,7 @@ Make the visible text the label, or start the accessible name with it:
 ## Examples
 
 - Barrier: [`fixtures/site/voice/no-match.html`](../../../fixtures/site/voice/no-match.html)
+- Barrier (label drawn with CSS): [`fixtures/site/at/label-in-name-css.html`](../../../fixtures/site/at/label-in-name-css.html)
+- Barrier (hidden words inside the label): [`fixtures/site/at/label-in-name-hidden-words.html`](../../../fixtures/site/at/label-in-name-hidden-words.html)
 - Correct pattern: [`fixtures/site/voice/no-match-ok.html`](../../../fixtures/site/voice/no-match-ok.html)
+- Correct pattern (clipped text, icon-font words, a hint in parentheses): [`fixtures/site/at/label-in-name-rendered-ok.html`](../../../fixtures/site/at/label-in-name-rendered-ok.html)

@@ -1,4 +1,11 @@
-import { readControls, type AxEntry, type ControlFacts } from './collect.js';
+import type { LabelPiece } from '@clear-a11y/browser';
+import {
+  pickVisibleLabel,
+  readControls,
+  toControlFacts,
+  type AxEntry,
+  type ControlFacts,
+} from './collect.js';
 
 const button = (name: string): AxEntry => ({ role: 'button', name, ignored: false });
 const facts = (id: number): ControlFacts => ({
@@ -56,5 +63,84 @@ describe('readControls', () => {
     );
     expect(controls.map((c) => c.selector)).toEqual(['#c2']);
     expect(truncated).toBe(false);
+  });
+});
+
+const drawn = (text: string, extra: Partial<Extract<LabelPiece, { kind: 'text' }>> = {}) =>
+  [
+    {
+      kind: 'text',
+      from: 'node',
+      text,
+      width: text.length * 8,
+      height: 20,
+      fontSize: 16,
+      fontFamily: 'system-ui',
+      clips: [],
+      ...extra,
+    },
+  ] as LabelPiece[];
+
+describe('pickVisibleLabel', () => {
+  it('takes the first candidate with rendered text', () => {
+    expect(
+      pickVisibleLabel([
+        { source: 'label', pieces: [] },
+        { source: 'adjacent', pieces: drawn('Email me offers') },
+        { source: 'placeholder', pieces: drawn('you@example.com', { from: 'value' }) },
+      ]),
+    ).toEqual({ visibleLabel: 'Email me offers', labelSource: 'adjacent' });
+  });
+
+  it('leaves out text clipped away and icon-font words (ACT 2ee8b8, Passed Examples 6 and 12)', () => {
+    const sr = { width: 1, height: 1, clipPath: 'inset(50%)', clip: 'auto', overflow: 'hidden' };
+    expect(
+      pickVisibleLabel([
+        {
+          source: 'content',
+          pieces: [
+            ...drawn('Download '),
+            ...drawn('gizmo', { clips: [sr] }),
+            ...drawn(' specification'),
+          ],
+        },
+      ]),
+    ).toEqual({ visibleLabel: 'Download specification', labelSource: 'content' });
+    expect(
+      pickVisibleLabel([
+        { source: 'content', pieces: drawn('search', { fontFamily: 'Material Icons' }) },
+      ]),
+    ).toEqual({ visibleLabel: '', labelSource: 'none' });
+  });
+
+  it('skips text beside a field that is too long to be its label', () => {
+    const long = 'We will only use your email address to send the newsletter you asked for';
+    expect(
+      pickVisibleLabel([
+        { source: 'adjacent', pieces: drawn(long) },
+        { source: 'placeholder', pieces: drawn('Email', { from: 'value' }) },
+      ]),
+    ).toEqual({ visibleLabel: 'Email', labelSource: 'placeholder' });
+  });
+
+  it('resolves the facts read in the page', () => {
+    expect(
+      toControlFacts({
+        selector: '#subscribe',
+        visible: true,
+        href: '',
+        tag: 'button',
+        candidates: [
+          { source: 'content', pieces: [{ kind: 'text', from: 'pseudo', text: 'Subscribe' }] },
+        ],
+      }),
+    ).toEqual({
+      selector: '#subscribe',
+      visible: true,
+      href: '',
+      tag: 'button',
+      visibleLabel: 'Subscribe',
+      labelSource: 'content',
+    });
   });
 });
