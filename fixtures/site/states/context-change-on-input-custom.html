@@ -83,6 +83,10 @@
     </main>
     <script>
       const here = 'context-change-on-input-custom.html';
+      // Query values come from these lists, not from page text, so no DOM text reaches a URL.
+      const LANGS = ['en', 'nl', 'fr'];
+      const STORES = ['antwerp', 'ghent', 'bruges'];
+      const CURRENCIES = ['eur', 'usd', 'gbp'];
 
       // 1. Select-only combobox (APG). The barrier: choose() loads another page.
       const combo = document.getElementById('language');
@@ -110,7 +114,7 @@
         langs.forEach((o, j) => o.setAttribute('aria-selected', String(j === i)));
         combo.textContent = langs[i].textContent;
         closeList();
-        window.location.href = here + '?lang=' + langs[i].dataset.value;
+        window.location.href = here + '?lang=' + LANGS[i];
       }
       combo.addEventListener('keydown', (event) => {
         if (popup.hidden) {
@@ -142,7 +146,7 @@
         store = next;
         storeOptions.forEach((o, j) => o.setAttribute('aria-selected', String(j === store)));
         stores.setAttribute('aria-activedescendant', storeOptions[store].id);
-        window.location.href = here + '?store=' + storeOptions[store].dataset.value;
+        window.location.href = here + '?store=' + STORES[store];
       }
       stores.addEventListener('keydown', (event) => {
         const next = { ArrowDown: store + 1, ArrowUp: store - 1, Home: 0, End: storeOptions.length - 1 }[event.key];
@@ -169,7 +173,7 @@
           r.tabIndex = r === radio ? 0 : -1;
         }
         radio.focus();
-        window.location.assign(here + '?currency=' + radio.dataset.value);
+        window.location.assign(here + '?currency=' + CURRENCIES[radios.indexOf(radio)]);
       }
       radios.forEach((radio) => radio.addEventListener('click', () => check(radio)));
       radios.forEach((radio, i) => {
