@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offices: links with the same name that go to different places</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      td, th { padding: 4px 12px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Our offices</h1>
+      <!-- Seeded barrier (2.4.4, ACT fd3a94 Failed 2): two "Contact us" links, each alone in its
+           paragraph under the same heading, go to different offices. The paragraph above each
+           one is a separate block, so it isn't programmatically determined context. -->
+      <p>Our office in Ghent:</p>
+      <p><a id="contact-ghent" href="#ghent">Contact us</a></p>
+      <p>Our office in Leeds:</p>
+      <p><a id="contact-leeds" href="#leeds">Contact us</a></p>
+
+      <h2>Price lists</h2>
+      <!-- Seeded barrier (2.4.4, ACT 5effbb Failed 6): the office names are in <td> cells, not
+           row headers, so the only header associated with each link is "Price list". -->
+      <table>
+        <tr>
+          <th>Office</th>
+          <th>Price list</th>
+        </tr>
+        <tr>
+          <td>Ghent</td>
+          <td><a id="prices-ghent" href="#ghent-prices">Price list (PDF)</a></td>
+        </tr>
+        <tr>
+          <td>Leeds</td>
+          <td><a id="prices-leeds" href="#leeds-prices">Price list (PDF)</a></td>
+        </tr>
+      </table>
+
+      <h2 id="ghent">Ghent</h2>
+      <p>Korenmarkt 1, Ghent. Open weekdays from 9:00 to 17:00.</p>
+      <p id="ghent-prices">Ghent prices start at 40 euros an hour.</p>
+      <h2 id="leeds">Leeds</h2>
+      <p>Park Row 2, Leeds. Open weekdays from 8:30 to 16:30.</p>
+      <p id="leeds-prices">Leeds prices start at 35 pounds an hour.</p>
+    </main>
+  </body>
+</html>

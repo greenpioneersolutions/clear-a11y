@@ -7,6 +7,7 @@
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
       a { color: #1a4f8b; }
+      td, th { padding: 4px 12px; text-align: left; }
     </style>
   </head>
   <body>
@@ -20,9 +21,28 @@
         <li><a id="news-2" href="#award">Read more</a></li>
         <li><a id="news-3" href="#hiring">Read more</a></li>
       </ul>
+      <h2>Policies</h2>
+      <!-- Seeded barrier (2.4.4, ACT 5effbb Failed 6): the policy names are in <td> cells, not
+           row headers, so the only header associated with each "Details" link is "Link". -->
+      <table>
+        <tr>
+          <th>Policy</th>
+          <th>Link</th>
+        </tr>
+        <tr>
+          <td>Shipping</td>
+          <td><a id="policy-shipping" href="#shipping">Details</a></td>
+        </tr>
+        <tr>
+          <td>Returns</td>
+          <td><a id="policy-returns" href="#returns">Details</a></td>
+        </tr>
+      </table>
       <h2 id="new-office">We opened a new office</h2>
       <h2 id="award">We won a design award</h2>
       <h2 id="hiring">We are hiring</h2>
+      <h2 id="shipping">Shipping</h2>
+      <h2 id="returns">Returns</h2>
     </main>
   </body>
 </html>

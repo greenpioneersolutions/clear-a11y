@@ -1,4 +1,4 @@
-import { assignedDataCells, placeCells, type GridCell } from './table-grid.js';
+import { assignedDataCells, headerTextFor, placeCells, type GridCell } from './table-grid.js';
 
 const th = (text: string, o: Partial<GridCell> = {}): GridCell => ({
   kind: 'header',
@@ -60,5 +60,22 @@ describe('table grid', () => {
   it('counts a spanning data cell under every column it covers', () => {
     const placed = placeCells([[th('Projects'), th('Exams')], [td('15%', { colspan: 2 })]]);
     expect(assignedDataCells(placed, placed[1]!).map((p) => p.cell.text)).toEqual(['15%']);
+  });
+
+  it('finds the header cells that label a cell', () => {
+    const rows = [
+      [th('Report'), th('Download')],
+      [th('Annual report', { axis: 'row' }), td('PDF')],
+      [th('Roadmap', { axis: 'row' }), td('PDF')],
+    ];
+    expect(headerTextFor(rows, 1, 1)).toBe('Download Annual report');
+    expect(headerTextFor(rows, 2, 1)).toBe('Download Roadmap');
+    // A spanning column header labels every column under it.
+    expect(
+      headerTextFor([[th('Ulysses', { colspan: 3 })], [td('HTML'), td('EPUB'), td('Text')]], 1, 2),
+    ).toBe('Ulysses');
+    // A row "header" in a <td> labels nothing.
+    expect(headerTextFor([[td('Ulysses'), td('Download')]], 0, 1)).toBe('');
+    expect(headerTextFor(rows, 5, 0)).toBe('');
   });
 });
