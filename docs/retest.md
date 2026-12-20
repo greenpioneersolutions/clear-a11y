@@ -111,6 +111,10 @@ Findings are matched by screen, state, snapshot (default, larger text, landscape
 
 An element that is no longer on the screen is `element-removed`. App retests run no extra fix checks: those are web-only, so `resolved` means the rule no longer fires on the element.
 
+## Review the retest without answering twice
+
+A retest report can be reviewed like any report: `clear-a11y review audit-2/report.json`. The `needs-review` questions you already answered in an earlier review of the same pages, about findings whose evidence has not changed, are filled in from that review and not asked again; questions whose evidence changed are asked again with your earlier verdict shown. A finding retest marks `resolved` or `resolved-differently` is not in the new report, so it drops out, and a carried verdict never changes a retest status. See [Answered before](review.md#answered-before-verdicts-carried-from-an-earlier-review).
+
 ## Scan and compare in one step
 
 `scan --previous` scans the targets you give (with your config's viewports and crawling) and compares them with a previous report:

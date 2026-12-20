@@ -5,12 +5,15 @@ import { resolveConfig, type ClearA11yConfigInput, type ScanResult } from '@clea
 import { parseScanResult, writeReports } from '@clear-a11y/reporter';
 import {
   buildMissedExport,
+  carryVerdicts,
   createSession,
   defaultTester,
+  findEarlierSessions,
   formatDuration,
   importReportAnswers,
   isSessionPath,
   loadSession,
+  reopenCarried,
   runLiveReview,
   saveSession,
   sessionDir,
@@ -34,6 +37,10 @@ export interface ReviewFlags {
   browser: boolean;
   headless?: boolean;
   exportMissed?: string;
+  /** False with `--no-carry`. */
+  carry: boolean;
+  previousSession?: string[];
+  reopenCarried?: boolean;
 }
 
 const isHttpUrl = (value: string) => {
@@ -67,7 +74,7 @@ export function addReviewCommand(program: Command, io: Io): void {
   program
     .command('review')
     .description(
-      'Guided review: open the scanned pages in a real browser window and confirm or reject each finding on the live page with one keystroke, log issues the scan missed, and export an audit report (HTML and JSON). Pass a report.json from `clear-a11y scan`, a review session folder to resume, or URLs to scan first.',
+      'Guided review: open the scanned pages in a real browser window and confirm or reject each finding on the live page with one keystroke, log issues the scan missed, and export an audit report (HTML and JSON). Pass a report.json from `clear-a11y scan`, a review session folder to resume, or URLs to scan first. A new session fills in the verdicts of earlier sessions of the same pages where nothing they depend on has changed.',
     )
     .argument('<target...>', 'report.json, a review session folder, or URLs to scan first')
     .option(
@@ -94,6 +101,19 @@ export function addReviewCommand(program: Command, io: Io): void {
       'merge the answers downloaded from the HTML report ("Download answers (JSON)")',
     )
     .option('--no-browser', 'do not open a browser: only import answers and write the audit report')
+    .option(
+      '--previous-session <list>',
+      'earlier review session folders to carry verdicts from (comma-separated). Default: every session in <out>/review that shares a page with this one',
+      (v: string) => parseList(v),
+    )
+    .option(
+      '--no-carry',
+      'ask every question again: do not carry verdicts from earlier review sessions, even where nothing changed',
+    )
+    .option(
+      '--reopen-carried',
+      'ask again the questions whose verdicts were carried from an earlier review session',
+    )
     .option(
       '--export-missed <dir>',
       'write a fixture draft, an expected-findings entry and a missed-issue report for each issue you logged in a session (local files only; check them before sharing). Opens no browser',
@@ -128,6 +148,11 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
       );
     }
     io.out(`Resuming review session ${session.id}.\n`);
+    if (flags.previousSession?.length) {
+      io.out(
+        'Note: verdicts are carried only when a session starts; --previous-session is ignored when resuming.\n',
+      );
+    }
   } else {
     let result: ScanResult;
     let reportPath: string;
@@ -153,8 +178,22 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
       ...(flags.page?.length ? { pages: flags.page } : {}),
     });
     dir = sessionDir(join(outRoot, 'review'), session.id);
-    await saveSession(dir, session);
     io.out(`Started review session ${session.id} for ${session.tester}.\n`);
+    if (flags.carry !== false) {
+      session = await carryEarlier(session, flags, join(outRoot, 'review'), result, io, show);
+    }
+    await saveSession(dir, session);
+  }
+
+  if (flags.reopenCarried) {
+    const reopened = reopenCarried(session);
+    session = reopened.session;
+    io.out(
+      reopened.reopened
+        ? `Re-opened ${reopened.reopened} carried verdict(s): they are asked again, with the earlier verdict shown.\n`
+        : 'This session has no carried verdicts to re-open.\n',
+    );
+    await saveSession(dir, session);
   }
 
   if (flags.importAnswers) {
@@ -202,6 +241,7 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
   const s = sessionStats(session);
   io.out(
     `Review: ${s.confirmed} confirmed, ${s.rejected} rejected, ${s.skipped} skipped, ${s.pending} not reviewed, ${s.manual} logged by you.` +
+      (s.carried ? ` ${s.carried} of the decisions were carried from an earlier review.` : '') +
       (s.totalTimeMs ? ` Review time ${formatDuration(s.totalTimeMs)}` : '') +
       (s.averageItemMs ? `, ${formatDuration(s.averageItemMs)} per item on average.` : '.') +
       '\n',
@@ -209,6 +249,46 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
   io.out(`Wrote audit report: ${show(written.auditHtml)} (and ${show(written.auditJson)})\n`);
   io.out(`Wrote calibration answers: ${show(written.calibration)}\n`);
   if (s.pending) io.out(`Resume with: clear-a11y review ${show(dir)}\n`);
+}
+
+/**
+ * Carries verdicts from earlier sessions of the same pages into a new session (#178): the folders
+ * given with --previous-session, else every session in `<out>/review` that shares a page.
+ */
+async function carryEarlier(
+  session: ReviewSession,
+  flags: ReviewFlags,
+  root: string,
+  result: ScanResult,
+  io: Io,
+  show: (p: string) => string,
+): Promise<ReviewSession> {
+  let earlier: ReviewSession[];
+  if (flags.previousSession?.length) {
+    earlier = [];
+    for (const path of flags.previousSession) earlier.push((await loadSession(path)).session);
+  } else {
+    const found = await findEarlierSessions(root, session);
+    for (const dir of found.unreadable) {
+      io.out(`Note: skipped ${show(dir)}: not a review session this version can read.\n`);
+    }
+    earlier = found.sessions;
+  }
+  if (!earlier.length) return session;
+  const carried = carryVerdicts(session, earlier, result.retest ? { retest: result.retest } : {});
+  const s = carried.summary;
+  if (!s.carried && !s.askedAgain) return session;
+  const from = s.sessions.map((e) => e.id).join(', ');
+  io.out(
+    (s.carried
+      ? `Carried ${s.carried} verdict(s) from earlier review session(s) ${from}: nothing they depend on has changed, so they are not asked again. Use --reopen-carried to answer them again, or Previous in the review window to change one.`
+      : `No verdicts carried from earlier review session(s) ${from}.`) +
+      (s.askedAgain
+        ? ` ${s.askedAgain} question(s) are asked again because the evidence changed; the earlier verdict is shown with each.`
+        : '') +
+      '\n',
+  );
+  return carried.session;
 }
 
 /** `review <session> --export-missed <dir>`: fixture drafts from the issues the tester logged. */

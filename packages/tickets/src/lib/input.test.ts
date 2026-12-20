@@ -19,6 +19,14 @@ describe('parseTicketInput', () => {
     expect(input.kind).toBe('diff');
     expect(input.findings.map((f) => f.id)).toEqual([b.id]);
     expect(input.resolved.map((r) => [r.finding.id, r.status])).toEqual([[a.id, 'fixed']]);
+    expect(input.unsettled).toEqual([]);
+  });
+
+  it('reads a diff: findings on pages not scanned again are unsettled, not fixed', () => {
+    const elsewhere = finding({ page: { url: 'https://shop.example.com/cart' } });
+    const input = parseTicketInput(JSON.stringify(diffOf(report([a, elsewhere]), report([]))));
+    expect(input.resolved.map((r) => r.finding.id)).toEqual([a.id]);
+    expect(input.unsettled.map((f) => f.id)).toEqual([elsewhere.id]);
   });
 
   it('reads a retest result: --new-only files only new findings; fixed items can close', () => {
@@ -63,6 +71,7 @@ describe('parseTicketInput', () => {
     expect(input.kind).toBe('retest');
     expect(input.findings).toEqual([]);
     expect(input.resolved).toEqual([{ finding: a, status: 'resolved', note: 'Gone.' }]);
+    expect(input.unsettled).toEqual([b]);
   });
 
   it('refuses --new-only on a plain report and non-report JSON', () => {

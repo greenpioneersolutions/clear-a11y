@@ -60,7 +60,30 @@ Tickets never contain this machine's folders: the report path is written relativ
 ## Which findings get a ticket
 
 - **Tiers**: `violation` and `likely` by default. `needs-review` findings are questions for a person; add them with `--tier violation,likely,needs-review` if your team answers them in the tracker.
-- **Grouping**: one ticket per finding (`--group finding`, the default), or one per rule per page, state and viewport (`--group rule-page`). A grouped ticket lists up to 25 elements.
+- **Grouping**: one ticket per finding (`--group finding`, the default), one per rule per page, state and viewport (`--group rule-page`), or one per problem repeated across pages and components (`--group instance`, see below). A rule-per-page ticket lists up to 25 elements.
+
+### One ticket for a problem repeated on many pages
+
+Real sites repeat the same broken component on many pages: the header, the footer, a card, a form field from a design system. With `--group instance` (`tickets.group: "instance"`), Clear A11Y files **one ticket per problem**, not one per page:
+
+```sh
+clear-a11y issues audit-1/report.json -c clear-a11y.json --group instance --tracker github --create
+```
+
+Two findings are the same problem when they have the same rule and the same target signature: the source location when the scan knows it, else the element's HTML structure with text and ids removed, else its selector. This is the same instance key that [guided review](review.md#the-same-problem-on-many-pages) uses to let you judge a repeated problem once. The key leans toward splitting: two different elements never share a ticket, even if that sometimes means two tickets for one component.
+
+An instance ticket has:
+
+- a title such as `Focus indicator not visible: "Search" in 23 places on 9 pages`,
+- the rule, WCAG criteria, highest tier and engine, and how the instances were matched (source location, HTML structure or selector),
+- the first instance in full, with its evidence (only its screenshot is attached: the others show the same problem),
+- **every instance**, one line each: page, state, viewport, element, tier and finding id (up to 100; the rest are counted),
+- how to fix it and how to verify the fix, as in any ticket.
+
+Its tracking key comes from the instance key, which leaves out the page, state, viewport and tier. So when the problem shows up on more pages in a later scan, the same ticket is found again: it is skipped, or rewritten with the longer list of instances with `--update`. A problem found on only one page gets a normal one-finding ticket with the same kind of key, so it is found again once it spreads.
+
+With `--close-resolved`, an instance ticket is closed only when every instance is fixed. If one page is fixed and another still has the problem, or another page wasn't scanned again (a diff's `unverified` findings, a retest's `element-removed` or `not-verifiable` items), the ticket stays open.
+
 - **Limit**: at most 50 new tickets per run (`--max`, `tickets.maxTickets`), so a wrong filter can't flood a tracker. The rest are listed as skipped.
 
 ### Only new findings
@@ -80,7 +103,7 @@ A diff files its `new` findings. A retest result files every current finding, or
 
 ## No duplicates
 
-Every ticket carries a **tracking key**: the finding id (a stable hash of the rule, selector, page, state and viewport), or for grouped tickets a hash of the rule, page, state and viewport.
+Every ticket carries a **tracking key**: the finding id (a stable hash of the rule, selector, page, state and viewport), for rule-per-page tickets a hash of the rule, page, state and viewport, and for instance tickets `i` followed by the instance key.
 
 | Tracker      | Where the key is                                                 | How existing tickets are found                       |
 | ------------ | ---------------------------------------------------------------- | ---------------------------------------------------- |
@@ -109,7 +132,7 @@ With `--close-resolved`, tickets whose findings the input marks fixed get a comm
 - from a **retest result**: findings with the status `resolved` or `resolved-differently`. `element-removed` and `not-verifiable` never close a ticket: they need a person.
 - from a **diff**: findings in `fixed`, which means the newer scan checked the same page, state and viewport and the issue is gone. `unverified` findings never close a ticket.
 
-A grouped ticket closes only when none of its findings remains. Closing means: GitHub `state: closed` (reason "completed"), the first Jira transition into the **Done** status category (`tickets.jira.doneCategory`), or the Azure DevOps state in `tickets.azureDevOps.closedState` (`Closed`; use `Done` for the Basic and Scrum processes).
+A grouped ticket (rule per page, or instance) closes only when none of its findings remains and none was left unchecked: an `unverified` finding of a diff, or a retest item that is not resolved, keeps it open. Closing means: GitHub `state: closed` (reason "completed"), the first Jira transition into the **Done** status category (`tickets.jira.doneCategory`), or the Azure DevOps state in `tickets.azureDevOps.closedState` (`Closed`; use `Done` for the Basic and Scrum processes).
 
 ## Set up a tracker
 

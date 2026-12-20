@@ -788,7 +788,7 @@ export function createProgram(io: Io = processIo): Command {
     )
     .option(
       '--group <how>',
-      'finding: one ticket per finding (default); rule-page: one per rule per page, state and viewport',
+      'finding: one ticket per finding (default); rule-page: one per rule per page, state and viewport; instance: one per problem repeated across pages and components, listing every instance',
       wrap((v) => oneOf(v, TICKET_GROUPINGS, '--group')),
     )
     .option(

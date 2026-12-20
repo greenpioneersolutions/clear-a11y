@@ -82,6 +82,7 @@ textarea,select{display:block;width:100%;font:inherit;color:#1b1b1b;background:#
 textarea{resize:vertical}
 .group-count{font-weight:600}
 .notice{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:6px 8px}
+.earlier{background:#f3f4f6;border-left:4px solid #5c5c5c;padding:6px 8px}
 fieldset{margin:8px 0 0;padding:4px 8px 8px;border:1px solid #5c5c5c;border-radius:4px;min-width:0}
 legend{font-weight:600;padding:0 4px}
 label.radio{display:flex;align-items:center;gap:8px;font-weight:400;margin:4px 0;min-height:32px}
@@ -122,6 +123,7 @@ ul{margin:6px 0 0;padding-left:18px}
       <p><strong>Element:</strong> <code class="sel"></code></p>
       <p class="path-note" hidden></p>
       <p class="saved" hidden></p>
+      <p class="earlier" hidden></p>
       <div class="group" hidden>
         <p class="group-count"></p>
         <fieldset class="group-modes">
@@ -743,8 +745,15 @@ ul{margin:6px 0 0;padding-left:18px}
         const label = { confirmed: 'Agreed', rejected: 'Disagreed', skipped: 'Skipped' };
         saved.hidden = !next.verdict;
         saved.textContent = next.verdict
-          ? `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
+          ? next.verdict.carried
+            ? `${next.verdict.carried} Choose again to change it.`
+            : `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
           : '';
+      }
+      const earlier = q('.earlier');
+      if (earlier) {
+        earlier.hidden = !next.earlier;
+        earlier.textContent = next.earlier ?? '';
       }
       const notice = q('.notice');
       if (notice) {
@@ -778,7 +787,7 @@ ul{margin:6px 0 0;padding-left:18px}
       showView('item', first || refocus);
       refocus = false;
       announce(
-        `${next.notice ? `${next.notice} ` : ''}Item ${next.position} of ${next.total}, ${next.pending} left. ${groupText ? `${groupText} ` : ''}${next.tierLabel}, ${next.criteria}. ${next.message}`,
+        `${next.notice ? `${next.notice} ` : ''}Item ${next.position} of ${next.total}, ${next.pending} left. ${groupText ? `${groupText} ` : ''}${next.tierLabel}, ${next.criteria}. ${next.message}${next.earlier ? ` ${next.earlier}` : ''}`,
         'item',
       );
       schedule();

@@ -109,6 +109,49 @@ describe('clear-a11y review', () => {
     expect(again.out.join('')).toContain(`Resuming review session ${id}`);
   });
 
+  it('carries verdicts from an earlier session of the same pages, and re-opens them', async () => {
+    const { dir, report, answers, findings } = await setup();
+    const first = capture();
+    await run(
+      ['review', report, '--no-browser', '--import-answers', answers, '--out', dir],
+      first.io,
+    );
+    const [firstId] = await readdir(join(dir, 'review'));
+
+    // A new session of the same report: the answered question is not asked again.
+    const second = capture();
+    expect(await run(['review', report, '--no-browser', '--out', dir], second.io)).toBe(0);
+    const text = second.out.join('');
+    expect(text).toContain(`Carried 1 verdict(s) from earlier review session(s) ${firstId}`);
+    expect(text).toContain('1 of the decisions were carried from an earlier review.');
+    const secondId = (await readdir(join(dir, 'review'))).find((d) => d !== firstId) as string;
+    const folder = join(dir, 'review', secondId);
+    const session = JSON.parse(await readFile(join(folder, 'session.json'), 'utf-8'));
+    expect(session.verdicts[findings[0]?.id as string]).toMatchObject({
+      verdict: 'confirmed',
+      carried: { session: firstId },
+    });
+    // Carried verdicts are not counted again in calibration data.
+    const calibration = JSON.parse(await readFile(join(folder, 'calibration.json'), 'utf-8'));
+    expect(calibration.answers).toEqual([]);
+
+    // --no-carry asks everything again.
+    const fresh = capture();
+    await run(['review', report, '--no-browser', '--no-carry', '--out', dir], fresh.io);
+    expect(fresh.out.join('')).not.toContain('Carried');
+
+    // Re-open the carried verdict of the second session.
+    const reopen = capture();
+    expect(await run(['review', folder, '--no-browser', '--reopen-carried'], reopen.io)).toBe(0);
+    expect(reopen.out.join('')).toContain('Re-opened 1 carried verdict(s)');
+    const after = JSON.parse(await readFile(join(folder, 'session.json'), 'utf-8'));
+    expect(after.verdicts[findings[0]?.id as string]).toBeUndefined();
+    expect(after.carry.earlier[findings[0]?.id as string]).toMatchObject({
+      verdict: 'confirmed',
+      reopened: true,
+    });
+  });
+
   it('exports the issues logged in a session as fixture drafts, and only from a session', async () => {
     const { dir, report } = await setup();
     const c = capture();

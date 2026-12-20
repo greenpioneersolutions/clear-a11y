@@ -1,6 +1,9 @@
 import {
+  instanceKey,
+  instanceKeyOf,
   stableHash,
   TIER_RANK,
+  type InstanceKeyBasis,
   type Finding,
   type TicketGrouping,
   type TicketRoute,
@@ -29,6 +32,8 @@ export const KEY_LABEL_PREFIX = 'clear-a11y-id-';
 
 /** Most findings listed in one rule-per-page ticket; the rest are counted. */
 export const MAX_FINDINGS_PER_TICKET = 25;
+/** Most instances listed, one line each, in one instance ticket; the rest are counted. */
+export const MAX_INSTANCES_PER_TICKET = 100;
 
 /** A screenshot named by a finding, still to be read and checked (see attachments.ts). */
 export interface AttachmentRef {
@@ -39,7 +44,10 @@ export interface AttachmentRef {
 
 /** A ticket Clear A11Y wants to exist, before it is compared with the tracker. */
 export interface PlannedTicket {
-  /** Stable key: the finding id, or `g` + a hash of rule, page, state and viewport. */
+  /**
+   * Stable key: the finding id, `g` + a hash of rule, page, state and viewport (`rule-page`), or
+   * `i` + the instance key (`instance`).
+   */
   key: string;
   title: string;
   /** Highest tier among its findings. */
@@ -69,6 +77,9 @@ export interface BuildOptions {
 /** Tracking key of the ticket a finding belongs to under a grouping. */
 export function ticketKey(f: Finding, group: TicketGrouping): string {
   if (group === 'finding') return f.id;
+  // The instance key leaves out page, state, viewport and tier, so the key stays the same as the
+  // problem shows up on more pages, and re-exporting finds the same ticket.
+  if (group === 'instance') return `i${instanceKey(f)}`;
   return `g${stableHash([f.ruleId, f.page.url, f.page.state, f.page.viewport].join('|'))}`;
 }
 
@@ -150,8 +161,27 @@ const highestTier = (findings: readonly Finding[]): Tier =>
     'needs-review',
   );
 
-export function ticketTitle(findings: readonly Finding[], guidance: FixGuidance): string {
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Distinct values in first-seen order. */
+const distinct = (values: readonly string[]) => [...new Set(values)];
+
+export function ticketTitle(
+  findings: readonly Finding[],
+  guidance: FixGuidance,
+  group?: TicketGrouping,
+): string {
   const first = findings[0] as Finding;
+  if (group === 'instance' && findings.length > 1) {
+    const names = distinct(findings.map((f) => f.target.name?.trim() ?? ''));
+    const subject =
+      names.length === 1 && names[0]
+        ? `"${clip(names[0], 40)}" in ${findings.length} places`
+        : `${findings.length} instances of one element`;
+    const pages = distinct(findings.map((f) => f.page.url));
+    const where = pages.length === 1 ? placeOf(first) : `${pages.length} pages`;
+    return clip(`${guidance.ruleTitle}: ${subject} on ${where}`, 200);
+  }
   const where = `${placeOf(first)}${first.page.state !== 'default' && first.page.state !== 'source' ? ` (${first.page.state})` : ''}`;
   const subject = findings.length > 1 ? `${findings.length} elements` : elementLabel(first);
   return clip(`${guidance.ruleTitle}: ${subject} on ${where}`, 200);
@@ -444,6 +474,127 @@ export function groupDoc(
   };
 }
 
+const BASIS_TEXT: Record<InstanceKeyBasis, string> = {
+  source: 'same rule and same source location',
+  html: 'same rule and same element structure (HTML with text and ids removed)',
+  selector: 'same rule and same selector',
+};
+
+/** One line per instance: page, state, viewport, element, tier and finding id. */
+function instanceLine(f: Finding): Inline[] {
+  const src = sourceInline(f);
+  return [
+    ...(isSourceOnly(f)
+      ? (src ?? pageInline(f))
+      : [
+          ...pageInline(f),
+          text(`, state ${f.page.state}, viewport ${f.page.viewport}`),
+          ...(src ? [text(', source '), ...src] : []),
+        ]),
+    text(': '),
+    code(clip(f.target.selector, 160)),
+    text(` (${f.tier}, finding `),
+    code(f.id),
+    text(')'),
+  ];
+}
+
+/**
+ * The body of an instance ticket: one problem (same rule, same component) repeated across pages,
+ * states and viewports. The first instance is shown in full with its evidence; every instance is
+ * then listed on one line, so the ticket says where to check the fix.
+ */
+export function instanceDoc(
+  findings: readonly Finding[],
+  g: FixGuidance,
+  key: string,
+  options: {
+    reportPath?: string;
+    attachScreenshots: boolean;
+    toolVersion?: string;
+    repo?: boolean;
+  },
+): TicketDoc {
+  const first = findings[0] as Finding;
+  const pages = distinct(findings.map((f) => f.page.url));
+  const listed = findings.slice(0, MAX_INSTANCES_PER_TICKET);
+  const { basis } = instanceKeyOf(first);
+  const src = sourceInline(first);
+  return {
+    blocks: [
+      {
+        type: 'paragraph',
+        content: [
+          text(
+            `This problem appears ${plural(findings.length, 'time')} on ${plural(pages.length, 'page')}: ${g.ruleTitle}. Every instance is the same rule on the same element, so one fix in the shared component or template usually fixes all of them. Retest to check every instance.`,
+          ),
+        ],
+      },
+      {
+        type: 'fields',
+        rows: [
+          { label: 'Rule', value: [code(first.ruleId), text(` ${g.ruleTitle}`)] },
+          { label: 'WCAG', value: wcagInline(first, g) },
+          { label: 'Highest tier', value: [text(highestTier(findings))] },
+          { label: 'Engine', value: [text(first.engine)] },
+          {
+            label: 'Instances',
+            value: [
+              text(
+                `${plural(findings.length, 'instance')} on ${plural(pages.length, 'page')}, grouped by ${BASIS_TEXT[basis]}`,
+              ),
+            ],
+          },
+          ...(basis === 'source' && src ? [{ label: 'Source', value: src }] : []),
+        ],
+      },
+      { type: 'heading', text: 'First instance' },
+      { type: 'paragraph', content: [text(first.message)] },
+      {
+        type: 'fields',
+        rows: [
+          {
+            label: 'Tier',
+            value: [text(`${first.tier} (confidence ${Math.round(first.confidence * 100)}%)`)],
+          },
+          ...findingRows(first, true),
+          { label: 'Finding id', value: [code(first.id)] },
+        ],
+      },
+      ...evidenceBlocks(first, options.attachScreenshots),
+      { type: 'heading', text: `Every instance (${findings.length})` },
+      { type: 'list', ordered: true, items: listed.map(instanceLine) },
+      ...(findings.length > listed.length
+        ? [
+            {
+              type: 'paragraph' as const,
+              content: [
+                text(`…and ${findings.length - listed.length} more instance(s); see the report.`),
+              ],
+            },
+          ]
+        : []),
+      ...fixBlocks(first, g),
+      ...verifyBlocks(g, options.reportPath, options.repo === true),
+      footer(key, findings, options.toolVersion),
+    ],
+  };
+}
+
+/** The ticket body for a group of findings under a grouping. */
+function docFor(
+  findings: readonly Finding[],
+  group: TicketGrouping,
+  g: FixGuidance,
+  key: string,
+  options: Parameters<typeof findingDoc>[3],
+): TicketDoc {
+  const first = findings[0] as Finding;
+  if (findings.length === 1 && group !== 'rule-page') return findingDoc(first, g, key, options);
+  if (group === 'instance') return instanceDoc(findings, g, key, options);
+  return groupDoc(findings, g, key, options);
+}
+
 /** Findings of the input that get a ticket: the chosen tiers. Sorted by tier, page and rule. */
 export function selectFindings(findings: readonly Finding[], tiers: readonly Tier[]): Finding[] {
   return findings
@@ -483,17 +634,15 @@ export function buildTickets(input: TicketInput, options: BuildOptions): Planned
     const route = routeFor(first, options.config);
     return {
       key,
-      title: ticketTitle(findings, g),
+      title: ticketTitle(findings, g, group),
       tier: highestTier(findings),
       ruleId: first.ruleId,
       findings,
       ...route,
-      doc:
-        findings.length === 1 && group === 'finding'
-          ? findingDoc(first, g, key, docOptions)
-          : groupDoc(findings, g, key, docOptions),
+      doc: docFor(findings, group, g, key, docOptions),
+      // An instance ticket shows one instance's evidence: the others are the same problem.
       attachments: findings
-        .slice(0, MAX_FINDINGS_PER_TICKET)
+        .slice(0, group === 'instance' ? 1 : MAX_FINDINGS_PER_TICKET)
         .filter((f) => f.evidence.screenshot)
         .map((f) => ({ source: f.evidence.screenshot as string, findingId: f.id })),
     };
