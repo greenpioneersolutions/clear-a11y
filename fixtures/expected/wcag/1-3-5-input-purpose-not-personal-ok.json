@@ -1,0 +1,6 @@
+{
+  "page": "wcag/1-3-5-input-purpose-not-personal-ok.html",
+  "title": "Search, project and gift forms with fields that are not about the user",
+  "correctPattern": true,
+  "issues": []
+}

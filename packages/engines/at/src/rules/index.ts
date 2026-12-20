@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { autocompleteConflictRule } from './autocomplete-conflict.js';
 import { layoutTableReadingOrderRule } from './layout-table-reading-order.js';
 import { whitespaceLayoutRule } from './whitespace-layout.js';
 import { spacedLettersRule } from './spaced-letters.js';
@@ -63,6 +64,7 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  autocompleteConflictRule,
   layoutTableReadingOrderRule,
   whitespaceLayoutRule,
   spacedLettersRule,

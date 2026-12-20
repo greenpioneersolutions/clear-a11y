@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your details: text field web components that pass their autocomplete token on</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      text-field { display: block; max-width: 360px; margin-bottom: 12px; }
+    </style>
+    <script>
+      // A text field web component: a label (its "label" attribute, or content slotted into
+      // slot="label") and an input inside an open shadow root. Built with DOM calls, not innerHTML.
+      customElements.define(
+        'text-field',
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot) return;
+            const root = this.attachShadow({ mode: 'open' });
+            const style = document.createElement('style');
+            style.textContent =
+              'label { display: block; } input { font: inherit; border: 2px solid #767676; padding: 4px; width: 100%; box-sizing: border-box; } input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }';
+            const label = document.createElement('label');
+            label.htmlFor = 'field';
+            const slot = document.createElement('slot');
+            slot.name = 'label';
+            slot.textContent = this.getAttribute('label') ?? '';
+            label.append(slot);
+            const input = document.createElement('input');
+            input.id = 'field';
+            input.type = this.getAttribute('type') ?? 'text';
+            // The component passes its autocomplete attribute on to the field the browser fills.
+            const token = this.getAttribute('autocomplete');
+            if (token) input.setAttribute('autocomplete', token);
+            root.append(style, label, input);
+          }
+        },
+      );
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <!-- Correct pattern: the text-field web component passes its autocomplete attribute to the input inside its shadow root, so every personal field has its token. The search field (in a search landmark) and the gift recipient's name are not about the user and need none. -->
+      <search>
+        <form id="site-search" action="#">
+          <text-field id="query" label="Search the shop" type="search"></text-field>
+          <button type="submit">Search</button>
+        </form>
+      </search>
+      <form id="details" action="#">
+        <text-field id="email" label="Email address" type="email" autocomplete="email"></text-field>
+        <text-field id="full-name" label="Full name" autocomplete="name"></text-field>
+        <text-field id="phone" autocomplete="tel"><span slot="label">Phone number</span></text-field>
+        <text-field id="recipient" label="Gift recipient's name"></text-field>
+        <button type="submit">Save details</button>
+      </form>
+    </main>
+  </body>
+</html>

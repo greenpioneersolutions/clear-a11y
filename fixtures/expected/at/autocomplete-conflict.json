@@ -1,0 +1,23 @@
+{
+  "page": "at/autocomplete-conflict.html",
+  "title": "Checkout: billing address and card expiry with contradicting autocomplete tokens",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/autocomplete-conflict#1",
+      "wcag": ["1.3.5"],
+      "selector": "#bill-postcode",
+      "layer": "at",
+      "description": "The Postcode field in the billing address group has autocomplete=\"shipping postal-code\" while the other fields there are \"billing\", so autofill puts the delivery postcode into the billing address.",
+      "ruleId": "at/autocomplete-conflict"
+    },
+    {
+      "id": "at/autocomplete-conflict#2",
+      "wcag": ["1.3.5"],
+      "selector": "#exp-year",
+      "layer": "at",
+      "description": "The expiry Year field has the whole cc-exp token next to a Month field with cc-exp-month, so autofill puts the full expiry date into the year.",
+      "ruleId": "at/autocomplete-conflict"
+    }
+  ]
+}
