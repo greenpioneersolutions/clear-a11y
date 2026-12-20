@@ -14,14 +14,17 @@ tier: likely
 
 Two or more links with the same generic name ("Click here", "Read more", "More", "Here", "Learn more", "Details"...) that go to different places, when nothing in their programmatically determined context tells them apart.
 
-The engine groups generic links by their accessible name plus their context:
+The engine groups generic links by their accessible name plus their programmatically determined context:
 
-- the rest of the text in the same paragraph, list item or table cell, if there is any;
-- otherwise the nearest heading before the link.
+- the rest of the text in the same paragraph, list item or table cell (all of the list item, when the link's paragraph sits inside one);
+- the text of the list items their list sits in ("Shipping" above a nested "More");
+- the table header cells associated with their cell (`<th>`, `scope`, `headers`; a row label in a `<td>` is not a header, ACT rule [5effbb](https://www.w3.org/WAI/standards-guidelines/act/rules/5effbb/) Failed Example 6);
+- their description (`aria-describedby`, `aria-description`, or a `title` that isn't the name);
+- the nearest heading before the link. Text only styled to look like a heading is not one.
 
-A group whose links point to two or more different URLs is reported, one finding per link. Links with an `aria-describedby` description are left out (the description is context), and so are links whose `aria-label` or `aria-labelledby` makes the name specific ("Read more about the 2025 annual report").
+A group whose links point to two or more different URLs is reported, one finding per link. URLs are compared after small normalization (lower-case host, no trailing slash, no `index.html`, no tracking parameters such as `utm_*`), so the same page written two ways counts once; links with no `href` or a `javascript:` URL are left out. Links whose `aria-label` or `aria-labelledby` makes the name specific ("Read more about the 2025 annual report") have a different name and aren't grouped.
 
-Whether a single "Read more" link is clear enough in its sentence is a judgment call for the AI layer's `ai/link-purpose` judge.
+The same check for names that aren't generic ("Contact us" twice, to two offices) is [`at/link-same-name-different-destination`](link-same-name-different-destination.md), at `needs-review`. A single generic link with no context at all is [`at/link-purpose-unclear`](link-purpose-unclear.md). Whether a single "Read more" link is clear enough in its sentence is a judgment call for the AI layer's `ai/link-purpose` judge.
 
 ## Who it affects
 
@@ -30,7 +33,7 @@ Whether a single "Read more" link is clear enough in its sentence is a judgment 
 
 ## Tier
 
-`likely`: the measurement is exact, but context outside what code reads (a table header cell, an image right before the link) can occasionally make the purpose clear. [Understanding 2.4.4 Link Purpose (In Context)](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) accepts context from the same sentence, paragraph, list item, table cell or preceding heading (technique [H80](https://www.w3.org/WAI/WCAG22/Techniques/html/H80)); this rule only reports links where none of these differ.
+`likely`: the measurement is exact, but context outside what code reads (an image right before the link, the words next to each link in one long sentence) can occasionally make the purpose clear. [Understanding 2.4.4 Link Purpose (In Context)](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) accepts context from the same sentence, paragraph, list item, table cell, associated table header cell or preceding heading (technique [H80](https://www.w3.org/WAI/WCAG22/Techniques/html/H80)); this rule only reports links where none of these differ.
 
 ## How to fix
 
@@ -47,6 +50,12 @@ Make the link text say where it goes, or give each link distinguishing context:
 
 <!-- Or: context in the same list item -->
 <li>We opened a new office. <a href="/news/new-office">Read more</a></li>
+
+<!-- In a table: make the row label a row header -->
+<tr>
+  <th scope="row">Shipping</th>
+  <td><a href="/shipping">Details</a></td>
+</tr>
 ```
 
 ## Examples
