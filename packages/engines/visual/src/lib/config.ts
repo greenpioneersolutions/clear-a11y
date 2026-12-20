@@ -13,6 +13,8 @@ export const VisualConfigSchema = z.looseObject({
   hover: z.boolean().default(true),
   /** SC 2.2.2: moving, blinking or auto-updating content without a pause control. */
   motion: z.boolean().default(true),
+  /** SC 2.2.2: animated GIF, APNG and WebP images without a pause control. */
+  animatedImages: z.boolean().default(true),
   /** SC 1.3.4: content restricted to portrait or landscape. */
   orientation: z.boolean().default(true),
   /** How long the page is watched for script-driven motion (ms). */

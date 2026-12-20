@@ -1,0 +1,15 @@
+{
+  "page": "static/meta-viewport-zoom-blocked.html",
+  "title": "Opening hours: zoom turned off by the viewport",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/meta-viewport-zoom-blocked#1",
+      "wcag": ["1.4.4"],
+      "selector": "head > meta:nth-of-type(2)",
+      "layer": "static",
+      "description": "The viewport meta tag sets user-scalable=false. Browsers read the unknown value as \"no\", so people cannot pinch-zoom the text on a phone or tablet.",
+      "ruleId": "static/meta-viewport-zoom-blocked"
+    }
+  ]
+}
