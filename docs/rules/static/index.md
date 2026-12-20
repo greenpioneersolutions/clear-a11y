@@ -24,6 +24,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`frame-title`](frame-title.md): frame without a title.
 - [`html-has-lang`](html-has-lang.md): page without a language.
 - [`html-lang-valid`](html-lang-valid.md): page language is not a valid language code.
+- [`html-xml-lang-mismatch`](html-xml-lang-mismatch.md): page `lang` and `xml:lang` name different languages.
 - [`image-alt`](image-alt.md): image without a text alternative.
 - [`input-image-alt`](input-image-alt.md): image button without alt text.
 - [`label`](label.md): form field without a label.
