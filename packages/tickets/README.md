@@ -26,7 +26,7 @@ console.log(planToText(result));
 ```
 
 - `parseTicketInput` reads a report, a retest result or a diff from `clear-a11y diff --json`.
-- `buildTickets` filters by tier, groups (one ticket per finding or per rule per page), routes labels, assignee and project, and builds each body once as a small document model.
+- `buildTickets` filters by tier, groups (one ticket per finding, per rule per page, or per instance key: the same problem on every page it appears on), routes labels, assignee and project, and builds each body once as a small document model.
 - `toMarkdown`, `toAdf`, `toHtml` and `toPlainText` render it for GitHub, Jira, Azure DevOps and CSV. Page text is escaped for each format.
 - `planTickets` compares the tickets with the tracker (reads only); `applyPlan` creates, updates and closes.
 - Credentials are read only from the environment variables named in the config and are removed from every error message. Pass your own `fetch` to test without a network.
