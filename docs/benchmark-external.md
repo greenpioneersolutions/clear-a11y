@@ -162,3 +162,28 @@ pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
 ```
 
 Results are written to `bench-results/external/latest.{json,md}`. The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.
+
+## In CI, and refreshing the committed results
+
+The `External benchmark` workflow (`.github/workflows/bench-external.yml`) runs `bench:run -- --suite=external` on GitHub Actions. It needs no network beyond installing dependencies and Chromium, uses no secrets, and runs:
+
+- on every push to `main` that changes something the results depend on (the engines, `core`, `browser`, `ai`, `crawler`, `runner`, `test-utils`, `fixtures/external`, `fixtures/expected/external`, `tools/bench`, or the lockfile);
+- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`).
+
+Each run writes `latest.md` to its job summary and uploads `bench-results/external/` as the artifact `bench-results-external`. The seeded benchmark runs in `ci.yml` and uploads `bench-results/` as the artifact `bench-results`.
+
+A refresh PR (`chore(bench): refresh benchmark results`) takes both from CI instead of running them locally. Use a CI run and an external run for the same `main` commit: the external run's title and job summary name the commit it benchmarked.
+
+```sh
+gh run list --workflow=ci.yml --branch=main --status=success --limit=5
+gh run list --workflow=bench-external.yml --status=success --limit=5
+
+tmp=$(mktemp -d)
+gh run download <ci-run-id> -n bench-results -D "$tmp/seeded"
+gh run download <external-run-id> -n bench-results-external -D "$tmp/external"
+
+cp "$tmp"/seeded/latest.json "$tmp"/seeded/latest.md bench-results/
+cp "$tmp"/external/latest.json "$tmp"/external/latest.md bench-results/external/
+```
+
+Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. The workflow doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, run it locally into a separate folder, so it doesn't replace `latest.*`, and copy `external/axe-only.*` from there: `pnpm nx run bench:run -- --suite=external --engines=static --label=axe-only --out="$tmp/axe-only"`.
