@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recipes: placeholder and accessible name differ</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      input, button { font: inherit; padding: 6px 10px; }
+      input::placeholder { color: #595959; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Recipes</h1>
+      <form role="search" action="#">
+        <!-- Seeded barrier: the only text the empty field shows is its placeholder, "Search
+             recipes", but aria-label names it "Query". A voice control user who says "click
+             Search recipes" reaches nothing. Whether a placeholder is the label people read is a
+             judgment call, so this one is a question for a person (2.5.3). -->
+        <input
+          id="recipe-search"
+          type="search"
+          name="q"
+          placeholder="Search recipes"
+          aria-label="Query"
+        />
+        <button type="submit">Search</button>
+      </form>
+    </main>
+  </body>
+</html>

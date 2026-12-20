@@ -76,3 +76,36 @@ describe('refineLabelMismatch', () => {
     expect(out.map((f) => f.ruleId)).toEqual(['static/button-name']);
   });
 });
+
+describe('label mismatches in scripts written without spaces (#205)', () => {
+  const v = finding('violation');
+
+  it("drops axe's result when the Thai, Japanese or Chinese label is a word of the name", () => {
+    expect(refineLabelMismatch(v, [text('ค้นหา')], { name: 'ค้นหาสินค้า', lang: 'th' })).toBe(
+      undefined,
+    );
+    expect(refineLabelMismatch(v, [text('検索')], { name: '商品を検索', lang: 'ja' })).toBe(
+      undefined,
+    );
+    expect(refineLabelMismatch(v, [text('搜索')], { name: '搜索商品', lang: 'zh' })).toBe(
+      undefined,
+    );
+  });
+
+  it('keeps a real mismatch, and space-separated labels, as axe reported them', () => {
+    expect(refineLabelMismatch(v, [text('ค้นหา')], { name: 'ไปที่หน้าแรก', lang: 'th' })).toBe(v);
+    // Not an unspaced script: axe's word comparison stands.
+    expect(refineLabelMismatch(v, [text('Search')], { name: 'Find Search', lang: 'en' })).toBe(v);
+    expect(refineLabelMismatch(v, [text('ค้นหา')], { name: '', lang: 'th' })).toBe(v);
+    expect(refineLabelMismatch(v, [text('ค้นหา')], null)).toBe(v);
+  });
+
+  it('passes the context read for each selector', () => {
+    const out = refineLabelMismatches(
+      [v],
+      new Map([['body > button', [text('ค้นหา')]]]),
+      new Map([['body > button', { name: 'ค้นหาสินค้า', lang: 'th' }]]),
+    );
+    expect(out).toEqual([]);
+  });
+});

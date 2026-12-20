@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match-menu-shortcut.html",
+  "title": "Editor: menu item renamed, shortcut shown beside it",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match-menu-shortcut#1",
+      "wcag": ["2.5.3"],
+      "selector": "#item-rename",
+      "layer": "voice",
+      "description": "The menu item reads \"Rename\" (with its shortcut F2 beside it), but aria-label names it \"Change file name\", so saying \"click Rename\" reaches nothing for voice control users.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}

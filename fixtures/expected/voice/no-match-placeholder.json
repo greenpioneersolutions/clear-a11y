@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match-placeholder.html",
+  "title": "Recipes: placeholder and accessible name differ",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match-placeholder#1",
+      "wcag": ["2.5.3"],
+      "selector": "#recipe-search",
+      "layer": "voice",
+      "description": "The empty field shows only its placeholder, \"Search recipes\", but aria-label names it \"Query\", so saying \"click Search recipes\" reaches nothing for voice control users.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}

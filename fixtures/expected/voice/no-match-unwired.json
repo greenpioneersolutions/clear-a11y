@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match-unwired.html",
+  "title": "Gift order: text beside a field is not its label",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match-unwired#1",
+      "wcag": ["2.5.3"],
+      "selector": "#gift-message",
+      "layer": "voice",
+      "description": "\"Gift message\" sits beside the text area but is not its label, and aria-label names the field \"Personal note\", so saying \"click Gift message\" reaches nothing for voice control users.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}

@@ -154,6 +154,25 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/label-in-name-rendered-ok.html')).toEqual([]);
     });
 
+    it('finds labels in Japanese, Chinese and Thai inside longer names (#205)', async () => {
+      expect(await scan('voice/no-match-cjk-ok.html')).toEqual([]);
+      expectFinding(await scan('voice/no-match-thai.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#home-th',
+      });
+    });
+
+    it('lets a menu item leave its shown keyboard shortcut out of its name (#205)', async () => {
+      expect(await scan('voice/no-match-menu-shortcut-ok.html')).toEqual([]);
+    });
+
+    it('finds a field whose aria-label replaces its visible <label> (#205)', async () => {
+      expectFinding(await scan('voice/no-match-field-label.html'), {
+        ruleId: 'at/label-in-name',
+        selector: '#recipe-q',
+      });
+    });
+
     it("skips the browser's own fields of labelled date and time inputs (#93)", async () => {
       expect(await scan('at/native-date-time-inputs-ok.html')).toEqual([]);
     });

@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match-thai.html",
+  "title": "ร้านค้า: ชื่อปุ่มไม่ตรงกับข้อความ",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match-thai#1",
+      "wcag": ["2.5.3"],
+      "selector": "#home-th",
+      "layer": "voice",
+      "description": "The button reads \"ค้นหา\" (search), but aria-label names it \"ไปที่หน้าแรก\" (go to the home page), so saying \"click ค้นหา\" reaches nothing for voice control users.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}

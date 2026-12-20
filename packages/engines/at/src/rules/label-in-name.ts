@@ -1,4 +1,4 @@
-import { stripTrailingHint } from '@clear-a11y/browser/page-helpers';
+import { stripTrailingHint, stripTrailingShortcut } from '@clear-a11y/browser/page-helpers';
 import type { RuleMeta } from '@clear-a11y/core';
 import { hasReadableText, nameContainsLabel, normalizeName } from '../lib/normalize-name.js';
 
@@ -61,14 +61,21 @@ export interface LabelInNameInput {
   hiddenText?: boolean;
   /** `visibleLabel` is the control's own text (it has no <label>), not a separate label. */
   labelFromContent?: boolean;
+  /** The control's language (the nearest `lang`), for splitting words of scripts without spaces. */
+  lang?: string;
 }
+
+/** Menu items show their keyboard shortcut after the command ("Rename  F2"). */
+const MENU_ITEM_ROLES = new Set(['menuitem', 'menuitemcheckbox', 'menuitemradio']);
 
 /**
  * Pure analysis for at/label-in-name. Author-supplied names (aria-label, aria-labelledby) can
  * drift from the visible text; a name from content can only differ when hidden text sits inside
  * it, so those are checked only when `hiddenText` is set ("Buy <hidden>this tent</hidden> now").
  * A hint in parentheses at the end of the label ("Date (YYYY-MM-DD)") may be left out of the name
- * (Understanding 2.5.3, "Text in parentheses"). The own text of a role that doesn't take its name
+ * (Understanding 2.5.3, "Text in parentheses"), and so may the keyboard shortcut a menu item shows
+ * after its command ("Save Ctrl+S"). Words are compared in the control's language, so a label in
+ * a script written without spaces ("検索") is found inside a longer name ("商品を検索"). The own text of a role that doesn't take its name
  * from content (a select-only combobox showing its value) is not its label. Icon-only controls
  * and one-character symbols ("X", "+") are skipped: Understanding 2.5.3 does not count text used
  * as a symbol as a label.
@@ -87,7 +94,12 @@ export function detectLabelInName(input: LabelInNameInput): boolean {
   if (label.length < 2 || label.length > 120 || !hasReadableText(label)) return false;
   const compact = normalizeName(label).replace(/\s/g, '');
   if (compact.length < 2 && !/\p{N}/u.test(compact)) return false;
-  if (nameContainsLabel(input.name, label)) return false;
-  const core = stripTrailingHint(label);
-  return core === label || !nameContainsLabel(input.name, core);
+  if (nameContainsLabel(input.name, label, input.lang)) return false;
+  const cores = new Set([stripTrailingHint(label)]);
+  if (MENU_ITEM_ROLES.has(input.role)) {
+    cores.add(stripTrailingShortcut(label));
+    cores.add(stripTrailingShortcut(stripTrailingHint(label)));
+  }
+  cores.delete(label);
+  return ![...cores].some((core) => nameContainsLabel(input.name, core, input.lang));
 }
