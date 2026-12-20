@@ -41,13 +41,16 @@ export const LARGER = 1.25;
 /** Longer than this, it reads as a sentence, not a heading. */
 export const MAX_HEADING_CHARS = 80;
 const MAX_HEADING_WORDS = 12;
+/** A currency: a symbol, an ISO code or a word for one. With an amount, the text is a price. */
+const CURRENCY =
+  /\p{Sc}|\b(?:USD|EUR|GBP|JPY|CHF|CAD|AUD|INR|euros?|dollars?|pounds?|pence|cents?|yen|francs?|rupees?|kron(?:a|or|er|ur))\b/iu;
 
 /**
  * Pure analysis for at/fake-heading: short text, all of it bold or clearly larger than the page's
  * body text, followed by plainer text that is longer than it. Text ending like a sentence or a
- * label (`.` `,` `;` `:` `!`), text that is mostly digits, text broken over lines with `<br>` and
- * text holding a link or a control is left out: those are sentences, form labels, contact details
- * and buttons, not section titles.
+ * label (`.` `,` `;` `:` `!`), text that is mostly digits, an amount with a currency, text broken
+ * over lines with `<br>` and text holding a link or a control is left out: those are sentences,
+ * form labels, contact details, prices and buttons, not section titles.
  */
 export function detectFakeHeading(input: FakeHeadingInput): boolean {
   const text = input.text.trim();
@@ -57,6 +60,8 @@ export function detectFakeHeading(input: FakeHeadingInput): boolean {
   // Mostly digits: a phone number, a price or a date, not a section title.
   const chars = text.replace(/\s/g, '');
   if ((chars.match(/\d/g)?.length ?? 0) > chars.length * 0.25) return false;
+  // An amount with a currency is a price shown large ("12 euros a month"), not a section title.
+  if (/\d/.test(text) && CURRENCY.test(text)) return false;
   if (input.lines > 1 || input.interactive || !input.next) return false;
   const next = input.next;
   if (next.length <= text.length) return false;
