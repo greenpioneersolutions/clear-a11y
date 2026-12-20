@@ -70,7 +70,10 @@ export interface OverlayItem {
   selector: string;
   /** "default" or the state label, e.g. "dialog:open#settings". */
   state: string;
-  verdict?: { verdict: VerdictValue; note?: string };
+  /** `carried`: one sentence saying where a verdict carried from an earlier review came from. */
+  verdict?: { verdict: VerdictValue; note?: string; carried?: string };
+  /** An earlier verdict that was not carried, and why it is asked again (#178). */
+  earlier?: string;
   focusPath?: OverlayFocusStop[];
   /** Set when the state could not be restored. */
   stateNote?: string;

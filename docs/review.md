@@ -67,6 +67,46 @@ The panel remembers your last choice for the next repeated problem.
 
 Each instance still gets its own verdict, so the audit report, calibration data and counts stay per finding (ADR 0019 is unchanged). In the audit report, an instance that got the group's verdict without being shown says "Decided: for the group". The review time per item counts only the items you saw, so a group verdict shows up as time saved.
 
+## Answered before: verdicts carried from an earlier review
+
+After a fix, you scan or [retest](retest.md) the same pages and review them again. Questions you already answered, about things that have not changed, are not asked again. When a new session starts, Clear A11Y reads the earlier sessions of the same pages in `<out>/review/` (or the folders you pass with `--previous-session`) and fills in each earlier verdict whose question is still the same:
+
+```sh
+clear-a11y review .clear-a11y/report.json            # first review
+clear-a11y retest .clear-a11y/report.json --out audit-2
+clear-a11y review audit-2/report.json --out .clear-a11y
+# Carried 14 verdict(s) from earlier review session(s) 20261204-101500-1a2b3c4d: nothing they depend
+# on has changed, so they are not asked again. ... 2 question(s) are asked again because the evidence
+# changed; the earlier verdict is shown with each.
+```
+
+**When a verdict is carried.** Only when all three still match:
+
+- the finding's id (the same rule, element selector, page, state and viewport),
+- its instance key (the same element structure, or source location: see [the same problem on many pages](#the-same-problem-on-many-pages)),
+- the evidence the question depends on: the element's accessible name and role, its HTML, the finding's message and question, the measured values (a contrast ratio, a size), the announcement text, the accessibility tree snippet, the focus path where it bears on the finding (backward jumps and the element's own stop), and the screenshot crop when both scans took one.
+
+When any of them changed (different text, a new class, a new ratio, another screenshot), the question is **asked again**, and the panel shows the earlier verdict and what changed: "Earlier verdict by Sam on 2026-12-04: Agreed. Asked again because the HTML and the accessible name or role changed."
+
+**What you see.** The first item of the session says how many verdicts were carried. A carried item is skipped in the queue, but it is still there: go back with **Previous** and the panel says "Agreed, carried from the review by Sam on 2026-12-04 (session ...): nothing it depends on has changed. Choose again to change it." To answer every carried question again, re-open them:
+
+```sh
+clear-a11y review .clear-a11y/review/<session id> --reopen-carried
+```
+
+Each one is asked again, with the carried verdict shown as the earlier verdict. Use `--no-carry` when you start a session to ask everything from scratch.
+
+**Rules that keep carried verdicts honest:**
+
+- A carried verdict is a verdict like any other: it never changes a finding's tier, so it never makes a finding a `violation`, and it never changes a retest status ([ADR 0016](adr/0016-retest-status-model.md)). A finding that retest marks `resolved` is not in the new report, so it drops out of the review.
+- Only the latest earlier verdict on a finding counts. **Skip** is not a decision: it is never carried, and a later skip stops an older verdict from being carried.
+- A verdict already in the session (you resumed it, or imported answers) is never replaced. An answer you import from the HTML report does replace a carried verdict, because it is newer.
+- Carried verdicts speak only for themselves. No group decision is carried, so when the representative of a repeated problem was carried, the other instances that changed or are new are asked one by one. An instance that got the group's verdict in the earlier review still says so: a new group decision for the same problem, or a spot-check that disagrees, replaces it; skipping the representative does not.
+- Verdicts are carried only when a session starts, so resuming a session never brings back a verdict you re-opened.
+- Everything stays on your machine: earlier sessions are read from your own folders.
+
+In the audit report, a carried decision says where it came from ("Carried: ... carried from the review by Sam on 2026-12-04"), the summary counts them, and "Carried from" lists the earlier sessions. Carried verdicts are left out of the review time per item and out of `calibration.json`: they were counted in the session where they were given, and counting them again would weigh one decision twice.
+
 ## Keyboard shortcuts
 
 | Action                                | Anywhere on the page | With focus in the panel |
@@ -161,12 +201,12 @@ The page is untrusted. The overlay only acts on real key presses and clicks, and
 
 Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
 
-| File               | What it is                                                                                                                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts, group decisions, time per item, new issues (with their sanitized page copy). |
-| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                  |
-| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                        |
-| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                       |
+| File               | What it is                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from), group decisions, time per item, new issues (with their sanitized page copy). |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                     |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                           |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                          |
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
@@ -176,19 +216,24 @@ The audit report lists confirmed findings, issues you logged, rejected findings,
 
 `calibration.json` uses the desktop app's export format (`format: "clear-a11y-calibration"`, version 1). Each answer has `answer` (`yes`, `no` or `skip`, following the question convention above: `no` means a barrier) and, from guided review, `verdict` (`confirmed`, `rejected` or `skipped`). An answer copied from a group verdict to an instance you didn't see also has `appliedFromGroup`, the group's instance key, so tuning can weigh it apart from answers given on the element itself.
 
-In `session.json`, such a verdict has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. Sessions without `groups` still load.
+A verdict carried from an earlier session has `carried: { session, tester, carriedAt }` in `session.json`, naming the session and tester that gave it; `decidedAt` stays the time it was given. Earlier verdicts that were not carried (the evidence changed, or you re-opened them) are kept under `carry.earlier`, keyed by finding id, with what changed. Sessions without `carry` still load.
+
+In `session.json`, a verdict copied from a group decision has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. Sessions without `groups` still load.
 
 ## Options
 
-| Option                    | What it does                                                            |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `--tester <name>`         | Name on the audit report. Ignored when resuming someone else's session. |
-| `-o, --out <dir>`         | Folder for scans of URLs and review sessions (default `.clear-a11y`).   |
-| `-c, --config <file>`     | Config file, for scanning URLs and loading pages.                       |
-| `--storage-state <file>`  | Playwright storage state for logged-in sites.                           |
-| `--page <list>`           | Only review findings on these page URLs.                                |
-| `--import-answers <file>` | Merge the answers downloaded from the HTML report.                      |
-| `--no-browser`            | Do not open a browser: only import answers and write the audit report.  |
-| `--export-missed <dir>`   | Write fixture drafts for the issues logged in a session (local only).   |
+| Option                      | What it does                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--tester <name>`           | Name on the audit report. Ignored when resuming someone else's session.                                          |
+| `-o, --out <dir>`           | Folder for scans of URLs and review sessions (default `.clear-a11y`).                                            |
+| `-c, --config <file>`       | Config file, for scanning URLs and loading pages.                                                                |
+| `--storage-state <file>`    | Playwright storage state for logged-in sites.                                                                    |
+| `--page <list>`             | Only review findings on these page URLs.                                                                         |
+| `--import-answers <file>`   | Merge the answers downloaded from the HTML report.                                                               |
+| `--no-browser`              | Do not open a browser: only import answers and write the audit report.                                           |
+| `--export-missed <dir>`     | Write fixture drafts for the issues logged in a session (local only).                                            |
+| `--previous-session <list>` | Earlier session folders to carry verdicts from (default: every session in `<out>/review` with a page in common). |
+| `--no-carry`                | Ask every question again: carry no verdicts from earlier sessions.                                               |
+| `--reopen-carried`          | Ask again the questions whose verdicts were carried.                                                             |
 
 `clear-a11y review --help` lists every option; the docs site has the generated CLI reference.

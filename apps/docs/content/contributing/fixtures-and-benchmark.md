@@ -32,7 +32,7 @@ Browse the site locally with `pnpm nx run fixtures:serve` (it serves `http://127
   "issues": [
     {
       "id": "keyboard/focus-order-backward#1",
-      "wcag": ["2.4.3", "1.3.2"],
+      "wcag": ["2.4.3"],
       "selector": "#last-name | #country",
       "layer": "keyboard",
       "description": "Tab goes First name, Country, then back up to Last name."

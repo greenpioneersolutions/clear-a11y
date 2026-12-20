@@ -9,7 +9,8 @@ import {
 export const focusOrderBackwardRule: RuleMeta = {
   id: 'keyboard/focus-order-backward',
   engine: 'engine-keyboard',
-  wcag: ['2.4.3', '1.3.2'],
+  // 2.4.3 only: Tab order is not the reading order (#199, docs/decisions/2026-12-20-focus-order-backward-is-2-4-3-only.md).
+  wcag: ['2.4.3'],
   tier: 'likely',
   title: 'Focus order jumps backward',
   description:

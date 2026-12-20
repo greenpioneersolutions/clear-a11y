@@ -29,8 +29,47 @@ export const VerdictSchema = z.object({
    * instance itself (the group's representative or a spot-check).
    */
   group: z.object({ key: z.string().min(1), applied: z.boolean() }).optional(),
+  /**
+   * Set when the verdict was carried forward from an earlier review session (#178) because the
+   * finding's id, instance key and evidence had not changed. `session` and `tester` name the
+   * session where a person gave the verdict (the first one, when it was carried more than once);
+   * `decidedAt` stays the time they gave it. Deciding the item again replaces the verdict, so a
+   * verdict with `carried` was never seen in this session.
+   */
+  carried: z
+    .object({ session: z.string().min(1), tester: z.string(), carriedAt: z.string() })
+    .optional(),
 });
 export type Verdict = z.infer<typeof VerdictSchema>;
+
+/**
+ * An earlier verdict on a finding that was not carried forward (#178): the evidence changed since,
+ * or the tester re-opened it. Shown for context while the finding is asked again.
+ */
+export const EarlierVerdictSchema = z.object({
+  verdict: z.enum(['confirmed', 'rejected']),
+  note: z.string().optional(),
+  decidedAt: z.string(),
+  /** The session where a person gave the verdict, and who. */
+  session: z.string().min(1),
+  tester: z.string(),
+  /** What changed since (`EVIDENCE_PARTS` in carry.ts, plus `instance`). Empty when re-opened. */
+  changed: z.array(z.string()),
+  /** True when the verdict was carried and the tester re-opened it. */
+  reopened: z.boolean().optional(),
+});
+export type EarlierVerdict = z.infer<typeof EarlierVerdictSchema>;
+
+/** What carrying verdicts forward did when this session started (#178). */
+export const CarryRecordSchema = z.object({
+  /** When the verdicts were carried. */
+  at: z.string(),
+  /** Earlier sessions that gave a carried verdict or an earlier verdict, newest first. */
+  sessions: z.array(z.object({ id: z.string(), tester: z.string(), createdAt: z.string() })),
+  /** Earlier verdicts that were not carried, keyed by finding id: shown when asked again. */
+  earlier: z.record(z.string(), EarlierVerdictSchema),
+});
+export type CarryRecord = z.infer<typeof CarryRecordSchema>;
 
 /**
  * How a verdict on a group's representative reaches the other instances of the same problem:
@@ -101,6 +140,8 @@ export const ReviewSessionSchema = z.object({
   verdicts: z.record(z.string(), VerdictSchema),
   /** Group decisions keyed by instance key. Optional: sessions from before #177 have none. */
   groups: z.record(z.string(), GroupDecisionSchema).optional(),
+  /** Verdicts carried from earlier sessions (#178). Optional: sessions without it still load. */
+  carry: CarryRecordSchema.optional(),
   /** Issues the tester logged themselves (engine "human"). */
   manual: z.array(FindingSchema),
   runs: z.array(ReviewRunSchema),
@@ -131,4 +172,6 @@ export interface QueueItem {
   verdict?: Verdict;
   /** Set when other in-scope findings share its instance key. */
   group?: QueueGroup;
+  /** An earlier verdict that was not carried (the evidence changed, or it was re-opened). */
+  earlier?: EarlierVerdict;
 }

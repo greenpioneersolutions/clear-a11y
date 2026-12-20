@@ -136,7 +136,7 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 - **Color contrast questions on BAD "after" pages (53).** Table cells and text blocks where axe-core can't compute the contrast and the pixel measurement doesn't settle it either. The axe-core layer alone asks 132 such questions on these pages; the pixel pass settles the rest.
 - **`static/frame-title-unique` (14).** ACT iframe examples where two frames share a title on purpose because they have the same content.
 - **Media and motion questions (23).** `at/media-alternative-missing`, `at/motion-actuation` and `visual/motion-without-pause` ask on ACT media examples that do have an alternative, because we can't tell whether the alternative is complete.
-- **`keyboard/focus-order-backward` (4, `likely`).** One on each BAD "after" page, always on the main navigation link for the current page.
+- **`keyboard/focus-order-backward` (4, `likely`).** One on each BAD "after" page, always on the main navigation link for the current page. The current item holds a sub-panel drawn below the menu row, and Tab goes from the sub-panel back up to the next item. That order follows the menu's structure, so since #196 the rule treats it as a return from nested navigation and no longer reports it; the CI run of 20 December 2026 had none of these findings. The rule also no longer cites 1.3.2 (#199), so a focus-order finding can't count as a reading-order match on a page scored as a whole.
 
 `needs-review` noise costs a reviewer a yes/no answer. It never fails a build, but too many questions make people ignore them, so it is tracked.
 

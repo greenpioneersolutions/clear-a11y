@@ -10,8 +10,11 @@ export const TICKET_TRACKERS = ['github', 'jira', 'azure-devops', 'csv'] as cons
 export const TicketTrackerSchema = z.enum(TICKET_TRACKERS);
 export type TicketTracker = z.infer<typeof TicketTrackerSchema>;
 
-/** One ticket per finding, or one per rule per page (page, state and viewport). */
-export const TICKET_GROUPINGS = ['finding', 'rule-page'] as const;
+/**
+ * One ticket per finding, one per rule per page (page, state and viewport), or one per instance
+ * key: the same problem in the same component, on every page it appears on (`instanceKey`, #177).
+ */
+export const TICKET_GROUPINGS = ['finding', 'rule-page', 'instance'] as const;
 export const TicketGroupingSchema = z.enum(TICKET_GROUPINGS);
 export type TicketGrouping = z.infer<typeof TicketGroupingSchema>;
 
@@ -78,7 +81,7 @@ export const TicketsConfigSchema = z
         `Tiers that get a ticket (${TIERS.join(', ')}). \`needs-review\` items are questions for a person, so they are left out by default. Same as \`--tier\`.`,
       ),
     group: TicketGroupingSchema.default('finding').describe(
-      'One ticket per finding (`finding`), or one per rule per page, state and viewport (`rule-page`). Same as `--group`.',
+      'One ticket per finding (`finding`), one per rule per page, state and viewport (`rule-page`), or one per problem repeated across pages and components (`instance`: same rule and same component, listing every page, state and element it appears on). Same as `--group`.',
     ),
     labels: z
       .array(z.string())

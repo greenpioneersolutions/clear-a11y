@@ -53,7 +53,17 @@ export const AuditReportSchema = z.object({
     rejected: z.number().int(),
     skipped: z.number().int(),
     notReviewed: z.number().int(),
+    /**
+     * Decisions carried from an earlier review session because nothing they depend on changed
+     * (#178). They are also counted in `confirmed`, `rejected` or `skipped`. Optional: audit files
+     * from before #178 have none.
+     */
+    carried: z.number().int().optional(),
   }),
+  /** The earlier review sessions verdicts were carried from, newest first (#178). */
+  carriedFrom: z
+    .array(z.object({ id: z.string(), tester: z.string(), createdAt: z.string() }))
+    .optional(),
   /** Success criteria a tester made at least one decision on (or logged an issue for). */
   criteria: z.array(AuditCriterionSchema),
   confirmed: z.array(AuditItemSchema),
@@ -138,7 +148,11 @@ export function buildAuditReport(
       rejected: rejected.length,
       skipped: skipped.length,
       notReviewed: notReviewed.length,
+      carried: stats.carried,
     },
+    ...(stats.carried && session.carry?.sessions.length
+      ? { carriedFrom: session.carry.sessions }
+      : {}),
     criteria: [...rows.values()].sort((a, b) => compareSc(a.sc, b.sc)),
     confirmed,
     manual: session.manual,
