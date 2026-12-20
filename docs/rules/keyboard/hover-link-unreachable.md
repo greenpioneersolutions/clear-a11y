@@ -79,7 +79,9 @@ Left out, so they are never reported:
 
 Enter is not pressed on a top-level link to another page (it would follow the link), and neither Enter nor Space on a submit button. If a key press leaves the page anyway, the page is reloaded.
 
-The check runs in each page's default state, when both the `keyboard` and `states` engines are on.
+The check runs in each page's default state, when both the `keyboard` and `states` engines are on. It first looks for triggers on the page already loaded for the other engines, without moving the pointer, and only loads the page again to hover and press keys when it finds one, so pages without hover menus cost a few milliseconds.
+
+It has its own time budget per page: a quarter of `timeoutMs`, at most 20 seconds (hovering may use 40% of it, the keyboard half the rest). When the budget runs out before every trigger was hovered or every link was tried, the rule is reported as not fully checked for that page ([ADR 0026](../../adr/0026-run-analytics-v2.md)) instead of guessing; links not tried yet are never reported.
 
 ## Limitations
 

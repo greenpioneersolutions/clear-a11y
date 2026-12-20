@@ -313,8 +313,14 @@ async function checkMenus(
         if (!(await markFocus(path))) break;
       }
     };
+    let outOfTime = false;
     for (const key of keys) {
       if (!pending() || !entry.selector) break;
+      // Out of time between keys: the links not reached yet are unproven, not unreachable.
+      if (Date.now() > deadline) {
+        outOfTime = true;
+        break;
+      }
       if (key !== 'Tab') await settleClosed(page, settleMs);
       if (!(await page.evaluate(focusEntry, entry.selector))) break;
       tried.push(key);
@@ -341,6 +347,10 @@ async function checkMenus(
       await walkTabs();
     }
 
+    if (outOfTime && pending()) {
+      ctx.reportIncomplete?.('time-budget', { ruleId: hoverLinkUnreachableRule.id });
+      break;
+    }
     const unreachable = detectHoverLinkUnreachable(facts);
     // Focus couldn't be put on the entry point: nothing was tried, so nothing is proven.
     if (!unreachable.length || (entry.selector && !tried.length)) continue;

@@ -2,6 +2,7 @@ export { createStatesEngine, ENGINE_NAME } from './lib/engine.js';
 export { discoverStates, tryCandidate } from './lib/discover.js';
 export {
   discoverHoverMenus,
+  hasHoverMenuTriggers,
   hoverMenuOf,
   uniqueMenus,
   type HoverMenu,

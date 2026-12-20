@@ -57,7 +57,7 @@ The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta =
 
 ## Hover menus
 
-`discoverHoverMenus(ctx)` moves the real mouse onto up to 8 hover triggers and records the links each one shows (`{ menus, triggers, cut }`). Triggers come from `findHoverTriggers` in `@clear-a11y/browser`: stylesheet rules that show something on `:hover` while it is hidden now, and navigation list items whose own nested list of links is hidden. Only the pointer moves; nothing is clicked, focused or submitted. The runner hands the menus to engine-keyboard, which reports the links the keyboard can't reach ([`keyboard/hover-link-unreachable`](../../../docs/rules/keyboard/hover-link-unreachable.md)). Hovering gets 30% of `timeoutMs`; when that runs out, `cut` is true.
+`discoverHoverMenus(ctx)` moves the real mouse onto up to 8 hover triggers and records the links each one shows (`{ menus, triggers, cut }`). Triggers come from `findHoverTriggers` in `@clear-a11y/browser`: stylesheet rules that show something on `:hover` while it is hidden now, and navigation list items whose own nested list of links is hidden. Only the pointer moves; nothing is clicked, focused or submitted. The runner hands the menus to engine-keyboard, which reports the links the keyboard can't reach ([`keyboard/hover-link-unreachable`](../../../docs/rules/keyboard/hover-link-unreachable.md)). Hovering gets 30% of `timeoutMs` unless `budgetMs` is given (the runner passes its own); when that runs out, `cut` is true. `hasHoverMenuTriggers(ctx)` answers whether a page has any such trigger, reading the page only, so callers can skip loading it again for pages without one.
 
 ## Safety model
 

@@ -106,6 +106,21 @@ export function visibleLinksAmong(keys: number[]): HoverMenuLink[] {
   return out;
 }
 
+/** The triggers hover discovery uses: stylesheet `:hover` reveals and navigation fly-outs. */
+const MENU_TRIGGERS = { sources: ['css', 'nested-list'], events: ['hover'] } as const;
+
+/**
+ * Whether the page in `ctx` has any trigger `discoverHoverMenus` would hover. Reads the page only
+ * (stylesheet rules and two DOM queries; no pointer, focus or reload), so the runner can ask it
+ * on the page it already loaded and skip opening a fresh page for the hover check when the
+ * answer is no, as it is on most pages.
+ */
+export async function hasHoverMenuTriggers(ctx: PageContext): Promise<boolean> {
+  const opts = resolveStatesOptions(ctx.config, {});
+  if (opts.viewports && !opts.viewports.includes(ctx.viewport.name)) return false;
+  return (await findHoverTriggers(ctx.page, { ...MENU_TRIGGERS, max: 1 })).length > 0;
+}
+
 async function rest(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
 }
@@ -133,11 +148,7 @@ export async function discoverHoverMenus(
   const url = page.url();
   const deadline = Date.now() + (budgetMs ?? Math.floor(ctx.config.timeoutMs * 0.3));
   let cut = false;
-  const triggers = await findHoverTriggers(page, {
-    max: maxTriggers,
-    sources: ['css', 'nested-list'],
-    events: ['hover'],
-  });
+  const triggers = await findHoverTriggers(page, { ...MENU_TRIGGERS, max: maxTriggers });
   const menus: HoverMenu[] = [];
   for (const trigger of triggers) {
     if (Date.now() > deadline) {
