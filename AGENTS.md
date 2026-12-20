@@ -223,6 +223,7 @@ pnpm nx run bench:run -- --suite=external           # external baseline (GDS, W3
 pnpm nx run bench:run -- --filter=native            # native layer from recordings, no device needed
 pnpm nx run docs:dev                                # docs site dev server (generates pages first)
 pnpm nx run docs:build                              # docs site -> apps/docs/dist (fails on rule/CLI/config doc drift)
+pnpm nx run docs:readme-bench                       # README BENCH block from bench-results/ (benchmark refresh PRs only; -- --check)
 pnpm nx run docs:test-integration                   # scan the built docs site with Clear A11Y + link check
 pnpm nx g @clear-a11y/workspace-plugin:engine <name>
 pnpm nx g @clear-a11y/workspace-plugin:rule --engine=<engine> --name=<rule> --wcag=<sc>

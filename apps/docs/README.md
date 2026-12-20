@@ -11,6 +11,7 @@ pnpm nx run docs:dev               # generate + astro dev (also: docs:serve)
 pnpm nx run docs:preview           # serve the built site
 pnpm nx run docs:test              # unit tests for the generators
 pnpm nx run docs:test-integration  # scan the built site with Clear A11Y, check links, screenshots
+pnpm nx run docs:readme-bench      # rewrite the README's BENCH block from bench-results/ (-- --check to compare)
 ```
 
 Everything builds offline: no remote fonts, scripts, images or analytics, and the Pagefind search index is built locally.
@@ -19,17 +20,17 @@ Everything builds offline: no remote fonts, scripts, images or analytics, and th
 
 `src/content/docs/` is generated and gitignored. Don't edit it; edit the source:
 
-| Source                                                                                                                                                              | Becomes                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `content/**/*.md`                                                                                                                                                   | Hand-written pages. `{{benchmark}}` on its own line is replaced with the benchmark tables. |
-| The files listed in `IMPORTED_DOCS` (`scripts/lib/routes.ts`): user guides in `docs/`, some app READMEs, `packages/mcp-tools/SKILL.md`, `CONTRIBUTING.md`, the ADRs | Imported pages. They stay next to the code they describe.                                  |
-| `allRules()` from `@clear-a11y/runner` + `docs/rules/**`                                                                                                            | Rules reference (one page per rule, indexes by engine and by WCAG SC).                     |
-| `RULE_MAP` from `@clear-a11y/repo`                                                                                                                                  | Repo lint rules table.                                                                     |
-| `apps/cli/dist/cli-reference.json` (from `nx run cli:docs-json`)                                                                                                    | CLI reference. Read as a file, because apps may not import other apps.                     |
-| `ConfigSchema` (core; each field's `.describe()` text), `RepoConfigSchema` (repo) + `scripts/config-descriptions.ts` (fallback descriptions)                        | Configuration reference.                                                                   |
-| `bench-results/latest.json`, `s01-axe-baseline.json`, `wave*.json`                                                                                                  | Benchmark tables on "How coverage is measured".                                            |
+| Source                                                                                                                                                              | Becomes                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `content/**/*.md`                                                                                                                                                   | Hand-written pages. `{{benchmark}}` on its own line is replaced with the benchmark tables.                                |
+| The files listed in `IMPORTED_DOCS` (`scripts/lib/routes.ts`): user guides in `docs/`, some app READMEs, `packages/mcp-tools/SKILL.md`, `CONTRIBUTING.md`, the ADRs | Imported pages. They stay next to the code they describe.                                                                 |
+| `allRules()` from `@clear-a11y/runner` + `docs/rules/**`                                                                                                            | Rules reference (one page per rule, indexes by engine and by WCAG SC).                                                    |
+| `RULE_MAP` from `@clear-a11y/repo`                                                                                                                                  | Repo lint rules table.                                                                                                    |
+| `apps/cli/dist/cli-reference.json` (from `nx run cli:docs-json`)                                                                                                    | CLI reference. Read as a file, because apps may not import other apps.                                                    |
+| `ConfigSchema` (core; each field's `.describe()` text), `RepoConfigSchema` (repo) + `scripts/config-descriptions.ts` (fallback descriptions)                        | Configuration reference.                                                                                                  |
+| `bench-results/` (read by `scripts/lib/bench-files.ts`, numbers derived in `scripts/lib/bench-data.ts`)                                                             | Benchmark tables on "How coverage is measured", and `src/data/bench.json` (gitignored) for the pages that quote a number. |
 
-The generator fails on drift: a rule without a doc page (or the reverse), a doc page whose tier or WCAG criteria differ from the code or that still has a `TODO`, an undocumented config option, or a relative link to a file that doesn't exist. Relative links between published Markdown files become links between pages; links to other repository files point to GitHub.
+The generator fails on drift: a rule without a doc page (or the reverse), a doc page whose tier or WCAG criteria differ from the code or that still has a `TODO`, an undocumented config option, a relative link to a file that doesn't exist, or a benchmark file that is missing (`latest.json`) or lacks the fields we quote. Relative links between published Markdown files become links between pages; links to other repository files point to GitHub.
 
 ## Configuration
 
@@ -45,3 +46,10 @@ The workflow sets them from `actions/configure-pages` and the repository it runs
 ## Accessibility
 
 The site must pass Clear A11Y with zero findings on the dogfood pages (`test/dogfood.integration.test.ts`). Theme overrides that fix findings are in `src/styles/custom.css` and the `head` script in `astro.config.mjs`, each with the rule it fixes.
+
+## Benchmark numbers
+
+Every benchmark number the site or the README quotes comes from the committed `bench-results/`, through one reader (`scripts/lib/bench-files.ts`):
+
+- `docs:generate` writes `src/data/bench.json`: one entry per run (seeded fixtures, the run axe-core only was compared with, axe-core only, the first axe-core scan, the AI layer on the mock provider, the repo and PDF layers, the external baseline and its axe-core-only run, and each external source). Each entry has the recall and precision of `violation` with their display text, the noise, the run date and the file the numbers come from. Optional files that don't exist are left out; a file that exists but lacks the fields we quote fails the build.
+- `docs:readme-bench` writes the README's `<!-- BENCH:START -->` block from the same data (formatted with Prettier). Run it only in a benchmark refresh PR (see CONTRIBUTING.md). `-- --check` exits 1 when the block doesn't match `bench-results/`.
