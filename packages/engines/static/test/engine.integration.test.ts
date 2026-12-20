@@ -126,4 +126,27 @@ describe('engine-static (integration)', () => {
       expectNoFinding(await createStaticEngine().run(ctx), { ruleId: 'static/color-contrast' });
     }
   });
+
+  it("settles the overlap question about an open tooltip's own readable text, not low-contrast text (#188)", async () => {
+    const open = (path: string) =>
+      harness.open(path, {
+        state: 'tooltip:open#password-help',
+        stateMeta: {
+          kind: 'tooltip',
+          triggerSelector: '#password-help',
+          replay: (p) => p.hover('#password-help'),
+        },
+      });
+    // #fff on #1a1a1a over the paragraph below: the tip's own text is measured (17.4:1), and the
+    // paragraph is only covered by the state's own tooltip (#255).
+    const ok = await open('visual/hover-content-not-persistent-ok.html');
+    expectNoFinding(await createStaticEngine().run(ok.ctx), { ruleId: 'static/color-contrast' });
+    // #777 on #888 (about 1.3:1): the question stays.
+    const low = await open('static/popup-text-low-contrast.html');
+    const f = expectFinding(await createStaticEngine().run(low.ctx), {
+      ruleId: 'static/color-contrast',
+      selector: '#password-tip',
+    });
+    expect(['needs-review', 'violation']).toContain(f.tier);
+  });
 });
