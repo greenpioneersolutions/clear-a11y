@@ -122,6 +122,12 @@ The `fixtures/site/wcag/` area has one barrier per WCAG 2.2 A/AA criterion. axe-
 
 axe does **not** catch the 1.3.1 fixture (`wcag/1-3-1-info-relationships.html`, a data table whose header row is bold `<td>` cells): its data-table heuristics treat the table as a layout table, so `td-has-header` never runs. `autocomplete-valid` only reports invalid tokens, not missing ones (`at/autocomplete-missing` covers those), and axe has no rule for 3.1.2 Language of Parts beyond checking that `lang` values are valid.
 
+## Our own checks in the static layer
+
+Where axe misses a form of a barrier that can still be decided from the DOM alone, the static layer adds its own rule, with its own page:
+
+- [`static/meta-viewport-zoom-blocked`](meta-viewport-zoom-blocked.md) (1.4.4): a viewport meta tag that blocks zoom with a value axe's `meta-viewport` doesn't read, such as `user-scalable=invalid` or `maximum-scale=no`. It only reports tags axe didn't already report.
+
 ## Fixtures
 
 - Barriers: `fixtures/site/static/*.html`

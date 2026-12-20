@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Winter sale: animated banner that stops only with reduced motion</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      figure { margin: 0 0 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Winter sale</h1>
+      <!-- Seeded barrier: the looping GIF is swapped for a still image only when the user has
+           asked the system for reduced motion. Everyone else gets the endless animation and no
+           control on the page, so a human should decide (needs-review). WCAG: 2.2.2. -->
+      <figure>
+        <picture>
+          <source srcset="../_assets/animated/still.gif" media="(prefers-reduced-motion: reduce)" />
+          <img id="sale-animation" src="../_assets/animated/loop-forever.gif" width="96" height="96" alt="A blue square moving around the corners of a box" />
+        </picture>
+      </figure>
+      <p>Everything in the shop is 20% off until the end of the month. Orders over £30 ship free.</p>
+    </main>
+  </body>
+</html>
