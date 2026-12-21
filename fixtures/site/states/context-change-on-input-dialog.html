@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden shop: controls in a dialog and a panel that act as soon as they change</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { font-weight: 600; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; }
+      button, summary { font: inherit; min-height: 44px; }
+      button { padding: 8px 16px; }
+      summary { padding: 8px 0; cursor: pointer; }
+      input[type='checkbox'] { width: 24px; height: 24px; }
+      dialog { padding: 24px; border-radius: 8px; width: min(420px, 90vw); }
+      dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+      .field { margin: 0 0 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Garden shop</h1>
+      <p>Your store: Antwerp.</p>
+      <button id="open-store" type="button">Change store</button>
+      <!-- Seeded barrier (SC 3.2.2): the store list inside the dialog loads the chosen store's
+           page as soon as an option is chosen, with no button and no warning. It is only on the
+           page once the dialog is open. -->
+      <dialog id="store-dialog" aria-labelledby="store-title">
+        <h2 id="store-title">Choose your store</h2>
+        <div class="field">
+          <label for="dialog-store">Store</label>
+          <select id="dialog-store" name="store">
+            <option value="antwerp" selected>Antwerp</option>
+            <option value="ghent">Ghent</option>
+            <option value="bruges">Bruges</option>
+          </select>
+        </div>
+        <form method="dialog">
+          <button id="store-close" type="submit">Close</button>
+        </form>
+      </dialog>
+      <form id="basket" action="context-change-on-input-dialog.html" method="get">
+        <h2>Your basket</h2>
+        <p>Three tulip bulbs, two watering cans.</p>
+        <!-- Seeded barrier (SC 3.2.2, F36): ticking the box inside the closed panel submits the
+             basket form straight away. -->
+        <details id="delivery">
+          <summary>Delivery options</summary>
+          <div class="field">
+            <input type="checkbox" id="gift-wrap" name="gift" value="yes" />
+            <label for="gift-wrap">Wrap it as a gift</label>
+          </div>
+        </details>
+      </form>
+    </main>
+    <script>
+      const dialog = document.getElementById('store-dialog');
+      const opener = document.getElementById('open-store');
+      opener.addEventListener('click', () => dialog.showModal());
+      dialog.addEventListener('close', () => opener.focus());
+      const stores = ['antwerp', 'ghent', 'bruges'];
+      document.getElementById('dialog-store').addEventListener('change', (e) => {
+        const store = stores[e.target.selectedIndex] || stores[0];
+        window.location.href = 'context-change-on-input-dialog.html?store=' + store;
+      });
+      document.getElementById('gift-wrap').addEventListener('change', () => {
+        document.getElementById('basket').requestSubmit();
+      });
+    </script>
+  </body>
+</html>

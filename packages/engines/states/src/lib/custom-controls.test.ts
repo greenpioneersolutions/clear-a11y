@@ -3,6 +3,7 @@ import {
   listboxStep,
   mergeCandidates,
   planCustomControl,
+  selectArrowTarget,
   sliderKey,
   type CustomControlRaw,
   type InputCandidate,
@@ -16,7 +17,8 @@ const raw = (over: Partial<CustomControlRaw> = {}): CustomControlRaw => ({
   native: false,
   focusSelector: '#c',
   name: 'Control',
-  context: 'Settings',
+  notice: [{ source: 'before', text: 'Settings' }],
+  around: null,
   editable: false,
   hasPopup: null,
   multiselectable: false,
@@ -168,7 +170,7 @@ describe('planCustomControl', () => {
       ).toEqual({
         selector: '#c',
         name: 'Control',
-        context: 'Settings',
+        notice: [{ source: 'before', text: 'Settings' }],
         kind: 'text',
         focusSelector: '#d',
         value: 'test',
@@ -189,7 +191,7 @@ describe('mergeCandidates', () => {
     name: selector,
     value: '',
     valueLabel: '',
-    context: '',
+    notice: [],
   });
 
   it('keeps DOM order, drops controls the plan leaves alone, and caps the list', () => {
@@ -205,5 +207,60 @@ describe('mergeCandidates', () => {
     );
     expect(merged.map((c) => c.selector)).toEqual(['#a', '#b', '#d']);
     expect(merged[0]).not.toHaveProperty('order');
+  });
+});
+
+describe('planCustomControl evidence', () => {
+  it('keeps the crop target when the collector found one', () => {
+    expect(
+      planCustomControl(raw({ role: 'switch', around: '#c-field' }), DESTRUCTIVE_NAME),
+    ).toMatchObject({ around: '#c-field', notice: [{ source: 'before', text: 'Settings' }] });
+    expect(planCustomControl(raw({ role: 'switch' }), DESTRUCTIVE_NAME)).not.toHaveProperty(
+      'around',
+    );
+  });
+});
+
+describe('selectArrowTarget', () => {
+  const o = (value: string, text = value, disabled = false) => ({ value, text, disabled });
+
+  it('lands on the first enabled option after the selected one', () => {
+    expect(selectArrowTarget([o('nl', 'Netherlands'), o('lu')], DESTRUCTIVE_NAME)).toEqual({
+      value: 'nl',
+      label: 'Netherlands',
+    });
+    expect(selectArrowTarget([o('x', 'Closed', true), o('lu')], DESTRUCTIVE_NAME)).toEqual({
+      value: 'lu',
+      label: 'lu',
+    });
+  });
+
+  it('presses nothing on the last option, or when the next option looks destructive', () => {
+    expect(selectArrowTarget([], DESTRUCTIVE_NAME)).toBeNull();
+    expect(selectArrowTarget([o('x', 'Gone', true)], DESTRUCTIVE_NAME)).toBeNull();
+    expect(selectArrowTarget([o('del', 'Delete account')], DESTRUCTIVE_NAME)).toBeNull();
+    expect(selectArrowTarget([o('logout', 'Me')], DESTRUCTIVE_NAME)).toBeNull();
+  });
+
+  it('turns the following options of a select into its Down Arrow step when merging', () => {
+    const [select] = mergeCandidates(
+      [
+        {
+          order: 1,
+          selector: '#country',
+          kind: 'select',
+          name: 'Country',
+          value: 'nl',
+          valueLabel: 'Netherlands',
+          notice: [],
+          following: [o('nl', 'Netherlands')],
+        },
+      ],
+      [],
+      DESTRUCTIVE_NAME,
+      5,
+    );
+    expect(select).toMatchObject({ arrow: { value: 'nl', label: 'Netherlands' } });
+    expect(select).not.toHaveProperty('following');
   });
 });

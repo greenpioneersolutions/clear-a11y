@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden shop: the reload warning comes after the sort list</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; font-weight: 600; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; }
+      .note { font-size: 0.875rem; color: #4a4a4a; margin: 4px 0 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Bulbs and seeds</h1>
+      <!-- Seeded barrier (SC 3.2.2, G13 not met): choosing a sort order reloads the page. The only
+           text that says so comes after the list, so keyboard and screen reader users reach it
+           only once the page has already reloaded. -->
+      <form id="sorting" action="#">
+        <label for="sort">Sort products by</label>
+        <select id="sort" name="sort">
+          <option value="popular" selected>Most popular</option>
+          <option value="price">Lowest price</option>
+          <option value="new">Newest</option>
+        </select>
+        <p class="note">The page reloads when you choose a sort order.</p>
+      </form>
+      <h2>Products</h2>
+      <ul>
+        <li>Tulip bulbs, pack of ten</li>
+        <li>Sunflower seeds</li>
+      </ul>
+    </main>
+    <script>
+      const orders = ['popular', 'price', 'new'];
+      document.getElementById('sort').addEventListener('change', (e) => {
+        const order = orders[e.target.selectedIndex] || orders[0];
+        window.location.href = 'context-change-on-input-warned-after.html?sort=' + order;
+      });
+    </script>
+  </body>
+</html>
