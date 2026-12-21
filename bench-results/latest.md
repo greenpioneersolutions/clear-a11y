@@ -1,25 +1,25 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-20T13:59:38.692Z. Fixture pages: 530 (279 correct-pattern).
+Generated 2026-12-20T22:13:39.809Z. Fixture pages: 588 (309 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 95.0% (343/361) |
-| Precision of `violation` | 100.0% (119/119) |
-| Findings | 510 (violation 119, likely 238, needs-review 153) |
-| Noise on correct-pattern pages | 14 |
+| Recall (any tier) | 95.5% (386/404) |
+| Precision of `violation` | 100.0% (128/128) |
+| Findings | 532 (violation 128, likely 263, needs-review 141) |
+| Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | ai | 45.0% | 9/20 |
-| at | 100.0% | 150/150 |
-| keyboard | 100.0% | 55/55 |
+| at | 100.0% | 167/167 |
+| keyboard | 100.0% | 68/68 |
 | persona | 40.0% | 4/10 |
 | states | 100.0% | 24/24 |
-| static | 100.0% | 27/27 |
-| visual | 97.9% | 47/48 |
+| static | 100.0% | 33/33 |
+| visual | 98.2% | 54/55 |
 | voice | 100.0% | 5/5 |
 | widgets | 100.0% | 22/22 |
 
@@ -27,14 +27,15 @@ Generated 2026-12-20T13:59:38.692Z. Fixture pages: 530 (279 correct-pattern).
 
 | Layer | Issues |
 |---|---|
-| at | 155 |
-| keyboard | 59 |
+| at | 169 |
+| keyboard | 73 |
 | persona | 4 |
+| runner | 3 |
 | states | 25 |
-| static | 47 |
-| visual | 44 |
+| static | 58 |
+| visual | 49 |
 | voice | 21 |
-| widgets | 28 |
+| widgets | 29 |
 
 ## Recall by WCAG success criterion
 
@@ -49,28 +50,28 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.2.4 | Captions (Live) | 100.0% | 1/1 |
 | 1.2.5 | Audio Description (Prerecorded) | 100.0% | 2/2 |
 | 1.3.1 | Info and Relationships | 90.0% | 36/40 |
-| 1.3.2 | Meaningful Sequence | 100.0% | 15/15 |
+| 1.3.2 | Meaningful Sequence | 100.0% | 12/12 |
 | 1.3.3 | Sensory Characteristics | 100.0% | 2/2 |
 | 1.3.4 | Orientation | 100.0% | 1/1 |
-| 1.3.5 | Identify Input Purpose | 100.0% | 12/12 |
+| 1.3.5 | Identify Input Purpose | 100.0% | 20/20 |
 | 1.4.1 | Use of Color | 100.0% | 19/19 |
 | 1.4.2 | Audio Control | 100.0% | 1/1 |
-| 1.4.3 | Contrast (Minimum) | 100.0% | 7/7 |
+| 1.4.3 | Contrast (Minimum) | 100.0% | 8/8 |
 | 1.4.4 | Resize Text | 100.0% | 8/8 |
 | 1.4.5 | Images of Text | 0.0% | 0/1 |
 | 1.4.10 | Reflow | 93.8% | 15/16 |
-| 1.4.11 | Non-text Contrast | 100.0% | 4/4 |
-| 1.4.12 | Text Spacing | 100.0% | 2/2 |
+| 1.4.11 | Non-text Contrast | 100.0% | 5/5 |
+| 1.4.12 | Text Spacing | 100.0% | 8/8 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 3/3 |
-| 2.1.1 | Keyboard | 94.6% | 35/37 |
+| 2.1.1 | Keyboard | 95.6% | 43/45 |
 | 2.1.2 | No Keyboard Trap | 100.0% | 5/5 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 2/2 |
 | 2.2.1 | Timing Adjustable | 100.0% | 4/4 |
 | 2.2.2 | Pause, Stop, Hide | 100.0% | 4/4 |
 | 2.3.1 | Three Flashes or Below Threshold | 0.0% | 0/1 |
-| 2.4.1 | Bypass Blocks | 100.0% | 8/8 |
-| 2.4.2 | Page Titled | 100.0% | 6/6 |
-| 2.4.3 | Focus Order | 100.0% | 16/16 |
+| 2.4.1 | Bypass Blocks | 100.0% | 12/12 |
+| 2.4.2 | Page Titled | 100.0% | 9/9 |
+| 2.4.3 | Focus Order | 100.0% | 18/18 |
 | 2.4.4 | Link Purpose (In Context) | 92.3% | 12/13 |
 | 2.4.5 | Multiple Ways | 0.0% | 0/1 |
 | 2.4.6 | Headings and Labels | 87.5% | 14/16 |
@@ -82,7 +83,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 2.5.4 | Motion Actuation | 100.0% | 1/1 |
 | 2.5.7 | Dragging Movements | 100.0% | 2/2 |
 | 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
-| 3.1.1 | Language of Page | 100.0% | 10/10 |
+| 3.1.1 | Language of Page | 100.0% | 13/13 |
 | 3.1.2 | Language of Parts | 100.0% | 7/7 |
 | 3.2.1 | On Focus | 100.0% | 5/5 |
 | 3.2.2 | On Input | 100.0% | 5/5 |
@@ -95,25 +96,8 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 3.3.4 | Error Prevention (Legal, Financial, Data) | 0.0% | 0/1 |
 | 3.3.7 | Redundant Entry | 0.0% | 0/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
-| 4.1.2 | Name, Role, Value | 96.2% | 50/52 |
+| 4.1.2 | Name, Role, Value | 96.6% | 56/58 |
 | 4.1.3 | Status Messages | 88.2% | 15/17 |
-
-## Findings on correct-pattern pages
-
-- `at/alt-text-instructions-ok.html` visual/reflow-two-dimensional [needs-review] on `#sale-banner`
-- `at/link-purpose-unclear-ok.html` static/color-contrast [needs-review] on `body > header > p:nth-of-type(5) > a`
-- `at/table-header-empty-ok.html` static/color-contrast [needs-review] on `body > main > table:nth-of-type(2) > thead > tr > th:nth-of-type(3) > span:nth-of-type(1)`
-- `states/context-change-on-input-custom-ok.html` visual/text-overlap [likely] on `#stores > li:nth-of-type(1)`
-- `states/context-change-on-input-custom-ok.html` visual/text-overlap [likely] on `#stores > li:nth-of-type(3)`
-- `states/context-change-on-input-custom-ok.html` static/aria-valid-attr-value [needs-review] on `#region`
-- `states/context-change-on-input-custom-ok.html` static/color-contrast [needs-review] on `#size-41`
-- `states/context-change-on-input-custom-ok.html` static/color-contrast [needs-review] on `#size-42`
-- `states/context-change-on-input-custom-ok.html` static/color-contrast [needs-review] on `#size-label`
-- `states/context-change-on-input-custom-ok.html` static/color-contrast [needs-review] on `#stores > li:nth-of-type(1)`
-- `states/context-change-on-input-custom-ok.html` static/color-contrast [needs-review] on `#stores > li:nth-of-type(2)`
-- `states/context-change-on-input-custom-ok.html` static/color-contrast [needs-review] on `#stores > li:nth-of-type(3)`
-- `visual/hover-content-not-persistent-ok.html` static/color-contrast [needs-review] on `#password-tip`
-- `widgets/unmarked-widget-keyboard-ok.html` keyboard/escape-does-not-close [needs-review] on `#account-menu`
 
 ## Missed issues
 
@@ -138,11 +122,12 @@ An issue counts under every success criterion it lists, and as matched under a c
 
 ## Gaps (ADR 0026)
 
-11 of 728 page views (1.5%) had a gap; 11 page views in 11 of 530 scans would make a run partial.
+16 of 807 page views (2.0%) had a gap; 16 page views in 16 of 588 scans would make a run partial.
 
 | Engine | Reason | Rule | Page views | Examples |
 |---|---|---|---|---|
 | engine-keyboard | incomplete | (engine-wide) | 11 | `keyboard/keyboard-trap-advised-exit-broken.html`, `keyboard/keyboard-trap-advised-exit-ok.html`, `keyboard/keyboard-trap-help-link.html` +8 more |
+| engine-at | incomplete | at/page-language-mismatch | 5 | `at/page-language-claims-ok.html`, `at/page-language-script-short-ok.html`, `static/strict-csp.html` +2 more |
 
 ## Repo layer (source scanning)
 
@@ -150,23 +135,23 @@ An issue counts under every success criterion it lists, and as matched under a c
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 100.0% (32/32) |
+| Recall (any tier) | 100.0% (34/34) |
 | Precision of `violation` | 100.0% (11/11) |
-| Findings | 41 (violation 11, likely 25, needs-review 5) |
+| Findings | 43 (violation 11, likely 27, needs-review 5) |
 | Noise in correct-pattern files and stories | 0 |
 
 | Repo | Recall | Matched / expected |
 |---|---|---|
 | fix-sample | 100.0% | 9/9 |
 | react-native-sample | 100.0% | 3/3 |
-| react-sample | 100.0% | 10/10 |
+| react-sample | 100.0% | 12/12 |
 | storybook-sample | 100.0% | 6/6 |
 | vue-sample | 100.0% | 4/4 |
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | keyboard | 100.0% | 2/2 |
-| repo | 100.0% | 27/27 |
+| repo | 100.0% | 29/29 |
 | static | 100.0% | 2/2 |
 | widgets | 100.0% | 1/1 |
 
@@ -174,6 +159,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 |---|---|---|---|
 | 1.1.1 | Non-text Content | 100.0% | 9/9 |
 | 1.3.1 | Info and Relationships | 100.0% | 3/3 |
+| 1.3.5 | Identify Input Purpose | 100.0% | 2/2 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
 | 2.1.1 | Keyboard | 100.0% | 8/8 |
 | 2.4.3 | Focus Order | 100.0% | 7/7 |
