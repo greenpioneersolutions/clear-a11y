@@ -45,6 +45,13 @@ export interface ActiveInfo {
    * (failure F55). Only set by a read with `lastFocused` (see `installFocusLog`).
    */
   dropped?: boolean;
+  /**
+   * The element's focus style signature, read while it has focus: tag, explicit role, classes, its
+   * parent's tag and classes, and the computed outline, box shadow, border, colors and text
+   * decoration of the element and its `::before` and `::after`. Stops that share it look the same
+   * when focused, so `focusStyleKey` groups them (#192 item 4). Only set by `describeActive`.
+   */
+  focusStyle?: string;
 }
 
 declare global {
@@ -306,6 +313,47 @@ export async function describeActive(
     n = n.parentElement;
   }
 
+  // The focus style signature (#192 item 4): what a focused element of this kind looks like.
+  const classes = (e: Element | null) =>
+    e ? `${e.tagName.toLowerCase()}.${Array.from(e.classList).sort().join('.')}` : '';
+  const sides = (s: CSSStyleDeclaration) =>
+    [
+      s.borderTopStyle,
+      s.borderTopWidth,
+      s.borderTopColor,
+      s.borderRightColor,
+      s.borderBottomStyle,
+      s.borderBottomWidth,
+      s.borderBottomColor,
+      s.borderLeftColor,
+    ].join(' ');
+  const pseudo = (which: '::before' | '::after') => {
+    const p = getComputedStyle(el, which);
+    return p.content === 'none' || p.content === 'normal'
+      ? ''
+      : [p.content, p.outlineStyle, p.outlineColor, p.boxShadow, sides(p), p.backgroundColor].join(
+          ' ',
+        );
+  };
+  const focusStyle = [
+    classes(el),
+    el.getAttribute('role') ?? '',
+    classes(el.parentElement),
+    style.outlineStyle,
+    style.outlineWidth,
+    style.outlineColor,
+    style.outlineOffset,
+    style.boxShadow,
+    sides(style),
+    style.backgroundColor,
+    style.color,
+    style.textDecorationLine,
+    pseudo('::before'),
+    pseudo('::after'),
+  ]
+    .join('|')
+    .slice(0, 1000);
+
   return {
     // Unique across shadow roots: two instances of one component must never share a stop selector.
     selector: h.deepSelector(el),
@@ -326,6 +374,7 @@ export async function describeActive(
     hits,
     ...(nest.length ? { nest } : {}),
     ...(dropped ? { dropped: true } : {}),
+    focusStyle,
   };
 }
 
@@ -1029,4 +1078,103 @@ export function orderCauseFacts([from, to]: readonly [string, string]): OrderCau
     }
   }
   return hits;
+}
+
+/** What the focused element says about arrow-key focus inside a composite widget (#192). */
+export interface CompositeFacts {
+  /** Lowercase tag of the focused element. */
+  tag: string;
+  /** Its explicit role (first token), or ''. */
+  role: string;
+  /** `type` of an `<input>`, or ''. */
+  inputType: string;
+  /** Role of the nearest composite container around it (tablist, menu, toolbar...), or ''. */
+  containerRole: string;
+  /** Selector of that container (the focused element itself for `aria-activedescendant`). */
+  container: string;
+  /** `aria-orientation` of the container, or ''. */
+  orientation: string;
+  rtl: boolean;
+  /** The focused element has an `aria-activedescendant` attribute (even empty). */
+  activeDescendant: boolean;
+  /** `aria-controls` or `aria-owns` is set (a combobox that sets `aria-activedescendant` later). */
+  controls: boolean;
+  /** `aria-expanded` of the focused element, or null. */
+  expanded: string | null;
+}
+
+/** Facts about the focused element for `compositeMove`, or null when nothing has focus. */
+export function compositeFacts(): CompositeFacts | null {
+  const h = window.__clearA11y;
+  const el = h?.deepActive() ?? null;
+  if (!el || !h) return null;
+  const roleOf = (e: Element) => (e.getAttribute('role') ?? '').trim().split(/\s+/)[0] ?? '';
+  const container = el.parentElement?.closest(
+    '[role=tablist], [role=menu], [role=menubar], [role=listbox], [role=tree], [role=treegrid], [role=grid], [role=radiogroup], [role=toolbar]',
+  );
+  const own = el.hasAttribute('aria-activedescendant') || roleOf(el) === 'combobox';
+  const box = own ? el : (container ?? null);
+  return {
+    tag: el.tagName.toLowerCase(),
+    role: roleOf(el),
+    inputType: el.tagName === 'INPUT' ? (el as HTMLInputElement).type : '',
+    containerRole: box ? roleOf(box) : '',
+    container: box ? h.deepSelector(box) : '',
+    orientation: box?.getAttribute('aria-orientation') ?? '',
+    rtl: getComputedStyle(el).direction === 'rtl',
+    activeDescendant: el.hasAttribute('aria-activedescendant'),
+    controls: el.hasAttribute('aria-controls') || el.hasAttribute('aria-owns'),
+    expanded: el.getAttribute('aria-expanded'),
+  };
+}
+
+/** The element that should look focused, and where it is. */
+export interface CompositeActive {
+  selector: string;
+  /** Its `aria-label` or text, trimmed, for the message. */
+  name: string;
+  /** Viewport coordinates. */
+  client: Rect;
+  /** `focus`: it has DOM focus. `activedescendant`: the focused element points at it. */
+  via: 'focus' | 'activedescendant';
+}
+
+/**
+ * The element that should look focused now: the element `aria-activedescendant` of the focused
+ * element names, when it names one that exists, else the focused element. Null when nothing has
+ * focus.
+ */
+export function compositeActive(): CompositeActive | null {
+  const h = window.__clearA11y;
+  const el = h?.deepActive() ?? null;
+  if (!el || !h) return null;
+  const id = el.getAttribute('aria-activedescendant');
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const named = id ? root.getElementById(id) : null;
+  const target = named ?? el;
+  const r = target.getBoundingClientRect();
+  const name = (target.getAttribute('aria-label') ?? target.textContent ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  return {
+    selector: h.deepSelector(target),
+    name,
+    client: { x: r.x, y: r.y, width: r.width, height: r.height },
+    via: named ? 'activedescendant' : 'focus',
+  };
+}
+
+/** Viewport rect of the element `selector` names, or null when it is gone. */
+export function clientRectOf(selector: string): Rect | null {
+  const el = window.__clearA11y?.query(selector) ?? null;
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
+}
+
+/** `aria-expanded` of the focused element, or null. */
+export function activeExpanded(): string | null {
+  const el = window.__clearA11y?.deepActive() ?? null;
+  return el ? el.getAttribute('aria-expanded') : null;
 }
