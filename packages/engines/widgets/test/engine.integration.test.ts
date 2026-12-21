@@ -323,6 +323,52 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/drag-keyboard', () => {
+    it('finds a list, a board, a slider thumb and a drop zone that only dragging works', async () => {
+      const findings = await scan('widgets/drag-keyboard.html');
+      const rule = 'widgets/drag-keyboard';
+      const order = expectFinding(findings, {
+        ruleId: rule,
+        wcag: '2.1.1',
+        selector: '#running-order',
+      });
+      expect(order.tier).toBe('likely');
+      expect(order.wcag).toContain('2.5.7');
+      // The board's handles take focus and say they are draggable, but the keys move nothing.
+      const board = expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#board' });
+      expect(board.tier).toBe('likely');
+      expect(board.message).toContain('Space ArrowDown Space');
+      // One finding for the board, not one per column.
+      expectNoFinding(findings, { ruleId: rule, selector: '#col-todo' });
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#volume-thumb' }).tier,
+      ).toBe('likely');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#floor-plan-drop' }).tier,
+      ).toBe('needs-review');
+      expect(findings.filter((f) => f.ruleId === rule).every((f) => f.tier !== 'violation')).toBe(
+        true,
+      );
+    });
+
+    it('accepts move buttons, handles that move with the keys, a native slider and a file field', async () => {
+      expectNoFinding(await scan('widgets/drag-keyboard-ok.html'), {
+        ruleId: 'widgets/drag-keyboard',
+      });
+    });
+
+    it('finds the list on the 2.5.7 barrier page and accepts its move buttons', async () => {
+      expectFinding(await scan('wcag/2-5-7-dragging-movements.html'), {
+        ruleId: 'widgets/drag-keyboard',
+        wcag: '2.1.1',
+        selector: '#task-list',
+      });
+      expectNoFinding(await scan('wcag/2-5-7-dragging-movements-ok.html'), {
+        ruleId: 'widgets/drag-keyboard',
+      });
+    });
+  });
+
   describe('widgets/widget-relationships', () => {
     it('finds popups, active descendants and tab panels with the wrong roles', async () => {
       const findings = await scan('widgets/widget-relationships.html');
