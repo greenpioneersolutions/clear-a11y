@@ -116,3 +116,14 @@ Consequences: ACT rule `cf77f2` passed examples 1 and 11 (a control that hides t
 - Anything else (a single-page scan, only one other page, a block with fewer than three distinct names) keeps the question.
 
 This is the first pass record that is not recorded by an engine during a page view. It never resolves anything but this one rule's questions, it is built from measurements (names read from each page), and it is auditable in the report like an engine pass. Single-page scans (`scanUrl`, live mode, Storybook stories) never run it.
+
+## Amendment 4 (2026-12-20, #195): the runner settles same-name link questions whose links open one page
+
+- Status: Proposed (awaiting maintainer acceptance)
+
+ACT rule fd3a94 passes links with the same name and context that go to different URLs serving one purpose, and only the destination shows that, so engine-at asks [`at/link-same-name-different-destination`](../rules/at/link-same-name-different-destination.md) as a question. When a scan visits the destinations too, the runner already holds each page's title, main heading and a hash of the start of its main content (the title views of `siteTitlePass`). After the last page, `linkDestinationPass` in `packages/runner` looks the question's destinations up among them:
+
+- **Every destination was scanned, as different documents with no fragment, and they are one page** (the same non-empty main heading, the same title, and the same content hash where both pages have one): the links open one page, so the question is dropped and listed in `ScanResult.resolved`. Its `resolvedBy` is a pass record with engine `runner`, rule `at/link-same-name-different-destination`, SC 2.4.4, the finding's selector and page, and `evidence.data` with `mechanism: 'same-destination-page'` and the pages compared (`destinationPages`).
+- Anything else keeps the question. Pages not part of the scan are never fetched.
+
+Like Amendment 3, this pass record is not recorded by an engine during a page view. It resolves only this one rule's `needs-review` questions, it is built from measurements read from each page, and it is auditable in the report. `likely` findings (`at/link-text-generic`) are never dropped: the runner only adds the destinations to their evidence.

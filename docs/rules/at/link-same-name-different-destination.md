@@ -31,6 +31,16 @@ Not reported:
 
 One question per group, on its first link; the evidence lists every link in the group and every destination. At most 10 groups per page.
 
+## In a scan of several pages
+
+When the scan also visits the pages the links open (they are among the targets, or crawling found them), the runner uses those pages as evidence after the last page. It never fetches a page that isn't part of the scan.
+
+- **Every destination is one page:** the same main heading, the same title, and the same text at the start of the main content (a redirect, or a copy of the page at another address). The links serve one purpose, so the question is dropped and listed under "resolved" in the report, with the pages it compared. Addresses with a fragment (`#hours`) are never settled this way, because two parts of one page can differ.
+- **Every destination has its own main heading:** the question stays (two pages can still serve one purpose), but it names the headings: "The 2 links named "Contact us" have the same context and open pages headed "Ghent office" and "Leeds office". Do those pages serve the same purpose?"
+- **Some destinations were visited:** the question is unchanged.
+
+Whenever a destination was visited, the evidence lists it under `destinationPages` (address, title and main heading), and the fix suggests link names built from those headings.
+
 ## Who it affects
 
 Screen reader users who list the links on a page hear "Contact us, Contact us" with no way to tell which office each one reaches. Speech-input users who say "click Contact us" get a list of identical choices.
@@ -67,3 +77,4 @@ If the links serve the same purpose, answer "yes" and no change is needed.
 
 - Barrier: [`fixtures/site/at/link-same-name-different-destination.html`](../../../fixtures/site/at/link-same-name-different-destination.html)
 - Correct pattern (parent list items, table row headers, headings, the words next to each link, search results with section links): [`fixtures/site/at/link-same-name-different-destination-ok.html`](../../../fixtures/site/at/link-same-name-different-destination-ok.html)
+- Several pages: [`fixtures/site/at/link-destination/`](../../../fixtures/site/at/link-destination/index.html), an offices page whose two "Contact us" links open the Ghent and Leeds office pages.

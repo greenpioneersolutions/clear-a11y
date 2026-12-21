@@ -56,6 +56,15 @@ Some 2.4.2 checks need more than one page view, so the runner runs them (#203). 
 
 The benchmark runs it on fixture page sets too (`applySitePasses`). `runBypassDiagnostic` runs the W3C ACT atomic rules for each bypass mechanism as an unscored diagnostic (`bench:run -- --suite=external` writes `bench-results/external/bypass-diagnostic.md`).
 
+## Link destinations as evidence
+
+engine-at sees one page, so its 2.4.4 link findings can't say what a link opens (#195 item 5). After the last page, `linkDestinationPass` (in `collectScan`, after the bypass pass, when engine-at runs) looks each link finding's destinations up among the title views the scan already read (title, main heading, content hash). Only pages the scan visited are used: nothing extra is fetched, so the scan stays inside the target list. Addresses are compared by document (`documentKey`: the normalization engine-at uses, without the fragment).
+
+- [`at/link-same-name-different-destination`](../../docs/rules/at/link-same-name-different-destination.md): every destination visited, as different documents without a fragment, and all one page (same main heading, same title, same content hash where both have one): dropped and listed in `resolved`, settled by a pass record from engine `runner` (`mechanism: 'same-destination-page'`, [ADR 0003 Amendment 4](../../docs/adr/0003-engine-pass-records.md), Proposed). Every destination visited with its own main heading: the question stays `needs-review`, names the headings, and its confidence becomes 0.7.
+- That rule, [`at/link-text-generic`](../../docs/rules/at/link-text-generic.md) and [`at/link-purpose-unclear`](../../docs/rules/at/link-purpose-unclear.md): each visited destination goes into `evidence.data.destinationPages` (`url`, `title`, `heading`), and the fix suggests link text from the destinations' headings (or titles), leaving out the name the link already has (`suggestedLinkTexts`).
+
+Findings keep engine-at as their engine, tiers never go up, and only `needs-review` questions are dropped. The benchmark's `applySitePasses` doesn't run this pass yet; the runner integration test covers it on `fixtures/site/at/link-destination/`.
+
 ## Repo scans
 
 `scanRepo({ path, config, repo })` scans a source repo: static lint from `@clear-a11y/repo`, then the runtime layer. With a built Storybook (or `repo.storybookUrl` on localhost) every story's `iframe.html?id=<id>&viewMode=story` goes through the same pipeline (the scanner waits for `#storybook-root` to render via the `prepare` hook); with `repo.boot: true` the dev server is started, crawled same-origin and always stopped. Runtime findings are mapped to source (attributes and React debug info read from the live page, then literal search, then the story file) and merged with the static ones into one `ScanResult`. `result.runtime` says what ran. See [docs/repo-scanning.md](../../docs/repo-scanning.md).
