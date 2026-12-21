@@ -79,7 +79,7 @@ h2,h3{margin:0;font-size:15px;font-weight:700}
 h2:focus,h3:focus{outline:3px solid #ffbf47;outline-offset:2px}
 .body{padding:10px;background:#fff}
 /* Own opaque backgrounds: contrast tools resolve the colour on the text itself, whatever the page has underneath the fixed panel. */
-.body p,.body label,.body li,.body summary,.body h3,.body section,.body fieldset,.body legend,.body table,.body caption,.body th,.body td{background:#fff}
+.body p,.body label,.body li,.body summary,.body h3,.body section,.body fieldset,.body legend,.body table,.body caption,.body th,.body td,.body ol{background:#fff}
 p{margin:0 0 8px}
 code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
 .tier{display:inline-block;font-weight:700;padding:0 6px;border:1px solid #1b1b1b;border-radius:4px}
@@ -119,6 +119,11 @@ ul.ctx-list li.flagged{border-left-color:#8a5a00;background:#fff3d6}
 .ctx>summary{padding:2px 0;min-height:24px}
 .lvl{font:700 12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .flag{display:block;font-weight:600;color:#5c3d00}
+ol.ctx-list{list-style:decimal;padding-left:26px}
+ol.ctx-list li{border-left:0;padding:0 0 0 2px}
+.speech-h{font-weight:600;margin:8px 0 0}
+pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.speech-confirmed{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:4px 8px;margin:6px 0 0}
 .error{color:#8a1c14;font-weight:600}
 .status{margin:0;padding:0 10px 8px;min-height:0}
 .status:empty{padding:0}
@@ -160,6 +165,33 @@ ul.ctx-list li.flagged{border-left-color:#8a5a00;background:#fff3d6}
         <summary class="labels-sum">Labels</summary>
         <ul class="ctx-list label-list"></ul>
         <p class="labels-more" hidden></p>
+      </details>
+      <details class="ctx speech" hidden open>
+        <summary class="speech-sum">Screen reader</summary>
+        <p class="ctx-note speech-note"></p>
+        <p class="speech-confirmed" hidden></p>
+        <div class="speech-said" hidden>
+          <p class="speech-h" id="cr-speech-said">What it says:</p>
+          <ol class="ctx-list speech-lines" aria-labelledby="cr-speech-said"></ol>
+          <p class="ctx-note speech-lines-more" hidden></p>
+        </div>
+        <div class="speech-order" hidden>
+          <p class="speech-h" id="cr-speech-read">Read in this order:</p>
+          <ol class="ctx-list speech-read" aria-labelledby="cr-speech-read"></ol>
+          <p class="ctx-note speech-read-more" hidden></p>
+          <p class="speech-h" id="cr-speech-shown">Shown in this order:</p>
+          <ol class="ctx-list speech-shown" aria-labelledby="cr-speech-shown"></ol>
+          <p class="ctx-note speech-shown-more" hidden></p>
+        </div>
+        <div class="speech-landmarks" hidden>
+          <p class="speech-h" id="cr-speech-lm">Landmarks, in page order:</p>
+          <ol class="ctx-list speech-lm" aria-labelledby="cr-speech-lm"></ol>
+          <p class="ctx-note speech-lm-more" hidden></p>
+        </div>
+        <div class="speech-ax" hidden>
+          <p class="speech-h">Accessibility tree:</p>
+          <pre class="speech-tree"></pre>
+        </div>
       </details>
       <p class="warn" hidden></p>
       <p><strong>Element:</strong> <code class="sel"></code></p>
@@ -344,6 +376,45 @@ ul.ctx-list li.flagged{border-left-color:#8a5a00;background:#fff3d6}
       list.appendChild(li);
     }
     moreText(q('.labels-more'), l.more, 'fields, not listed here');
+  };
+
+  /** A list of strings, with the count of those left out; returns whether it has any. */
+  const fillList = (
+    sel: string,
+    list: { items: string[]; more: number } | undefined,
+    more: string,
+  ): boolean => {
+    const el = q(sel);
+    clear(el);
+    moreText(q(`${sel}-more`), list?.items.length ? list.more : 0, more);
+    if (!el || !list?.items.length) return false;
+    for (const t of list.items) el.appendChild(make('li', '', t));
+    return true;
+  };
+  const showPart = (sel: string, on: boolean) => {
+    const el = q(sel);
+    if (el) el.hidden = !on;
+  };
+
+  /** What a screen reader would say, from the finding's evidence (#182 item 3). */
+  const renderScreenReader = (it: OverlayItem) => {
+    const s = it.screenReader;
+    showPart('.speech', !!s);
+    text('.speech-sum', s?.source === 'virtual' ? 'Screen reader (virtual)' : 'Screen reader');
+    text('.speech-note', s?.note ?? '');
+    const confirmed = q('.speech-confirmed');
+    if (confirmed) {
+      confirmed.hidden = !s?.confirmed;
+      confirmed.textContent = s?.confirmed ?? '';
+    }
+    const kept = "in the finding's evidence";
+    showPart('.speech-said', fillList('.speech-lines', s?.speech, `lines, ${kept}`));
+    const read = fillList('.speech-read', s?.order?.read, `items, ${kept}`);
+    const shown = fillList('.speech-shown', s?.order?.shown, `items, ${kept}`);
+    showPart('.speech-order', read && shown);
+    showPart('.speech-landmarks', fillList('.speech-lm', s?.landmarks, `landmarks, ${kept}`));
+    showPart('.speech-ax', !!s?.axTree);
+    text('.speech-tree', s?.axTree ?? '');
   };
 
   const inOverlay = (e: Event) => !!host && e.composedPath().includes(host);
@@ -889,6 +960,7 @@ ul.ctx-list li.flagged{border-left-color:#8a5a00;background:#fff3d6}
       renderTitles(next);
       renderOutline(next);
       renderLabels(next);
+      renderScreenReader(next);
       text('.sel', next.selector);
       const warnings = [
         next.stateNote ?? '',

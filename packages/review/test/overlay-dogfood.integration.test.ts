@@ -4,7 +4,7 @@ import {
   type Page,
   type StaticServer,
 } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import { createFinding, summarize, type Finding } from '@clear-a11y/core';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -191,7 +191,36 @@ const LABELS_ITEM: OverlayItem = {
   },
 };
 
-type View = 'item' | 'manual' | 'group' | 'carried' | 'titles' | 'outline' | 'labels';
+/**
+ * A reading-order question with the screen reader block (#182 item 3): every part at once, the
+ * spoken lines, the order read and shown, landmarks, a real screen reader's confirmation and the
+ * accessibility tree, with more entries than shown.
+ */
+const SPEECH_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '1.3.2 Meaningful Sequence (A)',
+  rule: 'at/reading-order',
+  message:
+    'A screen reader reads these items as "Pay", "Ship", "Review", but the page shows them as "Review", "Ship", "Pay".',
+  question: 'Does reading these items in the order "Pay", "Ship", "Review" change their meaning?',
+  screenReader: {
+    source: 'virtual',
+    note: "From Clear A11Y's virtual screen reader during the scan: an offline model of how a screen reader reads the page, not a specific screen reader. Real screen readers word things differently.",
+    speech: { items: ['list, 3 items', 'Pay', 'Ship', 'Review', 'end of list'], more: 2 },
+    order: {
+      read: { items: ['Pay', 'Ship', 'Review'], more: 0 },
+      shown: { items: ['Review', 'Ship', 'Pay'], more: 1 },
+    },
+    landmarks: { items: ['banner', 'navigation, Main', 'main', 'contentinfo'], more: 0 },
+    confirmedBy: 'VoiceOver',
+    confirmed:
+      'VoiceOver said the same words in the same order when the scan ran with the real screen reader check turned on.',
+    axTree:
+      '- list:\n  - listitem: Pay\n  - listitem: Ship\n  - listitem: Review with a long name that has to wrap inside the narrow review panel without scrolling',
+  },
+};
+
+type View = 'item' | 'manual' | 'group' | 'carried' | 'titles' | 'outline' | 'labels' | 'speech';
 
 const ITEMS: Record<View, OverlayItem> = {
   item: ITEM,
@@ -201,6 +230,7 @@ const ITEMS: Record<View, OverlayItem> = {
   titles: TITLES_ITEM,
   outline: OUTLINE_ITEM,
   labels: LABELS_ITEM,
+  speech: SPEECH_ITEM,
 };
 
 async function showOverlay(page: Page, view: View) {
@@ -233,7 +263,7 @@ const isOverlay = (f: Finding) => f.target.selector.includes(OVERLAY_TAG);
  *    the "apply your verdict to" radio group and the notice about the last group verdict), and
  *    with a verdict carried from an earlier review and an earlier verdict asked again, and with
  *    the context shown next to title and heading questions: the page-title table (#203), the
- *    heading outline and the form's labels (#202).
+ *    heading outline and the form's labels (#202), and the screen reader block (#182).
  * 2. The overlay doesn't change the results being judged: on real fixture pages, the page's own
  *    findings with the overlay showing equal the findings without it.
  *
@@ -293,6 +323,7 @@ describe('review overlay dogfood (integration)', () => {
     'titles',
     'outline',
     'labels',
+    'speech',
   ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
       const findings = await scanWith(fixtures.url('blank.html'), view);
@@ -312,7 +343,36 @@ describe('review overlay dogfood (integration)', () => {
 
   it('writes an audit report that passes a full Clear A11Y scan', async () => {
     const pages = ['keyboard/skip-link-missing.html', 'keyboard/focus-order-backward.html'];
-    const result = await scan({ targets: pages.map((p) => fixtures.url(p)), session: browser });
+    const scanned = await scan({ targets: pages.map((p) => fixtures.url(p)), session: browser });
+    // A virtual screen reader question with every part of the screen reader block (#182 item 3).
+    const spoken = createFinding({
+      ruleId: 'at/reading-order',
+      wcag: ['1.3.2'],
+      tier: 'needs-review',
+      confidence: 0.6,
+      engine: 'engine-at',
+      page: { url: fixtures.url(pages[0] as string) },
+      target: { selector: 'main' },
+      message:
+        'A screen reader reads these items as "Pay", "Ship", but the page shows them as "Ship", "Pay".',
+      question: 'Does reading these items in the order "Pay", "Ship" change their meaning?',
+      evidence: {
+        announcement: 'Pay / Ship',
+        axTree: '- main:\n  - listitem: Pay\n  - listitem: Ship',
+        data: {
+          source: 'virtual-screen-reader',
+          spokenOrder: ['Pay', 'Ship'],
+          visualOrder: ['Ship', 'Pay'],
+          landmarks: ['banner', 'main'],
+          confirmedBy: 'voiceover',
+        },
+      },
+    });
+    const result = {
+      ...scanned,
+      findings: [...scanned.findings, spoken],
+      summary: summarize([...scanned.findings, spoken]),
+    };
     let session = createSession({ result, reportPath: 'report.json', tester: 'Demo Tester' });
     const [first, second, third, fourth] = session.findings;
     if (fourth) {
@@ -383,6 +443,7 @@ describe('review overlay dogfood (integration)', () => {
     expect(auditHtml).toContain('<img class="shot"');
     expect(auditHtml).toContain('<img class="thumb"');
     expect(auditHtml).toContain('<pre class="ax">');
+    expect(auditHtml).toContain('<dt>Screen reader</dt>');
     // The page-title table (#203): every scanned page's title next to its main heading.
     expect(auditHtml).toContain('<h2 id="titles-h">Page titles</h2>');
     const server = await startStaticServer({ root: dir });

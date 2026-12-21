@@ -1,6 +1,7 @@
 import type { Tier } from '@clear-a11y/core';
 import type { HeadingOutline, LabelList } from '../outline.js';
 import type { GroupMode, VerdictValue } from '../schema.js';
+import type { ScreenReaderView } from '../screen-reader.js';
 import type { TitleTable } from '../titles.js';
 
 /** Name of the Playwright binding the overlay calls, and of its page-side API object. */
@@ -89,6 +90,11 @@ export interface OverlayItem {
   outline?: HeadingOutline;
   /** Label questions: the labels of the form the field is in, read on the live page (#202). */
   labels?: LabelList;
+  /**
+   * What a screen reader would say for this finding, from the evidence it carries: the
+   * announcement, the virtual screen reader's reading and the accessibility tree (#182 item 3).
+   */
+  screenReader?: ScreenReaderView;
 }
 
 /** Messages the overlay sends to Node. Validated there: the page is untrusted. */
