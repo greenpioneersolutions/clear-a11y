@@ -10,6 +10,7 @@ import { detectWhitespaceColumns, whitespaceLayoutRule } from '../rules/whitespa
 import { readingOrderRule } from '../rules/reading-order.js';
 import { atFinding, quote } from './findings.js';
 import { findFloatColumnBreaks, type FloatCell } from './float-columns.js';
+import { runPlacementChecks } from './placement-checks.js';
 
 /** Max findings per rule per page: the pattern usually repeats, and one example is enough to act on. */
 const MAX_FINDINGS = 10;
@@ -44,7 +45,9 @@ interface RawTable {
  * between their letters (F32), columns and tables made of spaces (F33, F34), layout tables
  * whose row-by-row reading breaks a sentence or a numbered sequence (F49), and columns built from
  * floats row by row, so a heading's text is read after the next column's heading (F1). One page
- * read collects candidates; the rule files and `float-columns.ts` decide.
+ * read collects candidates; the rule files and `float-columns.ts` decide. Then
+ * `placement-checks.ts` reads text drawn inside a box it isn't in the DOM, and right-to-left
+ * text laid out in another order than it is written (H34, H56).
  */
 export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
@@ -342,6 +345,9 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
   }
+
+  // Text drawn inside a box it isn't read with, and right-to-left text laid out out of order.
+  findings.push(...(await runPlacementChecks(ctx)));
 
   return findings;
 }

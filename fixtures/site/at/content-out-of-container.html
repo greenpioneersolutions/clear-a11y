@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoes: badges and hints drawn inside boxes they are not read with</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .shop { position: relative; }
+      .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+      .card { min-height: 12rem; box-sizing: border-box; padding: 3rem 1rem 1rem; border: 2px solid #595959; border-radius: 8px; }
+      .card h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+      .card p { margin: 0; }
+      .badge { position: absolute; top: 0.75rem; right: 0.75rem; padding: 0 0.5rem; background: #8a1c1c; color: #fff; border-radius: 4px; }
+      .checkout { position: relative; margin-top: 2rem; }
+      .checkout fieldset { height: 11rem; box-sizing: border-box; margin: 0 0 1rem; padding: 0.5rem 1rem; border: 2px solid #595959; }
+      .checkout label { display: block; }
+      .checkout input { font: inherit; padding: 0.25rem; border: 2px solid #595959; }
+      .hint { position: absolute; top: 7rem; left: 1.125rem; margin: 0; color: #4a4a4a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail shoes</h1>
+      <div class="shop">
+        <div class="cards">
+          <article class="card">
+            <h2>Ridge runner</h2>
+            <p>Light trail shoe with a rock plate. £95.</p>
+          </article>
+          <article id="card-summit" class="card">
+            <h2>Summit grip</h2>
+            <p>Waterproof boot with a deep tread. £120.</p>
+          </article>
+        </div>
+        <p>Free delivery on orders over £40. Returns are free within 30 days of delivery.</p>
+        <!-- Seeded barrier 1: a "Sold out" badge rendered in a portal at the end of the shop and
+             drawn over the second card with absolute positioning. Sighted users see which shoe is
+             sold out; a screen reader reads "Sold out" after the delivery note, away from both
+             cards. WCAG 1.3.2. Expected findings: fixtures/expected/at/content-out-of-container.json -->
+        <div class="portal"><span id="badge-sold-out" class="badge">Sold out</span></div>
+      </div>
+
+      <h2>Delivery</h2>
+      <div class="checkout">
+        <fieldset>
+          <legend>Delivery address</legend>
+          <label for="postcode">Postcode</label>
+          <input id="postcode" autocomplete="postal-code" aria-describedby="postcode-hint" />
+        </fieldset>
+        <p>We send your order as soon as it is packed, usually the next working day after you pay.</p>
+        <!-- Seeded barrier 2: the postcode field's hint, rendered after the paragraph above and
+             drawn inside the fieldset under its field. The field announces it, but reading the
+             page in order a screen reader reaches it after the paragraph, away from its field. -->
+        <div class="portal"><p id="postcode-hint" class="hint">For example, SW1A 1AA</p></div>
+      </div>
+    </main>
+  </body>
+</html>
