@@ -55,6 +55,15 @@ describe('spokenPhrases', () => {
     expect(spokenPhrases('Cart\n3')).toEqual(['Cart 3', 'Cart', '3']);
   });
 
+  it('drops icon-font glyphs (Private Use Area), which nobody can say', () => {
+    expect(spokenPhrases('\uF07A Basket')).toEqual(['Basket']);
+    expect(spokenPhrases('\uE8B6Search')).toEqual(['Search']);
+    expect(spokenPhrases('\uF07A')).toEqual([]);
+    expect(normalizeSpeech('\uF07A\uF07B')).toBe('');
+    // Long adversarial input stays linear.
+    expect(normalizeSpeech(`${'\uE000'.repeat(50_000)}a`)).toBe('a');
+  });
+
   it('also tries the label without a hint in parentheses at the end', () => {
     // ACT 2ee8b8, Passed Example 14.
     expect(spokenPhrases('Search by date (YYYY-MM-DD)')).toEqual([

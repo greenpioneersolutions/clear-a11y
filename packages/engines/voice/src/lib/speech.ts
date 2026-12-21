@@ -56,7 +56,15 @@ export const isActionableRole = (role: string): boolean => ACTIONABLE_ROLES.has(
 
 /** Case, punctuation, symbols and spacing don't matter to speech recognition. */
 export function normalizeSpeech(text: string): string {
-  return normalizeLabelText(text);
+  return normalizeLabelText(withoutIconGlyphs(text));
+}
+
+/**
+ * Icon fonts (Font Awesome, Material Icons) draw their glyphs from Unicode's Private Use Areas.
+ * They show as pictures, not words, so nobody can say them: drop them from visible text.
+ */
+export function withoutIconGlyphs(text: string): string {
+  return text.replace(/\p{Co}+/gu, ' ');
 }
 
 /** True when the text has something a person can say (letters or digits). */
@@ -129,13 +137,13 @@ export interface PhraseOptions {
 /**
  * The phrases a sighted user might say for a visible label: the whole label when it is short,
  * and each of its lines (a card link reads "Ridge trail guide / Twelve kilometres..."; people say
- * the first line). Unspeakable pieces (icons, symbols) are dropped. A hint in parentheses at the
+ * the first line). Unspeakable pieces (icons, icon-font glyphs, symbols) are dropped. A hint in parentheses at the
  * end ("Search by date (YYYY-MM-DD)") is also tried without it: people leave it out, and
  * Understanding 2.5.3 lets the name leave it out too. With `shortcuts`, so is a keyboard shortcut
  * at the end of a menu item ("Rename F2"): people say the command, not its keys.
  */
 export function spokenPhrases(visibleLabel: string, options: PhraseOptions = {}): string[] {
-  const lines = visibleLabel
+  const lines = withoutIconGlyphs(visibleLabel)
     .split(/\n+/)
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter((l) => isSpeakable(l));
