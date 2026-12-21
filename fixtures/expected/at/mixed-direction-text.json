@@ -1,0 +1,23 @@
+{
+  "page": "at/mixed-direction-text.html",
+  "title": "Book club: titles in Hebrew and Arabic shown out of order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/mixed-direction-text#1",
+      "wcag": ["1.3.2"],
+      "selector": "#title-he",
+      "layer": "at",
+      "description": "A Hebrew title with lang=\"he\" but no dir on a left-to-right page: the comma and \"W3C\" are drawn after the Hebrew, so read from right to left the title starts with \", W3C\" (the W3C example for H56).",
+      "ruleId": "at/mixed-direction-text"
+    },
+    {
+      "id": "at/mixed-direction-text#2",
+      "wcag": ["1.3.2"],
+      "selector": "#title-ar",
+      "layer": "at",
+      "description": "The exclamation mark that ends a quoted Arabic title takes the page's left-to-right direction and is drawn on the right, where an Arabic reader starts reading (the W3C example for H34).",
+      "ruleId": "at/mixed-direction-text"
+    }
+  ]
+}

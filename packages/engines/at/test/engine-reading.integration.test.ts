@@ -389,6 +389,71 @@ describe('engine-at (integration, reading)', () => {
       const ok = await scan('at/reading-order-float-columns-ok.html');
       expect(ok.filter((f) => f.ruleId === 'at/reading-order')).toEqual([]);
     });
+
+    it('asks about text drawn inside a box it is read away from, and says likely for a field hint (#199)', async () => {
+      const findings = await scan('at/content-out-of-container.html');
+      expect(
+        findings
+          .filter((f) => f.ruleId === 'at/content-out-of-container')
+          .map((f) => f.target.selector)
+          .sort(),
+      ).toEqual(['#badge-sold-out', '#postcode-hint']);
+      const badge = expectFinding(findings, {
+        ruleId: 'at/content-out-of-container',
+        selector: '#badge-sold-out',
+      });
+      expect(badge.tier).toBe('needs-review');
+      expect(badge.wcag).toEqual(['1.3.2']);
+      expect(badge.question).toMatch(/\?$/);
+      expect(badge.evidence.data).toMatchObject({
+        text: 'Sold out',
+        movedBy: 'position: absolute',
+        shownIn: '#card-summit',
+        readWhere: 'after',
+      });
+      const hint = expectFinding(findings, {
+        ruleId: 'at/content-out-of-container',
+        selector: '#postcode-hint',
+      });
+      expect(hint.tier).toBe('likely');
+      expect(hint.evidence.data).toMatchObject({
+        text: 'For example, SW1A 1AA',
+        relation: 'description',
+      });
+      expect(await scan('at/content-out-of-container-ok.html')).toEqual([]);
+    });
+
+    it('asks about right-to-left text the page lays out in another order than it is written (H34, H56, #199)', async () => {
+      const findings = await scan('at/mixed-direction-text.html');
+      expect(
+        findings
+          .filter((f) => f.ruleId === 'at/mixed-direction-text')
+          .map((f) => f.target.selector)
+          .sort(),
+      ).toEqual(['#title-ar', '#title-he']);
+      const he = expectFinding(findings, {
+        ruleId: 'at/mixed-direction-text',
+        selector: '#title-he',
+      });
+      expect(he.tier).toBe('needs-review');
+      expect(he.question).toMatch(/\?$/);
+      expect(he.evidence.data).toMatchObject({
+        read: 'פעילות הבינאום, W3C',
+        shownRightToLeft: [', W3C', 'פעילות הבינאום'],
+        writtenRightToLeft: ['פעילות הבינאום,', 'W3C'],
+        moves: 'latin',
+        lang: 'he',
+      });
+      const ar = expectFinding(findings, {
+        ruleId: 'at/mixed-direction-text',
+        selector: '#title-ar',
+      });
+      expect(ar.evidence.data).toMatchObject({
+        shownRightToLeft: ['!', 'مفتاح معايير الويب'],
+        moves: 'punctuation',
+      });
+      expect(await scan('at/mixed-direction-text-ok.html')).toEqual([]);
+    });
   });
 
   describe('content language', () => {
