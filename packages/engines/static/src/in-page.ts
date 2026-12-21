@@ -8,6 +8,11 @@ import {
   refineLabelMismatches,
 } from './lib/label-mismatch.js';
 import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './lib/frames.js';
+import {
+  collectListboxSelects,
+  listboxSelectQuestionSelectors,
+  settleListboxSelectQuestions,
+} from './lib/listbox-select.js';
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { collectMetaViewports, metaViewportFindings } from './lib/meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
@@ -80,5 +85,11 @@ export async function scanDocument(page: {
     uncovered,
     new Map(controls.map((s, i) => [s, reads[i] ?? null])),
   );
-  return [...answered, ...metaViewportFindings(collectMetaViewports(), ref, answered)];
+  const listboxes = listboxSelectQuestionSelectors(answered);
+  const listboxReads = collectListboxSelects(listboxes);
+  const measured = settleListboxSelectQuestions(
+    answered,
+    new Map(listboxes.map((s, i) => [s, listboxReads[i] ?? null])),
+  );
+  return [...measured, ...metaViewportFindings(collectMetaViewports(), ref, measured)];
 }

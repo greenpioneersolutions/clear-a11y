@@ -7,7 +7,7 @@
 import type { NoticePart } from '../rules/context-change-on-input.js';
 
 export type InputKind =
-  'select' | 'checkbox' | 'radio' | 'text' | 'switch' | 'combobox' | 'listbox' | 'slider';
+  'select' | 'checkbox' | 'radio' | 'text' | 'switch' | 'combobox' | 'listbox' | 'slider' | 'date';
 
 /** A control whose value the explorer changes (SC 3.2.2). */
 export interface InputCandidate {
@@ -44,6 +44,18 @@ export interface InputCandidate {
   editable?: boolean;
   /** Built with ARIA roles rather than a native form control. */
   aria?: boolean;
+  /**
+   * A multi-select (`<select multiple>`, `aria-multiselectable="true"`): the change adds one option
+   * to what is already chosen (or toggles one), it doesn't replace the choice.
+   */
+  multiple?: boolean;
+  /** Native multi-select: every option value chosen after the change (the old ones plus `value`). */
+  values?: string[];
+  /**
+   * Date and time field (`date`, `month`, `week`, `time`, `datetime-local`), as the collector read
+   * it: its type and whether it is empty. `mergeCandidates` turns it into `keys`.
+   */
+  dateField?: { type: string; empty: boolean };
 }
 
 export type CustomRole = 'combobox' | 'listbox' | 'checkbox' | 'switch' | 'radio' | 'slider';
@@ -88,6 +100,36 @@ const LISTBOX_POPUP = new Set(['listbox', 'false', '']);
 export const COMBOBOX_KEYS = ['ArrowDown', 'ArrowDown'] as const;
 
 /**
+ * How many parts the browser draws in a date or time field (month, day, year; hour, minute, AM or
+ * PM). Generous: a locale with fewer parts (a 24-hour clock) only gets an extra key that changes
+ * the last part again.
+ */
+const DATE_PARTS: Readonly<Record<string, number>> = {
+  date: 3,
+  month: 2,
+  week: 2,
+  time: 3,
+  'datetime-local': 6,
+};
+
+/**
+ * The keys that change a native date or time field the way a keyboard user does, whatever the
+ * locale's order of parts: Up Arrow steps the part that has focus (the first one when the field is
+ * focused). A field with a value needs one press to change it. An empty field only gets a value
+ * once every part has one, so each part gets Up Arrow (which sets it to its first value, or this
+ * year) and Right Arrow moves to the next part. Null for a type with no parts. Pure.
+ */
+export function dateKeys(type: string, empty: boolean): string[] | null {
+  const key = type.toLowerCase();
+  const parts = Object.hasOwn(DATE_PARTS, key) ? DATE_PARTS[key] : undefined;
+  if (!parts) return null;
+  if (!empty) return ['ArrowUp'];
+  const keys = ['ArrowUp'];
+  for (let i = 1; i < parts; i++) keys.push('ArrowRight', 'ArrowUp');
+  return keys;
+}
+
+/**
  * The arrow key that moves a slider one step: Right Arrow (increase), or Left Arrow when it is
  * already at its maximum. Missing values use the ARIA defaults (0 to 100, `valuenow` halfway).
  * Null when the slider has no range. Pure.
@@ -129,9 +171,10 @@ export function listboxStep(
 /**
  * How to change a custom control, or null to leave it alone. Checkboxes, switches and radio
  * buttons are clicked (an unchecked radio only). A slider gets one arrow key. A single-select
- * listbox gets one arrow key (or a click on an option when nothing in it takes focus). A combobox
- * with a listbox popup gets Down Arrow twice (open, move), then Enter when an option is active,
- * which the probe decides in the page. Multi-select listboxes are skipped; a combobox whose popup
+ * listbox gets one arrow key (or a click on an option when nothing in it takes focus); a
+ * multi-select listbox gets the same arrow key, then Space to toggle the option it lands on. A
+ * combobox with a listbox popup gets Down Arrow twice (open, move), then Enter when an option is
+ * active, which the probe decides in the page. A combobox whose popup
  * is a dialog, grid, tree or menu is not opened, but its text field (when it has one) is typed
  * into. Options whose text looks destructive are never chosen. Pure.
  */
@@ -160,20 +203,19 @@ export function planCustomControl(
       return { ...base, kind: 'slider', focusSelector: raw.focusSelector, keys: [key], value: key };
     }
     case 'listbox': {
-      if (raw.multiselectable) return null;
       const step = listboxStep(raw.options);
       const target = step ? raw.options[step.index] : undefined;
       if (!step || !target) return null;
       if (step.reaches.some((i) => destructive.test(raw.options[i]?.text ?? ''))) return null;
-      const chosen = { value: target.text, valueLabel: target.text };
+      const chosen = {
+        value: target.text,
+        valueLabel: target.text,
+        ...(raw.multiselectable ? { multiple: true } : {}),
+      };
+      // A multi-select listbox (APG): the arrow key moves focus only, Space toggles the option.
+      const keys = raw.multiselectable ? [step.key, 'Space'] : [step.key];
       return raw.focusSelector
-        ? {
-            ...base,
-            ...chosen,
-            kind: 'listbox',
-            focusSelector: raw.focusSelector,
-            keys: [step.key],
-          }
+        ? { ...base, ...chosen, kind: 'listbox', focusSelector: raw.focusSelector, keys }
         : { ...base, ...chosen, kind: 'listbox', clickSelector: target.selector };
     }
     case 'combobox': {
@@ -221,7 +263,8 @@ export function selectArrowTarget(
 /**
  * Native candidates and planned custom controls together, in DOM order, at most `max`. Custom
  * controls the plan leaves alone don't use up a place. A select's `following` options become its
- * Down Arrow step (`arrow`). Pure.
+ * Down Arrow step (`arrow`); a date or time field's `dateField` becomes its `keys` (a type with
+ * no parts is dropped). Pure.
  */
 export function mergeCandidates(
   native: readonly (InputCandidate & { order: number })[],
@@ -229,10 +272,16 @@ export function mergeCandidates(
   destructive: RegExp,
   max: number,
 ): InputCandidate[] {
-  const planned: (InputCandidate & { order: number })[] = native.map(({ following, ...c }) => {
+  const planned: (InputCandidate & { order: number })[] = [];
+  for (const { following, dateField, ...c } of native) {
+    if (dateField) {
+      const keys = dateKeys(dateField.type, dateField.empty);
+      if (keys) planned.push({ ...c, keys });
+      continue;
+    }
     const arrow = following ? selectArrowTarget(following, destructive) : null;
-    return arrow ? { ...c, arrow } : c;
-  });
+    planned.push(arrow ? { ...c, arrow } : c);
+  }
   for (const raw of custom) {
     const c = planCustomControl(raw, destructive);
     if (c) planned.push({ ...c, order: raw.order });

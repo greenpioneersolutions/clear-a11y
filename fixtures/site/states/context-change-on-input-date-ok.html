@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meeting rooms: date fields with a Show and a Book button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      section { margin: 0 0 24px; }
+      label { display: block; font-weight: 600; }
+      .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      input { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Meeting rooms</h1>
+      <!-- Correct pattern (SC 3.2.2, G80): the same two date fields as
+           context-change-on-input-date.html. Changing a date, part by part with the arrow keys or
+           with the picker, changes nothing else; the bookings load and the room is booked only when
+           the user presses Show or Book. -->
+      <section>
+        <form id="show" action="context-change-on-input-date-ok.html" method="get">
+          <label for="day">Show bookings for</label>
+          <div class="field">
+            <input type="date" id="day" name="day" value="2026-12-21" />
+            <button type="submit">Show</button>
+          </div>
+        </form>
+      </section>
+      <section>
+        <h2>Book the large room</h2>
+        <form id="book" action="context-change-on-input-date-ok.html" method="get">
+          <label for="arrival">First day</label>
+          <div class="field">
+            <input type="date" id="arrival" name="arrival" />
+            <button type="submit">Book</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>
