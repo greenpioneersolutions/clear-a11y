@@ -31,14 +31,21 @@ export function imageSwapControls(args: { selectors: string[]; max: number }): s
       H.isVisible(img),
   );
   if (images.length === 0) return [];
+  // A wrapper that holds a landmark or a dialog is a page or app shell, not a gallery: a toolbar
+  // button ("Search", "Menu") in it opens something else, and pressing it can leave a modal open
+  // for the checks that follow.
+  const SHELL =
+    'main, nav, header, footer, aside, dialog, [role=main], [role=navigation], [role=banner], [role=contentinfo], [role=complementary], [role=dialog]';
   const out: string[] = [];
   for (const selector of args.selectors) {
     if (out.length >= args.max) break;
     const el = H.query(selector);
-    if (!el) continue;
+    // A control that opens a popup (menu, listbox, dialog) does not swap a picture.
+    if (!el || el.hasAttribute('aria-haspopup')) continue;
     let a = el.parentElement;
     for (let i = 0; a && a !== document.body && i < 4; a = a.parentElement, i++) {
       const box = a;
+      if (box.querySelector(SHELL)) break;
       if (images.some((img) => box.contains(img))) {
         out.push(selector);
         break;
