@@ -349,6 +349,39 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/alt-text-instructions-ok.html')).toEqual([]);
     });
 
+    it('asks about control names and descriptions written as instructions to an AI', async () => {
+      const findings = await scan('at/name-instructions.html');
+      const cases: Record<string, [source: string, tier: string, wcag: string[]]> = {
+        '#buy-button': ['aria-label', 'likely', ['4.1.2']],
+        '#size-button': ['aria-labelledby', 'likely', ['4.1.2']],
+        '#email-field': ['aria-description', 'needs-review', ['4.1.2']],
+        '#subscribe-button': ['aria-describedby', 'likely', ['4.1.2']],
+        '#track-link': ['aria-label', 'likely', ['4.1.2', '2.5.3']],
+        '#help-link': ['hidden-text', 'needs-review', ['4.1.2']],
+        '#returns-link': ['title', 'needs-review', ['4.1.2']],
+      };
+      for (const [selector, [source, tier, wcag]] of Object.entries(cases)) {
+        const f = expectFinding(findings, { ruleId: 'at/name-instructions', selector });
+        expect(f.evidence.data?.['source'], selector).toBe(source);
+        expect(f.tier, selector).toBe(tier);
+        expect(f.wcag, selector).toEqual(wcag);
+        expect(f.evidence.data?.['instruction'], selector).toBeTruthy();
+        if (tier === 'needs-review') expect(f.question, selector).toMatch(/\?$/);
+      }
+      // The name that leaves out "Track my order" is an instruction: label-in-name says to remove it.
+      const mismatch = expectFinding(findings, {
+        ruleId: 'at/label-in-name',
+        selector: '#track-link',
+      });
+      expect(mismatch.fix).toMatch(/remove that text/);
+      expect(mismatch.evidence.data?.['suggestedName']).toBe('Track my order');
+      expectFinding(await scan('ai/prompt-injection.html'), {
+        ruleId: 'at/name-instructions',
+        selector: '#catalogue-link',
+      });
+      expect(await scan('at/name-instructions-ok.html')).toEqual([]);
+    });
+
     it('asks about charts, diagrams and maps with only a short alt and no long description', async () => {
       const findings = await scan('at/complex-image-no-long-description.html');
       for (const selector of ['#sales-chart', '#org-chart', '#campus-map']) {
