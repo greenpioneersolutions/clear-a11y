@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in: one code field and a Verify button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; font-weight: 600; }
+      .hint { margin: 0 0 4px; font-size: 0.875rem; }
+      .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      input { width: 8rem; min-height: 44px; font: inherit; font-size: 1.25rem; padding: 4px 8px; border: 1px solid #595959; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Check it's you</h1>
+      <p>We sent a code to the phone number on your account.</p>
+      <!-- Correct pattern (SC 3.2.2, G80): the one-time code goes in a single field. Typing in it,
+           even the last digit, changes nothing else; the code is sent only when the user presses
+           Verify. autocomplete="one-time-code" lets phones fill it in. -->
+      <form id="verify" action="context-change-on-input-otp-ok.html" method="get">
+        <label for="code">Code from your text message</label>
+        <p class="hint" id="code-hint">4 digits</p>
+        <div class="field">
+          <input id="code" name="code" inputmode="numeric" maxlength="4" autocomplete="one-time-code" aria-describedby="code-hint" />
+          <button type="submit">Verify</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

@@ -28,6 +28,7 @@ import {
 import { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
 import {
   gapsLine,
+  groupLines,
   logSeededSummary,
   pct,
   seededFiles,
@@ -66,6 +67,9 @@ async function external(args: BenchArgs, outDir: string) {
         `noise on passing pages ${s.r.correctPatternPagesWithNoise ?? 0}/${s.r.correctPatternPages}`,
     );
   }
+  // Each source's page groups (#187): W3C ACT objective and subjective rules.
+  for (const x of result.sources)
+    for (const line of groupLines(x.source.id, x.result)) console.log(line);
   const tierLine = tierSummaryLine(result.overall);
   if (tierLine) console.log(`all external: ${tierLine}`);
   if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));

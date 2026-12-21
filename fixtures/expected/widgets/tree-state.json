@@ -26,6 +26,14 @@
       "layer": "widgets",
       "description": "Down and Up Arrow move the selected look with focus, but aria-selected=\"true\" stays on README.md, so screen readers announce README.md as the selected file whichever file looks selected.",
       "ruleId": "widgets/tree-keyboard"
+    },
+    {
+      "id": "widgets/tree-state#4",
+      "wcag": ["1.4.1"],
+      "selector": "#item-readme",
+      "layer": "states",
+      "description": "The selected file (README.md) is shown only by a pale blue background, under 3:1 in lightness against the other items. No border, weight or icon marks it, so people who can't tell the colors apart can't see which file is selected.",
+      "ruleId": "states/selected-color-only"
     }
   ]
 }

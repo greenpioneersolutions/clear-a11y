@@ -320,6 +320,31 @@ export function actScope(testcase) {
     .filter((sc) => !AAA.has(sc) && !OBSOLETE.has(sc));
 }
 
+/** Input aspects that mean a person must read for meaning, listen or watch (#187). */
+export const JUDGMENT_ASPECTS = new Set(['Language', 'Audio output', 'Visual output']);
+
+/**
+ * The group of an ACT rule from rule-groups.json: "subjective" when its input aspects include one
+ * of JUDGMENT_ASPECTS, "objective" otherwise, unless an `override` says why not. Throws when the
+ * entry is missing or its group doesn't follow from its aspects without an override.
+ */
+export function actGroup(ruleId, groups) {
+  const g = groups[ruleId];
+  if (!g) throw new Error(`act-rules: rule-groups.json has no entry for rule ${ruleId}`);
+  if (g.group !== 'objective' && g.group !== 'subjective')
+    throw new Error(`act-rules: rule-groups.json ${ruleId} has group "${g.group}"`);
+  const derived = (g.inputAspects ?? []).some((a) => JUDGMENT_ASPECTS.has(a))
+    ? 'subjective'
+    : 'objective';
+  if (g.override ? g.group === derived : g.group !== derived)
+    throw new Error(
+      g.override
+        ? `act-rules: rule-groups.json ${ruleId} has an override but its group follows from its input aspects`
+        : `act-rules: rule-groups.json ${ruleId} is ${g.group} but its input aspects make it ${derived}; add an override saying why`,
+    );
+  return g.group;
+}
+
 export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   const site = join(dir, 'site');
   const prefix = 'WAI/content-assets/wcag-act-rules/';
@@ -327,6 +352,9 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   // Per-example scoring notes, keyed by relativePath, in the same shape as the GDS wcag-map.json:
   // `unlisted` (real barriers the example doesn't list, each checked by a person) and `outOfScope`.
   const notes = existsSync(join(dir, 'scoring.json')) ? readJson(join(dir, 'scoring.json')) : {};
+  // Whether each rule's outcome needs human judgment (#187): pages are scored per group as well.
+  const groups = readJson(join(dir, 'rule-groups.json')).rules;
+  const grouped = new Set();
   const used = new Set();
   const pages = [];
   const excluded = [];
@@ -415,8 +443,12 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
           : [],
       scope,
       source,
+      group: actGroup(t.ruleId, groups),
     });
+    grouped.add(t.ruleId);
   }
+  for (const id of Object.keys(groups))
+    if (!grouped.has(id)) throw new Error(`act-rules: rule-groups.json ${id} is not a scored rule`);
   for (const key of Object.keys(notes))
     if (!used.has(key)) throw new Error(`act-rules: scoring.json ${key} matches no scored example`);
   excluded.unshift(
