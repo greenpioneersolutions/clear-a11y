@@ -32,7 +32,12 @@ export const I18N_PACKAGES: readonly string[] = [
   '@lingui/core',
   '@lingui/react',
   'svelte-i18n',
+  'sveltekit-i18n',
   'typesafe-i18n',
+  '@inlang/paraglide-js',
+  '@inlang/paraglide-sveltekit',
+  'astro-i18next',
+  '@astrolicious/i18n',
 ];
 
 /** Object keys and variable names that hold an app's locale list. */
@@ -322,7 +327,11 @@ const RUNTIME_SETTERS = [
   'htmlAttributes',
 ];
 
-/** True when source text sets the root element's `lang` at run time. */
+/**
+ * True when source text sets the root element's `lang` at run time, or rewrites it on the server:
+ * a SvelteKit `handle` hook whose `transformPageChunk` touches `lang` (`html.replace('%lang%', …)`).
+ */
 export function setsLangAtRuntime(code: string): boolean {
+  if (code.includes('transformPageChunk') && code.includes('lang')) return true;
   return RUNTIME_SETTERS.some((s) => code.includes(s));
 }

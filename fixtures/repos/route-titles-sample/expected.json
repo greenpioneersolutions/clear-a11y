@@ -1,6 +1,6 @@
 {
   "repo": "route-titles-sample",
-  "title": "Next.js, React Router, Vue Router and Angular routes with and without page titles",
+  "title": "Next.js, React Router, Vue Router, Angular, Nuxt, SvelteKit, React Router framework mode and TanStack Router routes with and without page titles",
   "correctFiles": [
     "apps/next-shop/app/layout.tsx",
     "apps/next-shop/app/page.tsx",
@@ -13,7 +13,19 @@
     "apps/next-shop/pages/legacy/contact.tsx",
     "apps/react-shop/src/routerOk.tsx",
     "apps/vue-admin/src/router.ts",
-    "apps/angular-shop/src/app/admin/admin.routes.ts"
+    "apps/angular-shop/src/app/admin/admin.routes.ts",
+    "apps/nuxt-shop/pages/index.vue",
+    "apps/nuxt-shop/pages/account.vue",
+    "apps/nuxt-shop/pages/account/settings.vue",
+    "apps/nuxt-shop/pages/help.vue",
+    "apps/svelte-shop/src/routes/+page.svelte",
+    "apps/svelte-shop/src/routes/orders/+page.svelte",
+    "apps/remix-shop/app/routes/home.tsx",
+    "apps/remix-shop/app/routes/account.tsx",
+    "apps/remix-shop/app/routes/account-home.tsx",
+    "apps/tanstack-shop/src/routes/index.tsx",
+    "apps/tanstack-shop/src/routes/posts.tsx",
+    "apps/tanstack-shop/src/routes/posts.$postId.tsx"
   ],
   "issues": [
     {
@@ -21,7 +33,9 @@
       "file": "apps/next-shop/app/orders/page.tsx",
       "line": 3,
       "rule": "page-title/route-title-missing",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "The App Router page /orders exports no metadata or generateMetadata and renders no <title>, and the root layout above it sets no title either, so the page has no title."
     },
@@ -30,7 +44,9 @@
       "file": "apps/next-shop/pages/legacy/help.tsx",
       "line": 3,
       "rule": "page-title/route-title-missing",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "The Pages Router page /legacy/help renders no <Head><title>, and _app sets none."
     },
@@ -39,7 +55,9 @@
       "file": "apps/react-shop/src/router.tsx",
       "line": 13,
       "rule": "page-title/route-title-missing",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "The /cart route sets no title, and neither does its Cart component, so the tab keeps the previous page's title after navigating to the cart."
     },
@@ -48,7 +66,9 @@
       "file": "apps/vue-shop/src/router/index.ts",
       "line": 12,
       "rule": "page-title/route-title-missing",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "The /catalog route keeps meta.title, but no router hook or component copies it into document.title, so the title never changes to name the catalog."
     },
@@ -57,7 +77,9 @@
       "file": "apps/vue-shop/src/router/index.ts",
       "line": 14,
       "rule": "page-title/route-title-missing",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "The /about route has no meta.title and AboutView sets no title."
     },
@@ -66,9 +88,66 @@
       "file": "apps/angular-shop/src/app/app.routes.ts",
       "line": 12,
       "rule": "page-title/route-title-missing",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "The orders route has no title, no parent route gives one, and OrdersComponent doesn't set one with the Title service."
+    },
+    {
+      "id": "route-titles-sample#nuxt-page-no-title",
+      "file": "apps/nuxt-shop/pages/orders.vue",
+      "line": 1,
+      "rule": "page-title/route-title-missing",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "repo",
+      "description": "The Nuxt page /orders calls no useHead or useSeoMeta and renders no <Title>, and neither the default layout nor app.vue sets a title, so the page has no title."
+    },
+    {
+      "id": "route-titles-sample#nuxt-page-meta-title-not-applied",
+      "file": "apps/nuxt-shop/pages/catalog.vue",
+      "line": 1,
+      "rule": "page-title/route-title-missing",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "repo",
+      "description": "The Nuxt page /catalog keeps its title in definePageMeta, but nothing in the app copies route.meta.title into the page title, so the title never names the catalog."
+    },
+    {
+      "id": "route-titles-sample#sveltekit-page-no-title",
+      "file": "apps/svelte-shop/src/routes/cart/+page.svelte",
+      "line": 1,
+      "rule": "page-title/route-title-missing",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "repo",
+      "description": "The SvelteKit page /cart has no <title> in <svelte:head>, and the root +layout.svelte sets none either."
+    },
+    {
+      "id": "route-titles-sample#react-router-framework-route-no-title",
+      "file": "apps/remix-shop/app/routes/cart.tsx",
+      "line": 2,
+      "rule": "page-title/route-title-missing",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "repo",
+      "description": "The route module for /cart exports no meta and renders no <title>, and root.tsx sets no title, so the cart has no page title."
+    },
+    {
+      "id": "route-titles-sample#tanstack-route-no-title",
+      "file": "apps/tanstack-shop/src/routes/cart.tsx",
+      "line": 4,
+      "rule": "page-title/route-title-missing",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "repo",
+      "description": "The TanStack Router file route /cart has no head title, and the root route sets none, so the cart has no page title."
     }
   ]
 }

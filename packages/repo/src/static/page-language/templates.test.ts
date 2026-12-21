@@ -7,6 +7,8 @@ import type { RepoDetection } from '../../detect/detect-repo.js';
 import { lintRepo } from '../lint.js';
 import { toFindings } from '../to-finding.js';
 import {
+  astroTemplate,
+  checkAstroTemplate,
   checkHtmlTemplate,
   checkHtmlTemplates,
   findDocumentShell,
@@ -262,5 +264,49 @@ describe('checkHtmlTemplates', () => {
     );
     expect(await nextSetsLang(root, detection({ frameworks: ['next'] }), 1e6)).toBe(true);
     expect(await nextSetsLang(root, detection({ frameworks: ['react'] }), 1e6)).toBe(false);
+  });
+});
+
+describe('Astro layouts and SvelteKit app.html', () => {
+  const layout = (htmlTag: string) =>
+    `---\nimport '../styles/global.css';\nconst html = '<html>';\n---\n${htmlTag}\n  <head><title>Shop</title></head>\n  <body><slot /></body>\n</html>\n`;
+
+  it('blanks the frontmatter but keeps lines', () => {
+    const code = layout('<html lang="en">');
+    const template = astroTemplate(code);
+    expect(template.length).toBe(code.length);
+    expect(template.split('\n').length).toBe(code.split('\n').length);
+    expect(template).not.toContain("'<html>'");
+    expect(astroTemplate('<div />')).toBe('<div />');
+  });
+
+  it('reports an Astro layout with no lang, and stays quiet for a computed one or a component', () => {
+    expect(checkAstroTemplate(layout('<html>'), 'src/layouts/Base.astro')).toMatchObject({
+      lintRuleId: 'page-language/html-lang-missing',
+      line: 5,
+    });
+    expect(checkAstroTemplate(layout('<html lang="">'), 'src/layouts/Base.astro')?.lintRuleId).toBe(
+      'page-language/html-lang-empty',
+    );
+    expect(checkAstroTemplate(layout('<html lang={Astro.currentLocale}>'), 'x.astro')).toBeNull();
+    expect(checkAstroTemplate(layout('<html {...attrs}>'), 'x.astro')).toBeNull();
+    expect(checkAstroTemplate(layout('<html lang="en">'), 'x.astro')).toBeNull();
+    expect(checkAstroTemplate('---\nconst a = 1;\n---\n<Card />\n', 'Card.astro')).toBeNull();
+  });
+
+  it("reports SvelteKit's src/app.html with no lang", () => {
+    const appHtml =
+      '<!doctype html>\n<html>\n  <head>%sveltekit.head%</head>\n  <body>%sveltekit.body%</body>\n</html>\n';
+    expect(checkHtmlTemplate(appHtml, 'src/app.html')).toMatchObject({
+      lintRuleId: 'page-language/html-lang-missing',
+      line: 2,
+    });
+  });
+
+  it('reads a long adversarial frontmatter quickly', () => {
+    const long = `---\n${'-'.repeat(100_000)}\n${'<html '.repeat(10_000)}`;
+    const started = Date.now();
+    checkAstroTemplate(long, 'x.astro');
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 });
