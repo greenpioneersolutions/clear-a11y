@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/status-message-techniques#1",
+      "kind": "press",
       "wcag": ["4.1.3"],
       "selector": "#renew-message | #renew-loans",
       "layer": "at",
@@ -13,6 +14,7 @@
     },
     {
       "id": "at/status-message-techniques#2",
+      "kind": "press",
       "wcag": ["4.1.3"],
       "selector": "#roll-1 | #roll-2 | #challenge-log | #roll-challenge",
       "layer": "at",
@@ -21,6 +23,7 @@
     },
     {
       "id": "at/status-message-techniques#3",
+      "kind": "press",
       "wcag": ["4.1.3"],
       "selector": "#copies-message | #check-copies",
       "layer": "at",

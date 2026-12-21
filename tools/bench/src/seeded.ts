@@ -50,6 +50,16 @@ export function tierSummaryLine(r: BenchmarkResult): string | undefined {
   );
 }
 
+/** One console line per page group of a result (#187), for example W3C ACT's objective rules. */
+export function groupLines(name: string, r: BenchmarkResult): string[] {
+  return Object.entries(r.byGroup ?? {}).map(
+    ([group, g]) =>
+      `${name} ${group}: recall ${pct(g.recall)} (${g.matchedIssues}/${g.expectedIssues}) · ` +
+      `violation precision ${pct(g.violation.precision)} (${g.violation.truePositive}/${g.violation.total}) · ` +
+      `noise on passing pages ${g.correctPatternPagesWithNoise}/${g.correctPatternPages}`,
+  );
+}
+
 export async function writeResults(
   dir: string,
   label: string | undefined,
