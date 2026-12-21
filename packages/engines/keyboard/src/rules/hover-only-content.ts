@@ -57,6 +57,11 @@ function wordChars(text: string): number {
   return n;
 }
 
+/** True when `text` has at least `MIN_HOVER_TEXT` letters or digits: worth reporting. Pure. */
+export function hasHoverText(text: string): boolean {
+  return wordChars(normalizeText(text)) >= MIN_HOVER_TEXT;
+}
+
 /**
  * True when focus showed the same text the hover did: one normalized text holds the other, and
  * the shorter one has at least `MIN_HOVER_TEXT` letters or digits. Tooltip libraries build a new
