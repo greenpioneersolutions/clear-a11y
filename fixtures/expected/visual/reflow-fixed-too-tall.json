@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-fixed-too-tall.html",
+  "title": "News: cookie notice taller than short screens",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-fixed-too-tall#1",
+      "wcag": ["1.4.10"],
+      "selector": "#cookie-notice",
+      "layer": "visual",
+      "description": "At 320 × 256 CSS px the cookie notice, fixed to the bottom of the screen, is 321px tall, so its heading and first lines run off the top where fixed content can't be scrolled to.",
+      "ruleId": "visual/reflow-fixed-too-tall"
+    }
+  ]
+}

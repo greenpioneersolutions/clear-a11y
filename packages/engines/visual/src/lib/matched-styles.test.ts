@@ -86,3 +86,20 @@ describe('sheetSource', () => {
     expect(sheetSource(undefined)).toBe(undefined);
   });
 });
+
+describe('winningDeclarations with a property list', () => {
+  it('reads the properties it is given instead of the clip properties', () => {
+    const matched = {
+      matchedCSSRules: [
+        rule('.row', [
+          ['display', 'flex'],
+          ['height', '40px'],
+        ]),
+      ],
+    };
+    const d = winningDeclarations(matched, sheets, ['display', 'flex-wrap'] as const);
+    expect(d).toEqual({
+      display: { value: 'flex', selector: '.row', source: 'shop.css line 11' },
+    });
+  });
+});

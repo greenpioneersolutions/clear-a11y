@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>News: cookie notice taller than short screens</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier: the cookie notice is fixed to the bottom of the screen and grows upwards
+         with its text. At 320 × 256 CSS px (400% zoom of a 1280 × 1024 window) it is taller than
+         the screen, so its heading and first lines run off the top. Fixed content doesn't scroll
+         and the notice doesn't scroll itself, so they can't be read (1.4.10). At full size it is
+         a short strip. */
+      #cookie-notice {
+        position: fixed; left: 0; right: 0; bottom: 0; box-sizing: border-box; margin: 0;
+        padding: 8px 16px; background: #ffffff; border-top: 2px solid #1a1a1a;
+      }
+      #cookie-notice h2 { margin: 0 0 4px; font-size: 1.125rem; }
+      #cookie-notice p { margin: 0 0 4px; }
+      #cookie-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Local news</h1>
+      <p>The council approved new cycle lanes on three main roads on Tuesday.</p>
+    </main>
+    <section id="cookie-notice" aria-labelledby="cookie-title">
+      <h2 id="cookie-title">Your privacy</h2>
+      <p id="cookie-purpose">We use cookies to remember your settings, to keep you signed in and to count visits, so we can see which stories people read.</p>
+      <p id="cookie-partners">Two partners help us count visits. They don't see your name or your email address.</p>
+      <div id="cookie-actions">
+        <button type="button">Accept all cookies</button>
+        <button type="button">Only necessary cookies</button>
+      </div>
+    </section>
+    <script>
+      for (const b of document.querySelectorAll('#cookie-actions button'))
+        b.addEventListener('click', () => document.getElementById('cookie-notice').remove());
+    </script>
+  </body>
+</html>

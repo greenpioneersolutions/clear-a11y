@@ -1,0 +1,6 @@
+{
+  "page": "visual/reflow-vertical-text-block-ok.html",
+  "title": "Poetry: a haiku sequence that scrolls in its own box",
+  "correctPattern": true,
+  "issues": []
+}

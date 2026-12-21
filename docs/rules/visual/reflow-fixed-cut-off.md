@@ -30,7 +30,7 @@ Not reported: fixed elements that scroll themselves (`overflow-x: auto | scroll`
 
 Evidence: the fixed element's position and width, the cut-off items with how many pixels of each are past the edge, and a screenshot crop.
 
-**Limits.** Only width is checked. Content that runs off the bottom of a fixed element with no way to scroll it (a dialog taller than 256px) is a separate check, not built yet (#197).
+**Limits.** Only width is checked here. Content that runs off the top or bottom of a fixed element with no way to scroll it (a dialog taller than 256px) is reported by [`visual/reflow-fixed-too-tall`](reflow-fixed-too-tall.md).
 
 ## How to fix
 

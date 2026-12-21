@@ -1,5 +1,10 @@
 import { getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
-import { CLIP_PROPERTIES, type ClipProperty, type Declarations } from './clip-cause.js';
+import {
+  CLIP_PROPERTIES,
+  type ClipProperty,
+  type DeclaredValue,
+  type Declarations,
+} from './clip-cause.js';
 
 /** The parts of a CDP `CSS.CSSProperty` used here. */
 export interface CssPropertyLike {
@@ -35,8 +40,6 @@ export interface SheetInfo {
   startLine: number;
 }
 
-const PROPS = new Set<string>(CLIP_PROPERTIES);
-
 /** `shop.css line 14`, or `the page's <style> (line 9)`; undefined for constructed sheets. */
 export function sheetSource(sheet: SheetInfo | undefined, ruleLine?: number): string | undefined {
   if (!sheet) return undefined;
@@ -56,19 +59,22 @@ export function sheetSource(sheet: SheetInfo | undefined, ruleLine?: number): st
 }
 
 /**
- * The declaration that wins the cascade for each clip property, from CDP's matched rules (pure).
- * `matchedCSSRules` come lowest precedence first, so a later declaration wins unless the one
- * before it is `!important` and it isn't; the style attribute comes after every rule. Browser
- * (user-agent) rules are left out: they are not something the page's author can change.
+ * The declaration that wins the cascade for each of `properties` (the clip properties by default),
+ * from CDP's matched rules (pure). `matchedCSSRules` come lowest precedence first, so a later
+ * declaration wins unless the one before it is `!important` and it isn't; the style attribute
+ * comes after every rule. Browser (user-agent) rules are left out: they are not something the
+ * page's author can change.
  */
-export function winningDeclarations(
+export function winningDeclarations<P extends string = ClipProperty>(
   matched: MatchedStylesLike,
   sheets: ReadonlyMap<string, SheetInfo>,
-): Declarations {
-  const out: Declarations = {};
+  properties: readonly P[] = CLIP_PROPERTIES as unknown as readonly P[],
+): Partial<Record<P, DeclaredValue>> {
+  const props = new Set<string>(properties);
+  const out: Partial<Record<P, DeclaredValue>> = {};
   const consider = (p: CssPropertyLike, selector: string, source: string | undefined) => {
-    if (!PROPS.has(p.name) || p.disabled || p.parsedOk === false) return;
-    const name = p.name as ClipProperty;
+    if (!props.has(p.name) || p.disabled || p.parsedOk === false) return;
+    const name = p.name as P;
     const current = out[name];
     if (current?.important && !p.important) return;
     out[name] = {
@@ -96,11 +102,24 @@ export function winningDeclarations(
  * (`CSS.getMatchedStylesForNode`), so a finding can name the rule that fixes a box's size. Best
  * effort: an element CDP can't resolve, or a browser without CDP, gives no entry.
  */
-export async function declaredClipStyles(
+export function declaredClipStyles(
   page: Page,
   ids: readonly number[],
 ): Promise<Map<number, Declarations>> {
-  const out = new Map<number, Declarations>();
+  return declaredStyles(page, ids, CLIP_PROPERTIES);
+}
+
+/**
+ * Reads the winning declarations of `properties` for probe elements (by id) through CDP
+ * (`CSS.getMatchedStylesForNode`), with the rule's selector and its file and line. Best effort:
+ * an element CDP can't resolve, or a browser without CDP, gives no entry.
+ */
+export async function declaredStyles<P extends string>(
+  page: Page,
+  ids: readonly number[],
+  properties: readonly P[],
+): Promise<Map<number, Partial<Record<P, DeclaredValue>>>> {
+  const out = new Map<number, Partial<Record<P, DeclaredValue>>>();
   if (!ids.length) return out;
   let session: CDPSession;
   try {
@@ -130,7 +149,7 @@ export async function declaredClipStyles(
         await session.send('Runtime.releaseObject', { objectId: result.objectId });
         if (!nodeId) continue;
         const matched = await session.send('CSS.getMatchedStylesForNode', { nodeId });
-        out.set(id, winningDeclarations(matched as MatchedStylesLike, sheets));
+        out.set(id, winningDeclarations(matched as MatchedStylesLike, sheets, properties));
       } catch {
         // This element only: it may be gone, or in a frame CDP can't reach from this session.
       }

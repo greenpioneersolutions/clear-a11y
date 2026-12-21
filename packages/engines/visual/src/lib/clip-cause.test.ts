@@ -92,4 +92,22 @@ describe('clipCause', () => {
     );
     expect(w?.fix).toContain('C28');
   });
+
+  it('words the fix for reflow: grow in height, max-width instead of a fixed width (F102)', () => {
+    const c = clipCause(
+      { x: 0, y: 40 },
+      { height: rule('48px', '.promo'), overflow: rule('hidden', '.promo') },
+      { change: 'reflow' },
+    );
+    expect(c?.fix).toContain('`min-height: 48px`');
+    expect(c?.fix).toContain('narrow widths');
+    expect(c?.fix).toContain('F102');
+    const w = clipCause(
+      { x: 30, y: 0 },
+      { width: rule('400px', '.badge'), overflow: rule('hidden', '.badge') },
+      { change: 'reflow' },
+    );
+    expect(w?.fix).toContain('`max-width: 100%`');
+    expect(w?.fix).not.toContain('`min-width`');
+  });
 });
