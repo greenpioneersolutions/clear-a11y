@@ -1,5 +1,10 @@
 import { getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
-import { CLIP_PROPERTIES, type DeclaredValue, type Declarations } from './clip-cause.js';
+import {
+  CLIP_PROPERTIES,
+  type ClipProperty,
+  type DeclaredValue,
+  type Declarations,
+} from './clip-cause.js';
 
 /** The parts of a CDP `CSS.CSSProperty` used here. */
 export interface CssPropertyLike {
@@ -105,14 +110,18 @@ function winningAmong(
 }
 
 /**
- * The declaration that wins the cascade for each clip property, from CDP's matched rules (pure).
- * See `winningAmong` for the order.
+ * The declaration that wins the cascade for each of `properties` (the clip properties by default),
+ * from CDP's matched rules (pure). See `winningAmong` for the order.
  */
-export function winningDeclarations(
+export function winningDeclarations<P extends string = ClipProperty>(
   matched: MatchedStylesLike,
   sheets: ReadonlyMap<string, SheetInfo>,
-): Declarations {
-  return winningAmong(matched.matchedCSSRules, matched.inlineStyle, sheets, PROPS) as Declarations;
+  properties?: readonly P[],
+): Partial<Record<P, DeclaredValue>> {
+  const props = properties ? new Set<string>(properties) : PROPS;
+  return winningAmong(matched.matchedCSSRules, matched.inlineStyle, sheets, props) as Partial<
+    Record<P, DeclaredValue>
+  >;
 }
 
 /** The properties that set the color glyphs are painted with. */
@@ -173,7 +182,21 @@ export async function declaredClipStyles(
   page: Page,
   ids: readonly number[],
 ): Promise<Map<number, Declarations>> {
-  return readMatchedStyles(page, ids, winningDeclarations);
+  return readMatchedStyles(page, ids, (matched, sheets) => winningDeclarations(matched, sheets));
+}
+
+/**
+ * Reads the winning declarations of `properties` for probe elements (by id) through CDP, with the
+ * rule's selector and its file and line. Best effort, like `declaredClipStyles`.
+ */
+export async function declaredStyles<P extends string>(
+  page: Page,
+  ids: readonly number[],
+  properties: readonly P[],
+): Promise<Map<number, Partial<Record<P, DeclaredValue>>>> {
+  return readMatchedStyles(page, ids, (matched, sheets) =>
+    winningDeclarations(matched, sheets, properties),
+  );
 }
 
 /**

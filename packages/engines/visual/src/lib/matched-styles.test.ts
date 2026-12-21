@@ -92,6 +92,23 @@ describe('sheetSource', () => {
   });
 });
 
+describe('winningDeclarations with a property list', () => {
+  it('reads the properties it is given instead of the clip properties', () => {
+    const matched = {
+      matchedCSSRules: [
+        rule('.row', [
+          ['display', 'flex'],
+          ['height', '40px'],
+        ]),
+      ],
+    };
+    const d = winningDeclarations(matched, sheets, ['display', 'flex-wrap'] as const);
+    expect(d).toEqual({
+      display: { value: 'flex', selector: '.row', source: 'shop.css line 11' },
+    });
+  });
+});
+
 describe('colorSource (#188)', () => {
   it("names the rule that sets the element's own color, with its file line", () => {
     expect(

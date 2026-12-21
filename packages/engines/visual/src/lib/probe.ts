@@ -8,7 +8,9 @@ import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-importan
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
 import type { FixedItem, FixedMeasure } from '../rules/reflow-fixed-cut-off.js';
+import type { TallFixedMeasure } from '../rules/reflow-fixed-too-tall.js';
 import type { PinnedBar } from '../rules/reflow-sticky-bars.js';
+import type { CulpritStyle } from './reflow-cause.js';
 import type { ZoomShortcutProbe } from '../rules/zoom-shortcut-blocked.js';
 
 export interface ReflowCulprit {
@@ -16,8 +18,13 @@ export interface ReflowCulprit {
   selector: string;
   box: Box;
   tag: string;
-  /** "exempt" = SC 1.4.10 two-dimensional exception (table, pre, code...); "media" = image-like. */
-  kind: 'content' | 'exempt' | 'media';
+  /**
+   * "exempt" = SC 1.4.10 two-dimensional exception (table, pre, code...); "media" = image-like;
+   * "vertical" = text in a vertical writing mode inside a horizontal page (#197).
+   */
+  kind: 'content' | 'exempt' | 'media' | 'vertical';
+  /** What sets its size, for the fix text (#197). */
+  style: CulpritStyle;
 }
 
 export interface ReflowScroller {
@@ -28,7 +35,8 @@ export interface ReflowScroller {
   scrollWidth: number;
   /**
    * Is a data table, code, map, media or toolbar, or contains one that is itself wider than the
-   * region (so it is what scrolls): covered by the SC exception.
+   * region (so it is what scrolls): covered by the SC exception. Also set for a region of
+   * vertical text no taller than the screen, which is read by scrolling sideways only.
    */
   exempt: boolean;
   /** Buttons next to the region (up to 6), with their names: possible previous/next controls. */
@@ -38,8 +46,21 @@ export interface ReflowScroller {
 export interface ReflowMeasure {
   viewportWidth: number;
   scrollWidth: number;
+  /**
+   * Elements whose right edge passes the viewport (horizontal pages), or whose bottom edge passes
+   * it (vertical pages, where content must fit the height instead).
+   */
   culprits: ReflowCulprit[];
   scrollers: ReflowScroller[];
+  /**
+   * The page's principal writing mode (the body's, else the root's): text in vertical lines
+   * (`writing-mode: vertical-rl | vertical-lr | sideways-*`) reflows to the 256 CSS px height and
+   * scrolls sideways, so the bar for it is vertical scrolling (#197).
+   */
+  writingMode: 'horizontal' | 'vertical';
+  viewportHeight: number;
+  /** Largest scrollHeight of html and body. */
+  scrollHeight: number;
 }
 
 export interface TargetInfo {
@@ -291,6 +312,12 @@ export interface VisualProbe {
   setScrollLeft(id: number, left: number): void;
   /** Fixed-position elements with their text and controls, in viewport coordinates. */
   fixedElements(max: number): FixedMeasure[];
+  /**
+   * Fixed-position elements with the text and controls they paint outside any box that scrolls
+   * vertically, and those boxes, in viewport coordinates: what can't be reached when the element
+   * is taller than the screen (#197).
+   */
+  tallFixedElements(max: number): TallFixedMeasure[];
   /** Outermost fixed and sticky elements in the viewport, in viewport coordinates. */
   pinnedBars(): PinnedBar[];
   targets(equivalentSelectors: string[]): TargetInfo[];
@@ -895,11 +922,51 @@ export function installVisualProbe(): void {
     'table, pre, code, [role="grid"], [role="table"], [role="treegrid"], [role="toolbar"], [role="application"], math';
   const MEDIA = 'img, svg, canvas, video, iframe, object, embed, map, picture, [role="img"]';
 
+  const isVerticalMode = (wm: string): boolean =>
+    wm.startsWith('vertical') || wm.startsWith('sideways');
+  /** How a box lays out its children: a flex row that doesn't wrap, a grid, or anything else. */
+  const layoutOf = (cs: CSSStyleDeclaration): CulpritStyle['layout'] =>
+    cs.display.includes('flex') &&
+    !cs.flexDirection.startsWith('column') &&
+    cs.flexWrap === 'nowrap'
+      ? 'flex-row-nowrap'
+      : cs.display.includes('grid')
+        ? 'grid'
+        : 'other';
+  /** What sets a culprit's size, for the fix text (#197). */
+  const culpritStyle = (
+    el: Element,
+    cs: CSSStyleDeclaration,
+    parent: Element | null,
+  ): CulpritStyle => {
+    const out: CulpritStyle = {
+      width: cs.width,
+      minWidth: cs.minWidth,
+      nowrap:
+        cs.whiteSpace === 'nowrap' ||
+        cs.whiteSpace === 'pre' ||
+        cs.getPropertyValue('text-wrap-mode') === 'nowrap',
+      media: el.matches(MEDIA),
+      formField: el.matches('input, select, textarea, label'),
+      layout: layoutOf(cs),
+    };
+    if (parent) {
+      const layout = layoutOf(C.style(parent));
+      const selector = layout === 'other' ? undefined : C.selector(parent);
+      if (selector) out.parent = { id: idOf(parent), selector, layout };
+    }
+    return out;
+  };
+
   const reflow = (): ReflowMeasure => {
     renderCache.clear();
     const de = document.documentElement;
     const vw = de.clientWidth;
+    const vh = de.clientHeight;
     const scrollWidth = Math.max(de.scrollWidth, document.body.scrollWidth);
+    const scrollHeight = Math.max(de.scrollHeight, document.body.scrollHeight);
+    // The principal writing mode comes from the body in HTML (CSS Writing Modes, section 8).
+    const vertical = isVerticalMode(getComputedStyle(document.body ?? de).writingMode);
     const culprits: ReflowCulprit[] = [];
     const scrollers: ReflowScroller[] = [];
     /** Composed parent below body: a shadow root's host counts as its parent. */
@@ -908,18 +975,25 @@ export function installVisualProbe(): void {
       return p && p !== document.body && p !== de ? p : null;
     };
     const containedCache = new Map<Element, boolean>();
-    /** True when an ancestor below body contains horizontal overflow (scrolls or clips). */
+    /**
+     * True when an ancestor below body contains overflow along the page's scroll bar under test
+     * (scrolls or clips): sideways for horizontal pages, downwards for vertical ones.
+     */
     const contained = (el: Element | null): boolean => {
       if (!el) return false;
       const c = containedCache.get(el);
       if (c !== undefined) return c;
-      const v = C.style(el).overflowX !== 'visible' || contained(up(el));
+      const cs = C.style(el);
+      const v = (vertical ? cs.overflowY : cs.overflowX) !== 'visible' || contained(up(el));
       containedCache.set(el, v);
       return v;
     };
-    const overflowsRight = (el: Element): boolean => {
+    /** Past the right edge (horizontal pages) or the bottom edge (vertical pages, #197). */
+    const overflowsEnd = (el: Element): boolean => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.right + window.scrollX > vw + 1;
+      return vertical
+        ? r.height > 0 && r.width > 0 && r.bottom + window.scrollY > vh + 1
+        : r.width > 0 && r.right + window.scrollX > vw + 1;
     };
     /**
      * The region is exempt content itself, or exempt content inside it is wider than the region
@@ -938,7 +1012,9 @@ export function installVisualProbe(): void {
     for (const el of C.elements()) {
       if (el.ownerDocument !== document) continue;
       const cs = C.style(el);
+      // Vertical pages scroll sideways by design: regions that do too are not asked about.
       if (
+        !vertical &&
         isHtml(el) &&
         (cs.overflowX === 'auto' || cs.overflowX === 'scroll') &&
         el.scrollWidth > el.clientWidth + 1 &&
@@ -954,26 +1030,42 @@ export function installVisualProbe(): void {
             box: pageBox(el.getBoundingClientRect()),
             clientWidth: el.clientWidth,
             scrollWidth: el.scrollWidth,
-            exempt: exemptScroller(el),
+            // Vertical text that fits the height reads by scrolling sideways: one direction (#197).
+            exempt: exemptScroller(el) || (isVerticalMode(cs.writingMode) && el.clientHeight <= vh),
             buttons: nearbyButtons(el, up),
           });
       }
       if (cs.position === 'fixed' || !H.isVisible(el) || !isRendered(el)) continue;
-      if (!overflowsRight(el) || contained(up(el))) continue;
+      if (!overflowsEnd(el) || contained(up(el))) continue;
       const parent = up(el);
-      if (parent && overflowsRight(parent)) continue;
+      if (parent && overflowsEnd(parent)) continue;
       const selector = C.selector(el);
       if (!selector) continue;
-      const kind = C.closest(el, EXEMPT_2D) ? 'exempt' : C.closest(el, MEDIA) ? 'media' : 'content';
+      const kind = C.closest(el, EXEMPT_2D)
+        ? 'exempt'
+        : C.closest(el, MEDIA)
+          ? 'media'
+          : !vertical && isVerticalMode(cs.writingMode)
+            ? 'vertical'
+            : 'content';
       culprits.push({
         id: idOf(el),
         selector,
         box: pageBox(el.getBoundingClientRect()),
         tag: el.tagName.toLowerCase(),
         kind,
+        style: culpritStyle(el, cs, parent),
       });
     }
-    return { viewportWidth: vw, scrollWidth, culprits, scrollers };
+    return {
+      viewportWidth: vw,
+      scrollWidth,
+      culprits,
+      scrollers,
+      writingMode: vertical ? 'vertical' : 'horizontal',
+      viewportHeight: vh,
+      scrollHeight,
+    };
   };
 
   const BUTTONS = 'button, [role="button"]';
@@ -1215,6 +1307,79 @@ export function installVisualProbe(): void {
     return out;
   };
 
+  /** Scrolls vertically now: `overflow-y: auto | scroll` with more content than room. */
+  const scrollsY = (el: Element, cs: CSSStyleDeclaration): boolean =>
+    (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+  /** Where a vertical scroller shows its content: its padding box inset by the padding. */
+  const contentEdges = (el: Element, cs: CSSStyleDeclaration) => {
+    const r = el.getBoundingClientRect();
+    const top = r.top + el.clientTop + (parseFloat(cs.paddingTop) || 0);
+    return {
+      top,
+      bottom: r.top + el.clientTop + el.clientHeight - (parseFloat(cs.paddingBottom) || 0),
+    };
+  };
+  const tallFixedElements = (max: number): TallFixedMeasure[] => {
+    renderCache.clear();
+    const out: TallFixedMeasure[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (el.ownerDocument !== document || !isHtml(el)) continue;
+      const cs = C.style(el);
+      if (cs.position !== 'fixed' || pinnedAncestor(el, ['fixed'])) continue;
+      if (!isRendered(el) || !H.isVisible(el) || C.closest(el, '[aria-hidden="true"]')) continue;
+      if (C.closest(el, 'marquee') || el.querySelector('marquee') || scrollsForever(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const items: FixedItem[] = [];
+      const scrollers: TallFixedMeasure['scrollers'] = [];
+      const visit = (node: Element, outer: Box | undefined) => {
+        if (items.length >= MAX_FIXED_ITEMS || !isHtml(node)) return;
+        const ns = C.style(node);
+        if (ns.display === 'none' || node.getAttribute('aria-hidden') === 'true') return;
+        const shown = isRendered(node) && H.isVisible(node);
+        // People can scroll this box to bring its content into view: measure where it shows it.
+        if (scrollsY(node, ns)) {
+          const sel = C.selector(node);
+          if (shown && sel && hasVisibleText(node))
+            scrollers.push({ selector: sel, ...contentEdges(node, ns) });
+          return;
+        }
+        const own =
+          ns.overflowX !== 'visible' || ns.overflowY !== 'visible'
+            ? (clipTo(viewBox(node.getBoundingClientRect()), outer) ?? NOTHING)
+            : outer;
+        if (shown) {
+          const sel = C.selector(node) ?? '';
+          if (node !== el && node.matches(INTERACTIVE)) {
+            const b = clipTo(viewBox(node.getBoundingClientRect()), outer);
+            if (b) items.push({ selector: sel, kind: 'control', box: b });
+          }
+          for (const t of ownText(node)) {
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            for (const r of Array.from(range.getClientRects())) {
+              if (r.width < 1 || r.height < 1) continue;
+              const b = clipTo(viewBox(r), own);
+              if (b) items.push({ selector: sel, kind: 'text', box: b });
+            }
+          }
+        }
+        if (node.shadowRoot) for (const c of Array.from(node.shadowRoot.children)) visit(c, own);
+        for (const c of Array.from(node.children)) visit(c, own);
+      };
+      visit(el, undefined);
+      out.push({
+        id: idOf(el),
+        selector,
+        box: viewBox(el.getBoundingClientRect()),
+        items,
+        scrollers,
+      });
+    }
+    return out;
+  };
+
   const DIALOG_LIKE = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
   /** Sticky to a scrolling box inside the page, not to the viewport. */
   const stickyInScroller = (el: Element): boolean => {
@@ -1242,7 +1407,16 @@ export function installVisualProbe(): void {
       const selector = C.selector(el);
       if (!selector) continue;
       const r = el.getBoundingClientRect();
-      out.push({ selector, position, top: r.top, bottom: r.bottom, width: r.width });
+      out.push({
+        selector,
+        position,
+        top: r.top,
+        bottom: r.bottom,
+        width: r.width,
+        left: r.left,
+        right: r.right,
+        height: r.height,
+      });
     }
     return out;
   };
@@ -3065,6 +3239,7 @@ export function installVisualProbe(): void {
     scrollLeftOf,
     setScrollLeft,
     fixedElements,
+    tallFixedElements,
     pinnedBars,
     targets,
     contrastCandidates,

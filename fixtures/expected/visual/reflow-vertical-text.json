@@ -1,0 +1,23 @@
+{
+  "page": "visual/reflow-vertical-text.html",
+  "title": "町のお知らせ（縦書き）",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-vertical-text#1",
+      "wcag": ["1.4.10"],
+      "selector": "#ward-notice",
+      "layer": "visual",
+      "description": "The page is written in vertical lines. At 320 × 256 CSS px the notice box is 500px tall because its lines have a fixed length of 30em, so the page scrolls down as well as sideways.",
+      "ruleId": "visual/reflow-vertical-text"
+    },
+    {
+      "id": "visual/reflow-sticky-bars#1",
+      "wcag": ["1.4.10"],
+      "selector": "#masthead",
+      "layer": "visual",
+      "description": "At 320 × 256 CSS px the masthead stays fixed to the right edge of this vertical page and covers 184px of the 320px width while the page scrolls sideways.",
+      "ruleId": "visual/reflow-sticky-bars"
+    }
+  ]
+}

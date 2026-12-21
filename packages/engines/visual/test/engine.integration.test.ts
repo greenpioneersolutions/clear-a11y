@@ -42,6 +42,11 @@ const OK_PAGES = [
   'visual/reflow-sticky-bars-ok.html',
   'visual/reflow-horizontal-scroll-shadow-ok.html',
   'visual/reflow-two-dimensional-carousel-ok.html',
+  // #197: a fixed notice that scrolls inside a short screen, a page in vertical lines that wraps
+  // at 256 px, and a block of vertical text that scrolls in its own region.
+  'visual/reflow-fixed-too-tall-ok.html',
+  'visual/reflow-vertical-text-ok.html',
+  'visual/reflow-vertical-text-block-ok.html',
   'visual/text-resize-clipped-ok.html',
   // #198: a narrow-screen style and a 512 px zoom layout, text sizes and form control text.
   'visual/text-resize-clipped-breakpoint-ok.html',
@@ -137,6 +142,10 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('violation');
       expect(f.evidence.data).toMatchObject({ viewportWidth: 320, documentScrollWidth: 976 });
       expect(f.evidence.screenshot).toMatch(/^memory:/);
+      // #197: the fix names the declaration that fixes the width, with where it is set.
+      expect(f.evidence.data).toMatchObject({ causeKind: 'fixed-width', computedWidth: '960px' });
+      expect(f.fix).toContain('Replace `width: 960px` with `max-width: 960px`');
+      expect(f.fix).toContain("the page's <style>");
       expect(fx.page.viewportSize()).toEqual({ width: 1280, height: 800 });
       await fx.close();
     });
@@ -164,6 +173,9 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('violation');
       expect(f.wcag).toEqual(['1.4.10']);
+      // #197: the height set only in the narrow-screen media query is named, read at 320 px.
+      expect(f.message).toContain('`height: 4.5em`');
+      expect(f.fix).toContain('`min-height: 4.5em`');
     });
 
     it('cites 1.4.10 on the 1.4.4 finding when the same box is cut off at 320 CSS px', async () => {
@@ -212,6 +224,44 @@ describe('engine-visual (integration)', () => {
       const findings = await scan('visual/reflow-horizontal-scroll-shadow.html');
       const f = findings.find((x) => x.ruleId === 'visual/reflow-horizontal-scroll');
       expect(f?.target.selector).toContain('#wide-strip');
+    });
+
+    it('finds the fixed notice whose heading runs off the top of a 256 px tall screen', async () => {
+      const f = expectFinding(await scan('visual/reflow-fixed-too-tall.html'), {
+        ruleId: 'visual/reflow-fixed-too-tall',
+        selector: '#cookie-notice',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data?.['cutOff']).toEqual(
+        expect.arrayContaining([expect.objectContaining({ selector: '#cookie-title' })]),
+      );
+    });
+
+    it('finds a page in vertical lines that scrolls down at 256 px tall', async () => {
+      const findings = await scan('visual/reflow-vertical-text.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/reflow-vertical-text',
+        selector: '#ward-notice',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ writingMode: 'vertical', viewportHeight: 256 });
+      // Sideways scrolling is the reading direction of a vertical page.
+      expectNoFinding(findings, { ruleId: 'visual/reflow-horizontal-scroll' });
+      // The masthead pinned to the right edge covers more than half of the width.
+      const bars = findings.find((x) => x.ruleId === 'visual/reflow-sticky-bars');
+      expect(bars?.target.selector).toBe('#masthead');
+      expect(bars?.tier).toBe('needs-review');
+    });
+
+    it('asks about a block of vertical text that widens a horizontal page', async () => {
+      const findings = await scan('visual/reflow-vertical-text-block.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/reflow-vertical-text',
+        selector: '#haiku',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+      expectNoFinding(findings, { ruleId: 'visual/reflow-horizontal-scroll' });
     });
 
     it('asks about a small table-like row that scrolls sideways', async () => {
