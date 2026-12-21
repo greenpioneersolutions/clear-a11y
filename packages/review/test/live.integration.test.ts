@@ -17,12 +17,15 @@ import {
   buildQueue,
   BINDING_NAME,
   createSession,
+  parseSampleFile,
   runLiveReview,
+  sampleCoverage,
   sessionStats,
   type ReviewSession,
   writeMissedExport,
   writeSessionOutputs,
   type ShowEvent,
+  type ShowPageEvent,
 } from '../src/index.js';
 
 const PAGES = [
@@ -516,5 +519,138 @@ describe('live review with group verdicts (integration)', () => {
       liveDecided: 1,
       groupApplied: 2,
     });
+  }, 120_000);
+  it("walks a WCAG-EM sample in the sample's order: each page's findings, then the page itself (#183)", async () => {
+    const pageA = fixtures.url('keyboard/focus-not-visible-ok.html');
+    const pageB = fixtures.url('keyboard/ok.html'); // no findings, and not in the scan
+    const pageC = fixtures.url('keyboard/click-not-focusable-ok.html');
+    const list = [
+      finding({ url: pageA, selector: 'h1', message: 'Finding on page A.' }),
+      finding({ url: pageC, selector: 'h1', message: 'Finding on page C.' }),
+    ];
+    const sample = parseSampleFile(
+      {
+        v: 1,
+        site: fixtures.url(''),
+        seed: 'demo',
+        perTemplate: 1,
+        randomShare: 0.1,
+        pages: 4,
+        templates: [
+          {
+            id: 't1',
+            patterns: ['/keyboard/:slug'],
+            members: [pageC, pageA, fixtures.url('keyboard/focus-order-backward-ok.html')].map(
+              (url) => ({ url, similarity: 1 }),
+            ),
+          },
+          { id: 't2', patterns: ['/keyboard/ok.html'], members: [{ url: pageB, similarity: 1 }] },
+        ],
+        sample: [
+          { url: pageC, template: 't1', reasons: ['template'] },
+          { url: pageB, template: 't2', reasons: ['template'] },
+          { url: pageA, template: 't1', reasons: ['random'] },
+        ],
+        coveredBy: { [fixtures.url('keyboard/focus-order-backward-ok.html')]: pageC },
+      },
+      'sample.json',
+    );
+    const session = createSession({
+      result: scanResult(list),
+      reportPath: 'report.json',
+      tester: 'Demo Tester',
+      sample,
+    });
+    expect(session.scope.pages).toEqual([pageC, pageB, pageA]);
+    const shown: string[] = [];
+    const problems: unknown[] = [];
+    const host = (page: Page) => page.locator('clear-a11y-review');
+    const click = (page: Page, name: string) =>
+      host(page)
+        .getByRole('button', { name, exact: true })
+        .click()
+        .catch((err: unknown) => {
+          if (!page.isClosed()) throw err;
+        });
+    const onShow = async ({ item, position, page }: ShowEvent) => {
+      shown.push(`finding ${item.finding.page.url}`);
+      try {
+        await panel(page).waitFor({ state: 'visible' });
+        expect(await host(page).locator('#cr-title').textContent()).toBe(`Item ${position} of 5`);
+        await page.keyboard.press('Alt+Shift+KeyA').catch(() => undefined);
+      } catch (err) {
+        problems.push(err);
+        await page.close().catch(() => undefined);
+      }
+    };
+    const onShowPage = async ({ stop, position, page }: ShowPageEvent) => {
+      shown.push(`page ${stop.url}`);
+      try {
+        await panel(page).waitFor({ state: 'visible' });
+        await host(page).locator('#cr-page-h').waitFor({ state: 'visible' });
+        expect(await host(page).locator('#cr-title').textContent()).toBe(`Item ${position} of 5`);
+        const text = (await panel(page).textContent()) ?? '';
+        if (stop.url === pageC) {
+          expect(text).toContain('Sampled page 1 of 3');
+          expect(text).toContain('In the sample as the example of its template.');
+          expect(text).toContain('Template t1: 3 pages found with this layout.');
+          expect(text).toContain('You decided 1 of its 1 finding.');
+          // Agree's shortcut marks the page reviewed at a page stop.
+          await page.keyboard.press('Alt+Shift+KeyA').catch(() => undefined);
+        } else if (stop.url === pageB) {
+          expect(text).toContain('Sampled page 2 of 3');
+          expect(text).toContain('did not load this page');
+          await click(page, 'Not now');
+        } else {
+          expect(text).toContain('Sampled page 3 of 3');
+          expect(text).toContain('a random pick');
+          await host(page).locator('#cr-pnote').fill('Checked with the keyboard and at 200%.');
+          await click(page, 'Page reviewed');
+        }
+      } catch (err) {
+        problems.push(err);
+        await page.close().catch(() => undefined);
+      }
+    };
+
+    const out = await runLiveReview({
+      session,
+      save: async () => undefined,
+      browser,
+      headless: true,
+      onShow,
+      onShowPage,
+      groups: false,
+    });
+    expect(problems).toEqual([]);
+    expect(out.reason).toBe('complete');
+    expect(shown).toEqual([
+      `finding ${pageC}`,
+      `page ${pageC}`,
+      `page ${pageB}`,
+      `finding ${pageA}`,
+      `page ${pageA}`,
+    ]);
+    const pages = out.session.sample?.pages ?? [];
+    expect(pages.map((p) => [p.url, p.review?.status])).toEqual([
+      [pageC, 'reviewed'],
+      [pageB, 'skipped'],
+      [pageA, 'reviewed'],
+    ]);
+    expect(pages[2]?.review?.note).toBe('Checked with the keyboard and at 200%.');
+    for (const p of pages) expect(p.review?.timeSpentMs).toBeGreaterThan(0);
+    expect(sampleCoverage(out.session)).toEqual({
+      sampled: 3,
+      reviewed: 2,
+      skipped: 1,
+      open: 0,
+      templates: 2,
+      templatesReviewed: 1,
+      pagesFound: 4,
+      pagesRepresented: 3,
+    });
+    expect(sessionStats(out.session)).toMatchObject({ confirmed: 2, pending: 0 });
+    expect(out.session.cursor).toBeUndefined();
+    expect(out.session.findings).toEqual(session.findings);
   }, 120_000);
 });

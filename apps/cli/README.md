@@ -165,7 +165,7 @@ See [docs/audit-import.md](../../docs/audit-import.md).
 clear-a11y review .clear-a11y/report.json --tester "Sam Rivera"
 ```
 
-Opens each scanned page with the finding highlighted, so a tester agrees or disagrees, logs issues the scan missed and gets an audit report. It also takes URLs, or a session folder to resume. `--import-answers` reads needs-review answers from a file, and `--no-browser` only imports answers and writes the report. `--export-missed <dir>` turns the issues you logged in a session into sanitized fixture drafts and missed-issue reports (local files only). A new session fills in the verdicts of earlier sessions of the same pages where nothing changed (`--previous-session`, `--no-carry`, `--reopen-carried`). Details: [docs/review.md](../../docs/review.md).
+Opens each scanned page with the finding highlighted, so a tester agrees or disagrees, logs issues the scan missed and gets an audit report. It also takes URLs, or a session folder to resume. `--import-answers` reads needs-review answers from a file, and `--no-browser` only imports answers and writes the report. `--export-missed <dir>` turns the issues you logged in a session into sanitized fixture drafts and missed-issue reports (local files only). A new session fills in the verdicts of earlier sessions of the same pages where nothing changed (`--previous-session`, `--no-carry`, `--reopen-carried`). `--sample <sample.json>` walks a page sample from `clear-a11y sample` in order, page by page, and the audit report states the sample and how much of it was reviewed. Details: [docs/review.md](../../docs/review.md).
 
 ## File tickets
 
