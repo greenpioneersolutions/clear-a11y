@@ -1,4 +1,5 @@
-import { lstat, readFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { open, readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import type { RepoConfig } from '../../config.js';
 import type { RepoDetection } from '../../detect/detect-repo.js';
@@ -609,11 +610,21 @@ export async function checkRouteTitles(
     ...(include ? { reportable: (file: string) => insideDirs(file, include) } : {}),
     async read(file) {
       if (file.split('/').includes('..')) return undefined;
-      const abs = join(root, file);
-      const info = await lstat(abs).catch(() => undefined);
-      // Never follow links (they could point outside the repo) or read oversized files.
-      if (!info?.isFile() || info.size > config.maxFileBytes) return undefined;
-      return readFile(abs, 'utf-8');
+      // Open once without following links (they could point outside the repo), then check and
+      // read through the same handle, so the file can't change between the check and the read.
+      const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+      const handle = await open(join(root, file), flags).catch(() => undefined);
+      if (!handle) return undefined;
+      try {
+        const info = await handle.stat();
+        // Never read folders, devices or oversized files.
+        if (!info.isFile() || info.size > config.maxFileBytes) return undefined;
+        return await handle.readFile('utf-8');
+      } catch {
+        return undefined;
+      } finally {
+        await handle.close();
+      }
     },
   });
 }
