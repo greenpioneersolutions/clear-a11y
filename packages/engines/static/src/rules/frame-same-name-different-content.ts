@@ -27,6 +27,8 @@ export interface FrameInfo {
   title: string;
   /** Start of the document's text, spaces collapsed ("" when not readable). */
   text: string;
+  /** The document's first `<h1>`, else its first heading of any level ("" when none). */
+  heading?: string;
   /** Resolved `src`, or `srcdoc:` and a hash of the `srcdoc`. */
   src: string;
 }

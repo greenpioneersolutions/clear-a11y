@@ -57,11 +57,23 @@ async function readImagesOfText(max: number): Promise<RawImages> {
     const r = el.getBoundingClientRect();
     return r.right + window.scrollX > 0 && r.bottom + window.scrollY > 0;
   };
+  // The text of the nearest ancestor (up to three levels) that has text. The body's text is the
+  // whole page, so at the body only the elements next to the image's branch are read: an image
+  // placed straight in <body> beside "Welcome to our website" (ACT 0va7u6, Failed Example 4).
+  const SKIP_SIBLING = /^(script|style|template|noscript)$/;
+  const besideOf = (child: Element) =>
+    [child.previousElementSibling, child.nextElementSibling]
+      .filter((s): s is Element => !!s && !SKIP_SIBLING.test(s.localName))
+      .map(textOf)
+      .filter(Boolean)
+      .join(' ');
   const nearbyOf = (el: Element) => {
+    let child = el;
     let a = el.parentElement;
-    for (let i = 0; a && a !== document.body && i < 3; a = a.parentElement, i++) {
-      const t = textOf(a);
+    for (let i = 0; a && i < 3; child = a, a = a.parentElement, i++) {
+      const t = a === document.body ? besideOf(child) : textOf(a);
       if (t) return t.slice(0, 1000);
+      if (a === document.body) break;
     }
     return '';
   };

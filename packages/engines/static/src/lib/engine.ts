@@ -15,7 +15,12 @@ import {
   labelMismatchSelectors,
   refineLabelMismatches,
 } from './label-mismatch.js';
-import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './frames.js';
+import {
+  collectFrames,
+  frameNameMismatchFindings,
+  frameTitleUniqueSelectors,
+  refineFrameFindings,
+} from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 import {
@@ -82,8 +87,9 @@ async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Find
 /**
  * Settles frames that share a name from what they load (ACT 4b1c6c): drops axe-core's
  * `frame-title-unique` question when they show the same content, and reports
- * `static/frame-same-name-different-content` when they don't. Pages with fewer than two frames
- * are left alone.
+ * `static/frame-same-name-different-content` when they don't (pages with two frames or more).
+ * Then asks about each frame whose name shares no word with the page in it
+ * (`static/frame-name-mismatch`).
  */
 async function withFrameChecks(
   page: Page,
@@ -93,15 +99,19 @@ async function withFrameChecks(
   const selectors = frameTitleUniqueSelectors(findings);
   await ensureHelpers(page);
   const read = await page.evaluate(collectFrames, selectors).catch(() => undefined);
-  if (!read || read.frames.length < 2) return findings;
-  return refineFrameFindings(
-    findings,
-    {
-      frames: read.frames,
-      targets: new Map(selectors.map((s, i) => [s, read.targets[i] ?? null])),
-    },
-    ref,
-  );
+  if (!read || !read.frames.length) return findings;
+  const refined =
+    read.frames.length < 2
+      ? findings
+      : refineFrameFindings(
+          findings,
+          {
+            frames: read.frames,
+            targets: new Map(selectors.map((s, i) => [s, read.targets[i] ?? null])),
+          },
+          ref,
+        );
+  return [...refined, ...frameNameMismatchFindings(read.frames, ref)];
 }
 
 /**

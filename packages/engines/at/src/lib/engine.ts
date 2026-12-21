@@ -21,6 +21,7 @@ import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
 import { loadGuidepup, readAloud } from './guidepup.js';
+import { addImageScreenshots } from './image-shots.js';
 import { addOrderScreenshots } from './order-shots.js';
 import { Prober } from './probes.js';
 import { probeToggles } from './toggle-probes.js';
@@ -116,6 +117,8 @@ export function createAtEngine(): Engine {
       // Crops for the reading-order findings, taken before any probe changes the page so the
       // item boxes still match the screen.
       await addOrderScreenshots(ctx, findings);
+      // Crops of the images whose alt text describes nothing (#191), for the same reason.
+      await addImageScreenshots(ctx, findings);
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {
