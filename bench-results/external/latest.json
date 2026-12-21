@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-21T06:51:14.284Z",
+  "generatedAt": "2026-12-21T10:42:13.462Z",
   "overall": {
-    "generatedAt": "2026-12-21T06:51:14.284Z",
+    "generatedAt": "2026-12-21T10:42:13.462Z",
     "pages": 691,
     "correctPatternPages": 337,
     "expectedIssues": 426,
-    "matchedIssues": 357,
-    "recall": 0.838,
+    "matchedIssues": 365,
+    "recall": 0.857,
     "violation": {
       "total": 447,
       "truePositive": 447,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 795,
+      "total": 765,
       "byTier": {
         "violation": 447,
         "likely": 122,
-        "needs-review": 226
+        "needs-review": 196
       }
     },
     "precisionByTier": {
@@ -38,11 +38,11 @@
         "precision": 0.525
       },
       "needs-review": {
-        "total": 226,
-        "matched": 108,
-        "unmatched": 36,
-        "onCorrectPatternPages": 82,
-        "precision": 0.478
+        "total": 196,
+        "matched": 130,
+        "unmatched": 37,
+        "onCorrectPatternPages": 29,
+        "precision": 0.663
       }
     },
     "precisionBySc": {
@@ -58,9 +58,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 8,
+          "total": 7,
           "matched": 7,
-          "precision": 0.875
+          "precision": 1
         }
       },
       "1.2.1": {
@@ -189,9 +189,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 57,
+          "total": 5,
           "matched": 3,
-          "precision": 0.053
+          "precision": 0.6
         }
       },
       "1.4.4": {
@@ -204,6 +204,13 @@
           "total": 34,
           "matched": 3,
           "precision": 0.088
+        }
+      },
+      "1.4.5": {
+        "needs-review": {
+          "total": 23,
+          "matched": 22,
+          "precision": 0.957
         }
       },
       "1.4.10": {
@@ -491,11 +498,11 @@
     },
     "questionsPerPage": {
       "pages": 691,
-      "pagesWithQuestions": 267,
-      "questions": 474,
-      "mean": 0.686,
-      "max": 35,
-      "maxPage": "w3c-bad/WAI/demos/bad/after/tickets.html"
+      "pagesWithQuestions": 266,
+      "questions": 444,
+      "mean": 0.643,
+      "max": 25,
+      "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
     },
     "instanceRecall": {
       "expected": 0,
@@ -505,8 +512,8 @@
     },
     "issueTypeRecall": {
       "expected": 426,
-      "matched": 357,
-      "recall": 0.838
+      "matched": 365,
+      "recall": 0.857
     },
     "bySc": {
       "1.1.1": {
@@ -581,8 +588,8 @@
       },
       "1.4.5": {
         "expected": 9,
-        "matched": 0,
-        "recall": 0
+        "matched": 8,
+        "recall": 0.889
       },
       "1.4.10": {
         "expected": 1,
@@ -718,8 +725,8 @@
     "byLayer": {
       "ai": {
         "expected": 69,
-        "matched": 38,
-        "recall": 0.551
+        "matched": 46,
+        "recall": 0.667
       },
       "at": {
         "expected": 141,
@@ -758,7 +765,7 @@
       }
     },
     "foundBy": {
-      "at": 89,
+      "at": 97,
       "keyboard": 34,
       "states": 7,
       "static": 224,
@@ -789,6 +796,54 @@
         "description": "Scrollable content can be reached with sequential focus navigation: Failed Example 2",
         "rules": [
           "static/scrollable-region-focusable"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
+        "id": "act-rules/0va7u6/failed-example-2",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 2",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
+        "id": "act-rules/0va7u6/failed-example-5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 5",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
+        "id": "act-rules/0va7u6/failed-example-1",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 1",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
+        "id": "act-rules/0va7u6/failed-example-3",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 3",
+        "rules": [
+          "at/image-of-text"
         ]
       },
       {
@@ -4617,6 +4672,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
+        "id": "w3c-bad/before-home/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/2.1.1",
         "wcag": [
           "2.1.1"
@@ -4776,6 +4843,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/news.html",
+        "id": "w3c-bad/before-news/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/news.html",
         "id": "w3c-bad/before-news/2.1.1",
         "wcag": [
           "2.1.1"
@@ -4926,6 +5005,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+        "id": "w3c-bad/before-tickets/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
         "id": "w3c-bad/before-tickets/2.1.1",
         "wcag": [
           "2.1.1"
@@ -5064,6 +5155,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
         "id": "w3c-bad/before-survey/2.1.1",
         "wcag": [
           "2.1.1"
@@ -5177,42 +5280,6 @@
       }
     ],
     "missed": [
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
-        "id": "act-rules/0va7u6/failed-example-2",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 2"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
-        "id": "act-rules/0va7u6/failed-example-5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 5"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
-        "id": "act-rules/0va7u6/failed-example-1",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 1"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
-        "id": "act-rules/0va7u6/failed-example-3",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 3"
-      },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
         "id": "act-rules/0va7u6/failed-example-4",
@@ -5593,15 +5660,6 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
-        "id": "w3c-bad/before-home/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/2.4.2",
         "wcag": [
           "2.4.2"
@@ -5635,15 +5693,6 @@
         ],
         "layer": "visual",
         "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/news.html",
-        "id": "w3c-bad/before-news/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/news.html",
@@ -5689,15 +5738,6 @@
         ],
         "layer": "static",
         "description": "1.4.1 Use of Color: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "id": "w3c-bad/before-tickets/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
@@ -5752,15 +5792,6 @@
         ],
         "layer": "visual",
         "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -5834,6 +5865,17 @@
         ],
         "state": "default",
         "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
+      },
+      {
+        "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+        "ruleId": "at/image-of-text",
+        "selector": "body > main > input",
+        "tier": "needs-review",
+        "wcag": [
+          "1.4.5"
+        ],
+        "state": "default",
+        "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
       },
       {
         "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
@@ -6812,12 +6854,6 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7d6734/8ad324fd8d3f5113f72ac40f978a85e1777d43d1.html",
-        "ruleId": "at/svg-no-name",
-        "selector": "body > svg",
-        "tier": "needs-review"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
         "ruleId": "keyboard/keyboard-trap",
         "selector": "#btn1",
@@ -6968,60 +7004,6 @@
         "tier": "needs-review"
       },
       {
-        "page": "w3c-bad/WAI/demos/bad/after/home.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentright > p:nth-of-type(2) > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > div > h3",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#story3",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#yourshout > p:nth-of-type(1) > q",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#yourshout > p:nth-of-type(2) > strong",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#yourshout > p:nth-of-type(2) > strong > a",
-        "tier": "needs-review"
-      },
-      {
         "page": "w3c-bad/WAI/demos/bad/after/news.html",
         "ruleId": "voice/no-visible-label",
         "selector": "#header > a",
@@ -7029,266 +7011,8 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c10",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c12",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c13",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c6",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c7",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c9",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > h2",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
         "ruleId": "voice/no-visible-label",
         "selector": "#header > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > caption",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(5)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(6)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > th",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#surveyresults",
         "tier": "needs-review"
       },
       {
@@ -7298,14 +7022,23 @@
         "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 36,
+    "correctPatternPagesWithNoise": 34,
     "outsideScope": 627,
     "gaps": {
       "scans": 691,
-      "scansPartial": 117,
+      "scansPartial": 113,
       "pageViews": 698,
-      "pageViewsWithGap": 117,
-      "pageViewsPartial": 117,
+      "pageViewsWithGap": 113,
+      "pageViewsPartial": 113,
+      "partialByReason": {
+        "incomplete": 112,
+        "cap": 1
+      },
+      "partialByEngine": {
+        "engine-at": 103,
+        "engine-keyboard": 10
+      },
+      "pageViewsPartialRuleOnly": 104,
       "entries": [
         {
           "engine": "engine-at",
@@ -7883,62 +7616,6 @@
           ]
         },
         {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/contrast-over-background",
-          "pageViews": 4,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/news.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/symbol-contrast",
-          "pageViews": 4,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/news.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
           "engine": "engine-keyboard",
           "reason": "cap",
           "ruleId": "keyboard/focus-removed",
@@ -7970,12 +7647,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-21T06:51:14.284Z",
+        "generatedAt": "2026-12-21T10:42:13.462Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 234,
-        "recall": 0.86,
+        "matchedIssues": 238,
+        "recall": 0.875,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -7983,11 +7660,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 305,
+          "total": 308,
           "byTier": {
             "violation": 193,
             "likely": 29,
-            "needs-review": 83
+            "needs-review": 86
           }
         },
         "precisionByTier": {
@@ -8006,11 +7683,11 @@
             "precision": 0.759
           },
           "needs-review": {
-            "total": 83,
-            "matched": 56,
+            "total": 86,
+            "matched": 60,
             "unmatched": 0,
-            "onCorrectPatternPages": 27,
-            "precision": 0.675
+            "onCorrectPatternPages": 26,
+            "precision": 0.698
           }
         },
         "precisionBySc": {
@@ -8021,9 +7698,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 6,
+              "total": 5,
               "matched": 5,
-              "precision": 0.833
+              "precision": 1
             }
           },
           "1.2.1": {
@@ -8130,6 +7807,13 @@
             "likely": {
               "total": 2,
               "matched": 2,
+              "precision": 1
+            }
+          },
+          "1.4.5": {
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
               "precision": 1
             }
           },
@@ -8325,8 +8009,8 @@
         "questionsPerPage": {
           "pages": 605,
           "pagesWithQuestions": 226,
-          "questions": 329,
-          "mean": 0.544,
+          "questions": 332,
+          "mean": 0.549,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -8338,8 +8022,8 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 234,
-          "recall": 0.86
+          "matched": 238,
+          "recall": 0.875
         },
         "bySc": {
           "1.1.1": {
@@ -8404,8 +8088,8 @@
           },
           "1.4.5": {
             "expected": 5,
-            "matched": 0,
-            "recall": 0
+            "matched": 4,
+            "recall": 0.8
           },
           "1.4.12": {
             "expected": 14,
@@ -8496,8 +8180,8 @@
         "byLayer": {
           "ai": {
             "expected": 46,
-            "matched": 25,
-            "recall": 0.543
+            "matched": 29,
+            "recall": 0.63
           },
           "at": {
             "expected": 101,
@@ -8531,7 +8215,7 @@
           }
         },
         "foundBy": {
-          "at": 45,
+          "at": 49,
           "keyboard": 7,
           "static": 179,
           "visual": 13
@@ -8559,6 +8243,54 @@
             "description": "Scrollable content can be reached with sequential focus navigation: Failed Example 2",
             "rules": [
               "static/scrollable-region-focusable"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
+            "id": "act-rules/0va7u6/failed-example-2",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 2",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
+            "id": "act-rules/0va7u6/failed-example-5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 5",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
+            "id": "act-rules/0va7u6/failed-example-1",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 1",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
+            "id": "act-rules/0va7u6/failed-example-3",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 3",
+            "rules": [
+              "at/image-of-text"
             ]
           },
           {
@@ -11386,42 +11118,6 @@
         ],
         "missed": [
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
-            "id": "act-rules/0va7u6/failed-example-2",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 2"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
-            "id": "act-rules/0va7u6/failed-example-5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 5"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
-            "id": "act-rules/0va7u6/failed-example-1",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 1"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
-            "id": "act-rules/0va7u6/failed-example-3",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 3"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
             "id": "act-rules/0va7u6/failed-example-4",
             "wcag": [
@@ -11780,12 +11476,6 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7d6734/8ad324fd8d3f5113f72ac40f978a85e1777d43d1.html",
-            "ruleId": "at/svg-no-name",
-            "selector": "body > svg",
-            "tier": "needs-review"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
             "ruleId": "keyboard/keyboard-trap",
             "selector": "#btn1",
@@ -11936,7 +11626,7 @@
             "tier": "needs-review"
           }
         ],
-        "correctPatternPagesWithNoise": 32,
+        "correctPatternPagesWithNoise": 31,
         "outsideScope": 562,
         "gaps": {
           "scans": 605,
@@ -11944,6 +11634,14 @@
           "pageViews": 612,
           "pageViewsWithGap": 111,
           "pageViewsPartial": 111,
+          "partialByReason": {
+            "incomplete": 111
+          },
+          "partialByEngine": {
+            "engine-at": 103,
+            "engine-keyboard": 8
+          },
+          "pageViewsPartialRuleOnly": 103,
           "entries": [
             {
               "engine": "engine-at",
@@ -12534,7 +12232,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-21T06:51:14.284Z",
+        "generatedAt": "2026-12-21T10:42:13.462Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -12547,11 +12245,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 175,
+          "total": 176,
           "byTier": {
             "violation": 60,
             "likely": 47,
-            "needs-review": 68
+            "needs-review": 69
           }
         },
         "precisionByTier": {
@@ -12570,11 +12268,11 @@
             "precision": 0.574
           },
           "needs-review": {
-            "total": 68,
+            "total": 69,
             "matched": 32,
-            "unmatched": 36,
+            "unmatched": 37,
             "onCorrectPatternPages": 0,
-            "precision": 0.471
+            "precision": 0.464
           }
         },
         "precisionBySc": {
@@ -12702,6 +12400,13 @@
               "total": 1,
               "matched": 1,
               "precision": 1
+            }
+          },
+          "1.4.5": {
+            "needs-review": {
+              "total": 1,
+              "matched": 0,
+              "precision": 0
             }
           },
           "1.4.10": {
@@ -12906,8 +12611,8 @@
         "questionsPerPage": {
           "pages": 78,
           "pagesWithQuestions": 33,
-          "questions": 69,
-          "mean": 0.885,
+          "questions": 70,
+          "mean": 0.897,
           "max": 25,
           "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
         },
@@ -14171,6 +13876,17 @@
           },
           {
             "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+            "ruleId": "at/image-of-text",
+            "selector": "body > main > input",
+            "tier": "needs-review",
+            "wcag": [
+              "1.4.5"
+            ],
+            "state": "default",
+            "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
+          },
+          {
+            "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
             "ruleId": "voice/no-visible-label",
             "selector": "body > main > input",
             "tier": "needs-review",
@@ -14764,6 +14480,13 @@
           "pageViews": 78,
           "pageViewsWithGap": 1,
           "pageViewsPartial": 1,
+          "partialByReason": {
+            "incomplete": 1
+          },
+          "partialByEngine": {
+            "engine-keyboard": 1
+          },
+          "pageViewsPartialRuleOnly": 0,
           "entries": [
             {
               "engine": "engine-keyboard",
@@ -14796,12 +14519,12 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-21T06:51:14.284Z",
+        "generatedAt": "2026-12-21T10:42:13.462Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
-        "matchedIssues": 50,
-        "recall": 0.685,
+        "matchedIssues": 54,
+        "recall": 0.74,
         "violation": {
           "total": 194,
           "truePositive": 194,
@@ -14809,11 +14532,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 315,
+          "total": 281,
           "byTier": {
             "violation": 194,
             "likely": 46,
-            "needs-review": 75
+            "needs-review": 41
           }
         },
         "precisionByTier": {
@@ -14832,11 +14555,11 @@
             "precision": 0.326
           },
           "needs-review": {
-            "total": 75,
-            "matched": 20,
+            "total": 41,
+            "matched": 38,
             "unmatched": 0,
-            "onCorrectPatternPages": 55,
-            "precision": 0.267
+            "onCorrectPatternPages": 3,
+            "precision": 0.927
           }
         },
         "precisionBySc": {
@@ -14878,11 +14601,6 @@
               "total": 11,
               "matched": 11,
               "precision": 1
-            },
-            "needs-review": {
-              "total": 52,
-              "matched": 0,
-              "precision": 0
             }
           },
           "1.4.4": {
@@ -14890,6 +14608,13 @@
               "total": 31,
               "matched": 0,
               "precision": 0
+            }
+          },
+          "1.4.5": {
+            "needs-review": {
+              "total": 18,
+              "matched": 18,
+              "precision": 1
             }
           },
           "2.1.1": {
@@ -14975,11 +14700,11 @@
         },
         "questionsPerPage": {
           "pages": 8,
-          "pagesWithQuestions": 8,
-          "questions": 76,
-          "mean": 9.5,
-          "max": 35,
-          "maxPage": "w3c-bad/WAI/demos/bad/after/tickets.html"
+          "pagesWithQuestions": 7,
+          "questions": 42,
+          "mean": 5.25,
+          "max": 11,
+          "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -14989,8 +14714,8 @@
         },
         "issueTypeRecall": {
           "expected": 73,
-          "matched": 50,
-          "recall": 0.685
+          "matched": 54,
+          "recall": 0.74
         },
         "bySc": {
           "1.1.1": {
@@ -15020,8 +14745,8 @@
           },
           "1.4.5": {
             "expected": 4,
-            "matched": 0,
-            "recall": 0
+            "matched": 4,
+            "recall": 1
           },
           "2.1.1": {
             "expected": 4,
@@ -15092,8 +14817,8 @@
         "byLayer": {
           "ai": {
             "expected": 12,
-            "matched": 4,
-            "recall": 0.333
+            "matched": 8,
+            "recall": 0.667
           },
           "at": {
             "expected": 16,
@@ -15127,7 +14852,7 @@
           }
         },
         "foundBy": {
-          "at": 18,
+          "at": 22,
           "keyboard": 16,
           "states": 4,
           "static": 18,
@@ -15192,6 +14917,18 @@
             "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
             "rules": [
               "static/color-contrast"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/home.html",
+            "id": "w3c-bad/before-home/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
             ]
           },
           {
@@ -15355,6 +15092,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/news.html",
+            "id": "w3c-bad/before-news/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/news.html",
             "id": "w3c-bad/before-news/2.1.1",
             "wcag": [
               "2.1.1"
@@ -15505,6 +15254,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+            "id": "w3c-bad/before-tickets/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
             "id": "w3c-bad/before-tickets/2.1.1",
             "wcag": [
               "2.1.1"
@@ -15643,6 +15404,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/2.1.1",
             "wcag": [
               "2.1.1"
@@ -15758,15 +15531,6 @@
         "missed": [
           {
             "page": "w3c-bad/WAI/demos/bad/before/home.html",
-            "id": "w3c-bad/before-home/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/home.html",
             "id": "w3c-bad/before-home/2.4.2",
             "wcag": [
               "2.4.2"
@@ -15800,15 +15564,6 @@
             ],
             "layer": "visual",
             "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/news.html",
-            "id": "w3c-bad/before-news/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/news.html",
@@ -15854,15 +15609,6 @@
             ],
             "layer": "static",
             "description": "1.4.1 Use of Color: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "id": "w3c-bad/before-tickets/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
@@ -15917,15 +15663,6 @@
             ],
             "layer": "visual",
             "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -16310,60 +16047,6 @@
         ],
         "correctPatternNoise": [
           {
-            "page": "w3c-bad/WAI/demos/bad/after/home.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentright > p:nth-of-type(2) > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > div > h3",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#story3",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#yourshout > p:nth-of-type(1) > q",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#yourshout > p:nth-of-type(2) > strong",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#yourshout > p:nth-of-type(2) > strong > a",
-            "tier": "needs-review"
-          },
-          {
             "page": "w3c-bad/WAI/demos/bad/after/news.html",
             "ruleId": "voice/no-visible-label",
             "selector": "#header > a",
@@ -16371,266 +16054,8 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c10",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c12",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c13",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c6",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c7",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c9",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > h2",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
             "ruleId": "voice/no-visible-label",
             "selector": "#header > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > caption",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(5)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(6)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > th",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#surveyresults",
             "tier": "needs-review"
           },
           {
@@ -16640,71 +16065,22 @@
             "tier": "needs-review"
           }
         ],
-        "correctPatternPagesWithNoise": 4,
+        "correctPatternPagesWithNoise": 3,
         "outsideScope": 60,
         "gaps": {
           "scans": 8,
-          "scansPartial": 5,
+          "scansPartial": 1,
           "pageViews": 8,
-          "pageViewsWithGap": 5,
-          "pageViewsPartial": 5,
+          "pageViewsWithGap": 1,
+          "pageViewsPartial": 1,
+          "partialByReason": {
+            "cap": 1
+          },
+          "partialByEngine": {
+            "engine-keyboard": 1
+          },
+          "pageViewsPartialRuleOnly": 1,
           "entries": [
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/contrast-over-background",
-              "pageViews": 4,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/news.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/survey.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/symbol-contrast",
-              "pageViews": 4,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/news.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/survey.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
             {
               "engine": "engine-keyboard",
               "reason": "cap",
