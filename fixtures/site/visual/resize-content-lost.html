@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your account: menu gone when zoomed</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .layout { display: flex; gap: 32px; padding: 16px; }
+      #account-nav ul { margin: 0; padding: 0; list-style: none; }
+      #account-nav a { color: #0b4f9c; display: inline-block; padding: 4px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      main { max-width: 40rem; }
+      main h1 { margin-top: 0; }
+      /* Seeded barrier: below 800 CSS px the account menu is hidden and nothing replaces it, no
+         menu button and no links elsewhere. 200% zoom of a 1280 px window leaves 640 CSS px, so
+         people who zoom in to read can't reach their orders or addresses from here (1.4.4). */
+      @media (max-width: 800px) {
+        #account-nav { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <nav id="account-nav" aria-label="Account">
+        <ul>
+          <li><a href="./orders.html">Orders</a></li>
+          <li><a href="./returns.html">Returns</a></li>
+          <li><a href="./addresses.html">Addresses</a></li>
+          <li><a href="./payment.html">Payment methods</a></li>
+        </ul>
+      </nav>
+      <main>
+        <!-- WCAG: 1.4.4. Expected findings live in fixtures/expected/visual/resize-content-lost.json -->
+        <h1>Your account</h1>
+        <p>Welcome back. Your last order was delivered on Tuesday.</p>
+      </main>
+    </div>
+  </body>
+</html>

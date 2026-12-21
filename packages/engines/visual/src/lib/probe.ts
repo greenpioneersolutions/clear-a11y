@@ -3,11 +3,13 @@ import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
 import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
+import type { TruncationFacts } from './truncation-answer.js';
 import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-important.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
 import type { FixedItem, FixedMeasure } from '../rules/reflow-fixed-cut-off.js';
 import type { PinnedBar } from '../rules/reflow-sticky-bars.js';
+import type { ZoomShortcutProbe } from '../rules/zoom-shortcut-blocked.js';
 
 export interface ReflowCulprit {
   id: number;
@@ -317,6 +319,21 @@ export interface VisualProbe {
   setHidden(id: number, hidden: boolean): void;
   scaleFonts(factor: number): void;
   restoreFonts(): void;
+  /**
+   * For a box that shortens its text (#198): its whole text, the `title` attributes on it and its
+   * ancestors, the link or disclosure control right after it, a disclosure control that names it
+   * in `aria-controls`, and another element (among the first `max`) that shows the same text
+   * without cutting it off. Undefined when the box is gone.
+   */
+  truncationFacts(id: number, max: number): TruncationFacts | undefined;
+  /**
+   * Sends the browser's zoom-in shortcuts to the page as synthetic events on `<body>` (Ctrl and
+   * Cmd with "=" and "+", and a Ctrl + wheel-up), and reports which ones a script cancelled with
+   * `preventDefault()`. Only listeners on the window, the document or `<body>` see them. Wheel
+   * listeners there are passive unless the page asked otherwise, and then can't cancel, as in a
+   * real zoom gesture.
+   */
+  zoomShortcuts(): ZoomShortcutProbe;
   /**
    * Applies (true) or removes (false) the WCAG 1.4.12 text spacing: the W3C bookmarklet's style in
    * the document, in every open shadow root and in every same-origin frame, and on elements whose
@@ -1885,6 +1902,125 @@ export function installVisualProbe(): void {
     savedFonts.clear();
   };
 
+  const normText = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
+  /** Links and disclosure controls that can lead to a box's full text. */
+  const LEADS_TO_TEXT = 'a[href], [aria-expanded], summary';
+  const truncationFacts = (id: number, max: number): TruncationFacts | undefined => {
+    renderCache.clear();
+    const box = byId.get(id);
+    if (!box || !box.isConnected) return undefined;
+    const fullText = normText(box.textContent);
+    const titles: string[] = [];
+    let controller: TruncationFacts['controller'];
+    for (let n: Element | null = box; n && !isTopRoot(n); n = C.parent(n)) {
+      const title = n.getAttribute('title');
+      if (title && title.trim()) titles.push(title);
+      if (!controller && n.id) {
+        try {
+          const sel = `[aria-expanded][aria-controls~="${CSS.escape(n.id)}"]`;
+          const c = C.root(n).querySelector(sel);
+          const selector = c && H.isVisible(c) && isRendered(c) ? C.selector(c) : '';
+          if (c && selector) controller = { selector, text: normText(c.textContent).slice(0, 200) };
+        } catch {
+          // An id CSS can't escape: no controller.
+        }
+      }
+    }
+    // The link or control right after the box, or after an ancestor when the box is last.
+    const leadOf = (el: Element): TruncationFacts['next'] => {
+      let target: Element | null = el.matches(LEADS_TO_TEXT) ? el : null;
+      if (!target) {
+        const inner = el.querySelectorAll(LEADS_TO_TEXT);
+        const only = inner.length === 1 ? (inner[0] ?? null) : null;
+        if (only && normText(only.textContent) === normText(el.textContent)) target = only;
+      }
+      if (!target || !H.isVisible(target) || !isRendered(target)) return undefined;
+      const selector = C.selector(target);
+      if (!selector) return undefined;
+      const kind = target.matches('[aria-expanded], summary') ? 'expander' : 'link';
+      return { kind, selector, text: normText(target.textContent).slice(0, 200) };
+    };
+    let next: TruncationFacts['next'];
+    let from: Element | null = box;
+    for (let depth = 0; from && depth <= 2 && !next; depth++) {
+      let sib = from.nextElementSibling;
+      while (sib && (SKIP_TEXT.has(sib.tagName) || !H.isVisible(sib))) sib = sib.nextElementSibling;
+      if (sib) {
+        next = leadOf(sib);
+        break;
+      }
+      from = from.parentElement;
+      if (!from || isTopRoot(from)) break;
+    }
+    // The same text shown in full elsewhere: first a cheap count over the whole page.
+    let elsewhere: TruncationFacts['elsewhere'];
+    const page = normText(document.body?.textContent).toLowerCase();
+    const needle = fullText.toLowerCase();
+    const first = needle ? page.indexOf(needle) : -1;
+    if (first >= 0 && page.indexOf(needle, first + 1) >= 0) {
+      const shownInFull = (el: Element): boolean => {
+        for (let n: Element | null = el; n && !isTopRoot(n); n = C.parent(n)) {
+          if (!isHtml(n)) continue;
+          const cs = C.style(n);
+          if (clips(cs.overflowX) && n.scrollWidth > n.clientWidth + 1) return false;
+          if (clips(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return false;
+        }
+        return true;
+      };
+      let seen = 0;
+      for (const el of C.elements()) {
+        if (++seen > max) break;
+        if (el === box || C.contains(el, box) || C.contains(box, el)) continue;
+        if (SKIP_TEXT.has(el.tagName) || (el.textContent ?? '').length < needle.length) continue;
+        if (!normText(el.textContent).toLowerCase().includes(needle)) continue;
+        if (!H.isVisible(el) || !isRendered(el) || !shownInFull(el)) continue;
+        const selector = C.selector(el);
+        if (selector) {
+          elsewhere = { selector };
+          break;
+        }
+      }
+    }
+    return {
+      fullText,
+      titles,
+      ...(next ? { next } : {}),
+      ...(controller ? { controller } : {}),
+      ...(elsewhere ? { elsewhere } : {}),
+    };
+  };
+
+  const ZOOM_IN_KEYS: [string, KeyboardEventInit][] = [
+    ['Ctrl+=', { key: '=', code: 'Equal', keyCode: 187, ctrlKey: true }],
+    ['Ctrl++', { key: '+', code: 'Equal', keyCode: 187, ctrlKey: true, shiftKey: true }],
+    ['Ctrl+Numpad+', { key: '+', code: 'NumpadAdd', keyCode: 107, ctrlKey: true }],
+    ['Cmd+=', { key: '=', code: 'Equal', keyCode: 187, metaKey: true }],
+    ['Cmd++', { key: '+', code: 'Equal', keyCode: 187, metaKey: true, shiftKey: true }],
+  ];
+  const zoomShortcuts = (): ZoomShortcutProbe => {
+    const target = document.body ?? document.documentElement;
+    const blockedKeys: string[] = [];
+    for (const [name, init] of ZOOM_IN_KEYS) {
+      const opts = { bubbles: true, cancelable: true, composed: true, ...init };
+      const down = new KeyboardEvent('keydown', opts);
+      target.dispatchEvent(down);
+      target.dispatchEvent(new KeyboardEvent('keyup', opts));
+      if (down.defaultPrevented) blockedKeys.push(name);
+    }
+    const wheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      ctrlKey: true,
+      deltaY: -100,
+      deltaMode: 0,
+      clientX: Math.round(window.innerWidth / 2),
+      clientY: Math.round(window.innerHeight / 2),
+    });
+    target.dispatchEvent(wheel);
+    return { blockedKeys, wheelBlocked: wheel.defaultPrevented };
+  };
+
   const SPACING_ID = 'ca11y-visual-text-spacing';
   // WCAG 1.4.12 metrics, as in the W3C-referenced text spacing bookmarklet.
   const SPACING_CSS =
@@ -2226,6 +2362,8 @@ export function installVisualProbe(): void {
     setHidden,
     scaleFonts,
     restoreFonts,
+    truncationFacts,
+    zoomShortcuts,
     setTextSpacing,
     snapshotVisible,
     newlyVisible,

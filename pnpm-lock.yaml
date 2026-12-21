@@ -1155,6 +1155,9 @@ importers:
 
   tools/bench:
     dependencies:
+      '@clear-a11y/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@clear-a11y/runner':
         specifier: workspace:*
         version: link:../../packages/runner

@@ -1,5 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
-import { effectiveGrowth, median, type FontMeasure } from '../lib/text-size.js';
+import { effectiveGrowth, pageTextGrowth, type FontMeasure } from '../lib/text-size.js';
 
 export const controlTextNotResizedRule: RuleMeta = {
   id: 'visual/control-text-not-resized',
@@ -45,9 +45,7 @@ export function detectControlTextNotResized(
   const pairs = before
     .map((b) => ({ b, a: now.get(b.id) }))
     .filter((p): p is { b: FontMeasure; a: FontMeasure } => !!p.a && p.b.fontSize > 0);
-  const pageGrowth = median(
-    pairs.filter((p) => !p.b.control).map((p) => effectiveGrowth(p.b.fontSize, p.a.fontSize, 1)),
-  );
+  const pageGrowth = pageTextGrowth(before, after);
   if (pageGrowth === undefined || pageGrowth < PAGE_TEXT_GREW) return [];
   const out: ControlTextNotResized[] = [];
   for (const { b, a } of pairs) {

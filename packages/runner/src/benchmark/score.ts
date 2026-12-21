@@ -1,6 +1,13 @@
 import { compareSc, layerOf, type ExpectedPage, type Finding, type Tier } from '@clear-a11y/core';
 import { tallyCriteria, uncitedCriteria, type CriterionTally } from './criteria.js';
 import { findingMatchesIssue } from './match.js';
+import {
+  createIssueTypeTally,
+  createTierTally,
+  instanceRecall,
+  namesInstance,
+  questionsPerPage,
+} from './tier-metrics.js';
 import type { BenchmarkResult, Ratio } from './types.js';
 
 const ratio = (expected: number, matched: number): Ratio => ({
@@ -36,6 +43,7 @@ export function scoreBenchmark(
   const missed: BenchmarkResult['missed'] = [];
   const matched: NonNullable<BenchmarkResult['matched']> = [];
   const falsePositives: BenchmarkResult['falsePositives'] = [];
+  const unmatched: NonNullable<BenchmarkResult['unmatchedFindings']> = [];
   const noise: BenchmarkResult['correctPatternNoise'] = [];
   let expectedIssues = 0;
   let matchedIssues = 0;
@@ -44,6 +52,11 @@ export function scoreBenchmark(
   let total = 0;
   let outsideScope = 0;
   const noisyPages = new Set<string>();
+  const tiers = createTierTally();
+  const issueTypes = createIssueTypeTally();
+  const questions: Array<[string, number]> = [];
+  let instances = 0;
+  let instancesMatched = 0;
 
   for (const page of expected) {
     const all = findingsByPage.get(page.page) ?? [];
@@ -54,10 +67,13 @@ export function scoreBenchmark(
     outsideScope += all.length - findings.length;
     total += findings.length;
     if (page.correctPattern && findings.length) noisyPages.add(page.page);
+    // Every question on the page, in the source's scope or not: a reviewer answers them all.
+    questions.push([page.page, all.filter((f) => f.tier === 'needs-review').length]);
 
     for (const f of findings) {
       byTier[f.tier]++;
       const matchesSome = page.issues.some((issue) => findingMatchesIssue(f, issue));
+      tiers.add(f, matchesSome ? 'matched' : page.correctPattern ? 'correct-pattern' : 'unmatched');
       if (page.correctPattern)
         noise.push({
           page: page.page,
@@ -76,7 +92,16 @@ export function scoreBenchmark(
             tier: f.tier,
             message: f.message,
           });
-      }
+      } else if (!matchesSome && !page.correctPattern)
+        unmatched.push({
+          page: page.page,
+          ruleId: f.ruleId,
+          selector: f.target.selector,
+          tier: f.tier,
+          wcag: f.wcag,
+          state: f.page.state,
+          message: f.message,
+        });
     }
 
     for (const issue of page.issues) {
@@ -85,6 +110,11 @@ export function scoreBenchmark(
       byLayer[issue.layer].e++;
       const hits = findings.filter((f) => findingMatchesIssue(f, issue));
       const uncited = uncitedCriteria(tallyCriteria(bySc, issue.wcag, hits));
+      issueTypes.add(page.page, issue, hits.length > 0);
+      if (namesInstance(issue)) {
+        instances++;
+        if (hits.length) instancesMatched++;
+      }
       if (hits.length) {
         matchedIssues++;
         byLayer[issue.layer].m++;
@@ -126,6 +156,11 @@ export function scoreBenchmark(
       precision: vTotal === 0 ? null : round(vTp / vTotal),
     },
     findings: { total, byTier },
+    precisionByTier: tiers.byTier(),
+    precisionBySc: tiers.bySc(),
+    questionsPerPage: questionsPerPage(questions),
+    instanceRecall: instanceRecall(instances, instancesMatched, expectedIssues - instances),
+    issueTypeRecall: issueTypes.summary(),
     bySc: sortKeys(
       Object.fromEntries(Object.entries(bySc).map(([k, v]) => [k, ratio(v.e, v.m)])),
       compareSc,
@@ -137,6 +172,7 @@ export function scoreBenchmark(
     matched,
     missed,
     falsePositives,
+    unmatchedFindings: unmatched,
     correctPatternNoise: noise,
     correctPatternPagesWithNoise: noisyPages.size,
     ...(expected.some((p) => p.scope) ? { outsideScope } : {}),

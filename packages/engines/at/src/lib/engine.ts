@@ -1,7 +1,9 @@
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
+import { probeCanvasText } from './canvas-text.js';
 import { runContentChecks } from './content-checks.js';
+import { runHiddenAlternativeChecks } from './hidden-alternatives.js';
 import { runFormChecks } from './form-checks.js';
 import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
@@ -95,6 +97,8 @@ export function createAtEngine(): Engine {
         await cdp.close();
       }
       findings.push(...(await runContentChecks(ctx)));
+      const alternatives = await runHiddenAlternativeChecks(ctx);
+      findings.push(...alternatives.findings);
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
       findings.push(...(await runLabelChecks(ctx)));
@@ -125,6 +129,9 @@ export function createAtEngine(): Engine {
       if (phases.buttons || phases.forms || phases.replay) {
         const prober = new Prober(ctx, config);
         await prober.install();
+        // What canvases drew can only be read in a load the recorder watched.
+        if (phases.buttons)
+          findings.push(...(await probeCanvasText(prober, alternatives.canvases)));
         if (phases.buttons) findings.push(...(await prober.probeButtons()));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await probeToggles(prober, config.probeButtons > 0)));

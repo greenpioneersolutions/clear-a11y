@@ -2,19 +2,15 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import {
-  benchmarkToMarkdown,
   bypassDiagnosticToMarkdown,
+  collectFixtureFindings,
   externalBenchmarkToMarkdown,
-  nativeBenchmarkToMarkdown,
-  pdfBenchmarkToMarkdown,
-  repoBenchmarkToMarkdown,
   runBypassDiagnostic,
   runExternalBenchmark,
-  runFixtureBenchmark,
   runNativeBenchmark,
   runPdfBenchmark,
   runRepoBenchmark,
-  type BenchmarkGaps,
+  scoreBenchmark,
 } from '@clear-a11y/runner';
 import {
   findWorkspaceRoot,
@@ -30,23 +26,15 @@ import {
   recordingsDir,
 } from '@clear-a11y/test-utils';
 import { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
-
-/** One console line for the gap tally (ADR 0026, decision 54). */
-const gapsLine = (g: BenchmarkGaps) =>
-  `Gaps: ${g.pageViewsWithGap}/${g.pageViews} page views had a gap · ` +
-  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial`;
-
-const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
-
-async function writeResults(dir: string, label: string | undefined, json: string, md: string) {
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, 'latest.json'), json);
-  await writeFile(join(dir, 'latest.md'), md);
-  if (label) {
-    await writeFile(join(dir, `${label}.json`), json);
-    await writeFile(join(dir, `${label}.md`), md);
-  }
-}
+import {
+  gapsLine,
+  logSeededSummary,
+  pct,
+  seededFiles,
+  tierSummaryLine,
+  writeResults,
+} from './seeded.js';
+import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
 
 /** Test material we did not write: scored on its own, written to <out>/external/. */
 async function external(args: BenchArgs, outDir: string) {
@@ -78,6 +66,8 @@ async function external(args: BenchArgs, outDir: string) {
         `noise on passing pages ${s.r.correctPatternPagesWithNoise ?? 0}/${s.r.correctPatternPages}`,
     );
   }
+  const tierLine = tierSummaryLine(result.overall);
+  if (tierLine) console.log(`all external: ${tierLine}`);
   if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));
   console.log(`Report: ${join(dir, 'latest.md')}`);
   if (runsBypassDiagnostic(args)) await bypassDiagnostic(args, dir);
@@ -127,20 +117,23 @@ async function main() {
         maxCallsPerScan: 10_000,
       }
     : undefined;
-  const result = await runFixtureBenchmark({
+  const site = await collectFixtureFindings({
     ...(personas ? { personas } : {}),
     ...(ai ? { config: { ai } } : {}),
     siteDir: fixturesSiteDir(),
     expectedDir: fixturesExpectedDir(),
     label: args.label,
     filter: args.filter,
+    ...(args.shard ? { shard: args.shard } : {}),
     concurrency: args.concurrency,
     only: args.engines,
     onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
   });
+  // The layers below are scored on their own. In a sharded run only shard 1 runs them.
+  const layers = !args.shard || args.shard.index === 1;
   // Repo layer: static lint of fixtures/repos/*, scored separately (site numbers are unchanged).
   const repo =
-    !args.filter || args.filter.startsWith('repos')
+    layers && (!args.filter || args.filter.startsWith('repos'))
       ? await runRepoBenchmark({
           reposDir: fixturesReposDir(),
           onRepo: (name, n) => console.log(`  repos/${name}: ${n} finding(s)`),
@@ -149,7 +142,7 @@ async function main() {
   // PDF layer: fixture PDFs linked from fixture pages, validated with veraPDF, scored separately.
   // Without veraPDF the section records why it was skipped (the site numbers are unchanged).
   const pdf =
-    !args.filter || args.filter.startsWith('pdf')
+    layers && (!args.filter || args.filter.startsWith('pdf'))
       ? await runPdfBenchmark({
           siteDir: fixturesSiteDir(),
           expectedDir: fixturesPdfExpectedDir(),
@@ -159,7 +152,7 @@ async function main() {
   // Native layer: recorded app screens scanned offline (no device), scored separately.
   // Without recordings the section records why it was skipped (the site numbers are unchanged).
   const native =
-    !args.filter || args.filter.startsWith('native')
+    layers && (!args.filter || args.filter.startsWith('native'))
       ? await runNativeBenchmark({
           recordedDir: fixturesNativeRecordedDir(),
           expectedDir: fixturesNativeExpectedDir(),
@@ -167,63 +160,44 @@ async function main() {
             console.log(`  native/${platform}/${screen}: ${n} finding(s)`),
         })
       : undefined;
-  const json =
-    JSON.stringify(
-      {
-        ...result,
-        ...(repo ? { repo } : {}),
-        ...(pdf ? { pdf } : {}),
-        ...(native ? { native } : {}),
+
+  if (args.shard) {
+    // Unscored: bench:merge scores every shard's findings together.
+    const file: BenchShardFile = {
+      kind: SHARD_KIND,
+      version: SHARD_VERSION,
+      shard: args.shard,
+      options: {
+        ...(args.filter ? { filter: args.filter } : {}),
+        ...(args.ai ? { ai: args.ai } : {}),
+        ...(args.engines ? { engines: args.engines } : {}),
       },
-      null,
-      2,
-    ) + '\n';
-  const aiNote = ai
-    ? '\n> AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.\n'
-    : '';
-  const md =
-    benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
-    (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
-    (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
-    (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '');
+      pages: site.expected.map((p) => p.page),
+      findingsByPage: Object.fromEntries(site.findingsByPage),
+      gaps: site.gaps,
+      ...(repo ? { repo } : {}),
+      ...(pdf ? { pdf } : {}),
+      ...(native ? { native } : {}),
+    };
+    await mkdir(outDir, { recursive: true });
+    const path = join(outDir, shardFileName(args.shard));
+    await writeFile(path, JSON.stringify(file) + '\n');
+    console.log(
+      `\nShard ${args.shard.index}/${args.shard.total}: scanned ${file.pages.length} page(s). ` +
+        'Not scored on its own: `bench:merge` scores all shards together.',
+    );
+    console.log(`Shard file: ${path}`);
+    return;
+  }
+
+  const result = {
+    ...scoreBenchmark(site.expected, site.findingsByPage, { label: args.label }),
+    gaps: site.gaps,
+  };
+  const run = { result, repo, pdf, native, ai: Boolean(ai) };
+  const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);
-  const p = result.violation.precision;
-  console.log(
-    `\nRecall ${(result.recall * 100).toFixed(1)}% (${result.matchedIssues}/${result.expectedIssues}) · ` +
-      `violation precision ${p === null ? 'n/a' : (p * 100).toFixed(1) + '%'} (${result.violation.truePositive}/${result.violation.total}) · ` +
-      `noise on correct pages ${result.correctPatternNoise.length}`,
-  );
-  if (result.gaps) console.log(gapsLine(result.gaps));
-  if (repo) {
-    const rp = repo.violation.precision;
-    console.log(
-      `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +
-        `violation precision ${rp === null ? 'n/a' : (rp * 100).toFixed(1) + '%'} (${repo.violation.truePositive}/${repo.violation.total}) · ` +
-        `noise in correct files ${repo.correctFileNoise.length}`,
-    );
-  }
-  if (pdf?.skipped) console.log(`PDF layer: skipped (${pdf.skipped})`);
-  else if (pdf) {
-    const pp = pdf.violation.precision;
-    console.log(
-      `PDF layer: recall ${(pdf.recall * 100).toFixed(1)}% (${pdf.matchedIssues}/${pdf.expectedIssues}) · ` +
-        `violation precision ${pp === null ? 'n/a' : (pp * 100).toFixed(1) + '%'} (${pdf.violation.truePositive}/${pdf.violation.total}) · ` +
-        `noise in correct PDFs ${pdf.correctPatternNoise.length}`,
-    );
-  }
-  if (native?.skipped) console.log(`Native layer: skipped (${native.skipped})`);
-  else if (native) {
-    for (const [platform, p] of Object.entries(native.platforms)) {
-      if (!p) continue;
-      const np = p.violation.precision;
-      console.log(
-        `Native layer (${platform}): recall ${(p.recall * 100).toFixed(1)}% (${p.matchedIssues}/${p.expectedIssues}) · ` +
-          `violation precision ${np === null ? 'n/a' : (np * 100).toFixed(1) + '%'} (${p.violation.truePositive}/${p.violation.total}) · ` +
-          `noise on correct screens ${p.correctPatternNoise.length}`,
-      );
-    }
-  }
-  console.log(`Report: ${join(outDir, 'latest.md')}`);
+  logSeededSummary(run, outDir);
 }
 
 main().catch((err) => {

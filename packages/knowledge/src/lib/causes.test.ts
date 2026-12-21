@@ -83,6 +83,23 @@ describe('fixCause', () => {
     expect(fixCause(faint)).toBeUndefined();
   });
 
+  it('names an unmarked item inside a widget by how focus moves (#192)', () => {
+    const roving = finding(
+      'keyboard/focus-not-visible',
+      { composite: 'roving', key: 'ArrowRight' },
+      { selector: '#tab-team', name: 'Team' },
+    );
+    expect(fixCause(roving)?.id).toBe('roving-focus-unmarked');
+    expect(fixCause(roving)?.fix).toContain(':focus-visible');
+    const active = finding(
+      'keyboard/focus-not-visible',
+      { composite: 'activedescendant', key: 'ArrowDown' },
+      { selector: '#size-42', name: 'EU 42' },
+    );
+    expect(fixCause(active)?.id).toBe('active-descendant-unmarked');
+    expect(fixCause(active)?.fix).toContain('aria-activedescendant');
+  });
+
   it('names a skip link that lands before another block, and a main that holds the menu', () => {
     const lands = finding('keyboard/skip-link-missing', { skipLinksFollowed: ['#wrapper'] });
     expect(fixCause(lands)?.id).toBe('skip-lands-before-block');

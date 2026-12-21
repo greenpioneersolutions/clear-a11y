@@ -48,6 +48,11 @@ const OK_PAGES = [
   'visual/text-resize-clipped-narrow-ok.html',
   'visual/text-not-resizable-ok.html',
   'visual/control-text-not-resized-ok.html',
+  // #198: a shortened summary with a link to the full text, a menu behind a button at 200% zoom,
+  // and a map that zooms itself only under the pointer.
+  'visual/text-resize-truncated-answered-ok.html',
+  'visual/resize-content-lost-ok.html',
+  'visual/zoom-shortcut-blocked-ok.html',
   'visual/text-spacing-clipped-ok.html',
   // #212: inline !important spacing that meets the minimums, and a component in a shadow root
   // whose note grows with the spacing.
@@ -222,6 +227,36 @@ describe('engine-visual (integration)', () => {
       expect(f.evidence.data).toMatchObject({ mode: 'zoom' });
     });
 
+    it('names the CSS that clips the card and adds a crop from before the zoom', async () => {
+      const f = expectFinding(await scan('visual/text-resize-clipped-card.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#plan-description',
+      });
+      expect(f.evidence.data?.['cause']).toEqual(
+        expect.arrayContaining([expect.objectContaining({ property: 'height', value: '4.5em' })]),
+      );
+      expect(f.fix).toContain('`min-height: 4.5em`');
+      expect(f.message).toContain('`height: 4.5em`');
+      expect(f.evidence.screenshot).toMatch(/^memory:/);
+      expect(f.evidence.data?.['beforeScreenshot']).toMatch(/^memory:/);
+    });
+
+    it('records a pass instead of asking when a link right after the box leads to the full text', async () => {
+      const fx = await harness.open('visual/text-resize-truncated-answered-ok.html');
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      const findings = await createVisualEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'visual/text-resize-clipped' });
+      const pass = passes.find(
+        (p) => p.ruleId === 'visual/text-resize-clipped' && p.selector === '#forms-summary',
+      );
+      expect(pass?.evidence?.data).toMatchObject({
+        truncated: true,
+        answer: { kind: 'link', text: 'Full description of the forms course' },
+      });
+    });
+
     it('finds a box that only clips in the zoomed layout (a narrow-screen style)', async () => {
       // ACT 59br37 Failed Example 3: the fixed height and overflow: hidden come from a media
       // query, so the note doesn't clip at all at full size.
@@ -271,6 +306,34 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('likely');
       expect(f.wcag).toEqual(['1.4.4']);
+      // All of its text is in px, so the browser's text size setting leaves it alone: the
+      // engine forces the font sizes instead, and shows the heading before and after.
+      expect(f.evidence.data).toMatchObject({ change: 'text-only', method: 'font-sizes-forced' });
+      expect(f.evidence.screenshot).toMatch(/^memory:/);
+      expect(f.evidence.data?.['beforeScreenshot']).toMatch(/^memory:/);
+    });
+
+    it('asks about links that disappear at 200% zoom with nothing in their place', async () => {
+      const f = expectFinding(await scan('visual/resize-content-lost.html'), {
+        ruleId: 'visual/resize-content-lost',
+        selector: '#account-nav',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.wcag).toEqual(['1.4.4']);
+      expect(f.question).toMatch(/"Orders"/);
+      expect(f.evidence.data).toMatchObject({ layout: '640x400', window: '1280x800' });
+    });
+
+    it('asks about a page that cancels the zoom-in shortcuts', async () => {
+      const f = expectFinding(await scan('visual/zoom-shortcut-blocked.html'), {
+        ruleId: 'visual/zoom-shortcut-blocked',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question?.endsWith('?')).toBe(true);
+      expect(f.evidence.data?.['blocked']).toEqual(
+        expect.arrayContaining(['Ctrl+=', 'Cmd+=', 'Ctrl+wheel']),
+      );
     });
 
     it('does not count an open listbox drawn over the list under it as an overlap (#188)', async () => {

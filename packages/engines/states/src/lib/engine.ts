@@ -21,9 +21,16 @@ import {
   readLooks,
   type FieldCues,
   type FieldObservation,
+  type FormInfo,
 } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard } from './safety.js';
+import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
+import {
+  collectTypingFields,
+  readFieldLabels,
+  type FieldInstructions,
+  type TypingField,
+} from './labels-in-page.js';
 import { stateId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
@@ -69,6 +76,21 @@ import {
   detectExpandedStateMismatch,
   expandedStateMismatchRule,
 } from '../rules/expanded-state-mismatch.js';
+import {
+  altNotUpdatedRule,
+  detectAltNotUpdated,
+  isPlaybackControl,
+} from '../rules/alt-not-updated.js';
+import { imageSwapControls, readSwapImages } from './image-swap-in-page.js';
+import { detectVanishingLabel, vanishingLabelRule } from '../rules/vanishing-label.js';
+import {
+  describeExpected,
+  describeRule,
+  detectFormatCueBefore,
+  detectFormatOnlyInError,
+  formatCueMissingRule,
+  formatCueTier,
+} from '../rules/format-cue-missing.js';
 
 export const ENGINE_NAME = 'engine-states';
 
@@ -290,6 +312,71 @@ async function checkExpanded(ex: Explorer, candidates: readonly Candidate[]): Pr
     ) {
       report('close', closed.expanded);
     }
+  }
+}
+
+/** Most controls pressed per page to look for images that change without their alt (F20). */
+const MAX_IMAGE_SWAP_CONTROLS = 6;
+
+/** Shortens a long source (a data: URI) for evidence. */
+const shortSrc = (src: string) => (src.length > 120 ? `${src.slice(0, 119)}…` : src);
+
+/**
+ * states/alt-not-updated (F20): presses each button, tab or toggle that sits near an image with alt
+ * text (a carousel's "Next", a colour swatch, a thumbnail) on a fresh page, and compares every
+ * image's source and alt before and after. An image that shows a different picture with the same
+ * alt is asked about.
+ */
+async function checkImageSwaps(ex: Explorer, candidates: readonly Candidate[]): Promise<void> {
+  const pressable = candidates
+    .filter(
+      (c) =>
+        c.clickable &&
+        (c.reason === 'button' || c.reason === 'tab' || c.reason === 'toggle') &&
+        !isPlaybackControl(c.name),
+    )
+    .map((c) => c.selector);
+  if (pressable.length === 0 || outOfTime(ex)) return;
+  if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  ex.dirty = false;
+  const controls = await ex.page
+    .evaluate(imageSwapControls, { selectors: pressable, max: MAX_IMAGE_SWAP_CONTROLS })
+    .catch(() => [] as string[]);
+  for (const selector of controls) {
+    if (outOfTime(ex)) break;
+    await fresh(ex);
+    const before = await ex.page.evaluate(readSwapImages, true).catch(() => null);
+    if (!before?.length) continue;
+    try {
+      await performAction(ex.page, { type: 'click', selector }, ex.opts);
+    } catch {
+      continue;
+    }
+    const after = await ex.page.evaluate(readSwapImages, false).catch(() => null);
+    if (!after) continue;
+    const control = candidates.find((c) => c.selector === selector);
+    const label = control?.name ? `"${control.name}"` : `\`${selector}\``;
+    before.forEach((b, i) => {
+      const a = after[i];
+      if (!a || !detectAltNotUpdated(b, a)) return;
+      keep(
+        ex,
+        finding(ex, altNotUpdatedRule, {
+          tier: 'needs-review',
+          state: 'default',
+          selector: b.selector,
+          name: b.alt,
+          message: `Pressing ${label} changes this image to a different picture, but its alt text stays "${b.alt}". Screen reader users are still told what the first picture showed.`,
+          question: `After pressing ${label}, the image shows a different picture and its alt text is still "${b.alt}". Does that alt text describe the new picture?`,
+          data: {
+            control: selector,
+            alt: b.alt,
+            srcBefore: shortSrc(b.src),
+            srcAfter: shortSrc(a.src),
+          },
+        }),
+      );
+    });
   }
 }
 
@@ -681,6 +768,7 @@ async function checkForms(ex: Explorer): Promise<void> {
     max: ex.opts.maxForms,
     destructive: DESTRUCTIVE_NAME.source,
   });
+  const formatChecked = new Set<string>();
   for (const form of forms) {
     for (const mode of ['empty', 'invalid'] as FormMode[]) {
       const action = formAction(form, mode);
@@ -689,11 +777,17 @@ async function checkForms(ex: Explorer): Promise<void> {
       const obs = await submitAndObserve(ex.page, ex.url, form, action, ex.opts).catch(
         () => undefined,
       );
-      if (!obs || obs.navigated) continue;
+      if (!obs) continue;
+      if (!formatChecked.has(form.selector) && obs.instructionsBefore.length > 0) {
+        formatChecked.add(form.selector);
+        checkFormatBefore(ex, form, obs.instructionsBefore);
+      }
+      if (obs.navigated) continue;
       const state = stateId(
         mode === 'empty' ? 'form-empty' : 'form-invalid',
         form.id || form.selector,
       );
+      checkFormatAfter(ex, state, obs.fields, obs.instructionsBefore, obs.instructionsAfter);
       for (const field of obs.fields) {
         const tier = detectErrorNotAssociated(field);
         if (tier) {
@@ -783,6 +877,187 @@ async function checkForms(ex: Explorer): Promise<void> {
       }
     }
   }
+}
+
+/** The text a field showed before input, for the format checks. */
+function shownBefore(i: FieldInstructions) {
+  return { text: [i.label, i.described, i.nearby].join(' '), placeholder: i.placeholder };
+}
+
+const fieldLabel = (name: string, selector: string) => (name ? `"${name}"` : `\`${selector}\``);
+
+/**
+ * Before any submit: fields whose markup expects a format (a pattern, a free-text date, a
+ * password minlength) that no visible text gives (states/format-cue-missing, `needs-review`).
+ */
+function checkFormatBefore(ex: Explorer, form: FormInfo, shown: FieldInstructions[]): void {
+  for (const field of form.fields) {
+    const i = shown.find((s) => s.selector === field.selector);
+    if (!i) continue;
+    const expected = detectFormatCueBefore({
+      field: {
+        type: field.type,
+        ...(field.pattern ? { pattern: field.pattern } : {}),
+        ...(field.minLength !== undefined ? { minLength: field.minLength } : {}),
+        autocomplete: i.autocomplete,
+        idName: i.idName,
+        label: i.label,
+      },
+      before: shownBefore(i),
+    });
+    if (!expected) continue;
+    const label = fieldLabel(i.label, field.selector);
+    keep(
+      ex,
+      finding(ex, formatCueMissingRule, {
+        tier: formatCueTier(false),
+        state: 'default',
+        selector: field.selector,
+        name: i.label,
+        message: `${label} expects ${describeExpected(expected)}, but no label, hint or placeholder says what format to use before someone types. People have to guess, submit, and read the error to find out.`,
+        question: `${label} expects ${describeExpected(expected)} and no visible text gives the format before input. Does the field need a specific format that people should be told about before they type?`,
+        data: {
+          phase: 'before-input',
+          expected,
+          shown: {
+            label: i.label,
+            hint: i.described,
+            nearby: i.nearby,
+            placeholder: i.placeholder,
+          },
+        },
+      }),
+    );
+  }
+}
+
+/**
+ * After a submit: error text that states a rule (a length, a date format, a character class, an
+ * example) that nothing shown before the submit gave (states/format-cue-missing, `likely`).
+ */
+function checkFormatAfter(
+  ex: Explorer,
+  state: string,
+  fields: readonly FieldObservation[],
+  before: readonly FieldInstructions[],
+  after: readonly FieldInstructions[],
+): void {
+  for (const field of fields) {
+    const was = before.find((b) => b.selector === field.selector);
+    if (!was) continue;
+    const now = after.find((a) => a.selector === field.selector);
+    const errorTexts = field.texts.map((t) => t.text);
+    if (now && now.described && now.described !== was.described) errorTexts.push(now.described);
+    if (errorTexts.length === 0) continue;
+    const rules = detectFormatOnlyInError({ errorTexts, before: shownBefore(was) });
+    if (rules.length === 0) continue;
+    const label = fieldLabel(was.label || field.name, field.selector);
+    const said = rules.map(describeRule).join(', ');
+    keep(
+      ex,
+      finding(ex, formatCueMissingRule, {
+        tier: formatCueTier(true),
+        state,
+        selector: field.selector,
+        name: was.label || field.name,
+        message: `After submitting the form, the error for ${label} says ${said}, but nothing shown before the submit gave that rule: not the label, a hint or the placeholder. People learn the format only after they get it wrong.`,
+        html: field.html,
+        data: {
+          phase: 'after-submit',
+          rules,
+          errorText: errorTexts.slice(0, 3),
+          shown: {
+            label: was.label,
+            hint: was.described,
+            nearby: was.nearby,
+            placeholder: was.placeholder,
+          },
+        },
+      }),
+    );
+  }
+}
+
+/** Fields typed into per page (states/vanishing-label). */
+const MAX_TYPED_FIELDS = 15;
+
+/** A value each kind of field accepts, typed to see whether its label stays. */
+const TYPED_VALUE: Record<string, string> = {
+  email: 'sam@example.com',
+  tel: '5550123',
+  url: 'https://example.com',
+  number: '42',
+  password: 'Typing1!',
+};
+
+/**
+ * SC 3.3.2: types into each empty text field on a fresh, route-guarded page and compares the
+ * visible text that says what the field is for, before and after (states/vanishing-label).
+ */
+async function checkTypedLabels(ex: Explorer): Promise<void> {
+  if (outOfTime(ex)) return;
+  await fresh(ex);
+  let fields: TypingField[];
+  try {
+    fields = await ex.page.evaluate(collectTypingFields, { max: MAX_TYPED_FIELDS });
+  } catch (err) {
+    ex.ctx.log.debug('states: could not collect text fields', { error: String(err) });
+    return;
+  }
+  for (const field of fields) {
+    if (outOfTime(ex)) break;
+    try {
+      await typeAndCompare(ex, field);
+    } catch (err) {
+      ex.ctx.log.debug('states: could not type into a field', {
+        selector: field.selector,
+        error: String(err),
+      });
+    }
+    if (!sameDocument(ex.page.url(), ex.url)) {
+      await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+    }
+  }
+}
+
+async function typeAndCompare(ex: Explorer, field: TypingField): Promise<void> {
+  const before = await ex.page.evaluate(readFieldLabels, field.selector);
+  if (!before) return;
+  const value = TYPED_VALUE[field.type] ?? 'Sam';
+  const timeout = ex.opts.candidateTimeoutMs;
+  const locator = ex.page.locator(field.selector).first();
+  await locator.focus({ timeout });
+  await locator.pressSequentially(value, { timeout });
+  if (ex.opts.settleMs > 0) await ex.page.waitForTimeout(ex.opts.settleMs);
+  if (!sameDocument(ex.page.url(), ex.url)) return;
+  const after = await ex.page.evaluate(readFieldLabels, field.selector);
+  await locator.fill('', { timeout }).catch(() => undefined);
+  await locator.blur({ timeout }).catch(() => undefined);
+  if (!after) return;
+  const hit = detectVanishingLabel({ before, after, otherName: field.otherName });
+  if (!hit) return;
+  const label = fieldLabel(field.name, field.selector);
+  const lost = hit.lost.map((t) => `"${t}"`).join(', ');
+  keep(
+    ex,
+    finding(ex, vanishingLabelRule, {
+      tier: 'likely',
+      state: 'default',
+      selector: field.selector,
+      name: field.name,
+      message:
+        hit.kind === 'placeholder'
+          ? `The placeholder ${lost} is the only visible text that says what ${label} is for. Once someone types, it disappears and nothing on screen says what the field asks for. Screen readers get a name from elsewhere, so it is sighted users who are left guessing, most of all people with memory difficulties and screen magnifier users.`
+          : `Before typing, ${lost} shows what ${label} is for. After typing "${value}", that text is hidden and no other visible text identifies the field. People who forget mid-entry, or check the form before sending it, can't tell what the field asks for.`,
+      data: {
+        kind: hit.kind,
+        lost: hit.lost,
+        typed: value,
+        before: before.texts.map((t) => ({ text: t.text, how: t.how, selector: t.selector })),
+        placeholder: before.placeholder,
+      },
+    }),
+  );
 }
 
 const INPUT_ACTION: Record<string, string> = {
@@ -914,9 +1189,11 @@ export function createStatesEngine(): Engine {
       await checkCharts(ex);
       await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
+      await checkImageSwaps(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);
       ex.dirty = false;
       await checkForms(ex);
+      await checkTypedLabels(ex);
       await checkInputs(ex);
       return [...ex.findings.values()];
     },

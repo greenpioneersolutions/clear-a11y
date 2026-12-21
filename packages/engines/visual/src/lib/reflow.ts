@@ -48,7 +48,7 @@ const MAX_CULPRITS = 5;
 /** The lost-content comparison needs a wide layout to compare with (#197). */
 const MIN_WIDE_WIDTH = 1024;
 /** Links, buttons and controls compared; past this the page is skipped (the lists would differ). */
-const MAX_CONTENT_ITEMS = 3_000;
+export const MAX_CONTENT_ITEMS = 3_000;
 /** Menu buttons and other toggles opened at 320 px to look for the missing items. */
 const MAX_TOGGLES = 4;
 const TOGGLE_WAIT_MS = 250;
@@ -66,7 +66,8 @@ const MAX_FIXED = 20;
 
 const REFLOW = `${VIEWPORTS.reflow.width}x${VIEWPORTS.reflow.height}`;
 
-const contentItems = async (page: Page): Promise<ContentItem[]> =>
+/** Links, buttons and controls the page shows now, with only real link targets kept. */
+export const contentItems = async (page: Page): Promise<ContentItem[]> =>
   (await page.evaluate((max) => window.__ca11yVisual.contentItems(max), MAX_CONTENT_ITEMS)).map(
     withLinkTarget,
   );

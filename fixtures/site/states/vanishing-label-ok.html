@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery address: labels that stay visible</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .float { position: relative; max-width: 22em; padding-top: 1.4em; margin-bottom: 1em; }
+      .float label { position: absolute; left: 0.6em; top: 1.9em; line-height: 1.3; color: #595959; pointer-events: none; }
+      .float:has(input:focus) label,
+      .float:has(input:not(:placeholder-shown)) label { top: 0; left: 0; font-size: 0.875em; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 22em; margin-bottom: 1em; }
+      input { display: block; width: 100%; box-sizing: border-box; font: inherit; line-height: 1.3; padding: 0.45em 0.6em; border: 2px solid #5e5c64; }
+      input::placeholder { color: #595959; opacity: 1; }
+      .search { display: flex; gap: 0.5em; max-width: 30em; margin-top: 2em; }
+      button { font: inherit; padding: 0.4em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery address</h1>
+      <!-- Correct pattern (3.3.2): every field keeps visible text that says what it is for while
+           it has a value.
+           - Full name: a floating label that sits in the field while it is empty and moves above
+             it on focus and while it has a value. It never hides.
+           - Postcode: an ordinary label above the field.
+           - Search: a single search field whose button says what it is for (G167). -->
+      <form id="address" action="#" novalidate>
+        <div class="float">
+          <label for="full-name">Full name</label>
+          <input id="full-name" name="full-name" type="text" autocomplete="name" placeholder=" " />
+        </div>
+        <div class="field">
+          <label for="ok-postcode">Postcode</label>
+          <input id="ok-postcode" name="postcode" type="text" autocomplete="postal-code" />
+        </div>
+        <button type="submit">Save address</button>
+      </form>
+      <form role="search" action="#" class="search">
+        <input id="help-search" name="q" type="search" aria-label="Search the help pages" placeholder="Search the help pages" />
+        <button type="submit">Search</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById('address').addEventListener('submit', (event) => {
+        event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

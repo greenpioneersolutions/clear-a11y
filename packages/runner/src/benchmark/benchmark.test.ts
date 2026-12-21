@@ -1,7 +1,9 @@
 import { createFinding, type ExpectedPage, type Finding } from '@clear-a11y/core';
 import {
   benchmarkToMarkdown,
+  namesInstance,
   pagePathOf,
+  questionsPerPage,
   runBenchmark,
   scoreBenchmark,
   selectorsMatch,
@@ -179,6 +181,195 @@ describe('scoreBenchmark', () => {
     ]);
     // A missed issue counts as expected under each criterion it lists.
     expect(r.bySc['2.4.11']).toEqual({ expected: 1, matched: 0, recall: 0 });
+  });
+
+  it('lists likely and needs-review findings on barrier pages that match no expected issue', () => {
+    const r = scoreBenchmark(
+      expected,
+      new Map([
+        [
+          'keyboard/order.html',
+          [
+            // Matches order#1: not listed.
+            finding('keyboard/order.html', '#country', ['2.4.3'], 'likely', 'engine-keyboard'),
+            finding('keyboard/order.html', '#dialog', ['2.1.2'], 'likely', 'engine-keyboard'),
+            finding('keyboard/order.html', '#help', ['3.3.2'], 'needs-review', 'engine-at'),
+            // An unmatched violation is a false positive, not listed here.
+            finding('keyboard/order.html', '#banner', ['1.4.3']),
+          ],
+        ],
+        // Correct-pattern pages report everything as noise instead.
+        ['static/ok.html', [finding('static/ok.html', 'p', ['1.4.3'], 'likely')]],
+      ]),
+    );
+    expect(r.unmatchedFindings).toEqual([
+      {
+        page: 'keyboard/order.html',
+        ruleId: 'keyboard/rule',
+        selector: '#dialog',
+        tier: 'likely',
+        wcag: ['2.1.2'],
+        state: 'default',
+        message: 'msg',
+      },
+      {
+        page: 'keyboard/order.html',
+        ruleId: 'at/rule',
+        selector: '#help',
+        tier: 'needs-review',
+        wcag: ['3.3.2'],
+        state: 'default',
+        message: 'msg',
+      },
+    ]);
+    expect(r.falsePositives.map((f) => f.selector)).toEqual(['#banner']);
+    expect(r.correctPatternNoise.map((f) => f.selector)).toEqual(['p']);
+    const md = benchmarkToMarkdown(r);
+    expect(md).toContain('## Unmatched findings (likely and needs-review)');
+    expect(md).toContain(
+      '- `keyboard/order.html`\n  - keyboard/rule [likely] on `#dialog` (2.1.2)',
+    );
+    expect(md).toContain('  - at/rule [needs-review] on `#help` (3.3.2)');
+  });
+
+  it('reports precision of every tier, by criterion, and questions per page', () => {
+    const r = scoreBenchmark(
+      expected,
+      new Map([
+        [
+          'static/img.html',
+          [
+            finding('static/img.html', 'img#hero', ['1.1.1']),
+            finding('static/img.html', '#other', ['1.4.3'], 'likely'),
+            finding('static/img.html', '#hero', ['1.1.1'], 'needs-review'),
+            finding('static/img.html', '#x', ['1.3.1'], 'needs-review'),
+          ],
+        ],
+        [
+          'keyboard/order.html',
+          [
+            finding('keyboard/order.html', '#country', ['2.4.3'], 'likely', 'engine-keyboard'),
+            finding('keyboard/order.html', '#submit', ['2.4.7'], 'needs-review', 'engine-keyboard'),
+          ],
+        ],
+        [
+          'static/ok.html',
+          [
+            finding('static/ok.html', 'p', ['1.4.3'], 'needs-review'),
+            finding('static/ok.html', 'p', ['1.4.3'], 'likely'),
+          ],
+        ],
+      ]),
+      { now: new Date(0) },
+    );
+    expect(r.precisionByTier).toEqual({
+      violation: { total: 1, matched: 1, unmatched: 0, onCorrectPatternPages: 0, precision: 1 },
+      likely: { total: 3, matched: 1, unmatched: 1, onCorrectPatternPages: 1, precision: 0.333 },
+      'needs-review': {
+        total: 4,
+        matched: 2,
+        unmatched: 1,
+        onCorrectPatternPages: 1,
+        precision: 0.5,
+      },
+    });
+    // The violation row agrees with the headline violation precision.
+    expect(r.precisionByTier?.violation.precision).toBe(r.violation.precision);
+    expect(r.precisionBySc).toEqual({
+      '1.1.1': {
+        violation: { total: 1, matched: 1, precision: 1 },
+        'needs-review': { total: 1, matched: 1, precision: 1 },
+      },
+      '1.3.1': { 'needs-review': { total: 1, matched: 0, precision: 0 } },
+      '1.4.3': {
+        likely: { total: 2, matched: 0, precision: 0 },
+        'needs-review': { total: 1, matched: 0, precision: 0 },
+      },
+      '2.4.3': { likely: { total: 1, matched: 1, precision: 1 } },
+      '2.4.7': { 'needs-review': { total: 1, matched: 1, precision: 1 } },
+    });
+    expect(Object.keys(r.precisionBySc ?? {})).toEqual([
+      '1.1.1',
+      '1.3.1',
+      '1.4.3',
+      '2.4.3',
+      '2.4.7',
+    ]);
+    expect(r.questionsPerPage).toEqual({
+      pages: 3,
+      pagesWithQuestions: 3,
+      questions: 4,
+      mean: 1.333,
+      max: 2,
+      maxPage: 'static/img.html',
+    });
+    expect(r.instanceRecall).toEqual({ expected: 3, matched: 3, recall: 1, pageLevel: 0 });
+    expect(r.issueTypeRecall).toEqual({ expected: 3, matched: 3, recall: 1 });
+
+    const md = benchmarkToMarkdown(r);
+    expect(md).toContain('| Precision of `likely` (reporting only) | 33.3% (1/3) |');
+    expect(md).toContain('| Precision of `needs-review` (reporting only) | 50.0% (2/4) |');
+    expect(md).toContain(
+      '| Review questions per page | mean 1.33, max 2 (`static/img.html`); 4 on 3 of 3 pages |',
+    );
+    expect(md).toContain('| Instance recall | 100.0% (3/3) |');
+    expect(md).toContain('| Recall by issue type | 100.0% (3/3) |');
+    expect(md).toContain('## Precision by tier');
+    expect(md).toContain('no threshold fails CI yet');
+    expect(md).toContain('| likely | 33.3% | 1/3 | 1 | 1 |');
+    expect(md).toContain('| 1.4.3 | Contrast (Minimum) | – | 0.0% (0/2) | 0.0% (0/1) |');
+  });
+
+  it('counts instance recall only for issues that name an element, and types per page and criterion', () => {
+    const page: ExpectedPage = {
+      page: 'external/contrast.html',
+      title: 'contrast',
+      correctPattern: false,
+      scope: ['1.4.3'],
+      issues: [
+        { id: 'c#page', wcag: ['1.4.3'], selector: '*', layer: 'static', description: 'any' },
+        { id: 'c#a', wcag: ['1.4.3'], selector: '#a', layer: 'static', description: 'a' },
+        { id: 'c#b', wcag: ['1.4.3'], selector: '#b', layer: 'static', description: 'b' },
+      ],
+    };
+    const r = scoreBenchmark(
+      [page],
+      new Map([
+        [
+          page.page,
+          [
+            finding(page.page, '#a', ['1.4.3'], 'likely'),
+            // Outside the source's scope: not scored, but a reviewer still answers it.
+            finding(page.page, '#c', ['2.4.7'], 'needs-review'),
+          ],
+        ],
+      ]),
+    );
+    expect(r.recall).toBe(0.667);
+    expect(r.instanceRecall).toEqual({ expected: 2, matched: 1, recall: 0.5, pageLevel: 1 });
+    expect(r.issueTypeRecall).toEqual({ expected: 1, matched: 1, recall: 1 });
+    expect(r.outsideScope).toBe(1);
+    expect(r.precisionByTier?.['needs-review'].total).toBe(0);
+    expect(r.precisionByTier?.['needs-review'].precision).toBeNull();
+    expect(r.questionsPerPage?.questions).toBe(1);
+    expect(benchmarkToMarkdown(r)).toContain(
+      '| Instance recall | 50.0% (1/2); 1 page-level issues left out |',
+    );
+  });
+
+  it('tells instance-level issues from page-level ones', () => {
+    expect(namesInstance({ selector: '#hero' })).toBe(true);
+    expect(namesInstance({ selector: '#last-name | #country' })).toBe(true);
+    expect(namesInstance({ selector: '*' })).toBe(false);
+    expect(namesInstance({ selector: '#a | *' })).toBe(false);
+    expect(questionsPerPage([])).toEqual({
+      pages: 0,
+      pagesWithQuestions: 0,
+      questions: 0,
+      mean: 0,
+      max: 0,
+      maxPage: null,
+    });
   });
 
   it('reports null precision with no violations and zero recall with no findings', () => {

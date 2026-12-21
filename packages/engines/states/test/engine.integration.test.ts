@@ -7,7 +7,9 @@ import {
   fixturesExpectedDir,
   seededExpectedFiles,
 } from '@clear-a11y/test-utils';
+import { ensureHelpers } from '@clear-a11y/browser';
 import { createStatesEngine } from '../src/index.js';
+import { imageSwapControls } from '../src/lib/image-swap-in-page.js';
 import { decodePng } from '../src/lib/png.js';
 
 const harness = fixtureHarness();
@@ -262,6 +264,45 @@ describe('engine-states (integration)', () => {
     expect(f.evidence.data).toMatchObject({ kind: 'instruction', hues: ['green'] });
   });
 
+  it('asks about images that change picture but keep their alt text (F20, #191)', async () => {
+    const findings = await run('states/alt-not-updated.html');
+    for (const selector of ['#gallery-photo', '#lamp-photo']) {
+      const f = expectFinding(findings, { ruleId: 'states/alt-not-updated', selector });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+    }
+    expectNoFinding(await run('states/alt-not-updated-ok.html'), {
+      ruleId: 'states/alt-not-updated',
+    });
+    // Pausing an animation shows a still frame of the same picture: its alt rightly stays.
+    expectNoFinding(await run('visual/animated-image-without-pause-ok.html'), {
+      ruleId: 'states/alt-not-updated',
+    });
+  });
+
+  it('presses gallery controls only, not app-shell buttons that open a dialog (F20)', async () => {
+    // The HTML report's "Search the report" button sits a level above the whole app, which holds
+    // a screenshot crop. Pressing it opened a modal that stayed open for the later checks.
+    const fx = await harness.open('blank.html');
+    await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Shell</title></head>
+      <body><div class="app">
+        <div class="bar"><button type="button" id="search">Search</button></div>
+        <div class="cols"><nav aria-label="Sections"><a href="#a">A</a></nav>
+          <div class="view"><figure><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" alt="Crop"></figure></div>
+        </div>
+      </div>
+      <div class="gallery"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" alt="Front">
+        <button type="button" id="next">Next</button>
+        <button type="button" id="share" aria-haspopup="dialog">Share</button>
+      </div></body></html>`);
+    await ensureHelpers(fx.page);
+    const controls = await fx.page.evaluate(imageSwapControls, {
+      selectors: ['#search', '#next', '#share'],
+      max: 6,
+    });
+    expect(controls).toEqual(['#next']);
+  });
+
   it('finds aria-expanded that never updates', async () => {
     const findings = await run('states/expanded-state-mismatch.html');
     for (const selector of ['#acc-returns', '#acc-delivery']) {
@@ -320,6 +361,49 @@ describe('engine-states (integration)', () => {
         .map((s) => `states/context-change-on-input ${s}`)
         .sort(),
     );
+  });
+
+  it('finds labels that disappear once the field has a value (3.3.2, #201)', async () => {
+    const findings = await run('states/vanishing-label.html');
+    const city = expectFinding(findings, { ruleId: 'states/vanishing-label', selector: '#city' });
+    expect(city.tier).toBe('likely');
+    expect(city.wcag).toEqual(['3.3.2']);
+    expect(city.evidence.data?.['kind']).toBe('label');
+    expect(city.evidence.data?.['lost']).toEqual(['Town or city']);
+    const postcode = expectFinding(findings, {
+      ruleId: 'states/vanishing-label',
+      selector: '#postcode',
+    });
+    expect(postcode.evidence.data?.['kind']).toBe('placeholder');
+    expect(postcode.evidence.data?.['lost']).toEqual(['Postcode']);
+  });
+
+  it('keeps floating labels that move above the field, and G167 search buttons (3.3.2)', async () => {
+    expectNoFinding(await run('states/vanishing-label-ok.html'), {
+      ruleId: 'states/vanishing-label',
+    });
+  });
+
+  it('finds formats stated only in errors, and patterns no text explains (3.3.2, #201)', async () => {
+    const findings = await run('states/format-cue-missing.html');
+    for (const selector of ['#dob', '#password']) {
+      const f = expectFinding(findings, { ruleId: 'states/format-cue-missing', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.page.state).toBe('form-empty#account');
+      expect(f.evidence.data?.['phase']).toBe('after-submit');
+    }
+    const password = expectFinding(findings, {
+      ruleId: 'states/format-cue-missing',
+      selector: '#password',
+    });
+    expect((password.evidence.data?.['rules'] as { kind: string }[]).map((r) => r.kind)).toEqual([
+      'length',
+      'charset',
+    ]);
+    const ni = expectFinding(findings, { ruleId: 'states/format-cue-missing', selector: '#ni' });
+    expect(ni.tier).toBe('needs-review');
+    expect(ni.page.state).toBe('default');
+    expect(ni.question).toMatch(/\?$/);
   });
 
   it.each(correctPatternPages)('reports nothing on the correct-pattern page %s', async (page) => {

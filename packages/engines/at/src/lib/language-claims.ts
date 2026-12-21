@@ -8,15 +8,19 @@ import { closeLanguages, primaryLanguage, type LanguageAssessment } from './cont
  */
 
 /** Where a language claim comes from. */
-export type ClaimSource = 'content-language' | 'hreflang' | 'og:locale' | 'url-path';
+export type ClaimSource =
+  'content-language' | 'http-header' | 'hreflang' | 'og:locale' | 'url-path';
 
 /**
- * Claims an author makes on purpose about this one page: `<meta http-equiv="content-language">`
- * and a `<link rel="alternate" hreflang>` that points at the page itself. `og:locale` is often a
- * template default and a path segment such as `/fr/` is only a convention, so each of those needs
- * a second source to count.
+ * Claims that count on their own when the text can't settle the page's language: the ones an
+ * author or server makes about this one page. `<meta http-equiv="content-language">`, the
+ * `Content-Language` response header naming one language, and a `<link rel="alternate" hreflang>`
+ * that points at the page itself. `og:locale` is often a template default and a path segment such
+ * as `/fr/` is only a convention, so each of those needs a second source to count. None of them
+ * outweighs `lang` when the text agrees with it: `lang` on `<html>` wins over the header and the
+ * meta element (W3C, "HTTP headers, meta elements and language information").
  */
-const STRONG: ReadonlySet<ClaimSource> = new Set(['content-language', 'hreflang']);
+const STRONG: ReadonlySet<ClaimSource> = new Set(['content-language', 'http-header', 'hreflang']);
 
 export interface LanguageClaim {
   source: ClaimSource;
@@ -36,6 +40,30 @@ export interface RawClaimSources {
   ogLocale: string[];
   /** Every `<link rel="alternate" hreflang href>`, with `href` resolved to an absolute URL. */
   alternates: Array<{ hreflang: string; href: string }>;
+  /**
+   * The main document's `Content-Language` response header (`ctx.documentResponse`), when the
+   * page was loaded by navigation and is in its default state. Not read in the page.
+   */
+  httpContentLanguage?: string;
+}
+
+/**
+ * The claim sources with the response header added (`withResponseHeader`). The header describes
+ * the document as the server sent it, so it is only added for the page's default state: after a
+ * click or a language switch, script may have changed the page and its `lang`. When the page's own
+ * claims couldn't be read, the header still counts, on its own.
+ */
+export function withResponseHeader(
+  sources: RawClaimSources | undefined,
+  url: string,
+  header: string | undefined,
+): RawClaimSources | undefined {
+  const value = header?.trim();
+  if (!value) return sources;
+  return {
+    ...(sources ?? { url, contentLanguage: [], ogLocale: [], alternates: [] }),
+    httpContentLanguage: value,
+  };
 }
 
 /**
@@ -131,6 +159,8 @@ export function pathLanguage(url: string): { value: string; lang: string } | nul
  * The page's language claims other than `lang`, at most one per source:
  * - `content-language`: `<meta http-equiv="content-language">` naming one language (a list such as
  *   "en, fr" names the audience, not the page's language, so it is ignored, as browsers do);
+ * - `http-header`: the `Content-Language` response header naming one language (a list is the
+ *   audience too);
  * - `hreflang`: the `<link rel="alternate">` whose `href` is this page, when they agree;
  * - `og:locale`: the Open Graph locale (`fr_FR`);
  * - `url-path`: a language segment in the path (`/fr/`).
@@ -151,6 +181,8 @@ export function languageClaims(sources: RawClaimSources): LanguageClaim[] {
     'content-language',
     sources.contentLanguage.filter((v) => !v.includes(',')),
   );
+  const header = sources.httpContentLanguage?.trim();
+  one('http-header', header && !header.includes(',') ? [header] : []);
   const here = comparableUrl(sources.url);
   one(
     'hreflang',
@@ -249,6 +281,7 @@ export function combineClaims(
 
 const SOURCE_LABELS: Record<ClaimSource, string> = {
   'content-language': '<meta http-equiv="content-language">',
+  'http-header': 'the Content-Language response header',
   hreflang: 'the page\'s own <link rel="alternate" hreflang>',
   'og:locale': 'og:locale',
   'url-path': 'the address',
@@ -257,4 +290,33 @@ const SOURCE_LABELS: Record<ClaimSource, string> = {
 /** "<meta http-equiv="content-language"> says "fr", og:locale says "fr_FR"" for a message. */
 export function describeClaims(claims: readonly LanguageClaim[]): string {
   return claims.map((c) => `${SOURCE_LABELS[c.source]} says "${c.value}"`).join(', ');
+}
+
+/** How much the response header moves a page-language finding's confidence, either way. */
+export const HEADER_CONFIDENCE_STEP = 0.05;
+
+/**
+ * A page-language finding's confidence with the `Content-Language` response header taken into
+ * account. The header names one language (`claims` holds at most one `http-header` claim):
+ * - the language the finding found (`found`): the server agrees with the text, so confidence goes
+ *   up a step;
+ * - `lang`'s language (`declared`): the server agrees with `lang`, so confidence that `lang` is
+ *   wrong goes down a step.
+ * The tier never changes: the header is a weaker signal than `lang` and the text. The result stays
+ * between 0.3 and 0.9.
+ */
+export function confidenceWithHeader(
+  confidence: number,
+  claims: readonly LanguageClaim[],
+  declared: string,
+  found: string,
+): number {
+  const header = claims.find((c) => c.source === 'http-header');
+  if (!header) return confidence;
+  const step = closeLanguages(header.lang, found)
+    ? HEADER_CONFIDENCE_STEP
+    : closeLanguages(header.lang, declared)
+      ? -HEADER_CONFIDENCE_STEP
+      : 0;
+  return Math.min(0.9, Math.max(0.3, Math.round((confidence + step) * 100) / 100));
 }

@@ -6,6 +6,53 @@ export interface Ratio {
   recall: number;
 }
 
+/**
+ * Precision of one tier: findings that match an expected issue / all findings of the tier.
+ * `unmatched` are findings on barrier pages that match no expected issue; `onCorrectPatternPages`
+ * are findings on correct-pattern pages. Both count against precision. For `likely` and
+ * `needs-review` it is a lower bound: an unmatched finding may be a real barrier that has no
+ * expected entry yet. Reporting only; no threshold gates CI (#187).
+ */
+export interface TierPrecision {
+  total: number;
+  matched: number;
+  unmatched: number;
+  onCorrectPatternPages: number;
+  /** null when the run has no findings of this tier. */
+  precision: number | null;
+}
+
+/** Findings of one tier citing one criterion, and how many of them match an expected issue. */
+export interface TierCount {
+  total: number;
+  matched: number;
+  precision: number | null;
+}
+
+/** Review questions (`needs-review` findings) per scanned page. Reporting only. */
+export interface QuestionsPerPage {
+  /** Scanned pages, correct-pattern pages included. */
+  pages: number;
+  pagesWithQuestions: number;
+  questions: number;
+  mean: number;
+  max: number;
+  /** The first page, in page order, with `max` questions; null when no page has any. */
+  maxPage: string | null;
+}
+
+/**
+ * Recall over expected issues that name the failing element (selector other than `*`): each is
+ * one failing instance. `pageLevel` counts the issues left out. `recall` is null when no issue
+ * names an element.
+ */
+export interface InstanceRecall {
+  expected: number;
+  matched: number;
+  recall: number | null;
+  pageLevel: number;
+}
+
 /** A page view that reported a gap: the page's short name (fixture path or `source/page`), state and viewport. */
 export interface BenchmarkGapView {
   page: string;
@@ -56,6 +103,26 @@ export interface BenchmarkResult {
   };
   findings: { total: number; byTier: Record<Tier, number> };
   /**
+   * Precision of every tier (`violation` repeats `violation.precision`). Reporting only, no
+   * threshold. Absent in results recorded before it existed.
+   */
+  precisionByTier?: Record<Tier, TierPrecision>;
+  /**
+   * Precision of each tier by WCAG success criterion: a finding counts under every criterion it
+   * cites, as matched when it matches any expected issue. Tiers with no findings for a criterion
+   * are omitted. Absent in results recorded before it existed.
+   */
+  precisionBySc?: Record<string, Partial<Record<Tier, TierCount>>>;
+  /** `needs-review` findings per scanned page. Absent in results recorded before it existed. */
+  questionsPerPage?: QuestionsPerPage;
+  /** Recall per failing element, where the expected entries name one. Absent in older results. */
+  instanceRecall?: InstanceRecall;
+  /**
+   * Recall per issue type: a page and an issue's primary criterion, found when any of its issues
+   * was matched. Absent in results recorded before it existed.
+   */
+  issueTypeRecall?: Ratio;
+  /**
    * Recall per WCAG success criterion. An issue counts under every criterion it lists, and as
    * matched under a criterion only when a matching finding cites it (see `criteria.ts`), so these
    * rows can add up to more than `expectedIssues`. Results recorded before #187 counted only the
@@ -86,6 +153,22 @@ export interface BenchmarkResult {
     ruleId: string;
     selector: string;
     tier: Tier;
+    message: string;
+  }>;
+  /**
+   * `likely` and `needs-review` findings on pages with seeded barriers that match no expected issue,
+   * page by page in page order, with the state they were found in. Unmatched `violation` findings
+   * are `falsePositives`, and findings on correct-pattern pages are `correctPatternNoise`. They are
+   * not scored: the list shows a refresh what a rule reports beyond the expected entries, to decide
+   * whether a page needs one. Absent in results recorded before it existed.
+   */
+  unmatchedFindings?: Array<{
+    page: string;
+    ruleId: string;
+    selector: string;
+    tier: Exclude<Tier, 'violation'>;
+    wcag: string[];
+    state: string;
     message: string;
   }>;
   /** Findings of any tier on correct-pattern pages (noise that erodes trust). */

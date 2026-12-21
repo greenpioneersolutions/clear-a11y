@@ -1,0 +1,6 @@
+{
+  "page": "states/format-cue-missing-ok.html",
+  "title": "Create an account: formats shown before input",
+  "correctPattern": true,
+  "issues": []
+}

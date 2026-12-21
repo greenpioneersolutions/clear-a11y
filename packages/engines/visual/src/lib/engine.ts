@@ -11,7 +11,7 @@ import { checkMotion } from './motion.js';
 import { checkOrientation } from './orientation.js';
 import { ensureProbe } from './probe.js';
 import { checkReflow } from './reflow.js';
-import { checkTextResize } from './resize.js';
+import { checkTextResize, checkZoomShortcuts } from './resize.js';
 import { checkTextSpacing } from './spacing.js';
 import { checkTargetSize } from './targets.js';
 
@@ -69,11 +69,17 @@ export function createVisualEngine(): Engine {
           () => checkHoverContent(run, discoverHoverTriggers, hoverMemory),
         ],
         [config.orientation && ctx.state === 'default', 'orientation', () => checkOrientation(run)],
-        // Last: it may click a pause control.
+        // Near the end: it may click a pause control.
         [
           config.animatedImages && ctx.state === 'default',
           'animated images',
           () => checkAnimatedImages(run),
+        ],
+        // Last: the page may answer the zoom keys with a zoom of its own.
+        [
+          config.textResize && ctx.state === 'default',
+          'zoom shortcuts',
+          () => checkZoomShortcuts(run),
         ],
       ];
       for (const [enabled, name, phase] of phases) {

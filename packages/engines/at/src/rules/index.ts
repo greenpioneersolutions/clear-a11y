@@ -1,4 +1,9 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { iconFontNoNameRule } from './icon-font-no-name.js';
+import { canvasNoAlternativeRule } from './canvas-no-alternative.js';
+import { svgNoNameRule } from './svg-no-name.js';
+import { backgroundImageContentRule } from './background-image-content.js';
+import { imageHiddenInformativeRule } from './image-hidden-informative.js';
 import { statusMessagePolitenessRule } from './status-message-politeness.js';
 import { autocompleteConflictRule } from './autocomplete-conflict.js';
 import { layoutTableReadingOrderRule } from './layout-table-reading-order.js';
@@ -65,6 +70,11 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  iconFontNoNameRule,
+  canvasNoAlternativeRule,
+  svgNoNameRule,
+  backgroundImageContentRule,
+  imageHiddenInformativeRule,
   statusMessagePolitenessRule,
   autocompleteConflictRule,
   layoutTableReadingOrderRule,
