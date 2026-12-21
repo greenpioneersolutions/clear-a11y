@@ -338,6 +338,49 @@ describe('engine-states (integration)', () => {
     );
   });
 
+  it('finds labels that disappear once the field has a value (3.3.2, #201)', async () => {
+    const findings = await run('states/vanishing-label.html');
+    const city = expectFinding(findings, { ruleId: 'states/vanishing-label', selector: '#city' });
+    expect(city.tier).toBe('likely');
+    expect(city.wcag).toEqual(['3.3.2']);
+    expect(city.evidence.data?.['kind']).toBe('label');
+    expect(city.evidence.data?.['lost']).toEqual(['Town or city']);
+    const postcode = expectFinding(findings, {
+      ruleId: 'states/vanishing-label',
+      selector: '#postcode',
+    });
+    expect(postcode.evidence.data?.['kind']).toBe('placeholder');
+    expect(postcode.evidence.data?.['lost']).toEqual(['Postcode']);
+  });
+
+  it('keeps floating labels that move above the field, and G167 search buttons (3.3.2)', async () => {
+    expectNoFinding(await run('states/vanishing-label-ok.html'), {
+      ruleId: 'states/vanishing-label',
+    });
+  });
+
+  it('finds formats stated only in errors, and patterns no text explains (3.3.2, #201)', async () => {
+    const findings = await run('states/format-cue-missing.html');
+    for (const selector of ['#dob', '#password']) {
+      const f = expectFinding(findings, { ruleId: 'states/format-cue-missing', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.page.state).toBe('form-empty#account');
+      expect(f.evidence.data?.['phase']).toBe('after-submit');
+    }
+    const password = expectFinding(findings, {
+      ruleId: 'states/format-cue-missing',
+      selector: '#password',
+    });
+    expect((password.evidence.data?.['rules'] as { kind: string }[]).map((r) => r.kind)).toEqual([
+      'length',
+      'charset',
+    ]);
+    const ni = expectFinding(findings, { ruleId: 'states/format-cue-missing', selector: '#ni' });
+    expect(ni.tier).toBe('needs-review');
+    expect(ni.page.state).toBe('default');
+    expect(ni.question).toMatch(/\?$/);
+  });
+
   it.each(correctPatternPages)('reports nothing on the correct-pattern page %s', async (page) => {
     expectNoFinding(await run(page));
   });

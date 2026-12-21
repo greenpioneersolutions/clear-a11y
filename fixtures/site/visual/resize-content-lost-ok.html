@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your account: menu behind a button when zoomed</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .layout { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 16px; }
+      #account-nav ul { margin: 0; padding: 0; list-style: none; }
+      #account-nav a { color: #0b4f9c; display: inline-block; padding: 4px 0; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      main { max-width: 40rem; }
+      main h1 { margin-top: 0; }
+      #menu-button { display: none; }
+      /* Correct pattern: below 800 CSS px the account menu moves behind a button that really
+         opens it, so every link stays reachable at 200% zoom and at 320 CSS px (1.4.4, 1.4.10). */
+      @media (max-width: 800px) {
+        .layout { flex-direction: column; }
+        #menu-button { display: inline-block; align-self: flex-start; }
+        #account-nav { display: none; }
+        #account-nav.open { display: block; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="account-nav">
+        Account menu
+      </button>
+      <nav id="account-nav" aria-label="Account">
+        <ul>
+          <li><a href="./orders.html">Orders</a></li>
+          <li><a href="./returns.html">Returns</a></li>
+          <li><a href="./addresses.html">Addresses</a></li>
+          <li><a href="./payment.html">Payment methods</a></li>
+        </ul>
+      </nav>
+      <main>
+        <h1>Your account</h1>
+        <p>Welcome back. Your last order was delivered on Tuesday.</p>
+      </main>
+    </div>
+    <script>
+      const button = document.getElementById('menu-button');
+      const nav = document.getElementById('account-nav');
+      button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        nav.classList.toggle('open', open);
+      });
+    </script>
+  </body>
+</html>

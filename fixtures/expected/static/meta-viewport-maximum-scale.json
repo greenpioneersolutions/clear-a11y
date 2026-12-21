@@ -1,0 +1,15 @@
+{
+  "page": "static/meta-viewport-maximum-scale.html",
+  "title": "Timetable: zoom capped at 100%",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/meta-viewport-maximum-scale#1",
+      "wcag": ["1.4.4"],
+      "selector": "meta",
+      "layer": "static",
+      "description": "The viewport meta tag sets maximum-scale=1, so people can't zoom in past 100% on a phone or tablet, far short of 200%.",
+      "ruleId": "static/meta-viewport"
+    }
+  ]
+}
