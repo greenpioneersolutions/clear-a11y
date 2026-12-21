@@ -9,6 +9,7 @@ import {
   clientRectOf,
   compositeActive,
   focusedSelector,
+  forcedColorsActive,
   hasFocus,
   installStableStyles,
   nextFrames,
@@ -213,6 +214,44 @@ async function withUnfocused(
       await new Promise((resolve) => setTimeout(resolve, MIN_PRESS_GAP_MS));
       await page.evaluate(refocus, stop.selector);
     }
+  }
+}
+
+/** What measuring a stop again with forced colors emulated gave. */
+export type ForcedColorsResult =
+  /** The measurement, made with `forced-colors: active` emulated. */
+  | { kind: 'measured'; m: FocusMeasure }
+  /** Not measured: the stop couldn't be (see `measureFocusIndicator`), or the page already
+   * renders in forced colors mode, so the normal measurement covered it. */
+  | { kind: 'skipped' }
+  /** The browser didn't apply the emulation: the check can't run on this page. */
+  | { kind: 'unsupported' };
+
+/**
+ * Measures a focused stop's indicator again with `forced-colors: active` emulated (#192,
+ * keyboard/focus-not-visible-forced-colors), the way a Windows contrast theme renders the page:
+ * box shadows are dropped and author colors are replaced with system colors. Same measurement as
+ * `measureFocusIndicator` (the crop, then the whole viewport when the crop shows nothing). The
+ * emulation is switched off again afterwards, and the stop is left focused.
+ */
+export async function measureForcedColors(
+  page: Page,
+  stop: WalkStop,
+  pad: number,
+): Promise<ForcedColorsResult> {
+  if (await page.evaluate(forcedColorsActive)) return { kind: 'skipped' };
+  try {
+    try {
+      await page.emulateMedia({ forcedColors: 'active' });
+    } catch {
+      return { kind: 'unsupported' };
+    }
+    if (!(await page.evaluate(forcedColorsActive))) return { kind: 'unsupported' };
+    const m = await measureFocusIndicator(page, stop, pad);
+    return m ? { kind: 'measured', m } : { kind: 'skipped' };
+  } finally {
+    await page.emulateMedia({ forcedColors: null }).catch(() => undefined);
+    await page.evaluate(nextFrames).catch(() => undefined);
   }
 }
 

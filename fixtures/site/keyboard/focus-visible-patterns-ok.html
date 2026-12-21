@@ -7,10 +7,11 @@
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
       .actions { display: flex; gap: 12px; list-style: none; padding: 0; }
-      /* Correct pattern 1: a component-library button whose ring is a two-color box-shadow (C40). */
+      /* Correct pattern 1: a component-library button whose ring is a two-color box-shadow (C40),
+         with a transparent outline that forced colors mode repaints when it drops the shadow. */
       .btn { font: inherit; padding: 6px 16px; border: 1px solid #1a5fb4; border-radius: 6px; background: #1a5fb4; color: #fff; }
       .btn:focus { outline: none; }
-      .btn:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1a1a1a; }
+      .btn:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1a1a1a; outline: 2px solid transparent; }
       .tiles { display: flex; gap: 16px; list-style: none; padding: 0; }
       /* Correct pattern 2: the ring is drawn by a ::after box around the link. */
       .tile a { position: relative; display: inline-block; padding: 8px 12px; color: #1a1a1a; }

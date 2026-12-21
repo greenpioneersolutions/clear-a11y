@@ -117,6 +117,7 @@ Each element is in at most one finding for being invisible while focused, and on
 - Stops completely covered by sticky content are reported by `keyboard/focus-obscured` instead.
 - Controls that lose focus as soon as Tab reaches them (a script calls `blur()`) are not measured: [`keyboard/focus-removed`](focus-removed.md) reports them (failure F55).
 - Inside an iframe, only the frame's box on the parent page is compared, so a missing indicator there is `needs-review`, never `violation`.
+- Stops are measured in normal colors. An indicator drawn only with a box shadow or a background color disappears in forced colors mode (Windows contrast themes); [`keyboard/focus-not-visible-forced-colors`](focus-not-visible-forced-colors.md) asks about those.
 
 ## Examples
 
