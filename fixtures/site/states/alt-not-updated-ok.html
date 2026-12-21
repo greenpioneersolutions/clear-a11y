@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: waxed cotton jacket</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Waxed cotton jacket</h1>
+      <!-- Correct pattern (1.1.1, F20): the script that swaps the picture also sets its alt text. -->
+      <div class="gallery">
+        <img id="gallery-photo" src="../_assets/image-set/jacket-front.svg" width="240" height="240" alt="Waxed cotton jacket, front, zipped" />
+        <div>
+          <button type="button" id="show-back" data-src="../_assets/image-set/jacket-back.svg" data-alt="Waxed cotton jacket, back, with a storm flap">Back view</button>
+          <button type="button" id="show-lining" data-src="../_assets/image-set/jacket-lining.svg" data-alt="Waxed cotton jacket, open to show the tartan lining">Lining</button>
+        </div>
+      </div>
+      <h2>Goes well with</h2>
+      <div class="carousel">
+        <img id="lamp-photo" src="../_assets/image-set/lamp-desk.svg" width="240" height="240" alt="Brass desk lamp" />
+        <button type="button" id="next-lamp">Next suggestion</button>
+      </div>
+    </main>
+    <script>
+      const photo = document.getElementById('gallery-photo');
+      for (const button of document.querySelectorAll('[data-src]')) {
+        button.addEventListener('click', () => {
+          photo.src = button.dataset.src;
+          photo.alt = button.dataset.alt;
+        });
+      }
+      const lamps = [
+        ['lamp-desk.svg', 'Brass desk lamp'],
+        ['lamp-floor.svg', 'Tall floor lamp with a linen shade'],
+        ['lamp-pendant.svg', 'Glass pendant lamp'],
+      ];
+      let lamp = 0;
+      document.getElementById('next-lamp').addEventListener('click', () => {
+        lamp = (lamp + 1) % lamps.length;
+        const img = document.getElementById('lamp-photo');
+        img.src = `../_assets/image-set/${lamps[lamp][0]}`;
+        img.alt = lamps[lamp][1];
+      });
+    </script>
+  </body>
+</html>

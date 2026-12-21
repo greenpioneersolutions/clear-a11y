@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: header</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      .icon { font-family: "Trail Icons", sans-serif; }
+      .search::before { content: "\e8b6" / ""; font-family: "Trail Icons", sans-serif; margin-right: 0.25em; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern (1.1.1): the icon-font glyph is hidden (aria-hidden, or CSS content with
+           an empty alternative) and the control is named by words people can see and say. -->
+      <button id="basket-button" type="button"><span class="icon" aria-hidden="true">&#xF07A;</span> Basket</button>
+      <a id="search-link" class="search" href="/search">Search</a>
+    </header>
+    <main>
+      <h1>Trail running shoes</h1>
+      <p>Light, grippy and made for wet rock.</p>
+    </main>
+  </body>
+</html>
