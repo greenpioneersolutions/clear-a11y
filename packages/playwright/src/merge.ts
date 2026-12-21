@@ -12,8 +12,10 @@ import {
 } from '@clear-a11y/core';
 import {
   finalizeFindings,
+  incomingLinkTitlePass,
   incompleteFamiliesField,
   siteTitlePass,
+  type PageLinksView,
   type PageTitleView,
 } from '@clear-a11y/runner';
 
@@ -42,6 +44,13 @@ export interface ScanPayload {
    * was not part of the scans, and in older attachments.
    */
   titleViews?: PageTitleView[];
+  /**
+   * The links each page in `titleViews` shows, with their text, read once per page (2.4.2, #203).
+   * The reporter gives each page the text of links on the other pages of the run that point at
+   * it, as evidence for its title (`incomingLinkTitlePass`). Absent with `titleViews`, and in older
+   * attachments.
+   */
+  pageLinks?: PageLinksView[];
   /** Screenshot crops by report-relative path (`artifacts/<name>.png`), base64. */
   artifacts: Record<string, string>;
 }
@@ -76,6 +85,8 @@ export function mergePages(pages: readonly ScannedPage[]): ScannedPage[] {
   return [...byKey.values()];
 }
 
+const compare = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+
 const uniqueBy = <T>(items: readonly T[], key: (item: T) => string): T[] => {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -90,13 +101,15 @@ const uniqueBy = <T>(items: readonly T[], key: (item: T) => string): T[] => {
  * Merges the scans of many tests into one: findings deduplicated by their stable id (the copy
  * with the highest confidence wins, as in a CLI scan), pages merged by URL and viewport, errors, resolved findings and checked records
  * deduplicated. With title views, the titles of every test's pages are compared as one scan's
- * are (`siteTitlePass`); the merged payload keeps no title views.
+ * are (`siteTitlePass`), and the text of links on the pages of every test that point at a page is
+ * evidence for its title (`incomingLinkTitlePass`); the merged payload keeps no title views or links.
  */
 export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
   const all = emptyPayload();
   const incompletePages: IncompletePage[] = [];
   const incompleteFamilies: OptInFamily[] = [];
   const titleViews: PageTitleView[] = [];
+  const pageLinks: PageLinksView[] = [];
   for (const p of payloads) {
     all.findings.push(...p.findings);
     all.pages.push(...p.pages);
@@ -107,13 +120,23 @@ export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
     incompletePages.push(...(p.incompletePages ?? []));
     incompleteFamilies.push(...(p.incompleteFamilies ?? []));
     titleViews.push(...(p.titleViews ?? []));
+    pageLinks.push(...(p.pageLinks ?? []));
     Object.assign(all.artifacts, p.artifacts);
   }
   // Titles compared across every test's pages: shared titles, one question per shared title (#203).
   // Tests finish in any order, so pages are taken in address order: a finding about several pages
   // lands on the same page (with the same id) in every run.
-  const byUrl = [...titleViews].sort((x, y) => (x.url < y.url ? -1 : x.url > y.url ? 1 : 0));
-  const findings = byUrl.length ? siteTitlePass(all.findings, byUrl) : all.findings;
+  // Then what links on the pages of every test call each page, as evidence for its title (#203
+  // lead 2). Links are taken in address order too (the same page read by two tests in the order of
+  // its links), so the evidence and the questions are the same in every run.
+  const byUrl = [...titleViews].sort((x, y) => compare(x.url, y.url));
+  const linksByUrl = pageLinks
+    .map((p) => ({ p, key: `${p.url}\u0000${JSON.stringify(p.links)}` }))
+    .sort((x, y) => compare(x.key, y.key))
+    .map(({ p }) => p);
+  const findings = byUrl.length
+    ? incomingLinkTitlePass(siteTitlePass(all.findings, byUrl), byUrl, linksByUrl)
+    : all.findings;
   return {
     ...all,
     findings: finalizeFindings(findings),
