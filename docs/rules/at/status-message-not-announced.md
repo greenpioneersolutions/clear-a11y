@@ -67,6 +67,10 @@ Use `role="alert"` only for urgent, time-sensitive messages.
 - Correct pattern (help text that is the focused button's own description, through `aria-describedby` and `aria-description`): [`fixtures/site/at/status-message-described-ok.html`](../../../fixtures/site/at/status-message-described-ok.html)
 - An unrelated announcement and a hidden status region: [`fixtures/site/at/status-message-unmatched.html`](../../../fixtures/site/at/status-message-unmatched.html), correct pattern (a reworded, visually hidden announcement, and an announcement about the button pressed with a tally that changes next to it) [`fixtures/site/at/status-message-unmatched-ok.html`](../../../fixtures/site/at/status-message-unmatched-ok.html)
 
+## In your own Playwright tests
+
+The probes never sign in, submit real forms or check out. Your tests do: wrap an action in [`a11y.status()`](../../playwright.md#status-messages-after-an-action) from `@clear-a11y/playwright` and the same recorder and the same matching run around it, on the test's own page, so a "Message sent" or "Order placed" confirmation the probes can't reach is checked too. Findings carry the same rule id and tier.
+
 ## Not covered yet
 
-Timed messages that no action starts (a session warning), successful submits ("Message sent", which the probes never trigger on purpose), and confirmation with a real screen reader. Whether a message that was announced has the right urgency is a separate question: [`at/status-message-politeness`](status-message-politeness.md). See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204).
+Timed messages that no action starts (a session warning), successful submits the scan itself would have to make ("Message sent": the probes never trigger them on purpose; a Playwright test can, see above), and confirmation with a real screen reader. Whether a message that was announced has the right urgency is a separate question: [`at/status-message-politeness`](status-message-politeness.md). See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204).

@@ -26,10 +26,11 @@ import { installListenerSpy } from './listener-spy.js';
 import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
 import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
+import { settleStatus } from './status-check.js';
 import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
-import { installTransientWatcher, type WatchedMessage } from './transient-messages.js';
+import { installTransientWatcher } from './transient-messages.js';
 
 /** The document an action started in, marked so a replacement is told apart. */
 type ActDocument = Document & { __clearA11yActing?: boolean };
@@ -161,33 +162,9 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
           Math.min(lateMessageMs, lateBudgetMs - this.lateSpentMs, this.deadline - Date.now()),
         )
       : 0;
-    const out = await this.page.evaluate(
-      async ([q, m, lateMs]) => {
-        const at = window.__clearA11yAt!;
-        const tw = window.__clearA11yTransient;
-        await at.quiet(q, m);
-        const start = performance.now();
-        let waited = 0;
-        if (tw && lateMs > 0) {
-          const sleep = () => new Promise<void>((r) => setTimeout(r, 50));
-          let elapsed = 0;
-          while (elapsed < lateMs && tw.due(lateMs - elapsed)) {
-            await sleep();
-            elapsed = performance.now() - start;
-          }
-          if (elapsed > 0) await at.quiet(q, Math.max(q, m));
-          waited = performance.now() - start;
-        }
-        return {
-          report: at.report(),
-          messages: tw ? tw.report(m + waited) : [],
-          waited,
-        };
-      },
-      [settleMs, maxSettleMs, late] as const,
-    );
+    const out = await settleStatus(this.page, { settleMs, maxSettleMs, lateMs: late });
     this.lateSpentMs += out.waited;
-    return { report: out.report, messages: out.messages as WatchedMessage[] };
+    return { report: out.report, messages: out.messages };
   }
 
   /**
