@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileArtifactSink, memoryArtifactSink } from './artifacts.js';
 import { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
 import type { PageContext } from './types.js';
-import { resolveInside } from './server.js';
+import { parseHeaderFile, resolveInside } from './server.js';
 import { createPageContext, isSameDocument } from './session.js';
 
 describe('toPlaywrightSelector', () => {
@@ -133,5 +133,34 @@ describe('createPageContext', () => {
     const ctx = createPageContext({ ...base, reportIncomplete: (reason) => seen.push(reason) });
     ctx.reportIncomplete?.('time-budget');
     expect(seen).toEqual(['time-budget']);
+  });
+});
+
+describe('parseHeaderFile', () => {
+  it('reads a JSON object of header names and string values, lower-casing the names', () => {
+    expect(parseHeaderFile('{ "Content-Language": "fr", "x-note": "a b" }')).toEqual({
+      'content-language': 'fr',
+      'x-note': 'a b',
+    });
+  });
+
+  it('drops non-strings, bad names, line breaks and framing headers', () => {
+    expect(
+      parseHeaderFile(
+        JSON.stringify({
+          'content-length': '1',
+          'Transfer-Encoding': 'chunked',
+          'bad name': 'x',
+          'x-split': 'a\r\nset-cookie: b',
+          'x-number': 3,
+          'content-language': 'de',
+        }),
+      ),
+    ).toEqual({ 'content-language': 'de' });
+  });
+
+  it('returns nothing for text that is not a JSON object', () => {
+    for (const text of ['', 'nope', '[]', 'null', '"fr"'])
+      expect(parseHeaderFile(text)).toEqual({});
   });
 });

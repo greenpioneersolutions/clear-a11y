@@ -46,6 +46,7 @@ Languages the detector knows: Amharic, Arabic, Azerbaijani, Belarusian, Bulgaria
 Pages often say what language they are in somewhere besides `lang`. When the text couldn't settle it (too little text, all capitalised words, a language the detector doesn't know, or a detector result too close to call), the rule reads these claims:
 
 - `<meta http-equiv="content-language" content="fr">`, when it names one language (a list such as `"en, fr"` describes the audience, and browsers ignore it);
+- the `Content-Language` HTTP response header of the page's document, when it names one language (a list such as `de, en` describes the audience too). It is read only in the page's default state, as the server sent it: after a click or a language switch, script may have changed the text and `lang`;
 - the `hreflang` of a `<link rel="alternate">` that points at the page itself (ignoring the `#fragment` and a trailing slash);
 - `<meta property="og:locale" content="fr_FR">`;
 - a language in one of the first two path segments of the address: `/fr/`, `/fr-ca/`, `/shop/de-de/`. Two-letter words and abbreviations that are often not languages (`/it/`, `/my/`, `/id/`, `/hr/`, `/no/` and others) don't count.
@@ -53,9 +54,11 @@ Pages often say what language they are in somewhere besides `lang`. When the tex
 It asks about the page when the claims name another language and either:
 
 - the detector leaned towards that same language but too narrowly to report on the text alone (any one claim is enough), or
-- the claims are strong enough on their own: a `content-language` or `hreflang` claim, or two sources naming the same language, with more sources naming it than agree with `lang`.
+- the claims are strong enough on their own: a `content-language` meta element, a `Content-Language` header or an `hreflang` claim, or two sources naming the same language, with more sources naming it than agree with `lang`.
 
-When the text matches `lang`, the claims are ignored: stale metadata isn't a 3.1.1 problem, and the text is what the screen reader reads. The `Content-Language` response header isn't read yet.
+When the text matches `lang`, the claims are ignored: stale metadata isn't a 3.1.1 problem, and the text is what the screen reader reads.
+
+The header is a weaker signal than `lang`. Browsers use it only when the page sets no language of its own, and `lang` on `<html>` wins over it (W3C, [HTTP headers, meta elements and language information](https://www.w3.org/International/questions/qa-http-and-lang)). So it never overrides a text check and never raises the tier. It only moves the confidence of a finding a step (0.05): up when the header names the language the finding found, down when it agrees with `lang`.
 
 ### Language switchers in single-page apps
 
@@ -107,7 +110,7 @@ The detector: `likely` when the text has 60 letters or more, `lang`'s language s
 - `detector`: the detected language (`detected`), the declared language's score as a share of the detected one (`scoreRatio`), and the detector and its database (`detector`).
 - `claims` and `claims+detector`: the language the claims name (`claimed`), and for `claims+detector` the detector's reading and score share.
 
-`claims` lists the page's other language claims (`source` and `value`) that agree with the language found, on every basis.
+`claims` lists the page's other language claims (`source` and `value`; the response header is `http-header`) that agree with the language found, on every basis. `contentLanguageHeader` holds the `Content-Language` header when it named one language, whether or not it agreed.
 
 A finding from a language switcher points at the switcher and has `trigger: "language-switcher"`, how it was switched (`control`: `button` for a switcher on the page, `menu` for an item in a menu, `select` for an option of a `<select>`), the switcher's selector and name (`switcher`, `switcherName`; for a select, the name is the option's label), the language it switches to (`target`), and the script or detector data above for the page after the switch. Findings from menus and selects are in the `language#<code>` state. Its `fix` says to set `lang` in the switcher's handler.
 
@@ -130,7 +133,7 @@ Set `lang` on `<html>` to the language most of the page is written in, and mark 
 </html>
 ```
 
-When the page also sets `content-language`, `og:locale` or `hreflang`, make them agree with `lang`.
+When the page also sets `content-language`, `og:locale` or `hreflang`, or the server sends a `Content-Language` header, make them agree with `lang`.
 
 ### Set `lang` from the active locale
 
@@ -207,3 +210,4 @@ document.documentElement.lang = newLocale; // for example 'fr' or 'pt-BR'
 - Barrier found by pressing a language switcher: [`fixtures/site/at/page-language-switcher.html`](../../../fixtures/site/at/page-language-switcher.html) (a "Français" button rewrites the page in French and leaves `lang="en"`), with its correct pattern [`page-language-switcher-ok.html`](../../../fixtures/site/at/page-language-switcher-ok.html), whose switcher sets `document.documentElement.lang`
 - Barriers found through the state explorer, each with its correct pattern (`-ok`), whose switcher sets `document.documentElement.lang`: a "Français" item in a collapsed "Language" menu ([`page-language-switcher-menu.html`](../../../fixtures/site/at/page-language-switcher-menu.html)), and a "Français" option in a `<select>` that rewrites the text in place ([`page-language-switcher-select.html`](../../../fixtures/site/at/page-language-switcher-select.html))
 - Barrier found by the page's other claims: [`fixtures/site/at/page-language-claims.html`](../../../fixtures/site/at/page-language-claims.html) (a French welcome page marked `lang="en"`, whose `content-language`, own `hreflang` link and `og:locale` say French), with its correct pattern [`page-language-claims-ok.html`](../../../fixtures/site/at/page-language-claims-ok.html)
+- Barrier found by the response header: [`fixtures/site/at/page-language-header.html`](../../../fixtures/site/at/page-language-header.html) (a French welcome page marked `lang="en"`, served with `Content-Language: fr` from its `.headers.json` sidecar), with its correct pattern [`page-language-header-ok.html`](../../../fixtures/site/at/page-language-header-ok.html)

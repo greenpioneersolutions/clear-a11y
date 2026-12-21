@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-style-groups.html",
+  "title": "Guide: sixty links, and only the footer loses its focus outline",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-style-groups#1",
+      "wcag": ["2.4.7"],
+      "selector": "#footer-about | #footer-privacy | #footer-terms | #footer-contact",
+      "layer": "keyboard",
+      "description": "The four footer links share a focus style with outline: none and no replacement, after 56 links that all show focus. One finding covers the style.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

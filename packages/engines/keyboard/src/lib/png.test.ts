@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { decodePng } from './png.js';
+import { decodePng, encodePng } from './png.js';
 
 /** Encodes raw filtered scanlines as a PNG (CRCs are not checked by the decoder). */
 function encode(width: number, height: number, colorType: number, scanlines: number[][]): Buffer {
@@ -55,5 +55,14 @@ describe('decodePng', () => {
 
   it('rejects non-PNG input', () => {
     expect(() => decodePng(Buffer.from('nope'))).toThrow(/not a PNG/);
+  });
+});
+
+describe('encodePng', () => {
+  it('round-trips through decodePng', () => {
+    const data = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 9, 9, 9, 255]);
+    const img = decodePng(encodePng({ width: 2, height: 2, data }));
+    expect(img).toMatchObject({ width: 2, height: 2 });
+    expect(Array.from(img.data)).toEqual(Array.from(data));
   });
 });

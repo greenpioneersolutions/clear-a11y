@@ -62,6 +62,15 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-not-visible-ok.html',
       'keyboard/focus-shift-only-ok.html',
       'keyboard/focus-invisible-stop-ok.html',
+      'keyboard/focus-visible-widgets-ok.html',
+      'keyboard/focus-visible-patterns-ok.html',
+      // Arrow-key focus inside widgets (#192): every item they move to shows focus.
+      'widgets/tabs-selected-state-ok.html',
+      'widgets/listbox-keyboard-ok.html',
+      'widgets/combobox-keyboard-ok.html',
+      'widgets/tree-keyboard-ok.html',
+      'widgets/grid-keyboard-ok.html',
+      'widgets/radio-group-keyboard-ok.html',
       'keyboard/focus-obscured-ok.html',
       'keyboard/keyboard-trap-ok.html',
       'keyboard/keyboard-trap-video-ok.html',
@@ -470,13 +479,82 @@ describe('engine-keyboard (integration)', () => {
     });
   });
 
-  it('finds focus indicators that were removed', async () => {
+  it('finds focus indicators that were removed, once for the shared style', async () => {
     const findings = await scan('keyboard/focus-not-visible.html');
-    for (const selector of ['#link-home', '#link-pricing', '#link-contact']) {
-      const f = expectFinding(findings, { ruleId: 'keyboard/focus-not-visible', selector });
-      expect(f.tier).toBe('violation');
-      expect(f.evidence.screenshot).toMatch(/^memory:/);
-    }
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#link-home',
+    });
+    expect(f.tier).toBe('violation');
+    expect(f.evidence.screenshot).toMatch(/^memory:/);
+    // #192 item 3: unfocused, focused and the changed pixels side by side, and the CSS behind it.
+    expect(f.evidence.data).toMatchObject({
+      screenshotFocusPanels: true,
+      sameStyle: { stops: 3, selectors: ['#link-pricing', '#link-contact'] },
+      focusStyleRules: [
+        expect.objectContaining({ selector: 'nav a:focus', removesOutline: true, focusRule: true }),
+      ],
+    });
+    expect(f.message).toContain('2 more controls with the same focus style look the same');
+    expect(f.message).toContain('The outline is removed by `nav a:focus { outline: none }`');
+    expect(summary(findings)).toEqual(['keyboard/focus-not-visible [violation] #link-home']);
+  });
+
+  it('reports each failing focus style once, after sixty links (#192 item 4)', async () => {
+    const findings = await scan('keyboard/focus-style-groups.html');
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#footer-about',
+    });
+    expect(f.tier).toBe('violation');
+    expect(f.evidence.data).toMatchObject({
+      sameStyle: {
+        stops: 4,
+        selectors: ['#footer-privacy', '#footer-terms', '#footer-contact'],
+      },
+      // The topic links share one visible style: two were measured, the rest skipped.
+      unmeasuredStops: { sameStyle: 54, budget: 0 },
+    });
+    expect(summary(findings)).toEqual(['keyboard/focus-not-visible [violation] #footer-about']);
+  });
+
+  it('finds focus styles on hover only and outlines clipped by the card', async () => {
+    const findings = await scan('keyboard/focus-visible-patterns.html');
+    expect(summary(findings)).toEqual([
+      'keyboard/focus-not-visible [violation] #chip-waterproof',
+      'keyboard/focus-not-visible [violation] #card-ridge',
+    ]);
+    const chip = expectFinding(findings, { selector: '#chip-waterproof' });
+    expect(chip.message).toContain('`.chip:focus { outline: none }`');
+  });
+
+  it('finds items arrow keys move to inside widgets that show no focus (#192)', async () => {
+    const findings = await scan('keyboard/focus-visible-widgets.html');
+    const tab = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#tab-team',
+    });
+    expect(tab.tier).toBe('likely');
+    expect(tab.evidence.data).toMatchObject({
+      composite: 'roving',
+      key: 'ArrowRight',
+      next: '#tab-business',
+    });
+    const option = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#size-42',
+    });
+    expect(option.tier).toBe('likely');
+    expect(option.evidence.data).toMatchObject({
+      composite: 'activedescendant',
+      key: 'ArrowDown',
+      widget: '#size-list',
+      next: '#size-43',
+    });
+    expect(summary(findings)).toEqual([
+      'keyboard/focus-not-visible [likely] #tab-team',
+      'keyboard/focus-not-visible [likely] #size-42',
+    ]);
   });
 
   it('asks for review of a faint focus outline', async () => {
@@ -510,18 +588,21 @@ describe('engine-keyboard (integration)', () => {
     });
     expect(skip.tier).toBe('likely');
     expect(skip.evidence.data).toMatchObject({ hidden: 'clipped', viewportChangedPixels: 0 });
-    for (const selector of ['#drawer-home', '#drawer-shop', '#drawer-contact']) {
-      const f = expectFinding(findings, { ruleId: 'keyboard/focus-not-visible', selector });
-      expect(f.tier).toBe('likely');
-      expect(f.evidence.data).toMatchObject({ hidden: 'off-screen' });
-    }
+    // The drawer's links share a style: one finding lists them all (#192 item 4).
+    const drawer = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#drawer-home',
+    });
+    expect(drawer.tier).toBe('likely');
+    expect(drawer.evidence.data).toMatchObject({
+      hidden: 'off-screen',
+      sameStyle: { stops: 3, selectors: ['#drawer-shop', '#drawer-contact'] },
+    });
     // One element, one finding: the skip link works, so no skip-link rule reports it as well.
     // The four stops in a row are also one finding about order (2.4.3 only, #196).
     expect(summary(findings)).toEqual([
       'keyboard/focus-not-visible [likely] #skip',
       'keyboard/focus-not-visible [likely] #drawer-home',
-      'keyboard/focus-not-visible [likely] #drawer-shop',
-      'keyboard/focus-not-visible [likely] #drawer-contact',
       'keyboard/focus-invisible-run [likely] #skip',
     ]);
   });
@@ -543,8 +624,6 @@ describe('engine-keyboard (integration)', () => {
     });
     expect(summary(findings)).toEqual([
       'keyboard/focus-not-visible [likely] #drawer-home',
-      'keyboard/focus-not-visible [likely] #drawer-gallery',
-      'keyboard/focus-not-visible [likely] #drawer-contact',
       'keyboard/focus-invisible-run [likely] #drawer-home',
     ]);
   });

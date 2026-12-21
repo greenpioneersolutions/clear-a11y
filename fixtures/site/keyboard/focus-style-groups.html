@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guide: sixty links, and only the footer loses its focus outline</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .topics { list-style: none; padding: 0; }
+      a { color: #1a5fb4; }
+      a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      footer ul { display: flex; gap: 24px; list-style: none; padding: 0; }
+      /* Seeded barrier (2.4.7): the footer links lose the outline the rest of the page has, with
+         nothing in its place. They come after 56 links that all show focus. */
+      footer a:focus { outline: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Help guide</h1>
+      <p>Every topic in the guide, from setting up an account to billing.</p>
+      <ul class="topics">
+          <li><a href="guide/creating-an-account.html">Creating an account</a></li>
+          <li><a href="guide/choosing-a-password.html">Choosing a password</a></li>
+          <li><a href="guide/turning-on-two-step-sign-in.html">Turning on two-step sign-in</a></li>
+          <li><a href="guide/changing-your-email-address.html">Changing your email address</a></li>
+          <li><a href="guide/closing-your-account.html">Closing your account</a></li>
+          <li><a href="guide/inviting-people-to-a-team.html">Inviting people to a team</a></li>
+          <li><a href="guide/removing-someone-from-a-team.html">Removing someone from a team</a></li>
+          <li><a href="guide/team-roles-and-permissions.html">Team roles and permissions</a></li>
+          <li><a href="guide/transferring-ownership.html">Transferring ownership</a></li>
+          <li><a href="guide/creating-a-project.html">Creating a project</a></li>
+          <li><a href="guide/archiving-a-project.html">Archiving a project</a></li>
+          <li><a href="guide/restoring-an-archived-project.html">Restoring an archived project</a></li>
+          <li><a href="guide/project-templates.html">Project templates</a></li>
+          <li><a href="guide/importing-from-a-spreadsheet.html">Importing from a spreadsheet</a></li>
+          <li><a href="guide/exporting-your-data.html">Exporting your data</a></li>
+          <li><a href="guide/tasks-and-subtasks.html">Tasks and subtasks</a></li>
+          <li><a href="guide/due-dates-and-reminders.html">Due dates and reminders</a></li>
+          <li><a href="guide/recurring-tasks.html">Recurring tasks</a></li>
+          <li><a href="guide/assigning-tasks.html">Assigning tasks</a></li>
+          <li><a href="guide/task-comments.html">Task comments</a></li>
+          <li><a href="guide/mentioning-people.html">Mentioning people</a></li>
+          <li><a href="guide/attaching-files.html">Attaching files</a></li>
+          <li><a href="guide/file-size-limits.html">File size limits</a></li>
+          <li><a href="guide/labels-and-colors.html">Labels and colors</a></li>
+          <li><a href="guide/filtering-by-label.html">Filtering by label</a></li>
+          <li><a href="guide/saved-views.html">Saved views</a></li>
+          <li><a href="guide/board-view.html">Board view</a></li>
+          <li><a href="guide/calendar-view.html">Calendar view</a></li>
+          <li><a href="guide/timeline-view.html">Timeline view</a></li>
+          <li><a href="guide/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+          <li><a href="guide/notifications-by-email.html">Notifications by email</a></li>
+          <li><a href="guide/notifications-on-your-phone.html">Notifications on your phone</a></li>
+          <li><a href="guide/quiet-hours.html">Quiet hours</a></li>
+          <li><a href="guide/daily-summary-emails.html">Daily summary emails</a></li>
+          <li><a href="guide/connecting-a-calendar.html">Connecting a calendar</a></li>
+          <li><a href="guide/connecting-a-chat-app.html">Connecting a chat app</a></li>
+          <li><a href="guide/webhooks.html">Webhooks</a></li>
+          <li><a href="guide/the-public-api.html">The public API</a></li>
+          <li><a href="guide/api-rate-limits.html">API rate limits</a></li>
+          <li><a href="guide/personal-access-tokens.html">Personal access tokens</a></li>
+          <li><a href="guide/single-sign-on.html">Single sign-on</a></li>
+          <li><a href="guide/audit-log.html">Audit log</a></li>
+          <li><a href="guide/data-retention.html">Data retention</a></li>
+          <li><a href="guide/where-your-data-is-stored.html">Where your data is stored</a></li>
+          <li><a href="guide/billing-and-invoices.html">Billing and invoices</a></li>
+          <li><a href="guide/changing-your-plan.html">Changing your plan</a></li>
+          <li><a href="guide/tax-and-vat-numbers.html">Tax and VAT numbers</a></li>
+          <li><a href="guide/refunds.html">Refunds</a></li>
+          <li><a href="guide/student-discounts.html">Student discounts</a></li>
+          <li><a href="guide/nonprofit-discounts.html">Nonprofit discounts</a></li>
+          <li><a href="guide/accessibility-statement.html">Accessibility statement</a></li>
+          <li><a href="guide/reporting-a-problem.html">Reporting a problem</a></li>
+          <li><a href="guide/printing-a-project.html">Printing a project</a></li>
+          <li><a href="guide/language-settings.html">Language settings</a></li>
+          <li><a href="guide/time-zones.html">Time zones</a></li>
+          <li><a href="guide/contacting-support.html">Contacting support</a></li>
+      </ul>
+    </main>
+    <footer>
+      <ul>
+        <li><a id="footer-about" href="about.html">About us</a></li>
+        <li><a id="footer-privacy" href="privacy.html">Privacy</a></li>
+        <li><a id="footer-terms" href="terms.html">Terms of use</a></li>
+        <li><a id="footer-contact" href="contact.html">Contact</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>
