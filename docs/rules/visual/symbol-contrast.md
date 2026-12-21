@@ -26,7 +26,7 @@ People with low vision, and anyone on a dim or glare-affected screen. If they ca
 
 ## How it's measured
 
-1. **Candidates.** Elements whose own text is up to 8 characters with no letter and no digit in any script. Color emoji are left out: they are painted in their own colors, not the CSS color. Symbol-only content is a candidate on any background, including a plain solid one. It takes only the candidate slots (`visual.maxContrastCandidates`) that text on images, gradients and overlaps leaves free.
+1. **Candidates.** Elements whose own text is up to 8 characters with no letter and no digit in any script. Color emoji are left out: they are painted in their own colors, not the CSS color. Symbol-only content is a candidate on any background, including a plain solid one. It is measured after text on images, gradients and overlaps and after placeholders and generated text (see the order in [`visual/contrast-over-background`](contrast-over-background.md#how-its-measured)). Symbols with the same color, opacity and solid CSS background, and the same "alone" answer, are measured once and the result stands for each of them (`sameColorsAs` in the evidence), so a page with fifty identical arrow links costs one capture.
 2. **Two screenshots**, shown and with `color: transparent`, exactly as for [`visual/contrast-over-background`](contrast-over-background.md). Each glyph pixel's color (with alpha and effective opacity) is composited over the real pixel behind it and compared.
 3. **Verdict.**
    - The 10th percentile reaches 3:1: a verified pass for SC 1.4.3 and 1.4.11 is recorded ([ADR 0003](../../adr/0003-engine-pass-records.md)) when the screenshot covered the whole symbol and at least 20 glyph pixels were measured. The runner then drops axe's `static/color-contrast` question for the same element.
@@ -36,7 +36,7 @@ People with low vision, and anyone on a dim or glare-affected screen. If they ca
 
 It is never `violation`, because SC 1.4.11 exempts symbols that are not needed to understand the content (pure decoration), which pixels can't judge.
 
-Evidence: median, 10th percentile and worst ratio, the 3:1 threshold, the symbol's color, its background kind (`solid`, `background-image`, `overlap`, `obscured`), whether it is alone, and a screenshot crop.
+Evidence: median, 10th percentile and worst ratio, the 3:1 threshold, the symbol's color, its background kind (`solid`, `background-image`, `overlap`, `obscured`), whether it is alone, and a screenshot crop. The fix names the nearest color with the same hue that reaches 3:1 and the CSS rule that sets the color now, as described for [`visual/contrast-over-background`](contrast-over-background.md).
 
 **Limits.** Symbols drawn with `::before` or `::after`, icon fonts that use letters as ligatures (`<span class="material-icons">close</span>` reads as text), SVG icons and images are not measured here. Icon-only buttons are also measured by [`visual/non-text-contrast`](non-text-contrast.md).
 

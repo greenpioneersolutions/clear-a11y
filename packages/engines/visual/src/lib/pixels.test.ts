@@ -1,7 +1,10 @@
 import { contrastRatio } from './color.js';
 import {
   diffMask,
+  fillContrast,
+  glyphBackgrounds,
   glyphContrast,
+  glyphsOnFill,
   lineSamples,
   medianColor,
   percentile,
@@ -93,5 +96,93 @@ describe('pixels', () => {
       0, 10, 20, 30, 40,
     ]);
     expect(lineSamples(img, { x: -2, y: 0 }, { x: 1, y: 0 })).toHaveLength(2);
+  });
+});
+
+describe('gradient text (#188)', () => {
+  // A 10x1 strip: glyph pixels at x 2..7 on a white page; the gradient runs from black to white.
+  const page = image(10, 1, () => [255, 255, 255]);
+  const marked = image(10, 1, (x) => (x >= 2 && x <= 7 ? [255, 0, 255] : [255, 255, 255]));
+  const gradient = image(10, 1, (x) => {
+    const v = Math.round((x / 9) * 255);
+    return [v, v, v];
+  });
+
+  it('measures each glyph pixel by the gradient filling it, even where it matches the page', () => {
+    const mask = diffMask(marked, page);
+    expect(mask).toEqual([2, 3, 4, 5, 6, 7]);
+    const m = fillContrast(mask, gradient, page);
+    expect(m?.samples).toBe(6);
+    // The light end (x 7, about #c6c6c6) is the worst.
+    expect(m?.worst).toBeCloseTo(
+      contrastRatio({ r: 198, g: 198, b: 198 }, { r: 255, g: 255, b: 255 }),
+      1,
+    );
+    expect(m?.median ?? 0).toBeGreaterThan(m?.worst ?? Infinity);
+  });
+
+  it('gives nothing for an empty mask or images of different sizes', () => {
+    expect(fillContrast([], gradient, page)).toBeUndefined();
+    expect(
+      fillContrast(
+        [1],
+        image(3, 1, () => [0, 0, 0]),
+        page,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('samples the background under the glyphs', () => {
+    const bg = glyphBackgrounds([2, 3], gradient);
+    expect(bg.map((c) => c.r)).toEqual([57, 85]);
+    expect(
+      glyphBackgrounds(
+        Array.from({ length: 1000 }, (_, i) => i % 10),
+        page,
+        16,
+      ),
+    ).toHaveLength(16);
+  });
+});
+
+describe('generated text on its own box (#188)', () => {
+  // A 10x1 strip: a blue badge at x 2..7 over a pale photo. With the digit hidden, the badge's
+  // anti-aliased edges (x 1 and 8) rendered a few levels apart, so they are in the diff too.
+  const blue = { r: 11, g: 87, b: 208, a: 1 };
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  const behind = (x: number): [number, number, number] =>
+    x >= 2 && x <= 7 ? [11, 87, 208] : x === 1 || x === 8 ? [200, 205, 215] : [235, 230, 220];
+  const hidden = image(10, 1, behind);
+  const shown = image(10, 1, (x) =>
+    x >= 4 && x <= 5 ? [255, 255, 255] : x === 1 || x === 8 ? [206, 210, 220] : behind(x),
+  );
+
+  it('keeps only the glyph pixels on the box color', () => {
+    const diff = diffMask(shown, hidden);
+    expect(diff).toEqual([1, 4, 5, 8]);
+    expect(glyphsOnFill(diff, hidden, blue)).toEqual([4, 5]);
+    // Without the filter the edges pull the worst ratio down to the photo's.
+    expect(glyphContrast(diff, hidden, white)?.worst ?? Infinity).toBeLessThan(2);
+    expect(glyphContrast(glyphsOnFill(diff, hidden, blue), hidden, white)?.worst).toBeCloseTo(
+      contrastRatio(white, blue),
+      2,
+    );
+  });
+
+  it('allows a few levels of rendering difference from the CSS color', () => {
+    expect(
+      glyphsOnFill(
+        [0],
+        image(1, 1, () => [20, 80, 200]),
+        blue,
+      ),
+    ).toEqual([0]);
+    expect(
+      glyphsOnFill(
+        [0],
+        image(1, 1, () => [40, 87, 208]),
+        blue,
+      ),
+    ).toEqual([]);
   });
 });

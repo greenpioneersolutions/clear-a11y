@@ -66,6 +66,14 @@ const OK_PAGES = [
   'visual/contrast-in-frame-ok.html',
   // #188: symbols measured against 1.4.11's 3:1, including stars at 3.4:1.
   'visual/symbol-contrast-ok.html',
+  // #188: readable placeholders (three fields that share one style), readable ::before/::after
+  // text, counters and a required star (not words), and dark gradient text.
+  'visual/placeholder-contrast-ok.html',
+  'visual/generated-text-contrast-ok.html',
+  // #188: numbered badges drawn by ::before on their own color over a pale photo (the desktop
+  // focus view and the review overlay): the badge edges over the photo are not glyphs.
+  'visual/generated-text-badge-ok.html',
+  'visual/contrast-gradient-text-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -618,6 +626,91 @@ describe('engine-visual (integration)', () => {
         // 3.4:1 is below the 4.5:1 text bar and above the 3:1 non-text bar.
         expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeGreaterThan(3);
         expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeLessThan(4.5);
+      });
+
+      it('measures placeholders, a faint one and one faded with opacity', async () => {
+        const findings = await scan('visual/placeholder-contrast.html');
+        const email = expectFinding(findings, {
+          ruleId: 'visual/placeholder-contrast',
+          selector: '#newsletter-email',
+        });
+        expect(email.tier).toBe('violation');
+        expect(email.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          part: 'placeholder',
+          threshold: 4.5,
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+        });
+        expect(email.evidence.data?.['median']).toBeLessThan(2.5);
+        expect(email.fix).toContain('::placeholder');
+        const search = expectFinding(findings, {
+          ruleId: 'visual/placeholder-contrast',
+          selector: '#shop-search',
+        });
+        expect(search.evidence.data?.['median']).toBeLessThan(2);
+        expect(search.fix).toContain('Remove the opacity');
+      });
+
+      it('measures text added with ::before and ::after, and names the rule that colors it', async () => {
+        const findings = await scan('visual/generated-text-contrast.html');
+        const badge = expectFinding(findings, {
+          ruleId: 'visual/generated-text-contrast',
+          selector: '#ridge-runner',
+        });
+        expect(badge.tier).toBe('violation');
+        expect(badge.evidence.data).toMatchObject({ part: 'after', threshold: 4.5 });
+        expect(badge.evidence.data?.['colorRule']).toMatchObject({
+          selector: '[data-badge]::after',
+          property: 'color',
+          value: '#c4c4c4',
+        });
+        expect(badge.fix).toContain('`[data-badge]::after { color: #c4c4c4 }`');
+        const tag = expectFinding(findings, {
+          ruleId: 'visual/generated-text-contrast',
+          selector: '#fell-card',
+        });
+        expect(tag.evidence.data).toMatchObject({ part: 'before' });
+        expect(tag.evidence.data?.['median']).toBeLessThan(2);
+      });
+
+      it('measures gradient text from the gradient that fills its glyphs', async () => {
+        const f = expectFinding(await scan('visual/contrast-gradient-text.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#sale-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({ part: 'gradient', threshold: 3 });
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+        expect(f.fix).toContain('gradient colors');
+      });
+
+      it("records a pass for dark gradient text, settling axe's gradient question", async () => {
+        const passes = await passesOn('visual/contrast-gradient-text-ok.html');
+        expect(passes.find((p) => p.selector === '#sale-title')).toMatchObject({
+          ruleId: 'visual/contrast-over-background',
+          wcag: ['1.4.3'],
+          evidence: { data: { part: 'gradient' } },
+        });
+      });
+
+      it('never records a pass for a placeholder or generated text', async () => {
+        const passes = [
+          ...(await passesOn('visual/placeholder-contrast-ok.html')),
+          ...(await passesOn('visual/generated-text-contrast-ok.html')),
+        ];
+        expect(passes).toEqual([]);
+      });
+
+      it('names a suggested color and the CSS rule in the fix for text over an image', async () => {
+        const f = expectFinding(await scan('visual/contrast-over-image.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#hero-title',
+        });
+        expect(f.evidence.data).toMatchObject({
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+          colorRule: { selector: '#hero-title', property: 'color' },
+        });
+        expect(f.fix).toMatch(/The nearest color with the same hue is #[0-9a-f]{6}, darker/);
       });
 
       it('walks open shadow roots in tree order (the composed tree)', async () => {

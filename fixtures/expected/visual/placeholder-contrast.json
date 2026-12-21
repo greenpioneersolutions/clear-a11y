@@ -1,0 +1,23 @@
+{
+  "page": "visual/placeholder-contrast.html",
+  "title": "Stay in touch: faint placeholder text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/placeholder-contrast#1",
+      "wcag": ["1.4.3"],
+      "selector": "#newsletter-email",
+      "layer": "visual",
+      "description": "The email field's placeholder is light gray (#b5b5b5) on white: about 2:1, under the 4.5:1 that text needs.",
+      "ruleId": "visual/placeholder-contrast"
+    },
+    {
+      "id": "visual/placeholder-contrast#2",
+      "wcag": ["1.4.3"],
+      "selector": "#shop-search",
+      "layer": "visual",
+      "description": "The search field's placeholder is the text color faded to 20% opacity: about 1.5:1 on white.",
+      "ruleId": "visual/placeholder-contrast"
+    }
+  ]
+}

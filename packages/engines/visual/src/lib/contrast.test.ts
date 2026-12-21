@@ -5,6 +5,7 @@ import {
   checkNonTextContrast,
   clampClip,
   contrastGaps,
+  suggestionFor,
   isVerifiedPass,
   measureBoundary as measureOrUndefined,
   unmeasuredSidesMatch,
@@ -316,13 +317,16 @@ describe('contrastGaps (ADR 0026, #188)', () => {
     expect(contrastGaps({ truncated: false, unmeasured: 0 }, 0)).toEqual([]);
   });
 
-  it('reports the cap for both text rules when candidates were left over', () => {
+  it('reports the cap for every text rule when candidates were left over', () => {
     expect(contrastGaps({ truncated: true, unmeasured: 0 }, 0)).toEqual(
-      rules.map((ruleId) => ({ reason: 'cap', ruleId })),
+      [...rules, 'visual/placeholder-contrast', 'visual/generated-text-contrast'].map((ruleId) => ({
+        reason: 'cap',
+        ruleId,
+      })),
     );
   });
 
-  it('reports gradient text, transparent fills and unreadable colors as incomplete', () => {
+  it('reports outlined text, fills over clipped backgrounds and unreadable colors as incomplete', () => {
     const incomplete = rules.map((ruleId) => ({ reason: 'incomplete', ruleId }));
     expect(contrastGaps({ truncated: false, unmeasured: 2 }, 0)).toEqual(incomplete);
     expect(contrastGaps({ truncated: false, unmeasured: 0 }, 1)).toEqual(incomplete);
@@ -334,6 +338,32 @@ describe('contrastGaps (ADR 0026, #188)', () => {
       'incomplete',
       'cap',
       'cap',
+      'cap',
+      'cap',
     ]);
+  });
+});
+
+describe('suggestionFor (#188)', () => {
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  const gray = { r: 26, g: 26, b: 26, a: 1 };
+
+  it('suggests a color at the element opacity when one works', () => {
+    const s = suggestionFor(
+      { opacity: 1 },
+      { fg: { r: 190, g: 190, b: 190, a: 1 }, backgrounds: [white] },
+      4.5,
+    );
+    expect(s?.withoutOpacity).toBeUndefined();
+    expect(s?.direction).toBe('darker');
+  });
+
+  it('suggests a color without the opacity when the element is faded too far', () => {
+    const s = suggestionFor({ opacity: 0.2 }, { fg: gray, backgrounds: [white] }, 4.5);
+    expect(s?.withoutOpacity).toBe(0.2);
+  });
+
+  it('suggests nothing for gradient text, which has no one color', () => {
+    expect(suggestionFor({ opacity: 1 }, { backgrounds: [white] }, 4.5)).toBeUndefined();
   });
 });
