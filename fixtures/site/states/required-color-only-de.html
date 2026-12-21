@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Registrieren: Pflichtfelder nur rot markiert</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .field { display: flex; flex-direction: column; max-width: 100%; width: 22rem; margin-bottom: 16px; }
+      .field label { color: #1a1a1a; }
+      .field label.needed { color: #b3261e; }
+      input { box-sizing: border-box; max-width: 100%; border: 2px solid #5e5c64; padding: 4px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Konto anlegen</h1>
+      <!-- Seeded barrier (1.4.1, failure F81, #200): a German form. The labels of the two required
+           fields are red and the optional ones are near black. No asterisk, no "Pflichtfeld" or
+           "erforderlich" and no icon: only the colour says which fields must be filled in.
+           Expected findings: fixtures/expected/states/required-color-only-de.json -->
+      <form id="konto" action="#">
+        <p>Rot markierte Felder müssen ausgefüllt werden.</p>
+        <div class="field">
+          <label id="konto-name-label" class="needed" for="konto-name">Vollständiger Name</label>
+          <input id="konto-name" type="text" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label id="konto-email-label" class="needed" for="konto-email">E-Mail-Adresse</label>
+          <input id="konto-email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label id="konto-phone-label" for="konto-phone">Telefonnummer</label>
+          <input id="konto-phone" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label id="konto-company-label" for="konto-company">Firma</label>
+          <input id="konto-company" type="text" autocomplete="organization" />
+        </div>
+        <button type="submit">Konto anlegen</button>
+      </form>
+    </main>
+  </body>
+</html>

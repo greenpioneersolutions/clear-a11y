@@ -49,13 +49,15 @@ The canvas is reported when 2 to 8 colours remain and two or more of them are un
 
 It isn't reported when the legend's keys for those colours differ in shape or line style: the legend shows a cue besides colour, and the chart most likely draws it too. More than 8 colours is a picture, a heat map or a gradient. The screenshot is only read, never saved, so it is taken even with `--no-screenshots`.
 
+When a canvas would be reported, the engine loads the page once more with a small recorder that notes, for each canvas, the stroke colour, dash pattern (`setLineDash`) and line width of every line the page draws. The page draws exactly as before. Two look-alike colours are then told apart when every line of one differs from every line of the other: one dashed and the other solid (or a different dash pattern), or one at least twice as wide ([G111](https://www.w3.org/WAI/WCAG22/Techniques/general/G111)). A series drawn partly solid and partly dashed shares the solid style with a solid series, so the two are not told apart. The canvas isn't reported when every pair of look-alike colours is told apart this way. The page is loaded again only when a canvas would be reported, so most pages aren't. Colours the page never stroked (bars and areas are filled) keep their line style unknown, and markers and filled shapes aren't read.
+
 Up to 10 charts per page, of all three kinds.
 
 ## Tier
 
 - `likely` when a legend keys the series with swatches that differ only by colour, no series of the group has a direct label, and no data table sits next to the chart. Then the colour is the only key to the data. SVG charts and HTML bar charts only.
 - `needs-review` when some series are labelled and others aren't, a data table sits in the chart's figure or right after it, the legend keys differ in shape (a dashed line swatch for a solid line, say), or there is no legend at all. A person decides whether the colours carry information people would miss. The finding asks.
-- Canvas charts are always `needs-review`. The engine sees only their colours, not the line styles, markers, patterns or labels drawn on them.
+- Canvas charts are always `needs-review`. The engine sees their colours and the line styles the page drew with, but not markers, patterns or labels drawn on them.
 
 It is never a `violation`: the engine reads computed styles or pixels and can't rule out a cue it doesn't know about, such as text around the chart that names each series by position.
 
@@ -98,7 +100,7 @@ Colours that are 3:1 or more apart in lightness also count, but this only works 
 - `labelled`: how many series of the group have a direct label;
 - `table`: whether a data table sits next to the chart;
 - `series`: per series, its colour, how many marks it has, whether it is labelled, and the selector of one mark (not for a canvas);
-- for a canvas, `canvasColors`: every colour the engine read from it.
+- for a canvas, `canvasColors`: every colour the engine read from it; `lineStyles`: `same` when the page stroked the reported colours with the same dash pattern and width, `unknown` when it didn't stroke them or the recorder couldn't run; and `strokes`, when recorded: each stroke colour, dash pattern and width the page drew with (up to 20).
 
 ## Grayscale evidence
 
@@ -110,5 +112,6 @@ All the 1.4.1 findings of engine-states that are `likely` or `needs-review` carr
 - Correct pattern: [`fixtures/site/states/chart-color-only-ok.html`](../../../fixtures/site/states/chart-color-only-ok.html): solid, dashed and dotted lines labelled at their ends; solid and hatched bars; and a dark and a light line 3.35:1 apart in lightness.
 - Barrier: [`fixtures/site/states/chart-color-only-canvas.html`](../../../fixtures/site/states/chart-color-only-canvas.html): a canvas line chart keyed by coloured squares in an HTML legend, and a canvas named as a line chart with no legend (both `needs-review`).
 - Correct pattern: [`fixtures/site/states/chart-color-only-canvas-ok.html`](../../../fixtures/site/states/chart-color-only-canvas-ok.html): canvas lines in solid, dashed and dotted styles with a legend that draws them, and a dark and a light line.
+- Correct pattern: [`fixtures/site/states/chart-color-only-canvas-dashed-ok.html`](../../../fixtures/site/states/chart-color-only-canvas-dashed-ok.html): a red solid line and a green dashed line that look alike in grayscale, keyed by plain squares and the words "solid line" and "dashed line". Only the recorded line styles tell the engine that they differ.
 - Barrier: [`fixtures/site/states/chart-color-only-html.html`](../../../fixtures/site/states/chart-color-only-html.html): a grouped bar chart of `<div>` bars in purple and orange, keyed by coloured squares (`likely`).
 - Correct pattern: [`fixtures/site/states/chart-color-only-html-ok.html`](../../../fixtures/site/states/chart-color-only-html-ok.html): solid next to hatched bars, and bars that say their series in text.

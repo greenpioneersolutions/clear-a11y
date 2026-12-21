@@ -1,5 +1,5 @@
-import type { RuleMeta } from '@clear-a11y/core';
-import { stateColorChannels, type FieldLook } from './error-color-only.js';
+import { parseColor, type RuleMeta } from '@clear-a11y/core';
+import { isSuccessColor, stateColorChannels, type FieldLook } from './error-color-only.js';
 
 export const errorNotInTextRule: RuleMeta = {
   id: 'states/error-not-in-text',
@@ -43,10 +43,42 @@ export function detectErrorNotInText(input: ErrorNotInTextInput): boolean {
   return becameInvalid || (input.styleChanged && !input.focused && !input.turnedGreen);
 }
 
-/** True when `after` shows a green that `before` didn't, and no red, orange or amber. */
+/**
+ * Pure: a green as `isSuccessColor` reads it, or a pale green tint too light for it: green the
+ * largest channel, at least 8 above the smallest, hue 75° to 165°, nearly opaque. Success
+ * backgrounds such as Tailwind's green-50 (rgb(240, 253, 244), channels 13 apart) are tints like
+ * that. Only used to recognise a success look, never to report one.
+ */
+export function isGreenTint(color: string): boolean {
+  if (isSuccessColor(color)) return true;
+  const c = parseColor(color);
+  if (!c || c.a < 0.3) return false;
+  const max = Math.max(c.r, c.g, c.b);
+  const chroma = max - Math.min(c.r, c.g, c.b);
+  if (max !== c.g || chroma < 8) return false;
+  const hue = 60 * ((c.b - c.r) / chroma) + 120;
+  return hue >= 75 && hue <= 165;
+}
+
+/** The colours of each channel of a field's look that can carry a state colour. */
+const CHANNELS: ((l: FieldLook) => (string | null)[])[] = [
+  (l) => l.borderColors,
+  (l) => [l.outlineColor],
+  (l) => [l.backgroundColor],
+  (l) => l.shadowColors,
+  (l) => [l.color],
+];
+
+/**
+ * True when the look changed to a green and to no red, orange or amber: some channel of `after`
+ * shows a green or a pale green tint (`isGreenTint`) it didn't show `before`. That covers a field
+ * that turns green, one whose light green border turns a darker green, and one that only takes a
+ * pale green background. A success look, not an error one (#200).
+ */
 export function turnedGreen(before: FieldLook, after: FieldLook): boolean {
-  return (
-    stateColorChannels(before, after, 'success').length > 0 &&
-    stateColorChannels(before, after, 'error').length === 0
-  );
+  if (stateColorChannels(before, after, 'error').length > 0) return false;
+  return CHANNELS.some((get) => {
+    const was = get(before);
+    return get(after).some((c) => c !== null && !was.includes(c) && isGreenTint(c));
+  });
 }
