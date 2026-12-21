@@ -1,0 +1,6 @@
+{
+  "page": "states/error-not-in-text-green-ok.html",
+  "title": "Profile: a saved field shown with a pale green tint and a tick",
+  "correctPattern": true,
+  "issues": []
+}

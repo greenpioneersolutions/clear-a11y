@@ -5,6 +5,7 @@ import { errorNotAnnouncedRule, detectErrorNotAnnounced } from '../rules/error-n
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
   detectErrorNotIdentified,
+  newTextAlternatives,
   turnedGreenOnly,
   errorNotIdentifiedRule,
   type FieldChange,
@@ -63,6 +64,11 @@ interface FormInfo {
 interface FieldAnalysis {
   fields: FieldSnapshot[];
   associations: Array<{ error: string; errorText: string; field: string; exposed: string }>;
+  /**
+   * The text alternatives of the visible images and icons on the page: `alt`, `aria-label`, the
+   * text `aria-labelledby` points at, or an SVG's `<title>` (at/error-not-identified).
+   */
+  textAlternatives: string[];
 }
 
 /**
@@ -569,7 +575,27 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
             exposed: exposed(field),
           });
         }
-        return { fields, associations };
+        // Text alternatives of images and icons, anywhere on the page: a status icon may sit
+        // outside the form.
+        const textAlternatives: string[] = [];
+        for (const el of Array.from(
+          document.querySelectorAll(
+            'img[alt], area[alt], [role=img], svg[aria-label], svg[aria-labelledby], svg > title',
+          ),
+        ).slice(0, 500)) {
+          const owner = el.tagName.toLowerCase() === 'title' ? el.parentElement : el;
+          if (!owner || owner.closest('[aria-hidden=true]') || !h.isVisible(owner)) continue;
+          const name = (
+            owner.getAttribute('aria-label') ||
+            textOf(owner.getAttribute('aria-labelledby')) ||
+            owner.getAttribute('alt') ||
+            (el !== owner ? (el.textContent ?? '') : '')
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (name && textAlternatives.length < 200) textAlternatives.push(name.slice(0, 200));
+        }
+        return { fields, associations, textAlternatives };
       },
       [scope, errors] as const,
     );
@@ -703,9 +729,14 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
         },
       ];
     });
+    // A new image or icon with a text alternative ("Saved" on a tick) is new text too.
+    const altText = newTextAlternatives(before.textAlternatives, after.textAlternatives);
     const flagged = detectErrorNotIdentified({
       fields: changes,
-      newText: messages.length > 0 || reduceAnnouncements(report.announcements).length > 0,
+      newText:
+        messages.length > 0 ||
+        altText.length > 0 ||
+        reduceAnnouncements(report.announcements).length > 0,
       describedChange: after.fields.some(
         (f) => beforeBy.has(f.selector) && beforeBy.get(f.selector)!.exposed !== f.exposed,
       ),

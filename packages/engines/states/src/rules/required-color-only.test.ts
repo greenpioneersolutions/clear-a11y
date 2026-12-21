@@ -71,6 +71,67 @@ describe('states/required-color-only', () => {
     expect(hasMarkerText('Full name')).toBe(false);
   });
 
+  it("reads the marker words of the label's language (#200)", () => {
+    expect(hasMarkerText('Nom (obligatoire)', 'fr')).toBe(true);
+    expect(hasMarkerText('Téléphone (facultatif)', 'fr-CA')).toBe(true);
+    expect(hasMarkerText('Name (Pflichtfeld)', 'de')).toBe(true);
+    expect(hasMarkerText('Telefon (freiwillig)', 'de-AT')).toBe(true);
+    expect(hasMarkerText('E-Mail (erforderlich)', 'de')).toBe(true);
+    expect(hasMarkerText('Nombre (obligatorio)', 'es')).toBe(true);
+    expect(hasMarkerText('Teléfono (opcional)', 'es')).toBe(true);
+    expect(hasMarkerText('Naam (verplicht)', 'nl')).toBe(true);
+    expect(hasMarkerText('Telefoon (optioneel)', 'nl')).toBe(true);
+    expect(hasMarkerText('Nome (obbligatorio)', 'it')).toBe(true);
+    expect(hasMarkerText('Telefono (facoltativo)', 'it')).toBe(true);
+    expect(hasMarkerText('Nome (obrigatório)', 'pt-BR')).toBe(true);
+    expect(hasMarkerText('Telefone (opcional)', 'pt')).toBe(true);
+    expect(hasMarkerText('Imię (wymagane)', 'pl')).toBe(true);
+    expect(hasMarkerText('Telefon (opcjonalne)', 'pl')).toBe(true);
+    // English words count in every language; another language's words only in that language.
+    expect(hasMarkerText('Name (required)', 'de')).toBe(true);
+    expect(hasMarkerText('Name (Pflichtfeld)', 'en')).toBe(false);
+    expect(hasMarkerText('Imię (wymagane)', 'fr')).toBe(false);
+    // With no lang, every list counts: a marker word only ever stops a report.
+    expect(hasMarkerText('Imię (wymagane)')).toBe(true);
+    expect(hasMarkerText('Nom', 'fr')).toBe(false);
+  });
+
+  it('does not count a word that only contains a marker word', () => {
+    // "nieobowiązkowe" (optional) is not "obowiązkowe" (required), but both are markers.
+    expect(hasMarkerText('Telefon (nieobowiązkowe)', 'pl')).toBe(true);
+    expect(hasMarkerText('Pflichtfeldnummer', 'de')).toBe(false);
+    expect(hasMarkerText('Optionalität', 'de')).toBe(false);
+  });
+
+  it('does not report a German form whose labels say "Pflichtfeld" (#200)', () => {
+    const de = { lang: 'de' };
+    expect(
+      detectRequiredColorOnly([
+        label('Vollständiger Name', true, { ...de, text: 'Vollständiger Name (Pflichtfeld)' }),
+        label('E-Mail-Adresse', true, { ...de, text: 'E-Mail-Adresse (Pflichtfeld)' }),
+        label('Telefonnummer', false, de),
+        label('Firma', false, de),
+      ]),
+    ).toEqual([]);
+    // The same words with no marker are still reported in German.
+    const hits = detectRequiredColorOnly([
+      label('Vollständiger Name', true, de),
+      label('E-Mail-Adresse', true, de),
+      label('Telefonnummer', false, de),
+      label('Firma', false, de),
+    ]);
+    expect(hits.map((h) => h.name)).toEqual(['Vollständiger Name', 'E-Mail-Adresse']);
+  });
+
+  it('does not report a French form whose optional fields say "facultatif"', () => {
+    expect(
+      detectRequiredColorOnly([
+        label('Nom', true, { lang: 'fr' }),
+        label('Téléphone', false, { lang: 'fr', text: 'Téléphone (facultatif)' }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('does not report a required label with an asterisk or "required" text', () => {
     expect(
       detectRequiredColorOnly([

@@ -24,7 +24,7 @@ These forms pass:
 - A lone checkbox ("Remember me") is a yes/no choice that is naturally optional, so it never makes a form look mixed.
 - Single-field forms (a search box, a newsletter sign-up).
 
-The rule reads the page before anything is submitted. Telling whether an error message after a submit states a rule no text showed before is a separate check in the states engine, not this rule. Up to 10 per page. The wording it reads is English.
+The rule reads the page before anything is submitted. Telling whether an error message after a submit states a rule no text showed before is a separate check in the states engine, not this rule. Up to 10 per page. The word that marks one label is read in English and in French, German, Spanish, Dutch, Italian, Portuguese and Polish ("obligatoire", "Pflichtfeld", "obligatorio", "verplicht", "obbligatorio", "obrigatório", "wymagane", and their words for optional); sentences about the whole form ("All fields are required", what the asterisk means) are read in English only.
 
 ## Who it affects
 
