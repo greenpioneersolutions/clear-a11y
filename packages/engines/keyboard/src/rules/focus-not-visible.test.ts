@@ -1,6 +1,8 @@
 import type { FocusChange } from '../lib/pixels.js';
 import {
   classifyFocusIndicator,
+  COMPOSITE_FOCUS_QUESTION,
+  compositeFocusTier,
   focusNotVisibleRule,
   focusNotVisibleTier,
 } from './focus-not-visible.js';
@@ -52,5 +54,17 @@ describe('keyboard/focus-not-visible', () => {
 
   it('reports focus on an element nobody can see as likely', () => {
     expect(focusNotVisibleTier('hidden', false)).toBe('likely');
+  });
+
+  describe('arrow-key focus inside a widget (#192)', () => {
+    it('is likely when the item looks the same active and inactive', () => {
+      expect(compositeFocusTier('none')).toBe('likely');
+    });
+
+    it('asks a person when the change is weak, and says nothing when it is visible', () => {
+      expect(compositeFocusTier('weak')).toBe('needs-review');
+      expect(compositeFocusTier('visible')).toBeNull();
+      expect(COMPOSITE_FOCUS_QUESTION.endsWith('?')).toBe(true);
+    });
   });
 });

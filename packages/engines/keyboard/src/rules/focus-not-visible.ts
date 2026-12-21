@@ -8,8 +8,8 @@ export const focusNotVisibleRule: RuleMeta = {
   tier: 'violation',
   title: 'Focus indicator not visible',
   description:
-    'Nothing on screen changes when this control receives keyboard focus, so sighted keyboard and switch users cannot tell where they are. A violation when the focused and unfocused pixels are identical; likely when Tab lands on an element that is clipped, off screen or transparent while it has focus and nothing else on screen changes; needs review when the change is tiny, has less than 3:1 contrast or only moves content by a pixel or two, or when focus is inside an iframe whose page draws its own indicator.',
-  fix: 'Do not remove the outline without a replacement. Add a :focus-visible style with at least 3:1 contrast against the unfocused state, e.g. `a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }`. An element hidden on purpose must either appear when it receives focus (a skip link) or leave the Tab order while hidden (`hidden`, `inert` or `visibility: hidden` on a closed menu).',
+    'Nothing on screen changes when this control receives keyboard focus, so sighted keyboard and switch users cannot tell where they are. A violation when the focused and unfocused pixels are identical; likely when Tab lands on an element that is clipped, off screen or transparent while it has focus and nothing else on screen changes, or when an arrow key moves focus (or aria-activedescendant) to an item inside a widget and the item looks the same; needs review when the change is tiny, has less than 3:1 contrast or only moves content by a pixel or two, or when focus is inside an iframe whose page draws its own indicator. Controls that share one focus style get one finding.',
+  fix: 'Do not remove the outline without a replacement. Add a :focus-visible style with at least 3:1 contrast against the unfocused state, e.g. `a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }`. An element hidden on purpose must either appear when it receives focus (a skip link) or leave the Tab order while hidden (`hidden`, `inert` or `visibility: hidden` on a closed menu). Inside a widget, style the item arrow keys move to: `[role=tab]:focus-visible` for a roving tabindex, or the option `aria-activedescendant` names (`[role=option].active { outline: 2px solid #1a5fb4; }`).',
 };
 
 /**
@@ -59,3 +59,19 @@ export function focusNotVisibleTier(indicator: FocusIndicator, inFrame: boolean)
   if (indicator === 'hidden') return 'likely';
   return indicator === 'none' && !inFrame ? 'violation' : 'needs-review';
 }
+
+/**
+ * The tier for an item an arrow key moved focus to inside a composite widget (#192), or `null` for
+ * a visible indicator. No change is `likely`, not `violation`: the comparison is between two
+ * states of the widget (the item active, then the next item active), not one element focused and
+ * blurred, and a widget may draw its indicator outside the item's box. A weak change is
+ * `needs-review`, as for Tab stops.
+ */
+export function compositeFocusTier(indicator: Exclude<FocusIndicator, 'hidden'>): Tier | null {
+  if (indicator === 'visible') return null;
+  return indicator === 'none' ? 'likely' : 'needs-review';
+}
+
+/** Asked when the item an arrow key moved to shows only a faint change. */
+export const COMPOSITE_FOCUS_QUESTION =
+  'An arrow key moved focus to this item inside the widget, and its look changed only a little. Can you see which item has focus?';

@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-visible-widgets-ok.html",
+  "title": "Correct pattern: every item arrow keys reach shows focus",
+  "correctPattern": true,
+  "issues": []
+}
