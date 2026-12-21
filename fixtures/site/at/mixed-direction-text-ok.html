@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book club: titles in Hebrew and Arabic shown in order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Book club</h1>
+      <h2>This month's titles</h2>
+      <!-- Correct patterns: dir="rtl" on the Hebrew title (H56), a right-to-left mark after the
+           exclamation mark that ends the Arabic title (H34), <bdi> around a name inserted into
+           English text, a Hebrew word inside an English sentence, and a number inside Hebrew
+           text, which the browser keeps with the Hebrew. -->
+      <p>The title says "<span lang="he" dir="rtl">פעילות הבינאום, W3C</span>" in Hebrew.</p>
+      <p>The title is "<span lang="ar">مفتاح معايير الويب!&rlm;</span>" in Arabic.</p>
+      <p>The Hebrew word <span lang="he">שלום</span> means peace.</p>
+      <p>Latest post by <bdi lang="ar">إيان</bdi>: 3 replies.</p>
+      <p>The sign on the library door says "<span lang="he">פתוח 24</span>" in Hebrew.</p>
+      <p>We meet on the first Thursday of every month in the library's reading room.</p>
+    </main>
+  </body>
+</html>

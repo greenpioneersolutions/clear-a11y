@@ -71,3 +71,44 @@ export function decidedVerdicts(
   }
   return out;
 }
+
+/** The scan a session is matched against: when it finished and what it scanned. */
+export interface ScanIdentity {
+  finishedAt: string;
+  targets: readonly string[];
+}
+
+/**
+ * True when the session reviewed this scan: its source report finished at the same time and
+ * scanned the same targets (in any order). Pure.
+ */
+export function reviewsScan(session: ReviewSession, scan: ScanIdentity): boolean {
+  if (session.source.scannedAt !== scan.finishedAt) return false;
+  const sorted = (xs: readonly string[]) => JSON.stringify([...xs].sort());
+  return sorted(session.source.targets) === sorted(scan.targets);
+}
+
+export interface LoggedIssues {
+  /** The session the issues come from. */
+  session: string;
+  /** Issues the tester logged, to file as tickets. Empty when `otherScan`. */
+  findings: Finding[];
+  /**
+   * How many issues were left out because the session reviewed another scan: they were seen on
+   * that scan's pages, and nothing has checked them since. File them from that scan's report.
+   */
+  otherScan: number;
+}
+
+/**
+ * The issues a tester logged in a session (#182), for ticket export. Only when the session
+ * reviewed `scan`; otherwise none, with the count left out. Read only. Pure.
+ */
+export function loggedIssues(session: ReviewSession, scan: ScanIdentity): LoggedIssues {
+  const same = reviewsScan(session, scan);
+  return {
+    session: session.id,
+    findings: same ? [...session.manual] : [],
+    otherScan: same ? 0 : session.manual.length,
+  };
+}
