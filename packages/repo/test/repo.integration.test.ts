@@ -88,6 +88,34 @@ describe('scanRepo(route-titles-sample)', () => {
   });
 });
 
+describe('scanRepo(i18n-sample)', () => {
+  it('reports exactly the seeded page-language and default-title issues, and nothing else', async () => {
+    const { result } = await scanRepo({ path: repoDir('i18n-sample') });
+    expect(() => ScanResultSchema.parse(result)).not.toThrow();
+    const expected = await expectedOf('i18n-sample');
+    for (const issue of expected.issues)
+      expect(
+        result.findings.some((f) => f.ruleId === `repo/${issue.rule}` && matches(f, issue)),
+        `${issue.id} not found`,
+      ).toBe(true);
+    // No other finding anywhere in the sample, and none in a correct-pattern file.
+    for (const f of result.findings)
+      expect(
+        expected.issues.some((i) => matches(f, i)),
+        `${f.ruleId} ${f.source?.file}:${f.source?.line}`,
+      ).toBe(true);
+    for (const file of expected.correctFiles)
+      expect(result.findings.filter((f) => f.source?.file === file)).toEqual([]);
+    // A fixed lang in a translated app is a question; the Nuxt and template checks stay likely.
+    for (const f of result.findings) {
+      if (f.ruleId === 'repo/page-language/html-lang-hard-coded') {
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toMatch(/\?$/);
+      } else expect(f.tier).toBe('likely');
+    }
+  });
+});
+
 describe('repo safety', () => {
   it("never loads the scanned repo's eslint.config.js (it throws when executed)", async () => {
     const g = globalThis as { __clearA11yLoadedRepoEslintConfig?: boolean };

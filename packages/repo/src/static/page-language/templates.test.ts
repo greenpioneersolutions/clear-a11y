@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { FindingSchema } from '@clear-a11y/core';
@@ -12,6 +12,7 @@ import {
   findDocumentShell,
   langInputOf,
   nextSetsLang,
+  readSmall,
 } from './templates.js';
 
 const doc = (htmlTag: string, before = '<!doctype html>\n') =>
@@ -238,6 +239,19 @@ describe('checkHtmlTemplates', () => {
     const r = await lintRepo(root, detection({ linters: ['vue'] }), resolveRepoConfig({}));
     expect(r.files).toContain('index.html');
     expect(r.messages.map((m) => m.lintRuleId)).toEqual(['page-language/html-lang-empty']);
+  });
+
+  it('reads small files through one handle, never following links or leaving the repo', async () => {
+    await put('index.html', doc('<html lang="en">'));
+    await put('big.html', 'x'.repeat(2_000));
+    await mkdir(join(root, 'folder.html'));
+    await symlink(join(root, 'index.html'), join(root, 'link.html'));
+    expect(await readSmall(root, 'index.html', 1e6)).toContain('<html lang="en">');
+    expect(await readSmall(root, 'big.html', 1_000)).toBeUndefined();
+    expect(await readSmall(root, 'folder.html', 1e6)).toBeUndefined();
+    expect(await readSmall(root, 'link.html', 1e6)).toBeUndefined();
+    expect(await readSmall(root, 'missing.html', 1e6)).toBeUndefined();
+    expect(await readSmall(root, '../index.html', 1e6)).toBeUndefined();
   });
 
   it('reads whether next.config sets i18n', async () => {

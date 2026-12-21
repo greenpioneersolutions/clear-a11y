@@ -1,4 +1,5 @@
-import { lstat, readFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RepoConfig } from '../../config.js';
 import type { RepoDetection } from '../../detect/detect-repo.js';
@@ -196,7 +197,7 @@ export function langInputOf(shell: HtmlDocumentShell): Parameters<typeof judgeHt
 }
 
 /** 1-based line and column of `offset` in `code`. */
-function position(code: string, offset: number): { line: number; column: number } {
+export function positionAt(code: string, offset: number): { line: number; column: number } {
   let line = 1;
   let lineStart = 0;
   for (let i = 0; i < offset; i++)
@@ -229,7 +230,7 @@ export function checkHtmlTemplate(code: string, file: string): LintMessage | nul
   return {
     file,
     lintRuleId: PAGE_LANGUAGE_RULES[problem.kind],
-    ...position(code, shell.offset),
+    ...positionAt(code, shell.offset),
     message,
     element,
     snippet: shell.snippet,
@@ -237,15 +238,33 @@ export function checkHtmlTemplate(code: string, file: string): LintMessage | nul
 }
 
 /** Repo-relative entry documents that live outside the usual source folders. */
-const ENTRY_DOCUMENTS = ['index.html', 'public/index.html', 'src/index.html'];
+export const ENTRY_DOCUMENTS = ['index.html', 'public/index.html', 'src/index.html'];
 
 const join2 = (dir: string, name: string) => (dir === '.' ? name : `${dir}/${name}`);
 
-/** Reads a small text file in the repo, or undefined (missing, a link, a folder, too large). */
-async function readSmall(root: string, rel: string, maxBytes: number): Promise<string | undefined> {
-  const info = await lstat(join(root, rel)).catch(() => undefined);
-  if (!info?.isFile() || info.size > maxBytes) return undefined;
-  return readFile(join(root, rel), 'utf-8').catch(() => undefined);
+/**
+ * Reads a small text file in the repo, or undefined (missing, a link, a folder, too large). Opens
+ * once without following links (they could point outside the repo), then checks and reads through
+ * the same handle, so the file can't change between the check and the read.
+ */
+export async function readSmall(
+  root: string,
+  rel: string,
+  maxBytes: number,
+): Promise<string | undefined> {
+  if (rel.split('/').includes('..')) return undefined;
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+  const handle = await open(join(root, rel), flags).catch(() => undefined);
+  if (!handle) return undefined;
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > maxBytes) return undefined;
+    return await handle.readFile('utf-8');
+  } catch {
+    return undefined;
+  } finally {
+    await handle.close();
+  }
 }
 
 /**
@@ -312,6 +331,32 @@ export async function checkHtmlTemplates(
   detection: RepoDetection,
   config: RepoConfig,
 ): Promise<HtmlTemplateResult> {
+  const files = await listHtmlFiles(root, detection, config);
+  const localized = await localizedAngularPackages(root, detection, config.maxFileBytes);
+  const messages: LintMessage[] = [];
+  const documents: string[] = [];
+  for (const file of files) {
+    const code = await readSmall(root, file, config.maxFileBytes);
+    if (code === undefined || !findDocumentShell(code)) continue;
+    documents.push(file);
+    if (localized.some((dir) => inPackage(file, dir))) continue;
+    const message = checkHtmlTemplate(code, file);
+    if (message) messages.push(message);
+  }
+  return { messages, documents };
+}
+
+/**
+ * The HTML files that may be whole documents, repo-relative and sorted: `.html` and `.htm` files in
+ * the source folders (with the lint layer's excludes and limits) and, unless `repo.include` narrows
+ * the scan, each package's `index.html`, `public/index.html` and `src/index.html` (which may not
+ * exist). Lists files; reads none. Shared with the template-title check (`page-title/`).
+ */
+export async function listHtmlFiles(
+  root: string,
+  detection: RepoDetection,
+  config: RepoConfig,
+): Promise<string[]> {
   const dirs = config.include ?? detection.sourceDirs;
   const listed = await listSourceFiles(root, dirs, {
     extensions: ['html', 'htm'],
@@ -328,16 +373,5 @@ export async function checkHtmlTemplates(
         if (!files.has(rel) && !excludes.some((re) => re.test(rel))) files.add(rel);
       }
   }
-  const localized = await localizedAngularPackages(root, detection, config.maxFileBytes);
-  const messages: LintMessage[] = [];
-  const documents: string[] = [];
-  for (const file of [...files].sort()) {
-    const code = await readSmall(root, file, config.maxFileBytes);
-    if (code === undefined || !findDocumentShell(code)) continue;
-    documents.push(file);
-    if (localized.some((dir) => inPackage(file, dir))) continue;
-    const message = checkHtmlTemplate(code, file);
-    if (message) messages.push(message);
-  }
-  return { messages, documents };
+  return [...files].sort();
 }

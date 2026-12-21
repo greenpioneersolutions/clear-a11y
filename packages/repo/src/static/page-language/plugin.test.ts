@@ -40,6 +40,18 @@ describe('page-language plugin', () => {
     for (const id of enabledRules('page-language')) expect(RULE_MAP[id]?.wcag).toEqual(['3.1.1']);
   });
 
+  it('enables only the rules the plugin defines (html-lang-hard-coded is a repo-wide pass)', () => {
+    const config = jsxConfig({ nextI18n: false }).find(
+      (c) => c.name === 'clear-a11y/page-language-jsx',
+    );
+    expect(Object.keys(config?.rules ?? {}).sort()).toEqual([
+      'page-language/html-lang-empty',
+      'page-language/html-lang-invalid',
+      'page-language/html-lang-missing',
+    ]);
+    expect(enabledRules('page-language')).toContain('page-language/html-lang-hard-coded');
+  });
+
   it('reports an invalid literal lang on <html>', () => {
     expect(hits(layout('<html lang="en_US">'))).toEqual([['page-language/html-lang-invalid', 3]]);
     expect(hits(layout("<html lang={'english'}>"))).toEqual([

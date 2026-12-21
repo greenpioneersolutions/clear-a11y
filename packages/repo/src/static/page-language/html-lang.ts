@@ -132,18 +132,23 @@ export function judgeHtmlLang(input: HtmlLangInput): HtmlLangProblem | null {
 }
 
 /**
- * The lint message for a problem. Messages for an invalid value end with `Suggested:
+ * The lint message for a problem; `subject` names where `lang` is written (default `<tag>`, for
+ * example `htmlAttrs in nuxt.config.ts`). Messages for an invalid value end with `Suggested:
  * lang="<tag>".` when there is a suggestion, so the rule map can name the exact attribute in the
  * fix (`suggestedLang`).
  */
-export function problemMessage(problem: HtmlLangProblem, tag: string): string {
+export function problemMessage(
+  problem: HtmlLangProblem,
+  tag: string,
+  subject = `<${tag}>`,
+): string {
   switch (problem.kind) {
     case 'missing':
-      return `<${tag}> has no lang attribute, so the page's language is not set.`;
+      return `${subject} has no lang attribute, so the page's language is not set.`;
     case 'empty':
-      return `<${tag}> has lang="", which says the page's language is unknown.`;
+      return `${subject} has lang="", which says the page's language is unknown.`;
     case 'invalid':
-      return `<${tag}> has lang="${problem.value}", which is not a valid language tag.${
+      return `${subject} has lang="${problem.value}", which is not a valid language tag.${
         problem.suggestion ? ` Suggested: lang="${problem.suggestion}".` : ''
       }`;
   }
