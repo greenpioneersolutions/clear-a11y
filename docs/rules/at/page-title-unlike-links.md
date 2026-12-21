@@ -35,6 +35,8 @@ When the page already has another title finding (a default title, the site name 
 
 Scanning one page never fires this rule. Scan several pages that link to each other (a list of URLs, or `--crawl`) to use it.
 
+**In Playwright tests**, the [`@clear-a11y/playwright`](../../playwright.md#page-titles-across-a-test) fixture reads the links of each page the first time it records the page's title, and the reporter runs this check over the pages of every test. Pages and links are taken in address order, since tests finish in any order, so the evidence and the questions are the same in every run. The question is in the report, not in `a11y.findings()`: one test can't see what the other tests' pages link to.
+
 ## Who it affects
 
 A screen reader announces the title first when a page opens, and the title names the browser tab and the history entry. Someone who followed a link called "Returns and refunds" and hears "Our promise" can think they reached the wrong page. People with memory or attention difficulties, and anyone with several tabs open, rely on the title to know where they are.
