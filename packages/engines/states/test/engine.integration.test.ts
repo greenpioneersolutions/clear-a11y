@@ -208,6 +208,52 @@ describe('engine-states (integration)', () => {
     expect(coloredOnRight).toBe(0);
   });
 
+  it('asks about canvas charts whose colours look alike in grayscale (#200)', async () => {
+    const findings = await run('states/chart-color-only-canvas.html');
+    const visits = expectFinding(findings, {
+      ruleId: 'states/chart-color-only',
+      selector: '#visits-canvas',
+    });
+    expect(visits.tier).toBe('needs-review');
+    expect(visits.question).toMatch(/\?$/);
+    expect(visits.evidence.data).toMatchObject({
+      drawing: 'canvas',
+      legend: 'swatch-only',
+      table: false,
+      grayscale: { survives: false },
+    });
+    expect([...(visits.evidence.data?.['keys'] as string[])].sort()).toEqual([
+      'Email',
+      'Search',
+      'Social',
+    ]);
+    const orders = expectFinding(findings, {
+      ruleId: 'states/chart-color-only',
+      selector: '#orders-canvas',
+    });
+    expect(orders.tier).toBe('needs-review');
+    expect(orders.evidence.data).toMatchObject({ drawing: 'canvas', legend: 'none', keys: [] });
+    expect(findings.filter((f) => f.ruleId === 'states/chart-color-only')).toHaveLength(2);
+  });
+
+  it('finds an HTML bar chart told apart only by colour (#200)', async () => {
+    const findings = await run('states/chart-color-only-html.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/chart-color-only',
+      selector: '#signups-chart',
+    });
+    expect(f.tier).toBe('likely');
+    expect(f.evidence.data).toMatchObject({
+      drawing: 'html',
+      kind: 'bar',
+      legend: 'swatch-only',
+      keys: ['New customers', 'Returning customers'],
+      labelled: 0,
+      table: false,
+    });
+    expect(findings.filter((x) => x.ruleId === 'states/chart-color-only')).toHaveLength(1);
+  });
+
   it('adds a grayscale crop to colour-only findings (#200)', async () => {
     const findings = await run('states/selected-color-only.html');
     const f = expectFinding(findings, {
@@ -254,6 +300,30 @@ describe('engine-states (integration)', () => {
     expect(hint.message).toContain('Pay now');
     expect(hint.wcag).toEqual(['1.4.1', '1.3.3']);
   });
+
+  it.each([
+    ['fr', '#champignons', '#aide-paiement', 'appuyez sur le bouton vert', 'Payer'],
+    ['de', '#pilze', '#bezahl-hinweis', 'klicken sie auf die grüne schaltfläche', 'Jetzt bezahlen'],
+  ])(
+    'reads colour words in the page language (%s) for lists and instructions (#200)',
+    async (lang, listSelector, hintSelector, phrase, button) => {
+      const findings = await run(`states/color-coded-content-${lang}.html`);
+      const list = expectFinding(findings, {
+        ruleId: 'states/color-coded-content',
+        selector: listSelector,
+      });
+      expect(list.tier).toBe('needs-review');
+      expect([...(list.evidence.data?.['named'] as string[])].sort()).toEqual(['green', 'red']);
+      expect(list.evidence.data?.['lang']).toBe(lang);
+      const hint = expectFinding(findings, {
+        ruleId: 'states/color-coded-content',
+        selector: hintSelector,
+      });
+      expect(hint.evidence.data).toMatchObject({ kind: 'instruction', phrase, hues: ['green'] });
+      expect(hint.message).toContain(button);
+      expect(findings.filter((f) => f.ruleId === 'states/color-coded-content')).toHaveLength(2);
+    },
+  );
 
   it('asks about the colour in an instruction that also relies on shape and position (1.3.3)', async () => {
     const findings = await run('wcag/1-3-3-sensory-characteristics.html');

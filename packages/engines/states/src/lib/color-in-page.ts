@@ -25,6 +25,8 @@ export interface ListRaw {
   selector: string;
   html: string;
   nearbyText: string;
+  /** The nearest `lang` (on the list or an ancestor), '' when none. */
+  lang: string;
   items: CodedItem[];
 }
 
@@ -32,6 +34,8 @@ export interface TextBlockRaw {
   selector: string;
   text: string;
   html: string;
+  /** The nearest `lang` (on the block or an ancestor), '' when none. */
+  lang: string;
 }
 
 export interface ColorCandidates {
@@ -362,6 +366,7 @@ export function collectColorCandidates(args: {
   }
 
   // --- Lists, with the text around them ---
+  const langOf = (el: Element) => (el.closest('[lang]')?.getAttribute('lang') ?? '').trim();
   const lists: ListRaw[] = [];
   const textOf = (el: Element | null) =>
     el && visible(el) && !skipped(el) ? clean((el as HTMLElement).innerText).slice(0, 400) : '';
@@ -384,6 +389,7 @@ export function collectColorCandidates(args: {
       selector: H.selector(list),
       html: H.snippet(list),
       nearbyText: near.filter(Boolean).join(' ').slice(0, 1200),
+      lang: langOf(list),
       items: items.map((i) => ({
         selector: H.selector(i),
         text: clean((i as HTMLElement).innerText).slice(0, 120),
@@ -410,7 +416,7 @@ export function collectColorCandidates(args: {
     }
     const text = clean(parts.join('')).slice(0, 600);
     if (text.length < 8) continue;
-    texts.push({ selector: H.selector(block), text, html: H.snippet(block) });
+    texts.push({ selector: H.selector(block), text, html: H.snippet(block), lang: langOf(block) });
   }
   const controls: ColoredControl[] = [];
   const KINDS: [string, ColoredControl['kind']][] = [
