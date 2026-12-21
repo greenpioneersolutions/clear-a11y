@@ -76,7 +76,7 @@ Colours that are 3:1 or more apart in lightness also count, but this only works 
 
 ## Grayscale evidence
 
-All the 1.4.1 findings of engine-states that are `likely` or `needs-review` carry a crop of the element in colour with a grayscale copy to its right, so a reviewer sees at a glance what a person who sees no colour sees. The grayscale copy is computed from the screenshot's pixels: each pixel becomes the grey with its relative luminance. `evidence.data.screenshotGrayscale` is `true` on those findings, and the HTML report says so in the image's alt text. Up to 12 crops are taken per page; none when screenshots are off (`--no-screenshots`).
+All the 1.4.1 findings of engine-states that are `likely` or `needs-review` carry a crop of the element in colour with a grayscale copy to its right, so a reviewer sees at a glance what a person who sees no colour sees. The grayscale copy is computed from the screenshot's pixels: each pixel becomes the grey with its relative luminance. `evidence.data.screenshotGrayscale` is `true` on those findings, and the HTML report says so in the image's alt text. Up to 8 crops are taken per page, and none for a finding the engine drops as a duplicate; none when screenshots are off (`--no-screenshots`).
 
 ## Examples
 

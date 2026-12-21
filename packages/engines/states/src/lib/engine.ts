@@ -151,7 +151,7 @@ async function withScreenshot(ex: Explorer, f: Finding): Promise<Finding> {
 }
 
 /** Most grayscale evidence crops per page: each is a screenshot plus a PNG decode and encode. */
-const MAX_GRAYSCALE_CROPS = 12;
+const MAX_GRAYSCALE_CROPS = 8;
 /** Largest crop (in pixels) that gets a grayscale copy. */
 const MAX_GRAYSCALE_PIXELS = 1_500_000;
 
@@ -159,13 +159,29 @@ const MAX_GRAYSCALE_PIXELS = 1_500_000;
  * Grayscale evidence for a colour-only finding (1.4.1, `likely` or `needs-review`): a screenshot
  * crop of the target as it is now, with a grayscale copy to its right, so a reviewer sees what a
  * person who sees no colour sees. Call it while the page shows the state the finding is about.
- * The finding is returned unchanged when screenshots are off, the target isn't visible, or the
- * page's crop budget is used up.
+ * The finding is returned unchanged when screenshots are off, the target isn't visible, the page's
+ * crop budget is used up, or `keep` would drop it (a finding as strong is already kept for this
+ * rule and target). A crop already taken of the same target in the same state is reused.
  */
 async function withGrayscale(ex: Explorer, f: Finding): Promise<Finding> {
-  if (f.tier === 'violation' || ex.crops >= MAX_GRAYSCALE_CROPS) return f;
-  const key = `${f.ruleId}|${f.target.selector}`;
-  if (ex.findings.get(key)?.evidence.screenshot) return f;
+  if (f.tier === 'violation') return f;
+  const prev = ex.findings.get(`${f.ruleId}|${f.target.selector}`);
+  // keep() replaces a kept finding only with a stronger tier: don't crop one it will drop.
+  if (prev && TIER_RANK[f.tier] >= TIER_RANK[prev.tier]) return f;
+  if (prev?.evidence.screenshot && prev.page.state === f.page.state) {
+    return {
+      ...f,
+      evidence: {
+        ...f.evidence,
+        screenshot: prev.evidence.screenshot,
+        data: {
+          ...f.evidence.data,
+          screenshotGrayscale: prev.evidence.data?.['screenshotGrayscale'] === true,
+        },
+      },
+    };
+  }
+  if (ex.crops >= MAX_GRAYSCALE_CROPS) return f;
   ex.crops++;
   const png = await captureElementPng(ex.ctx, f.target.selector).catch(() => undefined);
   if (!png) return f;

@@ -103,7 +103,7 @@ When a limit is reached, the remaining candidates are logged as not explored.
 
 The engine reports these from the default state only; in replayed states it returns nothing (the states were explored from the default page).
 
-The 1.4.1 findings that are `likely` or `needs-review` (`error-color-only`, `valid-color-only`, `selected-color-only`, `required-color-only`, `color-coded-content`, `chart-color-only`) carry grayscale evidence: a screenshot crop of the element in colour with the same crop in grayscale to its right, computed from the pixels (each becomes the grey with its relative luminance), and `evidence.data.screenshotGrayscale: true`. Up to 12 crops per page. Where the finding compares two colours, `evidence.data.grayscale` has the greys they become and whether they stay 3:1 apart, the lightness difference Understanding 1.4.1 counts as a cue besides colour. See [grayscale evidence](../../../docs/rules/states/chart-color-only.md#grayscale-evidence).
+The 1.4.1 findings that are `likely` or `needs-review` (`error-color-only`, `valid-color-only`, `selected-color-only`, `required-color-only`, `color-coded-content`, `chart-color-only`) carry grayscale evidence: a screenshot crop of the element in colour with the same crop in grayscale to its right, computed from the pixels (each becomes the grey with its relative luminance), and `evidence.data.screenshotGrayscale: true`. Up to 8 crops per page, none for findings dropped as duplicates. Where the finding compares two colours, `evidence.data.grayscale` has the greys they become and whether they stay 3:1 apart, the lightness difference Understanding 1.4.1 counts as a cue besides colour. See [grayscale evidence](../../../docs/rules/states/chart-color-only.md#grayscale-evidence).
 
 ## Development
 
