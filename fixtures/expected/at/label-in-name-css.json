@@ -10,6 +10,14 @@
       "layer": "at",
       "description": "The button shows \"Subscribe\" (drawn with CSS ::before) but aria-label names it \"Join mailing list\", so speech-input users who say what they see cannot activate it.",
       "ruleId": "at/label-in-name"
+    },
+    {
+      "id": "at/label-in-name-css#2",
+      "wcag": ["1.3.1"],
+      "selector": "#subscribe",
+      "layer": "at",
+      "description": "The button's only visible text, \"Subscribe\", is inserted with CSS ::before (F87), so with styles turned off or replaced the button shows no text.",
+      "ruleId": "at/css-generated-content"
     }
   ]
 }

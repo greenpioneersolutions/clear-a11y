@@ -5,8 +5,10 @@ import {
   externalBenchmarkToMarkdown,
   groupsToMarkdown,
   kindLabel,
+  matchesByTier,
   scoreBenchmark,
   scoreExternalBenchmark,
+  strongestTier,
 } from './index.js';
 
 const BASE = 'http://127.0.0.1:4000/';
@@ -310,5 +312,113 @@ describe('results by page group (#187)', () => {
     const md = externalBenchmarkToMarkdown(r);
     expect(md).toContain('## Results by group: W3C ACT Rules test cases');
     expect(md).toContain('| Subjective: the outcome needs human judgment | 3 (1) | 50.0% (1/2) |');
+  });
+});
+
+describe('subjective examples are "needs-review expected" (#187)', () => {
+  it('picks the most certain tier among the matching findings', () => {
+    expect(strongestTier(['needs-review', 'likely'])).toBe('likely');
+    expect(strongestTier(['needs-review', 'violation', 'likely'])).toBe('violation');
+    expect(strongestTier(['needs-review'])).toBe('needs-review');
+    expect(strongestTier([])).toBeUndefined();
+  });
+
+  it('counts each matched issue once, under its best tier, per group', () => {
+    const r = scoreBenchmark(act, actFindings, { now: new Date(0) });
+    const o = r.byGroup?.objective;
+    const s = r.byGroup?.subjective;
+    expect(o?.matchedByTier).toEqual({ violation: 1, likely: 0, 'needs-review': 0 });
+    expect(o?.recallWithoutNeedsReview).toBe(1);
+    // The subjective image example is matched by a question on the right element: a match, and
+    // left out of the recall without questions.
+    expect(s?.matchedByTier).toEqual({ violation: 0, likely: 0, 'needs-review': 1 });
+    expect(s?.recall).toBe(0.5);
+    expect(s?.recallWithoutNeedsReview).toBe(0);
+    for (const g of [o, s]) {
+      const m = g?.matchedByTier;
+      expect((m?.violation ?? 0) + (m?.likely ?? 0) + (m?.['needs-review'] ?? 0)).toBe(
+        g?.matchedIssues,
+      );
+    }
+  });
+
+  it('lets a likely finding outrank a question on the same issue, and honours the page scope', () => {
+    const pages: ExpectedPage[] = [
+      {
+        page: 'testcases/qt1vmo/f2.html',
+        title: 'f2',
+        correctPattern: false,
+        scope: ['1.1.1'],
+        group: 'subjective',
+        issues: [issue('act/qt1vmo/f2', ['1.1.1'], '*')],
+      },
+      {
+        page: 'testcases/qt1vmo/f3.html',
+        title: 'f3',
+        correctPattern: false,
+        scope: ['1.1.1'],
+        group: 'subjective',
+        issues: [issue('act/qt1vmo/f3', ['1.1.1'], '*')],
+      },
+    ];
+    const findings = new Map<string, Finding[]>([
+      [
+        'testcases/qt1vmo/f2.html',
+        [
+          finding('testcases/qt1vmo/f2.html', 'img', ['1.1.1'], 'needs-review'),
+          finding('testcases/qt1vmo/f2.html', 'img', ['1.1.1'], 'likely'),
+        ],
+      ],
+      // A violation outside the page's scope doesn't count for the issue.
+      [
+        'testcases/qt1vmo/f3.html',
+        [finding('testcases/qt1vmo/f3.html', 'img', ['4.1.2'], 'violation')],
+      ],
+    ]);
+    expect(matchesByTier(pages, findings)).toEqual({
+      matchedByTier: { violation: 0, likely: 1, 'needs-review': 0 },
+      recallWithoutNeedsReview: 0.5,
+    });
+    expect(matchesByTier([], new Map())).toEqual({
+      matchedByTier: { violation: 0, likely: 0, 'needs-review': 0 },
+      recallWithoutNeedsReview: 1,
+    });
+  });
+
+  it('leaves violation precision as it was', () => {
+    const r = scoreBenchmark(act, actFindings, { now: new Date(0) });
+    expect(r.byGroup?.subjective?.violation).toEqual({
+      total: 0,
+      truePositive: 0,
+      falsePositive: 0,
+      precision: null,
+    });
+    expect(r.violation).toEqual({ total: 1, truePositive: 1, falsePositive: 0, precision: 1 });
+  });
+
+  it('shows both readings in a "Matches by tier" table', () => {
+    const md = groupsToMarkdown(scoreBenchmark(act, actFindings), 'Results by group: ACT').join(
+      '\n',
+    );
+    expect(md).toContain(
+      '| Group | Matched by `violation` | Matched by `likely` | Matched only by `needs-review` | Recall (any tier) | Recall without `needs-review` |',
+    );
+    expect(md).toContain(
+      '| Subjective: the outcome needs human judgment | 0 | 0 | 1 | 50.0% (1/2) | 0.0% (0/2) |',
+    );
+    expect(md).toContain(
+      '| Objective: a tool can decide the outcome | 1 | 0 | 0 | 100.0% (1/1) | 100.0% (1/1) |',
+    );
+    // Between the group table and recall by criterion.
+    expect(md.indexOf('Matches by tier')).toBeLessThan(md.indexOf('| SC | Title |'));
+  });
+
+  it('leaves the table out for results recorded before the counts existed', () => {
+    const r = scoreBenchmark(act, actFindings);
+    for (const g of Object.values(r.byGroup ?? {})) {
+      delete g.matchedByTier;
+      delete g.recallWithoutNeedsReview;
+    }
+    expect(groupsToMarkdown(r).join('\n')).not.toContain('Matches by tier');
   });
 });

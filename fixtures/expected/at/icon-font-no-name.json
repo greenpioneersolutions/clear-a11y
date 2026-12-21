@@ -18,6 +18,14 @@
       "layer": "at",
       "description": "The search link's only name is an icon-font character (U+E8B6), which says nothing about where it goes.",
       "ruleId": "at/icon-font-no-name"
+    },
+    {
+      "id": "at/icon-font-no-name#3",
+      "wcag": ["2.4.4"],
+      "selector": "#search-link",
+      "layer": "at",
+      "description": "The search link's name is only an icon-font character and nothing around it says where it goes, so its purpose can't be told from the link or its context.",
+      "ruleId": "at/link-purpose-unclear"
     }
   ]
 }

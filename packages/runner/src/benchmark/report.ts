@@ -224,6 +224,7 @@ export function groupsToMarkdown(r: BenchmarkResult, heading = 'Results by group
       `| ${GROUP_LABELS[group] ?? group} | ${x.pages} (${x.correctPatternPages}) | ${ratioCell(x.matchedIssues, x.expectedIssues, x.recall)} | ${ratioCell(x.violation.truePositive, x.violation.total, x.violation.precision)} | ${ratioCell(t.likely.matched, t.likely.total, t.likely.precision)} | ${ratioCell(t['needs-review'].matched, t['needs-review'].total, t['needs-review'].precision)} | ${x.correctPatternPagesWithNoise} of ${x.correctPatternPages} pages (${x.correctPatternNoise} findings) |`,
     );
   }
+  lines.push(...groupTierMatchesToMarkdown(g));
   const scs = [...new Set(Object.values(g).flatMap((x) => Object.keys(x.bySc)))].sort(compareSc);
   const groups = Object.keys(g);
   lines.push(
@@ -237,6 +238,33 @@ export function groupsToMarkdown(r: BenchmarkResult, heading = 'Results by group
       return v ? `${pct(v.recall)} (${v.matched}/${v.expected})` : '–';
     });
     lines.push(`| ${sc} | ${getSuccessCriterion(sc)?.title ?? ''} | ${cells.join(' | ')} |`);
+  }
+  return lines;
+}
+
+/**
+ * "Matches by tier" table (#187): for each group, the matched issues by the most certain tier that
+ * matched them, and recall with and without `needs-review` matches. Subjective pages are "needs-review
+ * expected", so a question on the right element counts as a match; this shows both readings.
+ * Empty for results recorded before the counts existed.
+ */
+function groupTierMatchesToMarkdown(g: NonNullable<BenchmarkResult['byGroup']>): string[] {
+  const rows = Object.entries(g).filter(([, x]) => x.matchedByTier);
+  if (!rows.length) return [];
+  const lines = [
+    '',
+    'Matches by tier: each matched issue counts once, under the most certain tier among the findings that matched it. A `needs-review` question on the right element counts as a match (on subjective rules it is the answer we expect from a tool); the last column leaves those matches out.',
+    '',
+    '| Group | Matched by `violation` | Matched by `likely` | Matched only by `needs-review` | Recall (any tier) | Recall without `needs-review` |',
+    '|---|---|---|---|---|---|',
+  ];
+  for (const [group, x] of rows) {
+    const m = x.matchedByTier;
+    if (!m) continue;
+    const strong = m.violation + m.likely;
+    lines.push(
+      `| ${GROUP_LABELS[group] ?? group} | ${m.violation} | ${m.likely} | ${m['needs-review']} | ${ratioCell(x.matchedIssues, x.expectedIssues, x.recall)} | ${ratioCell(strong, x.expectedIssues, x.recallWithoutNeedsReview ?? null)} |`,
+    );
   }
   return lines;
 }

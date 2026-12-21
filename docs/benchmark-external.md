@@ -139,6 +139,17 @@ The benchmark refresh of 20 December 2026 (#278) had GDS precision of `violation
 
 From the next run these findings count outside the source's scope, as above.
 
+The unmatched `likely` findings of the refresh of 21 December 2026 (#359) were checked the same way (#187). Four GDS pages have a real barrier they weren't built to show, now recorded as `unlisted`:
+
+| Page                                                                                  | Rule and selector                                         | Barrier                                                                                                                   | SC    |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format` | `at/autocomplete-missing` on the phone field              | A Phone number field (`type="tel"`) with no `autocomplete`.                                                               | 1.3.5 |
+| `tests/forms-errors-are-not-identified`                                               | `at/autocomplete-missing` on Name, Surname, Date of birth | The user's name, surname and date of birth with no `autocomplete`.                                                        | 1.3.5 |
+| `tests/forms-non-unique-field-label-found`                                            | `at/autocomplete-missing` on `#x_3`, `#x_4`               | Two fields labelled Name with no `autocomplete`.                                                                          | 1.3.5 |
+| `tests/keyboard-access-concertina-items-dont-get-keyboard-focus`                      | `voice/non-actionable-match` on the three `dt`s           | Each `dt` opens its answer on a click but keeps its term role, with no `aria-expanded`, so it isn't exposed as a control. | 4.1.2 |
+
+Two other `at/autocomplete-missing` pages were left as they are. On `tests/forms-errors-identified-by-colour-only`, "Date of expiry" is a passport's, not a card's: `cc-exp` is the wrong purpose and no WCAG input purpose fits. On `tests/forms-errors-identified-with-a-poor-colour-contrast`, the fields ask for the claimant's details, and the person filling in the form may not be the claimant, so 1.3.5 may not apply.
+
 The ACT examples have the same problem: an example tests one rule, so a passed example can have a real barrier on the same criterion that another rule catches. These are recorded in `fixtures/external/act-rules/scoring.json` (#189, proposed in #277), in the same shape. Every ACT rule we score maps to one or two criteria, so an unlisted barrier usually leaves the example nothing to measure. Then the example is listed under "excluded" with the check note instead of being scored. After the CI run of 20 December 2026, three passed examples are recorded:
 
 | Example                                                                                             | Rule and selector                                          | Barrier                                                                                                                                                                                                             | SC    |
@@ -183,7 +194,9 @@ Each scored rule's group is in `fixtures/external/act-rules/rule-groups.json`, r
 - `e88epe` "Image not in the accessibility tree is decorative" is subjective. Its input aspects list no Language, but whether an image is purely decorative is a person's call.
 - `afw4f7` "Text has minimum contrast" is objective. Language only sets aside text that is decorative or expresses no human language; the expectation is a measured ratio.
 
-That gives 20 subjective rules (descriptive names, headings, labels, links and titles; decorative images; language of text; error messages; images of text; visual references; bypass blocks; autoplaying audio; audio and video alternatives) and 38 objective ones. The generator fails when a scored rule has no entry, an entry names no scored rule, or a group doesn't follow from its input aspects without an override. The numbers are reported, not gated. Scoring the subjective examples as "needs-review expected" (#187) is a separate step.
+That gives 20 subjective rules (descriptive names, headings, labels, links and titles; decorative images; language of text; error messages; images of text; visual references; bypass blocks; autoplaying audio; audio and video alternatives) and 38 objective ones. The generator fails when a scored rule has no entry, an entry names no scored rule, or a group doesn't follow from its input aspects without an override. The numbers are reported, not gated.
+
+A subjective failed example is "needs-review expected": the honest answer from a tool is a question for a person, so a `needs-review` finding on the right element counts as a match, as a finding of any tier always has. The group table is followed by "Matches by tier": for each group, how many matched issues were matched at best by a `violation`, by a `likely` finding, or only by a `needs-review` question, and the recall without those questions. For the subjective group that shows both readings: recall when a person answers the questions, and recall from the tool alone. The JSON has the same in `byGroup.<group>.matchedByTier` and `recallWithoutNeedsReview`. This is reporting only: precision of `violation` is computed as before.
 
 ## Gaps
 

@@ -55,6 +55,9 @@ export function groupLines(name: string, r: BenchmarkResult): string[] {
   return Object.entries(r.byGroup ?? {}).map(
     ([group, g]) =>
       `${name} ${group}: recall ${pct(g.recall)} (${g.matchedIssues}/${g.expectedIssues}) · ` +
+      (g.matchedByTier
+        ? `without needs-review ${pct(g.recallWithoutNeedsReview ?? null)} (${g.matchedByTier.violation + g.matchedByTier.likely}/${g.expectedIssues}) · `
+        : '') +
       `violation precision ${pct(g.violation.precision)} (${g.violation.truePositive}/${g.violation.total}) · ` +
       `noise on passing pages ${g.correctPatternPagesWithNoise}/${g.correctPatternPages}`,
   );

@@ -26,6 +26,14 @@
       "layer": "widgets",
       "description": "The questions open their answers on a click, but they cannot take focus, so keyboard users cannot read the answers.",
       "ruleId": "widgets/unmarked-widget-keyboard"
+    },
+    {
+      "id": "widgets/unmarked-widget-keyboard#4",
+      "wcag": ["4.1.2"],
+      "selector": "#faq > dt",
+      "layer": "voice",
+      "description": "The questions open their answers on a click but are exposed as terms, not buttons, with no expanded state, so screen readers announce text and voice control's \"click\" and \"show numbers\" can't reach them.",
+      "ruleId": "voice/non-actionable-match"
     }
   ]
 }

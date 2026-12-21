@@ -10,6 +10,14 @@
       "layer": "visual",
       "description": "With WCAG text-spacing overrides the plan description is clipped by a fixed height.",
       "ruleId": "visual/text-spacing-clipped"
+    },
+    {
+      "id": "visual/text-spacing#2",
+      "wcag": ["1.4.4"],
+      "selector": "#card-text",
+      "layer": "visual",
+      "description": "The plan description has a fixed height with overflow hidden, so with text enlarged to 200% most of it is cut off below the first line.",
+      "ruleId": "visual/text-resize-clipped"
     }
   ]
 }
