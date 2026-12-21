@@ -1,7 +1,6 @@
 import { hueName, type HueName, type RuleMeta } from '@clear-a11y/core';
 import {
   colorDifferences,
-  colorWord,
   colorWordsIn,
   lookKey,
   nonColorCues,
@@ -9,6 +8,9 @@ import {
   withoutBox,
   type ItemStyle,
 } from '../lib/color-cues.js';
+import { colorWord, controlNoun, instructionVerb, type ControlKind } from '../lib/color-words.js';
+
+export type { ControlKind } from '../lib/color-words.js';
 
 export const colorCodedContentRule: RuleMeta = {
   id: 'states/color-coded-content',
@@ -33,6 +35,11 @@ export interface CodedListInput {
   items: CodedItem[];
   /** Visible text just before and after the list (the sentence that explains the colours). */
   nearbyText: string;
+  /**
+   * The language of the list (its nearest `lang`), which picks the colour words that count. See
+   * `colorWordLanguage`: English, French, German, Dutch, Spanish, Portuguese and Italian.
+   */
+  lang?: string;
 }
 
 export interface CodedGroup {
@@ -61,7 +68,8 @@ const MAX_GROUPS = 6;
  * - there are 2 to 6 groups, and every group differs from the largest one only by colour (no
  *   underline, weight, icon, marker or other cue: see `nonColorCues`);
  * - a group's text or background colour has a name (red, green...) and the text just before or
- *   after the list uses that name ("The green mushrooms are OK to eat");
+ *   after the list uses that name in the list's language ("The green mushrooms are OK to eat",
+ *   "Les champignons verts sont comestibles");
  * - the items of that group don't say the colour word themselves.
  *
  * Lightness doesn't help here: the reader has to know which colour is which, which Understanding
@@ -86,14 +94,14 @@ export function detectColorCodedList(input: CodedListInput): CodedListHit | unde
     if (nonColorCues(s, base).length > 0) return undefined;
     if (colorDifferences(s, base).length === 0) return undefined;
   }
-  const said = colorWordsIn(input.nearbyText);
+  const said = colorWordsIn(input.nearbyText, input.lang);
   if (said.size === 0) return undefined;
   const hits: CodedGroup[] = [];
   for (const g of sorted) {
     const s = g[0]!.style;
     const hue = hueName(s.color) ?? hueName(s.background);
     if (!hue || !said.has(hue)) continue;
-    if (g.every((i) => colorWordsIn(i.text).has(hue))) continue; // the items say it in text
+    if (g.every((i) => colorWordsIn(i.text, input.lang).has(hue))) continue; // said in text
     hits.push({
       color: hueName(s.color) ? s.color : s.background,
       hue,
@@ -106,34 +114,6 @@ export function detectColorCodedList(input: CodedListInput): CodedListHit | unde
   return { groups: hits, named: [...new Set(hits.map((h) => h.hue))] };
 }
 
-/** The kinds of control an instruction can point at by colour. */
-export type ControlKind = 'button' | 'link' | 'tab' | 'option';
-
-const VERBS = new Set([
-  'click',
-  'press',
-  'tap',
-  'select',
-  'choose',
-  'use',
-  'hit',
-  'follow',
-  'pick',
-  'push',
-  'activate',
-]);
-
-const NOUNS: Record<string, ControlKind> = {
-  button: 'button',
-  buttons: 'button',
-  link: 'link',
-  links: 'link',
-  tab: 'tab',
-  tabs: 'tab',
-  option: 'option',
-  options: 'option',
-};
-
 export interface ColorInstruction {
   kind: ControlKind;
   hues: readonly HueName[];
@@ -141,22 +121,35 @@ export interface ColorInstruction {
   phrase: string;
 }
 
+/** How many words after the action word the colour and the noun may start. */
+const INSTRUCTION_REACH = 5;
+
 /**
- * Pure: instructions in `text` that point at a control by its colour: a verb (click, press, tap,
- * select, choose, use...), then within four words a colour word followed by a control noun
- * (button, link, tab, option): "Press the green button", "click the red links". Reads words, not
- * patterns, and at most 2000 characters.
+ * Pure: instructions in `text` that point at a control by its colour: an action word (click,
+ * press, tap, select, choose, use...), then within five words a colour word next to a control noun
+ * (button, link, tab, option): "Press the green button", "click the red links", "Klicken Sie auf
+ * die grüne Schaltfläche". In French, Spanish, Portuguese and Italian the colour can follow the
+ * noun: "Cliquez sur le bouton vert", "Pulse el botón rojo". `lang` (the text's nearest `lang`)
+ * picks the word lists; see `colorWordLanguage`. Reads words, not patterns, and at most 2000
+ * characters.
  */
-export function findColorInstructions(text: string): ColorInstruction[] {
+export function findColorInstructions(text: string, lang?: string): ColorInstruction[] {
   const ws = words(text);
   const out: ColorInstruction[] = [];
   for (let i = 0; i < ws.length; i++) {
-    if (!VERBS.has(ws[i]!)) continue;
-    for (let j = i + 1; j <= i + 4 && j + 1 < ws.length; j++) {
-      const hues = colorWord(ws[j]!);
-      const kind = NOUNS[ws[j + 1]!];
+    if (!instructionVerb(ws[i]!, lang)) continue;
+    for (let j = i + 1; j <= i + INSTRUCTION_REACH && j + 1 < ws.length; j++) {
+      const first = ws[j]!;
+      const second = ws[j + 1]!;
+      const before = colorWord(first, lang);
+      const beforeKind = before ? controlNoun(second, lang) : undefined;
+      const after = before ? undefined : colorWord(second, lang);
+      const afterKind = after ? controlNoun(first, lang, true) : undefined;
+      const hues = beforeKind ? before : afterKind ? after : undefined;
+      const kind = beforeKind ?? afterKind;
       if (hues && kind) {
         out.push({ kind, hues, phrase: ws.slice(i, j + 2).join(' ') });
+        i = j + 1; // "haga clic en el botón verde": don't read it again from "clic"
         break;
       }
     }

@@ -118,6 +118,10 @@ Two 3.3.2 checks (#201) work from what the engine does to forms:
 
 The 1.4.1 findings that are `likely` or `needs-review` (`error-color-only`, `valid-color-only`, `selected-color-only`, `required-color-only`, `color-coded-content`, `chart-color-only`) carry grayscale evidence: a screenshot crop of the element in colour with the same crop in grayscale to its right, computed from the pixels (each becomes the grey with its relative luminance), and `evidence.data.screenshotGrayscale: true`. Up to 8 crops per page, none for findings dropped as duplicates. Where the finding compares two colours, `evidence.data.grayscale` has the greys they become and whether they stay 3:1 apart, the lightness difference Understanding 1.4.1 counts as a cue besides colour. See [grayscale evidence](../../../docs/rules/states/chart-color-only.md#grayscale-evidence).
 
+`states/color-coded-content` reads colour words, action words and control nouns in English, French, German, Dutch, Spanish, Portuguese and Italian (`lib/color-words.ts`), picked by the nearest `lang` of the list or sentence. `states/chart-color-only` reads SVG charts and bar charts built from HTML elements from their markup, and charts drawn on a `<canvas>` from a screenshot of their pixels (`lib/canvas-colors.ts`); canvas findings are always `needs-review`.
+
+Whenever the engine goes back to a fresh copy of the page, it really reloads it: on a URL with a `#fragment`, going to the same URL again only scrolls, so it reloads instead (`reloadStep` in `lib/actions.ts`), and a dialog a probe opened doesn't stay open.
+
 ## Development
 
 ```sh

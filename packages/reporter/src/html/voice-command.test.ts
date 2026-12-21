@@ -85,6 +85,48 @@ describe('voiceCommandOf', () => {
     });
   });
 
+  it('reads the role and name of each control that shares the name, and whether a role repeats', () => {
+    const f = finding('voice/ambiguous-name', 'engine-voice', {
+      announcement: 'click Checkout',
+      data: {
+        command: 'click Checkout',
+        count: 2,
+        controls: ['#checkout-link', '#checkout'],
+        matchedControls: [
+          { selector: '#checkout-link', role: 'link', name: 'Checkout' },
+          { selector: '#checkout', role: 'button', name: 'Checkout' },
+          { selector: 42 },
+          'nope',
+        ],
+        sameRoleRepeats: false,
+      },
+    });
+    expect(voiceCommandOf(f)).toEqual({
+      said: 'click Checkout',
+      matches: {
+        count: 2,
+        selectors: ['#checkout-link', '#checkout'],
+        controls: [
+          { selector: '#checkout-link', role: 'link', name: 'Checkout' },
+          { selector: '#checkout', role: 'button', name: 'Checkout' },
+        ],
+        sameRoleRepeats: false,
+      },
+    });
+  });
+
+  it('ignores matched-control data of the wrong shape on a voice/ambiguous-name finding', () => {
+    const f = finding('voice/ambiguous-name', 'engine-voice', {
+      data: {
+        command: 'click Delete',
+        controls: ['#d1', '#d2'],
+        matchedControls: 'nope',
+        sameRoleRepeats: 'yes',
+      },
+    });
+    expect(voiceCommandOf(f)?.matches).toEqual({ count: 2, selectors: ['#d1', '#d2'] });
+  });
+
   it('falls back to the announcement when the data has no command', () => {
     const f = finding('voice/hidden-from-numbers', 'engine-voice', {
       announcement: 'show numbers',
@@ -186,6 +228,42 @@ describe('reachedHtml', () => {
     expect(html).toContain('<li>and 15 more</li>');
   });
 
+  it('names controls that share a name by role and accessible name', () => {
+    const html = reachedHtml({
+      said: 'click Edit',
+      matches: {
+        count: 3,
+        selectors: ['#e1', '#e2', '#e3'],
+        controls: [
+          { selector: '#e1', role: 'button', name: 'Edit' },
+          { selector: '#e2', role: 'button', name: 'Edit' },
+        ],
+        sameRoleRepeats: true,
+      },
+    });
+    expect(html).toBe(
+      '3 controls with the same name, so the user has to pick one by number:<ul class="voice-reached"><li>button “Edit” <code>#e1</code></li><li>button “Edit” <code>#e2</code></li><li><code>#e3</code></li></ul>',
+    );
+  });
+
+  it('says the control type can tell them apart when only one is a button', () => {
+    const html = reachedHtml({
+      said: 'click Checkout',
+      matches: {
+        count: 2,
+        selectors: ['#checkout-link', '#checkout'],
+        controls: [
+          { selector: '#checkout-link', role: 'link', name: 'Checkout' },
+          { selector: '#checkout', role: 'button', name: 'Checkout' },
+        ],
+        sameRoleRepeats: false,
+      },
+    });
+    expect(html).toBe(
+      '2 controls with the same name but different roles. Voice software that takes the control type with the name (“click Checkout button”) can tell them apart; elsewhere the user has to pick one by number:<ul class="voice-reached"><li>link “Checkout” <code>#checkout-link</code></li><li>button “Checkout” <code>#checkout</code></li></ul>',
+    );
+  });
+
   it('says nothing when the evidence does not say what was reached', () => {
     expect(reachedHtml({ said: 'show numbers' })).toBeUndefined();
   });
@@ -252,5 +330,28 @@ describe('renderFinding with voice evidence', () => {
     expect(html).toContain(
       'Another control instead of this one: link&quot;&lt;img src=x onerror=alert(1)&gt; “News &lt;img src=x onerror=alert(1)&gt;” <code>#news</code>',
     );
+  });
+
+  it('escapes page text in the role and name of controls that share a name', () => {
+    const xss = '<img src=x onerror=alert(1)>';
+    const f = finding('voice/ambiguous-name', 'engine-voice', {
+      announcement: `click ${xss}`,
+      data: {
+        command: `click ${xss}`,
+        count: 2,
+        controls: ['#a', '#b'],
+        matchedControls: [
+          { selector: '#a', role: `button"${xss}`, name: xss },
+          { selector: '#b', role: 'link', name: xss },
+        ],
+        sameRoleRepeats: false,
+      },
+    });
+    const html = renderFinding({ finding: f, n: 5, rule: undefined });
+    expect(html).not.toContain('<img');
+    expect(html).toContain(
+      'button&quot;&lt;img src=x onerror=alert(1)&gt; “&lt;img src=x onerror=alert(1)&gt;” <code>#a</code>',
+    );
+    expect(html).toContain('(“click &lt;img src=x onerror=alert(1)&gt; button”)');
   });
 });

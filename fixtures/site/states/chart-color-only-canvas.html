@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: canvas charts told apart only by colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      figure { margin: 24px 0; max-width: 640px; }
+      /* The canvases scale down at 320 px instead of scrolling sideways (1.4.10). */
+      canvas { display: block; max-width: 100%; height: auto; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+      .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report, first half of the year</h1>
+      <!-- Seeded barrier (1.4.1, G111 not used, #200): two charts drawn on a canvas whose series
+           differ only by colour. A canvas is a bitmap: the engine reads its colours from the
+           pixels, and can't see line styles or labels, so both are needs-review.
+           1. Visits by source: three solid lines (red, green, blue) of about the same lightness,
+              keyed by coloured squares in an HTML legend.
+           2. Orders by channel: a canvas named as a line chart, with a purple and an orange line
+              and no legend the engine can read.
+           Expected findings live in fixtures/expected/states/chart-color-only-canvas.json -->
+      <figure>
+        <figcaption>Visits by source, January to June (thousands)</figcaption>
+        <canvas id="visits-canvas" width="600" height="300" role="img" aria-label="Visits by source, January to June: search grew from 120 to 190 thousand, social from 80 to 170 thousand, email from 60 to 120 thousand."></canvas>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(200, 30, 30)"></span>Search</li>
+          <li><span class="swatch" style="background: rgb(0, 120, 0)"></span>Social</li>
+          <li><span class="swatch" style="background: rgb(30, 90, 200)"></span>Email</li>
+        </ul>
+      </figure>
+
+      <figure>
+        <figcaption>Orders by channel and quarter</figcaption>
+        <canvas id="orders-canvas" class="line-chart" width="600" height="300" role="img" aria-label="Orders by channel and quarter: online orders rose from 120 to 200, in-store orders fell from 160 to 110."></canvas>
+      </figure>
+    </main>
+    <script>
+      const lines = (id, series) => {
+        const c = document.getElementById(id).getContext('2d');
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, 600, 300);
+        c.strokeStyle = '#444444';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(60, 20);
+        c.lineTo(60, 250);
+        c.lineTo(560, 250);
+        c.stroke();
+        c.lineWidth = 3;
+        for (const { color, points } of series) {
+          c.strokeStyle = color;
+          c.beginPath();
+          points.forEach((y, i) => (i ? c.lineTo(60 + i * 100, y) : c.moveTo(60, y)));
+          c.stroke();
+        }
+      };
+      lines('visits-canvas', [
+        { color: 'rgb(200, 30, 30)', points: [130, 115, 100, 90, 75, 60] },
+        { color: 'rgb(0, 120, 0)', points: [170, 150, 155, 120, 110, 80] },
+        { color: 'rgb(30, 90, 200)', points: [190, 180, 160, 165, 140, 130] },
+      ]);
+      lines('orders-canvas', [
+        { color: 'rgb(110, 60, 160)', points: [130, 100, 80, 50] },
+        { color: 'rgb(190, 80, 0)', points: [90, 110, 120, 140] },
+      ]);
+    </script>
+  </body>
+</html>

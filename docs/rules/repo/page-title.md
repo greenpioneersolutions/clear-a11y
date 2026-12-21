@@ -6,7 +6,7 @@ wcag: [2.4.2]
 
 # Route titles in source (2.4.2)
 
-**Rule:** `repo/page-title/route-title-missing` · **WCAG:** 2.4.2 · **Tier:** `needs-review` · **Engine:** `repo-eslint` (repo scans of Next.js, React Router, Angular and Vue Router apps)
+**Rules:** `repo/page-title/route-title-missing` (`needs-review`), `repo/page-title/default-title` (`likely`) · **WCAG:** 2.4.2 · **Engine:** `repo-eslint` (route titles: repo scans of Next.js, React Router, Angular and Vue Router apps; default titles: every repo with an HTML template)
 
 ## What it catches
 
@@ -19,6 +19,17 @@ Routes that nothing in source gives a page title. In a single-page app the brows
 - **Vue Router**: a route whose component sets no title, with no `meta.title` that something applies. A route with `meta.title` is reported too when nothing in the app copies `meta.title` into `document.title`: Vue Router stores `meta` but never sets the title itself.
 
 The message says why: for example `Route "/catalog" (vue-router) has no page title: it sets meta.title, but no router hook or component copies meta.title into document.title.`
+
+### Default titles in HTML templates
+
+`repo/page-title/default-title` reports an HTML template that still has the title its starter template or editor wrote, in an app where no code sets another title. Every page of such an app shows that title. It reads each package's `index.html`, `public/index.html` and `src/index.html`, and whole HTML documents in the source folders. It knows these titles:
+
+- `create-vite`: `Vite App`, and `Vite + React`, `Vite + Vue + TS` and the other `Vite + <library>` titles;
+- Create React App: `React App`; html-webpack-plugin: `Webpack App`; the Ionic starter: `Ionic App`;
+- editor boilerplate: `Document` (the HTML snippet in VS Code and other editors), `Untitled`, `Untitled Document`, `Insert title here` and `Page title`;
+- the Angular CLI: the project's name from `angular.json` in PascalCase, the way `ng new my-app` writes `<title>MyApp</title>`. Only names with a hyphen or underscore count, so a project named after its product (`shop`, titled `Shop`) isn't taken for a default.
+
+The rule stays quiet when any script in the same package sets a title (any of the signals below, such as `document.title = …` or `useHead`), when the title is written with template code (`<%= htmlWebpackPlugin.options.title %>`, `%VITE_APP_TITLE%`, `{{ title }}`), and for HTML fragments. The message names the title and where it comes from: `<title> is "Vite + Vue + TS", the default title of the Vite template, and no code in this app sets another title.`
 
 ## How it's detected
 
@@ -50,13 +61,17 @@ The title is the first thing a screen reader announces when a page loads or a si
 
 ## Tier
 
-`needs-review`, always. [Understanding 2.4.2 Page Titled](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html) asks for a title that describes each page's topic or purpose, and failure [F25](https://www.w3.org/WAI/WCAG22/Techniques/failures/F25) covers a title that doesn't identify the page. Source can show that no code the rule could follow sets a title, but a title can still come from somewhere it can't see: a component from a package, a title set from server data, or a framework feature it doesn't know. So each finding asks whether the route, opened in a browser, shows a title that names the page.
+`repo/page-title/default-title` is `likely`: the title is in the template as written and nothing in the app's code replaces it, but a server or a build step the scan can't see could still rewrite it.
+
+`repo/page-title/route-title-missing` is `needs-review`, always. [Understanding 2.4.2 Page Titled](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html) asks for a title that describes each page's topic or purpose, and failure [F25](https://www.w3.org/WAI/WCAG22/Techniques/failures/F25) covers a title that doesn't identify the page. Source can show that no code the rule could follow sets a title, but a title can still come from somewhere it can't see: a component from a package, a title set from server data, or a framework feature it doesn't know. So each finding asks whether the route, opened in a browser, shows a title that names the page.
 
 To check a running app, scan its pages: [`at/page-title-route-unchanged`](../at/page-title-route-unchanged.md) clicks through the routes and reports a title that stays the same, and [`at/page-title-duplicate`](../at/page-title-duplicate.md) finds pages that share one.
 
 ## Evidence
 
 `source` has the file, line and column of the route (the route object or `<Route>` element, or a Next.js page's default export) and its component. `evidence.html` holds the route as written, and `evidence.data` the `route` path, the `framework` (`next-app`, `next-pages`, `react-router`, `angular` or `vue-router`) and the `reason` (`none`, or `stored-not-applied` for a Vue Router `meta.title` nothing applies).
+
+For `default-title`, `source` is the `<title>` line of the template, `evidence.html` holds that line, and `evidence.data` has the `title` and the `template` it comes from (for example `the Vite template`).
 
 ## How to fix
 
@@ -88,12 +103,21 @@ router.afterEach((to) => {
 });
 ```
 
+For a default title, write the app's own title in the template, and set each route's title as above:
+
+```html
+<!-- index.html: before -->
+<title>Vite + React + TS</title>
+<!-- after -->
+<title>Orders | Shop</title>
+```
+
 ## Limitations
 
 - Nuxt and SvelteKit file-based routes, React Router framework mode (`app/routes/` route modules) and TanStack Router are not checked yet.
 - Imports through tsconfig `paths` other than `@/` and `~/`, and package `exports`, are not followed: a title set there is not seen, so the rule stays quiet only if something else it can see sets one.
 - The rule doesn't check the title's text. A route whose title doesn't describe it is the runtime rules' job.
-- An `index.html` that keeps a framework's default title (`Vite + React`) is not checked here.
+- `default-title` knows the titles listed above only. A template titled with the app's working name (`my-shop-frontend`) isn't reported.
 
 ## Examples
 
@@ -102,5 +126,8 @@ router.afterEach((to) => {
 - Barrier: [`fixtures/repos/route-titles-sample/apps/react-shop/src/router.tsx`](../../../fixtures/repos/route-titles-sample/apps/react-shop/src/router.tsx) (the `/cart` route), with its correct pattern [`routerOk.tsx`](../../../fixtures/repos/route-titles-sample/apps/react-shop/src/routerOk.tsx), whose root layout copies each route's `handle.title` into `document.title`
 - Barrier: [`fixtures/repos/route-titles-sample/apps/vue-shop/src/router/index.ts`](../../../fixtures/repos/route-titles-sample/apps/vue-shop/src/router/index.ts) (`/catalog` with a `meta.title` nothing applies, and `/about` with no title), with the correct pattern [`apps/vue-admin/src/router.ts`](../../../fixtures/repos/route-titles-sample/apps/vue-admin/src/router.ts), which applies `meta.title` in `router.afterEach`
 - Barrier: [`fixtures/repos/route-titles-sample/apps/angular-shop/src/app/app.routes.ts`](../../../fixtures/repos/route-titles-sample/apps/angular-shop/src/app/app.routes.ts) (the `orders` route), with the correct pattern [`admin/admin.routes.ts`](../../../fixtures/repos/route-titles-sample/apps/angular-shop/src/app/admin/admin.routes.ts)
+
+- Barrier: [`fixtures/repos/i18n-sample/apps/vue-spa/index.html`](../../../fixtures/repos/i18n-sample/apps/vue-spa/index.html) (`Vite + Vue + TS`), with its correct pattern [`apps/vue-spa-ok/index.html`](../../../fixtures/repos/i18n-sample/apps/vue-spa-ok/index.html)
+- Barrier: [`fixtures/repos/i18n-sample/apps/react-intl-app/public/index.html`](../../../fixtures/repos/i18n-sample/apps/react-intl-app/public/index.html) (`React App`)
 
 How the repo layer works and its limits: [Repo scanning](../../repo-scanning.md#route-titles-wcag-242).

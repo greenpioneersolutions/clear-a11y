@@ -6,6 +6,7 @@ import type { RepoDetection } from '../../detect/detect-repo.js';
 import { listSourceFiles } from '../../detect/files.js';
 import type { AstNode } from '../element.js';
 import type { LintMessage } from '../lint.js';
+import { findDocumentShell, listHtmlFiles, positionAt } from '../page-language/templates.js';
 import {
   importBindings,
   importSpecifiers,
@@ -23,6 +24,12 @@ import {
   type RouteTitleReason,
 } from './message.js';
 import { resolveImport } from './resolve.js';
+import {
+  DEFAULT_TITLE_RULE,
+  defaultTitleMessage,
+  defaultTitleSource,
+  findTemplateTitle,
+} from './template.js';
 import {
   nextAppRoute,
   nextLayoutChain,
@@ -50,6 +57,11 @@ export interface RouteTitleSource {
   read(file: string): Promise<string | undefined>;
   /** Package directories ("." for the root) and the names of their dependencies. */
   packages: ReadonlyArray<{ dir: string; dependencies: ReadonlySet<string> }>;
+  /**
+   * HTML documents to check for a template's default `<title>` (`index.html`, `public/index.html`),
+   * repo-relative. Paths that don't exist are allowed (`read` returns undefined).
+   */
+  documents?: readonly string[];
   /**
    * Files findings may be reported in (default: all). Everything in `files` is still read for
    * titles, so a narrowed scan (`repo.include`) still sees the layouts and hooks outside it.
@@ -530,6 +542,60 @@ async function checkRouters(project: Project, out: RouteTitleResult): Promise<vo
   }
 }
 
+/** Project names in a package's `angular.json`, or none. */
+async function angularProjects(project: Project, pkg: string): Promise<string[]> {
+  const text = await project.code(join2(pkg, 'angular.json'));
+  if (!text) return [];
+  try {
+    const json = JSON.parse(text) as { projects?: Record<string, unknown> };
+    return json.projects && typeof json.projects === 'object' ? Object.keys(json.projects) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * HTML templates that keep a default `<title>` ("Vite App", "React App", "Document"), in packages
+ * where no script sets a title: then every page of the app shows that title.
+ */
+async function checkTemplateTitles(
+  project: Project,
+  documents: readonly string[],
+  out: RouteTitleResult,
+): Promise<void> {
+  const covered = new Map<string, boolean>();
+  for (const file of documents) {
+    const code = await project.code(file);
+    if (!code || !findDocumentShell(code)) continue;
+    const title = findTemplateTitle(code);
+    if (!title || title.templated) continue;
+    const pkg = project.packageOf(file);
+    const source = defaultTitleSource(title.text, await angularProjects(project, pkg));
+    if (!source) continue;
+    if (!covered.has(pkg)) {
+      let sets = false;
+      for (const f of project.filesOf(pkg)) {
+        const text = await project.code(f);
+        if (text && hasTitleText(text) && (await project.setsLocally(f))) {
+          sets = true;
+          break;
+        }
+      }
+      covered.set(pkg, sets);
+    }
+    if (covered.get(pkg)) continue;
+    const pos = positionAt(code, title.offset);
+    out.messages.push({
+      file,
+      lintRuleId: DEFAULT_TITLE_RULE,
+      ...pos,
+      message: defaultTitleMessage(title.text, source),
+      snippet: lineText(code, pos.line),
+    });
+    out.files.push(file);
+  }
+}
+
 /** The route-title check over source given in memory. Never touches the disk. */
 export async function analyzeRouteTitles(src: RouteTitleSource): Promise<RouteTitleResult> {
   const project = new Project(src);
@@ -537,6 +603,7 @@ export async function analyzeRouteTitles(src: RouteTitleSource): Promise<RouteTi
   for (const pkg of src.packages)
     if (pkg.dependencies.has('next')) await checkNext(project, pkg.dir, out);
   await checkRouters(project, out);
+  await checkTemplateTitles(project, src.documents ?? [], out);
   const keep = src.reportable ?? (() => true);
   out.messages = out.messages.filter((m) => keep(m.file));
   out.files = [...new Set(out.files)].filter(keep).sort();
@@ -560,7 +627,8 @@ export function insideDirs(file: string, dirs: readonly string[]): boolean {
   });
 }
 
-async function readDependencies(root: string, dir: string): Promise<Set<string>> {
+/** Names of a package's dependencies (all kinds), from its package.json; empty when unreadable. */
+export async function readDependencies(root: string, dir: string): Promise<Set<string>> {
   try {
     const json = JSON.parse(await readFile(join(root, dir, 'package.json'), 'utf-8')) as Record<
       string,
@@ -606,6 +674,7 @@ export async function checkRouteTitles(
   );
   return analyzeRouteTitles({
     files: listed.files,
+    documents: await listHtmlFiles(root, detection, config),
     packages,
     ...(include ? { reportable: (file: string) => insideDirs(file, include) } : {}),
     async read(file) {

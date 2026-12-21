@@ -12,6 +12,7 @@ import { resolveConfig } from '@clear-a11y/core';
 import { fixturesSiteDir } from '@clear-a11y/test-utils';
 import { join, normalize } from 'node:path';
 import { createStatesEngine, discoverStates, type StateDescriptor } from '../src/index.js';
+import { reload } from '../src/lib/actions.js';
 
 /** A fixture server that records every request, so tests can prove nothing unsafe reached it. */
 let server: Server;
@@ -100,6 +101,21 @@ describe('state exploration safety (integration)', () => {
     await fx.page.waitForTimeout(100);
     expect(new URL(fx.page.url()).pathname).toBe('/states/destructive-button-ok.html');
     expect(requests.filter((r) => r.includes('/api/'))).toEqual([]);
+    await fx.close();
+  });
+
+  it('really reloads a URL with a #fragment, so a dialog a probe opened is closed again', async () => {
+    requests.length = 0;
+    const fx = await open('states/modal-focus.html#settings-title');
+    await fx.page.locator('#open-settings').click();
+    await expect.poll(() => fx.page.locator('#backdrop').isVisible()).toBe(true);
+    // page.goto to the same URL with its fragment only scrolls; reload() must load the page again.
+    await reload(fx.page, fx.ctx.url, 10_000);
+    expect(await fx.page.locator('#backdrop').isVisible()).toBe(false);
+    expect(fx.page.url()).toBe(fx.ctx.url);
+    expect(requests.filter((r) => r === 'GET /states/modal-focus.html')).toHaveLength(2);
+    // The helpers are back after the reload.
+    expect(await fx.page.evaluate(() => typeof window.__clearA11y)).toBe('object');
     await fx.close();
   });
 });

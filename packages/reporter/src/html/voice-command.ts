@@ -1,7 +1,10 @@
 import type { Finding } from '@clear-a11y/core';
 import { escapeHtml } from './escape.js';
 
-/** A control a voice command reached, as `voice/no-match` records it in `evidence.data.reachedControls`. */
+/**
+ * A control a voice command reached, as `voice/no-match` records it in
+ * `evidence.data.reachedControls` and `voice/ambiguous-name` in `evidence.data.matchedControls`.
+ */
 export interface ReachedControl {
   selector: string;
   role?: string;
@@ -23,8 +26,18 @@ export interface VoiceCommand {
    * (`evidence.data.reachedControls`, parallel to `reaches`).
    */
   reachedControls?: ReachedControl[];
-  /** `voice/ambiguous-name`: how many controls share the name, and the first of them. */
-  matches?: { count: number; selectors: string[] };
+  /**
+   * `voice/ambiguous-name`: how many controls share the name, and the first of them. `controls`
+   * gives the role and accessible name of each listed one, when the evidence has them
+   * (`evidence.data.matchedControls`). `sameRoleRepeats` is false when only one of them is a
+   * button and the rest are links, so saying the control type tells them apart.
+   */
+  matches?: {
+    count: number;
+    selectors: string[];
+    controls?: ReachedControl[];
+    sameRoleRepeats?: boolean;
+  };
 }
 
 /** At most this many selectors are listed; the rest are counted. */
@@ -84,12 +97,16 @@ export function voiceCommandOf(f: Finding): VoiceCommand | undefined {
   const controls = strings(data['controls']);
   if (controls?.length) {
     const count = data['count'];
+    const named = reachedControlsOf(data['matchedControls']);
+    const sameRole = data['sameRoleRepeats'];
     out.matches = {
       count:
         typeof count === 'number' && Number.isInteger(count) && count >= controls.length
           ? count
           : controls.length,
       selectors: controls,
+      ...(named?.length ? { controls: named } : {}),
+      ...(typeof sameRole === 'boolean' ? { sameRoleRepeats: sameRole } : {}),
     };
   }
   return out;
@@ -102,10 +119,9 @@ export const suggestedNameOf = (f: Finding): string | undefined =>
 const selectorHtml = (selector: string): string => `<code>${escapeHtml(selector)}</code>`;
 
 /**
- * How the report names a reached control: its role and accessible name followed by its selector
+ * How the report names a control: its role and accessible name followed by its selector
  * ("link “Email me offers and news” <code>#news</code>") when the evidence has both, otherwise
- * just its selector. Both are escaped: the name is
- * page text.
+ * just its selector. Both are escaped: the name is page text.
  */
 function controlHtml(selector: string, controls: readonly ReachedControl[] | undefined): string {
   const c = controls?.find((x) => x.selector === selector);
@@ -133,8 +149,13 @@ export function reachedHtml(cmd: VoiceCommand): string | undefined {
     return `${n} other controls instead of this one:${itemList(named, n)}`;
   }
   if (cmd.matches) {
-    const { count, selectors } = cmd.matches;
-    return `${count} controls with the same name, so the user has to pick one by number:${itemList(selectors.slice(0, MAX_LISTED).map(selectorHtml), count)}`;
+    const { count, selectors, controls, sameRoleRepeats } = cmd.matches;
+    const named = selectors.slice(0, MAX_LISTED).map((s) => controlHtml(s, controls));
+    const lead =
+      sameRoleRepeats === false
+        ? `${count} controls with the same name but different roles. Voice software that takes the control type with the name (“${escapeHtml(cmd.said)} button”) can tell them apart; elsewhere the user has to pick one by number:`
+        : `${count} controls with the same name, so the user has to pick one by number:`;
+    return `${lead}${itemList(named, count)}`;
   }
   return undefined;
 }

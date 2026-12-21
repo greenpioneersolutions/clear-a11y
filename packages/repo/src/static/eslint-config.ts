@@ -76,7 +76,13 @@ export function jsxConfig(pageLanguage: PageLanguageSettings = {}): Linter.Confi
       plugins: { 'page-language': pageLanguagePlugin },
       languageOptions: jsxLanguageOptions,
       settings: { 'clear-a11y': pageLanguage },
-      rules: ruleSettings('page-language', {}),
+      // Only the rules the plugin defines: html-lang-hard-coded comes from a repo-wide pass
+      // (page-language/sources.ts), not from a lint rule.
+      rules: Object.fromEntries(
+        Object.entries(ruleSettings('page-language', {})).filter(
+          ([name]) => !!pageLanguagePlugin.rules?.[name.slice('page-language/'.length)],
+        ),
+      ),
     },
   ];
 }

@@ -37,13 +37,13 @@ Voice software looks for an **actionable** node of the accessibility tree whose 
 
 ## Rules
 
-| Rule                                                                              | WCAG  | Tier         | Catches                                                                               |
-| --------------------------------------------------------------------------------- | ----- | ------------ | ------------------------------------------------------------------------------------- |
-| [`voice/no-match`](../../../docs/rules/voice/no-match.md)                         | 2.5.3 | likely       | Saying the visible label reaches nothing, or only other controls                      |
-| [`voice/ambiguous-name`](../../../docs/rules/voice/ambiguous-name.md)             | 2.4.6 | needs-review | Several buttons share one name, so every command for them needs a number (with count) |
-| [`voice/non-actionable-match`](../../../docs/rules/voice/non-actionable-match.md) | 4.1.2 | likely       | Text that acts like a control but is not exposed as one: saying it clicks nothing     |
-| [`voice/no-visible-label`](../../../docs/rules/voice/no-visible-label.md)         | 2.4.6 | needs-review | Icon-only controls with an unconventional name the user has to guess                  |
-| [`voice/hidden-from-numbers`](../../../docs/rules/voice/hidden-from-numbers.md)   | 4.1.2 | likely       | Clickable elements with no speakable text that "show numbers" gives no number         |
+| Rule                                                                              | WCAG  | Tier         | Catches                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | ----- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`voice/no-match`](../../../docs/rules/voice/no-match.md)                         | 2.5.3 | likely       | Saying the visible label reaches nothing, or only other controls                                                                                                                                       |
+| [`voice/ambiguous-name`](../../../docs/rules/voice/ambiguous-name.md)             | 2.4.6 | needs-review | Several buttons share one name (links of that name join the group), so every command for them needs a number; each control's role and name in the evidence, lower confidence when only one is a button |
+| [`voice/non-actionable-match`](../../../docs/rules/voice/non-actionable-match.md) | 4.1.2 | likely       | Text that acts like a control but is not exposed as one: saying it clicks nothing                                                                                                                      |
+| [`voice/no-visible-label`](../../../docs/rules/voice/no-visible-label.md)         | 2.4.6 | needs-review | Icon-only controls with an unconventional name the user has to guess                                                                                                                                   |
+| [`voice/hidden-from-numbers`](../../../docs/rules/voice/hidden-from-numbers.md)   | 4.1.2 | likely       | Clickable elements with no speakable text that "show numbers" gives no number                                                                                                                          |
 
 `voice/no-match` is `needs-review` instead when the label it read is a placeholder, or text near a field that may not be its label.
 

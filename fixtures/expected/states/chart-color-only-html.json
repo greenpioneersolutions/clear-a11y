@@ -1,0 +1,15 @@
+{
+  "page": "states/chart-color-only-html.html",
+  "title": "Shop report: an HTML bar chart told apart only by colour",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/chart-color-only-html#1",
+      "wcag": ["1.4.1"],
+      "selector": "#signups-chart",
+      "layer": "states",
+      "description": "A grouped bar chart built from HTML elements tells new and returning customers apart only by purple and orange bars of the same shape, keyed by coloured squares, so people who can't tell the colours apart can't tell which bar is which.",
+      "ruleId": "states/chart-color-only"
+    }
+  ]
+}
