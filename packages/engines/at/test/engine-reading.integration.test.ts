@@ -547,6 +547,22 @@ describe('engine-at (integration, reading)', () => {
       expect(await scan('at/page-language-claims-ok.html')).toEqual([]);
     });
 
+    it('asks when the Content-Language header names another language and the text is too short', async () => {
+      const f = expectFinding(await scan('at/page-language-header.html'), {
+        ruleId: 'at/page-language-mismatch',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({
+        basis: 'claims',
+        declared: 'en',
+        claimed: 'fr',
+        contentLanguageHeader: 'fr',
+      });
+      expect(f.evidence.data?.['claims']).toEqual([{ source: 'http-header', value: 'fr' }]);
+      expect(await scan('at/page-language-header-ok.html')).toEqual([]);
+    });
+
     it('presses a language switcher that rewrites the page and leaves lang alone', async () => {
       const findings = await scan('at/page-language-switcher.html');
       const f = expectFinding(findings, {
