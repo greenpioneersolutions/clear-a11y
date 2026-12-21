@@ -53,6 +53,25 @@ export interface InstanceRecall {
   pageLevel: number;
 }
 
+/**
+ * One group of pages scored on its own (#187), for example the W3C ACT examples whose rule needs
+ * human judgment ("subjective") and those a tool can decide ("objective"). Counted exactly like
+ * the whole run, on the group's pages only.
+ */
+export interface GroupResult {
+  pages: number;
+  correctPatternPages: number;
+  expectedIssues: number;
+  matchedIssues: number;
+  recall: number;
+  violation: BenchmarkResult['violation'];
+  precisionByTier: Record<Tier, TierPrecision>;
+  /** Findings of any tier on the group's correct-pattern pages. */
+  correctPatternNoise: number;
+  correctPatternPagesWithNoise: number;
+  bySc: Record<string, Ratio>;
+}
+
 /** A page view that reported a gap: the page's short name (fixture path or `source/page`), state and viewport. */
 export interface BenchmarkGapView {
   page: string;
@@ -138,6 +157,18 @@ export interface BenchmarkResult {
    * was matched. Absent in results recorded before it existed.
    */
   issueTypeRecall?: Ratio;
+  /**
+   * Recall of a criterion split by the `kind` its expected issues are tagged with (#204, #208):
+   * criterion -> kind -> recall. An issue counts under its primary criterion only, and untagged
+   * issues of a criterion that has tagged ones count as "other". Only criteria with a tagged issue
+   * are listed. Absent in results recorded before it existed.
+   */
+  recallByKind?: Record<string, Record<string, Ratio>>;
+  /**
+   * The run scored again on each page group (`group` in the expected files, #187), keyed by group.
+   * Pages without a group are in none. Present only when some page has a group.
+   */
+  byGroup?: Record<string, GroupResult>;
   /**
    * Recall per WCAG success criterion. An issue counts under every criterion it lists, and as
    * matched under a criterion only when a matching finding cites it (see `criteria.ts`), so these

@@ -1,0 +1,612 @@
+{
+  "$comment": "Whether each scored ACT rule needs human judgment (#187). A rule is \"subjective\" when its input aspects include Language, Audio output or Visual output (for a composite rule, those of its input rules), \"objective\" otherwise; \"override\" explains each exception. Read from the rule files of act-rules/act-rules.github.io at the commit in \"version\". The generator (fixtures/scripts/external-expected.mjs) fails when a scored rule has no entry, an entry has no scored rule, or a group differs from its input aspects without an override.",
+  "version": "act-rules/act-rules.github.io@9741a95ebe8921d568d1b69af73c1a2ed02532ef",
+  "retrieved": "2026-12-21",
+  "rules": {
+    "0ssw9k": {
+      "name": "Scrollable content can be reached with sequential focus navigation",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "0va7u6": {
+      "name": "HTML images contain no text",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "1ec09b": {
+      "name": "Video element visual content has strict accessible alternative",
+      "ruleType": "composite",
+      "inputRules": [
+        "1ea59c",
+        "ab4d13"
+      ],
+      "inputAspects": [
+        "Audio output",
+        "CSS Styling",
+        "DOM Tree",
+        "Language",
+        "Visual output"
+      ],
+      "group": "subjective"
+    },
+    "23a2a8": {
+      "name": "Image has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "24afc2": {
+      "name": "Important letter spacing in style attributes is wide enough",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "2779a5": {
+      "name": "HTML page has non-empty title",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "2ee8b8": {
+      "name": "Visible label is part of accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "2t702h": {
+      "name": "Summary element has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "307n5z": {
+      "name": "Element with presentational children has no focusable content",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "36b590": {
+      "name": "Error message describes invalid form field value",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "4b1c6c": {
+      "name": "Iframe elements with identical accessible names have equivalent purpose",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "59796f": {
+      "name": "Image button has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [],
+      "group": "objective"
+    },
+    "59br37": {
+      "name": "Zoomed text node is not clipped with CSS overflow",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "5effbb": {
+      "name": "Link in context is descriptive",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "6cfa84": {
+      "name": "Element with aria-hidden has no content in sequential focus navigation",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "73f2c2": {
+      "name": "Autocomplete attribute has valid value",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "7677a9": {
+      "name": "Device motion based changes to the content can also be created from the user interface",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "78fd32": {
+      "name": "Important line height in style attributes is wide enough",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "7d6734": {
+      "name": "SVG element with explicit role has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "80af7b": {
+      "name": "Focusable element has no keyboard trap",
+      "ruleType": "composite",
+      "inputRules": [
+        "a1b64e",
+        "ebe86a"
+      ],
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "80f0bf": {
+      "name": "Audio or video element avoids automatically playing audio",
+      "ruleType": "composite",
+      "inputRules": [
+        "4c31df",
+        "aaa1bf"
+      ],
+      "inputAspects": [
+        "Audio output",
+        "CSS Styling",
+        "DOM Tree",
+        "Visual output"
+      ],
+      "group": "subjective"
+    },
+    "8fc3b6": {
+      "name": "Object element rendering non-text content has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "97a4e1": {
+      "name": "Button has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "9bd38c": {
+      "name": "Content has alternative for visual reference",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "9e45ec": {
+      "name": "Important word spacing in style attributes is wide enough",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "a25f45": {
+      "name": "Headers attribute specified on a cell refers to cells in the same table element",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "afw4f7": {
+      "name": "Text has minimum contrast",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "objective",
+      "override": "Language only sets aside text that is purely decorative or expresses no human language; the expectation itself is a measured contrast ratio."
+    },
+    "akn7bn": {
+      "name": "Iframe with interactive elements is not excluded from tab-order",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "b33eff": {
+      "name": "Orientation of the page is not restricted using CSS transforms",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "b49b2e": {
+      "name": "Heading is descriptive",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "b4f0c3": {
+      "name": "Meta viewport allows for zoom",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "b5c3f8": {
+      "name": "HTML page has lang attribute",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "bc4a75": {
+      "name": "ARIA required owned elements",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "bc659a": {
+      "name": "Meta element has no refresh delay",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "bf051a": {
+      "name": "HTML page lang attribute has valid language tag",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "c249d5": {
+      "name": "Device motion based changes to the content can be disabled",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "c3232f": {
+      "name": "Video element visual-only content has accessible alternative",
+      "ruleType": "composite",
+      "inputRules": [
+        "fd26cf",
+        "ee13b5",
+        "d7ba54"
+      ],
+      "inputAspects": [
+        "Audio output",
+        "CSS Styling",
+        "DOM Tree",
+        "Language",
+        "Visual output"
+      ],
+      "group": "subjective"
+    },
+    "c487ae": {
+      "name": "Link has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "c4a8a4": {
+      "name": "HTML page title is descriptive",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "c5a4ea": {
+      "name": "Video element visual content has accessible alternative",
+      "ruleType": "composite",
+      "inputRules": [
+        "1ea59c",
+        "1a02b0",
+        "ab4d13"
+      ],
+      "inputAspects": [
+        "Audio output",
+        "CSS Styling",
+        "DOM Tree",
+        "Language",
+        "Visual output"
+      ],
+      "group": "subjective"
+    },
+    "cae760": {
+      "name": "Iframe element has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "cc0f0a": {
+      "name": "Form field label is descriptive",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "cf77f2": {
+      "name": "Bypass Blocks of Repeated Content",
+      "ruleType": "composite",
+      "inputRules": [
+        "047fe0",
+        "b40fd1",
+        "3e12e1",
+        "ye5d6e"
+      ],
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "d0f69e": {
+      "name": "Table header cell has assigned cells",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "de46e4": {
+      "name": "Element with lang attribute has valid language tag",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "e086e5": {
+      "name": "Form field has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "e7aa44": {
+      "name": "Audio element content has text alternative",
+      "ruleType": "composite",
+      "inputRules": [
+        "2eb176",
+        "afb423"
+      ],
+      "inputAspects": [
+        "Audio output",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "e88epe": {
+      "name": "Image not in the accessibility tree is decorative",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "subjective",
+      "override": "Its expectation is that the image is purely decorative, which a person must judge, though its input aspects list no Language."
+    },
+    "eac66b": {
+      "name": "Video element auditory content has accessible alternative",
+      "ruleType": "composite",
+      "inputRules": [
+        "ab4d13",
+        "f51b46"
+      ],
+      "inputAspects": [
+        "Audio output",
+        "CSS Styling",
+        "DOM Tree",
+        "Language",
+        "Visual output"
+      ],
+      "group": "subjective"
+    },
+    "efbfc7": {
+      "name": "Text content that changes automatically can be paused, stopped or hidden",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "fd3a94": {
+      "name": "Links with identical accessible names and same context serve equivalent purpose",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "ff89c9": {
+      "name": "ARIA required context role",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "ffbc54": {
+      "name": "No keyboard shortcut uses only printable characters",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "m6b1q3": {
+      "name": "Menuitem has non-empty accessible name",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "off6ek": {
+      "name": "HTML element language subtag matches language",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "oj04fd": {
+      "name": "Element in sequential focus order has visible focus",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "CSS Styling",
+        "DOM Tree"
+      ],
+      "group": "objective"
+    },
+    "qt1vmo": {
+      "name": "Image accessible name is descriptive",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    },
+    "ucwvc8": {
+      "name": "HTML page language subtag matches default language",
+      "ruleType": "atomic",
+      "inputAspects": [
+        "Accessibility Tree",
+        "CSS Styling",
+        "DOM Tree",
+        "Language"
+      ],
+      "group": "subjective"
+    }
+  }
+}
