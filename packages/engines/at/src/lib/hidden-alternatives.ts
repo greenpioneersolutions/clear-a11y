@@ -67,6 +67,7 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
         .map((id) => document.getElementById(id)?.textContent ?? '')
         .join(' '),
     );
+  const GRAPHIC_ROLE = /^(img|image|graphics-symbol|graphics-object|graphics-document|figure)$/;
   const presentational = (el: Element) =>
     /^(none|presentation)$/.test((el.getAttribute('role') ?? '').trim().split(/\s+/)[0] ?? '');
   // Visible and on screen: not moved off the page or clipped away by a scrolling ancestor (the
@@ -163,6 +164,25 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
             .map((t) => t.textContent ?? '')
             .join(' '),
         ),
+        // Graphics inside it with a role and a name of their own, which screen readers read.
+        namedChildren: clean(
+          Array.from(el.querySelectorAll('[role]'))
+            .filter(
+              (c) =>
+                GRAPHIC_ROLE.test((c.getAttribute('role') ?? '').trim().split(/\s+/)[0] ?? '') &&
+                !c.closest('[aria-hidden=true]'),
+            )
+            .slice(0, 50)
+            .map((c) => {
+              const title = Array.from(c.children).find((t) => t.localName === 'title');
+              return (
+                byIds(c.getAttribute('aria-labelledby')) ||
+                clean(c.getAttribute('aria-label')) ||
+                clean(title?.textContent)
+              );
+            })
+            .join(' '),
+        ).slice(0, 1000),
         nearbyText: nearbyOf(el),
       };
     });

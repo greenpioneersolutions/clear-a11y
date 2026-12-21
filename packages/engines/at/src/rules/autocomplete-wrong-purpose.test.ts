@@ -44,6 +44,38 @@ describe('at/autocomplete-wrong-purpose', () => {
     expect(
       detectWrongPurpose(field({ lang: 'es', label: 'Código postal', autocomplete: 'country' })),
     ).toMatchObject({ expected: 'postal-code', tier: 'likely' });
+    expect(
+      detectWrongPurpose(field({ lang: 'nl', label: 'Achternaam', autocomplete: 'given-name' })),
+    ).toMatchObject({ expected: 'family-name', tier: 'likely' });
+    expect(
+      detectWrongPurpose(field({ lang: 'ar', label: 'رقم الهاتف', autocomplete: 'email' })),
+    ).toMatchObject({ expected: 'tel', tier: 'likely' });
+    expect(
+      detectWrongPurpose(field({ lang: 'he', label: 'מיקוד', autocomplete: 'address-level2' })),
+    ).toMatchObject({ expected: 'postal-code', tier: 'likely' });
+  });
+
+  it('passes correct tokens on Arabic, Hebrew and Dutch labels (part of #208)', () => {
+    expect(
+      detectWrongPurpose(
+        field({ lang: 'ar', label: 'الرمز البريدي', autocomplete: 'postal-code' }),
+      ),
+    ).toBeUndefined();
+    expect(
+      detectWrongPurpose(field({ lang: 'he', label: 'שם פרטי', autocomplete: 'given-name' })),
+    ).toBeUndefined();
+    expect(
+      detectWrongPurpose(
+        field({ lang: 'nl', label: 'Woonplaats', autocomplete: 'address-level2' }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('only asks when English words name the purpose in a language with no word list', () => {
+    // "Email" on an Italian page is probably the same word, but it is not ours to read.
+    expect(
+      detectWrongPurpose(field({ lang: 'it', label: 'Email', autocomplete: 'tel' })),
+    ).toMatchObject({ expected: 'email', tier: 'needs-review' });
   });
 
   it('asks when only the field type or name points to a purpose', () => {

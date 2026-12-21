@@ -37,6 +37,13 @@ export interface SpokenStop {
    * than one id, or text that CSS reorders inside it): the pieces in the order the name uses.
    */
   nameParts?: NamePart[];
+  /**
+   * The `value` of a `<button>` element. The virtual reader speaks it after the name ("button,
+   * Cancel, cancel"); real screen readers don't, because only `<input type="button|submit|reset">`
+   * uses its value as the name. `readWithVirtualScreenReader` takes it out of the phrase
+   * (`withoutButtonValue`) and drops this field.
+   */
+  buttonValue?: string;
 }
 
 export interface SpokenItem extends SpokenStop {
@@ -430,6 +437,27 @@ export function duplicateLandmarks(
 
 // ---------------------------------------------------------------------------------------------
 // at/announcement-redundant
+
+/**
+ * The phrase without a `<button>`'s value, which the virtual reader speaks after the name
+ * ("button, Cancel, cancel" -> "button, Cancel") and real screen readers don't. The phrase is the
+ * role, name, value, description and states joined with ", ". The value is taken out only after
+ * the name: when the name is the same as the value, or empty, the reader says the value once,
+ * right after the role, and that is left alone.
+ */
+export function withoutButtonValue(phrase: string, value: string | undefined): string {
+  if (!value) return phrase;
+  const role = phrase.indexOf(', ');
+  if (role < 0) return phrase;
+  const needle = `, ${value}`;
+  for (let at = phrase.indexOf(needle, role + 1); at >= 0; at = phrase.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    if (end === phrase.length || phrase.startsWith(', ', end)) {
+      return phrase.slice(0, at) + phrase.slice(end);
+    }
+  }
+  return phrase;
+}
 
 const ROLE_PREFIX =
   /^(link|button|image|img|graphic|figure|heading|checkbox|radio|switch|tab|menuitem|option|textbox|combobox)(?:, |$)/;

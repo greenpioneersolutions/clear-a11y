@@ -20,6 +20,8 @@ What the virtual screen reader says, checked for repeats:
 
 Found by the **virtual screen reader**: engine-at loads [Guidepup's Virtual Screen Reader](https://github.com/guidepup/virtual-screen-reader) into the page (offline, nothing is fetched) and reads the page the way a screen reader's virtual cursor does. It is a model of a screen reader, not a real one, so this rule never reports a `violation`. Turn it off with `"at": { "virtualScreenReader": false }`.
 
+Where the model says more than real screen readers do, engine-at corrects the reading first. The virtual reader speaks a `<button>` element's `value` after its name ("button, Cancel, cancel"), but real screen readers don't: only `<input type="button">`, `"submit"` and `"reset"` use their value as the name. So a dialog form's `<button type="submit" value="cancel">Cancel</button>` is read as "button, Cancel" and is not a doubled name.
+
 ## Who it affects
 
 Screen reader users hear every repeat on every visit. Doubled names also make lists of links slower to scan, and a 40-word link name hides what the link does.
@@ -44,4 +46,4 @@ Screen reader users hear every repeat on every visit. Doubled names also make li
 ## Examples
 
 - Barrier: [`fixtures/site/at/announcement-redundant.html`](../../../fixtures/site/at/announcement-redundant.html)
-- Correct pattern: [`fixtures/site/at/announcement-redundant-ok.html`](../../../fixtures/site/at/announcement-redundant-ok.html)
+- Correct pattern: [`fixtures/site/at/announcement-redundant-ok.html`](../../../fixtures/site/at/announcement-redundant-ok.html), and the dialog's `<button value="cancel">Cancel</button>` in [`fixtures/site/states/context-change-on-input-dialog-ok.html`](../../../fixtures/site/states/context-change-on-input-dialog-ok.html)

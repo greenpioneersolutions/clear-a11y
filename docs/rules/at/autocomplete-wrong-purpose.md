@@ -14,7 +14,7 @@ tier: likely
 
 A field with a valid autocomplete token that names a different purpose from the one the field asks for. This is WCAG failure [F107](https://www.w3.org/WAI/WCAG22/Techniques/failures/F107): for example `autocomplete="email"` on a "Phone number" field, first and last name tokens swapped, or `address-level2` (town) on a "Postcode" field.
 
-The field's purpose is worked out the same way as [`at/autocomplete-missing`](autocomplete-missing.md): the group's question for split fields, title options, the label in the field's language (English, German, French or Spanish) and then in English, the field type, and `name`/`id` when there is no label. Only the field name of the token is compared; section and contact tokens such as `shipping`, `billing`, `home` and `work` are not.
+The field's purpose is worked out the same way as [`at/autocomplete-missing`](autocomplete-missing.md): the group's question for split fields, title options, the label in the field's language (English, German, French, Spanish, Dutch, Arabic or Hebrew) and then in English, the field type, and `name`/`id` when there is no label. Only the field name of the token is compared; section and contact tokens such as `shipping`, `billing`, `home` and `work` are not.
 
 Tokens that fit the purpose are not reported:
 
@@ -23,7 +23,7 @@ Tokens that fit the purpose are not reported:
 - `current-password` or `new-password` on a field labelled just "Password".
 - `name` on a "Name on card" field, and `country-name` on a "Country" field.
 
-Fields about someone else and fields in a language we have no word list for are skipped, as in `at/autocomplete-missing`. Axe-core's `autocomplete-valid` checks that a token is valid; it can't tell that a valid token names the wrong purpose.
+Fields about someone else are skipped, and a label in a language we have no word list for gives no purpose unless English words in it name one, as in `at/autocomplete-missing`. Axe-core's `autocomplete-valid` checks that a token is valid; it can't tell that a valid token names the wrong purpose.
 
 ## Who it affects
 
@@ -33,7 +33,7 @@ Fields about someone else and fields in a language we have no word list for are 
 
 ## Tier
 
-`likely` when the purpose comes from what people read: the label, the group's question or the select's options. `needs-review` when only the field type or its `name`/`id` points to a purpose (for example `type="tel"` with the label "Contact" and `autocomplete="email"`), with the question "Does this field ask for the user's tel, not their email?". See [Understanding 1.3.5 Identify Input Purpose](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html).
+`likely` when the purpose comes from what people read: the label, the group's question or the select's options. `needs-review` when only the field type or its `name`/`id` points to a purpose (for example `type="tel"` with the label "Contact" and `autocomplete="email"`), with the question "Does this field ask for the user's tel, not their email?". Also `needs-review` when the field's language has no word list (`lang="it"`) and English words in its label name the purpose: the same letters may mean something else in that language. See [Understanding 1.3.5 Identify Input Purpose](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html).
 
 ## How to fix
 
