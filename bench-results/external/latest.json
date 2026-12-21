@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-21T13:59:22.836Z",
+  "generatedAt": "2026-12-21T16:34:28.770Z",
   "overall": {
-    "generatedAt": "2026-12-21T13:59:22.836Z",
+    "generatedAt": "2026-12-21T16:34:28.770Z",
     "pages": 691,
     "correctPatternPages": 337,
     "expectedIssues": 426,
-    "matchedIssues": 365,
-    "recall": 0.857,
+    "matchedIssues": 370,
+    "recall": 0.869,
     "violation": {
       "total": 447,
       "truePositive": 447,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 768,
+      "total": 708,
       "byTier": {
         "violation": 447,
-        "likely": 122,
-        "needs-review": 199
+        "likely": 82,
+        "needs-review": 179
       }
     },
     "precisionByTier": {
@@ -31,18 +31,18 @@
         "precision": 1
       },
       "likely": {
-        "total": 122,
+        "total": 82,
         "matched": 64,
-        "unmatched": 51,
+        "unmatched": 11,
         "onCorrectPatternPages": 7,
-        "precision": 0.525
+        "precision": 0.78
       },
       "needs-review": {
-        "total": 199,
-        "matched": 132,
-        "unmatched": 37,
-        "onCorrectPatternPages": 30,
-        "precision": 0.663
+        "total": 179,
+        "matched": 143,
+        "unmatched": 10,
+        "onCorrectPatternPages": 26,
+        "precision": 0.799
       }
     },
     "precisionBySc": {
@@ -120,15 +120,15 @@
           "precision": 0.944
         },
         "needs-review": {
-          "total": 17,
-          "matched": 15,
-          "precision": 0.882
+          "total": 23,
+          "matched": 21,
+          "precision": 0.913
         }
       },
       "1.3.2": {
         "needs-review": {
-          "total": 3,
-          "matched": 3,
+          "total": 5,
+          "matched": 5,
           "precision": 1
         }
       },
@@ -153,7 +153,7 @@
           "precision": 1
         },
         "likely": {
-          "total": 9,
+          "total": 3,
           "matched": 0,
           "precision": 0
         }
@@ -189,9 +189,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 6,
+          "total": 5,
           "matched": 3,
-          "precision": 0.5
+          "precision": 0.6
         }
       },
       "1.4.4": {
@@ -201,16 +201,16 @@
           "precision": 1
         },
         "likely": {
-          "total": 34,
+          "total": 3,
           "matched": 3,
-          "precision": 0.088
+          "precision": 1
         }
       },
       "1.4.5": {
         "needs-review": {
-          "total": 23,
-          "matched": 22,
-          "precision": 0.957
+          "total": 24,
+          "matched": 23,
+          "precision": 0.958
         }
       },
       "1.4.10": {
@@ -349,9 +349,9 @@
           "precision": 0.5
         },
         "needs-review": {
-          "total": 9,
-          "matched": 6,
-          "precision": 0.667
+          "total": 11,
+          "matched": 7,
+          "precision": 0.636
         }
       },
       "2.4.4": {
@@ -378,9 +378,9 @@
           "precision": 0.5
         },
         "needs-review": {
-          "total": 38,
+          "total": 7,
           "matched": 7,
-          "precision": 0.184
+          "precision": 1
         }
       },
       "2.4.7": {
@@ -485,24 +485,24 @@
           "precision": 1
         },
         "likely": {
-          "total": 13,
-          "matched": 10,
-          "precision": 0.769
+          "total": 11,
+          "matched": 11,
+          "precision": 1
         },
         "needs-review": {
-          "total": 6,
-          "matched": 4,
-          "precision": 0.667
+          "total": 7,
+          "matched": 5,
+          "precision": 0.714
         }
       }
     },
     "questionsPerPage": {
       "pages": 691,
-      "pagesWithQuestions": 265,
-      "questions": 446,
-      "mean": 0.645,
-      "max": 25,
-      "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
+      "pagesWithQuestions": 260,
+      "questions": 427,
+      "mean": 0.618,
+      "max": 15,
+      "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
     "instanceRecall": {
       "expected": 0,
@@ -512,8 +512,8 @@
     },
     "issueTypeRecall": {
       "expected": 426,
-      "matched": 365,
-      "recall": 0.857
+      "matched": 370,
+      "recall": 0.869
     },
     "byGroup": {
       "objective": {
@@ -553,6 +553,12 @@
         },
         "correctPatternNoise": 16,
         "correctPatternPagesWithNoise": 16,
+        "matchedByTier": {
+          "violation": 175,
+          "likely": 8,
+          "needs-review": 9
+        },
+        "recallWithoutNeedsReview": 0.953,
         "bySc": {
           "1.1.1": {
             "expected": 18,
@@ -660,8 +666,8 @@
         "pages": 194,
         "correctPatternPages": 114,
         "expectedIssues": 80,
-        "matchedIssues": 46,
-        "recall": 0.575,
+        "matchedIssues": 47,
+        "recall": 0.588,
         "violation": {
           "total": 1,
           "truePositive": 1,
@@ -684,15 +690,21 @@
             "precision": 0.867
           },
           "needs-review": {
-            "total": 57,
-            "matched": 42,
+            "total": 58,
+            "matched": 43,
             "unmatched": 0,
             "onCorrectPatternPages": 15,
-            "precision": 0.737
+            "precision": 0.741
           }
         },
         "correctPatternNoise": 17,
         "correctPatternPagesWithNoise": 15,
+        "matchedByTier": {
+          "violation": 1,
+          "likely": 12,
+          "needs-review": 34
+        },
+        "recallWithoutNeedsReview": 0.163,
         "bySc": {
           "1.1.1": {
             "expected": 8,
@@ -731,8 +743,8 @@
           },
           "1.4.5": {
             "expected": 5,
-            "matched": 4,
-            "recall": 0.8
+            "matched": 5,
+            "recall": 1
           },
           "2.4.1": {
             "expected": 1,
@@ -810,8 +822,8 @@
       },
       "1.3.2": {
         "expected": 5,
-        "matched": 3,
-        "recall": 0.6
+        "matched": 5,
+        "recall": 1
       },
       "1.3.3": {
         "expected": 5,
@@ -850,8 +862,8 @@
       },
       "1.4.5": {
         "expected": 9,
-        "matched": 8,
-        "recall": 0.889
+        "matched": 9,
+        "recall": 1
       },
       "1.4.10": {
         "expected": 1,
@@ -905,8 +917,8 @@
       },
       "2.4.3": {
         "expected": 4,
-        "matched": 3,
-        "recall": 0.75
+        "matched": 4,
+        "recall": 1
       },
       "2.4.4": {
         "expected": 34,
@@ -980,25 +992,25 @@
       },
       "4.1.2": {
         "expected": 71,
-        "matched": 69,
-        "recall": 0.972
+        "matched": 71,
+        "recall": 1
       }
     },
     "byLayer": {
       "ai": {
         "expected": 69,
-        "matched": 46,
-        "recall": 0.667
+        "matched": 47,
+        "recall": 0.681
       },
       "at": {
         "expected": 141,
-        "matched": 132,
-        "recall": 0.936
+        "matched": 135,
+        "recall": 0.957
       },
       "keyboard": {
         "expected": 39,
-        "matched": 38,
-        "recall": 0.974
+        "matched": 39,
+        "recall": 1
       },
       "persona": {
         "expected": 4,
@@ -1027,10 +1039,10 @@
       }
     },
     "foundBy": {
-      "at": 97,
-      "keyboard": 34,
+      "at": 100,
+      "keyboard": 35,
       "states": 7,
-      "static": 224,
+      "static": 225,
       "visual": 23,
       "voice": 1,
       "widgets": 2
@@ -1104,6 +1116,18 @@
         ],
         "layer": "ai",
         "description": "HTML images contain no text: Failed Example 3",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
+        "id": "act-rules/0va7u6/failed-example-4",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 4",
         "rules": [
           "at/image-of-text"
         ]
@@ -4075,9 +4099,6 @@
         "description": "Buttons: Uninformative alt attribute value on image button",
         "rules": [
           "at/alt-text-suspicious"
-        ],
-        "uncited": [
-          "4.1.2"
         ]
       },
       {
@@ -4391,6 +4412,18 @@
         "description": "Frames: iframe is missing a title attribute",
         "rules": [
           "static/frame-title"
+        ]
+      },
+      {
+        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+        "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
+        "wcag": [
+          "4.1.2"
+        ],
+        "layer": "at",
+        "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe",
+        "rules": [
+          "static/frame-name-mismatch"
         ]
       },
       {
@@ -4893,6 +4926,7 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/placeholder-only-label"
         ]
       },
@@ -5077,6 +5111,7 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F43 - Failure of Success Criterion 1.3.1 due to using structural markup in a way that does not represent relationships in the content; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/placeholder-only-label"
         ]
       },
@@ -5248,10 +5283,23 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/layout-table-header-markup",
           "at/placeholder-only-label",
           "at/row-header-not-marked",
           "at/table-header-not-marked"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+        "id": "w3c-bad/before-tickets/1.3.2",
+        "wcag": [
+          "1.3.2"
+        ],
+        "layer": "at",
+        "description": "1.3.2 Meaningful Sequence: fail",
+        "rules": [
+          "at/layout-table-reading-order"
         ]
       },
       {
@@ -5410,10 +5458,23 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/group-not-labelled",
           "at/layout-table-header-markup",
           "at/placeholder-only-label",
           "at/table-header-not-marked"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/1.3.2",
+        "wcag": [
+          "1.3.2"
+        ],
+        "layer": "at",
+        "description": "1.3.2 Meaningful Sequence: fail",
+        "rules": [
+          "at/layout-table-reading-order"
         ]
       },
       {
@@ -5451,6 +5512,18 @@
         "description": "2.4.1 Bypass Blocks: fail",
         "rules": [
           "keyboard/skip-link-missing"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/2.4.3",
+        "wcag": [
+          "2.4.3"
+        ],
+        "layer": "keyboard",
+        "description": "2.4.3 Focus Order: fail",
+        "rules": [
+          "keyboard/focus-order-backward"
         ]
       },
       {
@@ -5544,15 +5617,6 @@
       }
     ],
     "missed": [
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
-        "id": "act-rules/0va7u6/failed-example-4",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 4"
-      },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/92f8362bf7b6778410dd0a0f660918794c85df27.html",
         "id": "act-rules/1ec09b/failed-example-3",
@@ -5878,15 +5942,6 @@
         "description": "Forms: Errors are not identified"
       },
       {
-        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-        "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
-        "wcag": [
-          "4.1.2"
-        ],
-        "layer": "at",
-        "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe"
-      },
-      {
         "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
         "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
         "wcag": [
@@ -5987,15 +6042,6 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "id": "w3c-bad/before-tickets/1.3.2",
-        "wcag": [
-          "1.3.2"
-        ],
-        "layer": "at",
-        "description": "1.3.2 Meaningful Sequence: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
         "id": "w3c-bad/before-tickets/1.4.1",
         "wcag": [
           "1.4.1"
@@ -6032,15 +6078,6 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/1.3.2",
-        "wcag": [
-          "1.3.2"
-        ],
-        "layer": "at",
-        "description": "1.3.2 Meaningful Sequence: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
         "id": "w3c-bad/before-survey/1.4.1",
         "wcag": [
           "1.4.1"
@@ -6065,15 +6102,6 @@
         ],
         "layer": "static",
         "description": "2.4.2 Page Titled: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/2.4.3",
-        "wcag": [
-          "2.4.3"
-        ],
-        "layer": "keyboard",
-        "description": "2.4.3 Focus Order: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -6109,28 +6137,6 @@
         "message": "Heading navigation stops on a level 1 heading that has no text: a screen reader says only \"heading, level 1\", so the user doesn't know what the section is."
       },
       {
-        "page": "alphagov/tests/buttons-empty-alt-attribute-on-image-button.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > input",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
-      },
-      {
-        "page": "alphagov/tests/buttons-image-button-has-no-alt-attribute.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > input",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
-      },
-      {
         "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
         "ruleId": "at/image-of-text",
         "selector": "body > main > input",
@@ -6140,17 +6146,6 @@
         ],
         "state": "default",
         "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-      },
-      {
-        "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > input",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This button shows only an icon. Its name is \"click\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
       },
       {
         "page": "alphagov/tests/content-content-identified-by-location.html",
@@ -6173,50 +6168,6 @@
         ],
         "state": "default",
         "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
-      },
-      {
-        "page": "alphagov/tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Phone number is not valid\" asks for personal data (tel) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-are-not-identified.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label:nth-of-type(1) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Name\" asks for personal data (name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-are-not-identified.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label:nth-of-type(2) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Surname\" asks for personal data (family-name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-are-not-identified.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label:nth-of-type(3) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
       },
       {
         "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
@@ -6298,28 +6249,6 @@
         "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
       },
       {
-        "page": "alphagov/tests/forms-non-unique-field-label-found.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "#x_3",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Name\" asks for personal data (name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "alphagov/tests/forms-non-unique-field-label-found.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "#x_4",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Name\" asks for personal data (name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
         "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
         "ruleId": "keyboard/focus-not-visible",
         "selector": "body > main > iframe",
@@ -6362,39 +6291,6 @@
         ],
         "state": "default",
         "message": "Content that appears when focusing body > main > label > input (body > main > p) disappears within 10 seconds although the focus has not moved. Slow readers lose it."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
-        "ruleId": "voice/non-actionable-match",
-        "selector": "body > main > dl > dt:nth-of-type(1)",
-        "tier": "likely",
-        "wcag": [
-          "4.1.2"
-        ],
-        "state": "default",
-        "message": "This dt reads \"Understanding user research\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Understanding user research\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
-        "ruleId": "voice/non-actionable-match",
-        "selector": "body > main > dl > dt:nth-of-type(2)",
-        "tier": "likely",
-        "wcag": [
-          "4.1.2"
-        ],
-        "state": "default",
-        "message": "This dt reads \"Preparing for user research\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Preparing for user research\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
-        "ruleId": "voice/non-actionable-match",
-        "selector": "body > main > dl > dt:nth-of-type(3)",
-        "tier": "likely",
-        "wcag": [
-          "4.1.2"
-        ],
-        "state": "default",
-        "message": "This dt reads \"Analysing and sharing findings\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Analysing and sharing findings\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
       },
       {
         "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
@@ -6441,281 +6337,6 @@
         "message": "\"X\", inside this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
       },
       {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(1)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"a\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(10)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"j\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 10 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(11)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"k\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 11 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(12)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"l\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 12 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(13)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"m\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 13 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(14)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"n\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 14 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(15)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"o\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 15 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(16)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"p\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 16 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(17)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"q\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 17 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(18)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"r\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 18 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(19)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"s\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 19 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(2)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"b\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(20)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"t\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 20 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(21)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"u\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 21 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(22)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"v\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 22 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(23)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"w\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 23 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(25)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"y\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 25 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(26)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"z\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 26 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(3)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"c\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 3 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(4)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"d\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 4 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(5)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"e\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 5 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(6)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"f\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 6 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(7)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"g\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 7 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(8)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"h\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 8 of 26."
-      },
-      {
-        "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "body > main > a:nth-of-type(9)",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "This link shows only an icon. Its name is \"i\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 9 of 26."
-      },
-      {
         "page": "alphagov/tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
         "ruleId": "static/color-contrast",
         "selector": "body > main > div > p:nth-of-type(2)",
@@ -6727,345 +6348,15 @@
         "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it is overlapped by another element"
       },
       {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > p:nth-of-type(2)",
-        "tier": "likely",
+        "page": "w3c-bad/WAI/demos/bad/before/home.html",
+        "ruleId": "keyboard/focus-order-backward",
+        "selector": "#content > div:nth-of-type(2) > div:nth-of-type(1) > a",
+        "tier": "needs-review",
         "wcag": [
-          "1.4.4"
+          "2.4.3"
         ],
         "state": "default",
-        "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > p:nth-of-type(2) overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(2) > td > table > tbody > tr > td:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > b",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > b overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(2) > td:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(4) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(4) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(5) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(5) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(4) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(4) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(5) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(5) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(4) > td > b > font > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(4) > td > b > font > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(4) > td > b > font > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(2) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(2) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(4) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(4) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(5) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(5) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(7) > td > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(7) > td > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(7) > td > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(1) > b > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(2) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(2) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(4) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(4) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(5) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(5) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font overlaps the control #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > div > a when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font > b",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font > b overlaps the control #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > div > a when text is enlarged to 200%, so parts of it can't be read."
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "ruleId": "visual/text-overlap",
-        "selector": "#WEATHER > font > b",
-        "tier": "likely",
-        "wcag": [
-          "1.4.4"
-        ],
-        "state": "default",
-        "message": "Text in #WEATHER > font > b overlaps the control #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > div > a when text is enlarged to 200%, so parts of it can't be read."
+        "message": "Tab leaves the row of `#tickets > a` for `#survey > a` below it, then goes back up to \"Heat wave linked to temperatures\", drawn beside `#tickets > a` on that row. If the row reads across, keyboard-only and switch users fill in the fields out of order and may miss one."
       }
     ],
     "correctPatternNoise": [
@@ -7266,50 +6557,25 @@
         "ruleId": "at/link-same-name-different-destination",
         "selector": "body > div > a:nth-of-type(1)",
         "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "#header > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "#header > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "#header > a",
-        "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 34,
-    "outsideScope": 625,
+    "correctPatternPagesWithNoise": 31,
+    "outsideScope": 632,
     "gaps": {
       "scans": 691,
-      "scansPartial": 114,
+      "scansPartial": 113,
       "pageViews": 698,
-      "pageViewsWithGap": 114,
-      "pageViewsPartial": 114,
+      "pageViewsWithGap": 113,
+      "pageViewsPartial": 113,
       "partialByReason": {
         "incomplete": 112,
-        "cap": 2
+        "cap": 1
       },
       "partialByEngine": {
         "engine-at": 103,
-        "engine-keyboard": 10,
-        "engine-visual": 1
+        "engine-keyboard": 10
       },
-      "pageViewsPartialRuleOnly": 105,
+      "pageViewsPartialRuleOnly": 104,
       "entries": [
         {
           "engine": "engine-at",
@@ -7898,58 +7164,6 @@
               "viewport": "desktop"
             }
           ]
-        },
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/contrast-over-background",
-          "pageViews": 1,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/generated-text-contrast",
-          "pageViews": 1,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/placeholder-contrast",
-          "pageViews": 1,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/symbol-contrast",
-          "pageViews": 1,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
         }
       ]
     }
@@ -7970,12 +7184,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-21T13:59:22.836Z",
+        "generatedAt": "2026-12-21T16:34:28.770Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 238,
-        "recall": 0.875,
+        "matchedIssues": 239,
+        "recall": 0.879,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -7983,11 +7197,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 308,
+          "total": 309,
           "byTier": {
             "violation": 193,
             "likely": 29,
-            "needs-review": 86
+            "needs-review": 87
           }
         },
         "precisionByTier": {
@@ -8006,11 +7220,11 @@
             "precision": 0.759
           },
           "needs-review": {
-            "total": 86,
-            "matched": 60,
+            "total": 87,
+            "matched": 61,
             "unmatched": 0,
             "onCorrectPatternPages": 26,
-            "precision": 0.698
+            "precision": 0.701
           }
         },
         "precisionBySc": {
@@ -8135,8 +7349,8 @@
           },
           "1.4.5": {
             "needs-review": {
-              "total": 4,
-              "matched": 4,
+              "total": 5,
+              "matched": 5,
               "precision": 1
             }
           },
@@ -8332,8 +7546,8 @@
         "questionsPerPage": {
           "pages": 605,
           "pagesWithQuestions": 225,
-          "questions": 331,
-          "mean": 0.547,
+          "questions": 333,
+          "mean": 0.55,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -8345,8 +7559,8 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 238,
-          "recall": 0.875
+          "matched": 239,
+          "recall": 0.879
         },
         "byGroup": {
           "objective": {
@@ -8386,6 +7600,12 @@
             },
             "correctPatternNoise": 16,
             "correctPatternPagesWithNoise": 16,
+            "matchedByTier": {
+              "violation": 175,
+              "likely": 8,
+              "needs-review": 9
+            },
+            "recallWithoutNeedsReview": 0.953,
             "bySc": {
               "1.1.1": {
                 "expected": 18,
@@ -8493,8 +7713,8 @@
             "pages": 194,
             "correctPatternPages": 114,
             "expectedIssues": 80,
-            "matchedIssues": 46,
-            "recall": 0.575,
+            "matchedIssues": 47,
+            "recall": 0.588,
             "violation": {
               "total": 1,
               "truePositive": 1,
@@ -8517,15 +7737,21 @@
                 "precision": 0.867
               },
               "needs-review": {
-                "total": 57,
-                "matched": 42,
+                "total": 58,
+                "matched": 43,
                 "unmatched": 0,
                 "onCorrectPatternPages": 15,
-                "precision": 0.737
+                "precision": 0.741
               }
             },
             "correctPatternNoise": 17,
             "correctPatternPagesWithNoise": 15,
+            "matchedByTier": {
+              "violation": 1,
+              "likely": 12,
+              "needs-review": 34
+            },
+            "recallWithoutNeedsReview": 0.163,
             "bySc": {
               "1.1.1": {
                 "expected": 8,
@@ -8564,8 +7790,8 @@
               },
               "1.4.5": {
                 "expected": 5,
-                "matched": 4,
-                "recall": 0.8
+                "matched": 5,
+                "recall": 1
               },
               "2.4.1": {
                 "expected": 1,
@@ -8673,8 +7899,8 @@
           },
           "1.4.5": {
             "expected": 5,
-            "matched": 4,
-            "recall": 0.8
+            "matched": 5,
+            "recall": 1
           },
           "1.4.12": {
             "expected": 14,
@@ -8765,8 +7991,8 @@
         "byLayer": {
           "ai": {
             "expected": 46,
-            "matched": 29,
-            "recall": 0.63
+            "matched": 30,
+            "recall": 0.652
           },
           "at": {
             "expected": 101,
@@ -8800,7 +8026,7 @@
           }
         },
         "foundBy": {
-          "at": 49,
+          "at": 50,
           "keyboard": 7,
           "static": 179,
           "visual": 13
@@ -8874,6 +8100,18 @@
             ],
             "layer": "ai",
             "description": "HTML images contain no text: Failed Example 3",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
+            "id": "act-rules/0va7u6/failed-example-4",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 4",
             "rules": [
               "at/image-of-text"
             ]
@@ -11703,15 +10941,6 @@
         ],
         "missed": [
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
-            "id": "act-rules/0va7u6/failed-example-4",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 4"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/92f8362bf7b6778410dd0a0f660918794c85df27.html",
             "id": "act-rules/1ec09b/failed-example-3",
             "wcag": [
@@ -12212,7 +11441,7 @@
           }
         ],
         "correctPatternPagesWithNoise": 31,
-        "outsideScope": 560,
+        "outsideScope": 562,
         "gaps": {
           "scans": 605,
           "scansPartial": 111,
@@ -12817,12 +12046,12 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-21T13:59:22.836Z",
+        "generatedAt": "2026-12-21T16:34:28.770Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
-        "matchedIssues": 73,
-        "recall": 0.901,
+        "matchedIssues": 74,
+        "recall": 0.914,
         "violation": {
           "total": 60,
           "truePositive": 60,
@@ -12830,11 +12059,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 176,
+          "total": 140,
           "byTier": {
             "violation": 60,
-            "likely": 47,
-            "needs-review": 69
+            "likely": 38,
+            "needs-review": 42
           }
         },
         "precisionByTier": {
@@ -12846,18 +12075,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 47,
+            "total": 38,
             "matched": 27,
-            "unmatched": 20,
+            "unmatched": 11,
             "onCorrectPatternPages": 0,
-            "precision": 0.574
+            "precision": 0.711
           },
           "needs-review": {
-            "total": 69,
-            "matched": 32,
-            "unmatched": 37,
+            "total": 42,
+            "matched": 33,
+            "unmatched": 9,
             "onCorrectPatternPages": 0,
-            "precision": 0.464
+            "precision": 0.786
           }
         },
         "precisionBySc": {
@@ -12946,7 +12175,7 @@
           },
           "1.3.5": {
             "likely": {
-              "total": 9,
+              "total": 3,
               "matched": 0,
               "precision": 0
             }
@@ -13106,9 +12335,9 @@
               "precision": 0.5
             },
             "needs-review": {
-              "total": 29,
+              "total": 1,
               "matched": 1,
-              "precision": 0.034
+              "precision": 1
             }
           },
           "2.4.7": {
@@ -13182,24 +12411,24 @@
               "precision": 1
             },
             "likely": {
-              "total": 4,
-              "matched": 1,
-              "precision": 0.25
+              "total": 2,
+              "matched": 2,
+              "precision": 1
             },
             "needs-review": {
-              "total": 1,
-              "matched": 1,
+              "total": 2,
+              "matched": 2,
               "precision": 1
             }
           }
         },
         "questionsPerPage": {
           "pages": 78,
-          "pagesWithQuestions": 33,
-          "questions": 70,
-          "mean": 0.897,
-          "max": 25,
-          "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
+          "pagesWithQuestions": 30,
+          "questions": 43,
+          "mean": 0.551,
+          "max": 3,
+          "maxPage": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -13209,8 +12438,8 @@
         },
         "issueTypeRecall": {
           "expected": 81,
-          "matched": 73,
-          "recall": 0.901
+          "matched": 74,
+          "recall": 0.914
         },
         "bySc": {
           "1.1.1": {
@@ -13360,8 +12589,8 @@
           },
           "4.1.2": {
             "expected": 15,
-            "matched": 13,
-            "recall": 0.867
+            "matched": 15,
+            "recall": 1
           }
         },
         "byLayer": {
@@ -13372,8 +12601,8 @@
           },
           "at": {
             "expected": 24,
-            "matched": 22,
-            "recall": 0.917
+            "matched": 23,
+            "recall": 0.958
           },
           "keyboard": {
             "expected": 12,
@@ -13400,7 +12629,7 @@
           "at": 26,
           "keyboard": 11,
           "states": 3,
-          "static": 27,
+          "static": 28,
           "visual": 8,
           "voice": 1,
           "widgets": 2
@@ -13551,9 +12780,6 @@
             "description": "Buttons: Uninformative alt attribute value on image button",
             "rules": [
               "at/alt-text-suspicious"
-            ],
-            "uncited": [
-              "4.1.2"
             ]
           },
           {
@@ -13867,6 +13093,18 @@
             "description": "Frames: iframe is missing a title attribute",
             "rules": [
               "static/frame-title"
+            ]
+          },
+          {
+            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+            "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
+            "wcag": [
+              "4.1.2"
+            ],
+            "layer": "at",
+            "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe",
+            "rules": [
+              "static/frame-name-mismatch"
             ]
           },
           {
@@ -14378,15 +13616,6 @@
             "description": "Forms: Errors are not identified"
           },
           {
-            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-            "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
-            "wcag": [
-              "4.1.2"
-            ],
-            "layer": "at",
-            "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe"
-          },
-          {
             "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
             "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
             "wcag": [
@@ -14438,28 +13667,6 @@
             "message": "Heading navigation stops on a level 1 heading that has no text: a screen reader says only \"heading, level 1\", so the user doesn't know what the section is."
           },
           {
-            "page": "alphagov/tests/buttons-empty-alt-attribute-on-image-button.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > input",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
-          },
-          {
-            "page": "alphagov/tests/buttons-image-button-has-no-alt-attribute.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > input",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
-          },
-          {
             "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
             "ruleId": "at/image-of-text",
             "selector": "body > main > input",
@@ -14469,17 +13676,6 @@
             ],
             "state": "default",
             "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-          },
-          {
-            "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > input",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This button shows only an icon. Its name is \"click\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 1."
           },
           {
             "page": "alphagov/tests/content-content-identified-by-location.html",
@@ -14502,50 +13698,6 @@
             ],
             "state": "default",
             "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
-          },
-          {
-            "page": "alphagov/tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Phone number is not valid\" asks for personal data (tel) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-are-not-identified.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label:nth-of-type(1) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Name\" asks for personal data (name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-are-not-identified.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label:nth-of-type(2) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Surname\" asks for personal data (family-name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-are-not-identified.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label:nth-of-type(3) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
           },
           {
             "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
@@ -14627,28 +13779,6 @@
             "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
           },
           {
-            "page": "alphagov/tests/forms-non-unique-field-label-found.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "#x_3",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Name\" asks for personal data (name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "alphagov/tests/forms-non-unique-field-label-found.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "#x_4",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Name\" asks for personal data (name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
             "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
             "ruleId": "keyboard/focus-not-visible",
             "selector": "body > main > iframe",
@@ -14691,39 +13821,6 @@
             ],
             "state": "default",
             "message": "Content that appears when focusing body > main > label > input (body > main > p) disappears within 10 seconds although the focus has not moved. Slow readers lose it."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
-            "ruleId": "voice/non-actionable-match",
-            "selector": "body > main > dl > dt:nth-of-type(1)",
-            "tier": "likely",
-            "wcag": [
-              "4.1.2"
-            ],
-            "state": "default",
-            "message": "This dt reads \"Understanding user research\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Understanding user research\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
-            "ruleId": "voice/non-actionable-match",
-            "selector": "body > main > dl > dt:nth-of-type(2)",
-            "tier": "likely",
-            "wcag": [
-              "4.1.2"
-            ],
-            "state": "default",
-            "message": "This dt reads \"Preparing for user research\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Preparing for user research\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
-            "ruleId": "voice/non-actionable-match",
-            "selector": "body > main > dl > dt:nth-of-type(3)",
-            "tier": "likely",
-            "wcag": [
-              "4.1.2"
-            ],
-            "state": "default",
-            "message": "This dt reads \"Analysing and sharing findings\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Analysing and sharing findings\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
           },
           {
             "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
@@ -14770,281 +13867,6 @@
             "message": "\"X\", inside this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
           },
           {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(1)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"a\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(10)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"j\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 10 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(11)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"k\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 11 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(12)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"l\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 12 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(13)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"m\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 13 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(14)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"n\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 14 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(15)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"o\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 15 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(16)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"p\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 16 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(17)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"q\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 17 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(18)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"r\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 18 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(19)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"s\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 19 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(2)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"b\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(20)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"t\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 20 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(21)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"u\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 21 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(22)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"v\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 22 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(23)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"w\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 23 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(25)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"y\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 25 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(26)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"z\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 26 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(3)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"c\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 3 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(4)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"d\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 4 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(5)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"e\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 5 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(6)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"f\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 6 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(7)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"g\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 7 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(8)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"h\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 8 of 26."
-          },
-          {
-            "page": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "body > main > a:nth-of-type(9)",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "This link shows only an icon. Its name is \"i\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 9 of 26."
-          },
-          {
             "page": "alphagov/tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
             "ruleId": "static/color-contrast",
             "selector": "body > main > div > p:nth-of-type(2)",
@@ -15058,7 +13880,7 @@
         ],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
-        "outsideScope": 5,
+        "outsideScope": 14,
         "gaps": {
           "scans": 78,
           "scansPartial": 1,
@@ -15104,12 +13926,12 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-21T13:59:22.836Z",
+        "generatedAt": "2026-12-21T16:34:28.770Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
-        "matchedIssues": 54,
-        "recall": 0.74,
+        "matchedIssues": 57,
+        "recall": 0.781,
         "violation": {
           "total": 194,
           "truePositive": 194,
@@ -15117,11 +13939,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 284,
+          "total": 259,
           "byTier": {
             "violation": 194,
-            "likely": 46,
-            "needs-review": 44
+            "likely": 15,
+            "needs-review": 50
           }
         },
         "precisionByTier": {
@@ -15133,18 +13955,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 46,
+            "total": 15,
             "matched": 15,
-            "unmatched": 31,
+            "unmatched": 0,
             "onCorrectPatternPages": 0,
-            "precision": 0.326
+            "precision": 1
           },
           "needs-review": {
-            "total": 44,
-            "matched": 40,
-            "unmatched": 0,
-            "onCorrectPatternPages": 4,
-            "precision": 0.909
+            "total": 50,
+            "matched": 49,
+            "unmatched": 1,
+            "onCorrectPatternPages": 0,
+            "precision": 0.98
           }
         },
         "precisionBySc": {
@@ -15162,15 +13984,15 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 4,
-              "matched": 4,
+              "total": 10,
+              "matched": 10,
               "precision": 1
             }
           },
           "1.3.2": {
             "needs-review": {
-              "total": 2,
-              "matched": 2,
+              "total": 4,
+              "matched": 4,
               "precision": 1
             }
           },
@@ -15186,18 +14008,6 @@
               "total": 11,
               "matched": 11,
               "precision": 1
-            },
-            "needs-review": {
-              "total": 1,
-              "matched": 0,
-              "precision": 0
-            }
-          },
-          "1.4.4": {
-            "likely": {
-              "total": 31,
-              "matched": 0,
-              "precision": 0
             }
           },
           "1.4.5": {
@@ -15226,6 +14036,13 @@
               "precision": 1
             }
           },
+          "2.4.3": {
+            "needs-review": {
+              "total": 2,
+              "matched": 1,
+              "precision": 0.5
+            }
+          },
           "2.4.4": {
             "violation": {
               "total": 19,
@@ -15236,13 +14053,6 @@
               "total": 4,
               "matched": 4,
               "precision": 1
-            }
-          },
-          "2.4.6": {
-            "needs-review": {
-              "total": 3,
-              "matched": 0,
-              "precision": 0
             }
           },
           "2.4.7": {
@@ -15295,10 +14105,10 @@
         },
         "questionsPerPage": {
           "pages": 8,
-          "pagesWithQuestions": 7,
-          "questions": 45,
-          "mean": 5.625,
-          "max": 12,
+          "pagesWithQuestions": 5,
+          "questions": 51,
+          "mean": 6.375,
+          "max": 15,
           "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
         },
         "instanceRecall": {
@@ -15309,8 +14119,8 @@
         },
         "issueTypeRecall": {
           "expected": 73,
-          "matched": 54,
-          "recall": 0.74
+          "matched": 57,
+          "recall": 0.781
         },
         "bySc": {
           "1.1.1": {
@@ -15325,8 +14135,8 @@
           },
           "1.3.2": {
             "expected": 4,
-            "matched": 2,
-            "recall": 0.5
+            "matched": 4,
+            "recall": 1
           },
           "1.4.1": {
             "expected": 4,
@@ -15360,8 +14170,8 @@
           },
           "2.4.3": {
             "expected": 1,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 1
           },
           "2.4.4": {
             "expected": 4,
@@ -15417,13 +14227,13 @@
           },
           "at": {
             "expected": 16,
-            "matched": 14,
-            "recall": 0.875
+            "matched": 16,
+            "recall": 1
           },
           "keyboard": {
             "expected": 17,
-            "matched": 16,
-            "recall": 0.941
+            "matched": 17,
+            "recall": 1
           },
           "persona": {
             "expected": 4,
@@ -15447,8 +14257,8 @@
           }
         },
         "foundBy": {
-          "at": 22,
-          "keyboard": 16,
+          "at": 24,
+          "keyboard": 17,
           "states": 4,
           "static": 18,
           "visual": 2
@@ -15475,6 +14285,7 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/placeholder-only-label"
             ]
           },
@@ -15659,6 +14470,7 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F43 - Failure of Success Criterion 1.3.1 due to using structural markup in a way that does not represent relationships in the content; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/placeholder-only-label"
             ]
           },
@@ -15830,10 +14642,23 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/layout-table-header-markup",
               "at/placeholder-only-label",
               "at/row-header-not-marked",
               "at/table-header-not-marked"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+            "id": "w3c-bad/before-tickets/1.3.2",
+            "wcag": [
+              "1.3.2"
+            ],
+            "layer": "at",
+            "description": "1.3.2 Meaningful Sequence: fail",
+            "rules": [
+              "at/layout-table-reading-order"
             ]
           },
           {
@@ -15992,10 +14817,23 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/group-not-labelled",
               "at/layout-table-header-markup",
               "at/placeholder-only-label",
               "at/table-header-not-marked"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/1.3.2",
+            "wcag": [
+              "1.3.2"
+            ],
+            "layer": "at",
+            "description": "1.3.2 Meaningful Sequence: fail",
+            "rules": [
+              "at/layout-table-reading-order"
             ]
           },
           {
@@ -16033,6 +14871,18 @@
             "description": "2.4.1 Bypass Blocks: fail",
             "rules": [
               "keyboard/skip-link-missing"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/2.4.3",
+            "wcag": [
+              "2.4.3"
+            ],
+            "layer": "keyboard",
+            "description": "2.4.3 Focus Order: fail",
+            "rules": [
+              "keyboard/focus-order-backward"
             ]
           },
           {
@@ -16191,15 +15041,6 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "id": "w3c-bad/before-tickets/1.3.2",
-            "wcag": [
-              "1.3.2"
-            ],
-            "layer": "at",
-            "description": "1.3.2 Meaningful Sequence: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
             "id": "w3c-bad/before-tickets/1.4.1",
             "wcag": [
               "1.4.1"
@@ -16236,15 +15077,6 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/1.3.2",
-            "wcag": [
-              "1.3.2"
-            ],
-            "layer": "at",
-            "description": "1.3.2 Meaningful Sequence: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/1.4.1",
             "wcag": [
               "1.4.1"
@@ -16272,15 +15104,6 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/2.4.3",
-            "wcag": [
-              "2.4.3"
-            ],
-            "layer": "keyboard",
-            "description": "2.4.3 Focus Order: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/2.4.6",
             "wcag": [
               "2.4.6"
@@ -16301,389 +15124,33 @@
         "falsePositives": [],
         "unmatchedFindings": [
           {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > p:nth-of-type(2)",
-            "tier": "likely",
+            "page": "w3c-bad/WAI/demos/bad/before/home.html",
+            "ruleId": "keyboard/focus-order-backward",
+            "selector": "#content > div:nth-of-type(2) > div:nth-of-type(1) > a",
+            "tier": "needs-review",
             "wcag": [
-              "1.4.4"
+              "2.4.3"
             ],
             "state": "default",
-            "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > p:nth-of-type(2) overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(2) > td > table > tbody > tr > td:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > b",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > b overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(2) > td:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font overlaps the text in #main > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > div > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(4) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(4) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(5) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(1) > td:nth-of-type(5) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(4) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(4) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(5) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(2) > td:nth-of-type(5) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(3) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(4) > td > b > font > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(4) > td > b > font > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(4) > td > b > font > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(2) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(2) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(4) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(4) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(5) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(5) > td:nth-of-type(5) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(6) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(7) > td > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(7) > td > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(7) > td > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(1) > b > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(1) > b > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(1) > b > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(2) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(2) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(2) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(3) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(4) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(4) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(4) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(5) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(8) > td:nth-of-type(5) > font overlaps the text in #main > table:nth-of-type(3) > tbody > tr:nth-of-type(9) > td:nth-of-type(5) > font when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font overlaps the control #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > div > a when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font > b",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(3) > td > table > tbody > tr > td:nth-of-type(1) > font > b overlaps the control #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > div > a when text is enlarged to 200%, so parts of it can't be read."
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "ruleId": "visual/text-overlap",
-            "selector": "#WEATHER > font > b",
-            "tier": "likely",
-            "wcag": [
-              "1.4.4"
-            ],
-            "state": "default",
-            "message": "Text in #WEATHER > font > b overlaps the control #page > table > tbody > tr > td > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > table:nth-of-type(1) > tbody > tr:nth-of-type(1) > td:nth-of-type(1) > div > a when text is enlarged to 200%, so parts of it can't be read."
+            "message": "Tab leaves the row of `#tickets > a` for `#survey > a` below it, then goes back up to \"Heat wave linked to temperatures\", drawn beside `#tickets > a` on that row. If the row reads across, keyboard-only and switch users fill in the fields out of order and may miss one."
           }
         ],
-        "correctPatternNoise": [
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "#header > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "#header > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "#header > a",
-            "tier": "needs-review"
-          }
-        ],
-        "correctPatternPagesWithNoise": 3,
-        "outsideScope": 60,
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 0,
+        "outsideScope": 56,
         "gaps": {
           "scans": 8,
-          "scansPartial": 2,
+          "scansPartial": 1,
           "pageViews": 8,
-          "pageViewsWithGap": 2,
-          "pageViewsPartial": 2,
+          "pageViewsWithGap": 1,
+          "pageViewsPartial": 1,
           "partialByReason": {
-            "cap": 2
+            "cap": 1
           },
           "partialByEngine": {
-            "engine-keyboard": 1,
-            "engine-visual": 1
+            "engine-keyboard": 1
           },
-          "pageViewsPartialRuleOnly": 2,
+          "pageViewsPartialRuleOnly": 1,
           "entries": [
             {
               "engine": "engine-keyboard",
@@ -16693,58 +15160,6 @@
               "views": [
                 {
                   "page": "WAI/demos/bad/before/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/contrast-over-background",
-              "pageViews": 1,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/generated-text-contrast",
-              "pageViews": 1,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/placeholder-contrast",
-              "pageViews": 1,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/symbol-contrast",
-              "pageViews": 1,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
                   "state": "default",
                   "viewport": "desktop"
                 }

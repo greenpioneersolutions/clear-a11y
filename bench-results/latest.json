@@ -1,52 +1,52 @@
 {
-  "generatedAt": "2026-12-21T13:45:03.152Z",
-  "pages": 746,
-  "correctPatternPages": 389,
-  "expectedIssues": 557,
-  "matchedIssues": 541,
-  "recall": 0.971,
+  "generatedAt": "2026-12-21T16:22:32.545Z",
+  "pages": 767,
+  "correctPatternPages": 404,
+  "expectedIssues": 580,
+  "matchedIssues": 564,
+  "recall": 0.972,
   "violation": {
-    "total": 160,
-    "truePositive": 160,
+    "total": 163,
+    "truePositive": 163,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 709,
+    "total": 711,
     "byTier": {
-      "violation": 160,
-      "likely": 340,
-      "needs-review": 209
+      "violation": 163,
+      "likely": 338,
+      "needs-review": 210
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 160,
-      "matched": 160,
+      "total": 163,
+      "matched": 163,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 340,
-      "matched": 320,
-      "unmatched": 20,
+      "total": 338,
+      "matched": 335,
+      "unmatched": 3,
       "onCorrectPatternPages": 0,
-      "precision": 0.941
+      "precision": 0.991
     },
     "needs-review": {
-      "total": 209,
-      "matched": 188,
-      "unmatched": 21,
+      "total": 210,
+      "matched": 200,
+      "unmatched": 10,
       "onCorrectPatternPages": 0,
-      "precision": 0.9
+      "precision": 0.952
     }
   },
   "precisionBySc": {
     "1.1.1": {
       "violation": {
-        "total": 3,
-        "matched": 3,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       },
       "likely": {
@@ -103,13 +103,13 @@
       },
       "likely": {
         "total": 24,
-        "matched": 23,
-        "precision": 0.958
+        "matched": 24,
+        "precision": 1
       },
       "needs-review": {
-        "total": 20,
-        "matched": 16,
-        "precision": 0.8
+        "total": 17,
+        "matched": 17,
+        "precision": 1
       }
     },
     "1.3.2": {
@@ -119,9 +119,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 14,
-        "matched": 11,
-        "precision": 0.786
+        "total": 16,
+        "matched": 13,
+        "precision": 0.813
       }
     },
     "1.3.3": {
@@ -151,8 +151,8 @@
       },
       "needs-review": {
         "total": 3,
-        "matched": 2,
-        "precision": 0.667
+        "matched": 3,
+        "precision": 1
       }
     },
     "1.4.1": {
@@ -162,14 +162,14 @@
         "precision": 1
       },
       "likely": {
-        "total": 14,
-        "matched": 14,
+        "total": 16,
+        "matched": 16,
         "precision": 1
       },
       "needs-review": {
         "total": 18,
-        "matched": 17,
-        "precision": 0.944
+        "matched": 18,
+        "precision": 1
       }
     },
     "1.4.2": {
@@ -203,14 +203,14 @@
         "precision": 1
       },
       "likely": {
-        "total": 7,
+        "total": 4,
         "matched": 4,
-        "precision": 0.571
+        "precision": 1
       },
       "needs-review": {
         "total": 4,
-        "matched": 3,
-        "precision": 0.75
+        "matched": 4,
+        "precision": 1
       }
     },
     "1.4.5": {
@@ -232,9 +232,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 9,
-        "matched": 7,
-        "precision": 0.778
+        "total": 8,
+        "matched": 8,
+        "precision": 1
       }
     },
     "1.4.11": {
@@ -285,13 +285,13 @@
         "precision": 1
       },
       "likely": {
-        "total": 40,
+        "total": 36,
         "matched": 36,
-        "precision": 0.9
+        "precision": 1
       },
       "needs-review": {
-        "total": 13,
-        "matched": 13,
+        "total": 14,
+        "matched": 14,
         "precision": 1
       }
     },
@@ -386,8 +386,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 3,
+        "matched": 3,
         "precision": 1
       }
     },
@@ -399,8 +399,8 @@
       },
       "likely": {
         "total": 13,
-        "matched": 12,
-        "precision": 0.923
+        "matched": 13,
+        "precision": 1
       },
       "needs-review": {
         "total": 3,
@@ -415,9 +415,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 18,
-        "matched": 12,
-        "precision": 0.667
+        "total": 16,
+        "matched": 14,
+        "precision": 0.875
       }
     },
     "2.4.7": {
@@ -428,8 +428,8 @@
       },
       "likely": {
         "total": 7,
-        "matched": 6,
-        "precision": 0.857
+        "matched": 7,
+        "precision": 1
       },
       "needs-review": {
         "total": 4,
@@ -578,9 +578,9 @@
         "precision": 0.917
       },
       "needs-review": {
-        "total": 8,
+        "total": 10,
         "matched": 6,
-        "precision": 0.75
+        "precision": 0.6
       }
     },
     "3.3.8": {
@@ -592,26 +592,26 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 51,
-        "matched": 51,
+        "total": 54,
+        "matched": 54,
         "precision": 1
       },
       "likely": {
-        "total": 39,
-        "matched": 36,
-        "precision": 0.923
+        "total": 40,
+        "matched": 40,
+        "precision": 1
       },
       "needs-review": {
-        "total": 6,
-        "matched": 6,
+        "total": 8,
+        "matched": 8,
         "precision": 1
       }
     },
     "4.1.3": {
       "likely": {
-        "total": 22,
-        "matched": 18,
-        "precision": 0.818
+        "total": 25,
+        "matched": 25,
+        "precision": 1
       },
       "needs-review": {
         "total": 3,
@@ -621,23 +621,23 @@
     }
   },
   "questionsPerPage": {
-    "pages": 746,
-    "pagesWithQuestions": 134,
-    "questions": 209,
-    "mean": 0.28,
-    "max": 11,
+    "pages": 767,
+    "pagesWithQuestions": 140,
+    "questions": 210,
+    "mean": 0.274,
+    "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 557,
-    "matched": 541,
-    "recall": 0.971,
+    "expected": 580,
+    "matched": 564,
+    "recall": 0.972,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 385,
-    "matched": 374,
-    "recall": 0.971
+    "expected": 405,
+    "matched": 394,
+    "recall": 0.973
   },
   "recallByKind": {
     "1.3.5": {
@@ -647,8 +647,8 @@
         "recall": 1
       },
       "off": {
-        "expected": 1,
-        "matched": 1,
+        "expected": 2,
+        "matched": 2,
         "recall": 1
       },
       "wrong": {
@@ -669,13 +669,13 @@
     },
     "4.1.3": {
       "press": {
-        "expected": 14,
-        "matched": 12,
-        "recall": 0.857
+        "expected": 15,
+        "matched": 13,
+        "recall": 0.867
       },
       "submit": {
-        "expected": 2,
-        "matched": 2,
+        "expected": 4,
+        "matched": 4,
         "recall": 1
       },
       "input": {
@@ -702,9 +702,9 @@
   },
   "bySc": {
     "1.1.1": {
-      "expected": 37,
-      "matched": 33,
-      "recall": 0.892
+      "expected": 38,
+      "matched": 34,
+      "recall": 0.895
     },
     "1.2.1": {
       "expected": 1,
@@ -732,13 +732,13 @@
       "recall": 1
     },
     "1.3.1": {
-      "expected": 40,
-      "matched": 36,
-      "recall": 0.9
+      "expected": 44,
+      "matched": 38,
+      "recall": 0.864
     },
     "1.3.2": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 18,
+      "matched": 18,
       "recall": 1
     },
     "1.3.3": {
@@ -752,13 +752,13 @@
       "recall": 1
     },
     "1.3.5": {
-      "expected": 20,
-      "matched": 20,
+      "expected": 21,
+      "matched": 21,
       "recall": 1
     },
     "1.4.1": {
-      "expected": 28,
-      "matched": 28,
+      "expected": 31,
+      "matched": 31,
       "recall": 1
     },
     "1.4.2": {
@@ -772,8 +772,8 @@
       "recall": 1
     },
     "1.4.4": {
-      "expected": 13,
-      "matched": 13,
+      "expected": 14,
+      "matched": 14,
       "recall": 1
     },
     "1.4.5": {
@@ -782,9 +782,9 @@
       "recall": 1
     },
     "1.4.10": {
-      "expected": 22,
-      "matched": 21,
-      "recall": 0.955
+      "expected": 23,
+      "matched": 22,
+      "recall": 0.957
     },
     "1.4.11": {
       "expected": 11,
@@ -802,9 +802,9 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 57,
-      "matched": 56,
-      "recall": 0.982
+      "expected": 58,
+      "matched": 57,
+      "recall": 0.983
     },
     "2.1.2": {
       "expected": 5,
@@ -842,14 +842,14 @@
       "recall": 1
     },
     "2.4.3": {
-      "expected": 22,
-      "matched": 22,
+      "expected": 23,
+      "matched": 23,
       "recall": 1
     },
     "2.4.4": {
-      "expected": 13,
-      "matched": 12,
-      "recall": 0.923
+      "expected": 14,
+      "matched": 13,
+      "recall": 0.929
     },
     "2.4.5": {
       "expected": 1,
@@ -857,9 +857,9 @@
       "recall": 0
     },
     "2.4.6": {
-      "expected": 17,
-      "matched": 15,
-      "recall": 0.882
+      "expected": 19,
+      "matched": 17,
+      "recall": 0.895
     },
     "2.4.7": {
       "expected": 16,
@@ -942,9 +942,9 @@
       "recall": 1
     },
     "3.3.2": {
-      "expected": 18,
+      "expected": 20,
       "matched": 16,
-      "recall": 0.889
+      "recall": 0.8
     },
     "3.3.3": {
       "expected": 1,
@@ -967,14 +967,14 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 80,
-      "matched": 78,
-      "recall": 0.975
+      "expected": 87,
+      "matched": 85,
+      "recall": 0.977
     },
     "4.1.3": {
-      "expected": 22,
-      "matched": 20,
-      "recall": 0.909
+      "expected": 25,
+      "matched": 23,
+      "recall": 0.92
     }
   },
   "byLayer": {
@@ -984,13 +984,13 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 208,
-      "matched": 208,
+      "expected": 217,
+      "matched": 217,
       "recall": 1
     },
     "keyboard": {
-      "expected": 92,
-      "matched": 92,
+      "expected": 93,
+      "matched": 93,
       "recall": 1
     },
     "persona": {
@@ -999,41 +999,41 @@
       "recall": 0.4
     },
     "states": {
-      "expected": 56,
-      "matched": 56,
+      "expected": 59,
+      "matched": 59,
       "recall": 1
     },
     "static": {
-      "expected": 37,
-      "matched": 37,
+      "expected": 41,
+      "matched": 41,
       "recall": 1
     },
     "visual": {
-      "expected": 82,
-      "matched": 81,
+      "expected": 84,
+      "matched": 83,
       "recall": 0.988
     },
     "voice": {
-      "expected": 13,
-      "matched": 13,
+      "expected": 16,
+      "matched": 16,
       "recall": 1
     },
     "widgets": {
-      "expected": 40,
-      "matched": 40,
+      "expected": 41,
+      "matched": 41,
       "recall": 1
     }
   },
   "foundBy": {
-    "at": 214,
-    "keyboard": 96,
+    "at": 223,
+    "keyboard": 97,
     "persona": 4,
     "runner": 6,
-    "states": 61,
-    "static": 68,
-    "visual": 76,
-    "voice": 25,
-    "widgets": 48
+    "states": 64,
+    "static": 72,
+    "visual": 78,
+    "voice": 28,
+    "widgets": 49
   },
   "matched": [
     {
@@ -1173,6 +1173,18 @@
       ]
     },
     {
+      "page": "at/alt-text-instructions.html",
+      "id": "at/alt-text-instructions#4",
+      "wcag": [
+        "1.4.10"
+      ],
+      "layer": "visual",
+      "description": "At 320 CSS px the banner keeps its fixed 320px width and makes the page scroll sideways, although a plain banner doesn't need a two-dimensional layout.",
+      "rules": [
+        "visual/reflow-two-dimensional"
+      ]
+    },
+    {
       "page": "at/alt-text-suspicious.html",
       "id": "at/alt-text-suspicious#1",
       "wcag": [
@@ -1212,12 +1224,25 @@
       "page": "at/alt-text-suspicious.html",
       "id": "at/alt-text-suspicious#4",
       "wcag": [
-        "1.1.1"
+        "1.1.1",
+        "4.1.2"
       ],
       "layer": "at",
-      "description": "The search image button's alt text is \"click\", which says nothing about what the button does.",
+      "description": "The search image button's alt text is \"click\", which says nothing about what the button does. The alt text is the button's name, so the button has no name that says what it does either.",
       "rules": [
         "at/alt-text-suspicious"
+      ]
+    },
+    {
+      "page": "at/alt-text-suspicious.html",
+      "id": "at/alt-text-suspicious#5",
+      "wcag": [
+        "2.4.6"
+      ],
+      "layer": "voice",
+      "description": "The search button shows only a magnifier icon and its name is \"click\", so a voice control user who says \"click search\" reaches nothing and can't guess the word that works.",
+      "rules": [
+        "voice/no-visible-label"
       ]
     },
     {
@@ -1790,6 +1815,18 @@
       ]
     },
     {
+      "page": "at/icon-font-no-name.html",
+      "id": "at/icon-font-no-name#3",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "The search link's name is only an icon-font character and nothing around it says where it goes, so its purpose can't be told from the link or its context.",
+      "rules": [
+        "at/link-purpose-unclear"
+      ]
+    },
+    {
       "page": "at/image-hidden-informative.html",
       "id": "at/image-hidden-informative#1",
       "wcag": [
@@ -1982,6 +2019,18 @@
       ]
     },
     {
+      "page": "at/label-in-name-css.html",
+      "id": "at/label-in-name-css#2",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "at",
+      "description": "The button's only visible text, \"Subscribe\", is inserted with CSS ::before (F87), so with styles turned off or replaced the button shows no text.",
+      "rules": [
+        "at/css-generated-content"
+      ]
+    },
+    {
       "page": "at/label-in-name-hidden-words.html",
       "id": "at/label-in-name-hidden-words#1",
       "wcag": [
@@ -2112,6 +2161,66 @@
       "description": "A table marked role=\"presentation\" keeps a <caption> (F46).",
       "rules": [
         "at/layout-table-header-markup"
+      ]
+    },
+    {
+      "page": "at/layout-table-reading-order-split.html",
+      "id": "at/layout-table-reading-order-split#1",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "The sentence \"you can only book them by calling the box office:\" leads into the number in the row below, but read row by row the concert dates beside it come in between (F49).",
+      "rules": [
+        "at/layout-table-reading-order"
+      ]
+    },
+    {
+      "page": "at/layout-table-reading-order-split.html",
+      "id": "at/layout-table-reading-order-split#2",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "Each field's text sits in the row below it, so a screen reader reads both fields before \"Adults\" and \"Children\" (F49).",
+      "rules": [
+        "at/layout-table-reading-order"
+      ]
+    },
+    {
+      "page": "at/layout-table-reading-order-split.html",
+      "id": "at/layout-table-reading-order-split#3",
+      "wcag": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The text \"Adults\" under the field names it for sighted users but isn't its label, so the field has no accessible name (axe's label rule).",
+      "rules": [
+        "static/label"
+      ],
+      "uncited": [
+        "1.3.1",
+        "3.3.2"
+      ]
+    },
+    {
+      "page": "at/layout-table-reading-order-split.html",
+      "id": "at/layout-table-reading-order-split#4",
+      "wcag": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The text \"Children\" under the field names it for sighted users but isn't its label, so the field has no accessible name (axe's label rule).",
+      "rules": [
+        "static/label"
+      ],
+      "uncited": [
+        "1.3.1",
+        "3.3.2"
       ]
     },
     {
@@ -3363,6 +3472,18 @@
       ]
     },
     {
+      "page": "keyboard/click-not-focusable.html",
+      "id": "keyboard/click-not-focusable#2",
+      "wcag": [
+        "4.1.3"
+      ],
+      "layer": "at",
+      "description": "Pressing Add to basket shows \"Added to basket.\" in a paragraph that is not a live region, and focus stays on the button, so screen reader users are not told.",
+      "rules": [
+        "at/status-message-not-announced"
+      ]
+    },
+    {
       "page": "keyboard/clickable-div.html",
       "id": "keyboard/clickable-div#1",
       "wcag": [
@@ -3692,6 +3813,18 @@
       ]
     },
     {
+      "page": "keyboard/focus-order-column-revisit.html",
+      "id": "keyboard/focus-order-column-revisit#1",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "F85 as the W3C Before and After survey logs it: the layout table puts Title and Email in one cell and Name and Confirm email in the next, so Tab goes Title, Email, then back up to Name on the first row.",
+      "rules": [
+        "keyboard/focus-order-backward"
+      ]
+    },
+    {
       "page": "keyboard/focus-order-nested-nav.html",
       "id": "keyboard/focus-order-nested-nav#1",
       "wcag": [
@@ -3834,7 +3967,7 @@
         "2.4.7"
       ],
       "layer": "keyboard",
-      "description": "The focus ring is drawn only on the selected tab. Right Arrow moves focus to the other tabs (manual activation), and nothing marks them.",
+      "description": "The focus ring is drawn only on the selected tab. Left and Right Arrow move focus to the tabs that are not selected (manual activation), whichever tab that is, and nothing marks them.",
       "rules": [
         "keyboard/focus-not-visible"
       ]
@@ -4948,6 +5081,18 @@
       ]
     },
     {
+      "page": "states/error-not-associated.html",
+      "id": "states/error-not-associated#2",
+      "wcag": [
+        "4.1.3"
+      ],
+      "layer": "at",
+      "description": "The error messages appear silently: they are not in a live region and focus stays on the Subscribe button, so screen reader users are not told the form was rejected.",
+      "rules": [
+        "at/error-not-announced"
+      ]
+    },
+    {
       "page": "states/error-not-in-text.html",
       "id": "states/error-not-in-text#1",
       "wcag": [
@@ -5107,6 +5252,30 @@
       ]
     },
     {
+      "page": "states/required-color-only-de.html",
+      "id": "states/required-color-only-de#1",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "On a German page, the \"Vollständiger Name\" field is required, and only the red colour of its label says so (F81). No asterisk, \"Pflichtfeld\" or \"erforderlich\" text, or icon.",
+      "rules": [
+        "states/required-color-only"
+      ]
+    },
+    {
+      "page": "states/required-color-only-de.html",
+      "id": "states/required-color-only-de#2",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "On a German page, the \"E-Mail-Adresse\" field is required, and only the red colour of its label says so (F81).",
+      "rules": [
+        "states/required-color-only"
+      ]
+    },
+    {
       "page": "states/required-color-only.html",
       "id": "states/required-color-only#1",
       "wcag": [
@@ -5200,6 +5369,18 @@
       "description": "After submitting with an email address in the wrong format, the email field gets a message, but the accepted name field only turns its border green. Nothing but colour says which answer was accepted.",
       "rules": [
         "states/valid-color-only"
+      ]
+    },
+    {
+      "page": "states/valid-color-only.html",
+      "id": "states/valid-color-only#2",
+      "wcag": [
+        "4.1.3"
+      ],
+      "layer": "at",
+      "description": "Each error message appears silently: no live region, and focus stays on the Save button, so screen reader users are not told the form was rejected.",
+      "rules": [
+        "at/error-not-announced"
       ]
     },
     {
@@ -5350,6 +5531,18 @@
       ]
     },
     {
+      "page": "static/frame-name-mismatch.html",
+      "id": "static/frame-name-mismatch#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The frame shows the map of the shop but is titled \"Newsletter sign-up\", a name that says nothing about what it holds, so screen reader users who pick frames by name skip the map.",
+      "rules": [
+        "static/frame-name-mismatch"
+      ]
+    },
+    {
       "page": "static/frame-same-name-different-content.html",
       "id": "static/frame-same-name-different-content#1",
       "wcag": [
@@ -5396,6 +5589,18 @@
       "description": "The search button is an image input with no alt, so screen readers announce only a generic name the browser fills in, such as 'Submit', which doesn't say what it does.",
       "rules": [
         "static/input-image-alt"
+      ]
+    },
+    {
+      "page": "static/image-button-no-alt.html",
+      "id": "static/image-button-no-alt#2",
+      "wcag": [
+        "2.4.6"
+      ],
+      "layer": "voice",
+      "description": "The search button shows only a magnifier icon, and its only name is the browser's \"Submit\", so a voice control user who says \"click search\" reaches nothing.",
+      "rules": [
+        "voice/no-visible-label"
       ]
     },
     {
@@ -5565,6 +5770,18 @@
       "description": "The terms box scrolls but holds only text and can't be focused, so keyboard users can't scroll it to read the rest.",
       "rules": [
         "static/scrollable-region-focusable"
+      ]
+    },
+    {
+      "page": "static/scroll-region-not-focusable.html",
+      "id": "static/scroll-region-not-focusable#2",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "at",
+      "description": "The five terms are numbered by typing \"1.\" to \"5.\" in paragraphs, not marked up as a list, so screen readers don't announce a list or how many items it has.",
+      "rules": [
+        "at/fake-list"
       ]
     },
     {
@@ -6564,6 +6781,18 @@
       ]
     },
     {
+      "page": "visual/text-spacing.html",
+      "id": "visual/text-spacing#2",
+      "wcag": [
+        "1.4.4"
+      ],
+      "layer": "visual",
+      "description": "The plan description has a fixed height with overflow hidden, so with text enlarged to 200% most of it is cut off below the first line.",
+      "rules": [
+        "visual/text-resize-clipped"
+      ]
+    },
+    {
       "page": "visual/zoom-shortcut-blocked.html",
       "id": "visual/zoom-shortcut-blocked#1",
       "wcag": [
@@ -7120,6 +7349,18 @@
       ]
     },
     {
+      "page": "wcag/3-3-8-accessible-authentication.html",
+      "id": "wcag/3-3-8-accessible-authentication#2",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The password field asks for the user's current password but sets autocomplete=\"off\" instead of \"current-password\", so its purpose is not identified in code.",
+      "rules": [
+        "at/autocomplete-missing"
+      ]
+    },
+    {
       "page": "widgets/combobox-keyboard.html",
       "id": "widgets/combobox-keyboard#1",
       "wcag": [
@@ -7365,6 +7606,32 @@
       ]
     },
     {
+      "page": "widgets/gds-image-button-empty-alt.html",
+      "id": "widgets/gds-image-button-empty-alt#1",
+      "wcag": [
+        "1.1.1",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "Seeded copy of the GDS audit row \"Buttons: Empty alt attribute on image button\": the search image button has alt=\"\", so it has no accessible name and screen readers announce only \"button\".",
+      "rules": [
+        "static/input-image-alt"
+      ]
+    },
+    {
+      "page": "widgets/gds-link-button-space.html",
+      "id": "widgets/gds-link-button-space#1",
+      "wcag": [
+        "2.1.1",
+        "4.1.2"
+      ],
+      "layer": "widgets",
+      "description": "Seeded copy of the GDS audit row \"Keyboard Access: Link with a role=button does not work with space bar\": Continue to delivery is a link with role=\"button\", so screen readers announce a button, but Space does nothing (only Enter follows the link).",
+      "rules": [
+        "widgets/custom-control-keyboard"
+      ]
+    },
+    {
       "page": "widgets/grid-keyboard.html",
       "id": "widgets/grid-keyboard#1",
       "wcag": [
@@ -7598,6 +7865,18 @@
       ]
     },
     {
+      "page": "widgets/tree-state.html",
+      "id": "widgets/tree-state#4",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "The selected file (README.md) is shown only by a pale blue background, under 3:1 in lightness against the other items. No border, weight or icon marks it, so people who can't tell the colors apart can't see which file is selected.",
+      "rules": [
+        "states/selected-color-only"
+      ]
+    },
+    {
       "page": "widgets/unmarked-widget-keyboard.html",
       "id": "widgets/unmarked-widget-keyboard#1",
       "wcag": [
@@ -7632,6 +7911,18 @@
       "rules": [
         "keyboard/click-not-focusable",
         "widgets/unmarked-widget-keyboard"
+      ]
+    },
+    {
+      "page": "widgets/unmarked-widget-keyboard.html",
+      "id": "widgets/unmarked-widget-keyboard#4",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "voice",
+      "description": "The questions open their answers on a click but are exposed as terms, not buttons, with no expanded state, so screen readers announce text and voice control's \"click\" and \"show numbers\" can't reach them.",
+      "rules": [
+        "voice/non-actionable-match"
       ]
     },
     {
@@ -7834,105 +8125,6 @@
   "falsePositives": [],
   "unmatchedFindings": [
     {
-      "page": "at/alt-text-instructions.html",
-      "ruleId": "visual/reflow-two-dimensional",
-      "selector": "#sale-banner",
-      "tier": "needs-review",
-      "wcag": [
-        "1.4.10"
-      ],
-      "state": "default",
-      "message": "At 320 CSS px wide this div is 320px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
-    },
-    {
-      "page": "at/alt-text-suspicious.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#search-submit",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"click\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 2."
-    },
-    {
-      "page": "at/canvas-no-alternative.html",
-      "ruleId": "visual/reflow-two-dimensional",
-      "selector": "#orders-chart",
-      "tier": "needs-review",
-      "wcag": [
-        "1.4.10"
-      ],
-      "state": "default",
-      "message": "At 320 CSS px wide this canvas is 320px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
-    },
-    {
-      "page": "at/icon-font-no-name.html",
-      "ruleId": "at/link-purpose-unclear",
-      "selector": "#search-link",
-      "tier": "likely",
-      "wcag": [
-        "2.4.4"
-      ],
-      "state": "default",
-      "message": "The link's name \"\" has no letters or digits, so it says nothing about where the link goes. Nothing around it says where it goes: no sentence, list item, table header, description or heading. Screen reader users listing or tabbing through links hear only the name."
-    },
-    {
-      "page": "at/image-of-text.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "body > header > nav > ul > li:nth-of-type(1) > a",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This link shows only an icon. Its name is \"Jackets\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 3 of 4."
-    },
-    {
-      "page": "at/image-of-text.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "body > header > nav > ul > li:nth-of-type(2) > a",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This link shows only an icon. Its name is \"Boots\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 4 of 4."
-    },
-    {
-      "page": "at/image-of-text.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "body > main > button",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Buy a gift card\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 4."
-    },
-    {
-      "page": "at/label-in-name-css.html",
-      "ruleId": "at/css-generated-content",
-      "selector": "#subscribe",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.1"
-      ],
-      "state": "default",
-      "message": "CSS inserts the text \"Subscribe\" with ::before. It isn't in the HTML, so it is lost when styles are turned off or replaced, and some assistive technology doesn't read it."
-    },
-    {
-      "page": "keyboard/click-not-focusable.html",
-      "ruleId": "at/status-message-not-announced",
-      "selector": "#status",
-      "tier": "likely",
-      "wcag": [
-        "4.1.3"
-      ],
-      "state": "default",
-      "message": "Pressing \"Add to basket\" shows \"Added to basket.\", but it is not in a live region and focus does not move to it, so screen reader users are not told."
-    },
-    {
       "page": "keyboard/context-change-on-focus-moved.html",
       "ruleId": "states/context-change-on-input",
       "selector": "#country",
@@ -7977,50 +8169,6 @@
       "message": "A screen reader reads these items as \"button, رجوع\", \"button, متابعة\", but the page shows them as \"button, متابعة\", \"button, رجوع\" (flex-direction: row-reverse). A blind user hears them in a different order than everyone else sees them."
     },
     {
-      "page": "keyboard/focus-visible-widgets.html",
-      "ruleId": "keyboard/focus-not-visible",
-      "selector": "#tab-basic",
-      "tier": "likely",
-      "wcag": [
-        "2.4.7"
-      ],
-      "state": "tab:open#panel-business",
-      "message": "Right Arrow moves keyboard focus from \"Business\" to \"Basic\", but nothing marks that item: it looks the same as when it isn't active. Sighted keyboard-only and switch users cannot tell which item an arrow key moved to."
-    },
-    {
-      "page": "keyboard/skip-link-lands-before-nav.html",
-      "ruleId": "at/fake-heading",
-      "selector": "#page > div:nth-of-type(2) > p:nth-of-type(1)",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.1"
-      ],
-      "state": "default",
-      "message": "\"Lemon drizzle cake\" is styled like a heading (bold) above the text after it, but it isn't marked up as one. Screen reader users moving by heading skip it."
-    },
-    {
-      "page": "keyboard/skip-link-missing-layout-nav.html",
-      "ruleId": "at/fake-heading",
-      "selector": "body > div > p:nth-of-type(1)",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.1"
-      ],
-      "state": "default",
-      "message": "\"Library opening hours change over the holidays\" is styled like a heading (bold) above the text after it, but it isn't marked up as one. Screen reader users moving by heading skip it."
-    },
-    {
-      "page": "keyboard/skip-link-missing.html",
-      "ruleId": "at/fake-heading",
-      "selector": "body > div > div",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.1"
-      ],
-      "state": "default",
-      "message": "\"New this week\" is styled like a heading (bold) above the text after it, but it isn't marked up as one. Screen reader users moving by heading skip it."
-    },
-    {
       "page": "states/context-change-on-input-otp.html",
       "ruleId": "at/label-purpose-mismatch",
       "selector": "#otp-1",
@@ -8044,17 +8192,6 @@
     },
     {
       "page": "states/error-not-associated.html",
-      "ruleId": "at/error-not-announced",
-      "selector": "#news-email-msg",
-      "tier": "likely",
-      "wcag": [
-        "4.1.3"
-      ],
-      "state": "default",
-      "message": "After submitting, 1 error message appeared (\"Enter your email address\") without a live region or a focus move, so screen reader users are not told the form was rejected."
-    },
-    {
-      "page": "states/error-not-associated.html",
       "ruleId": "states/format-cue-missing",
       "selector": "#news-phone",
       "tier": "likely",
@@ -8063,6 +8200,28 @@
       ],
       "state": "form-invalid#newsletter",
       "message": "After submitting the form, the error for \"Phone (optional)\" says \"digits only\", but nothing shown before the submit gave that rule: not the label, a hint or the placeholder. People learn the format only after they get it wrong."
+    },
+    {
+      "page": "states/required-color-only-de.html",
+      "ruleId": "at/required-cue-missing",
+      "selector": "#konto-email",
+      "tier": "needs-review",
+      "wcag": [
+        "3.3.2"
+      ],
+      "state": "default",
+      "message": "This field \"E-Mail-Adresse\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
+    },
+    {
+      "page": "states/required-color-only-de.html",
+      "ruleId": "at/required-cue-missing",
+      "selector": "#konto-name",
+      "tier": "needs-review",
+      "wcag": [
+        "3.3.2"
+      ],
+      "state": "default",
+      "message": "This field \"Vollständiger Name\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
     },
     {
       "page": "states/required-color-only.html",
@@ -8087,50 +8246,6 @@
       "message": "This field \"Full name\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
     },
     {
-      "page": "states/valid-color-only.html",
-      "ruleId": "at/error-not-announced",
-      "selector": "#details-email-msg",
-      "tier": "likely",
-      "wcag": [
-        "4.1.3"
-      ],
-      "state": "form-invalid#details",
-      "message": "After submitting, 1 error message appeared (\"Enter an email address in the correct f…\") without a live region or a focus move, so screen reader users are not told the form was rejected."
-    },
-    {
-      "page": "states/valid-color-only.html",
-      "ruleId": "at/error-not-announced",
-      "selector": "#details-name-msg",
-      "tier": "likely",
-      "wcag": [
-        "4.1.3"
-      ],
-      "state": "form-empty#details",
-      "message": "After submitting, 2 error messages appeared (\"Enter your full name\", \"Enter your email address\") without a live region or a focus move, so screen reader users are not told the form was rejected."
-    },
-    {
-      "page": "static/image-button-no-alt.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#search-go",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 2."
-    },
-    {
-      "page": "static/scroll-region-not-focusable.html",
-      "ruleId": "at/fake-list",
-      "selector": "#terms",
-      "tier": "likely",
-      "wcag": [
-        "1.3.1"
-      ],
-      "state": "default",
-      "message": "5 lines start with \"1.\" (\"1. You must be 16 or older to open an a…\", \"2. Keep your password to yourself. You …\"…), so they look like a list, but they aren't marked up as one. Screen readers don't announce a list or how many items it has."
-    },
-    {
       "page": "visual/symbol-contrast.html",
       "ruleId": "static/color-contrast",
       "selector": "#next-offers",
@@ -8142,155 +8257,23 @@
       "message": "Elements must meet minimum color contrast ratio thresholds: Element content contains only non-text characters"
     },
     {
-      "page": "visual/text-spacing.html",
-      "ruleId": "visual/text-resize-clipped",
-      "selector": "#card-text",
+      "page": "widgets/gds-image-button-empty-alt.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "#search-go",
       "tier": "needs-review",
       "wcag": [
-        "1.4.4"
+        "2.4.6"
       ],
       "state": "default",
-      "message": "With every font size doubled (text-only resize), #card-text shortens its text to fit (216px hidden below its first line). People who enlarge text lose the rest unless it is available another way."
-    },
-    {
-      "page": "wcag/3-3-8-accessible-authentication.html",
-      "ruleId": "at/autocomplete-missing",
-      "selector": "#password",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.5"
-      ],
-      "state": "default",
-      "message": "The field \"Password\" seems to ask for the user's own current-password but turns autofill off with autocomplete=\"off\", so its purpose is not identified in code."
-    },
-    {
-      "page": "widgets/combobox-keyboard.html",
-      "ruleId": "keyboard/click-not-focusable",
-      "selector": "#country-be",
-      "tier": "likely",
-      "wcag": [
-        "2.1.1"
-      ],
-      "state": "default",
-      "message": "\"Belgium\" responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
-    },
-    {
-      "page": "widgets/combobox-keyboard.html",
-      "ruleId": "keyboard/click-not-focusable",
-      "selector": "#country-de",
-      "tier": "likely",
-      "wcag": [
-        "2.1.1"
-      ],
-      "state": "default",
-      "message": "\"Germany\" responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
-    },
-    {
-      "page": "widgets/combobox-keyboard.html",
-      "ruleId": "keyboard/click-not-focusable",
-      "selector": "#country-fr",
-      "tier": "likely",
-      "wcag": [
-        "2.1.1"
-      ],
-      "state": "default",
-      "message": "\"France\" responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
-    },
-    {
-      "page": "widgets/combobox-keyboard.html",
-      "ruleId": "keyboard/click-not-focusable",
-      "selector": "#country-nl",
-      "tier": "likely",
-      "wcag": [
-        "2.1.1"
-      ],
-      "state": "default",
-      "message": "\"Netherlands\" responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
-    },
-    {
-      "page": "widgets/drag-keyboard.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#col-done > li > span:nth-of-type(2)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #col-done > li > span:nth-of-type(2) overlaps the control #handle-badges when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "widgets/drag-keyboard.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#col-todo > li:nth-of-type(1) > span:nth-of-type(2)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #col-todo > li:nth-of-type(1) > span:nth-of-type(2) overlaps the control #handle-signs when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "widgets/drag-keyboard.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#col-todo > li:nth-of-type(2) > span:nth-of-type(2)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #col-todo > li:nth-of-type(2) > span:nth-of-type(2) overlaps the control #handle-chairs when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "widgets/tree-state.html",
-      "ruleId": "states/selected-color-only",
-      "selector": "#item-readme",
-      "tier": "needs-review",
-      "wcag": [
-        "1.4.1"
-      ],
-      "state": "default",
-      "message": "\"README.md\" is marked aria-selected=\"true\", but it differs from the items next to it only by colour (background; lightness contrast 1.25:1, under 3:1). No underline, border, weight or icon shows it. People who can't tell the colours apart can't see which item is selected."
-    },
-    {
-      "page": "widgets/unmarked-widget-keyboard.html",
-      "ruleId": "voice/non-actionable-match",
-      "selector": "#faq > dt:nth-of-type(1)",
-      "tier": "likely",
-      "wcag": [
-        "4.1.2"
-      ],
-      "state": "default",
-      "message": "This dt reads \"Are they waterproof?\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Are they waterproof?\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
-    },
-    {
-      "page": "widgets/unmarked-widget-keyboard.html",
-      "ruleId": "voice/non-actionable-match",
-      "selector": "#faq > dt:nth-of-type(2)",
-      "tier": "likely",
-      "wcag": [
-        "4.1.2"
-      ],
-      "state": "default",
-      "message": "This dt reads \"How do they fit?\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click How do they fit?\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
-    },
-    {
-      "page": "widgets/unmarked-widget-keyboard.html",
-      "ruleId": "voice/non-actionable-match",
-      "selector": "#faq > dt:nth-of-type(3)",
-      "tier": "likely",
-      "wcag": [
-        "4.1.2"
-      ],
-      "state": "default",
-      "message": "This dt reads \"Can I return worn shoes?\" and reacts to clicks, but it is exposed as \"term\", not as a control. A voice control user who says \"click Can I return worn shoes?\" reaches no control, and \"show numbers\" gives it no number; screen readers announce it as text."
+      "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 2."
     }
   ],
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 746,
+    "scans": 767,
     "scansPartial": 17,
-    "pageViews": 1036,
+    "pageViews": 1064,
     "pageViewsWithGap": 17,
     "pageViewsPartial": 17,
     "partialByReason": {
@@ -8406,10 +8389,10 @@
   },
   "repo": {
     "repos": 8,
-    "files": 112,
+    "files": 148,
     "stories": 8,
-    "expectedIssues": 63,
-    "matchedIssues": 63,
+    "expectedIssues": 74,
+    "matchedIssues": 74,
     "recall": 1,
     "violation": {
       "total": 13,
@@ -8418,11 +8401,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 72,
+      "total": 82,
       "byTier": {
         "violation": 13,
-        "likely": 35,
-        "needs-review": 24
+        "likely": 37,
+        "needs-review": 32
       }
     },
     "bySc": {
@@ -8452,13 +8435,13 @@
         "recall": 1
       },
       "2.1.1": {
-        "expected": 8,
-        "matched": 8,
+        "expected": 9,
+        "matched": 9,
         "recall": 1
       },
       "2.4.2": {
-        "expected": 8,
-        "matched": 8,
+        "expected": 13,
+        "matched": 13,
         "recall": 1
       },
       "2.4.3": {
@@ -8472,18 +8455,18 @@
         "recall": 0.667
       },
       "3.1.1": {
-        "expected": 13,
-        "matched": 13,
+        "expected": 16,
+        "matched": 16,
         "recall": 1
       },
       "3.2.1": {
-        "expected": 1,
-        "matched": 1,
+        "expected": 2,
+        "matched": 2,
         "recall": 1
       },
       "3.2.2": {
-        "expected": 3,
-        "matched": 3,
+        "expected": 4,
+        "matched": 4,
         "recall": 1
       },
       "4.1.2": {
@@ -8494,8 +8477,8 @@
     },
     "byRepo": {
       "context-images-sample": {
-        "expected": 9,
-        "matched": 9,
+        "expected": 11,
+        "matched": 11,
         "recall": 1
       },
       "fix-sample": {
@@ -8504,8 +8487,8 @@
         "recall": 1
       },
       "i18n-sample": {
-        "expected": 10,
-        "matched": 10,
+        "expected": 13,
+        "matched": 13,
         "recall": 1
       },
       "react-native-sample": {
@@ -8519,13 +8502,13 @@
         "recall": 1
       },
       "route-titles-sample": {
-        "expected": 6,
-        "matched": 6,
+        "expected": 11,
+        "matched": 11,
         "recall": 1
       },
       "storybook-sample": {
-        "expected": 6,
-        "matched": 6,
+        "expected": 7,
+        "matched": 7,
         "recall": 1
       },
       "vue-sample": {
@@ -8536,13 +8519,13 @@
     },
     "byLayer": {
       "keyboard": {
-        "expected": 2,
-        "matched": 2,
+        "expected": 3,
+        "matched": 3,
         "recall": 1
       },
       "repo": {
-        "expected": 58,
-        "matched": 58,
+        "expected": 68,
+        "matched": 68,
         "recall": 1
       },
       "static": {
@@ -8561,23 +8544,23 @@
     "correctFileNoise": [],
     "errors": [
       {
+        "repo": "context-images-sample",
+        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/context-images-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
+      },
+      {
+        "repo": "i18n-sample",
+        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/i18n-sample: svelte components were not linted: the static layer has no svelte rules yet."
+      },
+      {
         "repo": "route-titles-sample",
         "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
+      },
+      {
+        "repo": "route-titles-sample",
+        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: svelte components were not linted: the static layer has no svelte rules yet."
       }
     ],
-    "unmatchedFindings": [
-      {
-        "repo": "storybook-sample",
-        "ruleId": "keyboard/escape-does-not-close",
-        "where": "story:components-modal--no-focus-management #newsletter-dialog",
-        "tier": "needs-review",
-        "wcag": [
-          "2.1.1"
-        ],
-        "state": "dialog:open#newsletter-dialog",
-        "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users expect Escape to dismiss overlays; they have to find the close button (`#close-dialog`) instead."
-      }
-    ]
+    "unmatchedFindings": []
   },
   "pdf": {
     "documents": 0,

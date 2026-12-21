@@ -18,7 +18,8 @@
            malformed, phone only when malformed), but nothing marks the fields invalid
            (no aria-invalid) or links the message to the field (no aria-describedby or
            aria-errormessage). The messages are not in a live region and focus stays on the
-           button, so they are not announced either (4.1.3).
+           button, so they are not announced either (4.1.3). The phone format (digits only,
+           at least 7) appears only in that error, not before input (3.3.2).
            Expected findings: fixtures/expected/states/error-not-associated.json -->
       <form id="newsletter" action="#" novalidate>
         <div class="field">
