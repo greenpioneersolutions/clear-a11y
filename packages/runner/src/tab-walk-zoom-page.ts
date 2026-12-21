@@ -176,36 +176,97 @@ export async function withDefaultTextSize<T>(
 }
 
 /**
- * Runs in the page: which of these elements may show other controls when pressed, and their
- * names. A menu button or disclosure (`aria-expanded="false"`, a closed `<summary>`,
- * `aria-haspopup`), a control with `aria-controls`, or a button whose name says it leads to more
- * ("Menu", "More", "Back to the list"). Other buttons are never pressed: they may do anything.
+ * Runs in the page: which of these elements may show other controls when pressed, how many of the
+ * lost controls the part they control holds, and their names. Worth pressing: a menu button or
+ * disclosure (`aria-expanded="false"`, a closed `<summary>`, `aria-haspopup`, `popovertarget`,
+ * `commandfor`), a control with `aria-controls`, or a button whose name says it leads to more
+ * ("Menu", "More", "Back to the list"). Other buttons are never pressed: they may do anything. A
+ * button outside a form counts whatever its `type` (it defaults to `submit`).
  */
-function toggleFacts(selectors: string[]): { selector: string; name: string; toggle: boolean }[] {
+function toggleFacts({
+  selectors,
+  losses,
+}: {
+  selectors: string[];
+  losses: { selector: string; name: string }[];
+}): { selector: string; name: string; toggle: boolean; reveals: number; menuLike: boolean }[] {
   const h = window.__clearA11y;
   const leadsOn =
     /\b(menu|more|back|nav|navigation|show|open|expand|list|links|categories|filters?)\b/i;
+  const menuWords = /\b(menu|navigation|nav|more)\b/i;
+  const clean = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, ' ').trim();
+  const key = (v: string) => clean(v).toLowerCase();
+  const nameOf = (e: Element): string => {
+    const label = clean(e.getAttribute('aria-label'));
+    if (label) return label;
+    const by = e.getAttribute('aria-labelledby');
+    if (by) {
+      const t = clean(
+        by
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' '),
+      );
+      if (t) return t;
+    }
+    const labels = (e as HTMLInputElement).labels;
+    if (labels && labels.length) {
+      const t = clean(Array.from(labels, (l) => l.textContent).join(' '));
+      if (t) return t;
+    }
+    const text = clean((e as HTMLElement).innerText ?? e.textContent);
+    if (text) return text;
+    return clean(
+      e.getAttribute('title') ??
+        e.getAttribute('alt') ??
+        e.getAttribute('placeholder') ??
+        (e as HTMLInputElement).value,
+    );
+  };
+  const lostEls = losses.map((l) => ({ el: h?.query(l.selector) ?? null, name: key(l.name) }));
+  const FOCUSABLE =
+    'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+  /** Lost controls inside these targets: the element itself, or one with the same name. */
+  const revealed = (targets: Element[]): number => {
+    if (!targets.length) return 0;
+    const names = new Set<string>();
+    for (const t of targets)
+      for (const c of Array.from(t.querySelectorAll(FOCUSABLE)).slice(0, 1_000))
+        names.add(key(nameOf(c)));
+    return lostEls.filter(
+      (l) => (l.el && targets.some((t) => t.contains(l.el))) || (!!l.name && names.has(l.name)),
+    ).length;
+  };
   return selectors.map((selector) => {
     const el = h?.query(selector) ?? null;
-    if (!el) return { selector, name: '', toggle: false };
-    const name = (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 120);
+    if (!el) return { selector, name: '', toggle: false, reveals: 0, menuLike: false };
+    const name = nameOf(el).slice(0, 120);
     const popup = el.getAttribute('aria-haspopup');
-    const summary =
+    const details =
       el.tagName === 'SUMMARY' && el.parentElement instanceof HTMLDetailsElement
-        ? !el.parentElement.open
-        : false;
+        ? el.parentElement
+        : null;
+    const ids = [
+      ...(el.getAttribute('aria-controls') ?? '').split(/\s+/),
+      el.getAttribute('popovertarget') ?? '',
+      el.getAttribute('commandfor') ?? '',
+    ].filter(Boolean);
+    const targets = [
+      ...ids.map((id) => document.getElementById(id)).filter((t): t is HTMLElement => !!t),
+      ...(details && !details.open ? [details] : []),
+    ];
     const button =
-      (el.tagName === 'BUTTON' && (el as HTMLButtonElement).type !== 'submit') ||
+      (el.tagName === 'BUTTON' &&
+        !((el as HTMLButtonElement).type === 'submit' && (el as HTMLButtonElement).form)) ||
       el.getAttribute('role') === 'button';
     const toggle =
       el.getAttribute('aria-expanded') === 'false' ||
-      summary ||
+      (!!details && !details.open) ||
       (popup !== null && popup !== 'false') ||
+      el.hasAttribute('popovertarget') ||
+      el.hasAttribute('commandfor') ||
       (button && (el.hasAttribute('aria-controls') || leadsOn.test(name)));
-    return { selector, name, toggle };
+    return { selector, name, toggle, reveals: revealed(targets), menuLike: menuWords.test(name) };
   });
 }
 
@@ -339,10 +400,13 @@ export const zoomWalkPageDeps: ZoomWalkDeps = {
     ] as [number, number, number]),
   walk,
   inMode,
-  async toggles(ctx, selectors): Promise<ToggleFact[]> {
+  async toggles(ctx, selectors, losses): Promise<ToggleFact[]> {
     try {
       await ensureHelpers(ctx.page);
-      return await ctx.page.evaluate(toggleFacts, [...selectors]);
+      return await ctx.page.evaluate(toggleFacts, {
+        selectors: [...selectors],
+        losses: losses.map((l) => ({ selector: l.selector, name: l.name })),
+      });
     } catch {
       return [];
     }

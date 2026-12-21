@@ -178,6 +178,25 @@ describe('pickToggles and lossTier', () => {
     expect(pickToggles(facts).map((f) => f.selector)).toEqual(['#a', '#c', '#d']);
   });
 
+  it('opens first what holds the lost controls, then menu-like names, then the rest', () => {
+    // Shaped like Starlight at 320 px: the "On this page" summary comes first in Tab order, but
+    // the menu button's panel holds most of the lost controls.
+    const facts = [
+      { selector: '#back', name: 'Back to top', toggle: true },
+      { selector: '#toc', name: 'On this page Overview', toggle: true, reveals: 2 },
+      { selector: '#share', name: 'Share', toggle: false, menuLike: false },
+      { selector: '#more', name: 'More', toggle: true, menuLike: true },
+      { selector: '#menu', name: 'Menu', toggle: true, reveals: 5, menuLike: true },
+    ];
+    expect(pickToggles(facts).map((f) => f.selector)).toEqual(['#menu', '#toc', '#more']);
+    expect(pickToggles(facts, 5).map((f) => f.selector)).toEqual([
+      '#menu',
+      '#toc',
+      '#more',
+      '#back',
+    ]);
+  });
+
   it('is likely with nothing new at the size, needs-review with new controls or when covered', () => {
     const loss: TabStopLoss = {
       selector: '#help',
@@ -448,6 +467,39 @@ describe('createZoomWalkCheck', () => {
     expect(deps.open).toHaveBeenCalledWith(expect.anything(), '#menu');
     // The page was changed by the toggle: loaded again before the text size walk.
     expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries candidates until every lost control is confirmed, best candidate first', async () => {
+    const lostTwo = walkOf([
+      stop('#home', 'Home'),
+      stop('#help', 'Help'),
+      stop('#toc-a', 'Overview'),
+    ]);
+    const narrow = walkOf([
+      stop('#home', 'Home'),
+      stop('#toc', 'On this page', { role: 'button' }),
+      stop('#menu', 'Menu', { role: 'button' }),
+    ]);
+    const shown = new Set<string>();
+    const deps = depsWith({
+      walks: [lostTwo, narrow, lostTwo],
+      toggles: vi.fn(async () => [
+        { selector: '#toc', name: 'On this page', toggle: true, reveals: 1 },
+        { selector: '#menu', name: 'Menu', toggle: true, reveals: 1, menuLike: true },
+      ]),
+      open: vi.fn(async (_ctx, selector: string) => {
+        shown.add(selector === '#menu' ? '#help' : '#toc-a');
+        return true;
+      }),
+      reachable: vi.fn(async () => new Set(shown)),
+    });
+    expect(await createZoomWalkCheck(deps).run(ctxIn())).toEqual([]);
+    expect(vi.mocked(deps.open).mock.calls.map((c) => c[1])).toEqual(['#menu', '#toc']);
+    expect(deps.toggles).toHaveBeenCalledWith(
+      expect.anything(),
+      ['#toc', '#menu'],
+      expect.arrayContaining([expect.objectContaining({ selector: '#help' })]),
+    );
   });
 
   it('asks when new controls appear but opening them does not show the control', async () => {

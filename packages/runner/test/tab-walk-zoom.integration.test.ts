@@ -36,6 +36,12 @@ describe('the Tab walk at 320 CSS px and at 200% text (integration, #197, #198)'
     expectNoFinding(result.findings, { ruleId: TEXT });
   });
 
+  it('accepts a docs layout whose menu button holds the sidebar, header links and theme select', async () => {
+    const result = await scanPage('keyboard/reflow-tab-stop-lost-menu-ok.html');
+    expectNoFinding(result.findings, { ruleId: REFLOW });
+    expectNoFinding(result.findings, { ruleId: TEXT });
+  });
+
   it('reports links a script hides when the text size is doubled', async () => {
     const result = await scanPage('keyboard/text-resize-tab-stop-lost.html');
     const lost = result.findings.filter((f) => f.ruleId === TEXT);

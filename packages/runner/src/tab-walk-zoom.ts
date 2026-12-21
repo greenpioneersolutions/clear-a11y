@@ -226,17 +226,44 @@ export function compareWalks(
   return { losses, unjudged, added };
 }
 
-/** What the page says about a new stop: is it a menu button or disclosure, and what is it called. */
+/** What the page says about a new stop: may it lead to the lost controls, and what is it called. */
 export interface ToggleFact {
   selector: string;
   name: string;
-  /** Collapsed `aria-expanded`, a closed `<summary>`, or `aria-haspopup`. */
+  /**
+   * Worth pressing: a collapsed `aria-expanded`, a closed `<summary>`, `aria-haspopup`,
+   * `popovertarget` or `commandfor`, a button with `aria-controls`, or a button whose name says
+   * it leads on ("Menu", "More", "Back to the list").
+   */
   toggle: boolean;
+  /**
+   * Lost controls inside what it controls (its `aria-controls`, `popovertarget` or `commandfor`
+   * target, or a summary's `<details>`): the control itself, or one with the same name.
+   */
+  reveals?: number;
+  /** Its name says it opens a menu or more ("Menu", "Navigation", "More"). */
+  menuLike?: boolean;
 }
 
-/** The new stops worth opening, in Tab order, at most `max` (pure). */
+/**
+ * The new stops worth opening, best first, at most `max` (pure): those whose target holds lost
+ * controls (most first), then menu-like names, then the rest; ties go to menu-like names, then
+ * Tab order.
+ */
 export function pickToggles(facts: readonly ToggleFact[], max = MAX_TOGGLES): ToggleFact[] {
-  return facts.filter((f) => f.toggle).slice(0, max);
+  const rank = (f: ToggleFact) => ((f.reveals ?? 0) > 0 ? 0 : f.menuLike ? 1 : 2);
+  return facts
+    .map((f, i) => ({ f, i }))
+    .filter(({ f }) => f.toggle)
+    .sort(
+      (a, b) =>
+        rank(a.f) - rank(b.f) ||
+        (b.f.reveals ?? 0) - (a.f.reveals ?? 0) ||
+        Number(!!b.f.menuLike) - Number(!!a.f.menuLike) ||
+        a.i - b.i,
+    )
+    .slice(0, max)
+    .map(({ f }) => f);
 }
 
 /** The tier for a loss: covered, or new controls that may lead to it, need a person (pure). */
@@ -497,8 +524,15 @@ export interface ZoomWalkDeps {
    * `fn`, when the layout can't be made (no CDP, or no text on the page follows the text size).
    */
   inMode<T>(ctx: PageContext, mode: ZoomMode, fn: () => Promise<T>): Promise<T | undefined>;
-  /** Which of these stops are menu buttons or disclosures, in the given order. */
-  toggles(ctx: PageContext, selectors: readonly string[]): Promise<ToggleFact[]>;
+  /**
+   * What these new stops are (in the given order): worth pressing, how many of `losses` their
+   * target holds, menu-like names.
+   */
+  toggles(
+    ctx: PageContext,
+    selectors: readonly string[],
+    losses: readonly TabStopLoss[],
+  ): Promise<ToggleFact[]>;
   /** Focuses the control and presses Enter. False when that left the page (another document loaded). */
   open(ctx: PageContext, selector: string): Promise<boolean>;
   /** The losses that the keyboard can now reach (by selector, or a control with the same name), by selector. */
@@ -564,6 +598,7 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
             ? await deps.toggles(
                 ctx,
                 cmp.added.map((s) => s.selector),
+                cmp.losses,
               )
             : [];
           let open = cmp.losses;
