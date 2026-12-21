@@ -175,6 +175,9 @@ describe('scoreExternalBenchmark', () => {
     );
     expect(md).toContain('| 1 | 1.1.1 | Non-text Content | 1/1 | act 1 |');
     expect(md).toContain('## Recall by WCAG success criterion');
+    expect(md).toContain('## Reporting-only metrics (all sources)');
+    expect(md).toContain('| Precision of `likely` (reporting only) | n/a (0/0) |');
+    expect(md).toContain('## Precision by tier');
   });
 });
 

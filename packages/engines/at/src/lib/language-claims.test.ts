@@ -3,9 +3,11 @@ import {
   claimsFor,
   combineClaims,
   comparableUrl,
+  confidenceWithHeader,
   describeClaims,
   languageClaims,
   pathLanguage,
+  withResponseHeader,
   type LanguageClaim,
   type RawClaimSources,
 } from './language-claims.js';
@@ -94,6 +96,16 @@ describe('languageClaims', () => {
     ).toEqual([]);
   });
 
+  it('reads the Content-Language response header when it names one language', () => {
+    expect(languageClaims(sources({ httpContentLanguage: ' fr-CA ' }))).toEqual([
+      claim('http-header', 'fr', 'fr-CA'),
+    ]);
+    // A list describes the audience, not the text (W3C, HTTP headers and language information).
+    expect(languageClaims(sources({ httpContentLanguage: 'de, en' }))).toEqual([]);
+    expect(languageClaims(sources({ httpContentLanguage: 'not-a-language' }))).toEqual([]);
+    expect(languageClaims(sources({ httpContentLanguage: '' }))).toEqual([]);
+  });
+
   it('ignores alternates for other pages', () => {
     expect(
       languageClaims(
@@ -108,6 +120,19 @@ describe('combineClaims', () => {
     const v = combineClaims('en', [claim('content-language', 'fr')], tooShort);
     expect(v).toMatchObject({ declared: 'en', claimed: 'fr', tier: 'needs-review', letters: 9 });
     expect(combineClaims('en', [claim('hreflang', 'fr')], tooShort)).not.toBeNull();
+  });
+
+  it('asks when the response header alone disagrees with lang and the text can’t decide', () => {
+    expect(combineClaims('en', [claim('http-header', 'fr')], tooShort)).toMatchObject({
+      declared: 'en',
+      claimed: 'fr',
+      tier: 'needs-review',
+    });
+    // The header agreeing with lang outweighs a weak claim, and a meta element agreeing with lang
+    // ties with it.
+    expect(
+      combineClaims('en', [claim('http-header', 'en'), claim('content-language', 'fr')], tooShort),
+    ).toBeNull();
   });
 
   it('needs two sources when the claims are og:locale or the path alone', () => {
@@ -183,12 +208,57 @@ describe('combineClaims', () => {
   });
 });
 
+describe('withResponseHeader', () => {
+  it('adds the header to the page’s claims, or stands in for them when they weren’t read', () => {
+    expect(withResponseHeader(sources(), 'https://x.example/', 'fr')).toMatchObject({
+      url: 'https://bakery.example/accueil',
+      httpContentLanguage: 'fr',
+    });
+    expect(withResponseHeader(undefined, 'https://x.example/', ' fr ')).toEqual({
+      url: 'https://x.example/',
+      contentLanguage: [],
+      ogLocale: [],
+      alternates: [],
+      httpContentLanguage: 'fr',
+    });
+  });
+
+  it('changes nothing without a header', () => {
+    const s = sources();
+    expect(withResponseHeader(s, 'https://x.example/', undefined)).toBe(s);
+    expect(withResponseHeader(undefined, 'https://x.example/', '  ')).toBeUndefined();
+  });
+});
+
+describe('confidenceWithHeader', () => {
+  it('raises confidence when the header names the language found', () => {
+    expect(confidenceWithHeader(0.75, [claim('http-header', 'fr')], 'en', 'fr')).toBe(0.8);
+  });
+
+  it('lowers it when the header agrees with lang', () => {
+    expect(confidenceWithHeader(0.75, [claim('http-header', 'en', 'en-GB')], 'en', 'fr')).toBe(0.7);
+  });
+
+  it('leaves it when the header names a third language or there is none', () => {
+    expect(confidenceWithHeader(0.75, [claim('http-header', 'de')], 'en', 'fr')).toBe(0.75);
+    expect(confidenceWithHeader(0.75, [claim('content-language', 'fr')], 'en', 'fr')).toBe(0.75);
+  });
+
+  it('stays between 0.3 and 0.9', () => {
+    expect(confidenceWithHeader(0.9, [claim('http-header', 'fr')], 'en', 'fr')).toBe(0.9);
+    expect(confidenceWithHeader(0.3, [claim('http-header', 'en')], 'en', 'fr')).toBe(0.3);
+  });
+});
+
 describe('claim helpers', () => {
   it('filters the claims for a language and describes them', () => {
     const claims = [claim('content-language', 'fr'), claim('og:locale', 'en', 'en_US')];
     expect(claimsFor(claims, 'fr')).toEqual([claim('content-language', 'fr')]);
     expect(describeClaims(claims)).toBe(
       '<meta http-equiv="content-language"> says "fr", og:locale says "en_US"',
+    );
+    expect(describeClaims([claim('http-header', 'fr')])).toBe(
+      'the Content-Language response header says "fr"',
     );
   });
 });

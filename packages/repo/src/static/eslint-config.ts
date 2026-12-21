@@ -7,6 +7,7 @@ import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
 import { inputPurposePlugin } from './input-purpose/plugin.js';
+import { pageLanguagePlugin, type PageLanguageSettings } from './page-language/plugin.js';
 import { reactNativePlugin } from './react-native/plugin.js';
 import { enabledRules, type LintPlugin } from './rule-map.js';
 
@@ -52,8 +53,8 @@ const jsxLanguageOptions: Linter.LanguageOptions = {
   parserOptions: { ecmaFeatures: { jsx: true } },
 };
 
-/** JSX/TSX (React, Preact, Next, CRA). */
-export function jsxConfig(): Linter.Config[] {
+/** JSX/TSX (React, Preact, Next, CRA). `pageLanguage` says whether Next.js sets `lang` (i18n). */
+export function jsxConfig(pageLanguage: PageLanguageSettings = {}): Linter.Config[] {
   return [
     {
       name: 'clear-a11y/jsx-a11y',
@@ -68,6 +69,14 @@ export function jsxConfig(): Linter.Config[] {
       plugins: { 'input-purpose': inputPurposePlugin },
       languageOptions: jsxLanguageOptions,
       rules: ruleSettings('input-purpose', {}),
+    },
+    {
+      name: 'clear-a11y/page-language-jsx',
+      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+      plugins: { 'page-language': pageLanguagePlugin },
+      languageOptions: jsxLanguageOptions,
+      settings: { 'clear-a11y': pageLanguage },
+      rules: ruleSettings('page-language', {}),
     },
   ];
 }

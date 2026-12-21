@@ -26,7 +26,14 @@ import {
   recordingsDir,
 } from '@clear-a11y/test-utils';
 import { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
-import { gapsLine, logSeededSummary, pct, seededFiles, writeResults } from './seeded.js';
+import {
+  gapsLine,
+  logSeededSummary,
+  pct,
+  seededFiles,
+  tierSummaryLine,
+  writeResults,
+} from './seeded.js';
 import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
 
 /** Test material we did not write: scored on its own, written to <out>/external/. */
@@ -59,6 +66,8 @@ async function external(args: BenchArgs, outDir: string) {
         `noise on passing pages ${s.r.correctPatternPagesWithNoise ?? 0}/${s.r.correctPatternPages}`,
     );
   }
+  const tierLine = tierSummaryLine(result.overall);
+  if (tierLine) console.log(`all external: ${tierLine}`);
   if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));
   console.log(`Report: ${join(dir, 'latest.md')}`);
   if (runsBypassDiagnostic(args)) await bypassDiagnostic(args, dir);

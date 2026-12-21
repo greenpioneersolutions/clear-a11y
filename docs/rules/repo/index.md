@@ -4,7 +4,7 @@ engine: repo-eslint
 
 # Repo rules (static source lint)
 
-The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
+The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose and page-language rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
 
 Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
@@ -33,6 +33,14 @@ Three rules of our own read form fields in JSX, Vue and Angular templates and de
 - `repo/input-purpose/autocomplete-missing` (1.3.5, `likely`): a personal-data field with no autocomplete token. The finding's fix names the exact attribute, for example `autoComplete="email"`.
 - `repo/input-purpose/autocomplete-off` (1.3.5, `needs-review`): the same field with `autocomplete="off"`.
 - `repo/input-purpose/autocomplete-wrong-purpose` (1.3.5, `likely`): a valid token that names another purpose than the label (F107).
+
+## Page language (3.1.1)
+
+Three rules of our own check the `lang` of the page's root element where it is set in source: HTML documents read as text (`index.html`, `public/index.html` and whole documents in the source folders, in every repo), Next.js's `<Html>` from `next/document`, and JSX `<html>`. See [Page language in source](page-language.md).
+
+- `repo/page-language/html-lang-missing` (3.1.1, `likely`): an HTML document's `<html>`, or `<Html>`, with no `lang` (jsx-a11y's `html-has-lang` covers JSX `<html>`).
+- `repo/page-language/html-lang-empty` (3.1.1, `likely`, `violation` on a literal `<html>`): `lang=""`.
+- `repo/page-language/html-lang-invalid` (3.1.1, `likely`, `violation` on a literal `<html>`): a value that isn't a valid language tag, such as `en_US` or `english`. The finding's fix names the tag to use when it can tell (`lang="en-US"`).
 
 ## Why lint isn't enough on its own
 
