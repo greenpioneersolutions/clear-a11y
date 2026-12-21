@@ -1,6 +1,8 @@
 import { contrastRatio } from './color.js';
 import {
   diffMask,
+  fillContrast,
+  glyphBackgrounds,
   glyphContrast,
   lineSamples,
   medianColor,
@@ -93,5 +95,51 @@ describe('pixels', () => {
       0, 10, 20, 30, 40,
     ]);
     expect(lineSamples(img, { x: -2, y: 0 }, { x: 1, y: 0 })).toHaveLength(2);
+  });
+});
+
+describe('gradient text (#188)', () => {
+  // A 10x1 strip: glyph pixels at x 2..7 on a white page; the gradient runs from black to white.
+  const page = image(10, 1, () => [255, 255, 255]);
+  const marked = image(10, 1, (x) => (x >= 2 && x <= 7 ? [255, 0, 255] : [255, 255, 255]));
+  const gradient = image(10, 1, (x) => {
+    const v = Math.round((x / 9) * 255);
+    return [v, v, v];
+  });
+
+  it('measures each glyph pixel by the gradient filling it, even where it matches the page', () => {
+    const mask = diffMask(marked, page);
+    expect(mask).toEqual([2, 3, 4, 5, 6, 7]);
+    const m = fillContrast(mask, gradient, page);
+    expect(m?.samples).toBe(6);
+    // The light end (x 7, about #c6c6c6) is the worst.
+    expect(m?.worst).toBeCloseTo(
+      contrastRatio({ r: 198, g: 198, b: 198 }, { r: 255, g: 255, b: 255 }),
+      1,
+    );
+    expect(m?.median ?? 0).toBeGreaterThan(m?.worst ?? Infinity);
+  });
+
+  it('gives nothing for an empty mask or images of different sizes', () => {
+    expect(fillContrast([], gradient, page)).toBeUndefined();
+    expect(
+      fillContrast(
+        [1],
+        image(3, 1, () => [0, 0, 0]),
+        page,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('samples the background under the glyphs', () => {
+    const bg = glyphBackgrounds([2, 3], gradient);
+    expect(bg.map((c) => c.r)).toEqual([57, 85]);
+    expect(
+      glyphBackgrounds(
+        Array.from({ length: 1000 }, (_, i) => i % 10),
+        page,
+        16,
+      ),
+    ).toHaveLength(16);
   });
 });

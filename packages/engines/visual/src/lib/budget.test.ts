@@ -127,10 +127,10 @@ describe('engine-visual time budget', () => {
       RESTORE,
     ]);
     await checkTextContrast(run);
-    expect(reports).toEqual(['cap', 'cap']);
+    expect(reports).toEqual(['cap', 'cap', 'cap', 'cap']);
   });
 
-  it('reports gradient text and colors it cannot read as incomplete, not as passed (#188)', async () => {
+  it('reports outlined text and colors it cannot read as incomplete, not as passed (#188)', async () => {
     const { run, reports } = fakeRun(Date.now() + 60_000, [
       SAVE,
       found([textCandidate('paint(sparkle)')], { unmeasured: 1 }),

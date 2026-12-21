@@ -107,6 +107,45 @@ export function glyphContrast(
   };
 }
 
+/**
+ * Gradient text (#188): the glyphs are painted with the element's background image clipped to the
+ * text, so there is no one text color. `fill` is the same area with the image painted over the
+ * element's whole box (the color each glyph pixel is filled with, without anti-aliased edges) and
+ * `background` the area with the text hidden. Each glyph pixel's ratio is its fill against the
+ * background under it.
+ */
+export function fillContrast(
+  mask: readonly number[],
+  fill: RgbaImage,
+  background: RgbaImage,
+  maxSamples = 4000,
+): GlyphContrast | undefined {
+  if (mask.length === 0) return undefined;
+  if (fill.width !== background.width || fill.height !== background.height) return undefined;
+  const ratios = sampleEvenly(mask, maxSamples).map((i) => {
+    const x = i % background.width;
+    const y = Math.floor(i / background.width);
+    return contrastRatio(pixelAt(fill, x, y), pixelAt(background, x, y));
+  });
+  return {
+    samples: ratios.length,
+    median: percentile(ratios, 50),
+    p10: percentile(ratios, 10),
+    worst: Math.min(...ratios),
+  };
+}
+
+/** The background colors under an even sample of the glyph pixels (for a suggested color). */
+export function glyphBackgrounds(
+  mask: readonly number[],
+  background: RgbaImage,
+  maxSamples = 256,
+): Rgba[] {
+  return sampleEvenly(mask, maxSamples).map((i) =>
+    pixelAt(background, i % background.width, Math.floor(i / background.width)),
+  );
+}
+
 /** Pixels along a horizontal or vertical segment (clamped to the image). */
 export function lineSamples(
   img: RgbaImage,

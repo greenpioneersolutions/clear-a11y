@@ -1,4 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { generatedTextContrastRule } from './generated-text-contrast.js';
+import { placeholderContrastRule } from './placeholder-contrast.js';
 import { stateChangeContrastRule } from './state-change-contrast.js';
 import { resizeContentLostRule } from './resize-content-lost.js';
 import { zoomShortcutBlockedRule } from './zoom-shortcut-blocked.js';
@@ -28,6 +30,8 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  generatedTextContrastRule,
+  placeholderContrastRule,
   stateChangeContrastRule,
   resizeContentLostRule,
   zoomShortcutBlockedRule,

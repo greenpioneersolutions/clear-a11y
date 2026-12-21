@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stay in touch: readable placeholder text</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; font-weight: 600; margin-top: 16px; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid #595959; border-radius: 4px; background: #fff; color: #1a1a1a; }
+      /* Correct pattern for visual/placeholder-contrast.html. Placeholders with a contrast ratio of
+         at least 4.5:1 against their fields: #595959 on white (7:1), and #d0dbe6 on a dark field
+         (about 11:1). The three address fields share one style, so one measurement stands for
+         all of them (#188). The phone field keeps the browser's default placeholder color
+         (#757575 in Chromium, 4.6:1 on white). */
+      .styled::placeholder { color: #595959; opacity: 1; }
+      .dark { margin-top: 24px; padding: 16px; background: #1a3d5c; color: #fff; }
+      .dark input { background: #0f2436; color: #fff; border-color: #9fbfdf; }
+      .dark input::placeholder { color: #d0dbe6; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stay in touch</h1>
+      <p>Get one email a month about new gear and repair workshops.</p>
+      <label for="newsletter-email">Email address</label>
+      <input class="styled" id="newsletter-email" type="email" name="email" autocomplete="email" placeholder="name@example.com" />
+      <label for="street">Street</label>
+      <input class="styled" id="street" type="text" name="street" autocomplete="street-address" placeholder="12 Harbour Road" />
+      <label for="town">Town</label>
+      <input class="styled" id="town" type="text" name="town" autocomplete="address-level2" placeholder="Portree" />
+      <label for="postcode">Postcode</label>
+      <input class="styled" id="postcode" type="text" name="postcode" autocomplete="postal-code" placeholder="IV51 9EH" />
+      <label for="phone">Phone</label>
+      <input id="phone" type="tel" name="phone" autocomplete="tel" placeholder="01478 612345" />
+      <div class="dark">
+        <label for="shop-search">Search the shop</label>
+        <input id="shop-search" type="search" name="q" placeholder="Try trail shoes" />
+      </div>
+    </main>
+  </body>
+</html>
