@@ -32,7 +32,7 @@ The rule reports a visible canvas, at least 24 pixels on each side, outside link
 3. the page drew words on it with `fillText` or `strokeText`;
 4. those words are not all in the text next to it (its `<figure>`, or its parent). Words of one or two characters (axis ticks, units) are not required.
 
-To know what was drawn, the engine reloads the page with a small recorder that notes the strings passed to `fillText` and `strokeText` for each canvas. The page's drawing is not changed. A canvas that drew only shapes or pictures is not reported: it may be decoration. At most 10 findings per page.
+To know what was drawn, the engine reloads the page with a small recorder that notes the strings passed to `fillText` and `strokeText` for each canvas. The page's drawing is not changed. A canvas that drew only shapes or pictures is not reported: it may be decoration. At most 10 findings per page. The same reload feeds [`at/image-of-text`](image-of-text.md), which asks about a phrase drawn on any canvas, with or without a text alternative (1.4.5).
 
 ## Who it affects
 

@@ -4,6 +4,7 @@ import { Cdp } from './cdp.js';
 import { probeCanvasText } from './canvas-text.js';
 import { runContentChecks } from './content-checks.js';
 import { runHiddenAlternativeChecks } from './hidden-alternatives.js';
+import { runImageOfTextChecks } from './images-of-text.js';
 import { runFormChecks } from './form-checks.js';
 import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
@@ -99,6 +100,7 @@ export function createAtEngine(): Engine {
       findings.push(...(await runContentChecks(ctx)));
       const alternatives = await runHiddenAlternativeChecks(ctx);
       findings.push(...alternatives.findings);
+      findings.push(...(await runImageOfTextChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
       findings.push(...(await runLabelChecks(ctx)));

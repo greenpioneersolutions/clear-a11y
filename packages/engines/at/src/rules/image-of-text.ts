@@ -1,0 +1,341 @@
+import type { RuleMeta } from '@clear-a11y/core';
+import { hasWords, plainWords } from '../lib/alt-words.js';
+
+export const imageOfTextRule: RuleMeta = {
+  id: 'at/image-of-text',
+  engine: 'engine-at',
+  wcag: ['1.4.5'],
+  tier: 'needs-review',
+  title: 'Image that may show text',
+  description:
+    "The markup says an image probably shows words: an SVG picture that draws text, a canvas a script drew a phrase on, a short wide image that is a link's, button's or heading's only content, a banner whose alt text is a sentence, or a file name that says it is text. Text in a picture can't be resized without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it. Logos, brand names and text whose look is essential are allowed.",
+  fix: 'Use real text styled with CSS (web fonts, colours, backgrounds, shadows) instead of a picture of the words (technique C22). For a link, button or heading, put the words in the element and style them. Keep an image only for a logo or brand name, or when the particular look of the text is essential.',
+};
+
+/** The end of every at/image-of-text question, after what the image seems to show. */
+export const IMAGE_OF_TEXT_QUESTION =
+  'Logos, brand names and text whose particular look is essential are allowed. Could the words in this image be real text styled with CSS?';
+
+/** What told the engine an image probably shows text. */
+export type ImageOfTextSignal =
+  'svg-text' | 'sole-content' | 'sentence-alt' | 'file-name' | 'repeats-nearby' | 'canvas-text';
+
+export interface ImageOfTextInput {
+  /** The kind of element: `<img>`, `<input type="image">`, `<object>`, an SVG `<image>` or a CSS background image. */
+  element: 'img' | 'input-image' | 'object' | 'svg-image' | 'background';
+  /** Text alternative (aria-labelledby, aria-label, alt); null when the image has none at all. */
+  alt: string | null;
+  /** The `title` attribute. */
+  title: string;
+  /** The source's file name (`nav_home.gif`), or "" for a data: URI. */
+  fileName: string;
+  /** Words an SVG source draws in `<text>` or `<foreignObject>`; "" when none or not an SVG. */
+  svgText: string;
+  /** Rendered size in CSS pixels. */
+  width: number;
+  height: number;
+  /** The link, button or heading whose only content is this image, if any. */
+  soleContentOf: 'link' | 'button' | 'heading' | null;
+  /** In a link to the site's home page. */
+  linkedHome: boolean;
+  /** The first image in the page's header or banner landmark (where the logo goes). */
+  firstInHeader: boolean;
+  /** Inside a `<figure>` (charts and diagrams, left out in this version). */
+  inFigure: boolean;
+  /** The `id` and `class` of the image and its link or button, to spot "logo". */
+  hints: string;
+  /** Visible text next to the image (its parent, grandparent or great-grandparent). */
+  nearbyText: string;
+  /** The site's name, from `og:site_name`, `application-name` and the parts of the page title. */
+  siteNames: readonly string[];
+}
+
+export interface ImageOfTextHit {
+  signal: ImageOfTextSignal;
+  /** The words the image seems to show, when known (SVG or canvas text, or the alt). */
+  text: string;
+}
+
+/** Smallest side of an image that can show readable words, in CSS pixels. */
+const MIN_SIDE = 12;
+/** Narrowest image worth asking about, in CSS pixels. */
+const MIN_WIDTH = 32;
+/** Wide and short: a line of words is at least this many times wider than tall. */
+const WIDE_RATIO = 1.6;
+/** Tallest image read as a line of words in a link, button or heading, in CSS pixels. */
+const MAX_LINE_HEIGHT = 100;
+/** Banner-shaped: an image at least twice as wide as tall. */
+const BANNER_RATIO = 2;
+/** Alt text of one to six words: what a link, button or heading would say. */
+const MAX_LABEL_WORDS = 6;
+/** A sentence: at least six words. */
+const MIN_SENTENCE_WORDS = 6;
+
+/** Words that say the look is the point (a logo) or that left out in this version (charts, photos). */
+const EXEMPT = new Set([
+  'logo',
+  'logos',
+  'logotype',
+  'wordmark',
+  'brandmark',
+  'chart',
+  'charts',
+  'graph',
+  'graphs',
+  'diagram',
+  'diagrams',
+  'flowchart',
+  'infographic',
+  'map',
+  'maps',
+  'plot',
+  'photo',
+  'photos',
+  'photograph',
+  'portrait',
+  'screenshot',
+  'screenshots',
+]);
+
+/** Words an alt text uses to describe a picture rather than to repeat the words in it. */
+const DESCRIBES = new Set([
+  'image',
+  'images',
+  'picture',
+  'pictures',
+  'illustration',
+  'drawing',
+  'painting',
+  'written',
+  'lettering',
+  'letters',
+  'font',
+  'typeface',
+  'colored',
+  'coloured',
+  'background',
+  'shows',
+  'showing',
+  'depicts',
+  'depicting',
+  'icon',
+]);
+
+/** Words in a file name that say the picture is text: `nav_home.gif`, `btn-subscribe.png`, `heading-offers.svg`. */
+const TEXT_FILE_WORDS = new Set([
+  'text',
+  'txt',
+  'heading',
+  'headline',
+  'title',
+  'caption',
+  'slogan',
+  'tagline',
+  'btn',
+  'button',
+  'nav',
+  'navigation',
+  'wordart',
+]);
+/** The picture part of a joined file-name word: `textimage`, `titlebanner`, `navimg`. */
+const PICTURE_WORDS = ['image', 'img', 'pic', 'graphic', 'gfx', 'banner'];
+
+/** Words in an id or class that mark the logo slot (`navbar-brand`, `site-branding`). */
+const EXEMPT_HINTS = new Set(['brand', 'branding', 'masthead']);
+
+const words = (text: string) => plainWords(text).split(' ').filter(Boolean);
+
+/** Letters in a string, counted one by one (no regular expression over untrusted text). */
+function letterCount(text: string): number {
+  let n = 0;
+  for (const ch of text) if (/\p{L}/u.test(ch)) n++;
+  return n;
+}
+
+/**
+ * The words of a file name, without its extension, split at separators, digits and camel case:
+ * `navHome_2.gif` -> ["nav", "home"]. Long names are cut at 200 characters.
+ */
+export function fileNameWords(fileName: string): string[] {
+  const stem = fileName.slice(0, 200).replace(/\.[A-Za-z0-9]{1,5}$/, '');
+  const spaced = stem.replace(/([a-z])([A-Z])/g, '$1 $2');
+  return spaced
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+}
+
+/** True when a file name says the picture is text (`nav_home.gif`, `textimage.jpg`, `btn-buy.png`). */
+export function fileNameSaysText(fileName: string): boolean {
+  return fileNameWords(fileName).some(
+    (w) =>
+      TEXT_FILE_WORDS.has(w) ||
+      PICTURE_WORDS.some((p) => {
+        if (w.length <= p.length) return false;
+        if (w.endsWith(p)) return TEXT_FILE_WORDS.has(w.slice(0, -p.length));
+        if (w.startsWith(p)) return TEXT_FILE_WORDS.has(w.slice(p.length));
+        return false;
+      }),
+  );
+}
+
+/**
+ * True when the text reads as a sentence someone would print, not a description of a picture:
+ * six or more words, a capital first letter, a full stop, question mark or exclamation mark at
+ * the end, and none of the words alt text uses to describe a picture ("written", "background").
+ */
+export function readsAsSentence(alt: string): boolean {
+  const text = alt.replace(/\s+/g, ' ').trim();
+  if (text.length > 1000) return false;
+  const first = text.charAt(0);
+  if (!/\p{Lu}/u.test(first) || !/[.!?]$/.test(text)) return false;
+  const list = words(text);
+  if (list.length < MIN_SENTENCE_WORDS) return false;
+  return !list.some((w) => DESCRIBES.has(w));
+}
+
+/**
+ * True when every word of the file name (three letters or more, at least one of five or more)
+ * is in the text next to the image: `welcome.png` beside "Welcome to our website".
+ */
+export function fileNameRepeatsNearby(fileName: string, nearby: string): boolean {
+  const name = fileNameWords(fileName).filter((w) => w.length >= 3);
+  if (!name.some((w) => w.length >= 5)) return false;
+  const around = new Set(words(nearby));
+  return name.every((w) => around.has(w));
+}
+
+/** True when the alt, title, file name or id and class say this is a logo, chart, map or photo. */
+export function isExempt(input: Pick<ImageOfTextInput, 'alt' | 'title' | 'fileName' | 'hints'>) {
+  const hints = fileNameWords(input.hints);
+  const all = [
+    ...words(input.alt ?? ''),
+    ...words(input.title),
+    ...fileNameWords(input.fileName),
+    ...hints,
+  ];
+  // File names and classes join words: `toplogo.png`, `sitelogo`, `logo2x`.
+  const logoish = [...fileNameWords(input.fileName), ...hints].some(
+    (w) => w.startsWith('logo') || w.endsWith('logo'),
+  );
+  return logoish || all.some((w) => EXEMPT.has(w)) || hints.some((w) => EXEMPT_HINTS.has(w));
+}
+
+/** True when the alt is the site's name, alone or with "home" or "logo" ("Trail Shop home"). */
+export function namesSite(alt: string, siteNames: readonly string[]): boolean {
+  const said = plainWords(alt);
+  if (!said) return false;
+  return siteNames.some((site) => {
+    const name = plainWords(site);
+    return !!name && (said === name || said === `${name} home` || said === `${name} homepage`);
+  });
+}
+
+const wide = (input: { width: number; height: number }, ratio: number) =>
+  input.height > 0 && input.width >= input.height * ratio;
+
+/**
+ * Pure analysis for at/image-of-text (1.4.5; ACT rule 0va7u6). Returns what suggests the image
+ * shows text, or null. In order:
+ *
+ * 1. `svg-text`: the source is an SVG (a file or a data: URI) that draws words in `<text>`.
+ * 2. `sole-content`: a wide, short image (1.6:1 or wider, at most 100 px tall) that is the only
+ *    content of a link, button or heading, with alt text of one to six words or a file name that
+ *    says it is text: navigation, image buttons and headings drawn as graphics.
+ * 3. `sentence-alt`: a banner-shaped image (2:1 or wider) whose alt text is a printed sentence.
+ * 4. `file-name`: a wide image whose file name says it is text (`nav_home.gif`, `textimage.jpg`).
+ * 5. `repeats-nearby`: a banner-shaped image marked as decoration (`alt=""`) whose file name
+ *    repeats the words next to it (`welcome.png` beside "Welcome to our website").
+ *
+ * CSS background images count only for 1 and 4. Logos, brand names and the site's name (in alt,
+ * title, file name, id or class, a link to the home page, or the first image in the header) are
+ * left out, because their look may be essential; so are charts, maps, diagrams, photos,
+ * screenshots and images in a `<figure>` in this version. The tier is `needs-review`: whether the
+ * look is essential is a person's call.
+ */
+export function detectImageOfText(input: ImageOfTextInput): ImageOfTextHit | null {
+  if (Math.min(input.width, input.height) < MIN_SIDE || input.width < MIN_WIDTH) return null;
+  if (input.inFigure || input.firstInHeader || isExempt(input)) return null;
+  const alt = (input.alt ?? '').replace(/\s+/g, ' ').trim();
+  if (input.linkedHome && plainWords(alt) !== 'home') return null;
+  if (namesSite(alt, input.siteNames) || namesSite(input.title, input.siteNames)) return null;
+
+  const svgText = input.svgText.replace(/\s+/g, ' ').trim();
+  if (letterCount(svgText) >= 2) return { signal: 'svg-text', text: svgText.slice(0, 200) };
+
+  const fileText = fileNameSaysText(input.fileName);
+  if (input.element === 'background') {
+    return fileText && wide(input, WIDE_RATIO) ? { signal: 'file-name', text: alt } : null;
+  }
+  const altWords = words(alt).length;
+  if (
+    input.soleContentOf &&
+    wide(input, WIDE_RATIO) &&
+    input.height <= MAX_LINE_HEIGHT &&
+    ((altWords >= 1 && altWords <= MAX_LABEL_WORDS) || fileText)
+  ) {
+    return { signal: 'sole-content', text: alt };
+  }
+  if (wide(input, BANNER_RATIO) && hasWords(alt) && readsAsSentence(alt)) {
+    return { signal: 'sentence-alt', text: alt };
+  }
+  if (!wide(input, WIDE_RATIO)) return null;
+  if (fileText) return { signal: 'file-name', text: alt };
+  if (
+    input.alt === '' &&
+    wide(input, BANNER_RATIO) &&
+    fileNameRepeatsNearby(input.fileName, input.nearbyText)
+  ) {
+    return { signal: 'repeats-nearby', text: '' };
+  }
+  return null;
+}
+
+export interface CanvasTextInput {
+  /** The strings the page drew with `fillText` and `strokeText`. */
+  drawnText: readonly string[];
+  /** Accessible name (aria-labelledby, aria-label, title) and fallback content. */
+  name: string;
+  fallbackText: string;
+  /** The `id` and `class` of the canvas. */
+  hints: string;
+  /** Inside a `<figure>`. */
+  inFigure: boolean;
+  /** Rendered size in CSS pixels. */
+  width: number;
+  height: number;
+}
+
+/** Smallest side of a canvas worth asking about, in CSS pixels. */
+const MIN_CANVAS_SIDE = 24;
+/** A canvas that drew this many different strings is a chart, a game or a gauge. */
+const MAX_CANVAS_STRINGS = 6;
+/** A phrase: at least three words of two or more characters. */
+const MIN_PHRASE_WORDS = 3;
+
+const hasDigit = (s: string) => /\d/.test(s);
+
+/**
+ * Pure analysis for the canvas part of at/image-of-text. Returns the phrases a script drew on a
+ * canvas, or null. A phrase is a string of three or more words: short labels, scores and ticks
+ * ("Q1: 50", "Rated 4.8 of 5") are what charts, games and gauges draw. A canvas that drew more
+ * than six strings, or three or more mostly with digits, is taken as a chart and left out, as are
+ * canvases in a `<figure>` and those whose name, fallback, id or class says logo, chart or map.
+ * A text alternative doesn't change the answer: alternative text helps screen reader users, but
+ * people who restyle text still get pixels.
+ */
+export function detectCanvasImageOfText(input: CanvasTextInput): string[] | null {
+  if (Math.min(input.width, input.height) < MIN_CANVAS_SIDE || input.inFigure) return null;
+  const texts = [
+    ...new Set(input.drawnText.map((t) => t.replace(/\s+/g, ' ').trim()).filter(hasWords)),
+  ];
+  if (texts.length === 0 || texts.length > MAX_CANVAS_STRINGS) return null;
+  if (texts.length >= 3 && texts.filter(hasDigit).length * 2 >= texts.length) return null;
+  if (isExempt({ alt: input.name, title: input.fallbackText, fileName: '', hints: input.hints })) {
+    return null;
+  }
+  const phrases = texts.filter(
+    (t) => words(t).filter((w) => w.length >= 2 && letterCount(w) > 0).length >= MIN_PHRASE_WORDS,
+  );
+  return phrases.length > 0 ? phrases : null;
+}
