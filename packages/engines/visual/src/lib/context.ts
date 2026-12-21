@@ -148,6 +148,17 @@ export class VisualRun {
     return true;
   }
 
+  /**
+   * Adds entries to `evidence.data` of this run's finding of `ruleId` on `selector`, such as a crop
+   * taken after the finding was emitted. False when there is no such finding.
+   */
+  addEvidenceData(ruleId: string, selector: string, data: Record<string, unknown>): boolean {
+    const f = this.findings.find((x) => x.ruleId === ruleId && x.target.selector === selector);
+    if (!f) return false;
+    f.evidence = { ...f.evidence, data: { ...f.evidence.data, ...data } };
+    return true;
+  }
+
   private pushFinding(finding: Finding): void {
     const i = this.findings.findIndex((f) => f.id === finding.id);
     const prev = this.findings[i];

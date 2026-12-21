@@ -1,0 +1,23 @@
+{
+  "page": "visual/resize-content-lost.html",
+  "title": "Your account: menu gone when zoomed",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/resize-content-lost#1",
+      "wcag": ["1.4.4"],
+      "selector": "#account-nav",
+      "layer": "visual",
+      "description": "At 200% zoom (640 CSS px of a 1280 px window) the account menu is hidden and nothing replaces it, so its four links can't be reached.",
+      "ruleId": "visual/resize-content-lost"
+    },
+    {
+      "id": "visual/resize-content-lost#2",
+      "wcag": ["1.4.10"],
+      "selector": "#account-nav",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the account menu is still hidden with nothing in its place (failure F102; the same cause as the 1.4.4 issue).",
+      "ruleId": "visual/reflow-content-lost"
+    }
+  ]
+}
