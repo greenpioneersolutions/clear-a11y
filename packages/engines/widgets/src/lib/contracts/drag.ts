@@ -485,7 +485,8 @@ export const DRAG_CONTRACT: KeyboardContract = {
     'aria-roledescription naming dragging or sorting, aria-grabbed, and react-beautiful-dnd, jQuery UI or Angular CDK drag markup',
     'elements with their own drop listener (drop zones)',
   ],
-  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-rearrangeable/',
+  // The listbox pattern page; its rearrangeable listbox example is the APG's drag alternative.
+  apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/listbox/',
   ruleIds: [dragKeyboardRule.id],
   checks: [
     {
