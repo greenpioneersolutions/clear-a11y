@@ -66,6 +66,7 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
     for (const f of r.correctPatternNoise)
       lines.push(`- \`${f.page}\` ${f.ruleId} [${f.tier}] on \`${f.selector}\``);
   }
+  if (r.unmatchedFindings?.length) lines.push(...unmatchedToMarkdown(r.unmatchedFindings));
   if (r.missed.length) {
     lines.push('', '## Missed issues', '');
     for (const m of r.missed)
@@ -73,4 +74,29 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
   }
   if (r.gaps) lines.push(...gapsToMarkdown(r.gaps));
   return lines.join('\n') + '\n';
+}
+
+/**
+ * "Unmatched findings" section: `likely` and `needs-review` findings on barrier pages that match no
+ * expected issue, grouped by page, so a benchmark refresh can see what a rule reports beyond the
+ * expected entries.
+ */
+function unmatchedToMarkdown(list: NonNullable<BenchmarkResult['unmatchedFindings']>): string[] {
+  const lines = [
+    '',
+    '## Unmatched findings (likely and needs-review)',
+    '',
+    `${list.length} findings on pages with seeded barriers match no expected issue. They are not scored; add an expected entry when one is a real barrier.`,
+    '',
+  ];
+  const byPage = new Map<string, typeof list>();
+  for (const f of list) byPage.set(f.page, [...(byPage.get(f.page) ?? []), f]);
+  for (const [page, findings] of byPage) {
+    lines.push(`- \`${page}\``);
+    for (const f of findings) {
+      const state = f.state === 'default' ? '' : `, state \`${f.state}\``;
+      lines.push(`  - ${f.ruleId} [${f.tier}] on \`${f.selector}\` (${f.wcag.join(', ')}${state})`);
+    }
+  }
+  return lines;
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Courses: summaries shortened with a link to the full text</title>
+    <style>
+      body { margin: 0; font: 100%/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .course { margin: 0 0 16px; }
+      /* Correct pattern: when the page is zoomed or the text enlarged, the summary is shortened
+         to one line with an ellipsis, and the link right after it leads to the full description
+         (W3C ACT rule 59br37, Passed Example 2). On narrow screens it wraps instead. */
+      .summary { width: 70vw; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .course a { color: #0b4f9c; display: inline-block; padding: 4px 0; }
+      @media (max-width: 400px) {
+        .summary { width: auto; white-space: normal; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Courses</h1>
+      <div class="course">
+        <p class="summary" id="forms-summary">Build forms everyone can fill in, with labels, hints and clear errors.</p>
+        <a href="./course-forms.html">Full description of the forms course</a>
+      </div>
+    </main>
+  </body>
+</html>

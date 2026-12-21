@@ -16,6 +16,7 @@
     }
   },
   "dependencies": {
+    "@clear-a11y/core": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "@clear-a11y/test-utils": "workspace:*",
     "tslib": "catalog:"
@@ -37,6 +38,16 @@
         "cache": false,
         "options": {
           "command": "node tools/bench/dist/main.js"
+        }
+      },
+      "merge": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "cache": false,
+        "options": {
+          "command": "node tools/bench/dist/merge-main.js"
         }
       }
     }

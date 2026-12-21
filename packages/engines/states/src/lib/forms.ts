@@ -12,6 +12,7 @@ import {
   type FormInfo,
 } from './in-page.js';
 import { invalidValueFor } from './invalid-value.js';
+import { readInstructions, type FieldInstructions } from './labels-in-page.js';
 import type { StatesOptions } from './options.js';
 import { performAction, snapshot } from './actions.js';
 import { sameDocument } from './safety.js';
@@ -60,6 +61,9 @@ export interface SubmitObservation {
   looksAfter: Record<string, RawLook>;
   /** Non-colour cues per field after submitting (states/error-color-only). */
   cues: FieldCues[];
+  /** What each field showed before the submit, and after it (states/format-cue-missing). */
+  instructionsBefore: FieldInstructions[];
+  instructionsAfter: FieldInstructions[];
 }
 
 /** Submits `form` on a freshly loaded page and records what changed. */
@@ -83,6 +87,9 @@ export async function submitAndObserve(
     phase: 'before' as const,
     newTextKeys: [] as number[],
   });
+  const instructionsBefore = await page
+    .evaluate(readInstructions, fieldSelectors)
+    .catch(() => [] as FieldInstructions[]);
   await performAction(page, action, opts).catch(() => undefined);
   if (!sameDocument(page.url(), url)) {
     return {
@@ -94,6 +101,8 @@ export async function submitAndObserve(
       looksBefore,
       looksAfter: {},
       cues: [],
+      instructionsBefore,
+      instructionsAfter: [],
     };
   }
   const after = await snapshot(page, opts.maxElements);
@@ -111,6 +120,9 @@ export async function submitAndObserve(
     phase: 'after' as const,
     newTextKeys: keys,
   });
+  const instructionsAfter = await page
+    .evaluate(readInstructions, fieldSelectors)
+    .catch(() => [] as FieldInstructions[]);
   return {
     textSelectors: described.map((d) => d.selector),
     fields,
@@ -121,5 +133,7 @@ export async function submitAndObserve(
     looksBefore,
     looksAfter,
     cues,
+    instructionsBefore,
+    instructionsAfter,
   };
 }

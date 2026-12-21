@@ -1,0 +1,6 @@
+{
+  "page": "states/vanishing-label-ok.html",
+  "title": "Delivery address: labels that stay visible",
+  "correctPattern": true,
+  "issues": []
+}

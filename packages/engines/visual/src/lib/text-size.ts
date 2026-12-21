@@ -42,3 +42,22 @@ export function median(values: readonly number[]): number | undefined {
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid] : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
+
+/**
+ * Median growth of the page's own text (not form controls) between two measures of the same
+ * elements in the same layout, such as before and after the browser's default text size is
+ * doubled (pure). Undefined when no element was measured both times.
+ */
+export function pageTextGrowth(
+  before: readonly FontMeasure[],
+  after: readonly FontMeasure[],
+): number | undefined {
+  const now = new Map(after.map((f) => [f.id, f]));
+  const growth: number[] = [];
+  for (const b of before) {
+    const a = now.get(b.id);
+    if (!a || b.control || !(b.fontSize > 0)) continue;
+    growth.push(effectiveGrowth(b.fontSize, a.fontSize, 1));
+  }
+  return median(growth);
+}
