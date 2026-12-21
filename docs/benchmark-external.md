@@ -170,6 +170,10 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 
 The report has a "Results by page" table: for each page with expected issues, how many were found, the rules whose findings matched them, the criteria of the issues that were missed, and the criteria of found issues that no matching finding cites. `latest.json` has the same detail per issue in `overall.matched` and `overall.missed`, so a match can be traced to the rule that earned it without scanning again.
 
+## Precision by tier and questions per page
+
+The report has a "Reporting-only metrics (all sources)" table and a "Precision by tier" section for all sources together: precision of `likely` and `needs-review` (findings in the source's scope that match an expected issue ÷ all such findings of the tier), the same by success criterion, review questions per page, instance recall and recall by issue type. Every source's own numbers are in `latest.json` under `sources[].result`. Most external issues use the `*` selector, so instance recall covers only the few that name an element and says how many page-level issues it left out. Questions per page count every `needs-review` finding on the page, in the source's scope or not, because a reviewer answers them all. None of these numbers gates CI yet; see `tools/bench/README.md` for the definitions.
+
 ## Gaps
 
 The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.

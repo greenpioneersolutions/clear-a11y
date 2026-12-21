@@ -204,6 +204,8 @@ describe('mergeShards', () => {
     expect(whole.falsePositives.length).toBeGreaterThan(0);
     expect(whole.unmatchedFindings?.length).toBeGreaterThan(0);
     expect(whole.correctPatternNoise.length).toBeGreaterThan(0);
+    expect(whole.precisionByTier?.likely.total).toBeGreaterThan(0);
+    expect(whole.questionsPerPage?.questions).toBeGreaterThan(0);
     expect(whole.gaps.entries.length).toBeGreaterThan(1);
     for (const total of [1, 2, 3, 4, 9]) {
       const merged = mergeShards(expected, shardFiles(total), { now: NOW });
@@ -223,6 +225,28 @@ describe('mergeShards', () => {
     });
     expect(merged.correctPatternPagesWithNoise).toBe(2);
     expect(merged.gaps?.scans).toBe(expected.length);
+    // The reporting-only metrics (#187) come from the merged set too.
+    expect(merged.precisionByTier).toEqual({
+      violation: { total: 3, matched: 2, unmatched: 1, onCorrectPatternPages: 0, precision: 0.667 },
+      likely: { total: 5, matched: 3, unmatched: 1, onCorrectPatternPages: 1, precision: 0.6 },
+      'needs-review': {
+        total: 2,
+        matched: 0,
+        unmatched: 1,
+        onCorrectPatternPages: 1,
+        precision: 0,
+      },
+    });
+    expect(merged.questionsPerPage).toEqual({
+      pages: expected.length,
+      pagesWithQuestions: 2,
+      questions: 2,
+      mean: 0.222,
+      max: 1,
+      maxPage: 'at/label.html',
+    });
+    expect(merged.instanceRecall).toEqual({ expected: 6, matched: 4, recall: 0.667, pageLevel: 0 });
+    expect(merged.issueTypeRecall).toEqual({ expected: 6, matched: 4, recall: 0.667 });
   });
 
   it('joins findings reported on a page of another shard', () => {
