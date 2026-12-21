@@ -16,10 +16,11 @@ export const generatedTextContrastRule: RuleMeta = {
 /**
  * True for a label of one or two characters (a step number, a count, a check mark): most of its
  * pixels are anti-aliased edges, so its worst 10% says more about those edges than about the
- * text.
+ * text. Empty text (not known) is not short.
  */
 export function isShortLabel(text: string): boolean {
-  return [...text.replace(/\s/g, '')].length <= 2;
+  const length = [...text.replace(/\s/g, '')].length;
+  return length > 0 && length <= 2;
 }
 
 /**

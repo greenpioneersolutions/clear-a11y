@@ -24,6 +24,7 @@ describe('visual/generated-text-contrast', () => {
 
   it('reports generated text that fails only over part of its background as likely', () => {
     expect(detectGeneratedTextContrast(measured(6, 4.2), 4.5)).toBe('likely');
+    expect(detectGeneratedTextContrast(measured(6, 4.2), 4.5, 'Sale')).toBe('likely');
   });
 
   it('does not flag the correct pattern', () => {
@@ -43,6 +44,8 @@ describe('visual/generated-text-contrast', () => {
     expect(isShortLabel(' 1 0 ')).toBe(true);
     expect(isShortLabel('😀1')).toBe(true);
     expect(isShortLabel('New')).toBe(false);
+    expect(isShortLabel('')).toBe(false);
+    expect(isShortLabel('  ')).toBe(false);
   });
 
   it('gives no verdict on too few glyph pixels', () => {
