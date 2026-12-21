@@ -32,3 +32,12 @@ export {
 } from './rules/unmarked-widget-keyboard.js';
 export { classifyCustomControls, type RawControl } from './lib/contracts/custom-control.js';
 export { classifyUnmarked, type RawPair } from './lib/contracts/unmarked.js';
+export {
+  evaluateWidgetRelationships,
+  widgetRelationshipsRule,
+  type WidgetRelationshipsOptions,
+} from './rules/widget-relationships.js';
+export { checkWidgetSnippet, type SnippetCheck } from './lib/schema/index.js';
+export { parseSnippet, MAX_SNIPPET_LENGTH, type ParsedSnippet } from './lib/schema/snippet.js';
+export { roleOf } from './lib/schema/roles.js';
+export type { SchemaNode, SchemaProblemKind } from './lib/schema/types.js';

@@ -26,6 +26,14 @@
       "layer": "at",
       "description": "The review badge's alt text is the placeholder word \"image\".",
       "ruleId": "at/alt-text-suspicious"
+    },
+    {
+      "id": "at/alt-text-suspicious#4",
+      "wcag": ["1.1.1"],
+      "selector": "#search-submit",
+      "layer": "at",
+      "description": "The search image button's alt text is \"click\", which says nothing about what the button does.",
+      "ruleId": "at/alt-text-suspicious"
     }
   ]
 }

@@ -16,6 +16,7 @@ describe('@clear-a11y/mcp', () => {
       'explain_rule',
       'lookup_wcag',
       'aria_pattern',
+      'check_widget',
       'list_rules',
       'retest',
     ]);

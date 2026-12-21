@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { orderFindings } from './queue.js';
 import { ReviewRunSchema, VerdictSchema, type ReviewSession } from './schema.js';
 import { inScope, sessionStats } from './session.js';
+import { PageTitleRowSchema } from './titles.js';
 
 export const AUDIT_FORMAT = 'clear-a11y-audit' as const;
 
@@ -71,6 +72,11 @@ export const AuditReportSchema = z.object({
   rejected: z.array(AuditItemSchema),
   skipped: z.array(AuditItemSchema),
   notReviewed: z.array(AuditItemSchema),
+  /**
+   * Every scanned page's title next to its main heading (2.4.2, #203), as the scan read it or as
+   * the live page showed it during review. Optional: sessions from before it have none.
+   */
+  titles: z.array(PageTitleRowSchema).optional(),
 });
 export type AuditReport = z.infer<typeof AuditReportSchema>;
 
@@ -159,6 +165,7 @@ export function buildAuditReport(
     rejected,
     skipped,
     notReviewed,
+    ...(session.titles?.length ? { titles: session.titles } : {}),
   });
 }
 

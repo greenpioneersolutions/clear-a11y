@@ -3,6 +3,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import type { ArtifactSink, Page } from '@clear-a11y/browser';
 import { checkedRecords, stableHash, type Finding, type Tier } from '@clear-a11y/core';
 import { TitleRecorder, type TitleStep } from '@clear-a11y/crawler';
+import { checkStatusMessages } from '@clear-a11y/engine-at';
 import { parseScanResult } from '@clear-a11y/reporter';
 import {
   incompleteFamiliesField,
@@ -22,6 +23,7 @@ import {
   type ScanPayload,
 } from './merge.js';
 import { scanConfig, type ResolvedA11yOptions } from './options.js';
+import type { A11yStatusOptions, A11yStatusResult } from './status.js';
 
 /** Options for one `a11y.scan()` call; each overrides the fixture option of the same name. */
 export interface A11yScanOptions {
@@ -49,6 +51,12 @@ export interface A11yScanResult {
 export interface A11y {
   /** Scans the page now, in its current state, and records the result for the report. */
   scan(options?: A11yScanOptions): Promise<A11yScanResult>;
+  /**
+   * Runs `action` (a click, typing, a submit handled by the page) and checks status messages
+   * around it (WCAG 4.1.3): what a screen reader would announce, and visible messages nothing
+   * announced. Findings are recorded for the report like a scan's. Only reads the page.
+   */
+  status(action: () => Promise<unknown>, options?: A11yStatusOptions): Promise<A11yStatusResult>;
   /** Every finding recorded in this test so far, deduplicated by id. */
   findings(): Finding[];
   /** Waits until automatic scans that are queued or running have finished. */
@@ -135,6 +143,7 @@ export class A11ySession {
       : new Set();
     this.api = {
       scan: (o) => this.scan(o),
+      status: (action, o) => this.status(action, o),
       findings: () => [...new Map(this.payload.findings.map((f) => [f.id, f])).values()],
       settled: async () => {
         // A scan can queue behind another; wait until the queue stops growing.
@@ -164,6 +173,48 @@ export class A11ySession {
     const run = this.queue.then(() => this.runScan(options));
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Status check around one action of the test (4.1.3), with engine-at's recorder: waits for
+   * scans in progress first, so nothing else changes the page while it listens.
+   */
+  async status(
+    action: () => Promise<unknown>,
+    options: A11yStatusOptions = {},
+  ): Promise<A11yStatusResult> {
+    await this.api.settled();
+    const page = options.page ?? this.page;
+    const state = options.state ?? 'default';
+    const url = page.url();
+    const viewport = await viewportOf(page);
+    const trigger = options.trigger ? await options.trigger.elementHandle() : null;
+    let check;
+    try {
+      check = await checkStatusMessages(page, { url, state, viewport }, action, {
+        trigger,
+        ...(options.action ? { kind: options.action } : {}),
+        ...(options.lateMs !== undefined ? { lateMs: options.lateMs } : {}),
+      });
+    } finally {
+      await trigger?.dispose().catch(() => undefined);
+    }
+    if (!check.leftPage) {
+      this.payload.pages.push({ url, viewport: viewport.name, states: [state] });
+      this.payload.findings.push(...check.findings);
+      this.payload.known.push(
+        ...check.findings.filter((f) => this.baseline.has(f.id)).map((f) => f.id),
+      );
+    }
+    return {
+      url,
+      state,
+      leftPage: check.leftPage,
+      announcements: check.heard,
+      unannounced: check.unannounced,
+      findings: check.findings,
+      failing: this.failing(check.findings, options.failOn ?? this.options.failOn),
+    };
   }
 
   /** Marks findings a failing matcher reported (the test already failed on them). */

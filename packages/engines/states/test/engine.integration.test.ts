@@ -7,7 +7,9 @@ import {
   fixturesExpectedDir,
   seededExpectedFiles,
 } from '@clear-a11y/test-utils';
+import { ensureHelpers } from '@clear-a11y/browser';
 import { createStatesEngine } from '../src/index.js';
+import { imageSwapControls } from '../src/lib/image-swap-in-page.js';
 import { decodePng } from '../src/lib/png.js';
 
 const harness = fixtureHarness();
@@ -262,6 +264,45 @@ describe('engine-states (integration)', () => {
     expect(f.evidence.data).toMatchObject({ kind: 'instruction', hues: ['green'] });
   });
 
+  it('asks about images that change picture but keep their alt text (F20, #191)', async () => {
+    const findings = await run('states/alt-not-updated.html');
+    for (const selector of ['#gallery-photo', '#lamp-photo']) {
+      const f = expectFinding(findings, { ruleId: 'states/alt-not-updated', selector });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+    }
+    expectNoFinding(await run('states/alt-not-updated-ok.html'), {
+      ruleId: 'states/alt-not-updated',
+    });
+    // Pausing an animation shows a still frame of the same picture: its alt rightly stays.
+    expectNoFinding(await run('visual/animated-image-without-pause-ok.html'), {
+      ruleId: 'states/alt-not-updated',
+    });
+  });
+
+  it('presses gallery controls only, not app-shell buttons that open a dialog (F20)', async () => {
+    // The HTML report's "Search the report" button sits a level above the whole app, which holds
+    // a screenshot crop. Pressing it opened a modal that stayed open for the later checks.
+    const fx = await harness.open('blank.html');
+    await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Shell</title></head>
+      <body><div class="app">
+        <div class="bar"><button type="button" id="search">Search</button></div>
+        <div class="cols"><nav aria-label="Sections"><a href="#a">A</a></nav>
+          <div class="view"><figure><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" alt="Crop"></figure></div>
+        </div>
+      </div>
+      <div class="gallery"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" alt="Front">
+        <button type="button" id="next">Next</button>
+        <button type="button" id="share" aria-haspopup="dialog">Share</button>
+      </div></body></html>`);
+    await ensureHelpers(fx.page);
+    const controls = await fx.page.evaluate(imageSwapControls, {
+      selectors: ['#search', '#next', '#share'],
+      max: 6,
+    });
+    expect(controls).toEqual(['#next']);
+  });
+
   it('finds aria-expanded that never updates', async () => {
     const findings = await run('states/expanded-state-mismatch.html');
     for (const selector of ['#acc-returns', '#acc-delivery']) {
@@ -284,6 +325,15 @@ describe('engine-states (integration)', () => {
     expect(f.wcag).toEqual(['3.2.2']);
     expect(f.evidence.data).toMatchObject({ change: 'navigation', control: 'select', value: 'nl' });
     expect(String(f.evidence.data?.['detail'])).toMatch(/\?country=nl$/);
+    // One Down Arrow on the closed list is enough: that press is the evidence (#231).
+    expect(f.evidence.data).toMatchObject({
+      keys: ['ArrowDown'],
+      arrowDown: true,
+      warningText: 'none found',
+    });
+    expect(f.message).toMatch(/Down Arrow/);
+    // The crop shows the control with its label.
+    expect(f.evidence.screenshot).toBeTruthy();
     expect(findings.map((x) => `${x.ruleId} ${x.target.selector}`)).toEqual([
       'states/context-change-on-input #country',
     ]);
@@ -320,6 +370,79 @@ describe('engine-states (integration)', () => {
         .map((s) => `states/context-change-on-input ${s}`)
         .sort(),
     );
+  });
+
+  it('changes controls inside the dialogs and panels it opens (3.2.2, #231)', async () => {
+    const findings = await run('states/context-change-on-input-dialog.html');
+    const store = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#dialog-store',
+    });
+    expect(store.tier).toBe('likely');
+    expect(store.page.state).toBe('dialog:open#store-dialog');
+    expect(store.evidence.data).toMatchObject({
+      change: 'navigation',
+      control: 'select',
+      value: 'ghent',
+      keys: ['ArrowDown'],
+    });
+    expect(store.evidence.screenshot).toBeTruthy();
+    const gift = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#gift-wrap',
+    });
+    expect(gift.tier).toBe('likely');
+    expect(gift.page.state).toMatch(/^disclosure:open#/);
+    expect(gift.evidence.data).toMatchObject({ change: 'form-submit', control: 'checkbox' });
+    expect(
+      findings
+        .filter((f) => f.ruleId === 'states/context-change-on-input')
+        .map((f) => f.target.selector)
+        .sort(),
+    ).toEqual(['#dialog-store', '#gift-wrap']);
+  });
+
+  it('does not count a warning that comes after the control as advance notice (3.2.2, G13)', async () => {
+    const findings = await run('states/context-change-on-input-warned-after.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#sort',
+    });
+    expect(f.tier).toBe('likely');
+    expect(f.evidence.data).toMatchObject({ warned: false, warningText: 'none found' });
+    expect(String(f.evidence.data?.['warningAfter'])).toMatch(/reloads when you choose/);
+    expect(f.message).toMatch(/comes after the control/);
+  });
+
+  describe('input probe budget (3.2.2, ADR 0026)', () => {
+    const reports = async (states: Record<string, number>) => {
+      const fx = await harness.open('states/context-change-on-input-ok.html', {
+        config: { states },
+      });
+      const seen: { reason: string; ruleId?: string }[] = [];
+      await createStatesEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) =>
+          seen.push({ reason, ...(options?.ruleId ? { ruleId: options.ruleId } : {}) }),
+      });
+      return seen;
+    };
+
+    it('reports the controls the cap left unchanged for this rule', async () => {
+      expect(await reports({ maxInputs: 1 })).toEqual([
+        { reason: 'cap', ruleId: 'states/context-change-on-input' },
+      ]);
+    });
+
+    it('reports the controls the input budget left unchanged for this rule', async () => {
+      expect(await reports({ inputBudgetMs: 1 })).toEqual([
+        { reason: 'time-budget', ruleId: 'states/context-change-on-input' },
+      ]);
+    });
+
+    it('reports nothing when every control was changed', async () => {
+      expect(await reports({})).toEqual([]);
+    });
   });
 
   it('finds labels that disappear once the field has a value (3.3.2, #201)', async () => {

@@ -1,0 +1,15 @@
+{
+  "page": "states/context-change-on-input-warned-after.html",
+  "title": "Garden shop: the reload warning comes after the sort list",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-warned-after#1",
+      "wcag": ["3.2.2"],
+      "selector": "#sort",
+      "layer": "states",
+      "description": "Choosing a sort order reloads the page. The only text that says so comes after the list, so people reading or tabbing in order reach the warning only after the page has reloaded (G13 needs the warning before the control).",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

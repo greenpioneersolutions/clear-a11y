@@ -141,3 +141,41 @@ test.describe('interactive engines', () => {
     expect(context.pages()).toEqual([page]);
   });
 });
+
+test.describe('status messages', () => {
+  test('a message written into a status region is announced', async ({ page, a11y }) => {
+    await page.goto('at/status-message-not-announced-ok.html');
+    const save = page.getByRole('button', { name: 'Save draft' });
+    const result = await a11y.status(() => save.click(), { trigger: save });
+    expect(result).toHaveAnnouncedStatus('draft saved');
+    expect(result).toHaveAnnouncedStatus();
+    expect(result.announcements.map((a) => `${a.politeness}: ${a.text}`)).toEqual([
+      'polite: Draft saved.',
+    ]);
+    expect(result.findings).toEqual([]);
+  });
+
+  test('a message shown without an announcement is reported as likely', async ({ page, a11y }) => {
+    await page.goto('at/status-message-not-announced.html');
+    const save = page.getByRole('button', { name: 'Save draft' });
+    const result = await a11y.status(() => save.click(), { trigger: save });
+    expect(result).not.toHaveAnnouncedStatus();
+    expect(result.unannounced).toEqual(['Draft saved.']);
+    expect(result.findings.map((f) => `${f.ruleId} ${f.tier} ${f.target.selector}`)).toEqual([
+      'at/status-message-not-announced likely #save-status',
+    ]);
+    // `likely` fails the test only with failOn: 'likely' or lower.
+    expect(result.failing).toEqual([]);
+    // The check only listened: the page is as the action left it.
+    await expect(page.getByText('Draft saved.')).toBeVisible();
+  });
+
+  test('toHaveAnnouncedStatus fails when nothing said the message', async ({ page, a11y }) => {
+    test.fail();
+    await page.goto('at/status-message-not-announced.html');
+    const result = await a11y.status(() =>
+      page.getByRole('button', { name: 'Save draft' }).click(),
+    );
+    expect(result).toHaveAnnouncedStatus('Draft saved');
+  });
+});

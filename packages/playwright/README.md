@@ -5,6 +5,7 @@ Run [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y) inside the
 - An `a11y` fixture: `await a11y.scan()` scans the page as the test left it.
 - Automatic scans after each navigation or at the end of each test.
 - `await expect(page).toHaveNoA11yViolations()`.
+- Status-message checks around your own actions (WCAG 4.1.3): `await a11y.status(() => button.click())` records what a screen reader would announce and the messages nothing announced, and `expect(result).toHaveAnnouncedStatus('Saved')` asserts on it.
 - Tests fail on new `violation`s by default; pick another tier with `failOn`, or keep known findings from failing with a `baseline` report.
 - A reporter that merges every test's findings (deduplicated by id) into `report.json`, `report.sarif` and `report.html`. When an engine did not finish a page, `report.json` also lists it in `incompletePages` (and `incompleteFamilies` for opt-in families).
 
@@ -41,6 +42,21 @@ export default defineConfig<A11yTestOptions>({
   use: { a11yOptions: { autoScan: 'navigation' } },
 });
 ```
+
+## Status messages
+
+Successful submits, sign-ins and checkouts happen in your tests, never in a scan. Wrap the action to check the message it shows:
+
+```ts
+test('adding to the cart is announced', async ({ page, a11y }) => {
+  await page.goto('/products/blue-shirt');
+  const add = page.getByRole('button', { name: 'Add to cart' });
+  const result = await a11y.status(() => add.click(), { trigger: add });
+  expect(result).toHaveAnnouncedStatus('Added to cart');
+});
+```
+
+`a11y.status()` uses engine-at's announcement recorder on the test's own page (no `interactive` needed) and only listens: the action runs as written, and a native form submit still navigates. It returns `{ announcements, unannounced, findings, failing, leftPage }`. The findings are engine-at's 4.1.3 rules (`at/status-message-not-announced` and the others, `likely` or `needs-review`), added to the report. Options: `trigger` (a locator for the control), `action` (`'press'`, `'input'` or `'change'`), `state`, `failOn`, `lateMs` and `page`. See [status messages after an action](../../docs/playwright.md#status-messages-after-an-action).
 
 ## Options (`a11yOptions`)
 

@@ -69,6 +69,84 @@ export function mayAnnounceChange(text: string): boolean {
 }
 
 /**
+ * Where a piece of text around a control comes from. `before` is text that comes before the control
+ * in reading order (in its form or container, or just before the form); `after` is text after it.
+ * The rest are tied to the control however they are placed: its label, `aria-describedby` /
+ * `aria-details` text, fieldset legend, radio group or group label, or `title`.
+ */
+export type NoticeSource =
+  'label' | 'description' | 'legend' | 'group' | 'title' | 'before' | 'after';
+
+/** One piece of text around a control, read in the page (visually hidden text and icon names included). */
+export interface NoticePart {
+  source: NoticeSource;
+  text: string;
+}
+
+/** What `findWarning` found. */
+export interface WarningCheck {
+  /** Text people meet before they change the control may warn about what happens. */
+  warned: boolean;
+  /** The sentence that may warn (advance notice), or null when none was found. */
+  text: string | null;
+  /** Where that sentence is. */
+  source: Exclude<NoticeSource, 'after'> | null;
+  /** A sentence that may warn but comes only after the control: not advance notice (G13). */
+  after: string | null;
+}
+
+/** Text read per part, at most: keeps the regex on bounded input. */
+const MAX_NOTICE_TEXT = 2_000;
+/** Characters kept on each side of the matched words when no sentence boundary is nearer. */
+const SNIPPET_SIDE = 100;
+/** Advance notice first: the order the sources are searched in. */
+const NOTICE_ORDER: readonly Exclude<NoticeSource, 'after'>[] = [
+  'label',
+  'description',
+  'legend',
+  'group',
+  'title',
+  'before',
+];
+const SENTENCE_END = new Set(['.', '!', '?', '|', '\n']);
+
+/**
+ * The sentence around `text[start, end)`: back to the previous sentence end and on to the next
+ * one, at most `SNIPPET_SIDE` characters on each side. Scans characters, no regex. Pure.
+ */
+export function sentenceAround(text: string, start: number, end: number): string {
+  let from = start;
+  while (from > 0 && start - from < SNIPPET_SIDE && !SENTENCE_END.has(text[from - 1] ?? '')) from--;
+  let to = end;
+  while (to < text.length && to - end < SNIPPET_SIDE && !SENTENCE_END.has(text[to] ?? '')) to++;
+  if (to < text.length && text[to] !== '|' && text[to] !== '\n') to++; // keep the full stop
+  return text.slice(from, to).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * "Were people warned before they used the control?" (G13, Understanding 3.2.2). Only text people
+ * meet before the control counts as advance notice: its label, description, legend or group label
+ * wherever they sit, and text before it in reading order. Text after the control that mentions the
+ * change is returned as `after`: people reach it only once the change has happened. Pure.
+ */
+export function findWarning(parts: readonly NoticePart[]): WarningCheck {
+  const find = (source: NoticeSource): string | null => {
+    for (const part of parts) {
+      if (part.source !== source) continue;
+      const text = part.text.slice(0, MAX_NOTICE_TEXT).replace(/\s+/g, ' ');
+      const m = WARNING_TEXT.exec(text);
+      if (m) return sentenceAround(text, m.index, m.index + m[0].length);
+    }
+    return null;
+  };
+  for (const source of NOTICE_ORDER) {
+    const text = find(source);
+    if (text !== null) return { warned: true, text, source, after: null };
+  }
+  return { warned: false, text: null, source: null, after: find('after') };
+}
+
+/**
  * Pure analysis for states/context-change-on-input (SC 3.2.2). A form submission, navigation, new
  * window, modal or moved focus caused only by changing a value is `likely` (`needs-review` when
  * text near the control may have announced it). A form submission or page load right after Enter

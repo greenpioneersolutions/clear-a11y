@@ -35,6 +35,7 @@ interface RawImage {
   selector: string;
   alt: string;
   src: string;
+  kind: 'img' | 'image-button';
   html: string;
 }
 
@@ -88,6 +89,7 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         selector: h.selector(el),
         alt: el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '',
         src: el.getAttribute('src') ?? '',
+        kind: el.localName === 'input' ? ('image-button' as const) : ('img' as const),
         html: h.snippet(el),
       }));
   }, MAX_ELEMENTS);

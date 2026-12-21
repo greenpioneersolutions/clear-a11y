@@ -1,0 +1,39 @@
+{
+  "page": "at/image-hidden-informative.html",
+  "title": "Trail Shop: visit us",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/image-hidden-informative#1",
+      "wcag": ["1.1.1"],
+      "selector": "#opening-hours",
+      "layer": "at",
+      "description": "The opening hours image has alt text but aria-hidden=\"true\" hides it, so screen reader users never hear the opening hours.",
+      "ruleId": "at/image-hidden-informative"
+    },
+    {
+      "id": "at/image-hidden-informative#2",
+      "wcag": ["1.1.1"],
+      "selector": "#award-badge",
+      "layer": "at",
+      "description": "The award badge has alt text but role=\"presentation\" removes it from the accessibility tree.",
+      "ruleId": "at/image-hidden-informative"
+    },
+    {
+      "id": "at/image-hidden-informative#3",
+      "wcag": ["1.1.1"],
+      "selector": "#store-map",
+      "layer": "at",
+      "description": "The map has alt=\"\" (decoration) while its title says where the shop is; screen readers skip it.",
+      "ruleId": "at/image-hidden-informative"
+    },
+    {
+      "id": "at/image-hidden-informative#4",
+      "wcag": ["1.1.1"],
+      "selector": "#parking-sign",
+      "layer": "at",
+      "description": "The parking sign has alt=\"\" while its aria-describedby text gives the parking rules; the image is skipped as decoration.",
+      "ruleId": "at/image-hidden-informative"
+    }
+  ]
+}

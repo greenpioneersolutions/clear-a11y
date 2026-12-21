@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Email preferences: checked state hard to see</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      .option { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+      /* A checkbox drawn by the page (appearance: none) with a clear #595959 border (7:1). */
+      input[type='checkbox'] {
+        appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: none;
+        width: 24px; height: 24px; margin: 0; border: 2px solid #595959; border-radius: 3px; background: #ffffff;
+      }
+      /* Seeded barrier: checked, the box only turns #e8e8e8, about 1.2:1 against its white unchecked
+         fill. Its border is clear, but people with low vision can't tell whether it is checked
+         (1.4.11 needs 3:1 for the visual information that shows a state). */
+      input[type='checkbox']:checked { background: #e8e8e8; }
+      input[type='checkbox']:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Email preferences</h1>
+      <form>
+        <div class="option">
+          <input id="updates" type="checkbox" />
+          <label for="updates">Send me product updates</label>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

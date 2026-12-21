@@ -23,7 +23,8 @@ const findings = await engine.run(pageContext); // PageContext from @clear-a11y/
 
 1. **Detect** widgets by role and markup: `role="tablist"`, menu buttons (`aria-haspopup="menu"`), `role="menubar"`, `role="combobox"`, standalone `role="listbox"`, `role="grid"`, disclosure buttons (`aria-expanded` outside a composite widget), hidden dialogs with their triggers, custom sliders (`role="slider"`, not `<input type="range">`), radio groups with `role="radio"` options and `role="tree"`. Then custom controls: focusable non-native elements with `role="button"`, `"link"`, `"checkbox"`, `"switch"`, `"tab"` or `"menuitem"`, links given `role="button"`, and focusable elements with a pointer cursor and no role. Last, components with no ARIA at all, recognized by structure: links to sibling panels (tabs), look-alike headings followed by hidden content (accordions) and a control followed by a hidden list of links (drop-down menus).
 2. **Drive** each widget with a keyboard script (Arrow keys, Home, End, Enter, Space, Escape) and read back focus, `aria-selected`, `aria-expanded`, `aria-activedescendant` and visibility. Every script starts from a fresh load of the page, so one widget's leftovers (an open popup, moved focus) never affect the next.
-3. **Judge** the recorded steps with small pure evaluators (`evaluateTabsKeyboard(obs)`, `evaluateMenuButton(obs)`, ...) that are unit tested without a browser.
+3. **Check relationships**: once at load, before any script runs, and again in the combobox script with the popup open and an option active, `evaluateWidgetRelationships` checks what each widget relationship points at: `aria-haspopup` against the role of the popup it controls, a combobox's popup role, `aria-activedescendant` against the widget it belongs to, and a tab's `aria-controls` against `tabpanel`. The same check runs on a component snippet without a browser (`checkWidgetSnippet`, used by the `check_widget` MCP tool).
+4. **Judge** the recorded steps with small pure evaluators (`evaluateTabsKeyboard(obs)`, `evaluateMenuButton(obs)`, ...) that are unit tested without a browser.
 
 The engine runs once per page and viewport, in the `default` state: its scripts reload the page anyway, so running them in every discovered state would only duplicate findings.
 
@@ -45,6 +46,7 @@ Custom controls and unmarked components are clicked as well as pressed, so their
 | [`widgets/radio-group-keyboard`](../../../docs/rules/widgets/radio-group-keyboard.md)         | 2.1.1, 4.1.2 | violation / needs-review | Radios the arrow keys can't reach, a checked look `aria-checked` doesn't follow; Tab-only groups for review                                               |
 | [`widgets/tree-keyboard`](../../../docs/rules/widgets/tree-keyboard.md)                       | 2.1.1, 4.1.2 | violation / needs-review | Items Down Arrow can't reach, branches that open only with a click, stale `aria-expanded`; Enter-only branches for review                                 |
 | [`widgets/custom-control-keyboard`](../../../docs/rules/widgets/custom-control-keyboard.md)   | 2.1.1, 4.1.2 | violation / needs-review | Custom controls a click works but no key does; for review, a button without Space or Enter, a link without Enter, a checkbox or switch without Space      |
+| [`widgets/widget-relationships`](../../../docs/rules/widgets/widget-relationships.md)         | 4.1.2        | violation / likely       | `aria-haspopup` contradicting its popup, combobox popups with no popup role, `aria-activedescendant` outside the widget; tabs not on a tabpanel (likely)  |
 | [`widgets/unmarked-widget-keyboard`](../../../docs/rules/widgets/unmarked-widget-keyboard.md) | 2.1.1        | likely / needs-review    | Tabs, accordions and menus built without ARIA whose content a click shows but Enter and Space don't (likely), or whose controls can't take focus (review) |
 
 ### Tier policy: APG is guidance, WCAG is the bar
@@ -52,7 +54,8 @@ Custom controls and unmarked components are clicked as well as pressed, so their
 The ARIA Authoring Practices Guide (APG) describes conventions, not requirements. This engine reports a `violation` only when:
 
 - keyboard operation is actually **blocked** (WCAG 2.1.1): something works with the mouse but cannot be reached or operated with the keyboard at all; or
-- the **reported state is wrong** (WCAG 4.1.2): `aria-selected`, `aria-expanded` or the active option contradict what is on screen, or a dialog has no name.
+- the **reported state is wrong** (WCAG 4.1.2): `aria-selected`, `aria-expanded` or the active option contradict what is on screen, or a dialog has no name; or
+- a **relationship is provably wrong** (WCAG 4.1.2) where WAI-ARIA 1.2 says authors MUST: `aria-haspopup` contradicts the popup's role, a combobox popup has no popup role, or `aria-activedescendant` points outside the widget. Relationships ARIA only recommends (a tab's `aria-controls` reaching a `tabpanel`) are `likely`.
 
 Widgets that work but deviate from the APG (Tab-only tabs, a menu that ignores Down Arrow, Escape that does nothing, a custom button that ignores Space) are `needs-review` with a yes/no question. Focus left behind a dialog is `likely`. Components recognized by structure, not by ARIA, are never a `violation`: a measured failure there is `likely`, and controls that can't take focus are `needs-review`. Dialog Escape handling and focus return belong to `engine-keyboard` and are not repeated here.
 

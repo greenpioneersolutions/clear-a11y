@@ -8,7 +8,7 @@ tier: likely
 
 # Focus causes a change of context
 
-**Rule:** `keyboard/context-change-on-focus` · **WCAG:** 3.2.1 · **Tier:** `violation` (navigation, new window) / `likely` (the rest) · **Engine:** `engine-keyboard`
+**Rule:** `keyboard/context-change-on-focus` · **WCAG:** 3.2.1 · **Tier:** `violation` (navigation, new window) / `likely` (route change and the rest) · **Engine:** `engine-keyboard`
 
 ## What it catches
 
@@ -16,11 +16,12 @@ Something big happens just because keyboard focus moved onto an element, before 
 
 - the page loads another page (`violation`);
 - a new window opens (`violation`);
+- a single-page app changes route: the address moves to another path or query through the history API (`likely`);
 - a form is submitted (`likely`);
 - a modal dialog opens (`likely`);
 - a script moves focus to another element (`likely`).
 
-A script that removes focus altogether, so it falls back to the page, is failure F55 and is reported once, by [`keyboard/focus-removed`](focus-removed.md) (`violation`).
+A script that removes focus altogether, so it falls back to the page, is failure F55 and is reported once, by [`keyboard/focus-removed`](focus-removed.md) (`violation`). A window the page opens by itself while it loads (failure F52) is [`keyboard/window-opened-on-load`](window-opened-on-load.md).
 
 Showing a hint, expanding a menu or highlighting a field on focus is a change of _content_, not of context, and is fine.
 
@@ -33,12 +34,21 @@ Keyboard-only users, switch users and screen reader users. They explore a page b
 During the real Tab walk (the same one the other keyboard rules use), a recorder in the page logs what each Tab press caused, and the walk reads it one tick after the press. The log starts over on every Tab keydown, so the engine's own blur and refocus between presses are never blamed on a stop.
 
 - **Navigation:** a route answers main-frame requests for another document with a local `204 No Content`, so the browser stays on the page, the walk continues and nothing reaches the server. A navigation counts only if the page also announced it (`beforeunload`) during that press. Changes of only the `#hash` are ignored.
-- **New window:** `window.open()` is replaced by a recorder that returns `null`, so no window really opens.
+- **New window:** `window.open()` is replaced by a recorder that returns `null`, so no window really opens. A window that opens another way (a `target="_blank"` link that a script clicks) is seen through Playwright's `popup` event and closed at once.
+- **Route change:** `history.pushState()`, `history.replaceState()` and Back or Forward (`popstate`) that change the path or the query. A `replaceState()` that only changes the query is how pages keep filters and scroll positions in the address, so it counts only when the path changed. Changes of only the `#hash` are ignored.
 - **Form submitted:** a `submit` event during the press.
 - **Modal opened:** a `<dialog>` opened with `showModal()` or a visible `aria-modal="true"` element that wasn't there before the press.
 - **Focus moved:** the element Tab landed on is not what has focus at the end of the press. The recorder listens for `focus` as well as `focusin`: when a `focus` handler moves focus on, Chromium never fires `focusin` for the element Tab reached. Focus moved into a descendant (composite widgets that delegate focus to their active item, including a web component's host handing focus to its shadow root), hidden 1-pixel sentinels (focus traps that wrap focus around a dialog) and a focus trap bringing focus back into a modal dialog that was already open are not reported.
 
-Navigation and new windows are certain changes of context, so they are `violation`. The others are `likely`: a submit handler may only validate, and moving focus is sometimes part of a pattern a person should confirm. Changes made by a timer later than one tick after the press are not caught.
+A navigation or a new window that happens while the focus event is being handled is reported from the walk. Some changes need a second look:
+
+- a navigation or new window made outside the focus event (on a timer, after a slow response), within a settle window of 300 ms after a press;
+- a popup, which Playwright reports only once its first response arrives;
+- every route change.
+
+The walk doesn't wait for them, so it is no slower. They are kept with their time, and after the walk the engine confirms them. It puts back the address the walk started on and waits 1.2 s with nothing newly focused, to learn what the page does by itself. Then it focuses each candidate by script, without scrolling, and watches for 600 ms. Each candidate is a press that started within the settle window before the change, so more than one when presses came close together. Only a change that the element's focus causes, and that the page doesn't make anyway, is reported, with `evidence.data.confirmed: true`. So a page that updates its address on a timer, or while it scrolls, isn't blamed on whatever had focus. Up to 6 elements are confirmed per page view. When more were candidates, the page view is listed in `incompletePages` with reason `cap` for this rule. After the walk the address is put back, so the engine's later checks reload the page they were given.
+
+Navigation and new windows are certain changes of context, so they are `violation`. A route change is `likely`: a new address alone doesn't prove that the view changed. Measuring that ("significantly rearranging the page") needs a comparison of what is visible before and after, which isn't shared between engines yet. The others are `likely` too: a submit handler may only validate, and moving focus is sometimes part of a pattern a person should confirm. Modals and moved focus are read one tick after the press only, to stay quiet.
 
 ## How to fix
 
@@ -56,12 +66,15 @@ Change context only when the user activates a control or submits a form. Show he
 
 ## WCAG
 
-[SC 3.2.1 On Focus](https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html) (A): "When any user interface component receives focus, it does not initiate a change of context." The Understanding document lists opening a new window, moving focus to a different component, going to a new page and significantly re-arranging the page as changes of context. Related failures: [F52](https://www.w3.org/WAI/WCAG22/Techniques/failures/F52) (opening a new window without the user asking) and [F55](https://www.w3.org/WAI/WCAG22/Techniques/failures/F55) (removing focus when it is received).
+[SC 3.2.1 On Focus](https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html) (A): "When any user interface component receives focus, it does not initiate a change of context." The Understanding document lists opening a new window, moving focus to a different component, going to a new page and significantly re-arranging the page as changes of context. Related failure: [F55](https://www.w3.org/WAI/WCAG22/Techniques/failures/F55) (removing focus when it is received), reported by [`keyboard/focus-removed`](focus-removed.md). [F52](https://www.w3.org/WAI/WCAG22/Techniques/failures/F52) is about opening a new window as soon as a page loads, not on focus. It is reported by [`keyboard/window-opened-on-load`](window-opened-on-load.md).
 
 ## Examples
 
 - Barrier: [`fixtures/site/keyboard/context-change-on-focus.html`](../../../fixtures/site/keyboard/context-change-on-focus.html) (the Email field opens a window on focus)
 - Barrier: [`fixtures/site/keyboard/context-change-on-focus-navigation.html`](../../../fixtures/site/keyboard/context-change-on-focus-navigation.html) (section links load their page on focus)
 - Barrier: [`fixtures/site/keyboard/context-change-on-focus-moved.html`](../../../fixtures/site/keyboard/context-change-on-focus-moved.html) (the Country field's focus handler moves focus to Postcode)
+- Barrier: [`fixtures/site/keyboard/context-change-on-focus-route.html`](../../../fixtures/site/keyboard/context-change-on-focus-route.html) (a single-page app changes route when the Reports link receives focus)
+- Barrier: [`fixtures/site/keyboard/context-change-on-focus-late.html`](../../../fixtures/site/keyboard/context-change-on-focus-late.html) (one link opens a window on a 200 ms timer, another clicks a hidden `target="_blank"` link)
 - Correct pattern: [`fixtures/site/keyboard/context-change-on-focus-ok.html`](../../../fixtures/site/keyboard/context-change-on-focus-ok.html)
 - Correct pattern: [`fixtures/site/keyboard/context-change-on-focus-moved-ok.html`](../../../fixtures/site/keyboard/context-change-on-focus-moved-ok.html) (an address picker hands focus to its own search field)
+- Correct pattern: [`fixtures/site/keyboard/context-change-on-focus-route-ok.html`](../../../fixtures/site/keyboard/context-change-on-focus-route-ok.html) (routes change only when a link is activated; the search field keeps its state in the query with `replaceState`)

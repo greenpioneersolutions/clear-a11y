@@ -66,6 +66,7 @@ export type {
 export type {
   Announcement,
   AtRecorder,
+  AtRecorderMarkOptions,
   ChangedElement,
   FocusInfo,
   FocusKind,

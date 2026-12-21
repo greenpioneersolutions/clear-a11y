@@ -1,5 +1,6 @@
 import { FindingSchema, type Finding } from '@clear-a11y/core';
 import { z } from 'zod';
+import { PageTitleRowSchema } from './titles.js';
 
 /**
  * A human verdict on one finding. Kept apart from the finding's tier (ADR 0004): a verdict never
@@ -144,6 +145,12 @@ export const ReviewSessionSchema = z.object({
   carry: CarryRecordSchema.optional(),
   /** Issues the tester logged themselves (engine "human"). */
   manual: z.array(FindingSchema),
+  /**
+   * Every scanned page's title next to its main heading (2.4.2, #203): from the scan, then
+   * replaced by what the live page showed when the reviewer opened it. Optional: sessions from
+   * before it still load.
+   */
+  titles: z.array(PageTitleRowSchema).optional(),
   runs: z.array(ReviewRunSchema),
   /** The item shown last, so a resumed session starts there. */
   cursor: z.string().optional(),

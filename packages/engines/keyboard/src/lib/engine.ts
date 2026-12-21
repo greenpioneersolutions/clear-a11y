@@ -29,7 +29,12 @@ import {
   contextChangeOnFocusRule,
   describeContextChange,
   detectContextChangeOnFocus,
+  detectSettledChange,
+  lateCandidates,
+  pickPerTrigger,
+  settledKinds,
   type FocusContextChange,
+  type SettledKind,
 } from '../rules/context-change-on-focus.js';
 import {
   detectEscapeDoesNotClose,
@@ -66,6 +71,7 @@ import {
   stopsUntilContent,
 } from '../rules/focus-order-opened-content.js';
 import { detectFocusRemoved, focusRemovedRule } from '../rules/focus-removed.js';
+import { windowOpenedOnLoadRule } from '../rules/window-opened-on-load.js';
 import {
   detectIframeExcluded,
   iframeExcludedFromTabOrderRule,
@@ -117,7 +123,7 @@ import {
 } from '../rules/skip-link-missing.js';
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
 import { compositeMove } from './composite.js';
-import { startContextWatch, type ContextWatch } from './context-watch.js';
+import { SETTLE_MS, startContextWatch, type ContextWatch } from './context-watch.js';
 import { FocusStyleReader } from './css-sources.js';
 import { focusPanels } from './focus-evidence.js';
 import {
@@ -127,6 +133,7 @@ import {
   type FocusStyleRule,
   type UnmeasuredStops,
 } from './focus-style.js';
+import { checkWindowsOnLoad } from './load-windows.js';
 import { sameRow } from './geometry.js';
 import { checkHoverOnlyContent } from './hover-content.js';
 import {
@@ -491,6 +498,16 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       dialogOverlay: isDialogKind(meta?.kind) && overlaySelector !== null,
     }),
   );
+  // Route changes, popups, and navigations or new windows made outside a focus event (#231):
+  // confirmed one element at a time, then the address the walk started on is put back.
+  if (watch) {
+    const settled = await confirmSettledChanges(ctx, watch).catch((err: unknown) => {
+      ctx.log.debug('settle-window confirmation failed', { error: String(err) });
+      return [];
+    });
+    contextChanges.push(...settled);
+    await watch.restoreUrl();
+  }
 
   // The trap check runs first so that 3.2.1 can leave it a focus move it reported as a trap.
   const trapped = await checkTrap(ctx, walk, tabbableCount, out);
@@ -551,8 +568,61 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       ctx.reportIncomplete?.('time-budget', { ruleId: hoverOnlyContentRule.id });
     for (const draft of hover?.drafts ?? []) await out.add(draft, undefined);
     await settlePointerProbes(ctx, clickable, options, out, limit);
+    // F52: a window the page opens by itself while it loads. Last: it loads the page once more.
+    const loadBy = started + Math.floor(ctx.config.timeoutMs * 0.85);
+    if (Date.now() < loadBy) {
+      for (const draft of await checkWindowsOnLoad(ctx, loadBy - Date.now()))
+        await out.add(draft, undefined);
+    } else {
+      ctx.reportIncomplete?.('time-budget', { ruleId: windowOpenedOnLoadRule.id });
+    }
   }
   return out.list;
+}
+
+/** Elements confirmed per page after the walk (each costs `CONFIRM_WAIT_MS`). */
+const MAX_SETTLE_CONFIRMATIONS = 6;
+/** How long a confirmation watches: the settle window, plus time for a popup to report. */
+const CONFIRM_WAIT_MS = SETTLE_MS + 300;
+/** How long the engine watches with nothing newly focused, to learn the page's own timers. */
+const BACKGROUND_WAIT_MS = 2 * CONFIRM_WAIT_MS;
+
+/**
+ * SC 3.2.1 settle window (#231): a navigation, new window or route change made within
+ * `SETTLE_MS` of a press but outside its focus event (a timer, a popup reported late), and every
+ * route change, is confirmed after the walk. The engine first waits with nothing new focused, to
+ * learn what the page does by itself, then focuses each candidate by script (no scrolling) and
+ * watches for `CONFIRM_WAIT_MS`. Only what the element's focus does, and the page doesn't do
+ * anyway, is reported.
+ */
+async function confirmSettledChanges(
+  ctx: PageContext,
+  watch: ContextWatch,
+): Promise<FocusContextChange[]> {
+  const { presses, events } = await watch.late();
+  const candidates = lateCandidates(presses, events);
+  if (!candidates.length) return [];
+  if (candidates.length > MAX_SETTLE_CONFIRMATIONS) {
+    ctx.reportIncomplete?.('cap', { ruleId: contextChangeOnFocusRule.id });
+  }
+  // Each wait starts from the address the walk started on, so a route the walk already moved to
+  // can be moved to again.
+  await watch.restoreUrl();
+  const quiet = await watch.background(BACKGROUND_WAIT_MS);
+  const background: Set<SettledKind> = quiet ? settledKinds(quiet) : new Set();
+  const out: FocusContextChange[] = [];
+  for (const trigger of candidates.slice(0, MAX_SETTLE_CONFIRMATIONS)) {
+    await watch.restoreUrl();
+    const press = await watch.confirm(trigger, CONFIRM_WAIT_MS);
+    const change = press ? detectSettledChange(press, trigger, background) : null;
+    if (change) out.push(change);
+  }
+  ctx.log.debug('settle-window confirmation', {
+    candidates: candidates.length,
+    background: [...background],
+    confirmed: out.length,
+  });
+  return out;
 }
 
 /** SC 3.2.1: changes of context caused only by Tab moving focus onto an element. */
@@ -561,10 +631,7 @@ async function reportContextChanges(
   changes: readonly FocusContextChange[],
   out: Findings,
 ): Promise<void> {
-  const seen = new Set<string>();
-  for (const change of changes) {
-    if (seen.has(change.trigger)) continue;
-    seen.add(change.trigger);
+  for (const change of pickPerTrigger(changes)) {
     const stop = walk.stops.find((s) => s.selector === change.trigger);
     const target = stop ?? { selector: change.trigger, name: '' };
     const who =
@@ -581,7 +648,11 @@ async function reportContextChanges(
         message: `${describeContextChange(change, label(target))} ${who}`,
         evidence: {
           ...(stop ? { focusPath: pathAround(walk.stops, stop.index) } : {}),
-          data: { change: change.kind, ...(change.detail ? { detail: change.detail } : {}) },
+          data: {
+            change: change.kind,
+            ...(change.detail ? { detail: change.detail } : {}),
+            ...(change.confirmed ? { confirmed: true, settleMs: SETTLE_MS } : {}),
+          },
         },
       },
       undefined,

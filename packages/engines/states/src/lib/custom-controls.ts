@@ -4,6 +4,8 @@
  * decides what to do with what it read.
  */
 
+import type { NoticePart } from '../rules/context-change-on-input.js';
+
 export type InputKind =
   'select' | 'checkbox' | 'radio' | 'text' | 'switch' | 'combobox' | 'listbox' | 'slider';
 
@@ -18,8 +20,20 @@ export interface InputCandidate {
   value: string;
   /** select and listbox: the chosen option's text, for the message. */
   valueLabel: string;
-  /** Visible text around the control: label, hint, legend and its form or container. */
-  context: string;
+  /**
+   * Text around the control, by where it is: label, description, legend, group label, title, and
+   * text before and after it in reading order (visually hidden text and icon names included).
+   */
+  notice: NoticePart[];
+  /** The control with its label and nearby text, for the evidence crop. */
+  around?: string;
+  /**
+   * select: the options after the selected one, in order (at most 20), as the collector read them.
+   * `mergeCandidates` turns them into `arrow`.
+   */
+  following?: { value: string; text: string; disabled: boolean }[];
+  /** select: the option Down Arrow lands on while the list is closed, when it is safe to press. */
+  arrow?: { value: string; label: string };
   /** Where focus and keys go when it isn't `selector` (the input inside a combobox, a roving option). */
   focusSelector?: string;
   /** Click this instead of pressing keys: an option in a listbox where nothing takes focus. */
@@ -45,7 +59,9 @@ export interface CustomControlRaw {
   /** The element that takes focus, or null when nothing in the control can take focus. */
   focusSelector: string | null;
   name: string;
-  context: string;
+  notice: NoticePart[];
+  /** The control with its label and nearby text, for the evidence crop, or null. */
+  around: string | null;
   /** combobox: the focus target is a text field. */
   editable: boolean;
   /** `aria-haspopup` as written, or null. */
@@ -126,7 +142,8 @@ export function planCustomControl(
   const base = {
     selector: raw.selector,
     name: raw.name,
-    context: raw.context,
+    notice: raw.notice,
+    ...(raw.around ? { around: raw.around } : {}),
     value: '',
     valueLabel: '',
     ...(raw.native ? {} : { aria: true }),
@@ -187,8 +204,24 @@ export function planCustomControl(
 }
 
 /**
+ * The option Down Arrow selects on a closed native `<select>` (Chrome and Firefox on Windows and
+ * Linux change the value with it; Safari and Chrome on macOS open the list instead): the first
+ * enabled option after the selected one. Null when there is none, or its text or value looks
+ * destructive. Pure.
+ */
+export function selectArrowTarget(
+  following: readonly { value: string; text: string; disabled: boolean }[],
+  destructive: RegExp,
+): { value: string; label: string } | null {
+  const next = following.find((o) => !o.disabled);
+  if (!next || destructive.test(next.text) || destructive.test(next.value)) return null;
+  return { value: next.value, label: next.text };
+}
+
+/**
  * Native candidates and planned custom controls together, in DOM order, at most `max`. Custom
- * controls the plan leaves alone don't use up a place. Pure.
+ * controls the plan leaves alone don't use up a place. A select's `following` options become its
+ * Down Arrow step (`arrow`). Pure.
  */
 export function mergeCandidates(
   native: readonly (InputCandidate & { order: number })[],
@@ -196,7 +229,10 @@ export function mergeCandidates(
   destructive: RegExp,
   max: number,
 ): InputCandidate[] {
-  const planned: (InputCandidate & { order: number })[] = [...native];
+  const planned: (InputCandidate & { order: number })[] = native.map(({ following, ...c }) => {
+    const arrow = following ? selectArrowTarget(following, destructive) : null;
+    return arrow ? { ...c, arrow } : c;
+  });
   for (const raw of custom) {
     const c = planCustomControl(raw, destructive);
     if (c) planned.push({ ...c, order: raw.order });

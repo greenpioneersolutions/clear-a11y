@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Catalogue search: borderless field under its label</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      label { display: block; margin-bottom: 4px; }
+      /* The field sits in a dark tray. Its #8c8c8c fill is only about 1.5:1 against the #6f6f6f tray
+         right around it. */
+      .tray { display: inline-block; padding: 6px; background: #6f6f6f; }
+      /* Correct pattern: the borderless field's fill is about 3.4:1 against the white area of the
+         visible label right above it, which identifies the field. */
+      #q { display: block; font: inherit; padding: 8px; width: 280px; border: 0; background: #8c8c8c; color: #000000; }
+      #q:focus-visible { outline: 3px solid #000000; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Catalogue</h1>
+      <form role="search">
+        <label for="q">Search the catalogue</label>
+        <div class="tray"><input id="q" type="search" /></div>
+      </form>
+    </main>
+  </body>
+</html>

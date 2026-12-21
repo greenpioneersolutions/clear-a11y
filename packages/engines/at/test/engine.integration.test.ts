@@ -246,7 +246,7 @@ describe('engine-at (integration)', () => {
   describe('text alternatives and link text (deterministic patterns)', () => {
     it('finds alt text that is a file name, a URL or a placeholder', async () => {
       const findings = await scan('at/alt-text-suspicious.html');
-      for (const selector of ['#product-photo', '#size-chart', '#review-badge']) {
+      for (const selector of ['#product-photo', '#size-chart', '#review-badge', '#search-submit']) {
         const f = expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector });
         expect(f.tier).toBe('likely');
       }
@@ -364,6 +364,76 @@ describe('engine-at (integration)', () => {
       for (const page of ['ai/image-set-ok.html', 'static/image-alt-ok.html']) {
         expectNoFinding(await scan(page), { ruleId: 'at/complex-image-no-long-description' });
       }
+    });
+  });
+
+  describe('hidden or missing text alternatives (#191)', () => {
+    it('asks about informative images hidden from screen readers', async () => {
+      const findings = await scan('at/image-hidden-informative.html');
+      const reasons: Record<string, string> = {
+        '#opening-hours': 'hidden-with-alt',
+        '#award-badge': 'hidden-with-alt',
+        '#store-map': 'empty-alt-with-title',
+        '#parking-sign': 'empty-alt-with-description',
+      };
+      for (const [selector, reason] of Object.entries(reasons)) {
+        const f = expectFinding(findings, { ruleId: 'at/image-hidden-informative', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data?.['reason']).toBe(reason);
+      }
+      expect(await scan('at/image-hidden-informative-ok.html')).toEqual([]);
+    });
+
+    it('asks about inline SVG pictures with no text alternative', async () => {
+      const findings = await scan('at/svg-no-name.html');
+      for (const selector of ['#certification-logo', '#rating-stars']) {
+        const f = expectFinding(findings, { ruleId: 'at/svg-no-name', selector });
+        expect(f.tier).toBe('needs-review');
+      }
+      expect(await scan('at/svg-no-name-ok.html')).toEqual([]);
+    });
+
+    it('asks about canvases with drawn words and no alternative', async () => {
+      const findings = await scan('at/canvas-no-alternative.html');
+      const chart = expectFinding(findings, {
+        ruleId: 'at/canvas-no-alternative',
+        selector: '#orders-chart',
+      });
+      expect(chart.tier).toBe('needs-review');
+      expect(chart.evidence.data?.['drawnText']).toContain('Orders by quarter, 2025');
+      expect(
+        expectFinding(findings, { ruleId: 'at/canvas-no-alternative', selector: '#score-badge' })
+          .evidence.data?.['drawnText'],
+      ).toEqual(['Rated 4.8 of 5']);
+      expect(await scan('at/canvas-no-alternative-ok.html')).toEqual([]);
+    });
+
+    it('asks about CSS background images that may carry information (F3)', async () => {
+      const findings = await scan('at/background-image-content.html');
+      expect(
+        expectFinding(findings, {
+          ruleId: 'at/background-image-content',
+          selector: '#route-picture',
+        }).evidence.data?.['kind'],
+      ).toBe('only-content');
+      expect(
+        expectFinding(findings, { ruleId: 'at/background-image-content', selector: '#night-runs' })
+          .evidence.data?.['kind'],
+      ).toBe('icon-beside-text');
+      expect(await scan('at/background-image-content-ok.html')).toEqual([]);
+    });
+
+    it('finds controls named only by an icon-font character', async () => {
+      const findings = await scan('at/icon-font-no-name.html');
+      const basket = expectFinding(findings, {
+        ruleId: 'at/icon-font-no-name',
+        selector: '#basket-button',
+      });
+      expect(basket.tier).toBe('likely');
+      expect(basket.evidence.data?.['codePoints']).toEqual(['U+F07A']);
+      expectFinding(findings, { ruleId: 'at/icon-font-no-name', selector: '#search-link' });
+      expect(await scan('at/icon-font-no-name-ok.html')).toEqual([]);
     });
   });
 

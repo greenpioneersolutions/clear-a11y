@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sound settings: visible slider</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      label { display: block; margin-bottom: 4px; }
+      /* A slider drawn by the page (appearance: none): a thin track and a round thumb. */
+      /* Correct pattern: the #767676 track is 4.5:1 and the #1a5fb4 thumb 6.4:1 against the white page,
+         and the thumb has a white ring where it crosses the track. */
+      #volume { appearance: none; -webkit-appearance: none; display: block; width: 240px; height: 24px; margin: 0; background: transparent; }
+      #volume::-webkit-slider-runnable-track { height: 6px; border: 0; border-radius: 3px; background: #767676; }
+      #volume::-webkit-slider-thumb {
+        -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 20px; height: 20px;
+        margin-top: -7px; border: 2px solid #ffffff; border-radius: 50%; background: #1a5fb4;
+      }
+      #volume:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sound</h1>
+      <label for="volume">Volume</label>
+      <input id="volume" type="range" min="0" max="10" value="5" />
+    </main>
+  </body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: visible custom radio buttons</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      fieldset { border: 0; margin: 0; padding: 0; }
+      legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+      .option { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+      /* Radio buttons drawn by the page (appearance: none), round. */
+      /* Correct pattern: a #595959 ring on white is 7:1. */
+      input[type='radio'] {
+        appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: none;
+        width: 24px; height: 24px; margin: 0; border: 2px solid #595959; border-radius: 50%; background: #ffffff;
+      }
+      input[type='radio']:checked { background: radial-gradient(circle, #1a5fb4 0 6px, #ffffff 7px); }
+      input[type='radio']:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <form>
+        <fieldset>
+          <legend>Delivery</legend>
+          <div class="option">
+            <input id="delivery-standard" type="radio" name="delivery" value="standard" checked />
+            <label for="delivery-standard">Standard, free</label>
+          </div>
+          <div class="option">
+            <input id="delivery-express" type="radio" name="delivery" value="express" />
+            <label for="delivery-express">Express, 4.99</label>
+          </div>
+        </fieldset>
+      </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: header</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .icon { font-family: "Trail Icons", sans-serif; font-size: 24px; min-width: 44px; min-height: 44px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barriers (1.1.1): each control's only name is an icon-font glyph, a private-use
+           character (U+F07A, U+E8B6) with no meaning. The name is not empty, so axe-core passes
+           it, but screen readers announce nothing useful. -->
+      <button id="basket-button" class="icon" type="button">&#xF07A;</button>
+      <a id="search-link" class="icon" href="/search">&#xE8B6;</a>
+    </header>
+    <main>
+      <h1>Trail running shoes</h1>
+      <p>Light, grippy and made for wet rock.</p>
+    </main>
+  </body>
+</html>

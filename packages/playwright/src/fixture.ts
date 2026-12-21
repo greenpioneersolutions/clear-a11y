@@ -4,6 +4,7 @@ import { scanLivePage } from '@clear-a11y/runner';
 import { describeFailures, failingFindings } from './merge.js';
 import { resolveOptions, scanConfig, type A11yOptions } from './options.js';
 import { A11ySession, type A11y, type A11yScanOptions } from './session.js';
+import { announcedStatus, describeStatus, type A11yStatusResult } from './status.js';
 
 /** Sessions by page, so the matcher can record its scan with the test's options. */
 const sessions = new WeakMap<Page, A11ySession>();
@@ -48,8 +49,9 @@ export interface A11yMatcherOptions extends Omit<A11yScanOptions, 'page'> {
 }
 
 /**
- * Playwright's `expect` with `toHaveNoA11yViolations()`: scans the page now and fails when it
- * finds new findings at or above `failOn` (default `violation`).
+ * Playwright's `expect` with `toHaveNoA11yViolations()`, which scans the page now and fails when
+ * it finds new findings at or above `failOn` (default `violation`), and
+ * `toHaveAnnouncedStatus(expected?)` for the result of `a11y.status()`.
  */
 export const expect = baseExpect.extend({
   async toHaveNoA11yViolations(page: Page, options: A11yMatcherOptions = {}) {
@@ -89,6 +91,32 @@ export const expect = baseExpect.extend({
         pass
           ? `${this.utils.matcherHint(name, 'page', '', { isNot: this.isNot })}\n\nExpected accessibility findings at "${failOn}" or above, but Clear A11Y found none.`
           : `${this.utils.matcherHint(name, 'page', '', { isNot: this.isNot })}\n\n${describeFailures(failing, failOn)}`,
+    };
+  },
+
+  /**
+   * For the result of `a11y.status()`. With `expected` (a string, matched without regard to case
+   * and spacing, or a regular expression): something a screen reader would announce after the
+   * action says it. Without: something was announced and no visible message went unannounced.
+   */
+  toHaveAnnouncedStatus(result: A11yStatusResult, expected?: string | RegExp) {
+    const pass = announcedStatus(result, expected);
+    const name = 'toHaveAnnouncedStatus';
+    const hint = this.utils.matcherHint(name, 'result', expected === undefined ? '' : 'expected', {
+      isNot: this.isNot,
+    });
+    const want =
+      expected === undefined
+        ? this.isNot
+          ? 'Expected the action not to announce its status message.'
+          : 'Expected the action to announce its status message, and no message to go unannounced.'
+        : `Expected ${this.isNot ? 'no announcement' : 'an announcement'} saying ${this.utils.printExpected(expected)}.`;
+    return {
+      name,
+      pass,
+      ...(expected !== undefined ? { expected } : {}),
+      actual: result.announcements.map((a) => a.text),
+      message: () => `${hint}\n\n${want}\n${describeStatus(result)}`,
     };
   },
 });

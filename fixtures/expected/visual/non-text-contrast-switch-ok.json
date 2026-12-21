@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-switch-ok.html",
+  "title": "Settings: visible switch",
+  "correctPattern": true,
+  "issues": []
+}

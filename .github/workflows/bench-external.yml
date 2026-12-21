@@ -59,8 +59,8 @@ jobs:
   external:
     name: External benchmark
     runs-on: ubuntu-latest
-    # About 700 pages with every engine; the seeded benchmark (fewer pages) takes about 20 minutes.
-    timeout-minutes: 120
+    # About 700 pages with every engine. It took 36 minutes on main at 3cbefda (December 2026).
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v4

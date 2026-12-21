@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Camping shop: widget parts point at the wrong roles</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .search { max-width: 320px; }
+      .search input { width: 100%; font: inherit; padding: 6px 8px; box-sizing: border-box; }
+      .search ul { margin: 2px 0 0; padding: 0 8px; list-style: none; border: 1px solid #555; }
+      [role='tablist'] { display: flex; gap: 4px; }
+      [role='tab'] { padding: 8px 16px; border: 1px solid #555; background: #fff; color: #1a1a1a; font: inherit; }
+      [role='tab'][aria-selected='true'] { background: #1a5fb4; color: #fff; }
+      [role='listbox'] { max-width: 200px; margin: 0; padding: 0; list-style: none; border: 1px solid #555; }
+      [role='option'] { padding: 6px 8px; cursor: pointer; }
+      [role='option'][aria-selected='true'] { background: #1a5fb4; color: #fff; }
+      .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
+      .backdrop[hidden] { display: none; }
+      [role='dialog'] { background: #fff; padding: 24px; border-radius: 8px; width: min(420px, 90vw); }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main id="page">
+      <h1>Two-person tent</h1>
+
+      <!-- Seeded barrier 1 (4.1.2, violation): a combobox must control a listbox, tree, grid or
+           dialog (WAI-ARIA 1.2, combobox). This one controls a plain list, so screen readers never
+           announce the suggestions as options. -->
+      <div class="search">
+        <label for="shop-search">Search the shop</label>
+        <input id="shop-search" type="text" role="combobox" aria-autocomplete="none" aria-expanded="true" aria-controls="popular-searches" autocomplete="off" />
+        <ul id="popular-searches">
+          <li>Tents</li>
+          <li>Sleeping bags</li>
+          <li>Camping stoves</li>
+        </ul>
+      </div>
+
+      <!-- Seeded barrier 2 (4.1.2, violation): aria-haspopup="true" announces a menu, but the
+           button opens a dialog (WAI-ARIA 1.2, aria-haspopup: the value must match the popup's role). -->
+      <p><button type="button" id="open-share" aria-haspopup="true" aria-controls="share-dialog">Share</button></p>
+
+      <!-- Seeded barrier 3 (4.1.2, violation): the porch listbox's aria-activedescendant was copied
+           from the size listbox, so it points at an option in another widget (WAI-ARIA 1.2,
+           aria-activedescendant: the target must be owned by the focused element). -->
+      <h2 id="size-label">Size</h2>
+      <ul role="listbox" id="size-list" tabindex="0" aria-labelledby="size-label" aria-activedescendant="size-2p">
+        <li role="option" id="size-2p" aria-selected="true">Two people</li>
+        <li role="option" id="size-3p" aria-selected="false">Three people</li>
+      </ul>
+      <h2 id="porch-label">Porch</h2>
+      <ul role="listbox" id="porch-list" tabindex="0" aria-labelledby="porch-label" aria-activedescendant="size-2p">
+        <li role="option" id="porch-none" aria-selected="true">No porch</li>
+        <li role="option" id="porch-one" aria-selected="false">One porch</li>
+      </ul>
+
+      <!-- Seeded barrier 4 (4.1.2, likely): each tab's aria-controls points at a plain div, not a
+           role="tabpanel" (WAI-ARIA 1.2, tabpanel: authors SHOULD associate the panel with its tab). -->
+      <h2>About this tent</h2>
+      <div role="tablist" aria-label="About this tent">
+        <button role="tab" id="tab-details" aria-selected="true" aria-controls="panel-details" tabindex="0">Details</button>
+        <button role="tab" id="tab-weight" aria-selected="false" aria-controls="panel-weight" tabindex="-1">Weight</button>
+      </div>
+      <div id="panel-details"><p>Sleeps two, with a porch for boots and bags.</p></div>
+      <div id="panel-weight" hidden><p>Packed weight 2.1 kg.</p></div>
+    </main>
+    <div class="backdrop" id="share-backdrop" hidden>
+      <div role="dialog" id="share-dialog" aria-modal="true" aria-labelledby="share-title">
+        <h2 id="share-title">Share this tent</h2>
+        <label><input type="checkbox" id="share-copy" /> Copy the link</label>
+        <p><button type="button" id="close-share">Done</button></p>
+      </div>
+    </div>
+    <script>
+      // Dialog: focus moves in on open, Tab stays inside, Escape closes, focus returns.
+      const opener = document.getElementById('open-share');
+      const backdrop = document.getElementById('share-backdrop');
+      const dialog = document.getElementById('share-dialog');
+      const page = document.getElementById('page');
+      const focusables = () => [...dialog.querySelectorAll('input, button')];
+      function openDialog() {
+        backdrop.hidden = false;
+        page.inert = true;
+        focusables()[0].focus();
+      }
+      function closeDialog() {
+        backdrop.hidden = true;
+        page.inert = false;
+        opener.focus();
+      }
+      opener.addEventListener('click', openDialog);
+      document.getElementById('close-share').addEventListener('click', closeDialog);
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') { event.preventDefault(); closeDialog(); return; }
+        if (event.key !== 'Tab') return;
+        const list = focusables();
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      });
+
+      // Listboxes: Up/Down Arrow, Home and End move the active option; selection follows it.
+      for (const list of document.querySelectorAll('[role=listbox]')) {
+        const options = [...list.querySelectorAll('[role=option]')];
+        let current = 0;
+        const choose = (index) => {
+          current = Math.max(0, Math.min(options.length - 1, index));
+          options.forEach((o, i) => o.setAttribute('aria-selected', String(i === current)));
+          list.setAttribute('aria-activedescendant', options[current].id);
+        };
+        list.addEventListener('keydown', (event) => {
+          const next = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: options.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          choose(next);
+        });
+        options.forEach((o, i) => o.addEventListener('click', () => choose(i)));
+      }
+
+      // Tabs with manual activation: arrows move focus, Enter, Space or a click activates.
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function activate(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+      }
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          const target = tabs[(next + tabs.length) % tabs.length];
+          for (const t of tabs) t.tabIndex = t === target ? 0 : -1;
+          target.focus();
+        });
+      });
+    </script>
+  </body>
+</html>

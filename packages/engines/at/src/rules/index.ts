@@ -1,6 +1,11 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import { mixedDirectionTextRule } from './mixed-direction-text.js';
 import { contentOutOfContainerRule } from './content-out-of-container.js';
+import { iconFontNoNameRule } from './icon-font-no-name.js';
+import { canvasNoAlternativeRule } from './canvas-no-alternative.js';
+import { svgNoNameRule } from './svg-no-name.js';
+import { backgroundImageContentRule } from './background-image-content.js';
+import { imageHiddenInformativeRule } from './image-hidden-informative.js';
 import { statusMessagePolitenessRule } from './status-message-politeness.js';
 import { autocompleteConflictRule } from './autocomplete-conflict.js';
 import { layoutTableReadingOrderRule } from './layout-table-reading-order.js';
@@ -69,6 +74,11 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 export const rules: RuleMeta[] = [
   mixedDirectionTextRule,
   contentOutOfContainerRule,
+  iconFontNoNameRule,
+  canvasNoAlternativeRule,
+  svgNoNameRule,
+  backgroundImageContentRule,
+  imageHiddenInformativeRule,
   statusMessagePolitenessRule,
   autocompleteConflictRule,
   layoutTableReadingOrderRule,
