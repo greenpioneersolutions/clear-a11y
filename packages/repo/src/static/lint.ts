@@ -20,6 +20,7 @@ import {
   vueConfig,
   type AngularPlugin,
 } from './eslint-config.js';
+import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
 
 /** One accessibility lint hit, before it becomes a Finding. */
 export interface LintMessage {
@@ -219,7 +220,9 @@ export async function lintRepo(
   const kinds: SourceKind[] = [];
   let angularSkipped = false;
   if (detection.linters.includes('jsx')) {
-    configs.push(...jsxConfig());
+    configs.push(
+      ...jsxConfig({ nextI18n: await nextSetsLang(root, detection, config.maxFileBytes) }),
+    );
     kinds.push('jsx');
   }
   if (detection.linters.includes('react-native')) {
@@ -279,6 +282,11 @@ export async function lintRepo(
     if (r.error) errors.push({ file, message: r.error });
     messages.push(...r.messages);
   }
+  // Whole HTML documents (index.html templates) are checked for the page language as text, in
+  // every repo: no lint plugin reads plain HTML (#209).
+  const templates = await checkHtmlTemplates(root, detection, config);
+  messages.push(...templates.messages);
+  const files = [...new Set([...listed.files, ...templates.documents])].sort();
   const truncated = listed.truncated || listed.tooLarge.length > 0;
-  return { messages, errors, files: listed.files, notices, truncated, angularSkipped };
+  return { messages, errors, files, notices, truncated, angularSkipped };
 }

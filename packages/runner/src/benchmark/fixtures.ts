@@ -65,7 +65,8 @@ export async function collectFixtureFindings(
     (p) => !options.filter || p.page.startsWith(options.filter),
   );
   const expected = options.shard ? shardExpected(filtered, options.shard) : filtered;
-  const server = await startStaticServer({ root: options.siteDir });
+  // Seeded barriers can include response headers (`<page>.headers.json`, #209).
+  const server = await startStaticServer({ root: options.siteDir, headerFiles: true });
   const scanner = await createScanner({
     ...options,
     config: {

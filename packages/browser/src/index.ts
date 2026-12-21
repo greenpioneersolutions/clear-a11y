@@ -1,5 +1,6 @@
 export type {
   ArtifactSink,
+  DocumentResponse,
   Engine,
   Logger,
   PageContext,
@@ -17,6 +18,12 @@ export {
   VIEWPORTS,
 } from './session.js';
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
+export {
+  documentResponseFrom,
+  documentResponseOf,
+  recordDocumentResponse,
+  trackDocumentResponses,
+} from './document-response.js';
 export { installHelpers, ensureHelpers, selectorFor } from './helpers.js';
 export {
   clipPathHidesAll,
@@ -69,7 +76,7 @@ export type {
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
 export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
-export { startStaticServer, resolveInside } from './server.js';
+export { startStaticServer, resolveInside, parseHeaderFile } from './server.js';
 export type { StaticServer } from './server.js';
 export type { Page, BrowserContext, CDPSession, Locator, ElementHandle } from 'playwright';
 export {

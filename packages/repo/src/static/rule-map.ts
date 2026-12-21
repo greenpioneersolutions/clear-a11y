@@ -1,6 +1,7 @@
 import type { Tier } from '@clear-a11y/core';
 import type { ElementInfo } from './element.js';
 import { expectedToken } from './input-purpose/plugin.js';
+import { suggestedLang, writtenLang } from './page-language/html-lang.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
 export const LINT_PLUGINS = [
@@ -9,6 +10,7 @@ export const LINT_PLUGINS = [
   'angular-template',
   'react-native',
   'input-purpose',
+  'page-language',
 ] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
 
@@ -171,6 +173,71 @@ const htmlHasLang: RepoRuleEntry = {
   fix: 'Add lang to the <html> element, for example <html lang="en">.',
   tier: 'likely',
   violationWhen: (ctx) => plainDomElement(ctx) && ctx.element?.tag === 'html',
+  // jsx-a11y reports lang="" as missing too: name the attribute that is there.
+  fixFor: (ctx) =>
+    ctx.element?.attributes['lang'] === '' || ctx.element?.attributes['lang'] === true
+      ? 'Replace lang="" on <html> with the code of the language the page is written in, for example lang="en".'
+      : undefined,
+};
+
+/** A literal `<html>` element with every attribute visible (no spread, no template code). */
+const plainHtmlElement = (ctx: TierContext): boolean =>
+  plainDomElement(ctx) && ctx.element?.tag === 'html';
+
+/** "<html>" or "<Html>", as the source writes the element. */
+const htmlTag = (ctx: TierContext) => `<${ctx.element?.tag ?? 'html'}>`;
+
+const htmlLangMissing: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Page template has no language',
+  message:
+    "The page's root element has no lang attribute, so screen readers may read the page with the wrong language and pronunciation, and translation and spell checking go wrong too.",
+  fix: 'Add lang to the <html> start tag with the code of the language the page is written in, for example <html lang="en">.',
+  tier: 'likely',
+  fixFor: (ctx) =>
+    ctx.element?.tag === 'Html'
+      ? 'Add lang to <Html> in pages/_document, for example <Html lang="en">, or set i18n in next.config.js so Next.js sets lang from the active locale.'
+      : ctx.lintMessage.startsWith('The page has no <html> start tag')
+        ? 'Add an <html> start tag with lang after the doctype, for example <html lang="en">, with the code of the language the page is written in.'
+        : undefined,
+};
+
+const htmlLangEmpty: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Page language is empty',
+  message:
+    'The page\'s root element has lang="", which says its language is unknown, so screen readers fall back to the user\'s default voice and may read the page with the wrong pronunciation.',
+  fix: 'Replace lang="" on <html> with the code of the language the page is written in, for example lang="en".',
+  tier: 'likely',
+  violationWhen: plainHtmlElement,
+  fixFor: (ctx) =>
+    `Replace lang="" on ${htmlTag(ctx)} with the code of the language the page is written in, for example lang="en".`,
+};
+
+const htmlLangInvalid: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Page language is not a valid language tag',
+  message:
+    "The page's root element has a lang value that isn't a valid language tag, so screen readers and browsers can't tell which language the page is in.",
+  fix: 'Set lang on <html> to a valid language tag (BCP 47) for the page\'s language, for example lang="en" or lang="pt-BR".',
+  tier: 'likely',
+  violationWhen: plainHtmlElement,
+  fixFor: (ctx) => {
+    const written = writtenLang(ctx.lintMessage);
+    const suggested = suggestedLang(ctx.lintMessage);
+    if (written === undefined) return undefined;
+    return suggested
+      ? `Replace lang="${written}" on ${htmlTag(ctx)} with lang="${suggested}".`
+      : `Replace lang="${written}" on ${htmlTag(ctx)} with a valid language tag (BCP 47) for the page's language, for example lang="en" or lang="pt-BR".`;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const written = writtenLang(ctx.lintMessage);
+    const suggested = suggestedLang(ctx.lintMessage);
+    return {
+      ...(written !== undefined ? { lang: written } : {}),
+      ...(suggested ? { suggested } : {}),
+    };
+  },
 };
 
 const iframeHasTitle: RepoRuleEntry = {
@@ -508,6 +575,12 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'input-purpose/autocomplete-missing': inputPurposeMissing,
   'input-purpose/autocomplete-off': inputPurposeOff,
   'input-purpose/autocomplete-wrong-purpose': inputPurposeWrong,
+
+  // Our page-language rules (./page-language/): JSX <html> and Next.js <Html>, plus HTML templates
+  // read as text (templates.ts), which report under the same ids
+  'page-language/html-lang-missing': htmlLangMissing,
+  'page-language/html-lang-empty': htmlLangEmpty,
+  'page-language/html-lang-invalid': htmlLangInvalid,
 };
 
 /**
