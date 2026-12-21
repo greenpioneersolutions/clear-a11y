@@ -19,7 +19,9 @@
       <p>12 trail running shoes.</p>
     </main>
     <!-- Seeded barrier: the dialog moves focus in and returns it on close, but pressing Escape
-         does nothing; keyboard users must find the Close button (2.1.1, needs review). -->
+         does nothing; keyboard users must find the Close button (2.1.1, needs review).
+         Also a barrier: the dialog is aria-modal but does not hold focus, so Tab reaches the
+         Filters button behind it (2.4.3). -->
     <div class="backdrop" id="backdrop" hidden>
       <div id="filters-dialog" role="dialog" aria-modal="true" aria-labelledby="filters-title">
         <h2 id="filters-title">Filters</h2>
