@@ -167,7 +167,8 @@ const clip = (s: string) => (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT - 1)}â
 
 /** True when an outline declaration leaves no outline. */
 export function removesOutline(name: string, value: string): boolean {
-  const v = value.trim().toLowerCase().slice(0, 100);
+  // No truncation: cutting the value could turn `000â€¦0!` into a zero. Both checks are linear.
+  const v = value.trim().toLowerCase();
   if (name === 'outline') {
     const parts = v.split(/\s+/);
     return parts.includes('none') || parts.includes('hidden') || parts.every(isZero);
