@@ -1,0 +1,6 @@
+{
+  "page": "states/chart-color-only-html-ok.html",
+  "title": "Shop report: HTML bar charts told apart by more than colour",
+  "correctPattern": true,
+  "issues": []
+}

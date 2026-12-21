@@ -22,6 +22,8 @@ describe('engine-voice (integration)', () => {
   it.each([
     ['voice/no-match.html', 'voice/no-match #offers likely'],
     ['voice/ambiguous-name.html', 'voice/ambiguous-name #edit-1 needs-review'],
+    // A link and a button share one name: asked on the button, with lower confidence.
+    ['voice/ambiguous-name-roles.html', 'voice/ambiguous-name #checkout needs-review'],
     ['voice/non-actionable-match.html', 'voice/non-actionable-match #subscribe likely'],
     ['voice/no-visible-label.html', 'voice/no-visible-label #size-guide needs-review'],
     // A label drawn with CSS, and hidden words inside a label (#205).
@@ -76,8 +78,25 @@ describe('engine-voice (integration)', () => {
     expect(g?.evidence.data).toMatchObject({
       count: 3,
       controls: ['#edit-1', '#edit-2', '#edit-3'],
+      matchedControls: [
+        { selector: '#edit-1', role: 'button', name: 'Edit' },
+        { selector: '#edit-2', role: 'button', name: 'Edit' },
+        { selector: '#edit-3', role: 'button', name: 'Edit' },
+      ],
+      sameRoleRepeats: true,
     });
+    expect(g?.confidence).toBe(0.5);
     expect(g?.question).toBeTruthy();
+    const [r] = await scanFixture('voice/ambiguous-name-roles.html');
+    expect(r?.confidence).toBe(0.3);
+    expect(r?.evidence.data).toMatchObject({
+      controls: ['#checkout-link', '#checkout'],
+      matchedControls: [
+        { selector: '#checkout-link', role: 'link', name: 'Checkout' },
+        { selector: '#checkout', role: 'button', name: 'Checkout' },
+      ],
+      sameRoleRepeats: false,
+    });
   });
 
   it('reads text beside a field that nothing connects to it as the label people say (#205)', async () => {

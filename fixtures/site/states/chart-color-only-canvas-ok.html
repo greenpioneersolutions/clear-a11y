@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: canvas charts told apart by more than colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      figure { margin: 24px 0; max-width: 640px; }
+      /* The canvases scale down at 320 px instead of scrolling sideways (1.4.10). */
+      canvas { display: block; max-width: 100%; height: auto; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+      .chart-legend svg { margin-right: 6px; vertical-align: middle; }
+      .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report, first half of the year</h1>
+      <!-- Correct pattern (1.4.1, G111, #200): canvas charts whose series have a cue besides
+           colour.
+           1. Visits by source: solid, dashed and dotted lines, and the HTML legend draws the same
+              line styles.
+           2. Members and guests: a dark and a light line, 3.35:1 apart in lightness, so the two
+              lines stay apart in grayscale. -->
+      <figure>
+        <figcaption>Visits by source, January to June (thousands)</figcaption>
+        <canvas id="visits-canvas" width="600" height="300" role="img" aria-label="Visits by source, January to June: search grew from 120 to 190 thousand, social from 80 to 170 thousand, email from 60 to 120 thousand."></canvas>
+        <ul class="chart-legend">
+          <li><svg width="24" height="12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" fill="none" stroke="rgb(200, 30, 30)" stroke-width="3" /></svg>Search (solid)</li>
+          <li><svg width="24" height="12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" fill="none" stroke="rgb(0, 120, 0)" stroke-width="3" stroke-dasharray="8 4" /></svg>Social (dashed)</li>
+          <li><svg width="24" height="12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" fill="none" stroke="rgb(30, 90, 200)" stroke-width="3" stroke-dasharray="2 3" /></svg>Email (dotted)</li>
+        </ul>
+      </figure>
+
+      <figure>
+        <figcaption>Members and guests by month (hundreds)</figcaption>
+        <canvas id="members-canvas" class="line-chart" width="600" height="300" role="img" aria-label="Members and guests by month: members grew from 12 to 19 hundred, guests from 8 to 15 hundred."></canvas>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(0, 51, 102)"></span>Members (dark)</li>
+          <li><span class="swatch" style="background: rgb(0, 140, 200)"></span>Guests (light)</li>
+        </ul>
+      </figure>
+    </main>
+    <script>
+      const lines = (id, series) => {
+        const c = document.getElementById(id).getContext('2d');
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, 600, 300);
+        c.strokeStyle = '#444444';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(60, 20);
+        c.lineTo(60, 250);
+        c.lineTo(560, 250);
+        c.stroke();
+        c.lineWidth = 3;
+        for (const { color, dash, points } of series) {
+          c.strokeStyle = color;
+          c.setLineDash(dash);
+          c.beginPath();
+          points.forEach((y, i) => (i ? c.lineTo(60 + i * 100, y) : c.moveTo(60, y)));
+          c.stroke();
+        }
+      };
+      lines('visits-canvas', [
+        { color: 'rgb(200, 30, 30)', dash: [], points: [130, 115, 100, 90, 75, 60] },
+        { color: 'rgb(0, 120, 0)', dash: [8, 4], points: [170, 150, 155, 120, 110, 80] },
+        { color: 'rgb(30, 90, 200)', dash: [2, 3], points: [190, 180, 160, 165, 140, 130] },
+      ]);
+      lines('members-canvas', [
+        { color: 'rgb(0, 51, 102)', dash: [], points: [130, 120, 110, 100, 85, 70] },
+        { color: 'rgb(0, 140, 200)', dash: [], points: [170, 165, 150, 140, 130, 110] },
+      ]);
+    </script>
+  </body>
+</html>

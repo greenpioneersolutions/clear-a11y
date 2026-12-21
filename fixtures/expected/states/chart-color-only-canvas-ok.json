@@ -1,0 +1,6 @@
+{
+  "page": "states/chart-color-only-canvas-ok.html",
+  "title": "Shop report: canvas charts told apart by more than colour",
+  "correctPattern": true,
+  "issues": []
+}
