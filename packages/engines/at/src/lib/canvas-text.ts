@@ -1,8 +1,14 @@
 import type { Finding } from '@clear-a11y/core';
 import {
   canvasNoAlternativeRule,
+  canvasUnlabelled,
   detectCanvasNoAlternative,
 } from '../rules/canvas-no-alternative.js';
+import {
+  detectCanvasImageOfText,
+  IMAGE_OF_TEXT_QUESTION,
+  imageOfTextRule,
+} from '../rules/image-of-text.js';
 import { atFinding, quote } from './findings.js';
 import type { CanvasCandidate } from './hidden-alternatives.js';
 import type { Prober } from './probes.js';
@@ -62,11 +68,15 @@ export function installCanvasTextRecorder(): void {
   });
 }
 
+/** Most findings per rule and page from canvases. */
+const MAX_CANVAS_FINDINGS = 10;
+
 /**
- * at/canvas-no-alternative: reloads the page with the canvas recorder (installed by the prober),
- * reads what each canvas with no alternative drew, and asks about those that drew words not in
- * the text around them. Charts often draw on the next animation frames, so it waits up to half a
- * second for the first words.
+ * at/canvas-no-alternative and at/image-of-text: reloads the page with the canvas recorder
+ * (installed by the prober) and reads what each visible canvas drew. It asks about canvases with
+ * no alternative that drew words not in the text around them (1.1.1), and about canvases that
+ * drew a phrase that could be real text (1.4.5). Charts often draw on the next animation frames,
+ * so it waits up to half a second for the first words.
  */
 export async function probeCanvasText(
   prober: Prober,
@@ -97,9 +107,37 @@ export async function probeCanvasText(
     )
     .catch(() => [] as string[][]);
   const findings: Finding[] = [];
+  let unlabelled = 0;
+  let pictures = 0;
   canvases.forEach((canvas, i) => {
+    const phrases = detectCanvasImageOfText({ ...canvas, drawnText: drawn[i] ?? [] });
+    if (phrases && pictures < MAX_CANVAS_FINDINGS) {
+      pictures++;
+      const said = phrases.map((t) => quote(t, 60)).join(', ');
+      findings.push(
+        atFinding(prober.ctx, imageOfTextRule, {
+          selector: canvas.selector,
+          confidence: 0.65,
+          message: `The page drew ${said} on this ${canvas.width} × ${canvas.height} px canvas. Words drawn on a canvas are pixels: they can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it.`,
+          question: `This canvas shows ${said}. ${IMAGE_OF_TEXT_QUESTION}`,
+          evidence: {
+            html: canvas.html,
+            data: {
+              signal: 'canvas-text',
+              element: 'canvas',
+              text: phrases.join(' '),
+              drawnText: phrases,
+              width: canvas.width,
+              height: canvas.height,
+            },
+          },
+        }),
+      );
+    }
+    if (!canvasUnlabelled(canvas) || unlabelled >= MAX_CANVAS_FINDINGS) return;
     const texts = detectCanvasNoAlternative({ ...canvas, drawnText: drawn[i] ?? [] });
     if (!texts) return;
+    unlabelled++;
     const words = texts.map((t) => quote(t, 60)).join(', ');
     findings.push(
       atFinding(prober.ctx, canvasNoAlternativeRule, {

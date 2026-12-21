@@ -1,0 +1,71 @@
+{
+  "page": "at/image-of-text.html",
+  "title": "Trail Shop: new this season",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/image-of-text#1",
+      "wcag": ["1.4.5"],
+      "selector": "#nav-jackets",
+      "layer": "at",
+      "description": "The \"Jackets\" navigation link is a picture of the word, not text.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#2",
+      "wcag": ["1.4.5"],
+      "selector": "#nav-boots",
+      "layer": "at",
+      "description": "The \"Boots\" navigation link is a picture of the word, not text.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#3",
+      "wcag": ["1.4.5"],
+      "selector": "#new-arrivals",
+      "layer": "at",
+      "description": "The \"New arrivals\" heading is an SVG picture of the words, not styled text.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#4",
+      "wcag": ["1.4.5"],
+      "selector": "#gift-card",
+      "layer": "at",
+      "description": "The \"Buy a gift card\" button shows a picture of its words instead of text.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#5",
+      "wcag": ["1.4.5"],
+      "selector": "#delivery-strip",
+      "layer": "at",
+      "description": "The free delivery message is a CSS background image of the sentence.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#6",
+      "wcag": ["1.4.5"],
+      "selector": "#returns-banner",
+      "layer": "at",
+      "description": "The returns banner is a picture of the sentence its alt text repeats.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#7",
+      "wcag": ["1.4.5"],
+      "selector": "#opening-banner",
+      "layer": "at",
+      "description": "\"Open late on Fridays until 9pm\" is drawn on a canvas instead of written as text.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text#8",
+      "wcag": ["1.4.5"],
+      "selector": "#free-returns-badge",
+      "layer": "at",
+      "description": "The \"Free returns\" badge is an SVG <image> of the words.",
+      "ruleId": "at/image-of-text"
+    }
+  ]
+}

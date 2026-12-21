@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { imageOfTextRule } from './image-of-text.js';
 import { iconFontNoNameRule } from './icon-font-no-name.js';
 import { canvasNoAlternativeRule } from './canvas-no-alternative.js';
 import { svgNoNameRule } from './svg-no-name.js';
@@ -70,6 +71,7 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  imageOfTextRule,
   iconFontNoNameRule,
   canvasNoAlternativeRule,
   svgNoNameRule,

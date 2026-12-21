@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: new this season</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      img, canvas { max-width: 100%; height: auto; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 8px 0; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+      nav a { display: inline-block; }
+      .gift { border: 0; padding: 0; background: none; cursor: pointer; }
+      #delivery-strip {
+        width: min(600px, 100%);
+        aspect-ratio: 25 / 2;
+        background: url(../_assets/image-of-text/promo-delivery.svg) no-repeat;
+        background-size: 100% 100%;
+      }
+      svg { max-width: 100%; height: auto; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Not a barrier: the logo is linked home and its look is essential. -->
+      <a href="/"><img src="/_assets/trail-shop-logo.svg" alt="Trail Shop home" width="120" height="32" /></a>
+      <!-- Seeded barrier (1.4.5): the navigation links are pictures of their words. -->
+      <nav aria-label="Shop">
+        <ul>
+          <li><a href="/jackets"><img id="nav-jackets" src="../_assets/image-of-text/nav-jackets.svg" alt="Jackets" width="120" height="32" /></a></li>
+          <li><a href="/boots"><img id="nav-boots" src="../_assets/image-of-text/nav-boots.svg" alt="Boots" width="120" height="32" /></a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>New this season</h1>
+      <!-- Seeded barriers (1.4.5): words shown as pictures that could be real text styled with
+           CSS. People who enlarge, recolour or respace text get none of them. -->
+      <!-- A heading drawn as an SVG picture of the words. -->
+      <h2><img id="new-arrivals" src="../_assets/image-of-text/heading-new-arrivals.svg" alt="New arrivals" width="240" height="40" /></h2>
+      <p>Waxed jackets, lined boots and lighter tents for the spring.</p>
+      <!-- A button whose only content is a picture of its words. -->
+      <button type="button" class="gift"><img id="gift-card" src="../_assets/image-of-text/btn-gift-card.svg" alt="Buy a gift card" width="160" height="40" /></button>
+      <!-- A CSS background image of a sentence. role="img" and its label give screen reader
+           users the words (1.1.1), but the words are still pixels. -->
+      <div id="delivery-strip" role="img" aria-label="Free delivery on orders over £50"></div>
+      <!-- A banner whose alt text is the sentence the picture shows. -->
+      <p><img id="returns-banner" src="../_assets/image-of-text/returns-banner.svg" alt="Return any item within 60 days for a full refund." width="600" height="120" /></p>
+      <!-- Words a script draws on a canvas. -->
+      <canvas id="opening-banner" role="img" aria-label="Open late on Fridays until 9pm" width="480" height="60"></canvas>
+      <!-- An SVG <image> that shows a picture of words. -->
+      <p>
+        <svg id="free-returns-badge" role="img" aria-label="Free returns" width="200" height="60" viewBox="0 0 200 60">
+          <image href="../_assets/image-of-text/badge-free-returns.svg" width="200" height="60" />
+        </svg>
+      </p>
+    </main>
+    <script>
+      const banner = document.getElementById('opening-banner').getContext('2d');
+      banner.fillStyle = '#7a1f1f';
+      banner.fillRect(0, 0, 480, 60);
+      banner.fillStyle = '#ffffff';
+      banner.font = 'bold 26px sans-serif';
+      banner.fillText('Open late on Fridays until 9pm', 16, 40);
+    </script>
+  </body>
+</html>

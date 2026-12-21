@@ -36,8 +36,17 @@ interface RawIconControl extends Located {
   pseudoContents: string[];
 }
 
-/** A canvas with no name, no fallback and not hidden: what it drew is read in a fresh load. */
-export type CanvasCandidate = Omit<CanvasInput, 'drawnText'> & Located;
+/**
+ * A visible canvas: what it drew is read in a fresh load, for at/canvas-no-alternative (when it
+ * has no name, no fallback and is not hidden) and at/image-of-text.
+ */
+export type CanvasCandidate = Omit<CanvasInput, 'drawnText'> &
+  Located & {
+    /** Inside a `<figure>`. */
+    inFigure: boolean;
+    /** The canvas's `id` and `class`. */
+    hints: string;
+  };
 
 interface RawAlternatives {
   images: RawHiddenImage[];
@@ -167,8 +176,8 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
       };
     });
 
-  // at/canvas-no-alternative: the canvases that have no alternative. What they drew is read in a
-  // fresh load with the canvas recorder (canvas-text.ts).
+  // at/canvas-no-alternative and at/image-of-text: what the canvases drew is read in a fresh load
+  // with the canvas recorder (canvas-text.ts).
   const canvases: CanvasCandidate[] = Array.from(document.querySelectorAll('canvas'))
     .filter((el) => !el.closest('[inert]') && !inControl(el) && shown(el))
     .slice(0, max)
@@ -185,6 +194,8 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
         hasFallbackElements: el.children.length > 0,
         hidden: !!el.closest('[aria-hidden=true]') || presentational(el),
         nearbyText: figure ? textOf(figure).slice(0, 1000) : nearbyOf(el),
+        inFigure: !!figure,
+        hints: clean(`${el.id} ${el.getAttribute('class') ?? ''}`).slice(0, 200),
       };
     });
 
@@ -351,8 +362,8 @@ const HIDDEN_BY = {
 
 /**
  * at/image-hidden-informative, at/svg-no-name, at/background-image-content and
- * at/icon-font-no-name, read in the page as it is; and the canvases with no alternative, whose
- * drawn text `probeCanvasText` reads in a fresh load (at/canvas-no-alternative).
+ * at/icon-font-no-name, read in the page as it is; and the visible canvases, whose drawn text
+ * `probeCanvasText` reads in a fresh load (at/canvas-no-alternative, at/image-of-text).
  */
 export async function runHiddenAlternativeChecks(
   ctx: PageContext,
@@ -461,6 +472,10 @@ export async function runHiddenAlternativeChecks(
 
   return {
     findings,
-    canvases: raw.canvases.filter((c) => canvasUnlabelled(c)).slice(0, MAX_FINDINGS),
+    // Unlabelled canvases first: at/canvas-no-alternative keeps its 10 even on a page of charts.
+    canvases: [
+      ...raw.canvases.filter((c) => canvasUnlabelled(c)),
+      ...raw.canvases.filter((c) => !canvasUnlabelled(c)),
+    ].slice(0, MAX_FINDINGS * 2),
   };
 }
