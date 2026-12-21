@@ -79,7 +79,7 @@ h2,h3{margin:0;font-size:15px;font-weight:700}
 h2:focus,h3:focus{outline:3px solid #ffbf47;outline-offset:2px}
 .body{padding:10px;background:#fff}
 /* Own opaque backgrounds: contrast tools resolve the colour on the text itself, whatever the page has underneath the fixed panel. */
-.body p,.body label,.body li,.body summary,.body h3,.body section,.body fieldset,.body legend{background:#fff}
+.body p,.body label,.body li,.body summary,.body h3,.body section,.body fieldset,.body legend,.body table,.body caption,.body th,.body td{background:#fff}
 p{margin:0 0 8px}
 code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
 .tier{display:inline-block;font-weight:700;padding:0 6px;border:1px solid #1b1b1b;border-radius:4px}
@@ -107,6 +107,18 @@ button[aria-disabled=true]{opacity:.7;cursor:progress}
 .keys{margin:6px 0 0;font-size:13px;color:#333}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 ul{margin:6px 0 0;padding-left:18px}
+.ctx-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin:6px 0 0}
+.ctx-table caption{text-align:left;font-weight:600;padding:0 0 4px}
+.ctx-table th,.ctx-table td{border:1px solid #5c5c5c;padding:3px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.ctx-table thead th{background:#eef0f3}
+.ctx-table tr.here th,.ctx-table tr.here td{border-width:2px;border-color:#1b1b1b}
+.ctx-note{display:block;font-style:italic;font-weight:400}
+ul.ctx-list{list-style:none;padding-left:0;margin:6px 0 0;font-size:13px}
+ul.ctx-list li{margin:0 0 4px;padding:2px 4px 2px 6px;border-left:3px solid #8a8a8a}
+ul.ctx-list li.flagged{border-left-color:#8a5a00;background:#fff3d6}
+.ctx>summary{padding:2px 0;min-height:24px}
+.lvl{font:700 12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.flag{display:block;font-weight:600;color:#5c3d00}
 .error{color:#8a1c14;font-weight:600}
 .status{margin:0;padding:0 10px 8px;min-height:0}
 .status:empty{padding:0}
@@ -129,6 +141,26 @@ ul{margin:6px 0 0;padding-left:18px}
       <p><span class="tier"></span> <span class="sc"></span></p>
       <p class="msg"></p>
       <p class="question" hidden><strong>Question:</strong> <span class="qtext"></span></p>
+      <details class="ctx titles" hidden open>
+        <summary class="titles-sum">Page titles</summary>
+        <p class="titles-q"></p>
+        <table class="ctx-table">
+          <caption>Title and main heading of each page</caption>
+          <thead><tr><th scope="col">Page</th><th scope="col">Title</th><th scope="col">Main heading</th></tr></thead>
+          <tbody class="titles-rows"></tbody>
+        </table>
+        <p class="titles-more" hidden></p>
+      </details>
+      <details class="ctx outline" hidden open>
+        <summary class="outline-sum">Heading outline</summary>
+        <ul class="ctx-list outline-list"></ul>
+        <p class="outline-more" hidden></p>
+      </details>
+      <details class="ctx labels" hidden open>
+        <summary class="labels-sum">Labels</summary>
+        <ul class="ctx-list label-list"></ul>
+        <p class="labels-more" hidden></p>
+      </details>
       <p class="warn" hidden></p>
       <p><strong>Element:</strong> <code class="sel"></code></p>
       <p class="path-note" hidden></p>
@@ -210,6 +242,109 @@ ul{margin:6px 0 0;padding-left:18px}
       : mode === 'spot-check'
         ? `All ${instances}, then spot-check 2 of them`
         : 'This one only; judge the others one by one';
+
+  /** An element with optional class and text (page text only ever goes in as text). */
+  const make = (tag: string, cls = '', value = ''): HTMLElement => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (value) el.textContent = value;
+    return el;
+  };
+  const clear = (el: Element | null) => {
+    while (el?.firstChild) el.firstChild.remove();
+  };
+  const moreText = (el: HTMLElement | null, n: number, what: string) => {
+    if (!el) return;
+    el.hidden = n <= 0;
+    el.textContent = n > 0 ? `${n} more ${what}.` : '';
+  };
+
+  /** 2.4.2 items: every page's title next to its main heading (#203 item 5). */
+  const renderTitles = (it: OverlayItem) => {
+    const box = q('.titles');
+    const t = it.titles;
+    if (box) box.hidden = !t?.rows.length;
+    const body = q('.titles-rows');
+    clear(body);
+    if (!t?.rows.length || !body) return;
+    const total = t.rows.length + t.more;
+    text('.titles-sum', `Page titles (${times(total, 'page view', 'page views')})`);
+    text('.titles-q', t.question);
+    for (const r of t.rows) {
+      const tr = make('tr', r.current ? 'here' : '');
+      const page = make('th', '', r.page);
+      page.setAttribute('scope', 'row');
+      if (r.state !== 'default') page.appendChild(make('span', 'ctx-note', `State: ${r.state}`));
+      if (r.current) page.appendChild(make('span', 'ctx-note', 'This page'));
+      const title = make('td', '', r.title || '(no title)');
+      if (r.sharedWith > 0) {
+        title.appendChild(
+          make(
+            'span',
+            'ctx-note',
+            `Same title as ${times(r.sharedWith, 'other page', 'other pages')}`,
+          ),
+        );
+      }
+      const heading = make(
+        'td',
+        '',
+        r.heading ?? (r.source === 'review' ? 'No main heading' : 'Not read yet'),
+      );
+      tr.append(page, title, heading);
+      body.appendChild(tr);
+    }
+    moreText(q('.titles-more'), t.more, 'page views, listed in the audit report');
+  };
+
+  /** Heading outline questions: the outline with the start of each section (#202 item 4). */
+  const renderOutline = (it: OverlayItem) => {
+    const box = q('.outline');
+    const o = it.outline;
+    if (box) box.hidden = !o?.sections.length;
+    const list = q('.outline-list');
+    clear(list);
+    if (!o?.sections.length || !list) return;
+    text(
+      '.outline-sum',
+      `Heading outline (${times(o.sections.length + o.more, 'heading', 'headings')})`,
+    );
+    for (const s of o.sections) {
+      const li = make('li', s.notes.length ? 'flagged' : '');
+      li.style.marginLeft = `${Math.min(5, Math.max(0, s.level - 1)) * 12}px`;
+      li.append(
+        make('span', 'lvl', `h${s.level}`),
+        document.createTextNode(` ${s.heading || '(empty)'}`),
+      );
+      for (const n of s.notes) li.appendChild(make('span', 'flag', n));
+      if (s.lead) li.appendChild(make('span', 'ctx-note', `Section starts: ${s.lead}`));
+      list.appendChild(li);
+    }
+    moreText(q('.outline-more'), o.more, "headings, listed in the finding's evidence");
+  };
+
+  /** Label questions: the labels of the form the field is in, read on this page (#202 item 4). */
+  const renderLabels = (it: OverlayItem) => {
+    const box = q('.labels');
+    const l = it.labels;
+    if (box) box.hidden = !l?.fields.length;
+    const list = q('.label-list');
+    clear(list);
+    if (!l?.fields.length || !list) return;
+    const n = times(l.fields.length + l.more, 'field', 'fields');
+    text(
+      '.labels-sum',
+      l.scope === 'form' ? `Labels in this form (${n})` : `Labels on this page (${n})`,
+    );
+    for (const f of l.fields) {
+      const li = make('li', f.flagged ? 'flagged' : '');
+      li.append(make('strong', '', f.label || '(no label)'), document.createTextNode(` ${f.kind}`));
+      if (f.group) li.appendChild(make('span', 'ctx-note', `In the group "${f.group}"`));
+      if (f.flagged) li.appendChild(make('span', 'flag', 'This question is about this field'));
+      list.appendChild(li);
+    }
+    moreText(q('.labels-more'), l.more, 'fields, not listed here');
+  };
 
   const inOverlay = (e: Event) => !!host && e.composedPath().includes(host);
   const text = (sel: string, value: string) => {
@@ -751,6 +886,9 @@ ul{margin:6px 0 0;padding-left:18px}
       const qEl = q('.question');
       if (qEl) qEl.hidden = !next.question;
       text('.qtext', next.question ?? '');
+      renderTitles(next);
+      renderOutline(next);
+      renderLabels(next);
       text('.sel', next.selector);
       const warnings = [
         next.stateNote ?? '',

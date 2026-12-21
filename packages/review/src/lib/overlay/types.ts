@@ -1,5 +1,7 @@
 import type { Tier } from '@clear-a11y/core';
+import type { HeadingOutline, LabelList } from '../outline.js';
 import type { GroupMode, VerdictValue } from '../schema.js';
+import type { TitleTable } from '../titles.js';
 
 /** Name of the Playwright binding the overlay calls, and of its page-side API object. */
 export const BINDING_NAME = '__clearA11yReviewSend';
@@ -81,6 +83,12 @@ export interface OverlayItem {
   group?: OverlayGroup;
   /** What the last verdict did to other instances ("Agreed for 22 other instances"). */
   notice?: string;
+  /** 2.4.2 questions: every page's title next to its main heading (#203 item 5). */
+  titles?: TitleTable;
+  /** `at/heading-outline` questions: the page's heading outline with the start of each section (#202). */
+  outline?: HeadingOutline;
+  /** Label questions: the labels of the form the field is in, read on the live page (#202). */
+  labels?: LabelList;
 }
 
 /** Messages the overlay sends to Node. Validated there: the page is untrusted. */
