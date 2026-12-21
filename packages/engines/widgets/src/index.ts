@@ -32,6 +32,19 @@ export {
 } from './rules/unmarked-widget-keyboard.js';
 export { classifyCustomControls, type RawControl } from './lib/contracts/custom-control.js';
 export { classifyUnmarked, type RawPair } from './lib/contracts/unmarked.js';
+export { compareDragSnapshots, DRAG_SEQUENCES, type DragSnapshot } from './lib/contracts/drag.js';
+export {
+  dragKeyboardRule,
+  evaluateDragKeyboard,
+  groupDragCandidates,
+  isMoveName,
+  needsKeyTrial,
+  type DragGroup,
+  type DragKind,
+  type DragObservation,
+  type KeyTrial,
+  type RawDragCandidate,
+} from './rules/drag-keyboard.js';
 export {
   evaluateWidgetRelationships,
   widgetRelationshipsRule,

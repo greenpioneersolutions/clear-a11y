@@ -1,5 +1,6 @@
 import type { Page } from '@clear-a11y/browser';
 import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
+import { detectDrag } from './contracts/drag.js';
 import { classifyUnmarked, collectUnmarked } from './contracts/unmarked.js';
 import type { Widget } from './types.js';
 
@@ -203,8 +204,9 @@ function collectRaw(): RawElement[] {
 
 /**
  * Finds the widgets on the current page: those that declare an ARIA role first, then custom
- * controls, then components recognized by structure (unmarked tabs, accordions and menus).
- * A control tested as a custom control is not tested again as part of an unmarked component.
+ * controls, then components recognized by structure (unmarked tabs, accordions and menus), then
+ * drag groups (sortable lists, boards, drag handles and drop zones). A control tested as a custom
+ * control is not tested again as part of an unmarked component.
  */
 export async function detectWidgets(page: Page): Promise<Detection> {
   const detection = classifyWidgets(await page.evaluate(collectRaw));
@@ -213,5 +215,7 @@ export async function detectWidgets(page: Page): Promise<Detection> {
     await page.evaluate(collectUnmarked),
     new Set(controls.map((c) => c.selector)),
   );
-  return { ...detection, widgets: [...detection.widgets, ...controls, ...unmarked] };
+  // Read over the DevTools protocol: a failed read leaves the other widgets standing.
+  const drag = await detectDrag(page).catch(() => []);
+  return { ...detection, widgets: [...detection.widgets, ...controls, ...unmarked, ...drag] };
 }

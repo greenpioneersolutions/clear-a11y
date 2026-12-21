@@ -6,6 +6,7 @@ import { runCombobox } from './contracts/combobox.js';
 import { runCustomControl } from './contracts/custom-control.js';
 import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
 import { runDisclosure } from './contracts/disclosure.js';
+import { runDrag } from './contracts/drag.js';
 import { runGrid } from './contracts/grid.js';
 import { runListbox } from './contracts/listbox.js';
 import { runMenuButton, runMenubar } from './contracts/menu.js';
@@ -39,6 +40,7 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   'unmarked-tabs': runUnmarked,
   'unmarked-accordion': runUnmarked,
   'unmarked-menu': runUnmarked,
+  drag: runDrag,
 };
 
 /** Screenshot crops per page are capped to keep scans fast. */
@@ -67,7 +69,8 @@ export function planWidgets(detection: Detection, config: WidgetsConfig): Widget
  * Widget engine: drives custom widgets with the keyboard and checks them against the ARIA
  * Authoring Practices keyboard contracts (tabs, menu button, menubar, combobox, listbox, dialog,
  * disclosure, grid, slider, radio group, tree, custom controls), plus components recognized by
- * structure without ARIA (unmarked tabs, accordions and menus), plus a schema check of the
+ * structure without ARIA (unmarked tabs, accordions and menus), plus drag-and-drop interactions
+ * with no keyboard way (widgets/drag-keyboard), plus a schema check of the
  * relationships between widget parts (widgets/widget-relationships). Violations only when keyboard
  * operation is blocked (2.1.1) or reported state is wrong (4.1.2); other APG deviations are
  * needs-review, and unmarked components are never violations.
