@@ -81,6 +81,22 @@ export interface BenchmarkGaps {
   pageViewsWithGap: number;
   /** Page views with a gap from a default engine. */
   pageViewsPartial: number;
+  /**
+   * The page views of `pageViewsPartial` by the reason of their default-engine gaps: a page view
+   * with gaps of two reasons counts under both. Absent in results recorded before it existed.
+   */
+  partialByReason?: Partial<Record<IncompletePageReason, number>>;
+  /**
+   * The page views of `pageViewsPartial` by the default engine that reported the gap: a page view
+   * with gaps from two engines counts under both. Absent in results recorded before it existed.
+   */
+  partialByEngine?: Record<string, number>;
+  /**
+   * The page views of `pageViewsPartial` whose default-engine gaps all name a rule: only some rules
+   * went unchecked there, every other check of every engine finished. The rest left a whole
+   * engine's checks unchecked. Absent in results recorded before it existed.
+   */
+  pageViewsPartialRuleOnly?: number;
   /** One row per (engine, reason, rule id), most page views first. */
   entries: BenchmarkGapEntry[];
 }

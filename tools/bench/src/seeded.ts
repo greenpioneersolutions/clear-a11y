@@ -25,7 +25,12 @@ export interface SeededRun {
 /** One console line for the gap tally (ADR 0026, decision 54). */
 export const gapsLine = (g: BenchmarkGaps) =>
   `Gaps: ${g.pageViewsWithGap}/${g.pageViews} page views had a gap · ` +
-  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial`;
+  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial` +
+  (g.pageViewsPartial && g.partialByReason
+    ? ` (${Object.entries(g.partialByReason)
+        .map(([reason, n]) => `${reason} ${n}`)
+        .join(', ')})`
+    : '');
 
 export const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
 
@@ -101,7 +106,8 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
     console.log(
       `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +
         `violation precision ${pct(repo.violation.precision)} (${repo.violation.truePositive}/${repo.violation.total}) · ` +
-        `noise in correct files ${repo.correctFileNoise.length}`,
+        `noise in correct files ${repo.correctFileNoise.length}` +
+        (repo.unmatchedFindings ? ` · unmatched ${repo.unmatchedFindings.length}` : ''),
     );
   }
   if (pdf?.skipped) console.log(`PDF layer: skipped (${pdf.skipped})`);
