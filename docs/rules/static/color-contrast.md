@@ -33,6 +33,8 @@ axe can't measure text inside an SVG (chart axis labels, legends, diagram labels
 
 Text with a contrast ratio of at least 4.5:1 (3:1 for large text, at the size it is drawn after the SVG's scaling) is dropped. Text under that keeps its question, with the measurement in `evidence.data.svgText` (`ratio`, `required`, `fill`, `background`). When the background can't be known, the question stays as axe asked it.
 
+axe also can't see behind a `<select multiple>` or a `<select size="4">`: the browser draws it as a list box whose options lie over the select, so axe asks "overlapped by another element" about every one, on any page. The engine measures each enabled option with text from computed styles instead: its text colour against its own background (the selection highlight on a chosen option), or else the first background colour from the select up. When every option has a contrast ratio of at least 4.5:1 (3:1 for large text), the question is dropped. When one is under that, the question stays, with the weakest option's measurement in `evidence.data.listboxSelect` (`ratio`, `required`, `color`, `background`). The question also stays, as axe asked it, when something else is drawn over the select, anything on the way up is translucent or filtered, or an option's background is an image, a gradient or translucent.
+
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
 ## Who it affects
