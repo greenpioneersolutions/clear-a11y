@@ -15,8 +15,9 @@ export type { InputCandidate } from './custom-controls.js';
 
 /**
  * Form controls worth changing, in DOM order, at most `max`. Native ones are decided here: single
- * selects (an option other than the current one), checkboxes and switches, one unchecked radio per
- * group, text-like inputs and text areas. Custom (ARIA) controls (comboboxes, listboxes,
+ * selects (an option other than the current one), multi-selects (one more option on top of the
+ * chosen ones), checkboxes and switches, one unchecked radio per group, text-like inputs and text
+ * areas, and date and time fields (described here; `mergeCandidates` plans their keys). Custom (ARIA) controls (comboboxes, listboxes,
  * checkboxes, switches, radio buttons, sliders) and native range inputs are only described here;
  * `planCustomControl` decides how to change them. Skips hidden, disabled, read-only and inert
  * controls and anything whose name or chosen option looks destructive. With `within`, only
@@ -37,6 +38,7 @@ export function collectInputs(args: { max: number; destructive: string; within?:
 } {
   const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
   const TEXT_TYPES = ['text', 'search', 'email', 'tel', 'url', 'number', ''];
+  const DATE_TYPES = ['date', 'month', 'week', 'time', 'datetime-local'];
   const CUSTOM_ROLES = ['combobox', 'listbox', 'checkbox', 'switch', 'radio', 'slider'];
   /** Elements whose text is not prose around a control: values, code, other options. */
   const SKIP_TAGS = new Set([
@@ -307,8 +309,24 @@ export function collectInputs(args: { max: number; destructive: string; within?:
     const notice = noticeOf(el);
     const around = aroundOf(el);
     const base = { order, selector, name, notice, ...(around ? { around } : {}) };
+    if (el instanceof HTMLSelectElement && el.multiple) {
+      // One more option on top of the chosen ones: what ticking an option in the list does.
+      const option = Array.from(el.options).find(
+        (o) => !o.selected && !o.disabled && o.value !== '' && !destructive.test(o.text),
+      );
+      if (!option) continue;
+      const chosen = Array.from(el.selectedOptions).map((o) => o.value);
+      inputs.push({
+        ...base,
+        kind: 'select',
+        multiple: true,
+        value: option.value,
+        valueLabel: clean(option.text),
+        values: [...chosen, option.value],
+      });
+      continue;
+    }
     if (el instanceof HTMLSelectElement) {
-      if (el.multiple) continue;
       const option = Array.from(el.options).find(
         (o) => !o.selected && !o.disabled && o.value !== '' && !destructive.test(o.text),
       );
@@ -344,6 +362,14 @@ export function collectInputs(args: { max: number; destructive: string; within?:
             editable: true,
           }),
         );
+      } else if (DATE_TYPES.includes(type)) {
+        inputs.push({
+          ...base,
+          kind: 'date',
+          value: '',
+          valueLabel: '',
+          dateField: { type, empty: el.value === '' },
+        });
       } else if (type === 'range') {
         custom.push(
           rawOf(el, order, notice, around, 'slider', {
@@ -656,6 +682,8 @@ export type InputProbeResult = InputChangeObservation & {
   selected?: { value: string; label: string };
   /** Keys pressed after focusing the control, in order. */
   keys?: string[];
+  /** date: the value the keys left in the field. */
+  typed?: string;
 };
 
 /**
@@ -663,8 +691,10 @@ export type InputProbeResult = InputChangeObservation & {
  * happened. A select first gets one Down Arrow while it is closed, when the option it lands on is
  * safe (`input.arrow`): that is what a keyboard user presses first, and in Chrome and Firefox on
  * Windows and Linux it already changes the value. When that press changed the context, it is the
- * finding; otherwise the select gets another option the usual way; checkboxes, switches and radio buttons (native or ARIA)
- * are clicked; text is typed (the field is filled to its maxlength when it has a short one), focus
+ * finding; otherwise the select gets another option the usual way (a multi-select gets one more
+ * option on top of the chosen ones); checkboxes, switches and radio buttons (native or ARIA)
+ * are clicked; a date or time field gets Up Arrow on each of its parts (one press when it has a
+ * value), then is blurred like a text field; text is typed (the field is filled to its maxlength when it has a short one), focus
  * is read while it is still in the field, then the field is blurred so `change` fires. A slider or
  * listbox gets one arrow key (a listbox nothing in which takes focus gets a click on an option). A
  * combobox gets Down Arrow twice (open the list, move to an option), then Enter when an option is
@@ -718,13 +748,18 @@ export async function probeInput(
       await page.keyboard.press(key);
       pressed.push(key);
     };
-    const type = async (value: string): Promise<void> => {
-      const field = page.locator(focusTarget).first();
-      await field.pressSequentially(value, { timeout });
+    let typed: string | undefined;
+    /** Reads where focus is while it may still be in the field, then leaves it so `change` fires. */
+    const leave = async (): Promise<void> => {
       typing.done = true;
       typing.focusMovedTo =
         (await page.evaluate(readRecorder, input.selector))?.focusMovedTo ?? null;
       if (!typing.focusMovedTo) await page.evaluate(blurActive);
+    };
+    const type = async (value: string): Promise<void> => {
+      const field = page.locator(focusTarget).first();
+      await field.pressSequentially(value, { timeout });
+      await leave();
     };
     try {
       await page.locator(focusTarget).first().focus({ timeout });
@@ -746,11 +781,17 @@ export async function probeInput(
             // Down Arrow alone changed nothing that counts (or opened the list): choose an option.
             pressed.length = 0;
           }
-          await control.selectOption(input.value, { timeout });
+          await control.selectOption(input.values ?? input.value, { timeout });
           break;
         }
         case 'text':
           await type(input.value);
+          break;
+        case 'date':
+          // Up Arrow steps the part of the field that has focus; Right Arrow moves to the next part.
+          for (const key of input.keys ?? []) await press(key);
+          typed = await control.inputValue({ timeout }).catch(() => undefined);
+          await leave();
           break;
         case 'slider':
           for (const key of input.keys ?? []) await press(key);
@@ -793,6 +834,7 @@ export async function probeInput(
       ...(chosen !== undefined ? { chosen } : {}),
       ...(selected ? { selected } : {}),
       ...(pressed.length ? { keys: pressed } : {}),
+      ...(typed ? { typed } : {}),
       ...(acceptedSuggestion ? { acceptedSuggestion } : {}),
     };
     if (opts.settleMs > 0) await page.waitForTimeout(opts.settleMs);

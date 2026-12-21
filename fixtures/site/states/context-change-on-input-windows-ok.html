@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bike shop: a checkbox and radio buttons that show content in place</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { margin: 0 0 24px; }
+      fieldset { border: 1px solid #595959; margin: 0 0 12px; }
+      legend, .label { font-weight: 600; }
+      .label { display: block; }
+      .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      [hidden] { display: none !important; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order a city bike</h1>
+      <!-- Correct pattern (SC 3.2.2): the same controls as context-change-on-input-windows.html.
+           The checkbox shows the size chart in the page and the radio buttons show a note about
+           the frame in place (changes of content, not of context). The store changes only when
+           the user presses "Show stock" (G80). -->
+      <form id="order" action="context-change-on-input-windows-ok.html" method="get">
+        <p>
+          <input type="checkbox" id="size-chart" name="size-chart" />
+          <label for="size-chart">Show the size chart</label>
+        </p>
+        <p id="chart" hidden>Frame size 50 cm for riders from 160 to 170 cm tall; 55 cm from 170 to 180 cm.</p>
+        <fieldset>
+          <legend>Frame</legend>
+          <p><input type="radio" id="frame-steel" name="frame" value="steel" checked /> <label for="frame-steel">Steel</label></p>
+          <p><input type="radio" id="frame-aluminium" name="frame" value="aluminium" /> <label for="frame-aluminium">Aluminium</label></p>
+          <p><input type="radio" id="frame-carbon" name="frame" value="carbon" /> <label for="frame-carbon">Carbon</label></p>
+          <p id="frame-note" hidden>Lighter frames cost more.</p>
+        </fieldset>
+      </form>
+      <form id="store-form" action="context-change-on-input-windows-ok.html" method="get">
+        <label class="label" for="store">Store</label>
+        <div class="field">
+          <select id="store" name="store">
+            <option value="amsterdam" selected>Amsterdam</option>
+            <option value="utrecht">Utrecht</option>
+            <option value="rotterdam">Rotterdam</option>
+          </select>
+          <button type="submit">Show stock</button>
+        </div>
+      </form>
+    </main>
+    <script>
+      document.getElementById('size-chart').addEventListener('change', (event) => {
+        document.getElementById('chart').hidden = !event.target.checked;
+      });
+      document.querySelectorAll('input[name=frame]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          document.getElementById('frame-note').hidden = document.getElementById('frame-steel').checked;
+        });
+      });
+    </script>
+  </body>
+</html>

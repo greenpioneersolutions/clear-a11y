@@ -7,7 +7,7 @@ export const contextChangeOnInputRule: RuleMeta = {
   tier: 'likely',
   title: 'Changing a form control causes a change of context',
   description:
-    'Choosing an option, ticking a box, flipping a switch, moving a slider or typing into a field, in a native or a custom (ARIA) control and without pressing a submit button, navigates to another page, submits the form, opens a window or dialog, or moves focus, and nothing on the page warned about it. Keyboard and screen reader users often change a value just to explore the options and are taken somewhere they did not choose to go.',
+    'Choosing an option (or one more in a multi-select list), ticking a box, flipping a switch, moving a slider, changing a date with the arrow keys or typing into a field, in a native or a custom (ARIA) control and without pressing a submit button, navigates to another page, submits the form, opens a window or dialog, or moves focus, and nothing on the page warned about it. Keyboard and screen reader users often change a value just to explore the options and are taken somewhere they did not choose to go.',
   fix: 'Let people change values freely and start the change of context with an explicit button ("Go", "Apply", "Submit"). If the control must act on change, say so in visible text before it, for example in its label or hint.',
 };
 

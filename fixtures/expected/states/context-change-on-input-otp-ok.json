@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-otp-ok.html",
+  "title": "Sign in: one code field and a Verify button",
+  "correctPattern": true,
+  "issues": []
+}

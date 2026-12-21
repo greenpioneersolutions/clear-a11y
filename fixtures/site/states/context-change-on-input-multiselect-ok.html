@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bike shop: multi-select lists with an Apply button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      section { margin: 0 0 24px; }
+      .label { display: block; font-weight: 600; margin: 0 0 4px; }
+      select { font: inherit; padding: 4px; border: 1px solid #595959; box-sizing: border-box; min-width: 12rem; max-width: 100%; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; margin: 8px 0 0; }
+      [role='listbox'] { max-width: 260px; margin: 0; padding: 0; list-style: none; border: 1px solid #595959; }
+      [role='option'] { padding: 8px; cursor: pointer; }
+      [role='option'][aria-selected='true'] { font-weight: 600; }
+      [role='option'][aria-selected='true']::before { content: '✓ '; }
+      [role='option'].active { outline: 2px solid #1a5fb4; outline-offset: -2px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Bike parts</h1>
+      <!-- Correct pattern (SC 3.2.2, G80): the same two lists as
+           context-change-on-input-multiselect.html. Choosing items only marks them as chosen; the
+           filter is applied when the user presses Apply. -->
+      <form id="parts-filter" action="context-change-on-input-multiselect-ok.html" method="get">
+        <section>
+          <label class="label" for="brands">Brands</label>
+          <select id="brands" name="brands" multiple size="4">
+            <option value="batavus" selected>Batavus</option>
+            <option value="gazelle">Gazelle</option>
+            <option value="sparta">Sparta</option>
+            <option value="cortina">Cortina</option>
+          </select>
+        </section>
+        <section>
+          <h2 class="label" id="topics-label">Repair guides about</h2>
+          <ul role="listbox" id="topics" tabindex="0" aria-multiselectable="true" aria-labelledby="topics-label" aria-activedescendant="topic-brakes">
+            <li role="option" id="topic-brakes" aria-selected="false">Brakes</li>
+            <li role="option" id="topic-gears" aria-selected="false">Gears</li>
+            <li role="option" id="topic-tyres" aria-selected="false">Tyres</li>
+          </ul>
+          <input type="hidden" id="topics-value" name="topics" value="" />
+        </section>
+        <button type="submit">Apply</button>
+      </form>
+    </main>
+    <script>
+      // Multi-select listbox (APG): arrow keys move the active option, Space toggles it. The
+      // choice is copied into the form and sent only with Apply.
+      const TOPICS = ['brakes', 'gears', 'tyres'];
+      const listbox = document.getElementById('topics');
+      const options = [...listbox.querySelectorAll('[role=option]')];
+      let active = 0;
+      function setActive(i) {
+        active = Math.max(0, Math.min(options.length - 1, i));
+        options.forEach((o, j) => o.classList.toggle('active', j === active));
+        listbox.setAttribute('aria-activedescendant', options[active].id);
+      }
+      function toggle(i) {
+        const option = options[i];
+        option.setAttribute('aria-selected', String(option.getAttribute('aria-selected') !== 'true'));
+        document.getElementById('topics-value').value = TOPICS.filter(
+          (_, j) => options[j].getAttribute('aria-selected') === 'true',
+        ).join(',');
+      }
+      listbox.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown') setActive(active + 1);
+        else if (event.key === 'ArrowUp') setActive(active - 1);
+        else if (event.key === 'Home') setActive(0);
+        else if (event.key === 'End') setActive(options.length - 1);
+        else if (event.key === ' ') toggle(active);
+        else return;
+        event.preventDefault();
+      });
+      options.forEach((o, i) =>
+        o.addEventListener('click', () => {
+          setActive(i);
+          toggle(i);
+        }),
+      );
+      setActive(0);
+    </script>
+  </body>
+</html>
