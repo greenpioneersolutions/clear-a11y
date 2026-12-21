@@ -39,7 +39,14 @@ import {
   type OverlayMessage,
   type OverlayPageStop,
 } from './overlay/types.js';
-import { carriedCount, describeCarried, describeEarlier } from './carry.js';
+import {
+  carriedCount,
+  carriedFromGroupCount,
+  describeCarried,
+  describeEarlier,
+  reopenCarried,
+  reopenCarriedGroup,
+} from './carry.js';
 import { decideItem, groupModesFor } from './groups.js';
 import { buildQueue, groupOf, type PageGroup } from './queue.js';
 import {
@@ -62,6 +69,7 @@ import {
 } from './sample.js';
 import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
+import { readingOrderView } from './reading-order.js';
 import { screenReaderView } from './screen-reader.js';
 import { isTitleQuestion, recordTitleRow, titleTable, type TitleTable } from './titles.js';
 
@@ -82,6 +90,7 @@ const MessageSchema = z.discriminatedUnion('type', [
     status: z.enum(SAMPLE_PAGE_STATUSES),
     note: z.string().max(4000).optional(),
   }),
+  z.object({ type: z.literal('reopen'), findingId: z.string().min(1).max(200) }),
   z.object({ type: z.literal('back') }),
   z.object({ type: z.literal('finish') }),
   z.object({ type: z.literal('ready') }),
@@ -157,7 +166,9 @@ export function toOverlayItem(
   const group = overlayGroup(item, extras.mode ?? 'all');
   const outline = headingOutline(f);
   const screenReader = screenReaderView(f);
+  const order = readingOrderView(f);
   const carried = item.verdict ? describeCarried(item.verdict) : undefined;
+  const reopen = reopenKind(item);
   const criteria = f.wcag.length
     ? f.wcag
         .map((sc) => {
@@ -189,6 +200,7 @@ export function toOverlayItem(
           },
         }
       : {}),
+    ...(reopen ? { reopen } : {}),
     ...(item.earlier ? { earlier: describeEarlier(item.earlier) } : {}),
     ...(f.evidence.focusPath?.length
       ? {
@@ -208,7 +220,47 @@ export function toOverlayItem(
     ...(outline ? { outline } : {}),
     ...(extras.labels?.fields.length && isLabelQuestion(f) ? { labels: extras.labels } : {}),
     ...(screenReader ? { screenReader } : {}),
+    ...(order ? { readingOrder: { boxes: order.boxes, text: order.text } } : {}),
   };
+}
+
+/**
+ * What "Ask again" undoes for a queued item: `group` for the representative of a group decision
+ * carried from an earlier review (#177), `verdict` for a verdict carried on its own (#178).
+ * Undefined when nothing carried is on the item. Pure.
+ */
+export function reopenKind(item: QueueItem): 'group' | 'verdict' | undefined {
+  const g = item.group;
+  if (g?.role === 'representative' && g.decision?.carried) return 'group';
+  return item.verdict?.carried ? 'verdict' : undefined;
+}
+
+/**
+ * Undoes what was carried on a queued item ("Ask again" in the panel): a carried group decision
+ * (`reopenCarriedGroup`) or the item's own carried verdict (`reopenCarried`). Returns the updated
+ * session and a sentence for the tester. Pure.
+ */
+export function reopenItem(
+  session: ReviewSession,
+  item: QueueItem,
+  now: Date,
+): { session: ReviewSession; notice: string } {
+  const kind = reopenKind(item);
+  if (kind === 'group' && item.group) {
+    const out = reopenCarriedGroup(session, item.group.key, now);
+    return {
+      session: out.session,
+      notice: `The carried group answer was undone: this problem's ${item.group.instances} instances are asked again, starting with this one.`,
+    };
+  }
+  if (kind === 'verdict') {
+    const out = reopenCarried(session, [item.finding.id], now);
+    return {
+      session: out.session,
+      notice: 'The carried verdict was undone: answer this item again.',
+    };
+  }
+  return { session, notice: 'Nothing carried to undo on this item.' };
 }
 
 /** The page-title table for a 2.4.2 item, with the page and state on screen marked. Pure. */
@@ -238,9 +290,16 @@ async function overlayLabels(page: Page, f: Finding): Promise<LabelList | undefi
  */
 export function carriedNotice(session: ReviewSession): string | undefined {
   if (session.runs.length) return undefined;
-  const n = carriedCount(session);
-  if (!n) return undefined;
-  return `${n === 1 ? '1 verdict was' : `${n} verdicts were`} carried from an earlier review because nothing ${n === 1 ? 'it depends' : 'they depend'} on has changed, so ${n === 1 ? 'it is' : 'they are'} not asked again. Go back with Previous to see or change ${n === 1 ? 'it' : 'them'}.`;
+  const g = carriedFromGroupCount(session);
+  const n = carriedCount(session) - g;
+  if (!n && !g) return undefined;
+  const own = n
+    ? `${n === 1 ? '1 verdict was' : `${n} verdicts were`} carried from an earlier review because nothing ${n === 1 ? 'it depends' : 'they depend'} on has changed, so ${n === 1 ? 'it is' : 'they are'} not asked again. Go back with Previous to see or change ${n === 1 ? 'it' : 'them'}.`
+    : '';
+  const fromGroups = g
+    ? `${g === 1 ? '1 verdict was' : `${g} verdicts were`} filled in from group answers given in an earlier review for the same problem. Go back with Previous to the group's item to see the answer, change it, or ask the group again.`
+    : '';
+  return [own, fromGroups].filter(Boolean).join(' ');
 }
 
 /**
@@ -518,6 +577,29 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
         if (e.type === 'back') {
           carried.set(step.id, (carried.get(step.id) ?? 0) + (clock() - shownAt));
           index = Math.max(0, index - 1);
+          moved = true;
+        } else if (e.type === 'reopen') {
+          // Stale or forged: not the item on screen.
+          if (step.kind !== 'finding' || e.findingId !== step.id) continue;
+          const item = step.item;
+          const undone = reopenItem(session, item, new Date(clock()));
+          session = undone.session;
+          notice = undone.notice;
+          await persist();
+          queue = buildQueue(session, { groups });
+          steps = buildSteps(session, queue);
+          // Stay on the item, or on its group's representative when the group is asked again.
+          const key = item.group?.key;
+          let at = steps.findIndex((s) => s.id === item.finding.id);
+          if (at === -1 && key) {
+            at = steps.findIndex(
+              (s) =>
+                s.kind === 'finding' &&
+                s.item.group?.key === key &&
+                s.item.group.role === 'representative',
+            );
+          }
+          index = at === -1 ? Math.max(0, Math.min(index, steps.length - 1)) : at;
           moved = true;
         } else if (e.type === 'page') {
           // Stale or forged: not the page stop on screen.
