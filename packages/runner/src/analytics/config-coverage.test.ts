@@ -147,6 +147,7 @@ describe('enginesNarrowedByConfig', () => {
       ['keyboard', 'maxOverlayProbes'],
       ['keyboard', 'maxPointerProbes'],
       ['keyboard', 'maxHoverContentProbes'],
+      ['keyboard', 'zoomWalkMaxStops'],
       ['states', 'maxStates'],
       ['states', 'maxForms'],
       ['states', 'maxInputs'],

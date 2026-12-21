@@ -83,6 +83,8 @@ const ZERO_DISABLES = {
     'maxOverlayProbes',
     'maxPointerProbes',
     'maxHoverContentProbes',
+    // The runner's Tab walk at 320 CSS px and 200% text (tab-walk-zoom.ts).
+    'zoomWalkMaxStops',
   ],
   states: ['maxStates', 'maxForms', 'maxInputs'],
   widgets: ['maxDialogProbes'],
@@ -125,7 +127,8 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`,
  * `keyboard.focusVisibleMaxWidgets`, `keyboard.focusVisibleForcedColorsMaxStops`,
  * `keyboard.maxOverlayProbes`,
- * `keyboard.maxPointerProbes`, `keyboard.maxHoverContentProbes`, `states.maxStates`,
+ * `keyboard.maxPointerProbes`, `keyboard.maxHoverContentProbes`, `keyboard.zoomWalkMaxStops`,
+ * `states.maxStates`,
  * `states.maxForms`, `states.maxInputs`, `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
  * `widgets.contracts` leaving out a widget kind.
  *
