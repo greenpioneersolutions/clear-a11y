@@ -24,7 +24,13 @@ import {
   type TicketDoc,
 } from './doc.js';
 import type { TicketInput } from './input.js';
-import { isRejected, verdictOf, type TicketReview, type TicketVerdict } from './review.js';
+import {
+  isLogged,
+  isRejected,
+  verdictOf,
+  type TicketReview,
+  type TicketVerdict,
+} from './review.js';
 
 /** The label (Jira label, Azure DevOps tag) every Clear A11Y ticket carries. */
 export const TRACKING_LABEL = 'clear-a11y';
@@ -399,11 +405,25 @@ function sessionInline(review: TicketReview, v: TicketVerdict): Inline[] {
   return [text(' (guided review session '), code(review.session), text(`, ${day(v.decidedAt)}).`)];
 }
 
-/** The "Review" row of a confirmed finding. Rejected findings are never filed. */
+/** The "Review" row of a confirmed finding or a logged issue. Rejected findings are never filed. */
 function reviewRows(
   f: Finding,
   review: TicketReview | undefined,
 ): { label: string; value: Inline[] }[] {
+  if (review && isLogged(review, f)) {
+    const at = f.evidence.data?.['loggedAt'];
+    const when = typeof at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(at) ? `, ${day(at)}` : '';
+    return [
+      {
+        label: 'Review',
+        value: [
+          text('Logged by a tester in guided review (session '),
+          code(review.session),
+          text(`${when}): the automated scan did not report it.`),
+        ],
+      },
+    ];
+  }
   const v = verdictOf(review, f);
   if (!review || v?.verdict !== 'confirmed') return [];
   return [{ label: 'Review', value: [text(confirmedText(v)), ...sessionInline(review, v)] }];

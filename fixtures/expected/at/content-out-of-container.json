@@ -1,0 +1,23 @@
+{
+  "page": "at/content-out-of-container.html",
+  "title": "Trail shoes: badges and hints drawn inside boxes they are not read with",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/content-out-of-container#1",
+      "wcag": ["1.3.2"],
+      "selector": "#badge-sold-out",
+      "layer": "at",
+      "description": "A \"Sold out\" badge rendered in a portal after the delivery note is drawn over the second product card. A screen reader reads it away from both cards, so a blind user doesn't know which shoe is sold out.",
+      "ruleId": "at/content-out-of-container"
+    },
+    {
+      "id": "at/content-out-of-container#2",
+      "wcag": ["1.3.2"],
+      "selector": "#postcode-hint",
+      "layer": "at",
+      "description": "The postcode hint is rendered after the paragraph that follows the fieldset but drawn inside the fieldset under its field, so reading in order a screen reader reaches it away from the field it describes.",
+      "ruleId": "at/content-out-of-container"
+    }
+  ]
+}

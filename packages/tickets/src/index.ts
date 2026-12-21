@@ -33,8 +33,10 @@ export {
 } from './lib/input.js';
 export {
   isConfirmed,
+  isLogged,
   isRejected,
   verdictOf,
+  withLoggedIssues,
   type ReviewEffect,
   type TicketReview,
   type TicketVerdict,

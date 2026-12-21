@@ -1,0 +1,15 @@
+{
+  "page": "at/page-title-unlike-links/returns.html",
+  "title": "Returns page whose title shares no words with the links that lead to it",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-title-unlike-links/returns#1",
+      "wcag": ["2.4.2"],
+      "selector": "title",
+      "layer": "at",
+      "description": "Links on the help centre and delivery pages call this page \"Returns and refunds\", and so does its heading, but its title is \"Our promise – Northwind Gardens\", with no word in common, so people who follow the link may think they reached the wrong page.",
+      "ruleId": "at/page-title-unlike-links"
+    }
+  ]
+}

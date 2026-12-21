@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-unlike-links-ok/returns.html",
+  "title": "Returns page titled with what links call it",
+  "correctPattern": true,
+  "issues": []
+}

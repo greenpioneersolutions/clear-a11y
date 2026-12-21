@@ -1,0 +1,233 @@
+import { buildAuditReport } from './audit.js';
+import { renderAuditHtml } from './audit-html.js';
+import { toOverlayItem } from './live.js';
+import { createManualFinding } from './manual.js';
+import {
+  confirmedSentence,
+  MAX_ORDER_ITEMS,
+  MAX_SPEECH_LINES,
+  screenReaderView,
+  speechLines,
+  VIRTUAL_READER_SOURCE,
+} from './screen-reader.js';
+import { addManualFinding, applyVerdict, createSession } from './session.js';
+import { finding, scanResult } from '../../test/data.js';
+
+const NOW = new Date('2026-12-21T10:00:00.000Z');
+
+/** engine-at's reading-order question from the virtual screen reader, as it writes it. */
+const readingOrder = (data: Record<string, unknown> = {}) =>
+  finding({
+    ruleId: 'at/reading-order',
+    engine: 'engine-at',
+    wcag: ['1.3.2'],
+    tier: 'needs-review',
+    selector: '.steps',
+    message:
+      'A screen reader reads these items as "Pay", "Ship", but the page shows them as "Ship", "Pay".',
+    question: 'Does reading these items in the order "Pay", "Ship" change their meaning?',
+    evidence: {
+      announcement: 'Pay / Ship',
+      data: {
+        source: VIRTUAL_READER_SOURCE,
+        reorderedBy: 'flex order',
+        spokenOrder: ['Pay', 'Ship'],
+        visualOrder: ['Ship', 'Pay'],
+        ...data,
+      },
+    },
+  });
+
+/** A status message question: the announcement recorder's lines, not the virtual reader. */
+const statusMessage = finding({
+  ruleId: 'at/status-message-politeness',
+  engine: 'engine-at',
+  wcag: ['4.1.3'],
+  tier: 'needs-review',
+  selector: '#basket',
+  message: 'The basket count is announced assertively.',
+  evidence: {
+    announcement: 'assertive: "3 items in your basket"\npolite: "Saved"',
+    axTree: '- status:\n  - text: 3 items in your basket',
+  },
+});
+
+describe('screen reader panel (#182 item 3)', () => {
+  it("shows the virtual screen reader's phrases and the order read next to the order shown", () => {
+    const view = screenReaderView(readingOrder());
+    expect(view).toEqual({
+      source: 'virtual',
+      note: expect.stringContaining('not a specific screen reader'),
+      speech: { items: ['Pay', 'Ship'], more: 0 },
+      order: {
+        read: { items: ['Pay', 'Ship'], more: 0 },
+        shown: { items: ['Ship', 'Pay'], more: 0 },
+      },
+    });
+    expect(view?.note).toContain('virtual screen reader');
+  });
+
+  it('shows recorded live-region announcements one per line, and the accessibility tree', () => {
+    const view = screenReaderView(statusMessage);
+    expect(view?.source).toBe('recorded');
+    expect(view?.note).toContain('Not the output of a specific screen reader');
+    // Not split on " / ": only the virtual reader joins phrases that way.
+    expect(view?.speech?.items).toEqual(['assertive: "3 items in your basket"', 'polite: "Saved"']);
+    expect(view?.axTree).toBe('- status:\n  - text: 3 items in your basket');
+    expect(screenReaderView(statusMessage, { axTree: false })?.axTree).toBeUndefined();
+  });
+
+  it('splits a reading order announcement into phrases even outside the virtual reader', () => {
+    // engine-at's float-column check writes the reading as phrases joined with " / ".
+    const f = finding({
+      ruleId: 'at/reading-order',
+      evidence: {
+        announcement: 'Plants / Delivery / We sell plants',
+        data: { spokenOrder: ['Plants', 'Delivery'], visualOrder: ['Plants', 'We sell plants'] },
+      },
+    });
+    const view = screenReaderView(f);
+    expect(view?.source).toBe('recorded');
+    expect(view?.speech?.items).toEqual(['Plants', 'Delivery', 'We sell plants']);
+    expect(view?.order?.shown.items).toEqual(['Plants', 'We sell plants']);
+  });
+
+  it('shows the landmark list and the parts of a name read out of order', () => {
+    const landmark = finding({
+      ruleId: 'at/landmark-navigation',
+      evidence: {
+        announcement: 'navigation',
+        data: { source: VIRTUAL_READER_SOURCE, landmarks: ['banner', 'navigation', 'navigation'] },
+      },
+    });
+    expect(screenReaderView(landmark)?.landmarks).toEqual({
+      items: ['banner', 'navigation', 'navigation'],
+      more: 0,
+    });
+    const parts = finding({
+      ruleId: 'at/announcement-order',
+      evidence: {
+        announcement: 'link, Read more Pricing',
+        data: {
+          source: VIRTUAL_READER_SOURCE,
+          spokenParts: ['Read more', 'Pricing'],
+          visualParts: ['Pricing', 'Read more'],
+        },
+      },
+    });
+    expect(screenReaderView(parts)?.order).toEqual({
+      read: { items: ['Read more', 'Pricing'], more: 0 },
+      shown: { items: ['Pricing', 'Read more'], more: 0 },
+    });
+  });
+
+  it('says when the real screen reader confirmed a virtual finding, and only then', () => {
+    const view = screenReaderView(readingOrder({ confirmedBy: 'voiceover' }));
+    expect(view?.confirmedBy).toBe('VoiceOver');
+    expect(view?.confirmed).toBe(confirmedSentence('VoiceOver'));
+    expect(screenReaderView(readingOrder({ confirmedBy: 'nvda' }))?.confirmedBy).toBe('NVDA');
+    // Unknown readers, and findings the virtual reader didn't produce, are not confirmed.
+    expect(screenReaderView(readingOrder({ confirmedBy: 'jaws' }))?.confirmedBy).toBeUndefined();
+    expect(
+      screenReaderView(readingOrder({ confirmedBy: 'toString' }))?.confirmedBy,
+    ).toBeUndefined();
+    const notVirtual = finding({
+      evidence: { announcement: 'polite: "Saved"', data: { confirmedBy: 'voiceover' } },
+    });
+    expect(screenReaderView(notVirtual)?.confirmedBy).toBeUndefined();
+  });
+
+  it('has only the tree when that is all the finding carries, and nothing without evidence', () => {
+    const tree = screenReaderView(finding({ evidence: { axTree: '- button "Pay now"' } }));
+    expect(tree).toEqual({
+      source: 'tree',
+      note: expect.stringContaining('accessibility tree'),
+      axTree: '- button "Pay now"',
+    });
+    expect(screenReaderView(finding())).toBeUndefined();
+    expect(screenReaderView(finding({ evidence: { announcement: '  \n ' } }))).toBeUndefined();
+    // One order list without the other shows nothing.
+    expect(
+      screenReaderView(finding({ evidence: { data: { spokenOrder: ['a', 'b'] } } })),
+    ).toBeUndefined();
+  });
+
+  it('reads evidence defensively and caps what it shows', () => {
+    const many = Array.from({ length: MAX_ORDER_ITEMS + 5 }, (_, i) => `Step ${i + 1}`);
+    const view = screenReaderView(
+      readingOrder({ spokenOrder: [...many, 7, null, ''], visualOrder: 'not a list' }),
+    );
+    expect(view?.order).toBeUndefined();
+    const capped = screenReaderView(readingOrder({ spokenOrder: many, visualOrder: many }));
+    expect(capped?.order?.read.items).toHaveLength(MAX_ORDER_ITEMS);
+    expect(capped?.order?.read.more).toBe(5);
+    const lines = speechLines(
+      Array.from({ length: MAX_SPEECH_LINES + 3 }, (_, i) => `p${i}`).join(' / '),
+      true,
+    );
+    expect(lines.items).toHaveLength(MAX_SPEECH_LINES);
+    expect(lines.more).toBe(3);
+    const long = speechLines('x'.repeat(5000), false);
+    expect(long.items[0]?.length).toBeLessThanOrEqual(300);
+    expect(long.items[0]?.endsWith('…')).toBe(true);
+  });
+
+  it('handles long adversarial announcements quickly', () => {
+    const evil = `${' / '.repeat(50_000)}${'\n \t'.repeat(50_000)}a`;
+    const start = Date.now();
+    const view = screenReaderView(
+      finding({ evidence: { announcement: evil, data: { source: VIRTUAL_READER_SOURCE } } }),
+    );
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(view?.speech?.items.length ?? 0).toBeLessThanOrEqual(MAX_SPEECH_LINES);
+  });
+
+  it('is in the overlay item when the evidence has it', () => {
+    const item = toOverlayItem({ finding: readingOrder() }, 1, 1, 1);
+    expect(item.screenReader?.order?.read.items).toEqual(['Pay', 'Ship']);
+    expect(toOverlayItem({ finding: finding() }, 1, 1, 1).screenReader).toBeUndefined();
+  });
+
+  it('is in the audit report, escaped, and a logged issue shows its tree once', () => {
+    const hostile = readingOrder({
+      spokenOrder: ['<img src=x onerror=alert(1)>', 'Ship'],
+      confirmedBy: 'nvda',
+    });
+    let s = createSession({
+      result: scanResult([hostile, statusMessage]),
+      reportPath: 'report.json',
+      tester: 'Sam Tester',
+      now: NOW,
+    });
+    s = applyVerdict(s, {
+      findingId: hostile.id,
+      verdict: 'confirmed',
+      timeSpentMs: 1000,
+      now: NOW,
+    });
+    s = addManualFinding(
+      s,
+      createManualFinding({
+        page: hostile.page,
+        selector: '#more',
+        sc: '2.4.4',
+        note: 'The link says only "More".',
+        tester: 'Sam Tester',
+        evidence: { axTree: '- link "More"' },
+        now: NOW,
+      }),
+      NOW,
+    );
+    const html = renderAuditHtml(
+      buildAuditReport(s, { name: 'clear-a11y', version: '0.1.0' }, NOW),
+    );
+    expect(html).toContain('<dt>Screen reader</dt>');
+    expect(html).toContain('<p><strong>Read in this order:</strong></p>');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain(confirmedSentence('NVDA'));
+    expect(html).toContain('<li>polite: &quot;Saved&quot;</li>');
+    expect(html).toContain('<pre class="ax">- status:');
+    expect(html.match(/<pre class="ax">- link &quot;More&quot;<\/pre>/g)).toHaveLength(1);
+  });
+});

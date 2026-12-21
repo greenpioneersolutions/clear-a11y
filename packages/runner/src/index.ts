@@ -44,6 +44,13 @@ export {
   type PageTitleView,
 } from './page-titles.js';
 export {
+  incomingLinkTexts,
+  incomingLinkTitlePass,
+  pageTitleUnlikeLinksRule,
+  type IncomingLink,
+  type PageLinksView,
+} from './incoming-link-titles.js';
+export {
   blockRepetition,
   repeatedBlockPass,
   type BlockRepetition,
