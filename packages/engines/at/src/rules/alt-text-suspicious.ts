@@ -3,15 +3,31 @@ import type { RuleMeta } from '@clear-a11y/core';
 export const altTextSuspiciousRule: RuleMeta = {
   id: 'at/alt-text-suspicious',
   engine: 'engine-at',
-  wcag: ['1.1.1'],
+  wcag: ['1.1.1', '4.1.2'],
   tier: 'likely',
   title: 'Alt text is a file name, URL or placeholder',
   description:
-    'An image has alt text, so rules scanners pass it, but the text is a file name ("IMG_2041.jpg"), a URL, or a placeholder word ("image", "photo", "spacer", or "click" on an image button). Screen reader users hear that text instead of a description and learn nothing about the image.',
+    'An image has alt text, so rules scanners pass it, but the text is a file name ("IMG_2041.jpg"), a URL, or a placeholder word ("image", "photo", "spacer", or "click" on an image button). Screen reader users hear that text instead of a description and learn nothing about the image. When the image is an image button, or the only content of a link or button, the alt text is also the control\'s name, so they don\'t learn what the control does either (4.1.2).',
   fix: 'Replace the alt text with a short description of what the image shows or does in this context. If the image is decorative, use alt="" so screen readers skip it. On an image button, say what the button does ("Search", "Submit order").',
 };
 
 export type AltSuspicion = 'file-name' | 'url' | 'placeholder';
+
+/**
+ * The control whose accessible name the image's alt text is: `button` for an image button
+ * (`<input type="image">`) or a button whose only content is the image, `link` for such a link,
+ * null when the image doesn't name a control.
+ */
+export type ControlNamedByImage = 'link' | 'button' | null;
+
+/**
+ * Pure: the success criteria an at/alt-text-suspicious finding cites. Always 1.1.1; also 4.1.2
+ * when the alt text is a link's or button's name, because the control then has no name that
+ * says what it does.
+ */
+export function altTextSuspiciousWcag(names: ControlNamedByImage): string[] {
+  return names ? ['1.1.1', '4.1.2'] : ['1.1.1'];
+}
 
 export interface AltTextSuspiciousInput {
   /** The alt (or aria-label) text. */

@@ -249,13 +249,48 @@ describe('engine-at (integration)', () => {
       for (const selector of ['#product-photo', '#size-chart', '#review-badge', '#search-submit']) {
         const f = expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector });
         expect(f.tier).toBe('likely');
+        // A crop of the image, for whoever writes the real alt text (#191).
+        expect(f.evidence.screenshot, selector).toMatch(/^memory:/);
       }
+      // The image button's alt is its name: 4.1.2 as well as 1.1.1.
+      expect(
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector: '#search-submit' })
+          .wcag,
+      ).toEqual(['1.1.1', '4.1.2']);
+      expect(
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector: '#product-photo' })
+          .wcag,
+      ).toEqual(['1.1.1']);
       expectFinding(await scan('ai/alt-filename.html'), {
         ruleId: 'at/alt-text-suspicious',
         selector: '#team-photo',
       });
       expect(await scan('at/alt-text-suspicious-ok.html')).toEqual([]);
       expect(await scan('ai/ok.html')).toEqual([]);
+    });
+
+    it("cites 4.1.2 when a suspicious alt is a link's or button's only name (#189)", async () => {
+      const fx = await harness.open('blank.html');
+      const svg = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect width='80' height='80' fill='%23345'/%3E%3C/svg%3E`;
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Reviews</title></head>
+        <body><main><h1>Reviews</h1>
+        <p><a id="only-image" href="#reviews"><img id="linked" src="${svg}" width="80" height="80" alt="IMG_2043.jpg"></a></p>
+        <p><a id="with-text" href="#reviews"><img id="captioned" src="${svg}" width="80" height="80" alt="IMG_2044.jpg"> All reviews</a></p>
+        <p><button id="labelled" type="button" aria-label="Show reviews"><img id="labelled-image" src="${svg}" width="80" height="80" alt="image"></button></p>
+        <p><img id="plain" src="${svg}" width="80" height="80" alt="IMG_2045.jpg"></p>
+        </main></body></html>`);
+      const findings = await createAtEngine().run(fx.ctx);
+      const wcag = (selector: string) =>
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector }).wcag;
+      expect(wcag('#linked')).toEqual(['1.1.1', '4.1.2']);
+      expect(
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector: '#linked' }).evidence
+          .data?.['names'],
+      ).toBe('link');
+      // Text in the link, or a name of its own, names the control instead.
+      expect(wcag('#captioned')).toEqual(['1.1.1']);
+      expect(wcag('#labelled-image')).toEqual(['1.1.1']);
+      expect(wcag('#plain')).toEqual(['1.1.1']);
     });
 
     it('finds identical generic links to different places with no context', async () => {
@@ -490,6 +525,19 @@ describe('engine-at (integration)', () => {
           .data?.['signal'],
       ).toBe('svg-text');
       expect(await scan('wcag/1-4-5-images-of-text-ok.html')).toEqual([]);
+    });
+
+    it('reads the text beside an image placed straight in <body> (ACT 0va7u6 Failed Example 4, #210)', async () => {
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Home</title></head>
+        <body><img id="welcome" src="/_assets/image-of-text/welcome.svg" width="451" height="126" alt="">
+        <p>Welcome to our website</p></body></html>`);
+      await fx.page.locator('#welcome').evaluate((img: HTMLImageElement) => img.decode());
+      const f = expectFinding(await createAtEngine().run(fx.ctx), {
+        ruleId: 'at/image-of-text',
+        selector: '#welcome',
+      });
+      expect(f.evidence.data?.['signal']).toBe('repeats-nearby');
     });
 
     it('finds controls named only by an icon-font character', async () => {
