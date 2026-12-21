@@ -49,6 +49,8 @@ A screen reader announces the title first when a page opens, and the title is wh
 
 `evidence.data` has the shared `title`, `pageCount`, and `pages`: each page's address and main heading (at most 50 pages).
 
+When links on other scanned pages point at these pages, `evidence.data.incomingLinks` lists their texts for each page, the question starts with them, and the fix suggests a title for each page from them ([what other pages call a page](page-title-unlike-links.md#evidence)).
+
 In [guided review](../../review.md#titles-headings-and-labels), every 2.4.2 question shows a table of every scanned page's address, title and main heading, so the titles can be compared in one place.
 
 ## How to fix
