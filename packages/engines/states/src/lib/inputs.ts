@@ -1,7 +1,9 @@
 import type { Page, PageHelpers } from '@clear-a11y/browser';
 import {
-  mayAnnounceChange,
+  findWarning,
   type InputChangeObservation,
+  type NoticePart,
+  type WarningCheck,
 } from '../rules/context-change-on-input.js';
 import { snapshot } from './actions.js';
 import type { CustomControlRaw, CustomRole, InputCandidate } from './custom-controls.js';
@@ -17,19 +19,52 @@ export type { InputCandidate } from './custom-controls.js';
  * group, text-like inputs and text areas. Custom (ARIA) controls (comboboxes, listboxes,
  * checkboxes, switches, radio buttons, sliders) and native range inputs are only described here;
  * `planCustomControl` decides how to change them. Skips hidden, disabled, read-only and inert
- * controls and anything whose name or chosen option looks destructive. Self-contained: runs in the
- * page.
+ * controls and anything whose name or chosen option looks destructive. With `within`, only
+ * controls inside those elements (the content a state revealed) are read. `hidden` counts controls
+ * inside hidden content (a closed dialog, a collapsed panel, another tab): an opened state may show
+ * them. `truncated` is true when `max` stopped the read. Self-contained: runs in the page.
+ *
+ * For each control it reads the text around it by where it sits (`notice`): label, description,
+ * legend, group label and title, and the text before and after it in reading order in its form or
+ * container (plus the element just before a form), visually hidden text and icon names included.
  */
-export function collectInputs(args: { max: number; destructive: string }): {
+export function collectInputs(args: { max: number; destructive: string; within?: string[] }): {
   inputs: (InputCandidate & { order: number })[];
   custom: CustomControlRaw[];
   skipped: { selector: string; name: string }[];
+  hidden: number;
+  truncated: boolean;
 } {
   const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
   const TEXT_TYPES = ['text', 'search', 'email', 'tel', 'url', 'number', ''];
   const CUSTOM_ROLES = ['combobox', 'listbox', 'checkbox', 'switch', 'radio', 'slider'];
+  /** Elements whose text is not prose around a control: values, code, other options. */
+  const SKIP_TAGS = new Set([
+    'SCRIPT',
+    'STYLE',
+    'TEMPLATE',
+    'NOSCRIPT',
+    'SELECT',
+    'DATALIST',
+    'TEXTAREA',
+  ]);
+  /** Characters of text kept before and after a control. */
+  const SIDE = 600;
   const destructive = new RegExp(args.destructive, 'i');
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  const roots = (args.within ?? [])
+    .map((sel) => {
+      try {
+        return document.querySelector(sel);
+      } catch {
+        return null;
+      }
+    })
+    .filter((el): el is Element => el !== null);
+  // The content a state revealed is gone: read nothing rather than the whole page.
+  if (args.within && roots.length === 0) {
+    return { inputs: [], custom: [], skipped: [], hidden: 0, truncated: false };
+  }
   const visible = (el: Element): boolean => {
     if (
       typeof el.checkVisibility === 'function' &&
@@ -84,17 +119,74 @@ export function collectInputs(args: { max: number; destructive: string }): {
       (fromContent ? contentText(el) : '')
     );
   };
-  const contextOf = (el: Element): string => {
-    const parts: string[] = [];
-    for (const l of labelsOf(el)) parts.push(textOf(l, 300));
-    for (const attr of ['aria-labelledby', 'aria-describedby', 'aria-details']) {
-      parts.push(byIds(el, attr, 300));
-    }
-    parts.push(clean(el.getAttribute('title')));
-    parts.push(textOf(el.closest('fieldset')?.querySelector('legend'), 200));
+  /** Hidden from everyone: `aria-hidden`, `display: none`, `visibility: hidden`. */
+  const unread = (el: Element): boolean =>
+    el.getAttribute('aria-hidden') === 'true' ||
+    (typeof el.checkVisibility === 'function'
+      ? !el.checkVisibility({ visibilityProperty: true })
+      : getComputedStyle(el).display === 'none');
+  /**
+   * Text before and after `el` in reading order (DOM order) inside `box`. Visually hidden text
+   * counts (screen readers read it); text hidden from everyone doesn't. An image's alt and an ARIA
+   * image's label count as text (an "opens in a new window" icon).
+   */
+  const aroundText = (el: Element, box: Element): { before: string; after: string } => {
+    const before: string[] = [];
+    const after: string[] = [];
+    let passed = false;
+    let afterLength = 0;
+    let nodes = 0;
+    const add = (t: string): boolean => {
+      if (!passed) {
+        before.push(t);
+        return true;
+      }
+      after.push(t);
+      afterLength += t.length;
+      return afterLength < SIDE;
+    };
+    const walk = (node: Node): boolean => {
+      if (++nodes > 3_000) return false;
+      if (node === el) {
+        passed = true; // the control's own content is not text around it
+        return true;
+      }
+      if (node.nodeType === Node.TEXT_NODE) return add(node.textContent ?? '');
+      if (!(node instanceof Element)) return true;
+      if (SKIP_TAGS.has(node.tagName) || unread(node)) return true;
+      const icon =
+        node instanceof HTMLImageElement
+          ? node.alt
+          : node.matches('[role~="img"]')
+            ? (node.getAttribute('aria-label') ?? '')
+            : '';
+      if (icon && !add(` ${icon} `)) return false;
+      if (node.matches('[role~="img"]')) return true;
+      for (const child of Array.from(node.childNodes)) if (!walk(child)) return false;
+      return true;
+    };
+    walk(box);
+    return {
+      before: clean(before.join(' ')).slice(-SIDE),
+      after: clean(after.join(' ')).slice(0, SIDE),
+    };
+  };
+  const noticeOf = (el: Element): NoticePart[] => {
+    const parts: NoticePart[] = [];
+    const push = (source: NoticePart['source'], text: string) => {
+      if (text) parts.push({ source, text });
+    };
+    for (const l of labelsOf(el)) push('label', textOf(l, 300));
+    push('label', clean(byIds(el, 'aria-labelledby', 300)));
+    push('label', clean(el.getAttribute('aria-label')));
+    push('description', clean(byIds(el, 'aria-describedby', 300)));
+    push('description', clean(byIds(el, 'aria-details', 300)));
+    push('title', clean(el.getAttribute('title')));
+    push('legend', textOf(el.closest('fieldset')?.querySelector('legend'), 200));
     const group = el.parentElement?.closest('[role~="radiogroup"], [role~="group"]');
     if (group) {
-      parts.push(clean(group.getAttribute('aria-label')), byIds(group, 'aria-labelledby', 200));
+      push('group', clean(group.getAttribute('aria-label')));
+      push('group', clean(byIds(group, 'aria-labelledby', 200)));
     }
     // The surrounding form, or the nearest container with some text.
     const form = (el as HTMLInputElement).form ?? el.closest('form');
@@ -102,8 +194,38 @@ export function collectInputs(args: { max: number; destructive: string }): {
     for (let i = 0; !form && box && i < 3 && textOf(box, 40).length < 40; i++) {
       box = box.parentElement;
     }
-    parts.push(textOf(box, 800));
-    return parts.filter(Boolean).join(' | ');
+    // An introduction just before a form is read before the form's controls.
+    const intro = form?.previousElementSibling;
+    if (intro && !unread(intro) && !intro.matches('form')) push('before', textOf(intro, 300));
+    if (box) {
+      const { before, after } = aroundText(el, box);
+      push('before', before);
+      push('after', after);
+    }
+    return parts;
+  };
+  /** The control with its label and nearby text, small enough for an evidence crop. */
+  const aroundOf = (el: Element): string | null => {
+    let best: Element | null = null;
+    let node = el.parentElement;
+    for (let i = 0; node && node !== document.body && i < 4; i++, node = node.parentElement) {
+      const r = node.getBoundingClientRect();
+      if (r.height > 320 || r.width > 1_000) break;
+      best = node;
+    }
+    return best ? H.selector(best) : null;
+  };
+  /** Inside content that is hidden as a whole (a closed dialog or panel), not hidden itself. */
+  const inHiddenContent = (el: Element): boolean => {
+    if (el instanceof HTMLInputElement && el.type === 'hidden') return false;
+    if (el.matches(':disabled')) return false;
+    const parent = el.parentElement;
+    return (
+      !!parent &&
+      (typeof parent.checkVisibility === 'function'
+        ? !parent.checkVisibility()
+        : parent.getClientRects().length === 0)
+    );
   };
   const usable = (el: Element, custom: boolean): boolean =>
     !el.matches(':disabled') &&
@@ -132,6 +254,8 @@ export function collectInputs(args: { max: number; destructive: string }): {
   const rawOf = (
     el: Element,
     order: number,
+    notice: NoticePart[],
+    around: string | null,
     role: CustomRole,
     over: Partial<CustomControlRaw>,
   ): CustomControlRaw => ({
@@ -141,7 +265,8 @@ export function collectInputs(args: { max: number; destructive: string }): {
     native: false,
     focusSelector: focusable(el) ? H.selector(el) : null,
     name: '',
-    context: contextOf(el),
+    notice,
+    around,
     editable: false,
     hasPopup: el.getAttribute('aria-haspopup'),
     multiselectable: el.getAttribute('aria-multiselectable') === 'true',
@@ -153,8 +278,14 @@ export function collectInputs(args: { max: number; destructive: string }): {
     ...over,
   });
   let order = 0;
+  let hidden = 0;
+  let truncated = false;
   for (const el of Array.from(all)) {
-    if (inputs.length + custom.length >= args.max) break;
+    if (roots.length && !roots.some((r) => r.contains(el))) continue;
+    if (inputs.length + custom.length >= args.max) {
+      truncated = true;
+      break;
+    }
     order++;
     const nativeControl =
       el instanceof HTMLInputElement ||
@@ -162,6 +293,10 @@ export function collectInputs(args: { max: number; destructive: string }): {
       el instanceof HTMLTextAreaElement;
     const role = roleOf(el);
     if (!nativeControl && !CUSTOM_ROLES.includes(role)) continue;
+    if (!visible(el)) {
+      if (inHiddenContent(el)) hidden++;
+      continue;
+    }
     if (!usable(el, !nativeControl)) continue;
     const name = nameOf(el, !nativeControl && role !== 'listbox' && role !== 'combobox');
     const selector = H.selector(el);
@@ -169,14 +304,26 @@ export function collectInputs(args: { max: number; destructive: string }): {
       skipped.push({ selector, name });
       continue;
     }
-    const base = { order, selector, name, context: contextOf(el) };
+    const notice = noticeOf(el);
+    const around = aroundOf(el);
+    const base = { order, selector, name, notice, ...(around ? { around } : {}) };
     if (el instanceof HTMLSelectElement) {
       if (el.multiple) continue;
       const option = Array.from(el.options).find(
         (o) => !o.selected && !o.disabled && o.value !== '' && !destructive.test(o.text),
       );
       if (!option) continue;
-      inputs.push({ ...base, kind: 'select', value: option.value, valueLabel: clean(option.text) });
+      // What Down Arrow selects while the list is closed: the options after the selected one.
+      const following = Array.from(el.options)
+        .slice(el.selectedIndex + 1, el.selectedIndex + 21)
+        .map((o) => ({ value: o.value, text: clean(o.text), disabled: o.disabled }));
+      inputs.push({
+        ...base,
+        kind: 'select',
+        value: option.value,
+        valueLabel: clean(option.text),
+        following,
+      });
       continue;
     }
     if (el instanceof HTMLTextAreaElement) {
@@ -190,7 +337,7 @@ export function collectInputs(args: { max: number; destructive: string }): {
         TEXT_TYPES.includes(el.getAttribute('type') === null ? '' : type)
       ) {
         custom.push(
-          rawOf(el, order, 'combobox', {
+          rawOf(el, order, notice, around, 'combobox', {
             native: true,
             name,
             focusSelector: selector,
@@ -199,7 +346,7 @@ export function collectInputs(args: { max: number; destructive: string }): {
         );
       } else if (type === 'range') {
         custom.push(
-          rawOf(el, order, 'slider', {
+          rawOf(el, order, notice, around, 'slider', {
             native: true,
             name,
             focusSelector: selector,
@@ -246,7 +393,7 @@ export function collectInputs(args: { max: number; destructive: string }): {
       const field = el.querySelector('input, textarea');
       const target = field && visible(field) ? field : el;
       custom.push(
-        rawOf(el, order, 'combobox', {
+        rawOf(el, order, notice, around, 'combobox', {
           name,
           focusSelector: focusable(target) ? H.selector(target) : null,
           editable: target !== el || (el as HTMLElement).isContentEditable,
@@ -265,7 +412,7 @@ export function collectInputs(args: { max: number; destructive: string }): {
       const options = Array.from(el.querySelectorAll('[role~="option"]')).filter(visible);
       const roving = options.find((o) => o.hasAttribute('tabindex') && focusable(o));
       custom.push(
-        rawOf(el, order, 'listbox', {
+        rawOf(el, order, notice, around, 'listbox', {
           name,
           focusSelector: focusable(el) ? selector : roving ? H.selector(roving) : null,
           options: options.map((o) => ({
@@ -281,10 +428,10 @@ export function collectInputs(args: { max: number; destructive: string }): {
       const group = container ? H.selector(container) : selector;
       if (el.getAttribute('aria-checked') === 'true' || radioGroups.has(group)) continue;
       radioGroups.add(group);
-      custom.push(rawOf(el, order, 'radio', { name }));
+      custom.push(rawOf(el, order, notice, around, 'radio', { name }));
     } else if (role === 'slider') {
       custom.push(
-        rawOf(el, order, 'slider', {
+        rawOf(el, order, notice, around, 'slider', {
           name,
           valueNow: num(el.getAttribute('aria-valuenow')),
           valueMin: num(el.getAttribute('aria-valuemin')),
@@ -292,13 +439,53 @@ export function collectInputs(args: { max: number; destructive: string }): {
         }),
       );
     } else if (role === 'checkbox' || role === 'switch') {
-      custom.push(rawOf(el, order, role, { name }));
+      custom.push(rawOf(el, order, notice, around, role, { name }));
     }
   }
-  return { inputs, custom, skipped };
+  return { inputs, custom, skipped, hidden, truncated };
 }
 
-interface InputRecorderLog {
+/**
+ * For each candidate control (from `collectCandidates`), whether the content it controls
+ * (`aria-controls`, `popovertarget`, a summary's `<details>`) holds a form control that is hidden
+ * now. Self-contained: runs in the page.
+ */
+export function openersOfHiddenInputs(
+  candidates: { selector: string; reason: string; controls?: string; popovertarget?: string }[],
+): boolean[] {
+  const CONTROLS =
+    'select, input:not([type="hidden"]), textarea, [role~="combobox"], [role~="listbox"], ' +
+    '[role~="checkbox"], [role~="switch"], [role~="radio"], [role~="slider"]';
+  const shown = (el: Element): boolean =>
+    typeof el.checkVisibility === 'function'
+      ? el.checkVisibility()
+      : el.getClientRects().length > 0;
+  const regionOf = (c: (typeof candidates)[number]): Element | null => {
+    for (const id of [c.controls, c.popovertarget]) {
+      for (const one of (id ?? '').split(/\s+/).filter(Boolean)) {
+        const el = document.getElementById(one);
+        if (el) return el;
+      }
+    }
+    if (c.reason !== 'summary') return null;
+    try {
+      return document.querySelector(c.selector)?.closest('details') ?? null;
+    } catch {
+      return null;
+    }
+  };
+  return candidates.map((c) => {
+    const region = regionOf(c);
+    return (
+      !!region &&
+      Array.from(region.querySelectorAll(CONTROLS)).some(
+        (el) => !el.matches(':disabled') && !shown(el),
+      )
+    );
+  });
+}
+
+export interface InputRecorderLog {
   submitted: string[];
   opened: string[];
   modalsOpened: string[];
@@ -408,6 +595,28 @@ function readRecorder(control: string): InputRecorderLog | null {
   return window.__ca11yInputRecorder?.read(control) ?? null;
 }
 
+/**
+ * True when the recorder (or the request and popup listeners) saw a change of context: a submit, a
+ * navigation, a window, a modal or moved focus. Null (the recorder is gone: the page is loading)
+ * counts as one. Pure.
+ */
+export function changedContext(
+  log: InputRecorderLog | null,
+  navigations: readonly string[],
+  popups: readonly string[],
+): boolean {
+  return (
+    !log ||
+    navigations.length > 0 ||
+    popups.length > 0 ||
+    log.submitted.length > 0 ||
+    log.opened.length > 0 ||
+    log.modalsOpened.length > 0 ||
+    log.hrefChanged !== null ||
+    log.focusMovedTo !== null
+  );
+}
+
 function resetRecorder(): void {
   window.__ca11yInputRecorder?.reset();
 }
@@ -443,13 +652,18 @@ export function activeOptionOf(args: { control: string; focus: string }): string
 export type InputProbeResult = InputChangeObservation & {
   /** combobox: the text of the option chosen with Enter. */
   chosen?: string;
+  /** select: the option Down Arrow selected, when that one press already changed the context. */
+  selected?: { value: string; label: string };
   /** Keys pressed after focusing the control, in order. */
   keys?: string[];
 };
 
 /**
  * Changes one control on the current (freshly loaded, route-guarded) page and records what
- * happened. A select gets another option; checkboxes, switches and radio buttons (native or ARIA)
+ * happened. A select first gets one Down Arrow while it is closed, when the option it lands on is
+ * safe (`input.arrow`): that is what a keyboard user presses first, and in Chrome and Firefox on
+ * Windows and Linux it already changes the value. When that press changed the context, it is the
+ * finding; otherwise the select gets another option the usual way; checkboxes, switches and radio buttons (native or ARIA)
  * are clicked; text is typed (the field is filled to its maxlength when it has a short one), focus
  * is read while it is still in the field, then the field is blurred so `change` fires. A slider or
  * listbox gets one arrow key (a listbox nothing in which takes focus gets a click on an option). A
@@ -497,6 +711,7 @@ export async function probeInput(
       focusMovedTo: null,
     };
     let chosen: string | undefined;
+    let selected: { value: string; label: string } | undefined;
     let acceptedSuggestion = false;
     const pressed: string[] = [];
     const press = async (key: string): Promise<void> => {
@@ -519,9 +734,21 @@ export async function probeInput(
       navigations.length = 0;
       popups.length = 0;
       switch (input.kind) {
-        case 'select':
+        case 'select': {
+          if (input.arrow) {
+            await press('ArrowDown');
+            await page.waitForTimeout(50);
+            const log = await page.evaluate(readRecorder, input.selector).catch(() => null);
+            if (changedContext(log, navigations, popups)) {
+              selected = input.arrow;
+              break;
+            }
+            // Down Arrow alone changed nothing that counts (or opened the list): choose an option.
+            pressed.length = 0;
+          }
           await control.selectOption(input.value, { timeout });
           break;
+        }
         case 'text':
           await type(input.value);
           break;
@@ -541,17 +768,7 @@ export async function probeInput(
           // Moving through the options is the change of setting. When that alone changed the
           // context, Enter is not pressed: the finding is about the arrow keys.
           const moved = await page.evaluate(readRecorder, input.selector).catch(() => null);
-          if (
-            !moved ||
-            navigations.length ||
-            popups.length ||
-            moved.submitted.length ||
-            moved.opened.length ||
-            moved.modalsOpened.length ||
-            moved.hrefChanged ||
-            moved.focusMovedTo
-          )
-            break;
+          if (changedContext(moved, navigations, popups)) break;
           const option = await page.evaluate(activeOptionOf, {
             control: input.selector,
             focus: focusTarget,
@@ -574,6 +791,7 @@ export async function probeInput(
     }
     const extra = {
       ...(chosen !== undefined ? { chosen } : {}),
+      ...(selected ? { selected } : {}),
       ...(pressed.length ? { keys: pressed } : {}),
       ...(acceptedSuggestion ? { acceptedSuggestion } : {}),
     };
@@ -613,7 +831,7 @@ export async function probeInput(
   }
 }
 
-/** Visible text near the control may announce the behaviour. Pure. */
-export function inputWarned(input: Pick<InputCandidate, 'context'>): boolean {
-  return mayAnnounceChange(input.context);
+/** Text people meet before the control may announce the behaviour (G13). Pure. */
+export function inputWarning(input: Pick<InputCandidate, 'notice'>): WarningCheck {
+  return findWarning(input.notice);
 }

@@ -70,21 +70,22 @@ Exploring must never change data on the site being scanned.
 - Links to other documents are never followed.
 - When it presses controls near images to see whether their alt text follows the picture (SC 1.1.1), the same destructive-name filter applies, and each press starts from a fresh load.
 - When it types into text fields to see whether their labels stay (SC 3.3.2), it never presses Enter or a submit button, and it clears each field again before the next.
-- When it changes form controls to test SC 3.2.2 (choose another option, toggle a checkbox, switch or radio button, type into a field, step a slider; native controls and custom ones built with ARIA roles), it never presses a submit button, `window.open()` is answered with `null` (no window opens), and destructive-looking controls and options are skipped. Any submit or navigation the page starts on its own is caught by the route guard above.
+- When it changes form controls to test SC 3.2.2 (choose another option, toggle a checkbox, switch or radio button, type into a field, step a slider; native controls and custom ones built with ARIA roles), it never presses a submit button, `window.open()` is answered with `null` (no window opens), and destructive-looking controls and options are skipped, including the option one Down Arrow would select on a closed `<select>`. Controls inside a dialog, panel or tab it opens to reach them get the same treatment: the control that opens the state passes the same destructive-name check as discovery. Any submit or navigation the page starts on its own is caught by the route guard above.
 
 ## Options (`config.states`)
 
-| Option               | Default            | Meaning                                                      |
-| -------------------- | ------------------ | ------------------------------------------------------------ |
-| `maxStates`          | `10`               | Most states per page and viewport                            |
-| `maxCandidates`      | `60`               | Most controls tried per page and viewport                    |
-| `maxForms`           | `5`                | Most forms submitted per page                                |
-| `maxInputs`          | `10`               | Most form controls changed per page (3.2.2), native and ARIA |
-| `candidateTimeoutMs` | `2000`             | Time allowed for one click, hover or submit                  |
-| `settleMs`           | `150`              | Wait after an action before comparing                        |
-| `budgetMs`           | 80% of `timeoutMs` | Total discovery time per page and viewport                   |
-| `viewports`          | all scanned        | Viewport names where discovery runs                          |
-| `maxElements`        | `5000`             | Visible elements compared per snapshot                       |
+| Option               | Default            | Meaning                                                                                                                                                                                      |
+| -------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxStates`          | `10`               | Most states per page and viewport                                                                                                                                                            |
+| `maxCandidates`      | `60`               | Most controls tried per page and viewport                                                                                                                                                    |
+| `maxForms`           | `5`                | Most forms submitted per page                                                                                                                                                                |
+| `maxInputs`          | `25`               | Most form controls changed per page and viewport (3.2.2), native and ARIA, on the page as loaded and in the states opened to reach hidden ones; the rest are reported as not checked (`cap`) |
+| `inputBudgetMs`      | `20000`            | Time for changing form controls (3.2.2) per page and viewport, shared with those states; controls left are reported as not checked (`time-budget`)                                           |
+| `candidateTimeoutMs` | `2000`             | Time allowed for one click, hover or submit                                                                                                                                                  |
+| `settleMs`           | `150`              | Wait after an action before comparing                                                                                                                                                        |
+| `budgetMs`           | 80% of `timeoutMs` | Total discovery time per page and viewport                                                                                                                                                   |
+| `viewports`          | all scanned        | Viewport names where discovery runs                                                                                                                                                          |
+| `maxElements`        | `5000`             | Visible elements compared per snapshot                                                                                                                                                       |
 
 When a limit is reached, the remaining candidates are logged as not explored.
 

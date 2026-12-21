@@ -8,10 +8,25 @@ import {
 } from '@clear-a11y/browser';
 import { createFinding, hueName, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
 import { describe, performAction, reload, snapshot } from './actions.js';
-import { significant, type Candidate } from './classify.js';
+import { classifyState, significant, type Candidate } from './classify.js';
 import { formAction, submitAndObserve, type FormMode } from './forms.js';
-import { mergeCandidates } from './custom-controls.js';
-import { collectInputs, inputWarned, probeInput } from './inputs.js';
+import { mergeCandidates, type InputCandidate } from './custom-controls.js';
+import type { StateAction } from './descriptor.js';
+import { tryCandidate, type CandidateResult } from './discover.js';
+import {
+  INPUT_READ_LIMIT,
+  MAX_INPUT_OPENERS,
+  inputStop,
+  pickStateOpeners,
+  type InputStop,
+} from './input-probes.js';
+import {
+  collectInputs,
+  inputWarning,
+  openersOfHiddenInputs,
+  probeInput,
+  type InputProbeResult,
+} from './inputs.js';
 import {
   collectCandidates,
   collectForms,
@@ -71,6 +86,8 @@ import {
   contextChangeOnInputRule,
   describeInputChange,
   detectContextChangeOnInput,
+  type InputContextChange,
+  type WarningCheck,
 } from '../rules/context-change-on-input.js';
 import {
   detectExpandedStateMismatch,
@@ -1071,86 +1088,313 @@ const INPUT_ACTION: Record<string, string> = {
   slider: 'Moving',
 };
 
+/** Where the warning text was found, for the question. */
+const WARNING_PLACE: Record<NonNullable<WarningCheck['source']>, string> = {
+  label: 'in its label',
+  description: 'in its description',
+  legend: 'in the legend of its group',
+  group: "in its group's label",
+  title: 'in its title',
+  before: 'before it on the page',
+};
+
+/**
+ * The 3.2.2 probe's progress on one page and viewport, shared by the page as loaded and the states
+ * it opens (`states.inputBudgetMs`, `states.maxInputs`).
+ */
+interface InputRun {
+  deadline: number;
+  probed: number;
+  /** Controls already changed, by selector: a control shown in two states is changed once. */
+  seen: Set<string>;
+  /** Controls left unchanged, and why (logged, and reported as not checked). */
+  unprobed: { selector: string; state: string; why: InputStop }[];
+  /** The probe stopped before it tried to open the states that hold the page's hidden controls. */
+  hiddenLeft: InputStop | null;
+  /** Evidence crops taken (names them). */
+  crops: number;
+}
+
+/** A state the probe opened to reach hidden controls, and how it re-opens it. */
+interface InputState {
+  id: string;
+  action: StateAction;
+}
+
+/** Why `probeControls` stopped: the engine's own deadline, the input budget or cap, or null. */
+type ProbeEnd = 'engine' | InputStop | null;
+
+/** A fresh page (reloaded when it was used), in `state` when one is given. False when it failed. */
+async function openForInput(ex: Explorer, state: InputState | null): Promise<boolean> {
+  if (!state) {
+    await fresh(ex);
+    return true;
+  }
+  await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  ex.dirty = true;
+  try {
+    await performAction(ex.page, state.action, ex.opts);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the controls on the page (or inside `within`) and plans how to change them. */
+async function readControls(
+  ex: Explorer,
+  within?: string[],
+): Promise<{ inputs: InputCandidate[]; hidden: number; truncated: boolean } | null> {
+  const collected = await ex.page
+    .evaluate(collectInputs, {
+      max: INPUT_READ_LIMIT,
+      destructive: DESTRUCTIVE_NAME.source,
+      ...(within ? { within } : {}),
+    })
+    .catch((err) => {
+      ex.ctx.log.debug('states: could not collect form controls', { error: String(err) });
+      return null;
+    });
+  if (!collected) return null;
+  for (const s of collected.skipped) {
+    ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
+  }
+  return {
+    inputs: mergeCandidates(collected.inputs, collected.custom, DESTRUCTIVE_NAME, INPUT_READ_LIMIT),
+    hidden: collected.hidden,
+    truncated: collected.truncated,
+  };
+}
+
+/** The states/context-change-on-input finding for one control. */
+function inputFinding(
+  ex: Explorer,
+  input: InputCandidate,
+  obs: InputProbeResult,
+  change: InputContextChange,
+  warning: WarningCheck,
+  state: string,
+): Finding {
+  const warned = warning.warned;
+  const label = input.name ? `"${input.name}"` : `\`${input.selector}\``;
+  const option = obs.selected?.label ?? obs.chosen ?? input.valueLabel;
+  const value =
+    ['select', 'combobox', 'listbox'].includes(input.kind) && option
+      ? ` the option "${option}" in`
+      : '';
+  const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
+  const action = obs.selected
+    ? `Pressing Down Arrow on ${label} while its list is closed (it selects "${obs.selected.label}")`
+    : `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}${keys}`;
+  const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
+  const what = describeInputChange(change);
+  const notice = warned
+    ? ''
+    : warning.after
+      ? `, and the only text that mentions it ("${warning.after}") comes after the control, so people read it once the change has happened`
+      : ' and with no warning on the page';
+  return finding(ex, contextChangeOnInputRule, {
+    tier: change.tier,
+    state,
+    selector: input.selector,
+    name: input.name,
+    message: `${action} ${what}, without the user pressing a submit button${notice}. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go.`,
+    data: {
+      change: change.kind,
+      ...(change.detail ? { detail: change.detail } : {}),
+      control: input.kind,
+      ...(input.aria ? { aria: true } : {}),
+      value: obs.selected?.value ?? obs.chosen ?? input.value,
+      ...(obs.keys?.length ? { keys: obs.keys } : {}),
+      ...(obs.selected ? { arrowDown: true } : {}),
+      ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
+      visibleBefore: obs.visibleBefore,
+      visibleRemoved: obs.visibleRemoved,
+      warned,
+      warningText: warning.text ?? 'none found',
+      ...(warning.source ? { warningSource: warning.source } : {}),
+      ...(warning.after ? { warningAfter: warning.after } : {}),
+    },
+    ...(change.tier === 'needs-review'
+      ? {
+          question:
+            change.kind === 'content-replaced'
+              ? `Is it clear to users, before they change ${label}, that most of the page will be replaced?`
+              : suggestion
+                ? `Do people expect that choosing a suggestion in ${label} and pressing Enter ${what}, as a site search does?`
+                : warning.text && warning.source
+                  ? `The text "${warning.text}" comes ${WARNING_PLACE[warning.source]}. Does it tell users, before they change ${label}, that doing so ${what}?`
+                  : `Does the text near ${label} tell users, before they change it, that doing so ${what}?`,
+        }
+      : {}),
+  });
+}
+
+/**
+ * Evidence crop for a 3.2.2 finding: the control with its label and the text around it, as it was
+ * before the change (the page is reloaded, and the state re-opened, first). Unchanged when
+ * screenshots are off or the crop fails.
+ */
+async function withInputCrop(
+  ex: Explorer,
+  run: InputRun,
+  f: Finding,
+  input: InputCandidate,
+  state: InputState | null,
+): Promise<Finding> {
+  if (!ex.ctx.config.output.screenshots) return f;
+  if (!(await openForInput(ex, state).catch(() => false))) return f;
+  run.crops++;
+  const shot = await captureElement(
+    ex.ctx,
+    input.around ?? input.selector,
+    `states-context-change-on-input-${run.crops}`,
+  ).catch(() => undefined);
+  return shot ? { ...f, evidence: { ...f.evidence, screenshot: shot } } : f;
+}
+
+/**
+ * Changes each control in `inputs` on a fresh page (in `state`, re-opened each time, when given)
+ * and keeps a finding for each change of context. Stops at the engine's deadline, the input budget
+ * or the input cap, and records the controls it left.
+ */
+async function probeControls(
+  ex: Explorer,
+  run: InputRun,
+  inputs: readonly InputCandidate[],
+  state: InputState | null,
+): Promise<ProbeEnd> {
+  for (const [i, input] of inputs.entries()) {
+    if (run.seen.has(input.selector)) continue;
+    if (outOfTime(ex)) {
+      ex.ctx.log.debug('states: input budget used up', { remaining: input.selector });
+      return 'engine';
+    }
+    const stop = inputStop(Date.now(), run.deadline, run.probed, ex.opts.maxInputs);
+    if (stop) {
+      for (const rest of inputs.slice(i)) {
+        if (!run.seen.has(rest.selector)) {
+          run.unprobed.push({ selector: rest.selector, state: state?.id ?? 'default', why: stop });
+        }
+      }
+      return stop;
+    }
+    if (!(await openForInput(ex, state))) continue;
+    if (
+      state &&
+      !(await ex.page
+        .locator(input.focusSelector ?? input.selector)
+        .first()
+        .isVisible()
+        .catch(() => false))
+    )
+      continue;
+    run.seen.add(input.selector);
+    run.probed++;
+    const obs = await probeInput(ex.page, ex.url, input, ex.opts).catch(() => null);
+    if (!obs) continue;
+    const warning = inputWarning(input);
+    const change = detectContextChangeOnInput({ ...obs, warned: warning.warned });
+    if (!change) continue;
+    const f = inputFinding(ex, input, obs, change, warning, state?.id ?? 'default');
+    keep(ex, await withInputCrop(ex, run, f, input, state));
+  }
+  return null;
+}
+
+/**
+ * Opens the states that may hold the page's hidden form controls (a dialog, a collapsed panel,
+ * another tab), as the explorer opens them, and changes the controls each one shows. Controls
+ * linked to hidden controls come first; at most `MAX_INPUT_OPENERS` are tried.
+ */
+async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd> {
+  await fresh(ex);
+  const { candidates } = await ex.page
+    .evaluate(collectCandidates, {
+      max: ex.opts.maxCandidates,
+      destructive: DESTRUCTIVE_NAME.source,
+    })
+    .catch(() => ({ candidates: [] as Candidate[] }));
+  const linked = await ex.page
+    .evaluate(
+      openersOfHiddenInputs,
+      candidates.map((c) => ({
+        selector: c.selector,
+        reason: c.reason,
+        ...(c.controls ? { controls: c.controls } : {}),
+        ...(c.popovertarget ? { popovertarget: c.popovertarget } : {}),
+      })),
+    )
+    .catch(() => [] as boolean[]);
+  for (const opener of pickStateOpeners(candidates, linked, MAX_INPUT_OPENERS)) {
+    if (outOfTime(ex)) return 'engine';
+    const stop = inputStop(Date.now(), run.deadline, run.probed, ex.opts.maxInputs);
+    if (stop) return stop;
+    await fresh(ex);
+    const result = await tryCandidate(ex.page, ex.url, opener, ex.opts).catch(
+      (): CandidateResult => ({ dirty: true }),
+    );
+    ex.dirty = true;
+    if (!result.found) continue;
+    const { action, revealed } = result.found;
+    const read = await readControls(
+      ex,
+      revealed.map((r) => r.selector),
+    );
+    const inputs = read?.inputs.filter((c) => !run.seen.has(c.selector)) ?? [];
+    if (inputs.length === 0) continue;
+    const { kind, target } = classifyState(opener, action.type, revealed);
+    const end = await probeControls(ex, run, inputs, { id: stateId(kind, target), action });
+    if (end) return end;
+  }
+  return null;
+}
+
 /**
  * SC 3.2.2: changes each form control without submitting (choose another option, toggle a
  * checkbox, switch or radio, type into a field and leave it, step a slider; native controls and
  * custom ones built with ARIA roles) on a fresh, route-guarded page and looks for a change of
  * context: a submitted form, a navigation, a new window, a modal, moved focus, or most of the page
- * replaced.
+ * replaced. When the page has form controls in hidden content, it also opens the states that show
+ * them (dialogs, disclosures, tabs) and changes them there. The page as loaded and its states share
+ * one time budget (`inputBudgetMs`) and one cap (`maxInputs`); controls left over are reported as
+ * not checked for this rule (ADR 0026).
  */
 async function checkInputs(ex: Explorer): Promise<void> {
   if (ex.opts.maxInputs === 0) return;
   if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
   ex.dirty = false;
-  const collected = await ex.page
-    .evaluate(collectInputs, { max: ex.opts.maxInputs, destructive: DESTRUCTIVE_NAME.source })
-    .catch((err) => {
-      ex.ctx.log.debug('states: could not collect form controls', { error: String(err) });
-      return null;
-    });
-  if (!collected) return;
-  const inputs = mergeCandidates(
-    collected.inputs,
-    collected.custom,
-    DESTRUCTIVE_NAME,
-    ex.opts.maxInputs,
-  );
-  for (const s of collected.skipped) {
-    ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
+  const read = await readControls(ex);
+  if (!read) return;
+  const run: InputRun = {
+    deadline: Date.now() + ex.opts.inputBudgetMs,
+    probed: 0,
+    seen: new Set(),
+    unprobed: [],
+    hiddenLeft: null,
+    crops: 0,
+  };
+  let end = await probeControls(ex, run, read.inputs, null);
+  if (read.hidden > 0) {
+    if (end === null) end = await probeOpenedStates(ex, run);
+    if (end !== null && end !== 'engine') run.hiddenLeft = end;
   }
-  for (const input of inputs) {
-    if (outOfTime(ex)) {
-      ex.ctx.log.debug('states: input budget used up', { remaining: input.selector });
-      break;
-    }
-    await fresh(ex);
-    const obs = await probeInput(ex.page, ex.url, input, ex.opts).catch(() => null);
-    if (!obs) continue;
-    const warned = inputWarned(input);
-    const change = detectContextChangeOnInput({ ...obs, warned });
-    if (!change) continue;
-    const label = input.name ? `"${input.name}"` : `\`${input.selector}\``;
-    const option = obs.chosen ?? input.valueLabel;
-    const value =
-      ['select', 'combobox', 'listbox'].includes(input.kind) && option
-        ? ` the option "${option}" in`
-        : '';
-    const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
-    const action = `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}${keys}`;
-    const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
-    keep(
-      ex,
-      finding(ex, contextChangeOnInputRule, {
-        tier: change.tier,
-        state: 'default',
-        selector: input.selector,
-        name: input.name,
-        message: `${action} ${describeInputChange(change)}, without the user pressing a submit button${warned ? '' : ' and with no warning on the page'}. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go.`,
-        data: {
-          change: change.kind,
-          ...(change.detail ? { detail: change.detail } : {}),
-          control: input.kind,
-          ...(input.aria ? { aria: true } : {}),
-          value: obs.chosen ?? input.value,
-          ...(obs.keys?.length ? { keys: obs.keys } : {}),
-          ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
-          visibleBefore: obs.visibleBefore,
-          visibleRemoved: obs.visibleRemoved,
-          warned,
-        },
-        ...(change.tier === 'needs-review'
-          ? {
-              question:
-                change.kind === 'content-replaced'
-                  ? `Is it clear to users, before they change ${label}, that most of the page will be replaced?`
-                  : suggestion
-                    ? `Do people expect that choosing a suggestion in ${label} and pressing Enter ${describeInputChange(change)}, as a site search does?`
-                    : `Does the text near ${label} tell users, before they change it, that doing so ${describeInputChange(change)}?`,
-            }
-          : {}),
-      }),
-    );
-  }
+  // The engine's own deadline is already reported for every rule (outOfTime).
+  if (end === 'engine') return;
+  const why: InputStop | null =
+    run.unprobed.some((u) => u.why === 'time-budget') || run.hiddenLeft === 'time-budget'
+      ? 'time-budget'
+      : run.unprobed.length || run.hiddenLeft || read.truncated
+        ? 'cap'
+        : null;
+  if (!why) return;
+  ex.ctx.log.info('states: form controls left unchanged (3.2.2)', {
+    url: ex.url,
+    reason: why,
+    controls: run.unprobed.slice(0, 50).map((u) => `${u.state} ${u.selector}`),
+    hiddenControlsLeft: run.hiddenLeft !== null,
+  });
+  ex.ctx.reportIncomplete?.(why, { ruleId: contextChangeOnInputRule.id });
 }
 
 /**

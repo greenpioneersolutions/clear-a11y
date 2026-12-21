@@ -325,6 +325,15 @@ describe('engine-states (integration)', () => {
     expect(f.wcag).toEqual(['3.2.2']);
     expect(f.evidence.data).toMatchObject({ change: 'navigation', control: 'select', value: 'nl' });
     expect(String(f.evidence.data?.['detail'])).toMatch(/\?country=nl$/);
+    // One Down Arrow on the closed list is enough: that press is the evidence (#231).
+    expect(f.evidence.data).toMatchObject({
+      keys: ['ArrowDown'],
+      arrowDown: true,
+      warningText: 'none found',
+    });
+    expect(f.message).toMatch(/Down Arrow/);
+    // The crop shows the control with its label.
+    expect(f.evidence.screenshot).toBeTruthy();
     expect(findings.map((x) => `${x.ruleId} ${x.target.selector}`)).toEqual([
       'states/context-change-on-input #country',
     ]);
@@ -361,6 +370,79 @@ describe('engine-states (integration)', () => {
         .map((s) => `states/context-change-on-input ${s}`)
         .sort(),
     );
+  });
+
+  it('changes controls inside the dialogs and panels it opens (3.2.2, #231)', async () => {
+    const findings = await run('states/context-change-on-input-dialog.html');
+    const store = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#dialog-store',
+    });
+    expect(store.tier).toBe('likely');
+    expect(store.page.state).toBe('dialog:open#store-dialog');
+    expect(store.evidence.data).toMatchObject({
+      change: 'navigation',
+      control: 'select',
+      value: 'ghent',
+      keys: ['ArrowDown'],
+    });
+    expect(store.evidence.screenshot).toBeTruthy();
+    const gift = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#gift-wrap',
+    });
+    expect(gift.tier).toBe('likely');
+    expect(gift.page.state).toMatch(/^disclosure:open#/);
+    expect(gift.evidence.data).toMatchObject({ change: 'form-submit', control: 'checkbox' });
+    expect(
+      findings
+        .filter((f) => f.ruleId === 'states/context-change-on-input')
+        .map((f) => f.target.selector)
+        .sort(),
+    ).toEqual(['#dialog-store', '#gift-wrap']);
+  });
+
+  it('does not count a warning that comes after the control as advance notice (3.2.2, G13)', async () => {
+    const findings = await run('states/context-change-on-input-warned-after.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#sort',
+    });
+    expect(f.tier).toBe('likely');
+    expect(f.evidence.data).toMatchObject({ warned: false, warningText: 'none found' });
+    expect(String(f.evidence.data?.['warningAfter'])).toMatch(/reloads when you choose/);
+    expect(f.message).toMatch(/comes after the control/);
+  });
+
+  describe('input probe budget (3.2.2, ADR 0026)', () => {
+    const reports = async (states: Record<string, number>) => {
+      const fx = await harness.open('states/context-change-on-input-ok.html', {
+        config: { states },
+      });
+      const seen: { reason: string; ruleId?: string }[] = [];
+      await createStatesEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) =>
+          seen.push({ reason, ...(options?.ruleId ? { ruleId: options.ruleId } : {}) }),
+      });
+      return seen;
+    };
+
+    it('reports the controls the cap left unchanged for this rule', async () => {
+      expect(await reports({ maxInputs: 1 })).toEqual([
+        { reason: 'cap', ruleId: 'states/context-change-on-input' },
+      ]);
+    });
+
+    it('reports the controls the input budget left unchanged for this rule', async () => {
+      expect(await reports({ inputBudgetMs: 1 })).toEqual([
+        { reason: 'time-budget', ruleId: 'states/context-change-on-input' },
+      ]);
+    });
+
+    it('reports nothing when every control was changed', async () => {
+      expect(await reports({})).toEqual([]);
+    });
   });
 
   it('finds labels that disappear once the field has a value (3.3.2, #201)', async () => {
