@@ -10,6 +10,15 @@
       "layer": "at",
       "description": "The password field blocks paste and turns off autocomplete, so users can't use a password manager or paste the password; signing in depends on recalling and transcribing it.",
       "ruleId": "at/auth-paste-blocked"
+    },
+    {
+      "id": "wcag/3-3-8-accessible-authentication#2",
+      "wcag": ["1.3.5"],
+      "selector": "#password",
+      "layer": "at",
+      "description": "The password field asks for the user's current password but sets autocomplete=\"off\" instead of \"current-password\", so its purpose is not identified in code.",
+      "ruleId": "at/autocomplete-missing",
+      "kind": "off"
     }
   ]
 }

@@ -6,9 +6,9 @@
     {
       "id": "keyboard/focus-visible-widgets#1",
       "wcag": ["2.4.7"],
-      "selector": "#tab-team | #tab-business",
+      "selector": "#tab-team | #tab-business | #tab-basic",
       "layer": "keyboard",
-      "description": "The focus ring is drawn only on the selected tab. Right Arrow moves focus to the other tabs (manual activation), and nothing marks them.",
+      "description": "The focus ring is drawn only on the selected tab. Left and Right Arrow move focus to the tabs that are not selected (manual activation), whichever tab that is, and nothing marks them.",
       "ruleId": "keyboard/focus-not-visible"
     },
     {

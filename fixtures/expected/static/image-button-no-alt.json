@@ -10,6 +10,14 @@
       "layer": "static",
       "description": "The search button is an image input with no alt, so screen readers announce only a generic name the browser fills in, such as 'Submit', which doesn't say what it does.",
       "ruleId": "static/input-image-alt"
+    },
+    {
+      "id": "static/image-button-no-alt#2",
+      "wcag": ["2.4.6"],
+      "selector": "#search-go",
+      "layer": "voice",
+      "description": "The search button shows only a magnifier icon, and its only name is the browser's \"Submit\", so a voice control user who says \"click search\" reaches nothing.",
+      "ruleId": "voice/no-visible-label"
     }
   ]
 }

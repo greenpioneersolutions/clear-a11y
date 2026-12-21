@@ -10,6 +10,15 @@
       "layer": "keyboard",
       "description": "Save to wishlist is a span with a click listener: it cannot be reached or activated with a keyboard.",
       "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "keyboard/click-not-focusable#2",
+      "wcag": ["4.1.3"],
+      "selector": "#status",
+      "layer": "at",
+      "description": "Pressing Add to basket shows \"Added to basket.\" in a paragraph that is not a live region, and focus stays on the button, so screen reader users are not told.",
+      "ruleId": "at/status-message-not-announced",
+      "kind": "press"
     }
   ]
 }

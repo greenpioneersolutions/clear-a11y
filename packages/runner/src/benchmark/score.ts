@@ -8,6 +8,7 @@ import {
   instanceRecall,
   namesInstance,
   questionsPerPage,
+  TIERS,
 } from './tier-metrics.js';
 import type { BenchmarkResult, GroupResult, Ratio } from './types.js';
 
@@ -67,10 +68,7 @@ export function scoreBenchmark(
 
   for (const page of expected) {
     const all = findingsByPage.get(page.page) ?? [];
-    // A page with a `scope` (external sources) only makes claims about those criteria: findings
-    // on other criteria are counted apart, never as false positives or noise.
-    const scope = page.scope;
-    const findings = scope ? all.filter((f) => f.wcag.some((sc) => scope.includes(sc))) : all;
+    const findings = inScope(page, all);
     outsideScope += all.length - findings.length;
     total += findings.length;
     if (page.correctPattern && findings.length) noisyPages.add(page.page);
@@ -196,6 +194,52 @@ export function scoreBenchmark(
 }
 
 /**
+ * The findings a page is scored on. A page with a `scope` (external sources) only makes claims
+ * about those criteria: findings on other criteria are counted apart, never as false positives or
+ * noise.
+ */
+function inScope(page: ExpectedPage, all: readonly Finding[]): readonly Finding[] {
+  const scope = page.scope;
+  return scope ? all.filter((f) => f.wcag.some((sc) => scope.includes(sc))) : all;
+}
+
+/** The most certain tier among `tiers` (`violation`, then `likely`, then `needs-review`). */
+export function strongestTier(tiers: Iterable<Tier>): Tier | undefined {
+  const seen = new Set(tiers);
+  return TIERS.find((t) => seen.has(t));
+}
+
+/**
+ * Matched issues by the most certain tier among their matching findings (#187), and the recall
+ * left without `needs-review` matches. A matched issue counts once, under its best tier, so the
+ * counts add up to the matched issues. Reporting only: on subjective pages ("needs-review
+ * expected") a question on the right element is the honest answer, and this shows recall both
+ * with and without a person's answers.
+ */
+export function matchesByTier(
+  expected: readonly ExpectedPage[],
+  findingsByPage: ReadonlyMap<string, readonly Finding[]>,
+): { matchedByTier: Record<Tier, number>; recallWithoutNeedsReview: number } {
+  const matchedByTier: Record<Tier, number> = { violation: 0, likely: 0, 'needs-review': 0 };
+  let issues = 0;
+  for (const page of expected) {
+    const findings = inScope(page, findingsByPage.get(page.page) ?? []);
+    for (const issue of page.issues) {
+      issues++;
+      const best = strongestTier(
+        findings.filter((f) => findingMatchesIssue(f, issue)).map((f) => f.tier),
+      );
+      if (best) matchedByTier[best]++;
+    }
+  }
+  const withoutQuestions = matchedByTier.violation + matchedByTier.likely;
+  return {
+    matchedByTier,
+    recallWithoutNeedsReview: issues === 0 ? 1 : round(withoutQuestions / issues),
+  };
+}
+
+/**
  * Scores each page group on its own (#187): the same scoring as the whole run, on the pages of
  * that group only. Groups are listed A–Z; pages without a group are in none.
  */
@@ -207,11 +251,8 @@ function scoreGroups(
   const groups = [...new Set(expected.flatMap((p) => (p.group ? [p.group] : [])))].sort();
   return Object.fromEntries(
     groups.map((group) => {
-      const r = scoreBenchmark(
-        expected.filter((p) => p.group === group),
-        findingsByPage,
-        { now, groups: false },
-      );
+      const pages = expected.filter((p) => p.group === group);
+      const r = scoreBenchmark(pages, findingsByPage, { now, groups: false });
       const result: GroupResult = {
         pages: r.pages,
         correctPatternPages: r.correctPatternPages,
@@ -222,6 +263,7 @@ function scoreGroups(
         precisionByTier: r.precisionByTier as GroupResult['precisionByTier'],
         correctPatternNoise: r.correctPatternNoise.length,
         correctPatternPagesWithNoise: r.correctPatternPagesWithNoise ?? 0,
+        ...matchesByTier(pages, findingsByPage),
         bySc: r.bySc,
       };
       return [group, result];

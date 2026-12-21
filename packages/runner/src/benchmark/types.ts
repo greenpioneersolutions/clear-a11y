@@ -69,6 +69,17 @@ export interface GroupResult {
   /** Findings of any tier on the group's correct-pattern pages. */
   correctPatternNoise: number;
   correctPatternPagesWithNoise: number;
+  /**
+   * Matched issues by the most certain tier among their matching findings (#187): each matched
+   * issue counts once, so these add up to `matchedIssues`. Absent in results recorded before it
+   * existed.
+   */
+  matchedByTier?: Record<Tier, number>;
+  /**
+   * Recall counting only issues matched by a `violation` or `likely` finding: the recall left
+   * without a person's answers to `needs-review` questions. Absent in older results.
+   */
+  recallWithoutNeedsReview?: number;
   bySc: Record<string, Ratio>;
 }
 
