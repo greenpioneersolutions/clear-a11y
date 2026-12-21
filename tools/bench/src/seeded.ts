@@ -29,6 +29,22 @@ export const gapsLine = (g: BenchmarkGaps) =>
 
 export const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
 
+/**
+ * One console line for the reporting-only metrics (#187): precision of `likely` and
+ * `needs-review`, and review questions per page. Undefined for results without them.
+ */
+export function tierSummaryLine(r: BenchmarkResult): string | undefined {
+  const t = r.precisionByTier;
+  const q = r.questionsPerPage;
+  if (!t || !q) return undefined;
+  const nr = t['needs-review'];
+  return (
+    `likely precision ${pct(t.likely.precision)} (${t.likely.matched}/${t.likely.total}) · ` +
+    `needs-review precision ${pct(nr.precision)} (${nr.matched}/${nr.total}) · ` +
+    `questions per page: mean ${q.mean.toFixed(2)}, max ${q.max} (reporting only)`
+  );
+}
+
 export async function writeResults(
   dir: string,
   label: string | undefined,
@@ -78,6 +94,8 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
       `violation precision ${pct(p)} (${result.violation.truePositive}/${result.violation.total}) · ` +
       `noise on correct pages ${result.correctPatternNoise.length}`,
   );
+  const tierLine = tierSummaryLine(result);
+  if (tierLine) console.log(tierLine);
   if (result.gaps) console.log(gapsLine(result.gaps));
   if (repo) {
     console.log(

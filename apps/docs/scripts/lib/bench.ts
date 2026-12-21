@@ -38,6 +38,43 @@ export function precision(v: {
     : ratio(v.truePositive, v.total, v.precision);
 }
 
+/** "62.5% (5/8)", or "n/a (0/0)" when there is nothing to divide. */
+const ratioOrNa = (matched: number, total: number, value: number | null) =>
+  value === null ? `n/a (${matched}/${total})` : ratio(matched, total, value);
+
+/**
+ * Rows for the reporting-only metrics (#187): precision of `likely` and `needs-review`, review
+ * questions per page, instance recall and recall by issue type. Empty for results recorded before
+ * they existed, so the page shows them from the first benchmark refresh that has them.
+ */
+export function reportingOnlyRows(r: BenchmarkFile): string[][] {
+  const rows: string[][] = [];
+  const t = r.precisionByTier;
+  if (t) {
+    rows.push(
+      [
+        'Precision of `likely` (reported, not gated)',
+        ratioOrNa(t.likely.matched, t.likely.total, t.likely.precision),
+      ],
+      [
+        'Precision of `needs-review` (reported, not gated)',
+        ratioOrNa(t['needs-review'].matched, t['needs-review'].total, t['needs-review'].precision),
+      ],
+    );
+  }
+  const q = r.questionsPerPage;
+  if (q)
+    rows.push([
+      'Review questions per page',
+      `mean ${q.mean.toFixed(2)}, max ${q.max} (${q.questions} questions on ${q.pagesWithQuestions} of ${q.pages} pages)`,
+    ]);
+  const i = r.instanceRecall;
+  if (i) rows.push(['Instance recall', ratioOrNa(i.matched, i.expected, i.recall)]);
+  const k = r.issueTypeRecall;
+  if (k) rows.push(['Recall by issue type', ratio(k.matched, k.expected, k.recall)]);
+  return rows;
+}
+
 /** Signed change in percentage points ("+22.7 pts", "±0 pts"), or "–" for the first row. */
 export function delta(current: number, previous: number | undefined): string {
   if (previous === undefined) return '–';
@@ -80,6 +117,7 @@ export function renderBenchmark(
           `${latest.findings.total} (violation ${latest.findings.byTier.violation}, likely ${latest.findings.byTier.likely}, needs-review ${latest.findings.byTier['needs-review']})`,
         ],
         ['Findings on correct-pattern pages (noise)', String(latest.correctPatternNoise.length)],
+        ...reportingOnlyRows(latest),
       ],
     ),
   );
