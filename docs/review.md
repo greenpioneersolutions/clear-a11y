@@ -38,6 +38,7 @@ For each finding the overlay:
 - outlines the element on the page (scrolled into view),
 - shows the finding's message, WCAG success criterion, tier and, for `needs-review` items, the yes/no question,
 - for keyboard findings, draws the focus path on the page as numbered stops, with backward jumps dashed in red,
+- for reading-order findings, numbers each item on the page in the order a screen reader reads it (see [reading order on the page](#reading-order-on-the-page)),
 - offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**,
 - for a problem repeated on other pages or in other components, says how often it appears and lets you apply your verdict to all of them (see [the next section](#the-same-problem-on-many-pages)),
 - for page title, heading and label questions, shows what you need to answer them in one place (see [titles, headings and labels](#titles-headings-and-labels)),
@@ -69,6 +70,16 @@ You don't have to be a screen reader user to check "what does a screen reader sa
 
 A note says where the text comes from. Most of it is from Clear A11Y's **virtual screen reader**, an offline model of how a screen reader reads the page, not VoiceOver, NVDA or JAWS: real screen readers word things differently. The block shows only what the scan recorded; nothing is read again while you review, and it doesn't follow focus to other elements. Its title says "Screen reader (virtual)" when the text is from the virtual screen reader. The audit report shows the same block under each finding that has it.
 
+## Reading order on the page
+
+Reading-order questions (`at/reading-order`, `at/announcement-order` and `at/layout-table-reading-order`, 1.3.2 Meaningful Sequence) ask whether reading the items in a screen reader's order changes their meaning. When the finding carries the position of each item, the panel draws the order over the live page: a dashed box around each item and a numbered badge at its top left corner, 1 for the item a screen reader reads first. Numbers that run backward or jump around the layout show the mismatch at a glance. For a control's name, the numbers mark the pieces of the name in the order they are announced; for a layout table, the cells in the order a screen reader reads them, row by row.
+
+- The boxes are where the scan saw the items, in page coordinates, so they move with the page when you scroll. If the page has changed since the scan, a number can sit off its item: judge from the **Read in this order** and **Shown in this order** lists in the **Screen reader** block.
+- **Show the reading order numbers on the page** turns them off and on (they can cover what you want to read). The panel remembers your choice for the next item.
+- The numbers use the same colours as the focus path stops and are hidden from assistive technology: the panel says what they mean in text, and the lists give both orders.
+
+The HTML report draws the same numbers on the finding's screenshot crop. Like the rest of the panel, the numbers are for reading only: they never create, change or clear a finding.
+
 ## The same problem on many pages
 
 Real sites repeat the same broken component on many pages: the header, the footer, a card, a form field from a design system. Guided review shows such a problem once, as "This problem appears 23 times on 9 pages", and you judge that one, the representative. Under the verdict buttons, **Apply your verdict to** offers:
@@ -90,6 +101,7 @@ The panel remembers your last choice for the next repeated problem.
 - A verdict you gave on an instance itself (a spot-check, or one judged one by one) is never overwritten by a group verdict. Going back to the representative and choosing again replaces only the verdicts the group applied.
 - **Skip** never spreads. Skipping the representative withdraws an earlier group verdict, and the other instances stay "not reviewed".
 - A representative decided outside a group (an answer imported from the HTML report, or a session from before this feature) speaks only for itself: the other instances are queued one by one.
+- A group answer can carry over to a later review of the same pages (see [group answers carry over](#group-answers-carry-over)).
 
 Each instance still gets its own verdict, so the audit report, calibration data and counts stay per finding (ADR 0019 is unchanged). In the audit report, an instance that got the group's verdict without being shown says "Decided: for the group". The review time per item counts only the items you saw, so a group verdict shows up as time saved.
 
@@ -129,11 +141,35 @@ The desktop app's **Review live** carries the same way when it starts the review
 - A carried verdict is a verdict like any other: it never changes a finding's tier, so it never makes a finding a `violation`, and it never changes a retest status ([ADR 0016](adr/0016-retest-status-model.md)). A finding that retest marks `resolved` is not in the new report, so it drops out of the review.
 - Only the latest earlier verdict on a finding counts. **Skip** is not a decision: it is never carried, and a later skip stops an older verdict from being carried.
 - A verdict already in the session (you resumed it, or imported answers) is never replaced. An answer you import from the HTML report does replace a carried verdict, because it is newer.
-- Carried verdicts speak only for themselves. No group decision is carried, so when the representative of a repeated problem was carried, the other instances that changed or are new are asked one by one. An instance that got the group's verdict in the earlier review still says so: a new group decision for the same problem, or a spot-check that disagrees, replaces it; skipping the representative does not.
+- An instance that got the group's verdict in the earlier review still says so: a new group decision for the same problem, or a spot-check that disagrees, replaces it; skipping the representative does not. Group answers themselves carry over as described [below](#group-answers-carry-over).
 - Verdicts are carried only when a session starts, so resuming a session never brings back a verdict you re-opened.
 - Everything stays on your machine: earlier sessions are read from your own folders.
 
 In the audit report, a carried decision says where it came from ("Carried: ... carried from the review by Sam on 2026-12-04"), the summary counts them, and "Carried from" lists the earlier sessions. Carried verdicts are left out of the review time per item and out of `calibration.json`: they were counted in the session where they were given, and counting them again would weigh one decision twice.
+
+### Group answers carry over
+
+When you answered a repeated problem for all its instances (**All** or **All, then spot-check**), a later review of the same pages keeps that answer for the same problem: findings with the same instance key. Instances that are new since (the header on a page added to the site, a page the earlier scan didn't reach) get the answer without being asked, and the review starts with the questions that are left:
+
+```sh
+clear-a11y review audit-2/report.json --out .clear-a11y
+# Carried 14 verdict(s) from earlier review session(s) 20261204-101500-1a2b3c4d: ... Carried 2 group
+# answer(s) for problems repeated across pages; they filled in 5 more verdict(s). ...
+```
+
+Each verdict filled in this way is marked as carried: the panel and the audit report say "Agreed, carried from a group answer in the review by Sam on 2026-12-04 (session ...): it was given for every instance of this problem." Go back with **Previous** to the group's item (its representative) to see the answer, and then:
+
+- choose **Agree** or **Disagree** again to give a new answer for the whole group, or
+- press **Ask the group again** to undo the carried answer: every carried verdict of the group is re-opened (shown as the earlier verdict) and the group is asked from its representative, as if it were new. `--reopen-carried` does the same for every carried answer at once. A verdict carried on its own has **Ask again**.
+
+**When a group answer is carried.** Only when what you judged still holds:
+
+- The latest earlier decision for the problem answered for all instances. An answer given **one by one**, or withdrawn by a disagreeing spot-check, is not carried.
+- The instance you judged (the representative) has the same evidence, when it is in the new scan, and no later verdict on it says otherwise (a later **Skip** included).
+- No answer for the group is in the session already, and no verdict already in the session is replaced.
+- An instance whose own evidence changed since an earlier verdict is not filled in. It is asked as a **spot-check** of the carried answer, with the earlier verdict and what changed. If you answer it differently, the carried answer is withdrawn from every instance you didn't see, and they are asked one by one, as with any spot-check.
+
+Like every carried verdict, these are left out of the review time and `calibration.json`, and they never change a finding.
 
 ## Keyboard shortcuts
 
@@ -288,7 +324,7 @@ The audit report lists confirmed findings, issues you logged, rejected findings,
 
 A verdict carried from an earlier session has `carried: { session, tester, carriedAt }` in `session.json`, naming the session and tester that gave it; `decidedAt` stays the time it was given. Earlier verdicts that were not carried (the evidence changed, or you re-opened them) are kept under `carry.earlier`, keyed by finding id, with what changed. Sessions without `carry` still load.
 
-In `session.json`, a verdict copied from a group decision has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. Sessions without `groups` still load.
+In `session.json`, a verdict copied from a group decision has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. A decision carried from an earlier session also has `carried: { session, tester, carriedAt }`, and the verdicts it filled in have `carried.fromGroup: true`. Sessions without `groups` still load.
 
 ## Options
 
