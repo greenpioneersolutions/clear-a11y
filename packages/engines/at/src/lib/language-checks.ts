@@ -15,13 +15,15 @@ import {
 import { languageName, type LanguageVerdict } from './content-language.js';
 import { atFinding, quote } from './findings.js';
 import {
+  confidenceWithHeader,
   describeClaims,
   languageClaims,
+  withResponseHeader,
   type LanguageClaim,
   type RawClaimSources,
 } from './language-claims.js';
 import { loadLanguageDetector, type LanguageDetector } from './language-detector.js';
-import { scriptName } from './language-script.js';
+import { scriptName, writtenIn } from './language-script.js';
 
 /** Max text segments read per page, so huge pages stay fast. */
 const MAX_SEGMENTS = 400;
@@ -83,6 +85,10 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
     // The claims only add to the text checks: without them the page is judged on its text alone.
     ctx.log.warn(`engine-at: page language claims not read: ${String(err)}`);
   }
+  // The Content-Language response header describes the document as it was served: only the
+  // default state is that document (a switched or opened state may have changed text and lang).
+  const header = ctx.state === 'default' ? ctx.documentResponse?.contentLanguage : undefined;
+  claims = withResponseHeader(claims, ctx.url, header);
   const full = claims ? { ...read, claims } : read;
   const findings = judgeLanguageRead(ctx, full, detector);
   // Say what wasn't checked (#209, ADR 0026): a page too short to judge, or in a language the
@@ -161,7 +167,7 @@ export function judgeLanguageRead(
     if (el.page) {
       const result = detectPageLanguage({ lang: el.lang, texts, claims }, detector);
       if (result) {
-        findings.push(pageFinding(ctx, el, result, sample, detector.name));
+        findings.push(pageFinding(ctx, el, result, sample, detector.name, claims));
         continue;
       }
     } else if (parts < MAX_FINDINGS) {
@@ -212,15 +218,31 @@ export function judgeLanguageRead(
   return findings;
 }
 
-/** The at/page-language-mismatch finding for one result, worded for its basis. */
+/**
+ * The at/page-language-mismatch finding for one result, worded for its basis. `claims` are all
+ * the page's other language claims: the response header among them moves the confidence a step
+ * (`confidenceWithHeader`).
+ */
 function pageFinding(
   ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
   el: RawLangElement,
   result: PageLanguageResult,
   sample: string,
   detectorName: string,
+  claims: readonly LanguageClaim[],
 ): Finding {
   const base = { selector: el.selector, tier: result.verdict.tier };
+  const header = claims.find((c) => c.source === 'http-header');
+  // The language the finding says the page is in, for the header's agreement.
+  const found =
+    result.basis === 'detector'
+      ? result.verdict.detected
+      : result.basis === 'claims'
+        ? result.verdict.claimed
+        : (result.detected ??
+          (header && writtenIn(header.lang, result.verdict.foundScript) ? header.lang : ''));
+  const confidence = (c: number) => confidenceWithHeader(c, claims, result.verdict.declared, found);
+  const headerData = header ? { contentLanguageHeader: header.value } : {};
   const claimData = (list: LanguageClaim[]) =>
     list.length ? { claims: list.map((c) => ({ source: c.source, value: c.value })) } : {};
   const agreed = (list: LanguageClaim[]) =>
@@ -229,7 +251,7 @@ function pageFinding(
     const v = result.verdict;
     return atFinding(ctx, pageLanguageMismatchRule, {
       ...base,
-      confidence: confidenceOf(v),
+      confidence: confidence(confidenceOf(v)),
       message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but its text reads as ${languageName(v.detected)}, for example ${quote(sample)}. Screen readers will read the page with ${languageName(v.declared)} pronunciation.${agreed(result.agreeing)}`,
       question: `Is most of this page written in ${languageName(v.detected)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${v.detected}".`,
       evidence: {
@@ -237,6 +259,7 @@ function pageFinding(
           basis: 'detector',
           ...evidenceData(v, detectorName, sample),
           ...claimData(result.agreeing),
+          ...headerData,
         },
       },
     });
@@ -247,7 +270,7 @@ function pageFinding(
     const reads = result.detected ? ` It reads as ${languageName(result.detected)}.` : '';
     return atFinding(ctx, pageLanguageMismatchRule, {
       ...base,
-      confidence: v.tier === 'likely' ? 0.85 : 0.6,
+      confidence: confidence(v.tier === 'likely' ? 0.85 : 0.6),
       message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but its text is written in the ${script} script, which ${languageName(v.declared)} isn't written in, for example ${quote(sample)}.${reads} Screen readers will read the page with ${languageName(v.declared)} pronunciation, or skip the text.${agreed(result.agreeing)}`,
       question: result.detected
         ? `Is most of this page written in ${languageName(result.detected)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${result.detected}".`
@@ -263,6 +286,7 @@ function pageFinding(
           letters: v.letters,
           text: clip(sample),
           ...claimData(result.agreeing),
+          ...headerData,
         },
       },
     });
@@ -273,7 +297,7 @@ function pageFinding(
     : " Its text alone can't settle which language it is in.";
   return atFinding(ctx, pageLanguageMismatchRule, {
     ...base,
-    confidence: v.detected ? 0.55 : 0.45,
+    confidence: confidence(v.detected ? 0.55 : 0.45),
     message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but ${describeClaims(v.claims)}.${reading} If the page is in ${languageName(v.claimed)}, screen readers will read it with ${languageName(v.declared)} pronunciation.`,
     question: `Is this page written in ${languageName(v.claimed)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${v.claimed}".`,
     evidence: {
@@ -287,6 +311,7 @@ function pageFinding(
         ...(v.letters !== undefined ? { letters: v.letters } : {}),
         text: clip(sample),
         ...claimData(v.claims),
+        ...headerData,
       },
     },
   });

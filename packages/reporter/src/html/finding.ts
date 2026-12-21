@@ -77,11 +77,27 @@ function screenshotAlt(f: Finding): string {
     ? `the ${f.target.role ? `${f.target.role} ` : ''}“${name}”`
     : `the element ${f.target.selector}`;
   const gray = withGrayscale(f) ? ' Left: in colour. Right: the same crop in grayscale.' : '';
-  return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.${gray}`;
+  const panels = withFocusPanels(f)
+    ? ' Left: without keyboard focus. Middle: with keyboard focus. Right: the pixels that changed, in red.'
+    : '';
+  return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.${gray}${panels}`;
 }
 
 /** The crop has a grayscale copy to its right (engine-states' colour-only findings, 1.4.1). */
 const withGrayscale = (f: Finding) => f.evidence.data?.['screenshotGrayscale'] === true;
+
+/** The crop is three panels: without focus, with focus, changed pixels (keyboard/focus-not-visible, 2.4.7). */
+const withFocusPanels = (f: Finding) => f.evidence.data?.['screenshotFocusPanels'] === true;
+
+function screenshotCaption(f: Finding): string {
+  if (withGrayscale(f)) {
+    return 'Screenshot of the element as it appeared during the scan, in colour on the left and in grayscale on the right, as people who see no colour see it.';
+  }
+  if (withFocusPanels(f)) {
+    return 'Screenshots of the element without keyboard focus (left) and with it (middle), and the pixels that changed between them in red (right).';
+  }
+  return 'Screenshot of the element as it appeared during the scan.';
+}
 
 function evidenceDetails(f: Finding, voice: VoiceCommand | undefined): string {
   const parts: string[] = [];
@@ -216,7 +232,7 @@ export function renderFinding(item: RenderedFinding): string {
   ].join('');
 
   const shot = item.screenshot
-    ? `<figure class="shot"><img src="${item.screenshot}" alt="${escapeHtml(screenshotAlt(f))}"><figcaption>${withGrayscale(f) ? 'Screenshot of the element as it appeared during the scan, in colour on the left and in grayscale on the right, as people who see no colour see it.' : 'Screenshot of the element as it appeared during the scan.'}</figcaption></figure>`
+    ? `<figure class="shot"><img src="${item.screenshot}" alt="${escapeHtml(screenshotAlt(f))}"><figcaption>${screenshotCaption(f)}</figcaption></figure>`
     : item.screenshotNote
       ? `<p class="note">${escapeHtml(item.screenshotNote)}</p>`
       : '';

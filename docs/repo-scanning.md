@@ -20,7 +20,7 @@ The result is a normal report (`report.json`, `report.sarif`, `report.html`). Ev
 
 1. **Detect** (`detectRepo`). Reads `package.json` at the root, in every direct child folder and one level inside `packages/`, `apps/` and `libs/`. It finds the package manager (`packageManager` field or lockfile), frameworks (React, Preact, Next.js, Create React App, React Native, Vue, Nuxt, Angular, Svelte/SvelteKit, Vite), Storybook (`.storybook/`, `@storybook/*` or `storybook` dependencies, a prebuilt `storybook-static/`), TypeScript, and source folders (`src`, `app`, `pages`, `components`, `lib` per package).
 2. **List files.** Walks the source folders for `.jsx`, `.tsx`, `.js` (React family, React Native or no framework), `.vue` (Vue) and `.html` (Angular templates). It skips `node_modules`, build output (`dist`, `build`, `out`, `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.angular`, `storybook-static`), coverage, dot-folders, symbolic links, tests (`*.test.*`, `*.spec.*`, `__tests__`), stories (`*.stories.*`, scanned at runtime instead), `*.d.ts` and files larger than 512 KB.
-3. **Lint** each file in memory with our own fixed rule set (below).
+3. **Lint** each file in memory with our own fixed rule set (below). Whole HTML documents (each package's `index.html`, `public/index.html` and `src/index.html`, and `.html` files in the source folders that have an `<html>` tag or a doctype) are also read as text for the [page language](#page-language-wcag-311), in every repo.
 4. **Normalize** every lint hit into a canonical Finding: `ruleId` `repo/<plugin>/<rule>` (for example `repo/jsx-a11y/alt-text`), engine `repo-eslint`, WCAG criteria and tier from the mapping table, a plain-language `message` and `fix`, and the target described as a short element, for example `<img className="hero" src={…}>`. The raw lint text stays in `evidence.data.lintMessage`.
 
 Parse errors become scan `errors`, not findings. Frameworks we detect but cannot lint (Svelte, or Angular without the opt-in below) are reported as `errors` too, so a gap in coverage is never silent.
@@ -54,12 +54,13 @@ Those need the runtime layer (below: Storybook stories or the dev server), a sca
 
 Static lint can't see runtime context, so the default tier is **`likely`**. A rule becomes **`violation`** only when the source is unambiguous: the element is a literal DOM element (lowercase tag, not a component) with **no spread props** (`{...props}` in JSX, `v-bind="obj"` in Vue) that could supply the missing attribute.
 
-| Rule (jsx-a11y / vuejs-accessibility) | Violation when                                                                                                                                     |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `alt-text`                            | A literal `<img>`, `<area>` or `<input>` with no spread props and **no alt at all** (not the "prefer `alt=""` over `role="presentation"`" advice). |
-| `html-has-lang`                       | A literal `<html>` with no spread props and no `lang`.                                                                                             |
-| `aria-role`                           | A DOM element whose `role` is a string literal that is not a valid ARIA role.                                                                      |
-| `aria-props`                          | A DOM element with an `aria-*` attribute that does not exist (a misspelling cannot be fixed by props).                                             |
+| Rule (jsx-a11y / vuejs-accessibility)                              | Violation when                                                                                                                                      |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alt-text`                                                         | A literal `<img>`, `<area>` or `<input>` with no spread props and **no alt at all** (not the "prefer `alt=""` over `role="presentation"`" advice).  |
+| `html-has-lang`                                                    | A literal `<html>` with no spread props and no `lang`.                                                                                              |
+| `page-language/html-lang-empty`, `page-language/html-lang-invalid` | A literal `<html>` (JSX, or an HTML document) with no spread props or template code in the tag, and `lang=""` or a value that isn't a language tag. |
+| `aria-role`                                                        | A DOM element whose `role` is a string literal that is not a valid ARIA role.                                                                       |
+| `aria-props`                                                       | A DOM element with an `aria-*` attribute that does not exist (a misspelling cannot be fixed by props).                                              |
 
 Rules that depend on context are **`needs-review`** with a yes/no question: `no-autofocus` (autofocus is right on a search page or in a just-opened dialog) and `img-redundant-alt` (the words "image" or "photo" are noise, not always a failure). Everything else is `likely`.
 
@@ -126,6 +127,18 @@ jsx-a11y's `autocomplete-valid` only checks that a token is valid. Three rules o
 | [`autocomplete-wrong-purpose`](rules/repo/input-purpose.md) | 1.3.5 | likely       | A valid token that names another purpose than the field's label (F107), such as `autoComplete="email"` on a "Phone number" field. |
 
 The purpose comes from a wrapping `<label>` or a `<label for>` in the same file, `aria-label`, `placeholder` or `title`, the `<fieldset>` legend, `<option>` texts, the type, and `name` and `id`. Components (`<TextField>`), spread props, computed `type` or `autocomplete` values and labels written as expressions (`{t('email')}`) are skipped: source doesn't show what they render. Each finding's `fix` names the exact attribute (`Add autoComplete="email" to this field.`) and `evidence.data.expected` holds the token. The benchmark scores them on `fixtures/repos/react-sample/` (`SignupForm.tsx`, with `SignupFormOk.tsx` as the correct pattern).
+
+## Page language (WCAG 3.1.1)
+
+jsx-a11y's `html-has-lang` checks JSX `<html>` for a missing or empty `lang`. Three rules of our own (`packages/repo/src/static/page-language/`) cover the rest of the places a page's language is set in source:
+
+| Rule                                               | WCAG  | Tier               | What it catches                                                                                                                                                      |
+| -------------------------------------------------- | ----- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`html-lang-missing`](rules/repo/page-language.md) | 3.1.1 | likely             | An HTML document's `<html>` with no `lang` (or no `<html>` tag at all), and Next.js's `<Html>` (from `next/document`) with no `lang` and no `i18n` in `next.config`. |
+| [`html-lang-empty`](rules/repo/page-language.md)   | 3.1.1 | likely / violation | `lang=""` on an HTML document's `<html>` or on `<Html>`.                                                                                                             |
+| [`html-lang-invalid`](rules/repo/page-language.md) | 3.1.1 | likely / violation | A literal `lang` that isn't a valid language tag, such as `en_US` or `english`, on any of them, JSX `<html>` included.                                               |
+
+HTML documents are read as text, never run: Vite, Vue and Angular `index.html`, Create React App's `public/index.html`, and static pages in the source folders. Fragments (an Angular component template) are skipped. A `lang` written with template code (`{{ locale }}`, `<%= lang %>`, `%LANG%`) or bound (`[lang]`, `:lang`) is left alone, and so is an Angular app built with `localize`, because `ng build --localize` writes each locale's `lang` into its `index.html`. Each finding's `fix` names the attribute to change, with a suggestion when the value has one (`Replace lang="en_US" on <html> with lang="en-US".`). The benchmark scores them on `fixtures/repos/vue-sample/` (`index.html`, `src/static/Privacy.html`) and `fixtures/repos/react-sample/` (`src/LocaleShell.tsx`, `src/NextDocument.tsx`), each with an `Ok` correct pattern except the entry document.
 
 ## React Native
 

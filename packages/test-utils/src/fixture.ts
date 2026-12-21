@@ -16,7 +16,7 @@ import { fixturesSiteDir } from './paths.js';
 
 /** Serves fixtures/site on localhost. */
 export function startFixtureServer(port?: number): Promise<StaticServer> {
-  return startStaticServer({ root: fixturesSiteDir(), port });
+  return startStaticServer({ root: fixturesSiteDir(), port, headerFiles: true });
 }
 
 export interface OpenFixtureOptions {

@@ -178,6 +178,79 @@ describe('judgeLanguageRead with the page’s other signals (#209)', () => {
     expect(f!.message).toContain('other language claims agree');
   });
 
+  it('asks about a short page when the Content-Language header names another language', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'en', page: true } }, [['h1', 'Bienvenue', 'html']]),
+      claims: {
+        url: 'http://localhost/accueil.html',
+        contentLanguage: [],
+        ogLocale: [],
+        alternates: [],
+        httpContentLanguage: 'fr',
+      },
+    };
+    const [f, ...rest] = judgeLanguageRead(ctx, r, d);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: 'at/page-language-mismatch', tier: 'needs-review' });
+    expect(f!.evidence.data).toMatchObject({
+      basis: 'claims',
+      declared: 'en',
+      claimed: 'fr',
+      contentLanguageHeader: 'fr',
+    });
+    expect(f!.evidence.data?.['claims']).toEqual([{ source: 'http-header', value: 'fr' }]);
+    expect(f!.message).toContain('the Content-Language response header says "fr"');
+    // 0.45 for claims alone, one step up for the header that names the language asked about.
+    expect(f!.confidence).toBe(0.5);
+  });
+
+  it('moves a detector finding’s confidence with the header, never its tier', async () => {
+    const d = await loadLanguageDetector();
+    const page = read({ html: { lang: 'de', page: true } }, [
+      ['h1', 'Opening hours', 'html'],
+      ['p', EN, 'html'],
+    ]);
+    const bare = {
+      url: 'http://localhost/home.html',
+      contentLanguage: [],
+      ogLocale: [],
+      alternates: [],
+    };
+    const [plain] = judgeLanguageRead(ctx, page, d);
+    const [agrees] = judgeLanguageRead(
+      ctx,
+      { ...page, claims: { ...bare, httpContentLanguage: 'en' } },
+      d,
+    );
+    const [backsLang] = judgeLanguageRead(
+      ctx,
+      { ...page, claims: { ...bare, httpContentLanguage: 'de-DE' } },
+      d,
+    );
+    expect(plain!.tier).toBe('likely');
+    expect(agrees!.tier).toBe('likely');
+    expect(backsLang!.tier).toBe('likely');
+    expect(agrees!.confidence).toBeCloseTo(plain!.confidence + 0.05);
+    expect(backsLang!.confidence).toBeCloseTo(plain!.confidence - 0.05);
+    expect(backsLang!.evidence.data).toMatchObject({ contentLanguageHeader: 'de-DE' });
+  });
+
+  it('lets lang win when the text agrees with it, whatever the header says', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'en', page: true } }, [['p', EN, 'html']]),
+      claims: {
+        url: 'http://localhost/home.html',
+        contentLanguage: [],
+        ogLocale: [],
+        alternates: [],
+        httpContentLanguage: 'fr',
+      },
+    };
+    expect(judgeLanguageRead(ctx, r, d)).toEqual([]);
+  });
+
   it('leaves the correct patterns alone', async () => {
     const d = await loadLanguageDetector();
     const fr = {
