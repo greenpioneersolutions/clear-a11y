@@ -37,10 +37,11 @@ import {
   type OverlayConfig,
   type OverlayItem,
   type OverlayMessage,
+  type OverlayPageStop,
 } from './overlay/types.js';
 import { carriedCount, describeCarried, describeEarlier } from './carry.js';
 import { decideItem, groupModesFor } from './groups.js';
-import { buildQueue, groupOf, nextIndex, startIndex } from './queue.js';
+import { buildQueue, groupOf, type PageGroup } from './queue.js';
 import {
   GroupModeSchema,
   VerdictValueSchema,
@@ -48,6 +49,17 @@ import {
   type QueueItem,
   type ReviewSession,
 } from './schema.js';
+import {
+  buildSteps,
+  isPendingStep,
+  markSamplePage,
+  nextStep,
+  SAMPLE_PAGE_STATUSES,
+  startStep,
+  toOverlayPage,
+  type ReviewSamplePage,
+  type ReviewStep,
+} from './sample.js';
 import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
 import { screenReaderView } from './screen-reader.js';
@@ -63,6 +75,12 @@ const MessageSchema = z.discriminatedUnion('type', [
     verdict: VerdictValueSchema,
     note: z.string().max(4000).optional(),
     mode: GroupModeSchema.optional(),
+  }),
+  z.object({
+    type: z.literal('page'),
+    url: z.string().min(1).max(4000),
+    status: z.enum(SAMPLE_PAGE_STATUSES),
+    note: z.string().max(4000).optional(),
   }),
   z.object({ type: z.literal('back') }),
   z.object({ type: z.literal('finish') }),
@@ -244,26 +262,44 @@ export async function installOverlay(
 
 /** Shows an item in the overlay, installing the overlay first if the document has none. */
 export async function showInOverlay(page: Page, item: OverlayItem, token: string): Promise<void> {
+  await showWith(page, 'show', item, token);
+}
+
+/** Shows a page stop of a sample walk (#183 item 4), installing the overlay first if needed. */
+export async function showPageInOverlay(
+  page: Page,
+  stop: OverlayPageStop,
+  token: string,
+): Promise<void> {
+  await showWith(page, 'showPage', stop, token);
+}
+
+async function showWith(
+  page: Page,
+  method: 'show' | 'showPage',
+  value: OverlayItem | OverlayPageStop,
+  token: string,
+): Promise<void> {
+  type Api = Record<string, ((x: unknown) => void) | undefined>;
   const ok = await page
     .evaluate(
-      ([g, i]) => {
-        const api = (window as unknown as Record<string, { show(x: unknown): void } | undefined>)[
-          g as string
-        ];
-        if (!api) return false;
-        api.show(i);
+      ([g, m, v]) => {
+        const api = (window as unknown as Record<string, Api | undefined>)[g as string];
+        const fn = api?.[m as string];
+        if (!fn) return false;
+        fn(v);
         return true;
       },
-      [OVERLAY_GLOBAL, item] as const,
+      [OVERLAY_GLOBAL, method, value] as const,
     )
     .catch(() => false);
   if (ok) return;
   // Documents the init script missed (an error page): install by hand, then show.
   await page.evaluate(reviewOverlay, overlayConfig(token));
   await page.evaluate(
-    ([g, i]) =>
-      (window as unknown as Record<string, { show(x: unknown): void }>)[g as string]?.show(i),
-    [OVERLAY_GLOBAL, item] as const,
+    ([g, m, v]) =>
+      (window as unknown as Record<string, Api | undefined>)[g as string]?.[m as string]?.(v),
+    [OVERLAY_GLOBAL, method, value] as const,
   );
 }
 
@@ -287,6 +323,15 @@ export interface ShowEvent {
   page: Page;
 }
 
+/** A page stop on screen, in a review that walks a WCAG-EM sample (#183 item 4). */
+export interface ShowPageEvent {
+  stop: ReviewSamplePage;
+  /** 1-based position in the review walk. */
+  position: number;
+  total: number;
+  page: Page;
+}
+
 export interface LiveReviewOptions {
   session: ReviewSession;
   /** Persists the session. Called after every change, so a review can stop at any moment. */
@@ -304,6 +349,8 @@ export interface LiveReviewOptions {
   log?: Logger;
   /** Called each time an item is on screen (progress output, tests). Not awaited. */
   onShow?(event: ShowEvent): void | Promise<void>;
+  /** Called each time a sampled page's stop is on screen (sample walks only). Not awaited. */
+  onShowPage?(event: ShowPageEvent): void | Promise<void>;
   /** Milliseconds clock (tests). */
   clock?: () => number;
   /**
@@ -334,7 +381,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   let session = options.session;
   const groups = options.groups !== false;
   let queue = buildQueue(session, { groups });
-  let index = startIndex(session, queue);
+  let steps = buildSteps(session, queue);
+  let index = startStep(session, steps);
   if (index === -1) return { session, reason: 'empty' };
 
   const restore = options.restoreState ?? createStateRestorer(config);
@@ -347,8 +395,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
       ...(options.storageState ? { storageState: options.storageState } : {}),
       ...(options.executablePath ? { executablePath: options.executablePath } : {}),
     }));
-  const first = queue[index] as QueueItem;
-  const opened = await browser.newPage(viewportFor(first.finding.page.viewport));
+  const first = stepGroup(steps[index] as ReviewStep, session);
+  const opened = await browser.newPage(viewportFor(first.viewport));
   const page = opened.page;
 
   const inbox: Event[] = [];
@@ -390,9 +438,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   let notice: string | undefined = carriedNotice(session);
   const loop = async (): Promise<LiveReviewResult['reason']> => {
     for (;;) {
-      const item = queue[index] as QueueItem;
-      const f = item.finding;
-      const group = groupOf(f);
+      const step = steps[index] as ReviewStep;
+      const group = stepGroup(step, session);
       if (loaded !== group.key || !sameDocument(page.url(), group.url)) {
         const viewport = viewportFor(group.viewport);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -422,26 +469,45 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
         }
         loaded = group.key;
       }
-      const pending = queue.filter((q) => !q.verdict).length;
-      const titles = overlayTitles(session, f);
-      const labels = await overlayLabels(page, f);
-      await showInOverlay(
-        page,
-        toOverlayItem(item, index + 1, queue.length, pending, stateNote, {
-          mode: lastMode,
-          ...(notice ? { notice } : {}),
-          ...(titles ? { titles } : {}),
-          ...(labels ? { labels } : {}),
-        }),
-        token,
-      );
+      const pending = steps.filter(isPendingStep).length;
+      if (step.kind === 'finding') {
+        const f = step.item.finding;
+        const titles = overlayTitles(session, f);
+        const labels = await overlayLabels(page, f);
+        await showInOverlay(
+          page,
+          toOverlayItem(step.item, index + 1, steps.length, pending, stateNote, {
+            mode: lastMode,
+            ...(notice ? { notice } : {}),
+            ...(titles ? { titles } : {}),
+            ...(labels ? { labels } : {}),
+          }),
+          token,
+        );
+      } else {
+        await showPageInOverlay(
+          page,
+          toOverlayPage(session, step, index + 1, steps.length, pending, {
+            ...(stateNote ? { stateNote } : {}),
+            ...(notice ? { notice } : {}),
+          }),
+          token,
+        );
+      }
       notice = undefined;
       const shownAt = clock();
-      session = setCursor(session, f.id);
+      session = setCursor(session, step.id);
       await persist();
       // Not awaited: progress output (or a test driving the page) must not hold up the messages.
       void Promise.resolve(
-        options.onShow?.({ item, position: index + 1, total: queue.length, page }),
+        step.kind === 'finding'
+          ? options.onShow?.({ item: step.item, position: index + 1, total: steps.length, page })
+          : options.onShowPage?.({
+              stop: step.page,
+              position: index + 1,
+              total: steps.length,
+              page,
+            }),
       ).catch((err: unknown) => log.warn('onShow failed', { message: String(err) }));
 
       let moved = false;
@@ -450,11 +516,34 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
         if (e.type === 'closed') return 'closed';
         if (e.type === 'finish') return 'finished';
         if (e.type === 'back') {
-          carried.set(f.id, (carried.get(f.id) ?? 0) + (clock() - shownAt));
+          carried.set(step.id, (carried.get(step.id) ?? 0) + (clock() - shownAt));
           index = Math.max(0, index - 1);
           moved = true;
+        } else if (e.type === 'page') {
+          // Stale or forged: not the page stop on screen.
+          if (step.kind !== 'page' || e.url !== step.page.url) continue;
+          session = markSamplePage(session, {
+            url: step.page.url,
+            status: e.status,
+            ...(e.note ? { note: e.note } : {}),
+            timeSpentMs: clock() - shownAt + (carried.get(step.id) ?? 0),
+            now: new Date(clock()),
+          });
+          carried.delete(step.id);
+          await persist();
+          steps = buildSteps(session, queue);
+          const after = nextStep(steps, step.id);
+          if (after === -1) {
+            session = setCursor(session, undefined);
+            return 'complete';
+          }
+          index = after;
+          moved = true;
         } else if (e.type === 'verdict') {
-          if (e.findingId !== f.id) continue; // stale or forged: not the item on screen
+          // Stale or forged: not the item on screen.
+          if (step.kind !== 'finding' || e.findingId !== step.id) continue;
+          const item = step.item;
+          const f = item.finding;
           // The mode only counts for a group's representative, and only if it was offered,
           // whatever the page sent.
           const g = item.group;
@@ -481,7 +570,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           carried.delete(f.id);
           await persist();
           queue = buildQueue(session, { groups });
-          const after = nextIndex(queue, f.id);
+          steps = buildSteps(session, queue);
+          const after = nextStep(steps, f.id);
           if (after === -1) {
             session = setCursor(session, undefined);
             return 'complete';
@@ -518,6 +608,14 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
     if (!options.browser) await browser.close().catch(() => undefined);
   }
   return { session, reason };
+}
+
+/** The page, viewport and state a step opens: a page stop opens its page in the default state. */
+function stepGroup(step: ReviewStep, session: ReviewSession): PageGroup {
+  if (step.kind === 'finding') return groupOf(step.item.finding);
+  const url = step.page.url;
+  const viewport = session.findings.find((f) => f.page.url === url)?.page.viewport ?? 'desktop';
+  return { key: `${url}|${viewport}|default`, url, viewport, state: 'default' };
 }
 
 async function saveManual(

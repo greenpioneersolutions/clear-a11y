@@ -223,4 +223,17 @@ describe('at/reading-order', () => {
     expect(f?.question).toMatch(/\?$/);
     expect(f?.evidence.data).toMatchObject({ reorderedBy: 'float: right', direction: 'ltr' });
   });
+
+  it("records each item's box in reading order, for the numbers the report draws (#199)", () => {
+    const [f] = read([
+      moved(0, 'Moisturise', '#m', r(400.4, 0, 200, 20.6)),
+      moved(1, 'Exfoliate', '#e', r(200, 0, 200)),
+      moved(2, 'Cleanse', '#c', r(0, 0, 200)),
+    ]);
+    expect(f?.evidence.data?.['itemBoxes']).toEqual([
+      { x: 400, y: 0, width: 200, height: 21 },
+      { x: 200, y: 0, width: 200, height: 20 },
+      { x: 0, y: 0, width: 200, height: 20 },
+    ]);
+  });
 });

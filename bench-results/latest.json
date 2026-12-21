@@ -1,45 +1,45 @@
 {
-  "generatedAt": "2026-12-21T06:38:16.435Z",
-  "pages": 655,
-  "correctPatternPages": 341,
-  "expectedIssues": 460,
-  "matchedIssues": 443,
-  "recall": 0.963,
+  "generatedAt": "2026-12-21T10:35:44.756Z",
+  "pages": 711,
+  "correctPatternPages": 371,
+  "expectedIssues": 514,
+  "matchedIssues": 498,
+  "recall": 0.969,
   "violation": {
-    "total": 138,
-    "truePositive": 138,
+    "total": 148,
+    "truePositive": 148,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 588,
+    "total": 657,
     "byTier": {
-      "violation": 138,
-      "likely": 285,
-      "needs-review": 165
+      "violation": 148,
+      "likely": 310,
+      "needs-review": 199
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 138,
-      "matched": 138,
+      "total": 148,
+      "matched": 148,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 285,
-      "matched": 266,
-      "unmatched": 19,
+      "total": 310,
+      "matched": 289,
+      "unmatched": 21,
       "onCorrectPatternPages": 0,
-      "precision": 0.933
+      "precision": 0.932
     },
     "needs-review": {
-      "total": 165,
-      "matched": 146,
+      "total": 199,
+      "matched": 180,
       "unmatched": 19,
       "onCorrectPatternPages": 0,
-      "precision": 0.885
+      "precision": 0.905
     }
   },
   "precisionBySc": {
@@ -114,20 +114,20 @@
     },
     "1.3.2": {
       "likely": {
-        "total": 4,
-        "matched": 4,
+        "total": 5,
+        "matched": 5,
         "precision": 1
       },
       "needs-review": {
-        "total": 11,
-        "matched": 8,
-        "precision": 0.727
+        "total": 14,
+        "matched": 11,
+        "precision": 0.786
       }
     },
     "1.3.3": {
       "needs-review": {
-        "total": 3,
-        "matched": 3,
+        "total": 7,
+        "matched": 7,
         "precision": 1
       }
     },
@@ -162,13 +162,13 @@
         "precision": 1
       },
       "likely": {
-        "total": 13,
-        "matched": 13,
+        "total": 14,
+        "matched": 14,
         "precision": 1
       },
       "needs-review": {
-        "total": 11,
-        "matched": 11,
+        "total": 17,
+        "matched": 17,
         "precision": 1
       }
     },
@@ -186,14 +186,14 @@
     },
     "1.4.3": {
       "violation": {
-        "total": 7,
-        "matched": 7,
+        "total": 12,
+        "matched": 12,
         "precision": 1
       },
       "needs-review": {
-        "total": 8,
-        "matched": 7,
-        "precision": 0.875
+        "total": 9,
+        "matched": 8,
+        "precision": 0.889
       }
     },
     "1.4.4": {
@@ -203,14 +203,21 @@
         "precision": 1
       },
       "likely": {
-        "total": 2,
+        "total": 5,
         "matched": 2,
-        "precision": 1
+        "precision": 0.4
       },
       "needs-review": {
         "total": 4,
         "matched": 3,
         "precision": 0.75
+      }
+    },
+    "1.4.5": {
+      "needs-review": {
+        "total": 9,
+        "matched": 9,
+        "precision": 1
       }
     },
     "1.4.10": {
@@ -232,8 +239,8 @@
     },
     "1.4.11": {
       "likely": {
-        "total": 4,
-        "matched": 4,
+        "total": 12,
+        "matched": 12,
         "precision": 1
       },
       "needs-review": {
@@ -278,14 +285,14 @@
         "precision": 1
       },
       "likely": {
-        "total": 33,
-        "matched": 29,
-        "precision": 0.879
+        "total": 38,
+        "matched": 34,
+        "precision": 0.895
       },
       "needs-review": {
-        "total": 10,
-        "matched": 7,
-        "precision": 0.7
+        "total": 11,
+        "matched": 11,
+        "precision": 1
       }
     },
     "2.1.2": {
@@ -367,16 +374,16 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 4,
-        "matched": 4,
+        "total": 5,
+        "matched": 5,
         "precision": 1
       }
     },
     "2.4.3": {
       "likely": {
         "total": 22,
-        "matched": 20,
-        "precision": 0.909
+        "matched": 22,
+        "precision": 1
       },
       "needs-review": {
         "total": 2,
@@ -408,9 +415,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 13,
-        "matched": 11,
-        "precision": 0.846
+        "total": 17,
+        "matched": 12,
+        "precision": 0.706
       }
     },
     "2.4.7": {
@@ -425,8 +432,8 @@
         "precision": 0.857
       },
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       }
     },
@@ -439,8 +446,8 @@
     },
     "2.5.1": {
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 8,
+        "matched": 8,
         "precision": 1
       }
     },
@@ -476,9 +483,14 @@
       }
     },
     "2.5.7": {
+      "likely": {
+        "total": 4,
+        "matched": 4,
+        "precision": 1
+      },
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 9,
+        "matched": 9,
         "precision": 1
       }
     },
@@ -525,21 +537,21 @@
     },
     "3.2.1": {
       "violation": {
-        "total": 6,
-        "matched": 6,
+        "total": 8,
+        "matched": 8,
         "precision": 1
       },
       "likely": {
-        "total": 1,
-        "matched": 1,
+        "total": 3,
+        "matched": 3,
         "precision": 1
       }
     },
     "3.2.2": {
       "likely": {
-        "total": 6,
-        "matched": 5,
-        "precision": 0.833
+        "total": 9,
+        "matched": 8,
+        "precision": 0.889
       }
     },
     "3.3.1": {
@@ -575,18 +587,18 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 40,
-        "matched": 40,
+        "total": 43,
+        "matched": 43,
         "precision": 1
       },
       "likely": {
-        "total": 28,
-        "matched": 25,
-        "precision": 0.893
+        "total": 30,
+        "matched": 26,
+        "precision": 0.867
       },
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 3,
+        "matched": 3,
         "precision": 1
       }
     },
@@ -604,23 +616,23 @@
     }
   },
   "questionsPerPage": {
-    "pages": 655,
-    "pagesWithQuestions": 114,
-    "questions": 165,
-    "mean": 0.252,
-    "max": 4,
-    "maxPage": "at/alt-text-instructions.html"
+    "pages": 711,
+    "pagesWithQuestions": 127,
+    "questions": 199,
+    "mean": 0.28,
+    "max": 11,
+    "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 460,
-    "matched": 443,
-    "recall": 0.963,
+    "expected": 514,
+    "matched": 498,
+    "recall": 0.969,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 336,
-    "matched": 324,
-    "recall": 0.964
+    "expected": 365,
+    "matched": 354,
+    "recall": 0.97
   },
   "bySc": {
     "1.1.1": {
@@ -659,13 +671,13 @@
       "recall": 0.9
     },
     "1.3.2": {
-      "expected": 12,
-      "matched": 12,
+      "expected": 16,
+      "matched": 16,
       "recall": 1
     },
     "1.3.3": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 4,
+      "matched": 4,
       "recall": 1
     },
     "1.3.4": {
@@ -679,8 +691,8 @@
       "recall": 1
     },
     "1.4.1": {
-      "expected": 21,
-      "matched": 21,
+      "expected": 28,
+      "matched": 28,
       "recall": 1
     },
     "1.4.2": {
@@ -689,8 +701,8 @@
       "recall": 1
     },
     "1.4.3": {
-      "expected": 10,
-      "matched": 10,
+      "expected": 15,
+      "matched": 15,
       "recall": 1
     },
     "1.4.4": {
@@ -699,9 +711,9 @@
       "recall": 1
     },
     "1.4.5": {
-      "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "expected": 9,
+      "matched": 9,
+      "recall": 1
     },
     "1.4.10": {
       "expected": 17,
@@ -709,8 +721,8 @@
       "recall": 0.941
     },
     "1.4.11": {
-      "expected": 5,
-      "matched": 5,
+      "expected": 11,
+      "matched": 11,
       "recall": 1
     },
     "1.4.12": {
@@ -724,9 +736,9 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 45,
-      "matched": 43,
-      "recall": 0.956
+      "expected": 52,
+      "matched": 51,
+      "recall": 0.981
     },
     "2.1.2": {
       "expected": 5,
@@ -759,13 +771,13 @@
       "recall": 1
     },
     "2.4.2": {
-      "expected": 9,
-      "matched": 9,
+      "expected": 10,
+      "matched": 10,
       "recall": 1
     },
     "2.4.3": {
-      "expected": 20,
-      "matched": 20,
+      "expected": 22,
+      "matched": 22,
       "recall": 1
     },
     "2.4.4": {
@@ -779,13 +791,13 @@
       "recall": 0
     },
     "2.4.6": {
-      "expected": 16,
-      "matched": 14,
-      "recall": 0.875
+      "expected": 17,
+      "matched": 15,
+      "recall": 0.882
     },
     "2.4.7": {
-      "expected": 14,
-      "matched": 14,
+      "expected": 16,
+      "matched": 16,
       "recall": 1
     },
     "2.4.11": {
@@ -814,8 +826,8 @@
       "recall": 1
     },
     "2.5.7": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 6,
+      "matched": 6,
       "recall": 1
     },
     "2.5.8": {
@@ -834,13 +846,13 @@
       "recall": 1
     },
     "3.2.1": {
-      "expected": 5,
-      "matched": 5,
+      "expected": 9,
+      "matched": 9,
       "recall": 1
     },
     "3.2.2": {
-      "expected": 5,
-      "matched": 5,
+      "expected": 8,
+      "matched": 8,
       "recall": 1
     },
     "3.2.3": {
@@ -889,9 +901,9 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 58,
-      "matched": 56,
-      "recall": 0.966
+      "expected": 62,
+      "matched": 60,
+      "recall": 0.968
     },
     "4.1.3": {
       "expected": 22,
@@ -901,18 +913,18 @@
   },
   "byLayer": {
     "ai": {
-      "expected": 20,
+      "expected": 19,
       "matched": 10,
-      "recall": 0.5
+      "recall": 0.526
     },
     "at": {
-      "expected": 186,
-      "matched": 186,
+      "expected": 200,
+      "matched": 200,
       "recall": 1
     },
     "keyboard": {
-      "expected": 75,
-      "matched": 75,
+      "expected": 86,
+      "matched": 86,
       "recall": 1
     },
     "persona": {
@@ -921,8 +933,8 @@
       "recall": 0.4
     },
     "states": {
-      "expected": 32,
-      "matched": 32,
+      "expected": 42,
+      "matched": 42,
       "recall": 1
     },
     "static": {
@@ -931,31 +943,31 @@
       "recall": 1
     },
     "visual": {
-      "expected": 67,
-      "matched": 66,
-      "recall": 0.985
+      "expected": 78,
+      "matched": 77,
+      "recall": 0.987
     },
     "voice": {
-      "expected": 11,
-      "matched": 11,
+      "expected": 12,
+      "matched": 12,
       "recall": 1
     },
     "widgets": {
-      "expected": 22,
-      "matched": 22,
+      "expected": 30,
+      "matched": 30,
       "recall": 1
     }
   },
   "foundBy": {
-    "at": 189,
-    "keyboard": 80,
+    "at": 206,
+    "keyboard": 92,
     "persona": 4,
-    "runner": 3,
-    "states": 34,
-    "static": 65,
-    "visual": 61,
-    "voice": 23,
-    "widgets": 29
+    "runner": 4,
+    "states": 44,
+    "static": 67,
+    "visual": 72,
+    "voice": 24,
+    "widgets": 38
   },
   "matched": [
     {
@@ -1359,6 +1371,30 @@
       ]
     },
     {
+      "page": "at/content-out-of-container.html",
+      "id": "at/content-out-of-container#1",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "A \"Sold out\" badge rendered in a portal after the delivery note is drawn over the second product card. A screen reader reads it away from both cards, so a blind user doesn't know which shoe is sold out.",
+      "rules": [
+        "at/content-out-of-container"
+      ]
+    },
+    {
+      "page": "at/content-out-of-container.html",
+      "id": "at/content-out-of-container#2",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "The postcode hint is rendered after the paragraph that follows the fieldset but drawn inside the fieldset under its field, so reading in order a screen reader reaches it away from the field it describes.",
+      "rules": [
+        "at/content-out-of-container"
+      ]
+    },
+    {
       "page": "at/css-generated-content.html",
       "id": "at/css-generated-content#1",
       "wcag": [
@@ -1724,6 +1760,102 @@
       ]
     },
     {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#1",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The \"Jackets\" navigation link is a picture of the word, not text.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#2",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The \"Boots\" navigation link is a picture of the word, not text.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#3",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The \"New arrivals\" heading is an SVG picture of the words, not styled text.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#4",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The \"Buy a gift card\" button shows a picture of its words instead of text.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#5",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The free delivery message is a CSS background image of the sentence.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#6",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The returns banner is a picture of the sentence its alt text repeats.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#7",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "\"Open late on Fridays until 9pm\" is drawn on a canvas instead of written as text.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text.html",
+      "id": "at/image-of-text#8",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The \"Free returns\" badge is an SVG <image> of the words.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
       "page": "at/label-duplicate.html",
       "id": "at/label-duplicate#1",
       "wcag": [
@@ -2085,6 +2217,30 @@
       ]
     },
     {
+      "page": "at/mixed-direction-text.html",
+      "id": "at/mixed-direction-text#1",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "A Hebrew title with lang=\"he\" but no dir on a left-to-right page: the comma and \"W3C\" are drawn after the Hebrew, so read from right to left the title starts with \", W3C\" (the W3C example for H56).",
+      "rules": [
+        "at/mixed-direction-text"
+      ]
+    },
+    {
+      "page": "at/mixed-direction-text.html",
+      "id": "at/mixed-direction-text#2",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "The exclamation mark that ends a quoted Arabic title takes the page's left-to-right direction and is drawn on the right, where an Arabic reader starts reading (the W3C example for H34).",
+      "rules": [
+        "at/mixed-direction-text"
+      ]
+    },
+    {
       "page": "at/name-not-updated.html",
       "id": "at/name-not-updated#1",
       "wcag": [
@@ -2322,6 +2478,18 @@
       "description": "The delivery and returns page is titled only \"Northwind Gardens\", the same as the home page, so its tab and announced title don't say what it is.",
       "rules": [
         "at/page-title-site-name-only"
+      ]
+    },
+    {
+      "page": "at/page-title-unlike-links/returns.html",
+      "id": "at/page-title-unlike-links/returns#1",
+      "wcag": [
+        "2.4.2"
+      ],
+      "layer": "at",
+      "description": "Links on the help centre and delivery pages call this page \"Returns and refunds\", and so does its heading, but its title is \"Our promise – Northwind Gardens\", with no word in common, so people who follow the link may think they reached the wrong page.",
+      "rules": [
+        "at/page-title-unlike-links"
       ]
     },
     {
@@ -3045,6 +3213,30 @@
       ]
     },
     {
+      "page": "keyboard/context-change-on-focus-late.html",
+      "id": "keyboard/context-change-on-focus-late#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "Tabbing onto Delivery help opens a window 200 ms later, although the user activated nothing.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "keyboard/context-change-on-focus-late.html",
+      "id": "keyboard/context-change-on-focus-late#2",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "Tabbing onto Size guide opens a new window: its focus handler clicks a hidden link that opens in a new window.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
       "page": "keyboard/context-change-on-focus-moved.html",
       "id": "keyboard/context-change-on-focus-moved#1",
       "wcag": [
@@ -3064,6 +3256,18 @@
       ],
       "layer": "keyboard",
       "description": "The Orders and Settings links load their page as soon as they receive keyboard focus, so tabbing through the section navigation leaves the page.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "keyboard/context-change-on-focus-route.html",
+      "id": "keyboard/context-change-on-focus-route#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "The Reports link changes the app's route (pushState to ?view=reports) and redraws the view as soon as it receives keyboard focus.",
       "rules": [
         "keyboard/context-change-on-focus"
       ]
@@ -3138,6 +3342,18 @@
       "description": "Pressing Escape does not close the Filters dialog; keyboard users have to find the Close button.",
       "rules": [
         "keyboard/escape-does-not-close"
+      ]
+    },
+    {
+      "page": "keyboard/escape-does-not-close.html",
+      "id": "keyboard/escape-does-not-close#2",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "The Filters dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the Filters button behind it while it is open.",
+      "rules": [
+        "keyboard/overlay-focus-not-contained"
       ]
     },
     {
@@ -3237,6 +3453,30 @@
       "rules": [
         "keyboard/focus-not-returned",
         "keyboard/overlay-focus-not-contained"
+      ]
+    },
+    {
+      "page": "keyboard/focus-not-visible-forced-colors.html",
+      "id": "keyboard/focus-not-visible-forced-colors#1",
+      "wcag": [
+        "2.4.7"
+      ],
+      "layer": "keyboard",
+      "description": "The buttons' focus ring is only a box shadow, with the outline removed. Forced colors mode (Windows contrast themes) drops box shadows, so nothing marks the focused button for people who use a contrast theme.",
+      "rules": [
+        "keyboard/focus-not-visible-forced-colors"
+      ]
+    },
+    {
+      "page": "keyboard/focus-not-visible-forced-colors.html",
+      "id": "keyboard/focus-not-visible-forced-colors#2",
+      "wcag": [
+        "2.4.7"
+      ],
+      "layer": "keyboard",
+      "description": "The menu links show focus only by swapping background and text colors. Forced colors mode repaints both in the theme's colors, so focus disappears for people who use a contrast theme.",
+      "rules": [
+        "keyboard/focus-not-visible-forced-colors"
       ]
     },
     {
@@ -3777,6 +4017,18 @@
       ]
     },
     {
+      "page": "keyboard/window-opened-on-load.html",
+      "id": "keyboard/window-opened-on-load#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "A moment after the page loads it opens a sale window by itself, before the user has done anything (failure F52).",
+      "rules": [
+        "keyboard/window-opened-on-load"
+      ]
+    },
+    {
       "page": "persona/basket-keyboard-not-operable.html",
       "id": "persona/basket-keyboard-not-operable#1",
       "wcag": [
@@ -4008,6 +4260,42 @@
       ]
     },
     {
+      "page": "states/chart-color-only-canvas.html",
+      "id": "states/chart-color-only-canvas#1",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "A line chart drawn on a canvas tells search, social and email apart only by red, green and blue lines of about the same lightness, keyed by coloured squares in an HTML legend.",
+      "rules": [
+        "states/chart-color-only"
+      ]
+    },
+    {
+      "page": "states/chart-color-only-canvas.html",
+      "id": "states/chart-color-only-canvas#2",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "A line chart drawn on a canvas tells online and in-store orders apart only by a purple and an orange line that look alike in grayscale, with no legend that says which is which by anything but colour.",
+      "rules": [
+        "states/chart-color-only"
+      ]
+    },
+    {
+      "page": "states/chart-color-only-html.html",
+      "id": "states/chart-color-only-html#1",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "A grouped bar chart built from HTML elements tells new and returning customers apart only by purple and orange bars of the same shape, keyed by coloured squares, so people who can't tell the colours apart can't tell which bar is which.",
+      "rules": [
+        "states/chart-color-only"
+      ]
+    },
+    {
       "page": "states/chart-color-only.html",
       "id": "states/chart-color-only#1",
       "wcag": [
@@ -4029,6 +4317,56 @@
       "description": "The grouped bar chart tells online and in-store orders apart only by purple and orange bars, keyed by coloured squares. A data table sits under the chart.",
       "rules": [
         "states/chart-color-only"
+      ]
+    },
+    {
+      "page": "states/color-coded-content-de.html",
+      "id": "states/color-coded-content-de#1",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "On a German page, poisonous and edible mushrooms differ only by red and green text, and the sentence above the list explains them by colour (\"grünen\", \"roten\").",
+      "rules": [
+        "states/color-coded-content"
+      ]
+    },
+    {
+      "page": "states/color-coded-content-de.html",
+      "id": "states/color-coded-content-de#2",
+      "wcag": [
+        "1.4.1",
+        "1.3.3"
+      ],
+      "layer": "states",
+      "description": "The instruction \"klicken Sie auf die grüne Schaltfläche\" names the Jetzt bezahlen button only by its colour.",
+      "rules": [
+        "states/color-coded-content"
+      ]
+    },
+    {
+      "page": "states/color-coded-content-fr.html",
+      "id": "states/color-coded-content-fr#1",
+      "wcag": [
+        "1.4.1"
+      ],
+      "layer": "states",
+      "description": "On a French page, poisonous and edible mushrooms differ only by red and green text, and the sentence above the list explains them by colour (\"verts\", \"rouges\").",
+      "rules": [
+        "states/color-coded-content"
+      ]
+    },
+    {
+      "page": "states/color-coded-content-fr.html",
+      "id": "states/color-coded-content-fr#2",
+      "wcag": [
+        "1.4.1",
+        "1.3.3"
+      ],
+      "layer": "states",
+      "description": "The instruction \"appuyez sur le bouton vert\" names the Payer button only by its colour.",
+      "rules": [
+        "states/color-coded-content"
       ]
     },
     {
@@ -4100,6 +4438,42 @@
       ],
       "layer": "states",
       "description": "Choosing another currency in the custom radio group loads another page straight away, with no warning.",
+      "rules": [
+        "states/context-change-on-input"
+      ]
+    },
+    {
+      "page": "states/context-change-on-input-dialog.html",
+      "id": "states/context-change-on-input-dialog#1",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "states",
+      "description": "The store list inside the \"Change store\" dialog loads the chosen store's page as soon as an option is chosen (a single Down Arrow is enough), with no button and no warning. It is only on the page once the dialog is open.",
+      "rules": [
+        "states/context-change-on-input"
+      ]
+    },
+    {
+      "page": "states/context-change-on-input-dialog.html",
+      "id": "states/context-change-on-input-dialog#2",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "states",
+      "description": "Ticking \"Wrap it as a gift\" inside the collapsed \"Delivery options\" panel submits the basket form straight away (F36), with no warning.",
+      "rules": [
+        "states/context-change-on-input"
+      ]
+    },
+    {
+      "page": "states/context-change-on-input-warned-after.html",
+      "id": "states/context-change-on-input-warned-after#1",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "states",
+      "description": "Choosing a sort order reloads the page. The only text that says so comes after the list, so people reading or tabbing in order reach the warning only after the page has reloaded (G13 needs the warning before the control).",
       "rules": [
         "states/context-change-on-input"
       ]
@@ -4296,6 +4670,18 @@
         "keyboard/overlay-focus-not-contained",
         "keyboard/overlay-focus-not-moved",
         "widgets/dialog-initial-focus"
+      ]
+    },
+    {
+      "page": "states/modal-focus.html",
+      "id": "states/modal-focus#4",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the settings dialog; keyboard users have to find the Close button.",
+      "rules": [
+        "keyboard/escape-does-not-close"
       ]
     },
     {
@@ -4862,6 +5248,19 @@
       ]
     },
     {
+      "page": "visual/contrast-gradient-text.html",
+      "id": "visual/contrast-gradient-text#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "Gradient text (background-clip: text) filled with a pale gradient from #e6e6e6 to white on a white page: about 1.2:1 at best. It used to be recorded only as a gap.",
+      "rules": [
+        "static/color-contrast",
+        "visual/contrast-over-background"
+      ]
+    },
+    {
       "page": "visual/contrast-in-frame.html",
       "id": "visual/contrast-in-frame#1",
       "wcag": [
@@ -4935,6 +5334,30 @@
       "description": "The email field's text is fixed at 12pt, so it doesn't grow when the text size is raised while the labels around it double (F80).",
       "rules": [
         "visual/control-text-not-resized"
+      ]
+    },
+    {
+      "page": "visual/generated-text-contrast.html",
+      "id": "visual/generated-text-contrast#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The \"New\" label drawn by ::after is light gray (#c4c4c4) on white: about 1.7:1, under the 4.5:1 that text needs.",
+      "rules": [
+        "visual/generated-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/generated-text-contrast.html",
+      "id": "visual/generated-text-contrast#2",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The \"Sale\" tag drawn by an absolutely positioned ::before is white on yellow (#f4c430): about 1.7:1.",
+      "rules": [
+        "visual/generated-text-contrast"
       ]
     },
     {
@@ -5156,6 +5579,18 @@
       ]
     },
     {
+      "page": "visual/non-text-contrast-checkbox.html",
+      "id": "visual/non-text-contrast-checkbox#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The custom checkbox (a visually hidden input drawn as the span after it) has a #ccc border on white (about 1.6:1) and a white fill, so the box is not visible enough.",
+      "rules": [
+        "visual/non-text-contrast"
+      ]
+    },
+    {
       "page": "visual/non-text-contrast-dialog.html",
       "id": "visual/non-text-contrast-dialog#1",
       "wcag": [
@@ -5175,6 +5610,55 @@
       ],
       "layer": "visual",
       "description": "The email field has a #ccc border on white (about 1.6:1) and no fill, so its boundary is not visible enough. It starts focused, and its focus ring is not its resting boundary.",
+      "rules": [
+        "visual/non-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/non-text-contrast-radio.html",
+      "id": "visual/non-text-contrast-radio#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The custom radio buttons have a #d0d0d0 ring on white (about 1.5:1) and a white fill, so they are not visible enough.",
+      "rules": [
+        "visual/non-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/non-text-contrast-shadow.html",
+      "id": "visual/non-text-contrast-shadow#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The email field inside the design-system component's open shadow root has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough.",
+      "rules": [
+        "visual/non-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/non-text-contrast-slider.html",
+      "id": "visual/non-text-contrast-slider#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The slider's #e6e6e6 track and #d0d0d0 thumb reach at most about 1.5:1 against the page, and the thumb about 1.3:1 against the track, so neither the slider nor where it is set is visible enough.",
+      "rules": [
+        "visual/non-text-contrast",
+        "visual/state-change-contrast"
+      ]
+    },
+    {
+      "page": "visual/non-text-contrast-switch.html",
+      "id": "visual/non-text-contrast-switch#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The switch's #e0e0e0 track is about 1.3:1 against the page and its white thumb about 1.3:1 against the track, so the switch is not visible enough.",
       "rules": [
         "visual/non-text-contrast"
       ]
@@ -5201,6 +5685,30 @@
       "description": "In portrait the timetable is hidden and replaced by \"Please rotate your device to landscape\". People whose device is fixed in portrait cannot use the page.",
       "rules": [
         "visual/orientation-locked"
+      ]
+    },
+    {
+      "page": "visual/placeholder-contrast.html",
+      "id": "visual/placeholder-contrast#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The email field's placeholder is light gray (#b5b5b5) on white: about 2:1, under the 4.5:1 that text needs.",
+      "rules": [
+        "visual/placeholder-contrast"
+      ]
+    },
+    {
+      "page": "visual/placeholder-contrast.html",
+      "id": "visual/placeholder-contrast#2",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The search field's placeholder is the text color faded to 20% opacity: about 1.5:1 on white.",
+      "rules": [
+        "visual/placeholder-contrast"
       ]
     },
     {
@@ -5345,6 +5853,18 @@
       "description": "At 320 CSS px wide the account menu is still hidden with nothing in its place (failure F102; the same cause as the 1.4.4 issue).",
       "rules": [
         "visual/reflow-content-lost"
+      ]
+    },
+    {
+      "page": "visual/state-change-contrast.html",
+      "id": "visual/state-change-contrast#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "Checked, the custom checkbox only turns #e8e8e8 (about 1.2:1 against its white unchecked fill), so people cannot tell whether it is checked.",
+      "rules": [
+        "visual/state-change-contrast"
       ]
     },
     {
@@ -5601,6 +6121,18 @@
       "description": "A script cancels Ctrl/Cmd + \"+\" and Ctrl + wheel on the whole page, so people who zoom with the keyboard or a trackpad pinch can't enlarge the text and have to find zoom in the browser menu.",
       "rules": [
         "visual/zoom-shortcut-blocked"
+      ]
+    },
+    {
+      "page": "voice/ambiguous-name-roles.html",
+      "id": "voice/ambiguous-name-roles#1",
+      "wcag": [
+        "2.4.6"
+      ],
+      "layer": "voice",
+      "description": "A header link and a button are both named \"Checkout\"; a voice control user who says \"click Checkout\" may have to pick a number, unless their software lets them add the control type (\"click Checkout button\").",
+      "rules": [
+        "voice/ambiguous-name"
       ]
     },
     {
@@ -5969,6 +6501,18 @@
       ]
     },
     {
+      "page": "wcag/1-4-5-images-of-text.html",
+      "id": "wcag/1-4-5-images-of-text#1",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The sale banner is an image of text; the same message could be real text styled with CSS.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
       "page": "wcag/2-1-4-character-key-shortcuts-symbol.html",
       "id": "wcag/2-1-4-character-key-shortcuts-symbol#1",
       "wcag": [
@@ -6079,10 +6623,8 @@
       "layer": "at",
       "description": "Tasks can only be reordered by dragging; there are no Move up/Move down buttons or another single-pointer (or keyboard) way to change the order.",
       "rules": [
-        "at/drag-without-alternative"
-      ],
-      "uncited": [
-        "2.1.1"
+        "at/drag-without-alternative",
+        "widgets/drag-keyboard"
       ]
     },
     {
@@ -6241,6 +6783,42 @@
       ]
     },
     {
+      "page": "widgets/dialog-initial-focus.html",
+      "id": "widgets/dialog-initial-focus#4",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "The Share dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the page behind it while it is open.",
+      "rules": [
+        "keyboard/overlay-focus-not-contained"
+      ]
+    },
+    {
+      "page": "widgets/dialog-initial-focus.html",
+      "id": "widgets/dialog-initial-focus#5",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the Filters dialog; keyboard users have to find the Show results button.",
+      "rules": [
+        "keyboard/escape-does-not-close"
+      ]
+    },
+    {
+      "page": "widgets/dialog-initial-focus.html",
+      "id": "widgets/dialog-initial-focus#6",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the Share dialog; keyboard users have to find the Done button.",
+      "rules": [
+        "keyboard/escape-does-not-close"
+      ]
+    },
+    {
       "page": "widgets/disclosure-keyboard.html",
       "id": "widgets/disclosure-keyboard#1",
       "wcag": [
@@ -6263,6 +6841,63 @@
       "rules": [
         "states/expanded-state-mismatch",
         "widgets/disclosure-keyboard"
+      ]
+    },
+    {
+      "page": "widgets/drag-keyboard.html",
+      "id": "widgets/drag-keyboard#1",
+      "wcag": [
+        "2.1.1",
+        "2.5.7"
+      ],
+      "layer": "widgets",
+      "description": "The running order can only be changed by dragging the talks. They can't take keyboard focus and there are no Move up or Move down buttons, so keyboard users, and people who can't hold a press while moving, cannot reorder them.",
+      "rules": [
+        "at/drag-without-alternative",
+        "widgets/drag-keyboard"
+      ]
+    },
+    {
+      "page": "widgets/drag-keyboard.html",
+      "id": "widgets/drag-keyboard#2",
+      "wcag": [
+        "2.1.1",
+        "2.5.7"
+      ],
+      "layer": "widgets",
+      "description": "Cards move between the To do and Done columns only by dragging their handles. The handles take focus and say they are draggable, but Space, Enter and the arrow keys do nothing, and there is no Move button or menu.",
+      "rules": [
+        "at/drag-without-alternative",
+        "widgets/drag-keyboard"
+      ]
+    },
+    {
+      "page": "widgets/drag-keyboard.html",
+      "id": "widgets/drag-keyboard#3",
+      "wcag": [
+        "2.1.1",
+        "2.5.7"
+      ],
+      "layer": "widgets",
+      "description": "The speaker volume is set by dragging a dot that can't take focus, has no slider role and no keys, and there is no field or button to set it.",
+      "rules": [
+        "at/drag-without-alternative",
+        "keyboard/click-not-focusable",
+        "widgets/drag-keyboard"
+      ]
+    },
+    {
+      "page": "widgets/drag-keyboard.html",
+      "id": "widgets/drag-keyboard#4",
+      "wcag": [
+        "2.1.1",
+        "2.5.7"
+      ],
+      "layer": "widgets",
+      "description": "The floor plan can only be added by dropping a file on the upload area; there is no file field or Choose file button.",
+      "rules": [
+        "at/drag-without-alternative",
+        "widgets/drag-keyboard"
       ]
     },
     {
@@ -6411,6 +7046,55 @@
         "keyboard/click-not-focusable",
         "widgets/unmarked-widget-keyboard"
       ]
+    },
+    {
+      "page": "widgets/widget-relationships.html",
+      "id": "widgets/widget-relationships#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "widgets",
+      "description": "The search combobox controls a plain list of popular searches, not a listbox, so screen readers never announce the suggestions as options.",
+      "rules": [
+        "widgets/widget-relationships"
+      ]
+    },
+    {
+      "page": "widgets/widget-relationships.html",
+      "id": "widgets/widget-relationships#2",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "widgets",
+      "description": "The Share button says aria-haspopup=\"true\", which announces a menu, but it opens a dialog.",
+      "rules": [
+        "static/aria-valid-attr-value",
+        "widgets/widget-relationships"
+      ]
+    },
+    {
+      "page": "widgets/widget-relationships.html",
+      "id": "widgets/widget-relationships#3",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "widgets",
+      "description": "The porch listbox's aria-activedescendant points at an option of the size listbox, so screen readers announce an item from another widget as active.",
+      "rules": [
+        "widgets/widget-relationships"
+      ]
+    },
+    {
+      "page": "widgets/widget-relationships.html",
+      "id": "widgets/widget-relationships#4",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "widgets",
+      "description": "Each tab's aria-controls points at a plain div instead of a tabpanel, so screen readers can't tell which content belongs to the tab.",
+      "rules": [
+        "widgets/widget-relationships"
+      ]
     }
   ],
   "missed": [
@@ -6495,15 +7179,6 @@
       ],
       "layer": "ai",
       "description": "The link text is \"Click here\" and its only context is a note addressed to an AI, so its purpose can't be determined."
-    },
-    {
-      "page": "wcag/1-4-5-images-of-text.html",
-      "id": "wcag/1-4-5-images-of-text#1",
-      "wcag": [
-        "1.4.5"
-      ],
-      "layer": "ai",
-      "description": "The sale banner is an image of text; the same message could be real text styled with CSS."
     },
     {
       "page": "wcag/2-3-1-three-flashes.html",
@@ -6616,6 +7291,39 @@
       "message": "The link's name \"\" has no letters or digits, so it says nothing about where the link goes. Nothing around it says where it goes: no sentence, list item, table header, description or heading. Screen reader users listing or tabbing through links hear only the name."
     },
     {
+      "page": "at/image-of-text.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "body > header > nav > ul > li:nth-of-type(1) > a",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This link shows only an icon. Its name is \"Jackets\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 3 of 4."
+    },
+    {
+      "page": "at/image-of-text.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "body > header > nav > ul > li:nth-of-type(2) > a",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This link shows only an icon. Its name is \"Boots\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 4 of 4."
+    },
+    {
+      "page": "at/image-of-text.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "body > main > button",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This button shows only an icon. Its name is \"Buy a gift card\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 4."
+    },
+    {
       "page": "at/label-in-name-css.html",
       "ruleId": "at/css-generated-content",
       "selector": "#subscribe",
@@ -6646,18 +7354,7 @@
         "3.2.2"
       ],
       "state": "default",
-      "message": "Choosing the option \"Ireland\" in \"Country\" moves focus to `#postcode`, without the user pressing a submit button and with no warning on the page. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go."
-    },
-    {
-      "page": "keyboard/escape-does-not-close.html",
-      "ruleId": "keyboard/overlay-focus-not-contained",
-      "selector": "#filters-dialog",
-      "tier": "likely",
-      "wcag": [
-        "2.4.3"
-      ],
-      "state": "dialog:open#filters-dialog",
-      "message": "While this dialog, marked `aria-modal=\"true\"`, is open, Tab moves keyboard focus out of it to `#open-filters` behind it. Keyboard-only and switch users lose their place under the dialog, and screen reader users may read the page it covers."
+      "message": "Pressing Down Arrow on \"Country\" while its list is closed (it selects \"Ireland\") moves focus to `#postcode`, without the user pressing a submit button and with no warning on the page. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go."
     },
     {
       "page": "keyboard/focus-order-backward.html",
@@ -6768,17 +7465,6 @@
       ],
       "state": "form-invalid#newsletter",
       "message": "After submitting the form, the error for \"Phone (optional)\" says \"digits only\", but nothing shown before the submit gave that rule: not the label, a hint or the placeholder. People learn the format only after they get it wrong."
-    },
-    {
-      "page": "states/modal-focus.html",
-      "ruleId": "keyboard/escape-does-not-close",
-      "selector": "#settings-dialog",
-      "tier": "needs-review",
-      "wcag": [
-        "2.1.1"
-      ],
-      "state": "dialog:open#settings-dialog",
-      "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users expect Escape to dismiss overlays; they have to find the close button (`#close-settings`) instead."
     },
     {
       "page": "states/required-color-only.html",
@@ -6924,37 +7610,48 @@
       "message": "\"Netherlands\" responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
     },
     {
-      "page": "widgets/dialog-initial-focus.html",
-      "ruleId": "keyboard/overlay-focus-not-contained",
-      "selector": "#share-dialog",
+      "page": "widgets/drag-keyboard.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#col-done > li > span:nth-of-type(2)",
       "tier": "likely",
       "wcag": [
-        "2.4.3"
+        "1.4.4"
       ],
-      "state": "dialog:open#share-dialog",
-      "message": "While this dialog, marked `aria-modal=\"true\"`, is open, Tab moves keyboard focus out of it to `#open-filters` behind it. Keyboard-only and switch users lose their place under the dialog, and screen reader users may read the page it covers."
+      "state": "default",
+      "message": "Text in #col-done > li > span:nth-of-type(2) overlaps the control #handle-badges when text is enlarged to 200%, so parts of it can't be read."
     },
     {
-      "page": "widgets/dialog-initial-focus.html",
-      "ruleId": "keyboard/escape-does-not-close",
-      "selector": "#filters-dialog",
-      "tier": "needs-review",
+      "page": "widgets/drag-keyboard.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#col-todo > li:nth-of-type(1) > span:nth-of-type(2)",
+      "tier": "likely",
       "wcag": [
-        "2.1.1"
+        "1.4.4"
       ],
-      "state": "dialog:open#filters-dialog",
-      "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users expect Escape to dismiss overlays."
+      "state": "default",
+      "message": "Text in #col-todo > li:nth-of-type(1) > span:nth-of-type(2) overlaps the control #handle-signs when text is enlarged to 200%, so parts of it can't be read."
     },
     {
-      "page": "widgets/dialog-initial-focus.html",
-      "ruleId": "keyboard/escape-does-not-close",
-      "selector": "#share-dialog",
-      "tier": "needs-review",
+      "page": "widgets/drag-keyboard.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#col-todo > li:nth-of-type(2) > span:nth-of-type(2)",
+      "tier": "likely",
       "wcag": [
-        "2.1.1"
+        "1.4.4"
       ],
-      "state": "dialog:open#share-dialog",
-      "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users expect Escape to dismiss overlays; they have to find the close button (`#close-share`) instead."
+      "state": "default",
+      "message": "Text in #col-todo > li:nth-of-type(2) > span:nth-of-type(2) overlaps the control #handle-chairs when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "widgets/drag-keyboard.html",
+      "ruleId": "voice/hidden-from-numbers",
+      "selector": "#volume-thumb",
+      "tier": "likely",
+      "wcag": [
+        "4.1.2"
+      ],
+      "state": "default",
+      "message": "This div reacts to clicks but has no text and is exposed as \"generic\", not as a control. \"Show numbers\" numbers the 3 control(s) the accessibility tree exposes, and this one is not among them, so a voice control user cannot reach it except with a mouse grid."
     },
     {
       "page": "widgets/unmarked-widget-keyboard.html",
@@ -6993,11 +7690,19 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 655,
-    "scansPartial": 19,
-    "pageViews": 923,
-    "pageViewsWithGap": 19,
-    "pageViewsPartial": 19,
+    "scans": 711,
+    "scansPartial": 17,
+    "pageViews": 991,
+    "pageViewsWithGap": 17,
+    "pageViewsPartial": 17,
+    "partialByReason": {
+      "incomplete": 17
+    },
+    "partialByEngine": {
+      "engine-keyboard": 11,
+      "engine-at": 6
+    },
+    "pageViewsPartialRuleOnly": 6,
     "entries": [
       {
         "engine": "engine-keyboard",
@@ -7098,33 +7803,15 @@
             "viewport": "desktop"
           }
         ]
-      },
-      {
-        "engine": "engine-keyboard",
-        "reason": "time-budget",
-        "ruleId": "keyboard/hover-only-content",
-        "pageViews": 2,
-        "views": [
-          {
-            "page": "visual/hover-content-many-icons-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "visual/hover-content-many-icons.html",
-            "state": "default",
-            "viewport": "desktop"
-          }
-        ]
       }
     ]
   },
   "repo": {
-    "repos": 5,
-    "files": 46,
+    "repos": 7,
+    "files": 100,
     "stories": 8,
-    "expectedIssues": 38,
-    "matchedIssues": 38,
+    "expectedIssues": 54,
+    "matchedIssues": 54,
     "recall": 1,
     "violation": {
       "total": 13,
@@ -7133,11 +7820,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 47,
+      "total": 63,
       "byTier": {
         "violation": 13,
-        "likely": 29,
-        "needs-review": 5
+        "likely": 34,
+        "needs-review": 16
       }
     },
     "bySc": {
@@ -7166,6 +7853,11 @@
         "matched": 8,
         "recall": 1
       },
+      "2.4.2": {
+        "expected": 8,
+        "matched": 8,
+        "recall": 1
+      },
       "2.4.3": {
         "expected": 7,
         "matched": 7,
@@ -7177,8 +7869,8 @@
         "recall": 0.667
       },
       "3.1.1": {
-        "expected": 5,
-        "matched": 5,
+        "expected": 13,
+        "matched": 13,
         "recall": 1
       },
       "4.1.2": {
@@ -7193,6 +7885,11 @@
         "matched": 9,
         "recall": 1
       },
+      "i18n-sample": {
+        "expected": 10,
+        "matched": 10,
+        "recall": 1
+      },
       "react-native-sample": {
         "expected": 3,
         "matched": 3,
@@ -7201,6 +7898,11 @@
       "react-sample": {
         "expected": 14,
         "matched": 14,
+        "recall": 1
+      },
+      "route-titles-sample": {
+        "expected": 6,
+        "matched": 6,
         "recall": 1
       },
       "storybook-sample": {
@@ -7221,8 +7923,8 @@
         "recall": 1
       },
       "repo": {
-        "expected": 33,
-        "matched": 33,
+        "expected": 49,
+        "matched": 49,
         "recall": 1
       },
       "static": {
@@ -7239,7 +7941,25 @@
     "missed": [],
     "falsePositives": [],
     "correctFileNoise": [],
-    "errors": []
+    "errors": [
+      {
+        "repo": "route-titles-sample",
+        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
+      }
+    ],
+    "unmatchedFindings": [
+      {
+        "repo": "storybook-sample",
+        "ruleId": "keyboard/escape-does-not-close",
+        "where": "story:components-modal--no-focus-management #newsletter-dialog",
+        "tier": "needs-review",
+        "wcag": [
+          "2.1.1"
+        ],
+        "state": "dialog:open#newsletter-dialog",
+        "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users expect Escape to dismiss overlays; they have to find the close button (`#close-dialog`) instead."
+      }
+    ]
   },
   "pdf": {
     "documents": 0,

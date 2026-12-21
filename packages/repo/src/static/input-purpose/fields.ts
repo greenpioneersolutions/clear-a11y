@@ -20,6 +20,11 @@ export interface TemplateElement {
   children: TemplateChild[];
   /** Start of the opening tag: 1-based line, 0-based column (ESLint's report location). */
   loc: { line: number; column: number };
+  /**
+   * The parser's own node: a JSXOpeningElement, a Vue VElement or an Angular element. Rules that
+   * need more than literal attributes (an event handler's code, an imported image) read it.
+   */
+  node: AstNode;
 }
 
 /** A child: an element, literal text, or an expression whose text we can't see. */
@@ -80,6 +85,7 @@ function jsxElement(node: AstNode): TemplateElement {
     info: fromJsxOpeningElement(opening),
     children: jsxChildren((node.children ?? []) as AstNode[]),
     loc: { line: opening.loc?.start?.line ?? 1, column: opening.loc?.start?.column ?? 0 },
+    node: opening,
   };
 }
 
@@ -106,6 +112,7 @@ function vueElement(node: AstNode): TemplateElement {
     info: fromVueElement(node),
     children: vueChildren((node.children ?? []) as AstNode[]),
     loc: { line: node.loc?.start?.line ?? 1, column: node.loc?.start?.column ?? 0 },
+    node,
   };
 }
 
@@ -139,6 +146,7 @@ function angularElement(node: AstNode): TemplateElement {
     info: fromAngularElement(node),
     children: angularChildren((node.children ?? []) as AstNode[]),
     loc: { line: (start?.line ?? 0) + 1, column: start?.col ?? 0 },
+    node,
   };
 }
 

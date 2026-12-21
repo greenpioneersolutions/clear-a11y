@@ -21,6 +21,7 @@ import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
 import { loadGuidepup, readAloud } from './guidepup.js';
+import { addOrderScreenshots } from './order-shots.js';
 import { Prober } from './probes.js';
 import { probeToggles } from './toggle-probes.js';
 import { probeTransientMessages } from './transient-messages.js';
@@ -112,6 +113,9 @@ export function createAtEngine(): Engine {
       const switcher = phases.buttons ? await findLanguageSwitcher(ctx, config) : null;
       if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));
+      // Crops for the reading-order findings, taken before any probe changes the page so the
+      // item boxes still match the screen.
+      await addOrderScreenshots(ctx, findings);
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {

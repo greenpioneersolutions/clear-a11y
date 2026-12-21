@@ -1,0 +1,31 @@
+{
+  "page": "widgets/tree-state.html",
+  "title": "Project files: tree view that misreports names and state",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/tree-state#1",
+      "wcag": ["4.1.2"],
+      "selector": "#folder-src",
+      "layer": "widgets",
+      "description": "Right Arrow, Enter and a click open the src folder on screen, but aria-expanded stays \"false\", so screen readers announce the folder as closed while its files are shown.",
+      "ruleId": "widgets/tree-keyboard"
+    },
+    {
+      "id": "widgets/tree-state#2",
+      "wcag": ["4.1.2"],
+      "selector": "#item-starred",
+      "layer": "widgets",
+      "description": "The Starred item shows only a star icon (hidden from assistive technology) and has no text, label or title, so screen readers announce an empty tree item.",
+      "ruleId": "widgets/tree-keyboard"
+    },
+    {
+      "id": "widgets/tree-state#3",
+      "wcag": ["4.1.2"],
+      "selector": "#item-license | #item-readme",
+      "layer": "widgets",
+      "description": "Down and Up Arrow move the selected look with focus, but aria-selected=\"true\" stays on README.md, so screen readers announce README.md as the selected file whichever file looks selected.",
+      "ruleId": "widgets/tree-keyboard"
+    }
+  ]
+}

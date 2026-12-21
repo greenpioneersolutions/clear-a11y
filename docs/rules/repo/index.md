@@ -4,7 +4,7 @@ engine: repo-eslint
 
 # Repo rules (static source lint)
 
-The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose and page-language rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
+The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose, page-language, context-change and images-of-text rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
 
 Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
@@ -50,11 +50,24 @@ Four rules of our own check the `lang` of the page's root element where it is se
 - `repo/page-language/html-lang-invalid` (3.1.1, `likely`, `violation` on a literal `<html>`): a value that isn't a valid language tag, such as `en_US` or `english`. The finding's fix names the tag to use when it can tell (`lang="en-US"`).
 - `repo/page-language/html-lang-hard-coded` (3.1.1, `needs-review`): an app set up for two or more languages (its i18n config or its message files) whose `lang` is written in as one of them, with no code that sets it from the active locale.
 
+## Changes of context (3.2.1, 3.2.2)
+
+Two rules of our own read the change and focus handlers of JSX and Vue templates, and follow them into the file's own functions, up to three calls deep. See [Changes of context in source](context-change.md).
+
+- `repo/context-change/on-input` (3.2.2, `needs-review`): a `<select>`, checkbox or radio button whose change handler loads another page, opens a window or submits the form. The question: does text before the control say that changing it does this?
+- `repo/context-change/on-focus` (3.2.1, `likely`): any element whose focus handler does one of those things.
+
+## Images of text (1.4.5)
+
+One rule of our own reads `<img>`, `<input type="image">` and next/image's `<Image>` in JSX, Vue and Angular templates, finds the image file their source names, and uses the markup signals of the runtime rule [`at/image-of-text`](../at/image-of-text.md) that source can show. See [Images of text in source](images-of-text.md).
+
+- `repo/images-of-text/image-of-text` (1.4.5, `needs-review`): an SVG file in the repo that draws words, the only content of a link, button or heading with a file name that says text, alt text that is a printed sentence on a heading or button image, or a file name that says text (`btn-subscribe.png`, `heading-offers.png`). Logos, photos, icons and charts are left out.
+
 ## Why lint isn't enough on its own
 
 Lint sees the markup you write, not what renders: props passed in by callers, CSS, focus movement, announcements and reflow are invisible to it. Scan the running app's URL for those, and treat repo findings as early warnings with exact file and line.
 
 ## Fixtures
 
-- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
+- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/`, `fixtures/repos/context-images-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
 - Expected findings: `fixtures/repos/<name>/expected.json`

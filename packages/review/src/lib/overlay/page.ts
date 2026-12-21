@@ -5,6 +5,7 @@ import type {
   OverlayFocusStop,
   OverlayItem,
   OverlayMessage,
+  OverlayPageStop,
 } from './types.js';
 
 /**
@@ -50,7 +51,11 @@ export function reviewOverlay(config: OverlayConfig): void {
   let trailVia: ('key' | 'pointer' | 'other')[] = [];
   let lastInput: 'key' | 'pointer' | null = null;
   const TRAIL_MAX = 100;
-  let view: 'item' | 'manual' = 'item';
+  /** The page stop on screen, in a review that walks a WCAG-EM sample (#183 item 4). */
+  let stop: OverlayPageStop | null = null;
+  /** The view a new issue returns to: the finding or the page stop. */
+  let base: 'item' | 'page' = 'item';
+  let view: 'item' | 'manual' | 'page' = 'item';
   let picking = false;
   let busy = false;
   let corner: 'br' | 'bl' | 'tr' | 'tl' | null = null;
@@ -230,6 +235,39 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         <li>New issue on the focused element: Alt+Shift+M</li>
         <li>Move panel: Alt+Shift+O. Hide or show panel: Alt+Shift+H</li>
       </ul></details>
+    </section>
+    <section class="page-view" hidden aria-labelledby="cr-page-h">
+      <h3 id="cr-page-h" tabindex="-1"></h3>
+      <p class="notice page-notice" hidden></p>
+      <p><strong>Page:</strong> <code class="page-url"></code></p>
+      <p class="page-why"></p>
+      <p class="page-template"></p>
+      <p class="page-found"></p>
+      <p class="question">Check what the scan can't judge on this page: read it, use it with the keyboard and zoom in. Log each barrier with New issue. Have you reviewed this page?</p>
+      <p class="warn page-warn" hidden></p>
+      <p class="saved page-saved" hidden></p>
+      <details class="ctx sample-list">
+        <summary class="sample-sum">The sample</summary>
+        <table class="ctx-table">
+          <caption>Sampled pages in review order, with their template</caption>
+          <thead><tr><th scope="col">Page</th><th scope="col">Template</th><th scope="col">Status</th></tr></thead>
+          <tbody class="sample-rows"></tbody>
+        </table>
+        <p class="sample-more" hidden></p>
+      </details>
+      <label for="cr-pnote">Note on this page (optional)</label>
+      <textarea id="cr-pnote" rows="2" aria-keyshortcuts="Alt+Shift+N"></textarea>
+      <div class="actions" role="group" aria-label="This page">
+        <button type="button" class="primary" data-act="page-reviewed" aria-keyshortcuts="Alt+Shift+A">Page reviewed</button>
+        <button type="button" data-act="page-skipped" aria-keyshortcuts="Alt+Shift+S">Not now</button>
+      </div>
+      <p class="keys">Keys: A or S in this panel; Alt+Shift+A or S anywhere.</p>
+      <div class="more">
+        <button type="button" data-act="back" aria-keyshortcuts="Alt+Shift+B">Previous</button>
+        <button type="button" data-act="manual" aria-keyshortcuts="Alt+Shift+M">New issue</button>
+        <button type="button" data-act="move" aria-keyshortcuts="Alt+Shift+O">Move panel</button>
+        <button type="button" data-act="finish">Finish</button>
+      </div>
     </section>
     <section class="manual-view" hidden aria-labelledby="cr-manual-h">
       <h3 id="cr-manual-h" tabindex="-1">New issue</h3>
@@ -652,19 +690,23 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
 
   const setBusy = (value: boolean) => {
     busy = value;
-    root?.querySelectorAll('.item-view button[data-act]').forEach((b) => {
-      if (value) b.setAttribute('aria-disabled', 'true');
-      else b.removeAttribute('aria-disabled');
-    });
+    root
+      ?.querySelectorAll('.item-view button[data-act], .page-view button[data-act]')
+      .forEach((b) => {
+        if (value) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      });
   };
 
-  const showView = (next: 'item' | 'manual', focus: boolean) => {
+  const showView = (next: 'item' | 'manual' | 'page', focus: boolean) => {
     view = next;
     const itemView = q('.item-view');
+    const pageView = q('.page-view');
     const manualView = q('.manual-view');
     if (itemView) itemView.hidden = next !== 'item';
+    if (pageView) pageView.hidden = next !== 'page';
     if (manualView) manualView.hidden = next !== 'manual';
-    if (focus) q(next === 'item' ? '#cr-title' : '#cr-manual-h')?.focus();
+    if (focus) q(next === 'manual' ? '#cr-manual-h' : '#cr-title')?.focus();
     placeFresh = true;
     schedule();
   };
@@ -718,13 +760,31 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
     schedule();
   };
 
-  const act = (action: string, fromPanel: boolean) => {
-    if (!item) return;
+  const act = (requested: string, fromPanel: boolean) => {
+    if (!item && !stop) return;
+    // At a page stop, the agree and skip keys mark the page; disagree means nothing there.
+    let action = requested;
+    if (view === 'page') {
+      if (requested === 'confirmed') action = 'page-reviewed';
+      else if (requested === 'skipped') action = 'page-skipped';
+      else if (requested === 'rejected') return;
+    }
     switch (action) {
+      case 'page-reviewed':
+      case 'page-skipped': {
+        if (busy || view !== 'page' || !stop) return;
+        const note = (q<HTMLTextAreaElement>('#cr-pnote')?.value ?? '').trim();
+        refocus = fromPanel;
+        setBusy(true);
+        const status = action === 'page-reviewed' ? 'reviewed' : 'skipped';
+        announce(status === 'reviewed' ? 'Page marked reviewed. Saving.' : 'Moving on. Saving.');
+        send({ type: 'page', url: stop.url, status, ...(note ? { note } : {}) });
+        return;
+      }
       case 'confirmed':
       case 'rejected':
       case 'skipped': {
-        if (busy || view !== 'item') return;
+        if (busy || view !== 'item' || !item) return;
         const note = (q<HTMLTextAreaElement>('#cr-note')?.value ?? '').trim();
         refocus = fromPanel;
         setBusy(true);
@@ -750,7 +810,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         return;
       }
       case 'back':
-        if (busy || view !== 'item') return;
+        if (busy || view === 'manual') return;
         refocus = fromPanel;
         setBusy(true);
         send({ type: 'back' });
@@ -762,8 +822,8 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         send({ type: 'finish' });
         return;
       case 'note':
-        showView('item', false);
-        q('#cr-note')?.focus();
+        showView(base, false);
+        q(base === 'page' ? '#cr-pnote' : '#cr-note')?.focus();
         return;
       case 'manual':
         openManual(lastPageFocus);
@@ -824,7 +884,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       }
       case 'cancel-manual':
         picked = null;
-        showView('item', true);
+        showView(base, true);
         announce('New issue cancelled.');
         return;
     }
@@ -862,7 +922,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
     } else if (
       fromPanel &&
       !typing &&
-      view === 'item' &&
+      view !== 'manual' &&
       !e.altKey &&
       !e.ctrlKey &&
       !e.metaKey &&
@@ -940,6 +1000,8 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
     show(next) {
       mount();
       item = next;
+      stop = null;
+      base = 'item';
       picked = null;
       if (picking) stopPicking(null);
       target = find(next.selector);
@@ -1038,9 +1100,68 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       setBusy(false);
       announce(value);
     },
+    showPage(next) {
+      mount();
+      item = null;
+      stop = next;
+      base = 'page';
+      picked = null;
+      if (picking) stopPicking(null);
+      target = null;
+      text('#cr-title', `Item ${next.position} of ${next.total}`);
+      text('#cr-page-h', `Sampled page ${next.n} of ${next.of}`);
+      text('.page-url', next.page);
+      text('.page-why', next.why);
+      text('.page-template', next.template);
+      text('.page-found', next.found);
+      const warn = q('.page-warn');
+      if (warn) {
+        warn.hidden = !next.stateNote;
+        warn.textContent = next.stateNote ?? '';
+      }
+      const saved = q('.page-saved');
+      if (saved) {
+        saved.hidden = !next.review;
+        saved.textContent = next.review
+          ? `You marked this page ${next.review.status === 'reviewed' ? 'reviewed' : 'not reviewed and moved on'}. Choose again to change it.`
+          : '';
+      }
+      const notice = q('.page-notice');
+      if (notice) {
+        notice.hidden = !next.notice;
+        notice.textContent = next.notice ?? '';
+      }
+      const rows = q('.sample-rows');
+      clear(rows);
+      for (const r of next.sample.rows) {
+        const tr = make('tr', r.current ? 'here' : '');
+        const page = make('th', '', r.page);
+        page.setAttribute('scope', 'row');
+        if (r.current) page.appendChild(make('span', 'ctx-note', 'This page'));
+        tr.append(page, make('td', '', r.template), make('td', '', r.status));
+        rows?.appendChild(tr);
+      }
+      const total = next.sample.rows.length + next.sample.more;
+      text('.sample-sum', `The sample (${times(total, 'page', 'pages')})`);
+      moreText(q('.sample-more'), next.sample.more, 'sampled pages, listed in the audit report');
+      const note = q<HTMLTextAreaElement>('#cr-pnote');
+      if (note) note.value = next.review?.note ?? '';
+      const mnote = q<HTMLTextAreaElement>('#cr-mnote');
+      if (mnote) mnote.value = '';
+      setBusy(false);
+      const first = !shownOnce;
+      shownOnce = true;
+      showView('page', first || refocus);
+      refocus = false;
+      announce(
+        `${next.notice ? `${next.notice} ` : ''}Item ${next.position} of ${next.total}, ${next.pending} left. Sampled page ${next.n} of ${next.of}: ${next.page}. ${next.why} ${next.found} Check the rest of the page by hand, then mark it reviewed.`,
+        'item',
+      );
+      schedule();
+    },
     manualDone(value) {
       picked = null;
-      showView('item', true);
+      showView(base, true);
       announce(value);
     },
     picked: () => picked,
@@ -1070,6 +1191,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       host = null;
       root = null;
       item = null;
+      stop = null;
       delete win[config.global];
     },
   };
@@ -1081,7 +1203,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
   window.addEventListener('resize', onResize);
   // Layout can move without scroll or resize (late content, animations): re-place now and then.
   timer = window.setInterval(() => {
-    if (item) schedule();
+    if (item || stop) schedule();
   }, 400);
   Object.defineProperty(win, config.global, { value: api, configurable: true });
   send({ type: 'ready' });

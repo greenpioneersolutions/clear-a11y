@@ -62,7 +62,9 @@
 
       <!-- Seeded barrier 3 (2.1.1 and 2.5.7, likely): a volume control built from a draggable
            thumb. The thumb can't take focus, has no role and no keys, and there is no field or
-           button to set the volume. -->
+           button to set the volume.
+           Also a barrier: with no role or name, the thumb is exposed as a plain element, so it isn't
+           announced as a control and voice control's "show numbers" skips it (4.1.2). -->
       <section aria-labelledby="volume-heading">
         <h2 id="volume-heading">Hall speaker volume</h2>
         <p>Drag the dot to set the volume: <output id="volume-value">0</output>%.</p>

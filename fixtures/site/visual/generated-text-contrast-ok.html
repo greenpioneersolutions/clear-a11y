@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoes: readable labels added with CSS</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { margin-bottom: 16px; }
+      h2 { margin: 0; font-size: 1.25rem; }
+      p { margin: 4px 0 0; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+      /* Correct pattern for visual/generated-text-contrast.html. Text drawn by ::before and ::after
+         with a contrast ratio of at least 4.5:1: the "New" labels are #595959 on white (7:1, and
+         one measurement stands for all three, #188), the "Sale" tag is white on #1a5fb4 (6.4:1).
+         Generated content that is not words is not measured as text: the step numbers (a
+         counter) and the required-field star. As on the barrier page, the HTML has a visually
+         hidden copy of each label, so the CSS text has an empty alternative (`/ ""`). */
+      [data-badge]::after { content: " " attr(data-badge) / ""; color: #595959; font-size: 0.875rem; font-weight: 600; }
+      .card { position: relative; padding: 40px 16px 16px; border: 1px solid #595959; border-radius: 6px; margin-bottom: 16px; }
+      .card::before { content: attr(data-tag) / ""; position: absolute; top: 8px; left: 16px; padding: 0 6px; background: #1a5fb4; color: #fff; font-size: 0.875rem; font-weight: 600; }
+      ol { counter-reset: step; list-style: none; padding: 0; }
+      ol li::before { counter-increment: step; content: counter(step) ". "; color: #595959; }
+      .required::after { content: " *"; color: #a4001d; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail shoes</h1>
+      <ul>
+        <li>
+          <h2 data-badge="New">Ridge Runner<span class="visually-hidden"> (new)</span></h2>
+          <p>Grippy outsole for wet rock.</p>
+        </li>
+        <li>
+          <h2 data-badge="New">Dune Glide<span class="visually-hidden"> (new)</span></h2>
+          <p>Light and quick on sand and gravel.</p>
+        </li>
+        <li>
+          <h2 data-badge="New">Scree Grip<span class="visually-hidden"> (new)</span></h2>
+          <p>Stiff toe for loose ground.</p>
+        </li>
+      </ul>
+      <article class="card" id="fell-card" data-tag="Sale">
+        <h2>Fell Pro<span class="visually-hidden"> (on sale)</span></h2>
+        <p>Now 25 percent off.</p>
+      </article>
+      <h2>How to choose a size</h2>
+      <ol>
+        <li>Measure your foot in the evening.</li>
+        <li>Add one centimetre for thick socks.</li>
+      </ol>
+      <p class="required">Your shoe size</p>
+    </main>
+  </body>
+</html>

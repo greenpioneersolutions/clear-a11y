@@ -83,6 +83,9 @@ describe('HTML report dogfood (integration)', () => {
     expect(source.findings.some((f) => f.ruleId === READING_ORDER)).toBe(true);
     expect(html).toContain('<figure class="order-compare">');
     expect(html).toContain('<span class="oc-tag oc-moved">');
+    // The reading-order crop with each item's number drawn on it (#199 item 6).
+    expect(html).toContain('<div class="ob-canvas"><img src="data:image/png;base64,');
+    expect(html).toContain('<span class="ob-num" data-n="1" aria-hidden="true"');
     const sarif = JSON.parse(await readFile(join(out, 'report.sarif'), 'utf-8'));
     expect(sarif.runs[0].results).toHaveLength(source.findings.length);
   });

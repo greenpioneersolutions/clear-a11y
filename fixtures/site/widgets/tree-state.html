@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Project files: tree view that misreports names and state</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='tree'], [role='group'] { list-style: none; margin: 0; padding-left: 1.25rem; }
+      [role='tree'] { padding-left: 0; }
+      [role='treeitem'] { padding: 0.15rem 0.25rem; cursor: pointer; }
+      [role='treeitem'] svg { vertical-align: middle; }
+      /* The selection and the open folder follow classes, not aria-selected and aria-expanded. */
+      [role='treeitem'].is-selected { background: #dbe7f7; }
+      [role='treeitem'] > [role='group'] { display: none; }
+      [role='treeitem'].is-open > [role='group'] { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Project files</h1>
+      <!-- Seeded barriers (4.1.2):
+           1. Right Arrow (or Enter, or a click) opens the src folder on screen, but aria-expanded
+              stays "false".
+           2. The Starred item shows only a star icon: it has no text, label or title, so it has no
+              name.
+           3. Down and Up Arrow move the selected look (the blue background) with focus, but
+              aria-selected="true" stays on README.md.
+           Keyboard navigation itself follows the ARIA Authoring Practices tree view pattern. -->
+      <ul id="project" role="tree" aria-label="Project files">
+        <li id="item-readme" role="treeitem" aria-selected="true" class="is-selected" tabindex="0">README.md</li>
+        <li id="item-license" role="treeitem" aria-selected="false" tabindex="-1">LICENSE</li>
+        <li id="folder-src" role="treeitem" aria-expanded="false" aria-selected="false" tabindex="-1">
+          <span>src</span>
+          <ul role="group">
+            <li id="file-index" role="treeitem" aria-selected="false" tabindex="-1">index.ts</li>
+            <li id="file-app" role="treeitem" aria-selected="false" tabindex="-1">app.ts</li>
+          </ul>
+        </li>
+        <li id="item-starred" role="treeitem" aria-selected="false" tabindex="-1">
+          <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1l2.2 4.5 4.8.7-3.5 3.4.8 4.9L8 12.2l-4.3 2.3.8-4.9L1 6.2l4.8-.7z" /></svg>
+        </li>
+      </ul>
+    </main>
+    <script>
+      const tree = document.getElementById('project');
+      const all = () => [...tree.querySelectorAll('[role=treeitem]')];
+      const visibleItems = () => all().filter((i) => i.offsetParent !== null);
+      const isBranch = (item) => item.hasAttribute('aria-expanded');
+      const isOpen = (item) => item.classList.contains('is-open');
+      function focusItem(item) {
+        for (const i of all()) {
+          i.tabIndex = i === item ? 0 : -1;
+          // Seeded barrier 3: the selected look moves, aria-selected never does.
+          i.classList.toggle('is-selected', i === item);
+        }
+        item.focus();
+      }
+      // Seeded barrier 1: only the class changes; aria-expanded is never updated.
+      const toggle = (item) => item.classList.toggle('is-open');
+      function move(delta) {
+        const items = visibleItems();
+        const next = items[items.indexOf(document.activeElement) + delta];
+        if (next) focusItem(next);
+      }
+      tree.addEventListener('click', (event) => {
+        const item = event.target.closest('[role=treeitem]');
+        if (!item) return;
+        if (isBranch(item)) toggle(item);
+        focusItem(item);
+        event.stopPropagation();
+      });
+      tree.addEventListener('keydown', (event) => {
+        const item = event.target.closest('[role=treeitem]');
+        if (!item) return;
+        const parent = item.parentElement.closest('[role=treeitem]');
+        if (event.key === 'ArrowDown') move(1);
+        else if (event.key === 'ArrowUp') move(-1);
+        else if (event.key === 'ArrowRight' && isBranch(item) && !isOpen(item)) toggle(item);
+        else if (event.key === 'ArrowRight' && isBranch(item)) move(1);
+        else if (event.key === 'ArrowLeft' && isBranch(item) && isOpen(item)) toggle(item);
+        else if (event.key === 'ArrowLeft' && parent) focusItem(parent);
+        else if (event.key === 'Enter' && isBranch(item)) toggle(item);
+        else return;
+        event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

@@ -190,6 +190,7 @@ clear-a11y review .clear-a11y/report.json --import-answers clear-a11y-review-ans
 clear-a11y review .clear-a11y/review/<session id> --export-missed missed-drafts   # fixture drafts of issues you logged
 clear-a11y review audit-2/report.json --out .clear-a11y        # after a retest: earlier verdicts carry over where nothing changed
 clear-a11y review .clear-a11y/review/<session id> --reopen-carried                 # ask the carried questions again
+clear-a11y review .clear-a11y/report.json --sample .clear-a11y/sample/sample.json   # walk a WCAG-EM page sample, page by page
 ```
 
 See [Guided review](/guides/review/).

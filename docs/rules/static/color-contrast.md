@@ -17,7 +17,9 @@ Text whose color is too close to the color behind it. For each piece of visible 
 
 Light gray body text (`#999` on white is 2.85:1), white text on a bright orange or green button, and placeholder-style hints used as real text are the usual findings.
 
-When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. When the visual layer runs, it measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when it can verify that the text passes, the question is dropped.
+When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. When the visual layer runs, it measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when it can verify that the text passes, the question is dropped. That includes gradient text (`background-clip: text`, axe's "background gradient"). On text-heavy pages the visual layer measures one text element of each color pair first and goes past its 40-candidate default while time allows, so fewer of these questions are left open (#188).
+
+axe doesn't check placeholder text or text added with CSS `::before`/`::after` at all. The visual layer measures both: [`visual/placeholder-contrast`](../visual/placeholder-contrast.md) and [`visual/generated-text-contrast`](../visual/generated-text-contrast.md).
 
 axe also asks when an element shows only symbols, such as an arrow link (`→`) or a check mark (`✓`): "only non-text characters". WCAG counts characters used as symbols as non-text content, so the bar is the 3:1 of SC 1.4.11, not 4.5:1. The visual layer measures those symbols on any background ([`visual/symbol-contrast`](../visual/symbol-contrast.md)): at 3:1 or more the question is dropped, and below 3:1 it becomes a measured finding.
 

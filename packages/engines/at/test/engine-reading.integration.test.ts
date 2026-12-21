@@ -83,6 +83,52 @@ describe('engine-at (integration, reading)', () => {
       });
     });
 
+    it("records each item's box and takes a crop around them, for the report's numbers (#199)", async () => {
+      const cases: Array<[string, string, string]> = [
+        ['at/reading-order.html', 'at/reading-order', 'spokenOrder'],
+        ['at/reading-order-float-columns.html', 'at/reading-order', 'spokenOrder'],
+        ['at/announcement-order.html', 'at/announcement-order', 'spokenParts'],
+        ['at/layout-table-reading-order.html', 'at/layout-table-reading-order', 'linearReading'],
+      ];
+      for (const [page, ruleId, order] of cases) {
+        const f = (await scan(page)).find((x) => x.ruleId === ruleId);
+        const data = f?.evidence.data ?? {};
+        const boxes = data['itemBoxes'] as Array<{
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        }>;
+        const read = data[order] as string[];
+        expect(boxes, page).toHaveLength(Math.min(read.length, 30));
+        for (const b of boxes) {
+          expect(b.width, page).toBeGreaterThan(0);
+          expect(b.height, page).toBeGreaterThan(0);
+        }
+        expect(f?.evidence.screenshot, page).toMatch(/^memory:/);
+        const clip = data['screenshotClip'] as {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        };
+        // The crop holds every box.
+        for (const b of boxes) {
+          expect(b.x, page).toBeGreaterThanOrEqual(clip.x);
+          expect(b.y, page).toBeGreaterThanOrEqual(clip.y);
+          expect(b.x + b.width, page).toBeLessThanOrEqual(clip.x + clip.width);
+          expect(b.y + b.height, page).toBeLessThanOrEqual(clip.y + clip.height);
+        }
+      }
+      // Off with screenshots.
+      const off = (
+        await scan('at/reading-order.html', { config: { output: { screenshots: false } } })
+      ).find((x) => x.ruleId === 'at/reading-order');
+      expect(off?.evidence.screenshot).toBeUndefined();
+      expect(off?.evidence.data?.['screenshotClip']).toBeUndefined();
+      expect(off?.evidence.data?.['itemBoxes']).toBeDefined();
+    });
+
     it('can be turned off', async () => {
       expect(
         await virtual('at/heading-outline.html', {

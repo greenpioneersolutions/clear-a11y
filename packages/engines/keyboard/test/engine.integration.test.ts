@@ -108,6 +108,13 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'keyboard/hover-only-content-ok.html',
+      // Tooltips drawn with CSS generated content that show on focus too, a link effect that
+      // draws its own text again, and an arrow (#193).
+      'keyboard/hover-only-content-css-ok.html',
+      // Titles that repeat visible text, and an abbreviation expanded with abbr title (#193).
+      'keyboard/title-only-content-ok.html',
+      // An abbr title on a correct-pattern page of another engine.
+      'visual/link-color-only-ok.html',
       'keyboard/double-click-only-ok.html',
       'keyboard/click-not-focusable-delegated-ok.html',
       'wcag/1-2-2-captions-ok.html',
@@ -1333,6 +1340,33 @@ describe('engine-keyboard (integration)', () => {
       expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
     });
 
+    it('reads tooltips drawn with CSS generated content from the stylesheets', async () => {
+      const findings = await scan('keyboard/hover-only-content-css.html');
+      const status = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#draft-status',
+      });
+      expect(status.tier).toBe('likely');
+      expect(status.evidence.data).toMatchObject({
+        source: 'css-generated-content',
+        keyboardTarget: 'none',
+        shownOnFocus: false,
+        shownText: 'Saved 2 hours ago. Drafts are deleted after 28 days.',
+      });
+      const del = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#delete-draft',
+      });
+      expect(del.tier).toBe('likely');
+      expect(del.evidence.data).toMatchObject({
+        source: 'css-generated-content',
+        keyboardTarget: 'self',
+        focused: '#delete-draft',
+        shownOnFocus: false,
+      });
+      expect(del.message).toContain("You can't undo this.");
+    });
+
     it('does nothing with keyboard.maxHoverContentProbes: 0', async () => {
       const fx = await harness.open('keyboard/hover-only-content.html', {
         config: { keyboard: { maxHoverContentProbes: 0 } },
@@ -1340,6 +1374,29 @@ describe('engine-keyboard (integration)', () => {
       const findings = await createKeyboardEngine().run(fx.ctx);
       await fx.close();
       expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
+    });
+  });
+
+  describe('text kept in title tooltips the keyboard cannot reach (#193)', () => {
+    it('asks about titles whose words are nowhere on screen', async () => {
+      const findings = await scan('keyboard/title-only-content.html');
+      const fee = expectFinding(findings, {
+        ruleId: 'keyboard/title-only-content',
+        selector: '#fee-note',
+      });
+      expect(fee.tier).toBe('needs-review');
+      expect(fee.question?.endsWith('?')).toBe(true);
+      expect(fee.evidence.data).toMatchObject({
+        title: 'The fee is waived if you hold a Blue Badge.',
+        sameTitle: 1,
+      });
+      expectFinding(findings, { ruleId: 'keyboard/title-only-content', selector: '#zone-badge' });
+    });
+
+    it('leaves a close control in a hidden panel alone', async () => {
+      expectNoFinding(await scan('keyboard/overlay-without-role.html'), {
+        ruleId: 'keyboard/title-only-content',
+      });
     });
   });
 

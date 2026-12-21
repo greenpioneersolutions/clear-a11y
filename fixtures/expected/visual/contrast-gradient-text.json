@@ -1,0 +1,15 @@
+{
+  "page": "visual/contrast-gradient-text.html",
+  "title": "Summer sale: pale gradient text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/contrast-gradient-text#1",
+      "wcag": ["1.4.3"],
+      "selector": "#sale-title",
+      "layer": "visual",
+      "description": "Gradient text (background-clip: text) filled with a pale gradient from #e6e6e6 to white on a white page: about 1.2:1 at best. It used to be recorded only as a gap.",
+      "ruleId": "visual/contrast-over-background"
+    }
+  ]
+}

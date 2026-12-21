@@ -15,10 +15,12 @@ export * from './lib/audit.js';
 export { auditTitle, renderAuditHtml } from './lib/audit-html.js';
 export * from './lib/store.js';
 export * from './lib/states.js';
+export * from './lib/sample.js';
 export {
   runLiveReview,
   installOverlay,
   showInOverlay,
+  showPageInOverlay,
   overlayConfig,
   toOverlayItem,
   carriedNotice,
@@ -26,6 +28,7 @@ export {
   type LiveReviewOptions,
   type LiveReviewResult,
   type ShowEvent,
+  type ShowPageEvent,
 } from './lib/live.js';
 export { reviewOverlay } from './lib/overlay/page.js';
 export * from './lib/overlay/types.js';

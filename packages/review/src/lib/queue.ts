@@ -1,5 +1,6 @@
 import { groupByInstance, type Finding, type InstanceGroup, type Tier } from '@clear-a11y/core';
 import type { QueueGroup, QueueItem, ReviewSession } from './schema.js';
+import { samplePageOrder } from './sample.js';
 import { inScope } from './session.js';
 
 /** Review order inside a page state: the least certain findings first, violations last. */
@@ -29,8 +30,16 @@ export function groupOf(f: Finding): PageGroup {
  * 2. Within a page: viewport, then the default state before other states (each state opened once).
  * 3. Within a page state: `needs-review`, then `likely`, then `violation` (a quick confirm).
  * So every page is navigated to once, and the questions only a person can answer come first.
+ *
+ * With `walkOrder` (the pages of a WCAG-EM sample, #183 item 4), pages come in that order instead,
+ * so the tester walks the sample as it was proposed; pages not in it come after.
  */
-export function orderFindings(findings: readonly Finding[]): Finding[] {
+export function orderFindings(
+  findings: readonly Finding[],
+  walkOrder?: readonly string[],
+): Finding[] {
+  const walk = new Map((walkOrder ?? []).map((url, i) => [url, i] as const));
+  const walkPos = (url: string) => (walkOrder ? (walk.get(url) ?? walk.size) : 0);
   const pageOrder = new Map<string, number>();
   const pageRank = new Map<string, number>();
   const stateOrder = new Map<string, number>();
@@ -46,6 +55,7 @@ export function orderFindings(findings: readonly Finding[]): Finding[] {
   });
   const indexed = findings.map((f, i) => ({ f, i }));
   const keyOf = (f: Finding): number[] => [
+    walkPos(f.page.url),
     pageRank.get(f.page.url) ?? 0,
     pageOrder.get(f.page.url) ?? 0,
     viewportOrder.get(`${f.page.url}|${f.page.viewport}`) ?? 0,
@@ -72,7 +82,9 @@ export function orderFindings(findings: readonly Finding[]): Finding[] {
  * review order too, so the first one is on the page the tester reaches first.
  */
 export function reviewGroups(session: ReviewSession): InstanceGroup[] {
-  return groupByInstance(orderFindings(inScope(session))).filter((g) => g.findings.length > 1);
+  return groupByInstance(orderFindings(inScope(session), samplePageOrder(session))).filter(
+    (g) => g.findings.length > 1,
+  );
 }
 
 /** The finding judged for a group: the one recorded in its decision, else the first in order. */
@@ -93,7 +105,7 @@ export interface QueueOptions {
 
 /** In-scope findings in review order, with their verdicts so far and their group, if any. */
 export function buildQueue(session: ReviewSession, options: QueueOptions = {}): QueueItem[] {
-  const ordered = orderFindings(inScope(session));
+  const ordered = orderFindings(inScope(session), samplePageOrder(session));
   const groupOfFinding = new Map<string, QueueGroup>();
   /** Instances covered by their group's representative: not queued. */
   const hidden = new Set<string>();

@@ -6,6 +6,8 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
+import { contextChangePlugin } from './context-change/plugin.js';
+import { imagesOfTextPlugin, type ImagesOfTextSettings } from './images-of-text/plugin.js';
 import { inputPurposePlugin } from './input-purpose/plugin.js';
 import { pageLanguagePlugin, type PageLanguageSettings } from './page-language/plugin.js';
 import { reactNativePlugin } from './react-native/plugin.js';
@@ -53,8 +55,34 @@ const jsxLanguageOptions: Linter.LanguageOptions = {
   parserOptions: { ecmaFeatures: { jsx: true } },
 };
 
-/** JSX/TSX (React, Preact, Next, CRA). `pageLanguage` says whether Next.js sets `lang` (i18n). */
-export function jsxConfig(pageLanguage: PageLanguageSettings = {}): Linter.Config[] {
+/**
+ * Our images-of-text rule, for the files of one template syntax. `images` carries the words each
+ * SVG file in the repo draws (`svgTextFiles`), under its own settings key.
+ */
+function imagesOfTextConfig(
+  name: string,
+  files: string[],
+  images: ImagesOfTextSettings,
+  languageOptions?: Linter.LanguageOptions,
+): Linter.Config {
+  return {
+    name: `clear-a11y/images-of-text-${name}`,
+    files,
+    plugins: { 'images-of-text': imagesOfTextPlugin },
+    ...(languageOptions ? { languageOptions } : {}),
+    settings: { 'clear-a11y-images': images },
+    rules: ruleSettings('images-of-text', {}),
+  };
+}
+
+/**
+ * JSX/TSX (React, Preact, Next, CRA). `pageLanguage` says whether Next.js sets `lang` (i18n);
+ * `images` holds the repo's SVG files that draw words.
+ */
+export function jsxConfig(
+  pageLanguage: PageLanguageSettings = {},
+  images: ImagesOfTextSettings = {},
+): Linter.Config[] {
   return [
     {
       name: 'clear-a11y/jsx-a11y',
@@ -84,6 +112,14 @@ export function jsxConfig(pageLanguage: PageLanguageSettings = {}): Linter.Confi
         ),
       ),
     },
+    {
+      name: 'clear-a11y/context-change-jsx',
+      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+      plugins: { 'context-change': contextChangePlugin },
+      languageOptions: jsxLanguageOptions,
+      rules: ruleSettings('context-change', {}),
+    },
+    imagesOfTextConfig('jsx', ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'], images, jsxLanguageOptions),
   ];
 }
 
@@ -107,8 +143,8 @@ const vueRecommended = (vueA11y.configs['flat/recommended'] as Linter.Config[]).
   Partial<Linter.RulesRecord>
 >((acc, c) => ({ ...acc, ...c.rules }), {});
 
-/** Vue single-file components. */
-export function vueConfig(): Linter.Config[] {
+/** Vue single-file components. `images` holds the repo's SVG files that draw words. */
+export function vueConfig(images: ImagesOfTextSettings = {}): Linter.Config[] {
   return [
     {
       name: 'clear-a11y/vuejs-accessibility',
@@ -128,6 +164,13 @@ export function vueConfig(): Linter.Config[] {
       plugins: { 'input-purpose': inputPurposePlugin },
       rules: ruleSettings('input-purpose', {}),
     },
+    {
+      name: 'clear-a11y/context-change-vue',
+      files: ['**/*.vue'],
+      plugins: { 'context-change': contextChangePlugin },
+      rules: ruleSettings('context-change', {}),
+    },
+    imagesOfTextConfig('vue', ['**/*.vue'], images),
   ];
 }
 
@@ -139,8 +182,15 @@ export interface AngularPlugin {
   from: string;
 }
 
-/** Angular component templates (*.html). */
-export function angularConfig(ng: AngularPlugin): Linter.Config[] {
+/**
+ * Angular component templates (*.html). `images` holds the repo's SVG files that draw words. The
+ * context-change rules don't run here: an Angular handler's code is in the component class, in
+ * another file.
+ */
+export function angularConfig(
+  ng: AngularPlugin,
+  images: ImagesOfTextSettings = {},
+): Linter.Config[] {
   const available = Object.keys(ng.plugin.rules ?? {});
   const rules = Object.fromEntries(
     Object.entries(ruleSettings('angular-template', {}, '@angular-eslint/template')).filter(
@@ -162,6 +212,7 @@ export function angularConfig(ng: AngularPlugin): Linter.Config[] {
       languageOptions: { parser: ng.parser },
       rules: ruleSettings('input-purpose', {}),
     },
+    imagesOfTextConfig('angular', ['**/*.html'], images, { parser: ng.parser }),
   ];
 }
 

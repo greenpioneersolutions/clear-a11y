@@ -1,0 +1,23 @@
+{
+  "page": "widgets/slider-state.html",
+  "title": "Player and price filter: sliders that misreport their value",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/slider-state#1",
+      "wcag": ["4.1.2"],
+      "selector": "#volume",
+      "layer": "widgets",
+      "description": "The arrow keys, Home and End move the volume thumb, but aria-valuenow stays \"5\", so screen readers announce the old volume.",
+      "ruleId": "widgets/slider-keyboard"
+    },
+    {
+      "id": "widgets/slider-state#2",
+      "wcag": ["4.1.2"],
+      "selector": "#price-max",
+      "layer": "widgets",
+      "description": "The maximum price slider updates aria-valuenow, but aria-valuetext stays \"£50\", so screen readers, which read aria-valuetext instead of the number, announce £50 at every position.",
+      "ruleId": "widgets/slider-keyboard"
+    }
+  ]
+}

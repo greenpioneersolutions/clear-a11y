@@ -2,6 +2,7 @@ import {
   evaluateTree,
   treeKeyboardRule,
   type TreeBranchStep,
+  type TreeItemState,
   type TreeNavStep,
 } from '../../rules/tree-keyboard.js';
 import type { Driver } from '../driver.js';
@@ -21,6 +22,10 @@ interface TreeRead {
   /** The first visible collapsed branch. */
   branch: string | null;
   active: string | null;
+  /** aria-selected and look of the first visible items. */
+  states: TreeItemState[];
+  /** Visible items with no name from any source (see `hasName` in `readTree`). */
+  unnamed: string[];
 }
 
 /** Runs in the page. */
@@ -44,6 +49,27 @@ function readTree(selector: string): TreeRead | null {
       : focused && items.includes(focused)
         ? focused
         : null;
+  // Conservative: any text, label, title, image alt or CSS-generated content anywhere inside the
+  // item (its child items included) counts as a name, so only items that are certainly unnamed
+  // are reported.
+  const generated = (n: Element, pseudo: string) => {
+    const c = getComputedStyle(n, pseudo).content;
+    return c !== 'none' && c !== 'normal' && c !== '""' && c !== "''";
+  };
+  const hasName = (item: Element) =>
+    !!item.textContent?.trim() ||
+    [item, ...Array.from(item.querySelectorAll('*'))].some(
+      (n) =>
+        !!n.getAttribute('aria-label')?.trim() ||
+        n.hasAttribute('aria-labelledby') ||
+        !!n.getAttribute('title')?.trim() ||
+        !!n.getAttribute('alt')?.trim() ||
+        (n instanceof HTMLInputElement && !!n.value.trim()) ||
+        generated(n, '::before') ||
+        generated(n, '::after'),
+    );
+  // The first 50 items only: trees in the wild can be large.
+  const firstItems = items.slice(0, 50);
   return {
     items: items.length,
     tabbable: !!target,
@@ -51,6 +77,12 @@ function readTree(selector: string): TreeRead | null {
     target: target ? h.selector(target) : null,
     branch: branch ? h.selector(branch) : null,
     active: active ? h.selector(active) : null,
+    states: firstItems.map((i) => ({
+      selector: h.selector(i),
+      selected: i.getAttribute('aria-selected'),
+      look: `${i.getAttribute('class') ?? ''}|${i.getAttribute('style') ?? ''}`,
+    })),
+    unnamed: firstItems.filter((i) => !hasName(i)).map((i) => h.selector(i)),
   };
 }
 
@@ -76,23 +108,24 @@ export async function runTree(drv: Driver, widget: Widget): Promise<Problem[]> {
   const nav: TreeNavStep[] = [];
   if (initial.target) {
     await drv.focus(initial.target);
-    nav.push({ key: 'start', active: (await drv.evaluate(readTree, widget.selector))!.active });
+    const start = (await drv.evaluate(readTree, widget.selector))!;
+    nav.push({ key: 'start', active: start.active, states: start.states });
     for (let i = 0; i < 2; i++) {
       await drv.press(TREE_NAV_KEY);
       const r = await drv.evaluate(readTree, widget.selector);
-      if (r) nav.push({ key: TREE_NAV_KEY, active: r.active });
+      if (r) nav.push({ key: TREE_NAV_KEY, active: r.active, states: r.states });
     }
   }
+  const seen = {
+    tree: widget.selector,
+    items: initial.items,
+    tabbable: initial.tabbable,
+    allItemsTabbable: initial.allItemsTabbable,
+    loaded: initial.states,
+    unnamed: initial.unnamed,
+  };
   const branch = initial.branch;
-  if (!branch || !initial.target) {
-    return evaluateTree({
-      tree: widget.selector,
-      items: initial.items,
-      tabbable: initial.tabbable,
-      allItemsTabbable: initial.allItemsTabbable,
-      nav,
-    });
-  }
+  if (!branch || !initial.target) return evaluateTree({ ...seen, nav });
   const arg = { tree: widget.selector, branch };
   const read = async (key: string): Promise<TreeBranchStep | undefined> => {
     const r = await drv.evaluate(readBranch, arg);
@@ -121,16 +154,7 @@ export async function runTree(drv: Driver, widget: Widget): Promise<Problem[]> {
       click = [before, after].filter((s): s is TreeBranchStep => !!s);
     }
   }
-  return evaluateTree({
-    tree: widget.selector,
-    items: initial.items,
-    tabbable: initial.tabbable,
-    allItemsTabbable: initial.allItemsTabbable,
-    nav,
-    branch,
-    keys,
-    ...(click ? { click } : {}),
-  });
+  return evaluateTree({ ...seen, nav, branch, keys, ...(click ? { click } : {}) });
 }
 
 export const TREE_CONTRACT: KeyboardContract = {
@@ -142,12 +166,13 @@ export const TREE_CONTRACT: KeyboardContract = {
   checks: [
     {
       keys: ['Tab'],
-      expect: 'Tab reaches the tree: one item (or the tree itself) is in the Tab sequence.',
+      expect:
+        'Tab reaches the tree: one item (or the tree itself) is in the Tab sequence. Every visible item has a name: an item with no text, label, title or image alternative at all is a violation.',
     },
     {
       keys: [TREE_NAV_KEY],
       expect:
-        'Down Arrow moves to the next visible item. A tree whose items are only reachable with Tab is reported for review.',
+        'Down Arrow moves to the next visible item. A tree whose items are only reachable with Tab is reported for review. When the tree marks its selected item with aria-selected, a selected look that moves to another item while aria-selected stays where it was is reported as likely.',
     },
     {
       keys: [...TREE_OPEN_KEYS],
