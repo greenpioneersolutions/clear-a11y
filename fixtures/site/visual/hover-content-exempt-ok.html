@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account: hover and focus content that needs no dismiss control</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      button { min-height: 32px; font: inherit; }
+      a { color: #1a5fb4; }
+      .card { margin-top: 24px; padding: 8px 12px; border: 1px solid #595959; }
+      .card h2 { margin: 0; font-size: 1.125rem; }
+      .card .more { display: none; margin: 8px 0 0; }
+      .card:hover .more,
+      .card:focus-within .more { display: block; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your account</h1>
+      <!-- Correct patterns (1.4.13) that need no Escape:
+           1. A browser tooltip from the title attribute: the browser controls it, so the
+              criterion doesn't apply.
+           2. Extra text that appears on hover and focus inside the card and pushes the page down
+              instead of covering anything. It obscures nothing, so there is nothing to dismiss;
+              the pointer can move onto it and it has no timer. -->
+      <p><button type="button" title="Your number is on every invoice">Customer number: 40-1187</button></p>
+
+      <section class="card" aria-labelledby="plan-heading">
+        <h2 id="plan-heading">Your plan</h2>
+        <p>Standard, renews on 1 March.</p>
+        <p class="more">Includes free delivery on orders over 30 and early access to sales.</p>
+        <p><a href="/account/plan/">Plan details</a></p>
+      </section>
+      <p>Questions about your plan? Our support team answers within one working day.</p>
+    </main>
+  </body>
+</html>

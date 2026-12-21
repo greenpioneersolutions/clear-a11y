@@ -3,7 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import { parseVisualConfig } from './config.js';
 import { checkNonTextContrast, checkTextContrast } from './contrast.js';
 import { ENGINE_NAME, VisualRun } from './context.js';
-import { checkHoverContent } from './hover.js';
+import { checkHoverContent, discoverHoverTriggers, HoverMemory } from './hover.js';
 import { checkAnimatedImages } from './animated-images.js';
 import { measureLayout } from './layout.js';
 import { checkLinkColorOnly } from './links.js';
@@ -28,6 +28,8 @@ const BUDGET_SHARE = 0.8;
  * `mutatesPage` (the runner gives it a fresh page). Each check restores what it changed.
  */
 export function createVisualEngine(): Engine {
+  // One scan visits each page's states in turn, default first: 1.4.13 tests a component once.
+  const hoverMemory = new HoverMemory();
   return {
     name: ENGINE_NAME,
     async run(ctx: PageContext): Promise<Finding[]> {
@@ -61,7 +63,11 @@ export function createVisualEngine(): Engine {
         [config.textSpacing, 'text spacing', () => checkTextSpacing(run, base)],
         [config.textResize, 'text resize', () => checkTextResize(run, base)],
         [config.reflow, 'reflow', () => checkReflow(run, base)],
-        [config.hover, 'hover content', () => checkHoverContent(run)],
+        [
+          config.hover,
+          'hover content',
+          () => checkHoverContent(run, discoverHoverTriggers, hoverMemory),
+        ],
         [config.orientation && ctx.state === 'default', 'orientation', () => checkOrientation(run)],
         // Last: it may click a pause control.
         [

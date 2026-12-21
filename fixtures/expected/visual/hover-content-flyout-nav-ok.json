@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-flyout-nav-ok.html",
+  "title": "Harbour Web Studio: CSS fly-out menu with no gap that closes on Escape",
+  "correctPattern": true,
+  "issues": []
+}

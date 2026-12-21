@@ -24,10 +24,16 @@ export const VisualConfigSchema = z.looseObject({
   /** Text elements on non-solid backgrounds measured per page (two screenshots each). */
   maxContrastCandidates: z.number().int().nonnegative().default(40),
   maxNonTextCandidates: z.number().int().nonnegative().default(40),
-  /** Hover/focus triggers exercised per page (each costs about 2 seconds). */
+  /**
+   * Hover/focus triggers exercised per page state (each costs about 3 seconds). Triggers are
+   * grouped by component and one of each component is tested first.
+   */
   maxHoverTriggers: z.number().int().nonnegative().default(6),
-  /** How long hover content must stay visible on its own (ms). */
-  hoverPersistMs: z.number().int().positive().default(1000),
+  /**
+   * How long hover or focus content must stay visible on its own (ms). The time passes on a
+   * controlled clock in the page, so the check doesn't wait for it.
+   */
+  hoverPersistMs: z.number().int().positive().default(10_000),
   /**
    * Selectors of small targets that have an equivalent, large-enough control elsewhere on the
    * page (SC 2.5.8 "equivalent" exception). Matching failures become needs-review.

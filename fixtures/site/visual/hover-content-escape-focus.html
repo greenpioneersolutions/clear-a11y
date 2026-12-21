@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Returns: a tooltip that closes on Escape after hover but not after focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .info { position: relative; display: inline-block; }
+      #returns-help { min-height: 32px; font: inherit; }
+      #returns-tip {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 300px;
+        max-width: calc(100vw - 48px);
+        padding: 8px;
+        color: #ffffff;
+        background: #1a1a1a;
+      }
+      #returns-tip[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Returns</h1>
+      <div class="info" id="returns-info">
+        <button id="returns-help" type="button" aria-describedby="returns-tip">Return window</button>
+        <div id="returns-tip" role="tooltip" hidden>You have 30 days from delivery to send an item back. Sale items: 14 days.</div>
+      </div>
+      <p>Pack the item in its original box and attach the prepaid label from your order email.</p>
+      <p>Refunds reach your account within five working days after we receive the item.</p>
+    </main>
+    <script>
+      // Seeded barrier (1.4.13): Escape is only handled while the pointer is on the button. A
+      // keyboard user who tabs to it gets the same tooltip, covering the paragraph below, and
+      // Escape does nothing: only moving focus away closes it. Hover works, and it has no timer.
+      const wrap = document.getElementById('returns-info');
+      const tip = document.getElementById('returns-tip');
+      let openedBy = null;
+      const show = (how) => () => {
+        tip.hidden = false;
+        openedBy = how;
+      };
+      const hide = () => {
+        tip.hidden = true;
+        openedBy = null;
+      };
+      wrap.addEventListener('mouseenter', show('hover'));
+      wrap.addEventListener('mouseleave', hide);
+      wrap.addEventListener('focusin', show('focus'));
+      wrap.addEventListener('focusout', hide);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && openedBy === 'hover') hide();
+      });
+    </script>
+  </body>
+</html>

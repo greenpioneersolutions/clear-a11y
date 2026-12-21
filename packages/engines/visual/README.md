@@ -42,9 +42,9 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 | `visual/symbol-contrast`               | 1.4.11        | likely / needs-review                   | Real-pixel contrast of content that is only symbols (→, ✓, ×), 3:1   |
 | `visual/link-color-only`               | 1.4.1         | violation (under 3:1) / needs-review    | Links in text set apart from the text by color alone                 |
 | `visual/target-size`                   | 2.5.8         | violation                               | Targets under 24 × 24 CSS px failing the 24px circle test            |
-| `visual/hover-content-not-dismissible` | 1.4.13        | violation                               | Covering hover/focus content that Escape doesn't close               |
-| `visual/hover-content-not-hoverable`   | 1.4.13        | likely                                  | Hover content that vanishes when the pointer moves onto it           |
-| `visual/hover-content-not-persistent`  | 1.4.13        | likely                                  | Hover/focus content that hides itself                                |
+| `visual/hover-content-not-dismissible` | 1.4.13        | violation / likely (nothing on screen)  | Covering hover/focus content that Escape doesn't close               |
+| `visual/hover-content-not-hoverable`   | 1.4.13        | violation (no gap) / likely             | Hover content that vanishes when the pointer moves onto it           |
+| `visual/hover-content-not-persistent`  | 1.4.13        | likely / needs-review (live message)    | Hover/focus content that hides itself (controlled clock, 10 s)       |
 | `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause control    |
 | `visual/animated-image-without-pause`  | 2.2.2         | likely / needs-review                   | Animated GIF/APNG/WebP looping or playing 5+ s with no pause control |
 | `visual/orientation-locked`            | 1.3.4         | violation (rotate message) / likely     | Content hidden or turned in portrait or landscape                    |
@@ -56,6 +56,8 @@ Text contrast reads the text color in any CSS Color 4 form the browser reports (
 Text spacing (1.4.12) first reports spacing that a style attribute locks below the WCAG minimums with `!important` (W3C ACT 24afc2, 9e45ec, 78fd32). It then applies the W3C bookmarklet's style, and sets the same values as inline `!important` styles on elements whose style attribute would beat that style sheet, so the layout shows what a person's own style sheet would do; each changed style attribute is put back exactly afterwards. Clipping uses the decision shared with text resize and reflow (`classifyNewClips`): text cut off mid-line is a `violation`, a clean truncation (an ellipsis, or a one-line box that still shows its whole line) is `needs-review`, and boxes that only start clipping with the spacing count too. A clipping finding names the declarations that fix the box's size, read from the cascade through CDP `CSS.getMatchedStylesForNode`, with a fix from WCAG techniques C35 and C36; with screenshots on, clipping and overlap findings carry a crop without the spacing (`evidence.data.beforeScreenshot`) next to the crop with it.
 
 Reflow (1.4.10) lays the page out at 320 × 256 CSS px. Besides sideways scrolling and overlap, it compares clipping boxes with the page's own layout (a box already cut off at a 200% zoom layout is reported once, by `visual/text-resize-clipped`, which then cites 1.4.10 too), measures fixed elements against the screen's edges, measures fixed and sticky bars halfway down the page (page's own state only), and, from viewports at least 1024 px wide, compares the links, buttons and fields shown with the wide layout. Menu buttons and other toggles that only appear at 320 px are opened to look for what is missing, and closed again; so is a carousel's "next" button, to tell a working carousel from a sideways-scrolling row. The viewport and scroll positions are restored afterwards.
+
+Content on hover or focus (1.4.13) finds triggers from stylesheet rules, ARIA, tooltip attributes and navigation fly-outs (the shared `findHoverTriggers` in `@clear-a11y/browser`), plus hidden `role="tooltip"`, hint popovers, `aria-haspopup` in navigation and elements with their own hover or focus listeners (read over CDP, so tooltips built only with script are found). It groups them by component and tests one of each component first, up to `maxHoverTriggers`. Each trigger is tested in hover mode and in focus mode. A wrapper that shows the same content as a trigger inside it is tested once. A page's other states (a menu or a dialog opened) test only components its default state did not. After each step the check waits two animation frames and for running transitions to end, instead of a fixed time. While it is tested, the page's timers run on a controlled clock installed in that page only (`installHoverClock`): persistence moves the clock `hoverPersistMs` (10 s) forward instead of waiting. Navigations are held back and `window.open` does nothing meanwhile. "Hoverable" moves the pointer along a path that stays inside the trigger and the content when they touch, so content that vanishes then is a proven failure (F95, `violation`); across a gap it stays `likely`. "Dismissible" confirms the covered content on a capture taken with the content hidden. Findings carry a crop of the trigger with its content shown.
 
 Text resize (1.4.4) lays the page out at half the viewport and, from viewports wider than 1024 px, at 512 × 320 (200% zoom of a 1024 × 640 window). It counts boxes that only start clipping in those layouts (a fixed height from a media query), compares font sizes across the layouts and with the browser's default text size doubled (Chromium's font size setting, through CDP `Page.setFontSizes`), and restores the viewport and the setting afterwards.
 
@@ -82,7 +84,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
     "maxContrastCandidates": 40,
     "maxNonTextCandidates": 40,
     "maxHoverTriggers": 6,
-    "hoverPersistMs": 1000,
+    "hoverPersistMs": 10000,
     "targetSizeEquivalent": ["#pager-compact a"]
   }
 }
@@ -90,7 +92,7 @@ Options live under `visual` in the Clear A11Y config. All are optional.
 
 `targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review`. Slow checks (contrast, non-text contrast, hover) stop early when the engine's time budget (80% of `timeoutMs`, at least 5 seconds) is nearly used up. The engine then reports the page view as cut short, and the scan result lists it in `incompletePages`, so findings missing there don't count as fixed (ADR 0026).
 
-The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `effectiveGrowth`, `zoomLayouts`, `glyphContrast`, `decodePng`, `readImageAnimation` and more.
+The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `effectiveGrowth`, `zoomLayouts`, `glyphContrast`, `decodePng`, `readImageAnimation`, `pointerPath`, `gapBetween`, `pickTriggers`, `coverConfirmed`, `installHoverClock` and more.
 
 ## Development
 

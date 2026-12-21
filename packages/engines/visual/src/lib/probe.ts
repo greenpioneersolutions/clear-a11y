@@ -123,10 +123,39 @@ export interface LinkCandidate {
   icon: boolean;
 }
 
+/**
+ * Where a hover or focus trigger was found. The first four come from the shared discovery in
+ * `@clear-a11y/browser` (`findHoverTriggers`); the others are engine-visual's own (#211 item 1).
+ */
+export type HoverTriggerSource =
+  | 'css'
+  | 'nested-list'
+  | 'describedby'
+  | 'data-attr'
+  /** A hidden `role="tooltip"` that no `aria-describedby` points at: its labelled or nearby element. */
+  | 'role-tooltip'
+  /** `interestfor`, or `popovertarget` pointing at a `popover="hint"`. */
+  | 'popover'
+  /** A `mouseenter`, `mouseover`, `pointerenter`, `pointerover`, `focusin` or `focus` listener. */
+  | 'listener'
+  /** An `aria-haspopup` item in navigation, a menu bar or the page header. */
+  | 'haspopup';
+
 export interface HoverTrigger {
   id: number;
   selector: string;
-  source: 'css' | 'describedby' | 'data-attr';
+  source: HoverTriggerSource;
+  /**
+   * The component it belongs to: where it was found, its tag, its classes and the kind of content
+   * it points at. Triggers with the same signature are copies of one component (`triggerGroups`).
+   */
+  signature: string;
+}
+
+/** A trigger found by the shared discovery, to resolve in the page. */
+export interface SharedHoverTrigger {
+  selector: string;
+  source: HoverTriggerSource;
 }
 
 export interface NewContent {
@@ -137,6 +166,11 @@ export interface NewContent {
   obscures: boolean;
   /** Communicates an input error (role=alert): exempt from the dismissible requirement. */
   isError: boolean;
+  /**
+   * Inside a live region (`role="status"`, `"alert"` or `"log"`, or `aria-live`): a message that
+   * may hide itself because it is no longer valid, which 1.4.13 allows.
+   */
+  live: boolean;
 }
 
 /** In-page API installed as `window.__ca11yVisual`. */
@@ -199,7 +233,43 @@ export interface VisualProbe {
    */
   contrastCandidates(max: number): ContrastCandidates;
   nonTextCandidates(max: number): NonTextCandidate[];
-  hoverTriggers(max: number): HoverTrigger[];
+  /**
+   * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
+   * their selectors) and engine-visual's own sources, in priority order, each element once. Only
+   * elements that are drawn and not inert or behind an open modal count.
+   */
+  hoverCandidates(shared: SharedHoverTrigger[], max: number): HoverTrigger[];
+  /**
+   * Scrolls the element into view and returns a point on it, in viewport coordinates, where the
+   * element itself (not something on top of it) is hit. Undefined when there is none.
+   */
+  hoverPoint(id: number): { x: number; y: number } | undefined;
+  /** The pointer is over the element (it matches `:hover`). */
+  isHovered(id: number): boolean;
+  /** The element's box in viewport coordinates now, without scrolling. */
+  boxNow(id: number): Box | undefined;
+  /**
+   * Where a keyboard user would put focus to get what the trigger shows: the trigger when it can
+   * take focus with Tab, else the focusable element around it, the field its `<label>` labels, or
+   * the first focusable element inside it. Undefined when there is none.
+   */
+  keyboardTarget(id: number): number | undefined;
+  /** Focus is on the element or inside it. */
+  hasFocus(id: number): boolean;
+  /**
+   * How many of the viewport points are not on the trigger or on any of the content elements (the
+   * element hit there is neither inside one of them nor one of them).
+   */
+  pathMisses(points: { x: number; y: number }[], triggerId: number, contentIds: number[]): number;
+  /**
+   * Hides the elements with `visibility: hidden` (true) or puts their own inline visibility back
+   * (false), for a capture of what they cover.
+   */
+  setLifted(ids: number[], lifted: boolean): void;
+  /** For each trigger, whether it contains another of the list (a wrapper around a trigger). */
+  wrapsOther(ids: number[]): boolean[];
+  /** Whether the element contains, or is inside, one of `others`. */
+  nestedWith(id: number, others: number[]): boolean;
   /** Links inside text, up to `max`, with their resting style and that of the text around them. */
   linkCandidates(max: number): LinkCandidate[];
   /**
@@ -364,13 +434,20 @@ export function installVisualProbe(): void {
       (n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '',
     );
 
-  /** True when the viewport point lies on one of the element's own text line boxes. */
-  const ownTextAt = (el: Element, x: number, y: number): boolean =>
+  /**
+   * True when one of the element's own text line boxes overlaps the viewport box by at least
+   * `min` px each way. A box that spans two lines of a paragraph covers its text even where a
+   * single point would fall in the gap between the lines; the element's padding still hides
+   * nothing.
+   */
+  const ownTextUnder = (el: Element, box: DOMRect, min = 4): boolean =>
     ownText(el).some((t) => {
       const range = document.createRange();
       range.selectNodeContents(t);
       return Array.from(range.getClientRects()).some(
-        (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
+        (r) =>
+          Math.min(r.right, box.right) - Math.max(r.left, box.left) >= min &&
+          Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) >= min,
       );
     });
 
@@ -1416,112 +1493,197 @@ export function installVisualProbe(): void {
     return out;
   };
 
-  const REVEAL_PROPS = [
-    'display',
-    'visibility',
-    'opacity',
-    'transform',
-    'clip',
-    'clip-path',
-    'max-height',
-    'height',
-    'left',
-    'top',
-    'right',
-    'bottom',
-    'inset',
-  ];
-  const splitTopLevel = (s: string, sep: string): string[] => {
-    const out: string[] = [];
-    let depth = 0;
-    let cur = '';
-    for (const ch of s) {
-      if (ch === '(' || ch === '[') depth++;
-      if (ch === ')' || ch === ']') depth--;
-      if (ch === sep && depth === 0) {
-        out.push(cur);
-        cur = '';
-      } else cur += ch;
-    }
-    out.push(cur);
-    return out;
+  // --- SC 1.4.13: hover and focus triggers (#211) -----------------------------------------------
+  /** Lower comes first: tooltips before menus, shared sources before engine-visual's own. */
+  const SOURCE_RANK: Record<HoverTriggerSource, number> = {
+    css: 0,
+    describedby: 1,
+    'data-attr': 2,
+    'role-tooltip': 3,
+    popover: 4,
+    listener: 5,
+    'nested-list': 6,
+    haspopup: 7,
   };
-  const PSEUDO = /:(hover|focus-within|focus-visible|focus)\b/;
-  /** "a.tip:hover > .bubble" -> "a.tip" (only when something after the pseudo is revealed). */
-  const triggerFromSelector = (sel: string): string | undefined => {
-    const m = PSEUDO.exec(sel);
-    if (!m) return undefined;
-    let end = m.index + m[0].length;
-    let depth = 0;
-    while (end < sel.length) {
-      const ch = sel.charAt(end);
-      if (ch === '(' || ch === '[') depth++;
-      else if (ch === ')' || ch === ']') depth--;
-      else if (depth === 0 && /[\s>+~]/.test(ch)) break;
-      end++;
+  const classKey = (el: Element | null | undefined): string =>
+    el ? `${el.localName}.${Array.from(el.classList).sort().join('.')}` : '';
+  /** What kind of content the trigger points at, for its component signature. */
+  const contentKind = (el: Element, source: HoverTriggerSource): string => {
+    if (source === 'describedby' || source === 'role-tooltip') {
+      const ref = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).find(Boolean);
+      const d = ref ? document.getElementById(ref) : null;
+      return d ? `${classKey(d)}[${d.getAttribute('role') ?? ''}]` : '';
     }
-    const rest = sel.slice(end).trim();
-    if (!rest) return undefined;
-    const trigger = sel.slice(0, end).replace(new RegExp(PSEUDO.source, 'g'), '').trim();
-    return trigger || undefined;
+    if (source === 'data-attr') {
+      return ['data-tooltip', 'data-tippy-content', 'data-bs-toggle']
+        .filter((a) => el.hasAttribute(a))
+        .join(',');
+    }
+    if (source === 'nested-list' || source === 'haspopup') return classKey(el.parentElement);
+    return '';
   };
-  const cssTriggers = (): string[] => {
-    const out = new Set<string>();
-    const visit = (rules: CSSRuleList) => {
-      for (const rule of Array.from(rules)) {
-        if (rule instanceof CSSStyleRule) {
-          if (!PSEUDO.test(rule.selectorText)) continue;
-          if (!REVEAL_PROPS.some((p) => rule.style.getPropertyValue(p))) continue;
-          for (const s of splitTopLevel(rule.selectorText, ',')) {
-            const t = triggerFromSelector(s.trim());
-            if (t) out.add(t);
-          }
-        } else if ('cssRules' in rule) {
-          visit((rule as CSSGroupingRule).cssRules);
-        }
+  const usable = (el: Element | null): el is Element =>
+    !!el && el !== document.body && el.isConnected && H.isVisible(el) && isRendered(el);
+  const hoverCandidates = (shared: SharedHoverTrigger[], max: number): HoverTrigger[] => {
+    renderCache.clear();
+    const found: { el: Element; source: HoverTriggerSource; order: number }[] = [];
+    const seen = new Set<Element>();
+    let order = 0;
+    const add = (el: Element | null, source: HoverTriggerSource) => {
+      if (!usable(el) || seen.has(el)) return;
+      seen.add(el);
+      found.push({ el, source, order: order++ });
+    };
+    for (const t of shared) add(H.query(t.selector), t.source);
+    const all = (sel: string): Element[] => {
+      try {
+        return Array.from(document.body.querySelectorAll(sel));
+      } catch {
+        return [];
       }
     };
-    for (const sheet of Array.from(document.styleSheets)) {
-      try {
-        visit(sheet.cssRules);
-      } catch {
-        // Cross-origin stylesheet: rules are not readable.
-      }
+    // A hidden tooltip that no aria-describedby points at: the element that names it, else the
+    // element just before it, else its parent.
+    for (const tip of all('[role="tooltip"]')) {
+      if (H.isVisible(tip)) continue;
+      const id = tip.id;
+      if (id && document.querySelector(`[aria-describedby~="${CSS.escape(id)}"]`)) continue;
+      const named = id
+        ? document.querySelector(
+            `[aria-labelledby~="${CSS.escape(id)}"], [aria-controls~="${CSS.escape(id)}"], [aria-details="${CSS.escape(id)}"]`,
+          )
+        : null;
+      const prev = tip.previousElementSibling;
+      add(named ?? (usable(prev) ? prev : tip.parentElement), 'role-tooltip');
     }
-    return [...out];
+    for (const el of all('[interestfor]')) add(el, 'popover');
+    for (const el of all('[popovertarget]')) {
+      const target = document.getElementById(el.getAttribute('popovertarget') ?? '');
+      if (target?.getAttribute('popover') === 'hint') add(el, 'popover');
+    }
+    for (const el of Array.from(window.__ca11yHoverListened ?? [])) add(el, 'listener');
+    const menus = 'nav, header, [role="navigation"], [role="banner"], [role="menubar"]';
+    for (const el of all('[aria-haspopup]:not([aria-haspopup="false"])')) {
+      if (el.closest(menus)) add(el, 'haspopup');
+    }
+    found.sort((a, b) => SOURCE_RANK[a.source] - SOURCE_RANK[b.source] || a.order - b.order);
+    return found.slice(0, max).map(({ el, source }) => ({
+      id: idOf(el),
+      selector: H.selector(el),
+      source,
+      signature: `${source}|${classKey(el)}|${contentKind(el, source)}`,
+    }));
   };
 
-  const hoverTriggers = (max: number): HoverTrigger[] => {
-    renderCache.clear();
-    const out: HoverTrigger[] = [];
-    const seen = new Set<Element>();
-    const add = (el: Element, source: HoverTrigger['source']) => {
-      if (out.length >= max || seen.has(el) || !H.isVisible(el) || !isRendered(el)) return;
-      seen.add(el);
-      out.push({ id: idOf(el), selector: H.selector(el), source });
-    };
-    for (const t of cssTriggers()) {
-      try {
-        for (const el of Array.from(document.body.querySelectorAll(t))) add(el, 'css');
-      } catch {
-        // Selector the engine can't evaluate; skip.
+  const hoverPoint = (id: number): { x: number; y: number } | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    for (const [fx, fy] of [
+      [0.5, 0.5],
+      [0.25, 0.5],
+      [0.75, 0.5],
+      [0.5, 0.25],
+      [0.5, 0.75],
+    ] as const) {
+      const x = r.x + r.width * fx;
+      const y = r.y + r.height * fy;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (hit && (hit === el || el.contains(hit))) return { x, y };
+    }
+    return undefined;
+  };
+  const isHovered = (id: number): boolean => {
+    const el = byId.get(id);
+    return !!el && el.isConnected && el.matches(':hover');
+  };
+  const boxNow = (id: number): Box | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  };
+  const TABBABLE =
+    'a[href], area[href], button, input:not([type=hidden]), select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+  const tabbable = (c: Element | null | undefined): boolean =>
+    !!c &&
+    c.matches(TABBABLE) &&
+    (c as HTMLElement).tabIndex >= 0 &&
+    !(c as HTMLButtonElement).disabled &&
+    !c.closest('[inert]') &&
+    H.isVisible(c);
+  const keyboardTarget = (id: number): number | undefined => {
+    const el = byId.get(id);
+    if (!el) return undefined;
+    if (tabbable(el)) return id;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (tabbable(p)) return idOf(p);
+    }
+    const control = (el.closest('label') as HTMLLabelElement | null)?.control ?? null;
+    if (control && tabbable(control)) return idOf(control);
+    const inside = Array.from(el.querySelectorAll(TABBABLE)).find((c) => tabbable(c));
+    return inside ? idOf(inside) : undefined;
+  };
+  const hasFocus = (id: number): boolean => {
+    const el = byId.get(id);
+    const active = H.deepActive();
+    return !!el && !!active && (el === active || el.contains(active));
+  };
+  const pathMisses = (
+    points: { x: number; y: number }[],
+    triggerId: number,
+    contentIds: number[],
+  ): number => {
+    const trigger = byId.get(triggerId);
+    const contents = contentIds.map((i) => byId.get(i)).filter((e): e is Element => !!e);
+    let misses = 0;
+    for (const p of points) {
+      const inView = p.x >= 0 && p.y >= 0 && p.x < window.innerWidth && p.y < window.innerHeight;
+      const hit = inView ? document.elementFromPoint(p.x, p.y) : null;
+      const on =
+        !!hit && ((!!trigger && trigger.contains(hit)) || contents.some((c) => c.contains(hit)));
+      if (!on) misses++;
+    }
+    return misses;
+  };
+  const lifted = new Map<Element, [string, string]>();
+  const wrapsOther = (list: number[]): boolean[] =>
+    list.map((id) => {
+      const el = byId.get(id);
+      return (
+        !!el && list.some((o) => o !== id && !!byId.get(o) && el.contains(byId.get(o) ?? null))
+      );
+    });
+  const nestedWith = (id: number, others: number[]): boolean => {
+    const el = byId.get(id);
+    if (!el) return false;
+    return others.some((o) => {
+      const other = byId.get(o);
+      return !!other && other !== el && (el.contains(other) || other.contains(el));
+    });
+  };
+
+  const setLifted = (list: number[], lift: boolean) => {
+    for (const id of list) {
+      const el = byId.get(id) as HTMLElement | undefined;
+      if (!el?.style) continue;
+      if (lift) {
+        if (!lifted.has(el))
+          lifted.set(el, [
+            el.style.getPropertyValue('visibility'),
+            el.style.getPropertyPriority('visibility'),
+          ]);
+        el.style.setProperty('visibility', 'hidden', 'important');
+      } else {
+        const prev = lifted.get(el);
+        lifted.delete(el);
+        if (prev && prev[0]) el.style.setProperty('visibility', prev[0], prev[1]);
+        else el.style.removeProperty('visibility');
+        if (el.getAttribute('style') === '') el.removeAttribute('style');
       }
     }
-    for (const el of Array.from(document.body.querySelectorAll('[aria-describedby]'))) {
-      const refs = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-      const hidden = refs.some((r) => {
-        const d = document.getElementById(r);
-        return d && !H.isVisible(d);
-      });
-      if (hidden) add(el, 'describedby');
-    }
-    for (const el of Array.from(
-      document.body.querySelectorAll(
-        '[data-tooltip], [data-tippy-content], [data-bs-toggle="tooltip"]',
-      ),
-    ))
-      add(el, 'data-attr');
-    return out;
   };
 
   const viewportBox = (id: number): Box | undefined => {
@@ -1816,9 +1978,9 @@ export function installVisualProbe(): void {
             const under = stack.slice(Math.max(at, 0)).find((n) => !el.contains(n));
             if (!under || under === document.body || under === document.documentElement) continue;
             if (under.contains(el)) continue;
-            // Text only counts where the point is on its glyph line boxes: an element's padding
-            // (e.g. space a heading reserves for a hover-revealed anchor icon) hides nothing.
-            if (ownTextAt(under, x, y) || under.matches(`${INTERACTIVE}, img`)) obscures = true;
+            // Text only counts where the content overlaps its glyph line boxes: an element's
+            // padding (e.g. space a heading reserves for a hover-revealed anchor icon) hides nothing.
+            if (ownTextUnder(under, r) || under.matches(`${INTERACTIVE}, img`)) obscures = true;
           }
         }
         return {
@@ -1827,6 +1989,9 @@ export function installVisualProbe(): void {
           box: pageBox(r),
           obscures,
           isError: !!el.closest('[role="alert"], [aria-invalid="true"]'),
+          live: !!el.closest(
+            '[role="status"], [role="alert"], [role="log"], [aria-live="polite"], [aria-live="assertive"]',
+          ),
         };
       });
   };
@@ -2035,7 +2200,16 @@ export function installVisualProbe(): void {
     targets,
     contrastCandidates,
     nonTextCandidates,
-    hoverTriggers,
+    hoverCandidates,
+    hoverPoint,
+    isHovered,
+    boxNow,
+    keyboardTarget,
+    hasFocus,
+    pathMisses,
+    setLifted,
+    wrapsOther,
+    nestedWith,
     linkCandidates,
     linkStyle,
     linkPoint,

@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-exempt-ok.html",
+  "title": "Account: hover and focus content that needs no dismiss control",
+  "correctPattern": true,
+  "issues": []
+}

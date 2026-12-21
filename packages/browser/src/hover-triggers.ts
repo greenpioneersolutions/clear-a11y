@@ -5,8 +5,9 @@ import type { PageHelpers } from './types.js';
 /**
  * Shared hover and focus trigger discovery: the elements of a page that show hidden content when
  * the pointer rests on them (or focus moves into them). Any engine may use it; engine-states uses
- * it for keyboard/hover-link-unreachable (2.1.1), and engine-visual's hover checks (1.4.13) are
- * meant to move onto it. See docs/decisions/2026-12-19-shared-hover-trigger-discovery.md.
+ * it for keyboard/hover-link-unreachable (2.1.1), and engine-visual's hover checks (1.4.13) use it
+ * next to sources of their own. See docs/decisions/2026-12-19-shared-hover-trigger-discovery.md
+ * and docs/decisions/2026-12-20-hover-focus-content-controlled-clock.md.
  *
  * Discovery only finds candidates. It never hovers: callers move the pointer and diff what
  * became visible, because only that proves a trigger shows anything.

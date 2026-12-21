@@ -1,4 +1,4 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { RuleMeta, Tier } from '@clear-a11y/core';
 
 export const hoverContentNotHoverableRule: RuleMeta = {
   id: 'visual/hover-content-not-hoverable',
@@ -21,4 +21,28 @@ export interface HoverHoverableInput {
 /** Pure analysis for visual/hover-content-not-hoverable. */
 export function detectHoverContentNotHoverable(input: HoverHoverableInput): boolean {
   return input.appearedOnHover && !input.visibleWhenPointerOnContent;
+}
+
+export interface HoverableFacts extends HoverHoverableInput {
+  /**
+   * Trigger and content touch or overlap along an edge, so the pointer path stayed inside their
+   * two boxes all the way (`pointerPath(...).inside`).
+   */
+  pathInside: boolean;
+  /**
+   * Hit tests along that path, taken while the content was showing, found the trigger or the
+   * content at every point: nothing else lay on the way.
+   */
+  pathClean: boolean;
+}
+
+/**
+ * Pure tier for visual/hover-content-not-hoverable (#211 item 4). Content that vanished although
+ * the pointer never left the trigger or the content is proven not hoverable (F95): `violation`.
+ * With a gap between them, or something else on the way, the path is one reasonable path and the
+ * finding stays `likely`. Undefined when the content stayed.
+ */
+export function classifyHoverable(f: HoverableFacts): Tier | undefined {
+  if (!detectHoverContentNotHoverable(f)) return undefined;
+  return f.pathInside && f.pathClean ? 'violation' : 'likely';
 }
