@@ -38,3 +38,72 @@ export function detectFocusOrderBackward(
   }
   return out;
 }
+
+/**
+ * What draws a stop away from its place in the Tab order (#196 item 5), so the fix can name it:
+ * - `positive-tabindex`: `tabindex` above 0 on either stop puts it ahead of the page order (F44).
+ * - `css-order`: CSS `order` on a flex or grid item (C27).
+ * - `flex-reverse`: `flex-direction: row-reverse` or `column-reverse`, or `flex-wrap: wrap-reverse`,
+ *   on a flex container that holds one of the stops.
+ * - `grid-placement`: `grid-area`, `grid-row` or `grid-column` puts a grid item in another cell
+ *   than its source position, or `grid-auto-flow: dense` fills earlier holes with later items.
+ * - `absolute-position`: `position: absolute` lifts a box out of the flow.
+ * - `float`: a floated box is drawn after content that follows it in the source.
+ */
+export type OrderCause =
+  | 'positive-tabindex'
+  | 'css-order'
+  | 'flex-reverse'
+  | 'grid-placement'
+  | 'absolute-position'
+  | 'float';
+
+/** One property the page sets that can explain a backward jump (read by `orderCauseFacts`). */
+export interface OrderCauseHit {
+  cause: OrderCause;
+  /** The element that carries the property: a stop, one of its containers, or a flex container. */
+  selector: string;
+  /** The property as written in CSS or HTML, e.g. `order: 2` or `tabindex="3"`. */
+  property: string;
+}
+
+/** Strongest explanation first: a positive tabindex changes the Tab order itself. */
+const CAUSE_RANK: readonly OrderCause[] = [
+  'positive-tabindex',
+  'css-order',
+  'flex-reverse',
+  'grid-placement',
+  'absolute-position',
+  'float',
+];
+
+/**
+ * Pure: the cause to name in the evidence, from the properties found on the two stops and the
+ * containers between them and their nearest common ancestor. Null when none was found (the
+ * rule's own fix then covers it).
+ */
+export function pickOrderCause(hits: readonly OrderCauseHit[]): OrderCauseHit | null {
+  let best: OrderCauseHit | null = null;
+  for (const hit of hits) {
+    if (!CAUSE_RANK.includes(hit.cause)) continue;
+    if (!best || CAUSE_RANK.indexOf(hit.cause) < CAUSE_RANK.indexOf(best.cause)) best = hit;
+  }
+  return best;
+}
+
+/** Pure: one sentence about the cause, for the finding message. */
+export function describeOrderCause(hit: OrderCauseHit): string {
+  const where = `\`${hit.selector}\``;
+  switch (hit.cause) {
+    case 'positive-tabindex':
+      return `${where} has \`${hit.property}\`, which takes it out of the page order.`;
+    case 'flex-reverse':
+      return `${where} has \`${hit.property}\`, so its items are drawn in the opposite order to the HTML.`;
+    case 'css-order':
+    case 'grid-placement':
+      return `${where} has \`${hit.property}\`, which draws it away from its place in the HTML.`;
+    case 'absolute-position':
+    case 'float':
+      return `${where} has \`${hit.property}\`, which takes it out of the normal flow.`;
+  }
+}

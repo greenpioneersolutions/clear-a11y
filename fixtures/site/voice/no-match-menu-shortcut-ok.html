@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: menu items with keyboard shortcuts</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      [role='menu'] { margin: 0; padding: 4px 0; list-style: none; border: 1px solid #555; width: 240px; }
+      [role='menuitem'] { display: flex; justify-content: space-between; gap: 16px; padding: 6px 12px; cursor: pointer; }
+      [role='menuitem']:focus { background: #e8eef7; }
+      .key { color: #4a4a4a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: -3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Meeting notes</h1>
+      <ul role="menu" id="file-menu" aria-label="File">
+        <li role="menuitem" id="item-save" tabindex="0" aria-keyshortcuts="Control+S">
+          Save <span class="key" aria-hidden="true">Ctrl+S</span>
+        </li>
+        <!-- Correct pattern: each item's name is its command ("Rename"); the shortcut shown
+             beside it is hidden from the name and given in aria-keyshortcuts. "click Rename" and
+             "click Save" reach the items, though the screen also shows "F2" and "Ctrl+S" (2.5.3). -->
+        <li role="menuitem" id="item-rename" tabindex="-1" aria-keyshortcuts="F2">
+          Rename <span class="key" aria-hidden="true">F2</span>
+        </li>
+        <li role="menuitem" id="item-print" tabindex="-1" aria-keyshortcuts="Control+P">
+          Print <span class="key" aria-hidden="true">Ctrl+P</span>
+        </li>
+      </ul>
+      <p id="last-action" role="status"></p>
+    </main>
+    <script>
+      // A menu that stays open: arrow keys, Home and End move focus with a roving tabindex;
+      // Enter, Space and a click choose an item.
+      const items = [...document.querySelectorAll('#file-menu [role=menuitem]')];
+      const focusItem = (i) => {
+        const next = items[(i + items.length) % items.length];
+        items.forEach((item) => item.setAttribute('tabindex', item === next ? '0' : '-1'));
+        next.focus();
+      };
+      items.forEach((item, i) => {
+        const choose = () => {
+          document.getElementById('last-action').textContent = `${item.firstChild.textContent.trim()} chosen.`;
+        };
+        item.addEventListener('click', choose);
+        item.addEventListener('keydown', (event) => {
+          const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[event.key];
+          if (next !== undefined) {
+            event.preventDefault();
+            focusItem(next);
+          } else if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            choose();
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

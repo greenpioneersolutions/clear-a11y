@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: step labels in low-contrast SVG text</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      svg { display: block; width: 100%; max-width: 520px; height: auto; }
+      svg text { font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>How delivery works</h1>
+      <!-- Seeded barrier (1.4.3): two labels in an SVG are too faint.
+           - #step-label-light is #aaa on the white page behind the SVG (about 2.3:1).
+           - #step-label-boxed is #777 on a #555 box (about 1.7:1).
+           axe can't see behind text in an SVG, so it asks; engine-static measures the solid
+           colour behind each label and keeps the question with the measurement.
+           #step-label-dark (#1a1a1a on white) meets 4.5:1 and is not reported. -->
+      <svg viewBox="0 0 520 120" role="img" aria-label="Delivery in three stages: you order, we pack, the courier brings it.">
+        <rect x="200" y="30" width="140" height="50" fill="#555555" />
+        <text id="step-label-dark" x="20" y="60">You order</text>
+        <text id="step-label-boxed" x="215" y="60" fill="#777777">We pack</text>
+        <text id="step-label-light" x="380" y="60" fill="#aaaaaa">Courier brings it</text>
+      </svg>
+      <p>Most orders arrive within three working days.</p>
+    </main>
+  </body>
+</html>

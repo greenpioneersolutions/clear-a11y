@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Annual report: link named by its web address</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Annual report 2025</h1>
+      <p>Our results for the year, with the accounts and a letter from the chair.</p>
+      <!-- Seeded barrier: the link reads "Read the annual report", but the content system copied
+           its web address into aria-label, so its accessible name is the URL. A voice control
+           user who says "click Read the annual report" reaches nothing, and screen readers read
+           the address out character by character (2.5.3). -->
+      <p>
+        <a
+          id="report-link"
+          href="https://example.org/reports/annual-2025"
+          aria-label="https://example.org/reports/annual-2025"
+          >Read the annual report</a
+        >
+      </p>
+    </main>
+  </body>
+</html>

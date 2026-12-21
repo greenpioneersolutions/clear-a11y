@@ -28,6 +28,14 @@ describe('engine-voice (integration)', () => {
     ['at/label-in-name-css.html', 'voice/no-match #subscribe likely'],
     ['at/label-in-name-hidden-words.html', 'voice/no-match #buy likely'],
     ['voice/hidden-from-numbers.html', 'voice/hidden-from-numbers #favourite likely'],
+    // Harder real-world cases and labels that aren't wired up (#205).
+    ['voice/no-match-url-name.html', 'voice/no-match #report-link likely'],
+    ['voice/no-match-menu-shortcut.html', 'voice/no-match #item-rename likely'],
+    ['voice/no-match-field-label.html', 'voice/no-match #recipe-q likely'],
+    ['voice/no-match-unwired.html', 'voice/no-match #gift-message likely'],
+    ['voice/no-match-placeholder.html', 'voice/no-match #recipe-search needs-review'],
+    // A real mismatch in Thai, written without spaces, is still found.
+    ['voice/no-match-thai.html', 'voice/no-match #home-th likely'],
   ])('finds the seeded barrier on %s', async (page, expected) => {
     expect(summary(await scanFixture(page))).toEqual([expected]);
   });
@@ -46,6 +54,10 @@ describe('engine-voice (integration)', () => {
     // The browser's own fields and picker button of date and time inputs (#93).
     'at/native-date-time-inputs-ok.html',
     'static/ok.html',
+    // Text beside fields, menu shortcuts, and Japanese, Chinese and Thai labels (#205).
+    'voice/no-match-unwired-ok.html',
+    'voice/no-match-menu-shortcut-ok.html',
+    'voice/no-match-cjk-ok.html',
   ])('stays silent on the correct pattern %s', async (page) => {
     expect(summary(await scanFixture(page))).toEqual([]);
   });
@@ -66,6 +78,21 @@ describe('engine-voice (integration)', () => {
       controls: ['#edit-1', '#edit-2', '#edit-3'],
     });
     expect(g?.question).toBeTruthy();
+  });
+
+  it('reads text beside a field that nothing connects to it as the label people say (#205)', async () => {
+    const [f] = await scanFixture('voice/no-match-unwired.html');
+    expect(f?.message).toContain('"click Gift message"');
+    expect(f?.evidence.data).toMatchObject({
+      visibleLabel: 'Gift message',
+      labelSource: 'nearby',
+      labelAmbiguous: false,
+      accessibleName: 'Personal note',
+    });
+    const [m] = await scanFixture('voice/no-match-menu-shortcut.html');
+    expect(m?.evidence.announcement).toBe('click Rename');
+    const [p] = await scanFixture('voice/no-match-placeholder.html');
+    expect(p?.question).toMatch(/\?$/);
   });
 
   it('reports nothing (any tier) on every correct-pattern page of the fixture site', async () => {

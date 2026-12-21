@@ -2,6 +2,7 @@ import { installHelpers } from '@clear-a11y/browser/page-helpers';
 import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
 import {
+  collectLabelContexts,
   collectLabelPieces,
   labelMismatchSelectors,
   refineLabelMismatches,
@@ -45,9 +46,11 @@ export async function scanDocument(page: {
   const shared = applySharedSelectors(findings, collectSharedSelectors(plain));
   const selectors = labelMismatchSelectors(shared);
   const pieces = collectLabelPieces(selectors);
+  const contexts = collectLabelContexts(selectors);
   const refined = refineLabelMismatches(
     shared,
     new Map(selectors.map((s, i) => [s, pieces[i] ?? null])),
+    new Map(selectors.map((s, i) => [s, contexts[i] ?? null])),
   );
   const frameSelectors = frameTitleUniqueSelectors(refined);
   const frames = collectFrames(frameSelectors);

@@ -47,7 +47,7 @@ interface StateDescriptor {
 
 Ids are `<kind>:open#<target>` for widgets, `form-empty#<form>` / `form-invalid#<form>` for forms and `language#<code>` for a language switch. The target is the id of the revealed content when it has one (else the trigger's id or name), sanitized to letters, digits, `-` and `_`.
 
-The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta = { kind, triggerSelector: trigger, language, replay: open }`, so the keyboard and accessibility-tree engines can re-open a state (focus return, announcements) without importing this package.
+The runner passes each state to engines as `ctx.state = id` and `ctx.stateMeta = { kind, triggerSelector: trigger, contentSelectors: content, language, replay: open }`, so the keyboard and accessibility-tree engines can re-open a state (focus return, announcements) and find what it revealed (the keyboard F85 check) without importing this package.
 
 ## How discovery works
 

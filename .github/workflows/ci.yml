@@ -104,7 +104,9 @@ jobs:
   bench:
     name: Benchmark
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The seeded suite took about 38 minutes on 20 December 2026. 60 leaves room until it is split
+    # across jobs.
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -114,8 +116,12 @@ jobs:
         with:
           playwright: 'true'
 
+      # The checkout holds the committed results. Remove them first, so a run that stops early
+      # can't upload or summarise them as if this run had produced them.
       - name: Run the benchmark
-        run: pnpm nx run bench:run
+        run: |
+          rm -f bench-results/latest.json bench-results/latest.md
+          pnpm nx run bench:run
 
       - name: Add benchmark results to the job summary
         if: always()

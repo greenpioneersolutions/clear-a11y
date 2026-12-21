@@ -1,0 +1,6 @@
+{
+  "page": "voice/no-match-menu-shortcut-ok.html",
+  "title": "Correct pattern: menu items with keyboard shortcuts",
+  "correctPattern": true,
+  "issues": []
+}
