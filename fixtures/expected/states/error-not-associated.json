@@ -19,6 +19,14 @@
       "description": "The error messages appear silently: they are not in a live region and focus stays on the Subscribe button, so screen reader users are not told the form was rejected.",
       "ruleId": "at/error-not-announced",
       "kind": "submit"
+    },
+    {
+      "id": "states/error-not-associated#3",
+      "wcag": ["3.3.2"],
+      "selector": "#news-phone",
+      "layer": "states",
+      "description": "The phone field only accepts digits, at least 7 (its pattern attribute), but the label says only \"Phone (optional)\": the rule appears in the error message after submitting, and nothing before input gives it.",
+      "ruleId": "states/format-cue-missing"
     }
   ]
 }

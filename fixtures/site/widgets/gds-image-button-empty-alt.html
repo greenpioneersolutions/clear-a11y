@@ -17,7 +17,9 @@
       <!-- Seeded copy of the GDS accessibility tool audit row "Buttons: Empty alt attribute on
            image button" (https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-alt-attribute-on-image-button).
            alt="" marks an image as decoration, but an image button is a control: it is left with
-           no accessible name, so screen readers announce only "button" (WCAG 1.1.1, 4.1.2). -->
+           no accessible name, so screen readers announce only "button" (WCAG 1.1.1, 4.1.2).
+           Also a barrier (2.4.6): it shows only a magnifier and has no name, so a voice control
+           user has no word to say for it. -->
       <form action="ok.html" role="search">
         <label for="q">Search for</label>
         <input id="q" name="q" type="search" />
