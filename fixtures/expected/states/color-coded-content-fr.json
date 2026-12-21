@@ -1,0 +1,23 @@
+{
+  "page": "states/color-coded-content-fr.html",
+  "title": "Panier de champignons : contenu distingué seulement par la couleur",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/color-coded-content-fr#1",
+      "wcag": ["1.4.1"],
+      "selector": "#champignons",
+      "layer": "states",
+      "description": "On a French page, poisonous and edible mushrooms differ only by red and green text, and the sentence above the list explains them by colour (\"verts\", \"rouges\").",
+      "ruleId": "states/color-coded-content"
+    },
+    {
+      "id": "states/color-coded-content-fr#2",
+      "wcag": ["1.4.1", "1.3.3"],
+      "selector": "#aide-paiement",
+      "layer": "states",
+      "description": "The instruction \"appuyez sur le bouton vert\" names the Payer button only by its colour.",
+      "ruleId": "states/color-coded-content"
+    }
+  ]
+}
