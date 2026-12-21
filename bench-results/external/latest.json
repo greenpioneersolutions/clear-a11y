@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-21T10:42:13.462Z",
+  "generatedAt": "2026-12-21T13:59:22.836Z",
   "overall": {
-    "generatedAt": "2026-12-21T10:42:13.462Z",
+    "generatedAt": "2026-12-21T13:59:22.836Z",
     "pages": 691,
     "correctPatternPages": 337,
     "expectedIssues": 426,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 765,
+      "total": 768,
       "byTier": {
         "violation": 447,
         "likely": 122,
-        "needs-review": 196
+        "needs-review": 199
       }
     },
     "precisionByTier": {
@@ -38,10 +38,10 @@
         "precision": 0.525
       },
       "needs-review": {
-        "total": 196,
-        "matched": 130,
+        "total": 199,
+        "matched": 132,
         "unmatched": 37,
-        "onCorrectPatternPages": 29,
+        "onCorrectPatternPages": 30,
         "precision": 0.663
       }
     },
@@ -189,9 +189,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 5,
+          "total": 6,
           "matched": 3,
-          "precision": 0.6
+          "precision": 0.5
         }
       },
       "1.4.4": {
@@ -263,8 +263,8 @@
           "precision": 0.875
         },
         "needs-review": {
-          "total": 4,
-          "matched": 4,
+          "total": 6,
+          "matched": 6,
           "precision": 1
         }
       },
@@ -498,9 +498,9 @@
     },
     "questionsPerPage": {
       "pages": 691,
-      "pagesWithQuestions": 266,
-      "questions": 444,
-      "mean": 0.643,
+      "pagesWithQuestions": 265,
+      "questions": 446,
+      "mean": 0.645,
       "max": 25,
       "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
     },
@@ -514,6 +514,268 @@
       "expected": 426,
       "matched": 365,
       "recall": 0.857
+    },
+    "byGroup": {
+      "objective": {
+        "pages": 411,
+        "correctPatternPages": 219,
+        "expectedIssues": 192,
+        "matchedIssues": 192,
+        "recall": 1,
+        "violation": {
+          "total": 192,
+          "truePositive": 192,
+          "falsePositive": 0,
+          "precision": 1
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 192,
+            "matched": 192,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 14,
+            "matched": 9,
+            "unmatched": 0,
+            "onCorrectPatternPages": 5,
+            "precision": 0.643
+          },
+          "needs-review": {
+            "total": 29,
+            "matched": 18,
+            "unmatched": 0,
+            "onCorrectPatternPages": 11,
+            "precision": 0.621
+          }
+        },
+        "correctPatternNoise": 16,
+        "correctPatternPagesWithNoise": 16,
+        "bySc": {
+          "1.1.1": {
+            "expected": 18,
+            "matched": 18,
+            "recall": 1
+          },
+          "1.3.1": {
+            "expected": 21,
+            "matched": 21,
+            "recall": 1
+          },
+          "1.3.4": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "1.3.5": {
+            "expected": 10,
+            "matched": 10,
+            "recall": 1
+          },
+          "1.4.3": {
+            "expected": 11,
+            "matched": 11,
+            "recall": 1
+          },
+          "1.4.4": {
+            "expected": 12,
+            "matched": 12,
+            "recall": 1
+          },
+          "1.4.12": {
+            "expected": 14,
+            "matched": 14,
+            "recall": 1
+          },
+          "2.1.1": {
+            "expected": 3,
+            "matched": 3,
+            "recall": 1
+          },
+          "2.1.2": {
+            "expected": 5,
+            "matched": 5,
+            "recall": 1
+          },
+          "2.1.4": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "2.2.1": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "2.2.2": {
+            "expected": 1,
+            "matched": 1,
+            "recall": 1
+          },
+          "2.4.2": {
+            "expected": 6,
+            "matched": 6,
+            "recall": 1
+          },
+          "2.4.4": {
+            "expected": 11,
+            "matched": 11,
+            "recall": 1
+          },
+          "2.4.7": {
+            "expected": 1,
+            "matched": 1,
+            "recall": 1
+          },
+          "2.5.3": {
+            "expected": 16,
+            "matched": 16,
+            "recall": 1
+          },
+          "2.5.4": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "3.1.1": {
+            "expected": 8,
+            "matched": 8,
+            "recall": 1
+          },
+          "3.1.2": {
+            "expected": 9,
+            "matched": 9,
+            "recall": 1
+          },
+          "4.1.2": {
+            "expected": 48,
+            "matched": 48,
+            "recall": 1
+          }
+        }
+      },
+      "subjective": {
+        "pages": 194,
+        "correctPatternPages": 114,
+        "expectedIssues": 80,
+        "matchedIssues": 46,
+        "recall": 0.575,
+        "violation": {
+          "total": 1,
+          "truePositive": 1,
+          "falsePositive": 0,
+          "precision": 1
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 1,
+            "matched": 1,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 15,
+            "matched": 13,
+            "unmatched": 0,
+            "onCorrectPatternPages": 2,
+            "precision": 0.867
+          },
+          "needs-review": {
+            "total": 57,
+            "matched": 42,
+            "unmatched": 0,
+            "onCorrectPatternPages": 15,
+            "precision": 0.737
+          }
+        },
+        "correctPatternNoise": 17,
+        "correctPatternPagesWithNoise": 15,
+        "bySc": {
+          "1.1.1": {
+            "expected": 8,
+            "matched": 4,
+            "recall": 0.5
+          },
+          "1.2.1": {
+            "expected": 6,
+            "matched": 4,
+            "recall": 0.667
+          },
+          "1.2.2": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "1.2.3": {
+            "expected": 4,
+            "matched": 2,
+            "recall": 0.5
+          },
+          "1.2.5": {
+            "expected": 3,
+            "matched": 2,
+            "recall": 0.667
+          },
+          "1.3.3": {
+            "expected": 4,
+            "matched": 0,
+            "recall": 0
+          },
+          "1.4.2": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "1.4.5": {
+            "expected": 5,
+            "matched": 4,
+            "recall": 0.8
+          },
+          "2.4.1": {
+            "expected": 1,
+            "matched": 1,
+            "recall": 1
+          },
+          "2.4.2": {
+            "expected": 3,
+            "matched": 2,
+            "recall": 0.667
+          },
+          "2.4.4": {
+            "expected": 14,
+            "matched": 7,
+            "recall": 0.5
+          },
+          "2.4.6": {
+            "expected": 10,
+            "matched": 5,
+            "recall": 0.5
+          },
+          "3.1.1": {
+            "expected": 5,
+            "matched": 3,
+            "recall": 0.6
+          },
+          "3.1.2": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "3.3.1": {
+            "expected": 5,
+            "matched": 0,
+            "recall": 0
+          },
+          "4.1.2": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          }
+        }
+      }
     },
     "bySc": {
       "1.1.1": {
@@ -4691,7 +4953,8 @@
         "layer": "keyboard",
         "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
         "rules": [
-          "keyboard/focus-removed"
+          "keyboard/focus-removed",
+          "keyboard/title-only-content"
         ]
       },
       {
@@ -5174,7 +5437,8 @@
         "layer": "keyboard",
         "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
         "rules": [
-          "keyboard/focus-removed"
+          "keyboard/focus-removed",
+          "keyboard/title-only-content"
         ]
       },
       {
@@ -7011,6 +7275,12 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+        "ruleId": "static/color-contrast",
+        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
+        "tier": "needs-review"
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
         "ruleId": "voice/no-visible-label",
         "selector": "#header > a",
         "tier": "needs-review"
@@ -7023,22 +7293,23 @@
       }
     ],
     "correctPatternPagesWithNoise": 34,
-    "outsideScope": 627,
+    "outsideScope": 625,
     "gaps": {
       "scans": 691,
-      "scansPartial": 113,
+      "scansPartial": 114,
       "pageViews": 698,
-      "pageViewsWithGap": 113,
-      "pageViewsPartial": 113,
+      "pageViewsWithGap": 114,
+      "pageViewsPartial": 114,
       "partialByReason": {
         "incomplete": 112,
-        "cap": 1
+        "cap": 2
       },
       "partialByEngine": {
         "engine-at": 103,
-        "engine-keyboard": 10
+        "engine-keyboard": 10,
+        "engine-visual": 1
       },
-      "pageViewsPartialRuleOnly": 104,
+      "pageViewsPartialRuleOnly": 105,
       "entries": [
         {
           "engine": "engine-at",
@@ -7627,6 +7898,58 @@
               "viewport": "desktop"
             }
           ]
+        },
+        {
+          "engine": "engine-visual",
+          "reason": "cap",
+          "ruleId": "visual/contrast-over-background",
+          "pageViews": 1,
+          "views": [
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+              "state": "default",
+              "viewport": "desktop"
+            }
+          ]
+        },
+        {
+          "engine": "engine-visual",
+          "reason": "cap",
+          "ruleId": "visual/generated-text-contrast",
+          "pageViews": 1,
+          "views": [
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+              "state": "default",
+              "viewport": "desktop"
+            }
+          ]
+        },
+        {
+          "engine": "engine-visual",
+          "reason": "cap",
+          "ruleId": "visual/placeholder-contrast",
+          "pageViews": 1,
+          "views": [
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+              "state": "default",
+              "viewport": "desktop"
+            }
+          ]
+        },
+        {
+          "engine": "engine-visual",
+          "reason": "cap",
+          "ruleId": "visual/symbol-contrast",
+          "pageViews": 1,
+          "views": [
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+              "state": "default",
+              "viewport": "desktop"
+            }
+          ]
         }
       ]
     }
@@ -7647,7 +7970,7 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-21T10:42:13.462Z",
+        "generatedAt": "2026-12-21T13:59:22.836Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
@@ -8008,9 +8331,9 @@
         },
         "questionsPerPage": {
           "pages": 605,
-          "pagesWithQuestions": 226,
-          "questions": 332,
-          "mean": 0.549,
+          "pagesWithQuestions": 225,
+          "questions": 331,
+          "mean": 0.547,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -8024,6 +8347,268 @@
           "expected": 272,
           "matched": 238,
           "recall": 0.875
+        },
+        "byGroup": {
+          "objective": {
+            "pages": 411,
+            "correctPatternPages": 219,
+            "expectedIssues": 192,
+            "matchedIssues": 192,
+            "recall": 1,
+            "violation": {
+              "total": 192,
+              "truePositive": 192,
+              "falsePositive": 0,
+              "precision": 1
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 192,
+                "matched": 192,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "likely": {
+                "total": 14,
+                "matched": 9,
+                "unmatched": 0,
+                "onCorrectPatternPages": 5,
+                "precision": 0.643
+              },
+              "needs-review": {
+                "total": 29,
+                "matched": 18,
+                "unmatched": 0,
+                "onCorrectPatternPages": 11,
+                "precision": 0.621
+              }
+            },
+            "correctPatternNoise": 16,
+            "correctPatternPagesWithNoise": 16,
+            "bySc": {
+              "1.1.1": {
+                "expected": 18,
+                "matched": 18,
+                "recall": 1
+              },
+              "1.3.1": {
+                "expected": 21,
+                "matched": 21,
+                "recall": 1
+              },
+              "1.3.4": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              },
+              "1.3.5": {
+                "expected": 10,
+                "matched": 10,
+                "recall": 1
+              },
+              "1.4.3": {
+                "expected": 11,
+                "matched": 11,
+                "recall": 1
+              },
+              "1.4.4": {
+                "expected": 12,
+                "matched": 12,
+                "recall": 1
+              },
+              "1.4.12": {
+                "expected": 14,
+                "matched": 14,
+                "recall": 1
+              },
+              "2.1.1": {
+                "expected": 3,
+                "matched": 3,
+                "recall": 1
+              },
+              "2.1.2": {
+                "expected": 5,
+                "matched": 5,
+                "recall": 1
+              },
+              "2.1.4": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "2.2.1": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              },
+              "2.2.2": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              },
+              "2.4.2": {
+                "expected": 6,
+                "matched": 6,
+                "recall": 1
+              },
+              "2.4.4": {
+                "expected": 11,
+                "matched": 11,
+                "recall": 1
+              },
+              "2.4.7": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              },
+              "2.5.3": {
+                "expected": 16,
+                "matched": 16,
+                "recall": 1
+              },
+              "2.5.4": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "3.1.1": {
+                "expected": 8,
+                "matched": 8,
+                "recall": 1
+              },
+              "3.1.2": {
+                "expected": 9,
+                "matched": 9,
+                "recall": 1
+              },
+              "4.1.2": {
+                "expected": 48,
+                "matched": 48,
+                "recall": 1
+              }
+            }
+          },
+          "subjective": {
+            "pages": 194,
+            "correctPatternPages": 114,
+            "expectedIssues": 80,
+            "matchedIssues": 46,
+            "recall": 0.575,
+            "violation": {
+              "total": 1,
+              "truePositive": 1,
+              "falsePositive": 0,
+              "precision": 1
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 1,
+                "matched": 1,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "likely": {
+                "total": 15,
+                "matched": 13,
+                "unmatched": 0,
+                "onCorrectPatternPages": 2,
+                "precision": 0.867
+              },
+              "needs-review": {
+                "total": 57,
+                "matched": 42,
+                "unmatched": 0,
+                "onCorrectPatternPages": 15,
+                "precision": 0.737
+              }
+            },
+            "correctPatternNoise": 17,
+            "correctPatternPagesWithNoise": 15,
+            "bySc": {
+              "1.1.1": {
+                "expected": 8,
+                "matched": 4,
+                "recall": 0.5
+              },
+              "1.2.1": {
+                "expected": 6,
+                "matched": 4,
+                "recall": 0.667
+              },
+              "1.2.2": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "1.2.3": {
+                "expected": 4,
+                "matched": 2,
+                "recall": 0.5
+              },
+              "1.2.5": {
+                "expected": 3,
+                "matched": 2,
+                "recall": 0.667
+              },
+              "1.3.3": {
+                "expected": 4,
+                "matched": 0,
+                "recall": 0
+              },
+              "1.4.2": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "1.4.5": {
+                "expected": 5,
+                "matched": 4,
+                "recall": 0.8
+              },
+              "2.4.1": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              },
+              "2.4.2": {
+                "expected": 3,
+                "matched": 2,
+                "recall": 0.667
+              },
+              "2.4.4": {
+                "expected": 14,
+                "matched": 7,
+                "recall": 0.5
+              },
+              "2.4.6": {
+                "expected": 10,
+                "matched": 5,
+                "recall": 0.5
+              },
+              "3.1.1": {
+                "expected": 5,
+                "matched": 3,
+                "recall": 0.6
+              },
+              "3.1.2": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              },
+              "3.3.1": {
+                "expected": 5,
+                "matched": 0,
+                "recall": 0
+              },
+              "4.1.2": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              }
+            }
+          }
         },
         "bySc": {
           "1.1.1": {
@@ -11627,7 +12212,7 @@
           }
         ],
         "correctPatternPagesWithNoise": 31,
-        "outsideScope": 562,
+        "outsideScope": 560,
         "gaps": {
           "scans": 605,
           "scansPartial": 111,
@@ -12232,7 +12817,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-21T10:42:13.462Z",
+        "generatedAt": "2026-12-21T13:59:22.836Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -14519,7 +15104,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-21T10:42:13.462Z",
+        "generatedAt": "2026-12-21T13:59:22.836Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -14532,11 +15117,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 281,
+          "total": 284,
           "byTier": {
             "violation": 194,
             "likely": 46,
-            "needs-review": 41
+            "needs-review": 44
           }
         },
         "precisionByTier": {
@@ -14555,11 +15140,11 @@
             "precision": 0.326
           },
           "needs-review": {
-            "total": 41,
-            "matched": 38,
+            "total": 44,
+            "matched": 40,
             "unmatched": 0,
-            "onCorrectPatternPages": 3,
-            "precision": 0.927
+            "onCorrectPatternPages": 4,
+            "precision": 0.909
           }
         },
         "precisionBySc": {
@@ -14601,6 +15186,11 @@
               "total": 11,
               "matched": 11,
               "precision": 1
+            },
+            "needs-review": {
+              "total": 1,
+              "matched": 0,
+              "precision": 0
             }
           },
           "1.4.4": {
@@ -14621,6 +15211,11 @@
             "violation": {
               "total": 22,
               "matched": 22,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
               "precision": 1
             }
           },
@@ -14701,9 +15296,9 @@
         "questionsPerPage": {
           "pages": 8,
           "pagesWithQuestions": 7,
-          "questions": 42,
-          "mean": 5.25,
-          "max": 11,
+          "questions": 45,
+          "mean": 5.625,
+          "max": 12,
           "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
         },
         "instanceRecall": {
@@ -14940,7 +15535,8 @@
             "layer": "keyboard",
             "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
             "rules": [
-              "keyboard/focus-removed"
+              "keyboard/focus-removed",
+              "keyboard/title-only-content"
             ]
           },
           {
@@ -15423,7 +16019,8 @@
             "layer": "keyboard",
             "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
             "rules": [
-              "keyboard/focus-removed"
+              "keyboard/focus-removed",
+              "keyboard/title-only-content"
             ]
           },
           {
@@ -16054,6 +16651,12 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+            "ruleId": "static/color-contrast",
+            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
+            "tier": "needs-review"
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
             "ruleId": "voice/no-visible-label",
             "selector": "#header > a",
             "tier": "needs-review"
@@ -16069,17 +16672,18 @@
         "outsideScope": 60,
         "gaps": {
           "scans": 8,
-          "scansPartial": 1,
+          "scansPartial": 2,
           "pageViews": 8,
-          "pageViewsWithGap": 1,
-          "pageViewsPartial": 1,
+          "pageViewsWithGap": 2,
+          "pageViewsPartial": 2,
           "partialByReason": {
-            "cap": 1
+            "cap": 2
           },
           "partialByEngine": {
-            "engine-keyboard": 1
+            "engine-keyboard": 1,
+            "engine-visual": 1
           },
-          "pageViewsPartialRuleOnly": 1,
+          "pageViewsPartialRuleOnly": 2,
           "entries": [
             {
               "engine": "engine-keyboard",
@@ -16089,6 +16693,58 @@
               "views": [
                 {
                   "page": "WAI/demos/bad/before/home.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
+            },
+            {
+              "engine": "engine-visual",
+              "reason": "cap",
+              "ruleId": "visual/contrast-over-background",
+              "pageViews": 1,
+              "views": [
+                {
+                  "page": "WAI/demos/bad/after/tickets.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
+            },
+            {
+              "engine": "engine-visual",
+              "reason": "cap",
+              "ruleId": "visual/generated-text-contrast",
+              "pageViews": 1,
+              "views": [
+                {
+                  "page": "WAI/demos/bad/after/tickets.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
+            },
+            {
+              "engine": "engine-visual",
+              "reason": "cap",
+              "ruleId": "visual/placeholder-contrast",
+              "pageViews": 1,
+              "views": [
+                {
+                  "page": "WAI/demos/bad/after/tickets.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
+            },
+            {
+              "engine": "engine-visual",
+              "reason": "cap",
+              "ruleId": "visual/symbol-contrast",
+              "pageViews": 1,
+              "views": [
+                {
+                  "page": "WAI/demos/bad/after/tickets.html",
                   "state": "default",
                   "viewport": "desktop"
                 }
