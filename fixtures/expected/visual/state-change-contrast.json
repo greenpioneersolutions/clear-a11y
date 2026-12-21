@@ -1,0 +1,15 @@
+{
+  "page": "visual/state-change-contrast.html",
+  "title": "Email preferences: checked state hard to see",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/state-change-contrast#1",
+      "wcag": ["1.4.11"],
+      "selector": "#updates",
+      "layer": "visual",
+      "description": "Checked, the custom checkbox only turns #e8e8e8 (about 1.2:1 against its white unchecked fill), so people cannot tell whether it is checked.",
+      "ruleId": "visual/state-change-contrast"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign up: faint field border in a web component</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      ds-text-field { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create an account</h1>
+      <form>
+        <!-- A design-system text field: its label and input live in an open shadow root. -->
+        <ds-text-field id="email-field">
+          <template shadowrootmode="open">
+            <style>
+              label { display: block; margin-bottom: 4px; }
+              /* Seeded barrier: a #ddd border on white is about 1.4:1, and the field has no fill (1.4.11
+                 needs 3:1). */
+              input { font: inherit; padding: 8px; width: 280px; border: 1px solid #dddddd; background: #ffffff; color: #1a1a1a; }
+              input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+            </style>
+            <label for="email">Email address</label>
+            <input id="email" type="email" autocomplete="email" />
+          </template>
+        </ds-text-field>
+      </form>
+    </main>
+  </body>
+</html>
