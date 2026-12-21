@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/hover-only-content-css.html",
+  "title": "Your drafts: tooltips drawn with CSS on hover only",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/hover-only-content-css#1",
+      "wcag": ["2.1.1"],
+      "selector": "#draft-status",
+      "layer": "keyboard",
+      "description": "The draft's save time and deletion date show only in a tooltip drawn with CSS (:hover::after with attr()), on a span that can't take keyboard focus.",
+      "ruleId": "keyboard/hover-only-content"
+    },
+    {
+      "id": "keyboard/hover-only-content-css#2",
+      "wcag": ["2.1.1"],
+      "selector": "#delete-draft",
+      "layer": "keyboard",
+      "description": "The warning that deleting can't be undone shows on hover of the button only; focusing the button shows nothing, because no focus rule shows its ::after.",
+      "ruleId": "keyboard/hover-only-content"
+    }
+  ]
+}

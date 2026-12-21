@@ -1,7 +1,10 @@
 import type { Tier } from '@clear-a11y/core';
+import { IMAGE_OF_TEXT_QUESTION } from '@clear-a11y/engine-at/images-of-text';
 import { routeTitleFix, routeTitleParts } from './page-title/message.js';
 import { defaultTitleParts } from './page-title/template.js';
 import type { ElementInfo } from './element.js';
+import { contextChangeParts } from './context-change/plugin.js';
+import { imageOfTextParts } from './images-of-text/plugin.js';
 import { expectedToken } from './input-purpose/plugin.js';
 import { suggestedLang, writtenLang } from './page-language/html-lang.js';
 import { hardCodedParts } from './page-language/message.js';
@@ -14,6 +17,8 @@ export const LINT_PLUGINS = [
   'react-native',
   'input-purpose',
   'page-language',
+  'context-change',
+  'images-of-text',
 ] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
 
@@ -578,6 +583,73 @@ const defaultTitle: RepoRuleEntry = {
   },
 };
 
+const changeData = (ctx: TierContext): Record<string, string> => {
+  const { kind, code } = contextChangeParts(ctx.lintMessage);
+  return { ...(kind ? { change: kind } : {}), ...(code ? { code } : {}) };
+};
+
+/** A select, checkbox or radio button whose change handler changes the context (./context-change/). */
+const contextChangeOnInput: RepoRuleEntry = {
+  wcag: ['3.2.2'],
+  title: 'Changing a control loads a page, opens a window or submits a form',
+  message:
+    "This control's change handler loads another page, opens a window or submits the form as soon as the value changes. Keyboard and screen reader users explore a select or a group of options by moving through the values, so they are taken away before they have chosen, and lose their place.",
+  fix: 'Let people choose first and act on a button: keep the change handler to updating state, and load the page, open the window or submit the form from a "Go" or submit button next to the control. If the change must act at once, say so in text before the control (for example in its label).',
+  tier: 'needs-review',
+  question:
+    'Changing this control runs code that loads another page, opens a window or submits the form. Does text before the control (or its label) tell people that changing it does this?',
+  fixFor: (ctx) => {
+    const { kind, code } = contextChangeParts(ctx.lintMessage);
+    if (!kind || !code) return undefined;
+    const what =
+      kind === 'navigation'
+        ? 'loading the page'
+        : kind === 'new-window'
+          ? 'opening the window'
+          : 'submitting the form';
+    return `Move ${code} out of the change handler: keep the handler to updating state, and start ${what} from a "Go" or submit button next to the control. If it must happen on change, say so in text before the control.`;
+  },
+  dataFor: changeData,
+};
+
+/** An element whose focus handler changes the context (./context-change/). */
+const contextChangeOnFocus: RepoRuleEntry = {
+  wcag: ['3.2.1'],
+  title: 'Focusing an element loads a page, opens a window or submits a form',
+  message:
+    "This element's focus handler loads another page, opens a window or submits a form when the element receives focus. Keyboard and screen reader users move focus to explore the page, so they are taken somewhere they didn't ask to go and often can't get past the element.",
+  fix: 'Never change the context on focus. Start the action from a click or Enter on a link or button instead, and keep focus handlers to showing help or highlighting.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const { code } = contextChangeParts(ctx.lintMessage);
+    return code
+      ? `Move ${code} out of the focus handler into a click handler on a link or button, so it runs only when people activate the element.`
+      : undefined;
+  },
+  dataFor: changeData,
+};
+
+/** An image whose source suggests it shows words (./images-of-text/). */
+const imageOfTextInSource: RepoRuleEntry = {
+  wcag: ['1.4.5'],
+  title: 'Image that may show text',
+  message:
+    "The source suggests this image shows words: its SVG file draws text, it is all a link, button or heading shows, its alt text is a printed sentence, or its file name says it is text. Text in a picture can't be resized without blurring, recoloured, respaced or reflowed, so people with low vision who change how text looks get none of it. Logos and text whose look is essential are allowed.",
+  fix: 'Use real text styled with CSS (web fonts, colours, backgrounds, shadows) instead of a picture of the words. For a link, button or heading, put the words in the element and style them. Keep an image only for a logo or brand name, or when the particular look of the text is essential.',
+  tier: 'needs-review',
+  question: `The source suggests this image shows words. ${IMAGE_OF_TEXT_QUESTION}`,
+  fixFor: (ctx) => {
+    const { container, words } = imageOfTextParts(ctx.lintMessage);
+    if (!container) return undefined;
+    const text = words ? `"${words}"` : 'the words';
+    return `Put ${text} in the ${container} as text and style it with CSS, instead of an image of the words. Keep an image only if it is a logo or the look of the text is essential.`;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { signal, words } = imageOfTextParts(ctx.lintMessage);
+    return { ...(signal ? { signal } : {}), ...(words ? { words } : {}) };
+  },
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -671,6 +743,13 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'page-language/html-lang-invalid': htmlLangInvalid,
   // A multi-locale app with one lang written in (./page-language/sources.ts, a repo-wide pass)
   'page-language/html-lang-hard-coded': htmlLangHardCoded,
+
+  // Our context-change plugin (./context-change/plugin.ts): handlers that change the context
+  'context-change/on-input': contextChangeOnInput,
+  'context-change/on-focus': contextChangeOnFocus,
+
+  // Our images-of-text plugin (./images-of-text/plugin.ts): engine-at's 1.4.5 markup signals
+  'images-of-text/image-of-text': imageOfTextInSource,
 };
 
 /**

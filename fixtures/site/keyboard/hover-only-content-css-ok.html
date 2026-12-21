@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your drafts: CSS tooltips shown on hover and on focus</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern: a link effect that draws the link's own text again on hover adds nothing. */
+      .fx { position: relative; }
+      .fx:hover::before { content: attr(data-text); position: absolute; left: 0; top: 0; color: #0b3d75; background: #fff; }
+      /* Correct pattern: an arrow on hover has no words. */
+      .more:hover::after { content: " \2192"; }
+      .delete { position: relative; font: inherit; padding: 4px 12px; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; }
+      .delete::after {
+        content: attr(data-tip);
+        display: none;
+        position: absolute; left: 0; top: 100%; z-index: 1;
+        width: max-content; max-width: 14rem; box-sizing: border-box;
+        padding: 4px 8px; background: #1a1a1a; color: #fff; font-size: 14px; text-align: left;
+      }
+      /* Correct pattern: the tooltip shows on hover and on keyboard focus. */
+      .delete:hover::after,
+      .delete:focus-visible::after { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your drafts</h1>
+      <!-- Correct pattern: the status is plain text, nothing is hidden behind a hover. -->
+      <p>Planning application for 12 Elm Street: draft, saved 2 hours ago. Drafts are deleted after 28 days.</p>
+      <p><a class="fx" href="#guidance" data-text="Read the planning guidance">Read the planning guidance</a></p>
+      <p><a class="more" href="#about-drafts">More about drafts</a></p>
+      <h2 id="guidance">Planning guidance</h2>
+      <p>Check the rules for your area before you send an application.</p>
+      <h2 id="about-drafts">About drafts</h2>
+      <p>You can keep up to five drafts at a time.</p>
+      <p>
+        <button id="delete-draft" type="button" class="delete" data-tip="Removes the draft for good. You can't undo this.">Delete draft</button>
+      </p>
+    </main>
+  </body>
+</html>

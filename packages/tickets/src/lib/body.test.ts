@@ -105,11 +105,54 @@ describe('ticket body', () => {
       '2. `#site-header a` "Trail Shop"',
       '**Accessibility tree:**',
       '- link "Trail Shop":',
-      '"tester": "Sam"',
+      '"loggedAt": "2026-12-05T10:00:00.000Z"',
     ])
       expect(md).toContain(part);
     expect(md).not.toContain('viewportScreenshot');
     expect(md).not.toContain('iVBORw0KGgo');
+    // Tickets name the review session, not the tester.
+    expect(md).not.toContain('"tester"');
+    expect(md).not.toContain('Sam');
+  });
+
+  it("never names the tester in any tracker's body: GitHub, Jira, Azure DevOps or CSV", () => {
+    // A logged issue as guided review stores it (`createManualFinding`, #182), alone and grouped.
+    const tester = 'Robin Quist-Tester';
+    const logged = (selector: string) =>
+      finding({
+        ruleId: 'human/manual',
+        engine: 'human',
+        wcag: ['2.4.4'],
+        confidence: 1,
+        target: { selector },
+        message: 'The link text "More" does not say where it goes.',
+        evidence: {
+          axTree: '- link "More":\n  - /url: "/more"',
+          data: { tester, loggedAt: '2026-12-05T10:00:00.000Z', measuredWidth: 317 },
+        },
+      });
+    for (const group of ['finding', 'rule-page', 'instance'] as const) {
+      const tickets = buildTickets(inputOf([logged('#more'), logged('#also-more')]), {
+        config: config({ group }),
+        reportPath: 'report.json',
+        attachScreenshots: false,
+      });
+      expect(tickets.length).toBeGreaterThan(0);
+      for (const t of tickets) {
+        const bodies = [
+          toMarkdown(t.doc, keyMarker(t.key)), // GitHub Issues
+          JSON.stringify(toAdf(t.doc)), // Jira Cloud
+          toHtml(t.doc), // Azure DevOps
+          toPlainText(t.doc), // CSV
+        ];
+        for (const body of bodies) {
+          expect(body).toContain('measuredWidth'); // other measurements are still shown
+          expect(body).not.toContain(tester);
+          expect(body).not.toMatch(/tester(?:"|&quot;|\\")/); // nor the key
+        }
+        expect(t.title).not.toContain(tester);
+      }
+    }
   });
 
   it('filters by tier: violation and likely by default', () => {

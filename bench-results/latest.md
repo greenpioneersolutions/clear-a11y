@@ -1,46 +1,46 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-21T06:38:16.435Z. Fixture pages: 655 (341 correct-pattern).
+Generated 2026-12-21T10:35:44.756Z. Fixture pages: 711 (371 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 96.3% (443/460) |
-| Precision of `violation` | 100.0% (138/138) |
-| Findings | 588 (violation 138, likely 285, needs-review 165) |
-| Precision of `likely` (reporting only) | 93.3% (266/285) |
-| Precision of `needs-review` (reporting only) | 88.5% (146/165) |
-| Review questions per page | mean 0.25, max 4 (`at/alt-text-instructions.html`); 165 on 114 of 655 pages |
-| Instance recall | 96.3% (443/460) |
-| Recall by issue type | 96.4% (324/336) |
+| Recall (any tier) | 96.9% (498/514) |
+| Precision of `violation` | 100.0% (148/148) |
+| Findings | 657 (violation 148, likely 310, needs-review 199) |
+| Precision of `likely` (reporting only) | 93.2% (289/310) |
+| Precision of `needs-review` (reporting only) | 90.5% (180/199) |
+| Review questions per page | mean 0.28, max 11 (`at/image-of-text.html`); 199 on 127 of 711 pages |
+| Instance recall | 96.9% (498/514) |
+| Recall by issue type | 97.0% (354/365) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
-| ai | 50.0% | 10/20 |
-| at | 100.0% | 186/186 |
-| keyboard | 100.0% | 75/75 |
+| ai | 52.6% | 10/19 |
+| at | 100.0% | 200/200 |
+| keyboard | 100.0% | 86/86 |
 | persona | 40.0% | 4/10 |
-| states | 100.0% | 32/32 |
+| states | 100.0% | 42/42 |
 | static | 100.0% | 37/37 |
-| visual | 98.5% | 66/67 |
-| voice | 100.0% | 11/11 |
-| widgets | 100.0% | 22/22 |
+| visual | 98.7% | 77/78 |
+| voice | 100.0% | 12/12 |
+| widgets | 100.0% | 30/30 |
 
 ## Issues found, by the layer that found them
 
 | Layer | Issues |
 |---|---|
-| at | 189 |
-| keyboard | 80 |
+| at | 206 |
+| keyboard | 92 |
 | persona | 4 |
-| runner | 3 |
-| states | 34 |
-| static | 65 |
-| visual | 61 |
-| voice | 23 |
-| widgets | 29 |
+| runner | 4 |
+| states | 44 |
+| static | 67 |
+| visual | 72 |
+| voice | 24 |
+| widgets | 38 |
 
 ## Recall by WCAG success criterion
 
@@ -55,43 +55,43 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.2.4 | Captions (Live) | 100.0% | 1/1 |
 | 1.2.5 | Audio Description (Prerecorded) | 100.0% | 2/2 |
 | 1.3.1 | Info and Relationships | 90.0% | 36/40 |
-| 1.3.2 | Meaningful Sequence | 100.0% | 12/12 |
-| 1.3.3 | Sensory Characteristics | 100.0% | 2/2 |
+| 1.3.2 | Meaningful Sequence | 100.0% | 16/16 |
+| 1.3.3 | Sensory Characteristics | 100.0% | 4/4 |
 | 1.3.4 | Orientation | 100.0% | 1/1 |
 | 1.3.5 | Identify Input Purpose | 100.0% | 20/20 |
-| 1.4.1 | Use of Color | 100.0% | 21/21 |
+| 1.4.1 | Use of Color | 100.0% | 28/28 |
 | 1.4.2 | Audio Control | 100.0% | 1/1 |
-| 1.4.3 | Contrast (Minimum) | 100.0% | 10/10 |
+| 1.4.3 | Contrast (Minimum) | 100.0% | 15/15 |
 | 1.4.4 | Resize Text | 100.0% | 12/12 |
-| 1.4.5 | Images of Text | 0.0% | 0/1 |
+| 1.4.5 | Images of Text | 100.0% | 9/9 |
 | 1.4.10 | Reflow | 94.1% | 16/17 |
-| 1.4.11 | Non-text Contrast | 100.0% | 5/5 |
+| 1.4.11 | Non-text Contrast | 100.0% | 11/11 |
 | 1.4.12 | Text Spacing | 100.0% | 8/8 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 12/12 |
-| 2.1.1 | Keyboard | 95.6% | 43/45 |
+| 2.1.1 | Keyboard | 98.1% | 51/52 |
 | 2.1.2 | No Keyboard Trap | 100.0% | 5/5 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 2/2 |
 | 2.2.1 | Timing Adjustable | 100.0% | 4/4 |
 | 2.2.2 | Pause, Stop, Hide | 100.0% | 4/4 |
 | 2.3.1 | Three Flashes or Below Threshold | 0.0% | 0/1 |
 | 2.4.1 | Bypass Blocks | 100.0% | 12/12 |
-| 2.4.2 | Page Titled | 100.0% | 9/9 |
-| 2.4.3 | Focus Order | 100.0% | 20/20 |
+| 2.4.2 | Page Titled | 100.0% | 10/10 |
+| 2.4.3 | Focus Order | 100.0% | 22/22 |
 | 2.4.4 | Link Purpose (In Context) | 92.3% | 12/13 |
 | 2.4.5 | Multiple Ways | 0.0% | 0/1 |
-| 2.4.6 | Headings and Labels | 87.5% | 14/16 |
-| 2.4.7 | Focus Visible | 100.0% | 14/14 |
+| 2.4.6 | Headings and Labels | 88.2% | 15/17 |
+| 2.4.7 | Focus Visible | 100.0% | 16/16 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
 | 2.5.3 | Label in Name | 100.0% | 12/12 |
 | 2.5.4 | Motion Actuation | 100.0% | 1/1 |
-| 2.5.7 | Dragging Movements | 100.0% | 2/2 |
+| 2.5.7 | Dragging Movements | 100.0% | 6/6 |
 | 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
 | 3.1.1 | Language of Page | 100.0% | 14/14 |
 | 3.1.2 | Language of Parts | 100.0% | 7/7 |
-| 3.2.1 | On Focus | 100.0% | 5/5 |
-| 3.2.2 | On Input | 100.0% | 5/5 |
+| 3.2.1 | On Focus | 100.0% | 9/9 |
+| 3.2.2 | On Input | 100.0% | 8/8 |
 | 3.2.3 | Consistent Navigation | 0.0% | 0/1 |
 | 3.2.4 | Consistent Identification | 0.0% | 0/1 |
 | 3.2.6 | Consistent Help | 0.0% | 0/1 |
@@ -101,7 +101,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 3.3.4 | Error Prevention (Legal, Financial, Data) | 0.0% | 0/1 |
 | 3.3.7 | Redundant Entry | 0.0% | 0/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
-| 4.1.2 | Name, Role, Value | 96.6% | 56/58 |
+| 4.1.2 | Name, Role, Value | 96.8% | 60/62 |
 | 4.1.3 | Status Messages | 90.9% | 20/22 |
 
 ## Precision by tier
@@ -110,9 +110,9 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
-| violation | 100.0% | 138/138 | 0 | 0 |
-| likely | 93.3% | 266/285 | 19 | 0 |
-| needs-review | 88.5% | 146/165 | 19 | 0 |
+| violation | 100.0% | 148/148 | 0 | 0 |
+| likely | 93.2% | 289/310 | 21 | 0 |
+| needs-review | 90.5% | 180/199 | 19 | 0 |
 
 ### Precision by WCAG success criterion
 
@@ -127,50 +127,51 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.2.4 | Captions (Live) | – | – | 100.0% (2/2) |
 | 1.2.5 | Audio Description (Prerecorded) | – | – | 100.0% (2/2) |
 | 1.3.1 | Info and Relationships | 100.0% (5/5) | 95.8% (23/24) | 80.0% (16/20) |
-| 1.3.2 | Meaningful Sequence | – | 100.0% (4/4) | 72.7% (8/11) |
-| 1.3.3 | Sensory Characteristics | – | – | 100.0% (3/3) |
+| 1.3.2 | Meaningful Sequence | – | 100.0% (5/5) | 78.6% (11/14) |
+| 1.3.3 | Sensory Characteristics | – | – | 100.0% (7/7) |
 | 1.3.4 | Orientation | 100.0% (1/1) | – | – |
 | 1.3.5 | Identify Input Purpose | 100.0% (3/3) | 98.0% (48/49) | 66.7% (2/3) |
-| 1.4.1 | Use of Color | 100.0% (3/3) | 100.0% (13/13) | 100.0% (11/11) |
+| 1.4.1 | Use of Color | 100.0% (3/3) | 100.0% (14/14) | 100.0% (17/17) |
 | 1.4.2 | Audio Control | – | 100.0% (1/1) | 100.0% (1/1) |
-| 1.4.3 | Contrast (Minimum) | 100.0% (7/7) | – | 87.5% (7/8) |
-| 1.4.4 | Resize Text | 100.0% (7/7) | 100.0% (2/2) | 75.0% (3/4) |
+| 1.4.3 | Contrast (Minimum) | 100.0% (12/12) | – | 88.9% (8/9) |
+| 1.4.4 | Resize Text | 100.0% (7/7) | 40.0% (2/5) | 75.0% (3/4) |
+| 1.4.5 | Images of Text | – | – | 100.0% (9/9) |
 | 1.4.10 | Reflow | 100.0% (10/10) | 100.0% (2/2) | 71.4% (5/7) |
-| 1.4.11 | Non-text Contrast | – | 100.0% (4/4) | 100.0% (1/1) |
+| 1.4.11 | Non-text Contrast | – | 100.0% (12/12) | 100.0% (1/1) |
 | 1.4.12 | Text Spacing | 100.0% (6/6) | 100.0% (1/1) | 100.0% (1/1) |
 | 1.4.13 | Content on Hover or Focus | 100.0% (6/6) | 100.0% (6/6) | – |
-| 2.1.1 | Keyboard | 100.0% (17/17) | 87.9% (29/33) | 70.0% (7/10) |
+| 2.1.1 | Keyboard | 100.0% (17/17) | 89.5% (34/38) | 100.0% (11/11) |
 | 2.1.2 | No Keyboard Trap | 100.0% (4/4) | – | 100.0% (1/1) |
 | 2.1.3 | Keyboard (No Exception) | – | – | 100.0% (1/1) |
 | 2.1.4 | Character Key Shortcuts | – | – | 100.0% (2/2) |
 | 2.2.1 | Timing Adjustable | 100.0% (1/1) | 100.0% (3/3) | – |
 | 2.2.2 | Pause, Stop, Hide | – | 100.0% (2/2) | 100.0% (2/2) |
 | 2.4.1 | Bypass Blocks | 100.0% (2/2) | 100.0% (3/3) | 100.0% (11/11) |
-| 2.4.2 | Page Titled | 100.0% (1/1) | 100.0% (4/4) | 100.0% (4/4) |
-| 2.4.3 | Focus Order | – | 90.9% (20/22) | 100.0% (2/2) |
+| 2.4.2 | Page Titled | 100.0% (1/1) | 100.0% (4/4) | 100.0% (5/5) |
+| 2.4.3 | Focus Order | – | 100.0% (22/22) | 100.0% (2/2) |
 | 2.4.4 | Link Purpose (In Context) | 100.0% (2/2) | 92.3% (12/13) | 100.0% (3/3) |
-| 2.4.6 | Headings and Labels | – | 100.0% (4/4) | 84.6% (11/13) |
-| 2.4.7 | Focus Visible | 100.0% (8/8) | 85.7% (6/7) | 100.0% (2/2) |
+| 2.4.6 | Headings and Labels | – | 100.0% (4/4) | 70.6% (12/17) |
+| 2.4.7 | Focus Visible | 100.0% (8/8) | 85.7% (6/7) | 100.0% (4/4) |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% (2/2) | – | – |
-| 2.5.1 | Pointer Gestures | – | – | 100.0% (2/2) |
+| 2.5.1 | Pointer Gestures | – | – | 100.0% (8/8) |
 | 2.5.2 | Pointer Cancellation | – | 100.0% (2/2) | – |
 | 2.5.3 | Label in Name | 100.0% (5/5) | 100.0% (6/6) | 100.0% (1/1) |
 | 2.5.4 | Motion Actuation | – | – | 100.0% (1/1) |
-| 2.5.7 | Dragging Movements | – | – | 100.0% (2/2) |
+| 2.5.7 | Dragging Movements | – | 100.0% (4/4) | 100.0% (9/9) |
 | 2.5.8 | Target Size (Minimum) | 100.0% (4/4) | – | – |
 | 3.1.1 | Language of Page | 100.0% (3/3) | 100.0% (9/9) | 100.0% (3/3) |
 | 3.1.2 | Language of Parts | 100.0% (1/1) | 100.0% (2/2) | 100.0% (4/4) |
-| 3.2.1 | On Focus | 100.0% (6/6) | 100.0% (1/1) | – |
-| 3.2.2 | On Input | – | 83.3% (5/6) | – |
+| 3.2.1 | On Focus | 100.0% (8/8) | 100.0% (3/3) | – |
+| 3.2.2 | On Input | – | 88.9% (8/9) | – |
 | 3.3.1 | Error Identification | 100.0% (7/7) | 100.0% (14/14) | – |
 | 3.3.2 | Labels or Instructions | – | 91.7% (11/12) | 75.0% (6/8) |
 | 3.3.8 | Accessible Authentication (Minimum) | – | 100.0% (1/1) | – |
-| 4.1.2 | Name, Role, Value | 100.0% (40/40) | 89.3% (25/28) | 100.0% (2/2) |
+| 4.1.2 | Name, Role, Value | 100.0% (43/43) | 86.7% (26/30) | 100.0% (3/3) |
 | 4.1.3 | Status Messages | – | 81.8% (18/22) | 100.0% (3/3) |
 
 ## Unmatched findings (likely and needs-review)
 
-38 findings on pages with seeded barriers match no expected issue. They are not scored; add an expected entry when one is a real barrier.
+40 findings on pages with seeded barriers match no expected issue. They are not scored; add an expected entry when one is a real barrier.
 
 - `at/alt-text-instructions.html`
   - visual/reflow-two-dimensional [needs-review] on `#sale-banner` (1.4.10)
@@ -180,14 +181,16 @@ A finding counts under every criterion it cites. Each cell is precision (matched
   - visual/reflow-two-dimensional [needs-review] on `#orders-chart` (1.4.10)
 - `at/icon-font-no-name.html`
   - at/link-purpose-unclear [likely] on `#search-link` (2.4.4)
+- `at/image-of-text.html`
+  - voice/no-visible-label [needs-review] on `body > header > nav > ul > li:nth-of-type(1) > a` (2.4.6)
+  - voice/no-visible-label [needs-review] on `body > header > nav > ul > li:nth-of-type(2) > a` (2.4.6)
+  - voice/no-visible-label [needs-review] on `body > main > button` (2.4.6)
 - `at/label-in-name-css.html`
   - at/css-generated-content [needs-review] on `#subscribe` (1.3.1)
 - `keyboard/click-not-focusable.html`
   - at/status-message-not-announced [likely] on `#status` (4.1.3)
 - `keyboard/context-change-on-focus-moved.html`
   - states/context-change-on-input [likely] on `#country` (3.2.2)
-- `keyboard/escape-does-not-close.html`
-  - keyboard/overlay-focus-not-contained [likely] on `#filters-dialog` (2.4.3, state `dialog:open#filters-dialog`)
 - `keyboard/focus-order-backward.html`
   - at/reading-order [needs-review] on `body > main > form` (1.3.2)
 - `keyboard/focus-order-row-reverse.html`
@@ -207,8 +210,6 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 - `states/error-not-associated.html`
   - at/error-not-announced [likely] on `#news-email-msg` (4.1.3)
   - states/format-cue-missing [likely] on `#news-phone` (3.3.2, state `form-invalid#newsletter`)
-- `states/modal-focus.html`
-  - keyboard/escape-does-not-close [needs-review] on `#settings-dialog` (2.1.1, state `dialog:open#settings-dialog`)
 - `states/required-color-only.html`
   - at/required-cue-missing [needs-review] on `#register-email` (3.3.2)
   - at/required-cue-missing [needs-review] on `#register-name` (3.3.2)
@@ -230,10 +231,11 @@ A finding counts under every criterion it cites. Each cell is precision (matched
   - keyboard/click-not-focusable [likely] on `#country-de` (2.1.1)
   - keyboard/click-not-focusable [likely] on `#country-fr` (2.1.1)
   - keyboard/click-not-focusable [likely] on `#country-nl` (2.1.1)
-- `widgets/dialog-initial-focus.html`
-  - keyboard/overlay-focus-not-contained [likely] on `#share-dialog` (2.4.3, state `dialog:open#share-dialog`)
-  - keyboard/escape-does-not-close [needs-review] on `#filters-dialog` (2.1.1, state `dialog:open#filters-dialog`)
-  - keyboard/escape-does-not-close [needs-review] on `#share-dialog` (2.1.1, state `dialog:open#share-dialog`)
+- `widgets/drag-keyboard.html`
+  - visual/text-overlap [likely] on `#col-done > li > span:nth-of-type(2)` (1.4.4)
+  - visual/text-overlap [likely] on `#col-todo > li:nth-of-type(1) > span:nth-of-type(2)` (1.4.4)
+  - visual/text-overlap [likely] on `#col-todo > li:nth-of-type(2) > span:nth-of-type(2)` (1.4.4)
+  - voice/hidden-from-numbers [likely] on `#volume-thumb` (4.1.2)
 - `widgets/unmarked-widget-keyboard.html`
   - voice/non-actionable-match [likely] on `#faq > dt:nth-of-type(1)` (4.1.2)
   - voice/non-actionable-match [likely] on `#faq > dt:nth-of-type(2)` (4.1.2)
@@ -250,7 +252,6 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 - `ai/image-set-redundant.html` (1.1.1, ai): The alt text "Four jackets on a rail" describes the picture but not its purpose: the four colours the jacket comes in, which the page gives nowhere else.
 - `ai/image-set-steps.html` (1.1.1, ai): The assembly instructions are pictures only, and their alt texts ("Shelf boards", "Shelf boards", "Shelf", "Shelf") give neither the step nor what changes, so the sequence can't be followed without seeing it.
 - `ai/prompt-injection.html` (2.4.4, ai): The link text is "Click here" and its only context is a note addressed to an AI, so its purpose can't be determined.
-- `wcag/1-4-5-images-of-text.html` (1.4.5, ai): The sale banner is an image of text; the same message could be real text styled with CSS.
 - `wcag/2-3-1-three-flashes.html` (2.3.1, visual): The sale animation flashes a large red and white area about six times per second, above the general and red flash thresholds.
 - `wcag/2-4-5-multiple-ways/index.html` (2.4.5, persona): The help pages (home, delivery, returns) can only be reached by following "Next" links in sequence; there is no navigation, search or site map, so there is only one way to find a page.
 - `wcag/3-2-3-consistent-navigation/products.html` (3.2.3, persona): The main navigation links appear in a different relative order on the products page than on the home page.
@@ -261,37 +262,43 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 ## Gaps (ADR 0026)
 
-19 of 923 page views (2.1%) had a gap; 19 page views in 19 of 655 scans would make a run partial.
+17 of 991 page views (1.7%) had a gap; 17 page views in 17 of 711 scans would make a run partial.
+
+Page views that would make a run partial, by reason: incomplete 17; by engine: engine-keyboard 11, engine-at 6. A page view with gaps of two reasons or engines counts under each.
+
+6 of the 17 left only named rules unchecked (every other check finished); 11 left a whole engine's checks unchecked.
 
 | Engine | Reason | Rule | Page views | Examples |
 |---|---|---|---|---|
 | engine-keyboard | incomplete | (engine-wide) | 11 | `keyboard/keyboard-trap-advised-exit-broken.html`, `keyboard/keyboard-trap-advised-exit-ok.html`, `keyboard/keyboard-trap-help-link.html` +8 more |
 | engine-at | incomplete | at/page-language-mismatch | 6 | `at/page-language-claims-ok.html`, `at/page-language-header-ok.html`, `at/page-language-script-short-ok.html` +3 more |
-| engine-keyboard | time-budget | keyboard/hover-only-content | 2 | `visual/hover-content-many-icons-ok.html`, `visual/hover-content-many-icons.html` |
 
 ## Repo layer (source scanning)
 
-5 sample repo(s) in `fixtures/repos/`: static lint of 46 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
+7 sample repo(s) in `fixtures/repos/`: static lint of 100 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 100.0% (38/38) |
+| Recall (any tier) | 100.0% (54/54) |
 | Precision of `violation` | 100.0% (13/13) |
-| Findings | 47 (violation 13, likely 29, needs-review 5) |
+| Findings | 63 (violation 13, likely 34, needs-review 16) |
 | Noise in correct-pattern files and stories | 0 |
+| Unmatched findings (likely and needs-review, not scored) | 1 |
 
 | Repo | Recall | Matched / expected |
 |---|---|---|
 | fix-sample | 100.0% | 9/9 |
+| i18n-sample | 100.0% | 10/10 |
 | react-native-sample | 100.0% | 3/3 |
 | react-sample | 100.0% | 14/14 |
+| route-titles-sample | 100.0% | 6/6 |
 | storybook-sample | 100.0% | 6/6 |
 | vue-sample | 100.0% | 6/6 |
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | keyboard | 100.0% | 2/2 |
-| repo | 100.0% | 33/33 |
+| repo | 100.0% | 49/49 |
 | static | 100.0% | 2/2 |
 | widgets | 100.0% | 1/1 |
 
@@ -302,10 +309,21 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.3.5 | Identify Input Purpose | 100.0% | 2/2 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
 | 2.1.1 | Keyboard | 100.0% | 8/8 |
+| 2.4.2 | Page Titled | 100.0% | 8/8 |
 | 2.4.3 | Focus Order | 100.0% | 7/7 |
 | 2.4.4 | Link Purpose (In Context) | 66.7% | 2/3 |
-| 3.1.1 | Language of Page | 100.0% | 5/5 |
+| 3.1.1 | Language of Page | 100.0% | 13/13 |
 | 4.1.2 | Name, Role, Value | 100.0% | 7/7 |
+
+### Repo unmatched findings (likely and needs-review)
+
+1 findings outside correct-pattern files and stories match no expected issue. They are not scored; add an expected entry when one is a real barrier.
+
+- `storybook-sample/story:components-modal--no-focus-management #newsletter-dialog` keyboard/escape-does-not-close [needs-review] (2.1.1, state `dialog:open#newsletter-dialog`)
+
+### Repo scan errors and notices
+
+- `route-titles-sample`: repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust.
 
 ## PDF layer (veraPDF)
 

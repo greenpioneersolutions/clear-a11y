@@ -1,0 +1,7 @@
+{
+  "name": "context-images-sample",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Clear A11Y fixture: React and Vue apps with controls whose change or focus handlers load a page, open a window or submit a form, and images that may show text, each next to a correct pattern. Never installed or built.",
+  "workspaces": ["apps/*"]
+}

@@ -1,16 +1,28 @@
-import { findHoverTriggers, type PageContext } from '@clear-a11y/browser';
+import { ensureHelpers, findHoverTriggers, type PageContext } from '@clear-a11y/browser';
 import {
   classifyHoverOnlyContent,
+  hasHoverText,
   hoverOnlyContentRule,
   hoverOnlyMessage,
   hoverShape,
   HoverShapeSampler,
+  normalizeText,
   sameShownText,
   type HoverShapeFacts,
   type KeyboardTarget,
 } from '../rules/hover-only-content.js';
 import type { Draft } from './engine.js';
 import { pointOn } from './pointer-probe.js';
+import {
+  attrLookup,
+  cssContentText,
+  isPseudoHidden,
+  pseudoHoverTargets,
+  readPseudoHoverRules,
+  readPseudoStyle,
+  resolvePseudoTooltips,
+  type PseudoCandidate,
+} from './pseudo-tooltips.js';
 
 /** Wait for show delays and transitions after a hover; the longest wait for content on focus. */
 const OPEN_MS = 350;
@@ -244,6 +256,15 @@ export async function checkHoverOnlyContent(
   const { page } = ctx;
   const drafts: Draft[] = [];
   if (max <= 0) return { drafts, outOfTime: false };
+  // Tooltips drawn with CSS generated content first: read from the stylesheets, no hovering, and
+  // the pointer probe can't see them (they aren't elements).
+  const css = await checkPseudoTooltips(ctx, max, deadline).catch((err: unknown) => {
+    ctx.log.debug('generated-content tooltip check failed', { error: String(err) });
+    return { drafts: [] as Draft[], outOfTime: false };
+  });
+  drafts.push(...css.drafts);
+  if (css.outOfTime) return { drafts, outOfTime: true };
+  const fromCss = new Set(drafts.map((d) => d.selector));
   // More candidates than probes: copies of one component (`hoverShape`) are sampled, so the
   // probes reach triggers that look different further down the page.
   const triggers = await findHoverTriggers(page, {
@@ -267,6 +288,7 @@ export async function checkHoverOnlyContent(
     const f = facts[i];
     // A trigger whose facts couldn't be read is its own shape.
     const shape = f ? hoverShape({ ...f, source: t.source }) : `#${t.selector}`;
+    if (fromCss.has(t.selector)) continue;
     const decision = sampler.decide(shape);
     if (decision === 'budget') break;
     if (decision === 'same-shape') continue;
@@ -367,15 +389,9 @@ export async function checkHoverOnlyContent(
 
 /**
  * Moves focus to `target` with the keyboard where it can (Shift+Tab, then Tab back, so
- * `:focus-visible` rules apply), else with `focus()`, and checks whether the hover content (the
- * same elements or the same text) shows.
+ * `:focus-visible` rules apply), else with `focus()`. False when it can't take focus.
  */
-async function focusShows(
-  ctx: PageContext,
-  target: string,
-  hoverSelectors: string[],
-  hoverText: string,
-): Promise<boolean> {
+async function keyboardFocus(ctx: PageContext, target: string): Promise<boolean> {
   const { page } = ctx;
   const focusOn = (sel: string) => {
     const h = window.__clearA11y;
@@ -391,8 +407,161 @@ async function focusShows(
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   if (!(await page.evaluate(isActive, target))) await page.evaluate(focusOn, target);
+  return true;
+}
+
+/**
+ * Moves focus to `target` the way a keyboard user would (`keyboardFocus`) and checks whether the
+ * hover content (the same elements or the same text) shows.
+ */
+async function focusShows(
+  ctx: PageContext,
+  target: string,
+  hoverSelectors: string[],
+  hoverText: string,
+): Promise<boolean> {
+  const { page } = ctx;
+  if (!(await keyboardFocus(ctx, target))) return false;
   // The same elements showing ends the wait early; text in new elements is compared after it.
   if (await pollUntil(page, anyShown, hoverSelectors, OPEN_MS)) return true;
   const focused = await page.evaluate(freshShown, target);
   return sameShownText(hoverText, focused.texts);
+}
+
+/**
+ * keyboard/hover-only-content for tooltips drawn with CSS generated content (#193): a `:hover`
+ * rule that shows the `::before` or `::after` of an element (`.tip:hover::after { content:
+ * attr(data-tip) }`). Reads the stylesheets (`readPseudoHoverRules`), never hovers: for each
+ * element such a rule applies to whose pseudo-element draws nothing now, the text the rule would
+ * draw comes from its `content` (or the pseudo-element's own, when the hover rule only shows it).
+ * Then focus moves the way a keyboard user's would to the hovered element, the control around or
+ * inside it, or the field its `<label>` labels, and the pseudo-element must draw the same text.
+ * At most `max` elements are focused, sampled by rule like the pointer probe.
+ */
+export async function checkPseudoTooltips(
+  ctx: PageContext,
+  max: number,
+  deadline: number,
+): Promise<{ drafts: Draft[]; outOfTime: boolean }> {
+  const { page } = ctx;
+  const drafts: Draft[] = [];
+  const rules = await page.evaluate(readPseudoHoverRules);
+  const targets = pseudoHoverTargets(rules);
+  if (!targets.length) return { drafts, outOfTime: false };
+  await ensureHelpers(page);
+  const candidates: PseudoCandidate[] = await page.evaluate(resolvePseudoTooltips, {
+    targets: targets.map(({ key, trigger, owner, relation, pseudo }) => ({
+      key,
+      trigger,
+      owner,
+      relation,
+      pseudo,
+    })),
+    perTarget: 6,
+    max: Math.min(max * CANDIDATES_PER_PROBE, MAX_CANDIDATES),
+  });
+  const byKey = new Map(targets.map((t) => [t.key, t]));
+  const sampler = new HoverShapeSampler(max);
+  const seen = new Set<string>();
+  for (const c of candidates) {
+    const rule = byKey.get(c.key);
+    if (!rule || seen.has(c.trigger) || !isPseudoHidden(c.rest)) continue;
+    const attr = attrLookup(c.attrs);
+    const text = cssContentText(rule.content || c.rest.content, attr);
+    // Text the element shows already, drawn again on hover (a text effect), isn't lost.
+    if (!hasHoverText(text) || normalizeText(c.ownText).includes(normalizeText(text))) continue;
+    const decision = sampler.decide(c.key);
+    if (decision === 'budget') break;
+    if (decision === 'same-shape') continue;
+    if (Date.now() > deadline) return { drafts, outOfTime: true };
+    let reported = false;
+    try {
+      await page.mouse.move(0, 0);
+      await page.evaluate(blurActive);
+      const target = await page.evaluate(keyboardTargetOf, c.trigger);
+      let shownOnFocus = false;
+      if (target.selector && (await keyboardFocus(ctx, target.selector))) {
+        shownOnFocus = await pollPseudoText(ctx, c, text, attr);
+      }
+      const elsewhere = shownOnFocus
+        ? false
+        : await page.evaluate(textElsewhere, { text, target: target.selector, exclude: [] });
+      const tier = classifyHoverOnlyContent({
+        text,
+        hasControls: false,
+        stayedAfterLeave: false,
+        keyboardTarget: target.kind,
+        shownOnFocus,
+        textElsewhere: elsewhere,
+      });
+      if (!tier) continue;
+      reported = true;
+      seen.add(c.trigger);
+      drafts.push({
+        rule: hoverOnlyContentRule,
+        selector: c.trigger,
+        ...(c.name ? { name: c.name } : {}),
+        tier,
+        confidence: tier === 'likely' ? 0.7 : 0.45,
+        message: hoverOnlyMessage({
+          name: c.name,
+          text,
+          keyboardTarget: target.kind,
+          textElsewhere: elsewhere,
+        }),
+        ...(tier === 'needs-review'
+          ? {
+              question:
+                'The same words are on the page or in what a screen reader announces for this control. Can keyboard users who can see the screen get this information without hovering?',
+            }
+          : {}),
+        evidence: {
+          data: {
+            trigger: c.trigger,
+            source: 'css-generated-content',
+            cssRule: rule.selector,
+            content: [`${c.owner}::${c.pseudo}`],
+            shownText: text,
+            keyboardTarget: target.kind,
+            ...(target.selector ? { focused: target.selector } : {}),
+            shownOnFocus,
+            textElsewhere: elsewhere,
+          },
+        },
+      });
+    } catch (err) {
+      ctx.log.debug('generated-content tooltip check failed', {
+        trigger: c.trigger,
+        error: String(err),
+      });
+    } finally {
+      sampler.record(c.key, reported);
+    }
+  }
+  await page.evaluate(blurActive).catch(() => undefined);
+  return { drafts, outOfTime: false };
+}
+
+/**
+ * Checks the pseudo-element of `c` right away, then every `POLL_MS` for up to `OPEN_MS`, and is
+ * true once it draws text that holds `text` (or that `text` holds). Waits with Node timers.
+ */
+async function pollPseudoText(
+  ctx: PageContext,
+  c: PseudoCandidate,
+  text: string,
+  attr: (name: string) => string | undefined,
+): Promise<boolean> {
+  const { page } = ctx;
+  const end = Date.now() + OPEN_MS;
+  for (;;) {
+    const style = await page.evaluate(readPseudoStyle, { selector: c.owner, pseudo: c.pseudo });
+    if (style && !isPseudoHidden(style)) {
+      const shown = cssContentText(style.content, attr);
+      if (sameShownText(text, [shown])) return true;
+    }
+    const left = end - Date.now();
+    if (left <= 0) return false;
+    await page.waitForTimeout(Math.min(POLL_MS, left));
+  }
 }
