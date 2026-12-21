@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: radio groups that misreport the checked option</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='radio'] { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
+      [role='radio']::before { content: ''; width: 16px; height: 16px; border: 2px solid #1a1a1a; border-radius: 50%; }
+      /* Delivery draws its dot from a class, not from aria-checked. */
+      #delivery [role='radio'].is-checked::before,
+      #gift [role='radio'][aria-checked='true']::before { background: radial-gradient(#1a5fb4 45%, #fff 50%); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Seeded barriers:
+           1. Delivery (4.1.2): the arrow keys and Space move focus and the dot to Express or
+              Collect in store, but aria-checked="true" stays on Standard.
+           2. Gift wrap (2.1.1): the roving tabindex is broken. The script that should give the
+              checked radio tabindex="0" never runs, so every radio has tabindex="-1" and Tab skips
+              the whole group, although the arrow keys and clicks would work. -->
+      <p id="delivery-label">Delivery</p>
+      <div id="delivery" role="radiogroup" aria-labelledby="delivery-label">
+        <div id="delivery-standard" role="radio" class="is-checked" aria-checked="true" tabindex="0">Standard, free</div>
+        <div id="delivery-express" role="radio" aria-checked="false" tabindex="-1">Express, £4.99</div>
+        <div id="delivery-collect" role="radio" aria-checked="false" tabindex="-1">Collect in store</div>
+      </div>
+      <p id="gift-label">Gift wrap</p>
+      <div id="gift" role="radiogroup" aria-labelledby="gift-label">
+        <div id="gift-none" role="radio" aria-checked="true" tabindex="-1">No gift wrap</div>
+        <div id="gift-paper" role="radio" aria-checked="false" tabindex="-1">Paper, £2</div>
+        <div id="gift-box" role="radio" aria-checked="false" tabindex="-1">Gift box, £5</div>
+      </div>
+    </main>
+    <script>
+      function radioGroup(group, check) {
+        const radios = [...group.querySelectorAll('[role=radio]')];
+        radios.forEach((radio, i) => {
+          radio.addEventListener('click', () => check(radios, radio));
+          radio.addEventListener('keydown', (event) => {
+            const next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1 }[event.key];
+            if (next !== undefined) check(radios, radios[(next + radios.length) % radios.length]);
+            else if (event.key === ' ') check(radios, radio);
+            else return;
+            event.preventDefault();
+          });
+        });
+      }
+      // Seeded barrier 1: focus, tabindex and the dot move; aria-checked is never updated.
+      radioGroup(document.getElementById('delivery'), (radios, radio) => {
+        for (const r of radios) {
+          r.classList.toggle('is-checked', r === radio);
+          r.tabIndex = r === radio ? 0 : -1;
+        }
+        radio.focus();
+      });
+      // Seeded barrier 2: checking works, but no radio ever gets tabindex="0".
+      radioGroup(document.getElementById('gift'), (radios, radio) => {
+        for (const r of radios) r.setAttribute('aria-checked', String(r === radio));
+        radio.focus();
+      });
+    </script>
+  </body>
+</html>

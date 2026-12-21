@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: project files tree view with names and state</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='tree'], [role='group'] { list-style: none; margin: 0; padding-left: 1.25rem; }
+      [role='tree'] { padding-left: 0; }
+      [role='treeitem'] { padding: 0.15rem 0.25rem; cursor: pointer; }
+      [role='treeitem'] svg { vertical-align: middle; }
+      /* The selection and the open folder are drawn from aria-selected and aria-expanded. */
+      [role='treeitem'][aria-selected='true'] { background: #dbe7f7; }
+      [role='treeitem'][aria-expanded='false'] > [role='group'] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Project files</h1>
+      <!-- Correct pattern: ARIA Authoring Practices tree view with selection following focus.
+           aria-expanded and aria-selected change with what is shown, and the star icon has a
+           visible "Starred" label beside it. -->
+      <ul id="project" role="tree" aria-label="Project files">
+        <li id="item-readme" role="treeitem" aria-selected="true" tabindex="0">README.md</li>
+        <li id="item-license" role="treeitem" aria-selected="false" tabindex="-1">LICENSE</li>
+        <li id="folder-src" role="treeitem" aria-expanded="false" aria-selected="false" tabindex="-1">
+          <span>src</span>
+          <ul role="group">
+            <li id="file-index" role="treeitem" aria-selected="false" tabindex="-1">index.ts</li>
+            <li id="file-app" role="treeitem" aria-selected="false" tabindex="-1">app.ts</li>
+          </ul>
+        </li>
+        <li id="item-starred" role="treeitem" aria-selected="false" tabindex="-1">
+          <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1l2.2 4.5 4.8.7-3.5 3.4.8 4.9L8 12.2l-4.3 2.3.8-4.9L1 6.2l4.8-.7z" /></svg>
+          Starred
+        </li>
+      </ul>
+    </main>
+    <script>
+      const tree = document.getElementById('project');
+      const all = () => [...tree.querySelectorAll('[role=treeitem]')];
+      const visibleItems = () => all().filter((i) => i.offsetParent !== null);
+      const isBranch = (item) => item.hasAttribute('aria-expanded');
+      const isOpen = (item) => item.getAttribute('aria-expanded') === 'true';
+      function focusItem(item) {
+        for (const i of all()) {
+          i.tabIndex = i === item ? 0 : -1;
+          i.setAttribute('aria-selected', String(i === item));
+        }
+        item.focus();
+      }
+      const toggle = (item) => item.setAttribute('aria-expanded', String(!isOpen(item)));
+      function move(delta) {
+        const items = visibleItems();
+        const next = items[items.indexOf(document.activeElement) + delta];
+        if (next) focusItem(next);
+      }
+      tree.addEventListener('click', (event) => {
+        const item = event.target.closest('[role=treeitem]');
+        if (!item) return;
+        if (isBranch(item)) toggle(item);
+        focusItem(item);
+        event.stopPropagation();
+      });
+      tree.addEventListener('keydown', (event) => {
+        const item = event.target.closest('[role=treeitem]');
+        if (!item) return;
+        const parent = item.parentElement.closest('[role=treeitem]');
+        if (event.key === 'ArrowDown') move(1);
+        else if (event.key === 'ArrowUp') move(-1);
+        else if (event.key === 'ArrowRight' && isBranch(item) && !isOpen(item)) toggle(item);
+        else if (event.key === 'ArrowRight' && isBranch(item)) move(1);
+        else if (event.key === 'ArrowLeft' && isBranch(item) && isOpen(item)) toggle(item);
+        else if (event.key === 'ArrowLeft' && parent) focusItem(parent);
+        else if (event.key === 'Enter' && isBranch(item)) toggle(item);
+        else return;
+        event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

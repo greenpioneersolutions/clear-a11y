@@ -1,4 +1,10 @@
-import { evaluateTree, treeKeyboardRule, type TreeObservation } from './tree-keyboard.js';
+import {
+  evaluateTree,
+  staleSelection,
+  treeKeyboardRule,
+  type TreeItemState,
+  type TreeObservation,
+} from './tree-keyboard.js';
 
 const obs = (over: Partial<TreeObservation>): TreeObservation => ({
   tree: '#files',
@@ -82,5 +88,112 @@ describe('widgets/tree-keyboard', () => {
       { key: 'Enter', expanded: 'false', visibleItems: 2 },
     ];
     expect(evaluateTree(obs({ keys, click: keys.slice(0, 1) }))).toEqual([]);
+  });
+
+  describe('names', () => {
+    it('reports each visible item with no name', () => {
+      const problems = evaluateTree(obs({ unnamed: ['#starred', '#shared'] }));
+      expect(problems).toMatchObject([
+        { tier: 'violation', wcag: ['4.1.2'], selector: '#starred' },
+        { tier: 'violation', wcag: ['4.1.2'], selector: '#shared' },
+      ]);
+    });
+
+    it('reports unnamed items even in a tree too small for the keyboard checks', () => {
+      expect(evaluateTree(obs({ items: 1, unnamed: ['#only'] }))).toMatchObject([
+        { selector: '#only' },
+      ]);
+    });
+  });
+
+  describe('aria-selected', () => {
+    const s = (selector: string, selected: string | null, look: string): TreeItemState => ({
+      selector,
+      selected,
+      look,
+    });
+    const loaded = [
+      s('#readme', 'true', 'is-selected|'),
+      s('#license', 'false', '|'),
+      s('#src', 'false', '|'),
+    ];
+
+    it('reports a selected look that moves while aria-selected stays', () => {
+      const nav = [
+        { key: 'start', active: '#readme', states: loaded },
+        {
+          key: 'ArrowDown',
+          active: '#license',
+          states: [
+            s('#readme', 'true', '|'),
+            s('#license', 'false', 'is-selected|'),
+            s('#src', 'false', '|'),
+          ],
+        },
+      ];
+      expect(staleSelection(loaded, nav)).toEqual({
+        selected: '#readme',
+        looksSelected: '#license',
+      });
+      expect(evaluateTree(obs({ loaded, nav }))).toMatchObject([
+        { tier: 'likely', wcag: ['4.1.2'], selector: '#license' },
+      ]);
+    });
+
+    it('accepts aria-selected that moves with the look', () => {
+      const nav = [
+        { key: 'start', active: '#readme', states: loaded },
+        {
+          key: 'ArrowDown',
+          active: '#license',
+          states: [
+            s('#readme', 'false', '|'),
+            s('#license', 'true', 'is-selected|'),
+            s('#src', 'false', '|'),
+          ],
+        },
+      ];
+      expect(staleSelection(loaded, nav)).toBeNull();
+    });
+
+    it('does not take a focus style for a selection', () => {
+      // The focused item gets "is-focused"; the selected item keeps its own look.
+      const nav = [
+        {
+          key: 'start',
+          active: '#readme',
+          states: [s('#readme', 'true', 'is-selected is-focused|'), loaded[1]!, loaded[2]!],
+        },
+        {
+          key: 'ArrowDown',
+          active: '#license',
+          states: [
+            s('#readme', 'true', 'is-selected|'),
+            s('#license', 'false', 'is-focused|'),
+            s('#src', 'false', '|'),
+          ],
+        },
+      ];
+      expect(staleSelection(loaded, nav)).toBeNull();
+    });
+
+    it('does not take a focus class on an item that was selected at load for a selection', () => {
+      // Selection does not follow focus, and the focus class is the only class there is.
+      const plain = [s('#readme', 'true', '|'), s('#license', 'false', '|')];
+      const nav = [
+        { key: 'start', active: '#readme', states: [s('#readme', 'true', 'focus|'), plain[1]!] },
+        {
+          key: 'ArrowDown',
+          active: '#license',
+          states: [s('#readme', 'true', '|'), s('#license', 'false', 'focus|')],
+        },
+      ];
+      expect(staleSelection(plain, nav)).toBeNull();
+    });
+
+    it('stays quiet in trees without a single aria-selected item', () => {
+      expect(staleSelection(undefined, [])).toBeNull();
+      expect(staleSelection([s('#a', null, 'x|'), s('#b', null, '|')], [])).toBeNull();
+    });
   });
 });

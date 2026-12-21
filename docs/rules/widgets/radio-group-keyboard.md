@@ -41,3 +41,5 @@ See the [APG radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio
 
 - Barrier: [`fixtures/site/widgets/radio-group-keyboard.html`](../../../fixtures/site/widgets/radio-group-keyboard.html)
 - Correct pattern: [`fixtures/site/widgets/radio-group-keyboard-ok.html`](../../../fixtures/site/widgets/radio-group-keyboard-ok.html)
+- Barrier (4.1.2: stale `aria-checked`; 2.1.1: a broken roving tabindex leaves no Tab stop): [`fixtures/site/widgets/radio-group-state.html`](../../../fixtures/site/widgets/radio-group-state.html)
+- Correct pattern: [`fixtures/site/widgets/radio-group-state-ok.html`](../../../fixtures/site/widgets/radio-group-state-ok.html)
