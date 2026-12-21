@@ -194,3 +194,107 @@ export function renderOrderComparison(f: Pick<Finding, 'evidence'>, key: string)
     `</figure>`
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Numbers on the screenshot crop (#199 item 6)
+
+/** A box in page CSS px, as engine-at records `itemBoxes` and `screenshotClip`. */
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** One number drawn on the crop: the item's place in the reading order, where the page shows it. */
+export interface OrderBadge {
+  /** 1-based place in the reading order (row by row for a table, the name's order for a control). */
+  n: number;
+  /** Where the item's top left corner is on the crop, in percent of its width and height. */
+  left: number;
+  top: number;
+}
+
+const boxOf = (v: unknown): Box | undefined => {
+  if (!v || typeof v !== 'object') return undefined;
+  const { x, y, width, height } = v as Record<string, unknown>;
+  return typeof x === 'number' &&
+    typeof y === 'number' &&
+    typeof width === 'number' &&
+    typeof height === 'number' &&
+    [x, y, width, height].every(Number.isFinite) &&
+    width > 0 &&
+    height > 0
+    ? { x, y, width, height }
+    : undefined;
+};
+
+const pct1 = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
+
+/**
+ * The numbers to draw on a reading-order finding's screenshot crop: one per item of the reading
+ * order, at the item's top left corner, from `evidence.data.itemBoxes` (item for item with the
+ * reading order) and `evidence.data.screenshotClip` (the part of the page the crop shows), both
+ * in page CSS px. Listed in on-screen order (top to bottom, then left to right), so the numbers
+ * also come in that order in the markup. Undefined when the finding carries no orders, no crop
+ * area or no boxes, or the boxes don't line up with the reading order. Pure.
+ */
+export function orderBadgesOf(f: Pick<Finding, 'evidence'>): OrderBadge[] | undefined {
+  const c = orderComparisonOf(f);
+  const data = f.evidence.data;
+  if (!c || !data) return undefined;
+  const clip = boxOf(data['screenshotClip']);
+  const raw = data['itemBoxes'];
+  if (!clip || !Array.isArray(raw) || !raw.length) return undefined;
+  const boxes = raw.slice(0, Math.min(MAX_ITEMS, c.read.length)).map(boxOf);
+  if (!boxes.length || boxes.some((b) => !b)) return undefined;
+  const badges: OrderBadge[] = [];
+  boxes.forEach((b, i) => {
+    const box = b as Box;
+    // A box outside the crop has no place on it.
+    if (
+      box.x >= clip.x + clip.width ||
+      box.y >= clip.y + clip.height ||
+      box.x + box.width <= clip.x ||
+      box.y + box.height <= clip.y
+    )
+      return;
+    badges.push({
+      n: i + 1,
+      left: pct1(((box.x - clip.x) / clip.width) * 100),
+      top: pct1(((box.y - clip.y) / clip.height) * 100),
+    });
+  });
+  badges.sort((a, b) => a.top - b.top || a.left - b.left || a.n - b.n);
+  return badges.length ? badges : undefined;
+}
+
+/** What the numbers on the crop mean, for its alt text and caption. */
+const BADGE_MEANING: Record<OrderKind, string> = {
+  reading: 'Each item is numbered in the order a screen reader reads it',
+  name: "Each piece of the control's name is numbered in the order a screen reader announces it",
+  table: 'Each cell is numbered in the order a screen reader reads it, row by row',
+};
+
+/** The sentence the crop's alt text and caption add when numbers are drawn on it. Pure. */
+export function orderBadgeText(f: Pick<Finding, 'evidence'>): string | undefined {
+  const c = orderComparisonOf(f);
+  return c ? `${BADGE_MEANING[c.kind]}.` : undefined;
+}
+
+/**
+ * The numbers laid over the crop. They are HTML, so they keep a legible size when the crop is
+ * shown small, with an opaque background of their own so their contrast doesn't depend on the
+ * screenshot. The digits are CSS generated content and the numbers are `aria-hidden`: the alt
+ * text says what they mean and the lists that follow give both orders as text, so nothing is
+ * read twice. Each number stays inside the crop (`clamp`), so none sticks out at 320 px.
+ */
+export function renderOrderBadges(badges: readonly OrderBadge[]): string {
+  const at = (p: number) => `clamp(0px, ${p}%, calc(100% - 26px))`;
+  return badges
+    .map(
+      (b) =>
+        `<span class="ob-num" data-n="${b.n}" aria-hidden="true" style="left:${at(b.left)};top:${at(b.top)}"></span>`,
+    )
+    .join('');
+}

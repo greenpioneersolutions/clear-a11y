@@ -90,4 +90,32 @@ describe('at/layout-table-reading-order', () => {
     ).toBeNull();
     expect(findLinearizationBreak([])).toBeNull();
   });
+
+  it("returns each cell's box in row-by-row order, for the numbers drawn on the crop (#199)", () => {
+    const at = (text: string, x: number, y: number): LayoutCell => ({
+      ...c(text),
+      rect: { x, y, width: 100, height: 40 },
+    });
+    const found = findLinearizationBreak([
+      [at('1. Fill the kettle', 0, 0), at('3. Pour the water', 100, 0)],
+      [at('2. Boil the water', 0, 40), at('4. Wait three minutes', 100, 40)],
+      [at('', 0, 80), at('5. Pour the tea', 100, 80)],
+    ]);
+    expect(found?.kind).toBe('steps');
+    // The empty cell isn't read, so it has no box either.
+    expect(found?.boxes?.map((b) => [b.x, b.y])).toEqual([
+      [0, 0],
+      [100, 0],
+      [0, 40],
+      [100, 40],
+      [100, 80],
+    ]);
+    // Without a box for every cell, there are none.
+    const partly = findLinearizationBreak([
+      [at('1. Fill the kettle', 0, 0), c('3. Pour the water')],
+      [at('2. Boil the water', 0, 40), c('4. Wait three minutes')],
+    ]);
+    expect(partly?.kind).toBe('steps');
+    expect(partly?.boxes).toBeUndefined();
+  });
 });

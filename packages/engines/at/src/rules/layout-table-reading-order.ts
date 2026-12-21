@@ -1,4 +1,4 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { Rect, RuleMeta } from '@clear-a11y/core';
 import { inSequence, ordinalOf, sequenceBroken } from '../lib/sequence.js';
 import { placeCells, type GridCell } from '../lib/table-grid.js';
 
@@ -18,6 +18,8 @@ export interface LayoutCell {
   text: string;
   colspan: number;
   rowspan: number;
+  /** Where the cell is on screen (document coordinates), when it was read from a page. */
+  rect?: Rect;
 }
 
 export interface LinearizationBreak {
@@ -28,6 +30,8 @@ export interface LinearizationBreak {
   kind: 'sentence' | 'steps';
   /** The cells with text, in the order a screen reader reads them (row by row). */
   linear: string[];
+  /** The same cells' boxes, item for item with `linear`, when every cell has one. */
+  boxes?: Rect[];
   /** For `sentence`: the cell the sentence starts in, the one read next, and where it goes on. */
   from?: string;
   between?: string;
@@ -66,7 +70,7 @@ const words = (text: string) => text.split(' ').filter(Boolean).length;
 export function findLinearizationBreak(
   rows: ReadonlyArray<readonly LayoutCell[]>,
 ): LinearizationBreak | null {
-  const grid: GridCell[][] = rows.map((r) =>
+  const grid: Array<Array<GridCell & { rect?: Rect }>> = rows.map((r) =>
     r.map((c) => ({
       kind: 'data' as const,
       axis: 'row' as const,
@@ -74,11 +78,14 @@ export function findLinearizationBreak(
       control: false,
       colspan: c.colspan,
       rowspan: c.rowspan,
+      ...(c.rect ? { rect: c.rect } : {}),
     })),
   );
   const placed = placeCells(grid).filter((p) => p.cell.text);
   if (placed.length < 3) return null;
   const linear = placed.map((p) => p.cell.text);
+  const rects = placed.map((p) => p.cell.rect);
+  const boxes = rects.every((r): r is Rect => r !== undefined) ? { boxes: rects } : {};
 
   for (let i = 0; i < placed.length - 1; i++) {
     const a = placed[i]!;
@@ -91,6 +98,7 @@ export function findLinearizationBreak(
     return {
       kind: 'sentence',
       linear,
+      ...boxes,
       from: a.cell.text,
       between: next.cell.text,
       to: below.cell.text,
@@ -104,7 +112,7 @@ export function findLinearizationBreak(
       .sort((x, y) => x.col - y.col || x.row - y.row)
       .map((p) => p.cell.text);
     if (sequenceBroken(rowOrder) && inSequence(columnOrder))
-      return { kind: 'steps', linear, columnOrder };
+      return { kind: 'steps', linear, ...boxes, columnOrder };
   }
   return null;
 }
