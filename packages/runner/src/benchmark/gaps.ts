@@ -63,30 +63,63 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
       if (partial.size) scansPartial++;
     },
     summary() {
-      const entries = [...rows.values()].sort(
-        (a, b) =>
-          b.pageViews - a.pageViews ||
-          a.engine.localeCompare(b.engine) ||
-          a.reason.localeCompare(b.reason) ||
-          (a.ruleId ?? '').localeCompare(b.ruleId ?? ''),
-      );
       return {
         scans,
         scansPartial,
         pageViews,
         pageViewsWithGap,
         pageViewsPartial,
-        entries: entries.map((e) => ({
-          ...e,
-          views: [...e.views].sort(
-            (a, b) =>
-              a.page.localeCompare(b.page) ||
-              a.state.localeCompare(b.state) ||
-              a.viewport.localeCompare(b.viewport),
-          ),
-        })),
+        entries: sortEntries([...rows.values()]),
       };
     },
+  };
+}
+
+/** Most page views first, then engine, reason and rule id; each row's views by page, state, viewport. */
+function sortEntries(rows: readonly BenchmarkGapEntry[]): BenchmarkGapEntry[] {
+  return [...rows]
+    .sort(
+      (a, b) =>
+        b.pageViews - a.pageViews ||
+        a.engine.localeCompare(b.engine) ||
+        a.reason.localeCompare(b.reason) ||
+        (a.ruleId ?? '').localeCompare(b.ruleId ?? ''),
+    )
+    .map((e) => ({
+      ...e,
+      views: [...(e.views ?? [])].sort(
+        (a, b) =>
+          a.page.localeCompare(b.page) ||
+          a.state.localeCompare(b.state) ||
+          a.viewport.localeCompare(b.viewport),
+      ),
+    }));
+}
+
+/**
+ * Adds up the gap summaries of runs over disjoint page sets (the shards of a benchmark run), so the
+ * result is what one tally over all their scans would have said. Counts are summed and rows with
+ * the same engine, reason and rule id are joined, never averaged. Pure.
+ */
+export function mergeGaps(parts: readonly BenchmarkGaps[]): BenchmarkGaps {
+  const rows = new Map<string, BenchmarkGapEntry>();
+  for (const part of parts)
+    for (const e of part.entries) {
+      const key = JSON.stringify([e.engine, e.reason, e.ruleId ?? '']);
+      const row = rows.get(key);
+      if (row) {
+        row.pageViews += e.pageViews;
+        row.views = [...(row.views ?? []), ...(e.views ?? [])];
+      } else rows.set(key, { ...e, views: [...(e.views ?? [])] });
+    }
+  const sum = (k: Exclude<keyof BenchmarkGaps, 'entries'>) => parts.reduce((n, p) => n + p[k], 0);
+  return {
+    scans: sum('scans'),
+    scansPartial: sum('scansPartial'),
+    pageViews: sum('pageViews'),
+    pageViewsWithGap: sum('pageViewsWithGap'),
+    pageViewsPartial: sum('pageViewsPartial'),
+    entries: sortEntries([...rows.values()]),
   };
 }
 

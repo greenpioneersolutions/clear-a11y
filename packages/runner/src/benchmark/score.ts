@@ -36,6 +36,7 @@ export function scoreBenchmark(
   const missed: BenchmarkResult['missed'] = [];
   const matched: NonNullable<BenchmarkResult['matched']> = [];
   const falsePositives: BenchmarkResult['falsePositives'] = [];
+  const unmatched: NonNullable<BenchmarkResult['unmatchedFindings']> = [];
   const noise: BenchmarkResult['correctPatternNoise'] = [];
   let expectedIssues = 0;
   let matchedIssues = 0;
@@ -76,7 +77,16 @@ export function scoreBenchmark(
             tier: f.tier,
             message: f.message,
           });
-      }
+      } else if (!matchesSome && !page.correctPattern)
+        unmatched.push({
+          page: page.page,
+          ruleId: f.ruleId,
+          selector: f.target.selector,
+          tier: f.tier,
+          wcag: f.wcag,
+          state: f.page.state,
+          message: f.message,
+        });
     }
 
     for (const issue of page.issues) {
@@ -137,6 +147,7 @@ export function scoreBenchmark(
     matched,
     missed,
     falsePositives,
+    unmatchedFindings: unmatched,
     correctPatternNoise: noise,
     correctPatternPagesWithNoise: noisyPages.size,
     ...(expected.some((p) => p.scope) ? { outsideScope } : {}),

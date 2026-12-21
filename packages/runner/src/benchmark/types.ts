@@ -88,6 +88,22 @@ export interface BenchmarkResult {
     tier: Tier;
     message: string;
   }>;
+  /**
+   * `likely` and `needs-review` findings on pages with seeded barriers that match no expected issue,
+   * page by page in page order, with the state they were found in. Unmatched `violation` findings
+   * are `falsePositives`, and findings on correct-pattern pages are `correctPatternNoise`. They are
+   * not scored: the list shows a refresh what a rule reports beyond the expected entries, to decide
+   * whether a page needs one. Absent in results recorded before it existed.
+   */
+  unmatchedFindings?: Array<{
+    page: string;
+    ruleId: string;
+    selector: string;
+    tier: Exclude<Tier, 'violation'>;
+    wcag: string[];
+    state: string;
+    message: string;
+  }>;
   /** Findings of any tier on correct-pattern pages (noise that erodes trust). */
   correctPatternNoise: Array<{ page: string; ruleId: string; selector: string; tier: Tier }>;
   /** Correct-pattern pages with at least one finding (absent in results recorded before it existed). */
