@@ -170,7 +170,19 @@ describe('generated text on its own box (#188)', () => {
   });
 
   it('allows a few levels of rendering difference from the CSS color', () => {
-    expect(glyphsOnFill([0], image(1, 1, () => [20, 80, 200]), blue)).toEqual([0]);
-    expect(glyphsOnFill([0], image(1, 1, () => [40, 87, 208]), blue)).toEqual([]);
+    expect(
+      glyphsOnFill(
+        [0],
+        image(1, 1, () => [20, 80, 200]),
+        blue,
+      ),
+    ).toEqual([0]);
+    expect(
+      glyphsOnFill(
+        [0],
+        image(1, 1, () => [40, 87, 208]),
+        blue,
+      ),
+    ).toEqual([]);
   });
 });
