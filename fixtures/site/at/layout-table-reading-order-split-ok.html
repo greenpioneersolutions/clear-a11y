@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert tickets in tables that read in order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; width: 100%; margin-bottom: 1.5rem; }
+      td { vertical-align: top; padding: 0.25rem 1rem 0.25rem 0; }
+      label { display: block; }
+      input, button { font: inherit; }
+      input { width: 100%; max-width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #595959; }
+      button { padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Concert tickets</h1>
+      <!-- Correct pattern: the box office number is in the same cell as the sentence that leads
+           into it, and each field's label is in its own cell, above it and linked to it. Read row
+           by row, both tables make sense. -->
+      <table id="offer-layout" role="presentation">
+        <tr>
+          <td>These seats are held for members until Friday. Book them by calling the box office on 01632 960 123, open 10am to 6pm.</td>
+          <td>Concert dates: 12 March and 2 April.</td>
+        </tr>
+        <tr>
+          <td colspan="2">Members get a free programme with every booking.</td>
+        </tr>
+      </table>
+      <form action="#">
+        <table id="order-layout" role="presentation">
+          <tr>
+            <td>
+              <label for="adults">Adults</label>
+              <input type="text" id="adults" name="adults" inputmode="numeric" size="4" />
+            </td>
+            <td>
+              <label for="children">Children</label>
+              <input type="text" id="children" name="children" inputmode="numeric" size="4" />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">Children under five go free.</td>
+          </tr>
+        </table>
+        <button type="submit">Book seats</button>
+      </form>
+    </main>
+  </body>
+</html>
