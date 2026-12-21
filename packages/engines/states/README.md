@@ -68,6 +68,7 @@ Exploring must never change data on the site being scanned.
 - A route guard (`page.route`) is installed for discovery, for the engine's own run and for every replayed state, and stays for the life of the page. It aborts every non-GET request, and answers any main-frame navigation away from the page (another origin, path or query) with a local `204 No Content`, so the browser stays on the page and the request never reaches the server. Form posts are therefore evaluated in the page only.
 - Controls whose name matches a destructive pattern (`delete`, `remove`, `log out`, `sign out`, `buy`, `pay`, `purchase`, `checkout`, `unsubscribe`, `cancel subscription`, ...) are never clicked, and forms whose submit button has such a name are never submitted. Skipped controls are logged.
 - Links to other documents are never followed.
+- When it types into text fields to see whether their labels stay (SC 3.3.2), it never presses Enter or a submit button, and it clears each field again before the next.
 - When it changes form controls to test SC 3.2.2 (choose another option, toggle a checkbox, switch or radio button, type into a field, step a slider; native controls and custom ones built with ARIA roles), it never presses a submit button, `window.open()` is answered with `null` (no window opens), and destructive-looking controls and options are skipped. Any submit or navigation the page starts on its own is caught by the route guard above.
 
 ## Options (`config.states`)
@@ -100,8 +101,15 @@ When a limit is reached, the remaining candidates are logged as not explored.
 | [`states/chart-color-only`](../../../docs/rules/states/chart-color-only.md)               | 1.4.1        | `likely` / `needs-review` |
 | [`states/expanded-state-mismatch`](../../../docs/rules/states/expanded-state-mismatch.md) | 4.1.2        | `violation` / `likely`    |
 | [`states/context-change-on-input`](../../../docs/rules/states/context-change-on-input.md) | 3.2.2        | `likely` / `needs-review` |
+| [`states/vanishing-label`](../../../docs/rules/states/vanishing-label.md)                 | 3.3.2        | `likely`                  |
+| [`states/format-cue-missing`](../../../docs/rules/states/format-cue-missing.md)           | 3.3.2        | `likely` / `needs-review` |
 
 The engine reports these from the default state only; in replayed states it returns nothing (the states were explored from the default page).
+
+Two 3.3.2 checks (#201) work from what the engine does to forms:
+
+- `states/vanishing-label` types a value into each empty text field (up to 15 per page, one at a time, then clears it) and compares the visible text that says what the field is for, before and after. A label that hides instead of floating above the field, or a placeholder that was the only visible label of a field named elsewhere, is reported.
+- `states/format-cue-missing` reads each field's visible label, hint and placeholder before the form submits, then the errors after. An error that states a rule (a length, a date format, a character rule, an example) that nothing showed before is `likely`. A `pattern`, a free-text date or a password `minlength` with no visible format is a `needs-review` question. The rule wording is read by `lib/format-cues.ts`, a small local cousin of engine-at's `isHintText` (engines never import each other; a shared copy in `core` waits on a decision).
 
 The 1.4.1 findings that are `likely` or `needs-review` (`error-color-only`, `valid-color-only`, `selected-color-only`, `required-color-only`, `color-coded-content`, `chart-color-only`) carry grayscale evidence: a screenshot crop of the element in colour with the same crop in grayscale to its right, computed from the pixels (each becomes the grey with its relative luminance), and `evidence.data.screenshotGrayscale: true`. Up to 8 crops per page, none for findings dropped as duplicates. Where the finding compares two colours, `evidence.data.grayscale` has the greys they become and whether they stay 3:1 apart, the lightness difference Understanding 1.4.1 counts as a cue besides colour. See [grayscale evidence](../../../docs/rules/states/chart-color-only.md#grayscale-evidence).
 

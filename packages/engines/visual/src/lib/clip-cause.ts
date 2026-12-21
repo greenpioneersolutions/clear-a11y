@@ -1,6 +1,6 @@
 /**
  * Which CSS declaration makes a box cut off its text, and how to fix it (WCAG techniques C35 and
- * C36). Pure: the engine reads the winning declarations from the browser (`matched-styles.ts`),
+ * C36 for text spacing; C28 and failure F69 for text resize). Pure: the engine reads the winning declarations from the browser (`matched-styles.ts`),
  * this module decides what to name.
  */
 
@@ -74,6 +74,34 @@ const clips = (v: string | undefined): boolean => {
 const named = (property: ClipProperty, d: DeclaredValue | undefined): NamedDeclaration[] =>
   d ? [{ property, ...d }] : [];
 
+/** What made the text bigger, for the fix text: WCAG text spacing (1.4.12) or text resize (1.4.4). */
+export type ClipChange = 'spacing' | 'resize';
+
+export interface ClipCauseOptions {
+  /** Default `spacing`. */
+  change?: ClipChange;
+}
+
+const FIX_TEXT: Record<
+  ClipChange,
+  { text: string; height: string; maxHeight: string; wrap: string; width: string }
+> = {
+  spacing: {
+    text: 'spaced-out text',
+    height: 'WCAG technique C36',
+    maxHeight: 'make it large enough for the text with WCAG spacing (WCAG technique C36)',
+    wrap: 'Let the text wrap onto another line (remove `nowrap`), or leave room for wider letter and word spacing (WCAG technique C35).',
+    width: 'WCAG technique C36',
+  },
+  resize: {
+    text: 'enlarged text',
+    height: 'WCAG failure F69',
+    maxHeight: 'size it in em so it grows with the text (WCAG technique C28)',
+    wrap: 'Let the text wrap onto another line (remove `nowrap`), so enlarged text stays inside the box (WCAG failure F69).',
+    width: 'WCAG technique C28',
+  },
+};
+
 /** `height: 1.2em` set by `.note` in styles.css line 14. */
 export function describeDeclaration(d: NamedDeclaration): string {
   const where = d.selector === 'style attribute' ? 'the style attribute' : `\`${d.selector}\``;
@@ -90,7 +118,9 @@ export function describeDeclaration(d: NamedDeclaration): string {
 export function clipCause(
   hidden: { x: number; y: number },
   declared: Declarations,
+  options: ClipCauseOptions = {},
 ): ClipCause | undefined {
+  const t = FIX_TEXT[options.change ?? 'spacing'];
   const sizes: NamedDeclaration[] = [];
   const fixes: string[] = [];
   if (hidden.y > 0) {
@@ -98,14 +128,12 @@ export function clipCause(
       const d = named('height', declared.height)[0] as NamedDeclaration;
       sizes.push(d);
       fixes.push(
-        `Replace \`height: ${d.value}\` with \`min-height: ${d.value}\`, so the box grows with the spaced-out text (WCAG technique C36).`,
+        `Replace \`height: ${d.value}\` with \`min-height: ${d.value}\`, so the box grows with the ${t.text} (${t.height}).`,
       );
     } else if (isFixedSize(declared['max-height']?.value)) {
       const d = named('max-height', declared['max-height'])[0] as NamedDeclaration;
       sizes.push(d);
-      fixes.push(
-        `Remove \`max-height: ${d.value}\`, or make it large enough for the text with WCAG spacing (WCAG technique C36).`,
-      );
+      fixes.push(`Remove \`max-height: ${d.value}\`, or ${t.maxHeight}.`);
     }
   }
   if (hidden.x > 0) {
@@ -121,13 +149,10 @@ export function clipCause(
         ? named('max-width', declared['max-width'])
         : [];
     sizes.push(...width);
-    if (wrap.length)
-      fixes.push(
-        'Let the text wrap onto another line (remove `nowrap`), or leave room for wider letter and word spacing (WCAG technique C35).',
-      );
+    if (wrap.length) fixes.push(t.wrap);
     else if (width.length)
       fixes.push(
-        `Size the box in em or let it grow (\`min-width\` instead of \`${width[0]?.property}\`), so it follows the text (WCAG technique C36).`,
+        `Size the box in em or let it grow (\`min-width\` instead of \`${width[0]?.property}\`), so it follows the text (${t.width}).`,
       );
   }
   if (!sizes.length) return undefined;

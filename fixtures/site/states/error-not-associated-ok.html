@@ -7,6 +7,7 @@
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
       .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      .hint { color: #4d4d4d; font-size: 14px; margin: 0 0 4px; }
       .error { color: #a51d2d; font-size: 14px; margin: 4px 0 0; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>
@@ -17,7 +18,8 @@
       <!-- Correct pattern: invalid fields get aria-invalid="true" and point at their message with
            aria-errormessage (email, whose message is also a polite live region because
            aria-errormessage alone is not announced everywhere) or aria-describedby (phone).
-           The first invalid field gets focus. -->
+           The first invalid field gets focus. The phone field's format is shown in a hint before
+           input (3.3.2), not only in its error. -->
       <form id="newsletter" action="#" novalidate>
         <div class="field">
           <label for="news-email">Email</label>
@@ -31,12 +33,13 @@
         </div>
         <div class="field">
           <label for="news-phone">Phone (optional)</label>
+          <p class="hint" id="news-phone-hint">Digits and spaces only, at least 7 digits</p>
           <input
             id="news-phone"
             type="tel"
             autocomplete="tel"
             pattern="[0-9 ]{7,}"
-            aria-describedby="news-phone-msg"
+            aria-describedby="news-phone-hint news-phone-msg"
           />
           <p class="error" id="news-phone-msg" hidden></p>
         </div>

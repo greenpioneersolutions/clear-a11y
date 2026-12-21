@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create an account: formats shown only in errors</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 22em; margin-bottom: 1em; }
+      input { font: inherit; padding: 0.3em 0.5em; border: 2px solid #5e5c64; }
+      input[aria-invalid='true'] { border-color: #c01c28; }
+      .error { color: #a51d2d; font-size: 14px; margin: 4px 0 0; }
+      button { font: inherit; padding: 0.4em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create an account</h1>
+      <!-- Seeded barrier (3.3.2): fields that expect a format don't say so before input.
+           - Date of birth and Create a password: the format and the password rules appear only
+             in the error messages after submitting.
+           - National Insurance number: the pattern attribute only accepts two letters, six
+             digits and a letter, and nothing on the page gives that format.
+           Errors are otherwise well made: linked with aria-describedby, aria-invalid is set
+           and the first invalid field gets focus. -->
+      <form id="account" action="#" novalidate>
+        <div class="field">
+          <label for="dob">Date of birth</label>
+          <input id="dob" name="dob" type="text" inputmode="numeric" autocomplete="bday" aria-describedby="dob-error" />
+          <p class="error" id="dob-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="password">Create a password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-error" />
+          <p class="error" id="password-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="ni">National Insurance number</label>
+          <input id="ni" name="ni" type="text" pattern="[A-Z]{2}[0-9]{6}[A-D]" aria-describedby="ni-error" />
+          <p class="error" id="ni-error" hidden></p>
+        </div>
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+    <script>
+      const mark = (input, text) => {
+        const msg = document.getElementById(`${input.id}-error`);
+        msg.textContent = text;
+        msg.hidden = !text;
+        if (text) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        return Boolean(text);
+      };
+      document.getElementById('account').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const dob = document.getElementById('dob');
+        const password = document.getElementById('password');
+        const ni = document.getElementById('ni');
+        const bad = [
+          mark(dob, /^\d{2}\/\d{2}\/\d{4}$/.test(dob.value) ? '' : 'Enter your date of birth as DD/MM/YYYY'),
+          mark(
+            password,
+            password.value.length >= 8 && /\d/.test(password.value)
+              ? ''
+              : 'Password must be at least 8 characters and include a number',
+          ),
+          mark(ni, /^[A-Z]{2}[0-9]{6}[A-D]$/.test(ni.value) ? '' : 'Enter a National Insurance number in the correct format'),
+        ];
+        const first = [dob, password, ni][bad.indexOf(true)];
+        if (first) first.focus();
+      });
+    </script>
+  </body>
+</html>

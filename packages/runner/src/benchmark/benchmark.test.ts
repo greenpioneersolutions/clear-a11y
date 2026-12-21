@@ -181,6 +181,55 @@ describe('scoreBenchmark', () => {
     expect(r.bySc['2.4.11']).toEqual({ expected: 1, matched: 0, recall: 0 });
   });
 
+  it('lists likely and needs-review findings on barrier pages that match no expected issue', () => {
+    const r = scoreBenchmark(
+      expected,
+      new Map([
+        [
+          'keyboard/order.html',
+          [
+            // Matches order#1: not listed.
+            finding('keyboard/order.html', '#country', ['2.4.3'], 'likely', 'engine-keyboard'),
+            finding('keyboard/order.html', '#dialog', ['2.1.2'], 'likely', 'engine-keyboard'),
+            finding('keyboard/order.html', '#help', ['3.3.2'], 'needs-review', 'engine-at'),
+            // An unmatched violation is a false positive, not listed here.
+            finding('keyboard/order.html', '#banner', ['1.4.3']),
+          ],
+        ],
+        // Correct-pattern pages report everything as noise instead.
+        ['static/ok.html', [finding('static/ok.html', 'p', ['1.4.3'], 'likely')]],
+      ]),
+    );
+    expect(r.unmatchedFindings).toEqual([
+      {
+        page: 'keyboard/order.html',
+        ruleId: 'keyboard/rule',
+        selector: '#dialog',
+        tier: 'likely',
+        wcag: ['2.1.2'],
+        state: 'default',
+        message: 'msg',
+      },
+      {
+        page: 'keyboard/order.html',
+        ruleId: 'at/rule',
+        selector: '#help',
+        tier: 'needs-review',
+        wcag: ['3.3.2'],
+        state: 'default',
+        message: 'msg',
+      },
+    ]);
+    expect(r.falsePositives.map((f) => f.selector)).toEqual(['#banner']);
+    expect(r.correctPatternNoise.map((f) => f.selector)).toEqual(['p']);
+    const md = benchmarkToMarkdown(r);
+    expect(md).toContain('## Unmatched findings (likely and needs-review)');
+    expect(md).toContain(
+      '- `keyboard/order.html`\n  - keyboard/rule [likely] on `#dialog` (2.1.2)',
+    );
+    expect(md).toContain('  - at/rule [needs-review] on `#help` (3.3.2)');
+  });
+
   it('reports null precision with no violations and zero recall with no findings', () => {
     const r = scoreBenchmark(expected, new Map());
     expect(r.recall).toBe(0);

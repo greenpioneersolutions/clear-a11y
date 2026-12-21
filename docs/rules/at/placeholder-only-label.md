@@ -12,7 +12,7 @@ tier: likely
 
 ## What it catches
 
-A text field (textbox, searchbox, combobox, spinbutton) whose accessible name comes from its `placeholder` (or `aria-placeholder`) and from nothing else. The engine reads the name source the browser actually used from the accessibility tree, so a field with a `<label>`, `aria-label`, `aria-labelledby` or `title` is never reported.
+A text field (textbox, searchbox, combobox, spinbutton) whose accessible name comes from its `placeholder` (or `aria-placeholder`) and from nothing else. The engine reads the name source the browser actually used from the accessibility tree, so a field with a `<label>`, `aria-label`, `aria-labelledby` or `title` is never reported. When such a field still shows only its placeholder on screen (its label is visually hidden, or it has only `aria-label`), [`states/vanishing-label`](../states/vanishing-label.md) reports it after typing into it.
 
 axe-core accepts a placeholder as an accessible name, so `engine-static` passes these fields. Human auditors log them, which is why this rule exists.
 
