@@ -1,6 +1,7 @@
 import { compareSc, getSuccessCriterion, type Tier } from '@clear-a11y/core';
 import { PER_CRITERION_NOTE } from './criteria.js';
 import { gapsToMarkdown } from './gaps.js';
+import { tierHeadlineRows, tierMetricsToMarkdown } from './report.js';
 import type { ExternalBenchmarkResult } from './external.js';
 import type { BenchmarkResult } from './types.js';
 
@@ -81,6 +82,19 @@ export function externalBenchmarkToMarkdown(r: ExternalBenchmarkResult): string 
       `| ${sc} | ${scTitle(sc)} | ${pct(v.recall)} (${v.matched}/${v.expected}) | ${per.join(' | ')} |`,
     );
   }
+
+  // Reporting-only metrics (#187), for all sources together.
+  const extra = tierHeadlineRows(o);
+  if (extra.length)
+    lines.push(
+      '',
+      '## Reporting-only metrics (all sources)',
+      '',
+      '| Metric | Value |',
+      '|---|---|',
+      ...extra,
+    );
+  lines.push(...tierMetricsToMarkdown(o));
 
   const fp = groupByRule(o.falsePositives);
   if (fp.length) {

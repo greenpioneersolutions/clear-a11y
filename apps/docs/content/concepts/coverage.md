@@ -25,6 +25,10 @@ Neither is a measurement against real human audits of real sites, and neither me
    - **Recall by success criterion** counts an issue that lists several criteria under each of them, and as matched under a criterion only when a matching finding cites that criterion. A tooltip that fails both 2.1.1 and 1.4.13, found by a 1.4.13 finding, counts as found for 1.4.13 and missed for 2.1.1. Overall recall and recall by layer count each issue once, so the criterion rows can add up to more than the total.
    - **Precision of `violation`** = `violation` findings that match an expected issue ÷ all `violation` findings. Only `violation`s can fail CI, so they must be right: precision must stay at or above **0.95**.
    - **Noise** = findings of any tier on correct-pattern pages. It should be zero; every item erodes trust.
+6. **Reported, not gated.** These numbers are published with every run but no threshold fails CI on them yet:
+   - **Precision of `likely` and `needs-review`** = findings of that tier that match an expected issue ÷ all findings of that tier, counted the same way as `violation` precision, overall and by success criterion. It is a lower bound: a finding that matches no expected issue may still be a real barrier that the page's expected list doesn't name yet.
+   - **Review questions per page** = `needs-review` findings per scanned page, the mean and the most on one page. Each one is a yes/no question a person has to answer, so fewer is better as long as recall holds.
+   - **Instance recall** counts only expected issues that name the failing element, so a page with five low-contrast paragraphs counts five times. **Recall by issue type** counts each page and success criterion once, found when any of its issues was found. Comparing the two shows whether recall hides missed instances.
 
 The repo layer (source scanning) is scored separately on sample repositories in `fixtures/repos/`, matched by file and line instead of selector.
 

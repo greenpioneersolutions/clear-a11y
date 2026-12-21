@@ -1,6 +1,7 @@
 import { getSuccessCriterion } from '@clear-a11y/core';
 import { PER_CRITERION_NOTE } from './criteria.js';
 import { gapsToMarkdown } from './gaps.js';
+import { TIERS } from './tier-metrics.js';
 import type { BenchmarkResult } from './types.js';
 
 const pct = (n: number | null) => (n === null ? 'n/a' : `${(n * 100).toFixed(1)}%`);
@@ -21,6 +22,7 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
   lines.push(
     `| Findings | ${r.findings.total} (violation ${r.findings.byTier.violation}, likely ${r.findings.byTier.likely}, needs-review ${r.findings.byTier['needs-review']}) |`,
   );
+  lines.push(...tierHeadlineRows(r));
   lines.push(`| Noise on correct-pattern pages | ${r.correctPatternNoise.length} |`, '');
 
   lines.push(
@@ -56,6 +58,8 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
     );
   }
 
+  lines.push(...tierMetricsToMarkdown(r));
+
   if (r.falsePositives.length) {
     lines.push('', '## False positives (violation tier)', '');
     for (const f of r.falsePositives)
@@ -74,6 +78,86 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
   }
   if (r.gaps) lines.push(...gapsToMarkdown(r.gaps));
   return lines.join('\n') + '\n';
+}
+
+const ratioCell = (matched: number, total: number, value: number | null) =>
+  `${pct(value)} (${matched}/${total})`;
+
+/**
+ * Headline-table rows for the reporting-only metrics (#187): precision of `likely` and
+ * `needs-review`, questions per page, instance recall and recall by issue type. Empty for results
+ * recorded before they existed.
+ */
+export function tierHeadlineRows(r: BenchmarkResult): string[] {
+  const rows: string[] = [];
+  const t = r.precisionByTier;
+  if (t) {
+    rows.push(
+      `| Precision of \`likely\` (reporting only) | ${ratioCell(t.likely.matched, t.likely.total, t.likely.precision)} |`,
+      `| Precision of \`needs-review\` (reporting only) | ${ratioCell(t['needs-review'].matched, t['needs-review'].total, t['needs-review'].precision)} |`,
+    );
+  }
+  const q = r.questionsPerPage;
+  if (q)
+    rows.push(
+      `| Review questions per page | mean ${q.mean.toFixed(2)}, max ${q.max}${q.maxPage ? ` (\`${q.maxPage}\`)` : ''}; ${q.questions} on ${q.pagesWithQuestions} of ${q.pages} pages |`,
+    );
+  const i = r.instanceRecall;
+  if (i)
+    rows.push(
+      `| Instance recall | ${ratioCell(i.matched, i.expected, i.recall)}${i.pageLevel ? `; ${i.pageLevel} page-level issues left out` : ''} |`,
+    );
+  const k = r.issueTypeRecall;
+  if (k) rows.push(`| Recall by issue type | ${ratioCell(k.matched, k.expected, k.recall)} |`);
+  return rows;
+}
+
+/** One-paragraph statement of what the tier metrics mean, for reports. */
+export const TIER_PRECISION_NOTE =
+  'Precision of a tier = findings of that tier that match an expected issue ÷ all findings of that tier; findings on correct-pattern pages count against it. For `likely` and `needs-review` it is a lower bound: an unmatched finding on a barrier page may be a real barrier with no expected entry yet (see "Unmatched findings"). These numbers are reported, not gated: no threshold fails CI yet.';
+
+/**
+ * "Precision by tier" section (#187): each tier's precision with its unmatched findings and noise,
+ * then precision of each tier by success criterion. Empty for results recorded before it existed.
+ */
+export function tierMetricsToMarkdown(r: BenchmarkResult): string[] {
+  const t = r.precisionByTier;
+  if (!t) return [];
+  const lines = [
+    '',
+    '## Precision by tier',
+    '',
+    TIER_PRECISION_NOTE,
+    '',
+    '| Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |',
+    '|---|---|---|---|---|',
+  ];
+  for (const tier of TIERS) {
+    const x = t[tier];
+    lines.push(
+      `| ${tier} | ${pct(x.precision)} | ${x.matched}/${x.total} | ${x.unmatched} | ${x.onCorrectPatternPages} |`,
+    );
+  }
+  const bySc = r.precisionBySc;
+  if (bySc && Object.keys(bySc).length) {
+    lines.push(
+      '',
+      '### Precision by WCAG success criterion',
+      '',
+      'A finding counts under every criterion it cites. Each cell is precision (matched / findings); – means no findings of that tier.',
+      '',
+      '| SC | Title | violation | likely | needs-review |',
+      '|---|---|---|---|---|',
+    );
+    for (const [sc, row] of Object.entries(bySc)) {
+      const cells = TIERS.map((tier) => {
+        const c = row[tier];
+        return c ? ratioCell(c.matched, c.total, c.precision) : '–';
+      });
+      lines.push(`| ${sc} | ${getSuccessCriterion(sc)?.title ?? ''} | ${cells.join(' | ')} |`);
+    }
+  }
+  return lines;
 }
 
 /**
