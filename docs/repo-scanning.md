@@ -25,6 +25,8 @@ The result is a normal report (`report.json`, `report.sarif`, `report.html`). Ev
 
 Parse errors become scan `errors`, not findings. Frameworks we detect but cannot lint (Svelte, or Angular without the opt-in below) are reported as `errors` too, so a gap in coverage is never silent.
 
+Next to the lint, one repo-wide pass checks [route titles](#route-titles-wcag-242): it reads `.ts`, `.tsx`, `.js`, `.jsx` and `.vue` files in the same folders, within the same limits, because whether a route has a title depends on other files (its layouts, its components, the router's hooks).
+
 ### Options (`repo` section of the config file)
 
 | Option             | Default  | What it does                                                                                    |
@@ -159,6 +161,16 @@ clear-a11y scan app://com.example.shop --platform android --screen myapp://cart 
 ```
 
 It reads `.js`, `.jsx`, `.ts` and `.tsx` files under that folder as text (never running them) and looks for literal `testID` and `nativeID` values: `testID="cart_button"`, `testID={'cart_button'}` or a template string without `${…}`. Computed values are skipped. A `testID` set in more than one place is left out, because the finding could belong to either. Dependencies, build output, dot-folders and test files are skipped, and at most 5000 files are read. The `source.file` path is relative to the folder you gave: point it at the repository root (`--source-root .`) when you want repo-relative paths, for example for SARIF results in GitHub code scanning.
+
+## Route titles (WCAG 2.4.2)
+
+A single-page app loads one document, so every route has to set its own title. One rule of our own (`packages/repo/src/static/page-title/`) reads the routes in source and asks about each route that nothing gives a title:
+
+| Rule                                                         | WCAG  | Tier         | What it catches                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | ----- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`page-title/route-title-missing`](rules/repo/page-title.md) | 2.4.2 | needs-review | A Next.js App Router page with no `metadata`, `generateMetadata` or `<title>` in it or a layout above it; a Pages Router page with no `<title>` when `_app` sets none; a React Router, Angular or Vue Router route whose component, parent routes and router code set no title; and a Vue Router `meta.title` that nothing copies into `document.title`. |
+
+It is a repo-wide pass, not a lint plugin: before it reports a route it follows the route's component and everything it imports (relative imports and the `@/` and `~/` aliases), the parent routes and Next.js layouts, the router file and the files that import it, and app-wide code such as an Angular `TitleStrategy` or a Vue Router `afterEach` hook. A title can still come from code it can't follow, so every finding is `needs-review`, with the question whether the route shows a title that names it. A route whose component comes from a package or a variable is skipped. Each finding's `fix` is written for its framework, and `evidence.data` has the `route`, the `framework` and the `reason`. The benchmark scores it on `fixtures/repos/route-titles-sample/`, a monorepo with one app per router (`next-shop`, `react-shop`, `vue-shop`, `vue-admin` and `angular-shop`).
 
 ## Runtime layer
 

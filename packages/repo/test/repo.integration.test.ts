@@ -55,6 +55,39 @@ describe.each(['react-sample', 'vue-sample'])('scanRepo(%s)', (name) => {
   });
 });
 
+describe('scanRepo(route-titles-sample)', () => {
+  it('asks about exactly the seeded routes with no page title, and nothing else', async () => {
+    const { result } = await scanRepo({ path: repoDir('route-titles-sample') });
+    expect(() => ScanResultSchema.parse(result)).not.toThrow();
+    const expected = await expectedOf('route-titles-sample');
+    const titles = result.findings.filter(
+      (f) => f.ruleId === 'repo/page-title/route-title-missing',
+    );
+    for (const issue of expected.issues)
+      expect(
+        titles.some((f) => matches(f, issue)),
+        `${issue.id} not found`,
+      ).toBe(true);
+    expect(titles).toHaveLength(expected.issues.length);
+    for (const f of titles) {
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+    }
+    // No other rule fires on the sample, and nothing lands in a correct-pattern file.
+    for (const f of result.findings)
+      expect(
+        expected.issues.some((i) => matches(f, i)),
+        `${f.ruleId} ${f.source?.file}:${f.source?.line}`,
+      ).toBe(true);
+    for (const file of expected.correctFiles)
+      expect(result.findings.filter((f) => f.source?.file === file)).toEqual([]);
+    // Route files that the lint layer doesn't read (.ts route tables) are listed as scanned.
+    expect(result.pages.map((p) => p.url)).toContain(
+      'repo:apps/angular-shop/src/app/app.routes.ts',
+    );
+  });
+});
+
 describe('repo safety', () => {
   it("never loads the scanned repo's eslint.config.js (it throws when executed)", async () => {
     const g = globalThis as { __clearA11yLoadedRepoEslintConfig?: boolean };

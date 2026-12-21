@@ -1,0 +1,74 @@
+{
+  "repo": "route-titles-sample",
+  "title": "Next.js, React Router, Vue Router and Angular routes with and without page titles",
+  "correctFiles": [
+    "apps/next-shop/app/layout.tsx",
+    "apps/next-shop/app/page.tsx",
+    "apps/next-shop/app/products/[id]/page.tsx",
+    "apps/next-shop/app/account/layout.tsx",
+    "apps/next-shop/app/account/page.tsx",
+    "apps/next-shop/app/account/settings/page.tsx",
+    "apps/next-shop/app/contact/page.tsx",
+    "apps/next-shop/pages/_app.tsx",
+    "apps/next-shop/pages/legacy/contact.tsx",
+    "apps/react-shop/src/routerOk.tsx",
+    "apps/vue-admin/src/router.ts",
+    "apps/angular-shop/src/app/admin/admin.routes.ts"
+  ],
+  "issues": [
+    {
+      "id": "route-titles-sample#next-app-page-no-title",
+      "file": "apps/next-shop/app/orders/page.tsx",
+      "line": 3,
+      "rule": "page-title/route-title-missing",
+      "wcag": ["2.4.2"],
+      "layer": "repo",
+      "description": "The App Router page /orders exports no metadata or generateMetadata and renders no <title>, and the root layout above it sets no title either, so the page has no title."
+    },
+    {
+      "id": "route-titles-sample#next-pages-page-no-title",
+      "file": "apps/next-shop/pages/legacy/help.tsx",
+      "line": 3,
+      "rule": "page-title/route-title-missing",
+      "wcag": ["2.4.2"],
+      "layer": "repo",
+      "description": "The Pages Router page /legacy/help renders no <Head><title>, and _app sets none."
+    },
+    {
+      "id": "route-titles-sample#react-router-route-no-title",
+      "file": "apps/react-shop/src/router.tsx",
+      "line": 13,
+      "rule": "page-title/route-title-missing",
+      "wcag": ["2.4.2"],
+      "layer": "repo",
+      "description": "The /cart route sets no title, and neither does its Cart component, so the tab keeps the previous page's title after navigating to the cart."
+    },
+    {
+      "id": "route-titles-sample#vue-router-meta-title-not-applied",
+      "file": "apps/vue-shop/src/router/index.ts",
+      "line": 12,
+      "rule": "page-title/route-title-missing",
+      "wcag": ["2.4.2"],
+      "layer": "repo",
+      "description": "The /catalog route keeps meta.title, but no router hook or component copies it into document.title, so the title never changes to name the catalog."
+    },
+    {
+      "id": "route-titles-sample#vue-router-route-no-title",
+      "file": "apps/vue-shop/src/router/index.ts",
+      "line": 14,
+      "rule": "page-title/route-title-missing",
+      "wcag": ["2.4.2"],
+      "layer": "repo",
+      "description": "The /about route has no meta.title and AboutView sets no title."
+    },
+    {
+      "id": "route-titles-sample#angular-route-no-title",
+      "file": "apps/angular-shop/src/app/app.routes.ts",
+      "line": 12,
+      "rule": "page-title/route-title-missing",
+      "wcag": ["2.4.2"],
+      "layer": "repo",
+      "description": "The orders route has no title, no parent route gives one, and OrdersComponent doesn't set one with the Title service."
+    }
+  ]
+}

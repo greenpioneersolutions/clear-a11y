@@ -1,4 +1,5 @@
 import type { Tier } from '@clear-a11y/core';
+import { routeTitleFix, routeTitleParts } from './page-title/message.js';
 import type { ElementInfo } from './element.js';
 import { expectedToken } from './input-purpose/plugin.js';
 import { suggestedLang, writtenLang } from './page-language/html-lang.js';
@@ -495,6 +496,27 @@ const inputPurposeWrong: RepoRuleEntry = {
   dataFor: tokenData,
 };
 
+/** Route files that never set a page title (./page-title/, a repo-wide pass, not a lint plugin). */
+const routeTitleMissing: RepoRuleEntry = {
+  wcag: ['2.4.2'],
+  title: 'Route sets no page title',
+  message:
+    "Nothing in source gives this route its own page title, so the browser tab, history and the page name screen readers announce may show another page's title, or none.",
+  fix: 'Give the route a title that names the page, for example "Orders | Shop", set by the route, its component or a shared layout.',
+  tier: 'needs-review',
+  question:
+    'Source sets no title for this route: not in the route, its component, its layouts or a title hook this scan could follow. When you open the route in a browser, does the tab show a title that names this page?',
+  fixFor: (ctx) => routeTitleFix(ctx.lintMessage),
+  dataFor: (ctx): Record<string, string> => {
+    const { route, framework, reason } = routeTitleParts(ctx.lintMessage);
+    return {
+      ...(route !== undefined ? { route } : {}),
+      ...(framework ? { framework } : {}),
+      ...(reason ? { reason } : {}),
+    };
+  },
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -565,6 +587,9 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'angular-template/interactive-supports-focus': interactiveSupportsFocus,
   'angular-template/role-has-required-aria': roleHasRequiredAriaProps,
   'angular-template/no-positive-tabindex': tabindexNoPositive,
+
+  // Our route-title check (./page-title/check.ts): route files that never set a page title
+  'page-title/route-title-missing': routeTitleMissing,
 
   // Our React Native plugin (./react-native/plugin.ts), run when a repo depends on react-native
   'react-native/pressable-role': rnPressableRole,

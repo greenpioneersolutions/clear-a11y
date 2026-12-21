@@ -13,6 +13,7 @@ import {
 import { resolveRepoConfig, type RepoConfigInput } from './config.js';
 import { detectRepo, type RepoDetection } from './detect/detect-repo.js';
 import { lintRepo, type LintRepoOptions } from './static/lint.js';
+import { checkRouteTitles } from './static/page-title/check.js';
 import { REPO_ESLINT_ENGINE, repoPageUrl, toFindings } from './static/to-finding.js';
 
 const PACKAGE_VERSION: string = (
@@ -83,7 +84,10 @@ export async function scanRepo(options: ScanRepoOptions): Promise<RepoScanResult
     sourceDirs: config.include ?? detection.sourceDirs,
   });
   const lint = await lintRepo(root, detection, config, options.lint);
-  const findings: Finding[] = toFindings(lint.messages);
+  // Route files that never set a page title (2.4.2): a repo-wide pass, since a route's title can
+  // come from its layouts, its components or the router's hooks in other files.
+  const routeTitles = await checkRouteTitles(root, detection, config);
+  const findings: Finding[] = toFindings([...lint.messages, ...routeTitles.messages]);
 
   const notices = [...lint.notices];
   if (!lint.files.length)
@@ -92,7 +96,8 @@ export async function scanRepo(options: ScanRepoOptions): Promise<RepoScanResult
     );
   for (const n of notices) options.log?.warn(n);
 
-  const pages: ScannedPage[] = lint.files.map((file) => ({
+  const scannedFiles = [...new Set([...lint.files, ...routeTitles.files])].sort();
+  const pages: ScannedPage[] = scannedFiles.map((file) => ({
     url: repoPageUrl(file),
     viewport: 'none',
     states: ['source'],
