@@ -87,4 +87,60 @@ describe('at/label-purpose-mismatch', () => {
   it('skips purposes the field type cannot hold', () => {
     expect(field('Pages', { type: 'number', autocomplete: 'email' })).toBeUndefined();
   });
+
+  // Part of #208: correct labels in other languages are read with that language's words.
+  it('passes correct Arabic, Hebrew, Dutch, French, German and Spanish labels', () => {
+    expect(field('الرمز البريدي', { lang: 'ar', autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('الاسم الأول', { lang: 'ar-EG', autocomplete: 'given-name' })).toBeUndefined();
+    expect(
+      field('البريد الإلكتروني', { lang: 'ar', type: 'email', autocomplete: 'email' }),
+    ).toBeUndefined();
+    expect(field('رقم الهاتف', { lang: 'ar', type: 'tel', autocomplete: 'tel' })).toBeUndefined();
+    expect(
+      field('تاريخ الميلاد', { lang: 'ar', type: 'date', autocomplete: 'bday' }),
+    ).toBeUndefined();
+    expect(field('שם פרטי', { lang: 'he', autocomplete: 'given-name' })).toBeUndefined();
+    expect(field('שם משפחה', { lang: 'he', autocomplete: 'family-name' })).toBeUndefined();
+    expect(field('דוא״ל', { lang: 'he', type: 'email', autocomplete: 'email' })).toBeUndefined();
+    expect(field('מיקוד', { lang: 'he', autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('Achternaam', { lang: 'nl', autocomplete: 'family-name' })).toBeUndefined();
+    expect(field('Postcode', { lang: 'nl-BE', autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('Geboortedatum', { lang: 'nl', name: 'dob' })).toBeUndefined();
+    expect(field('Nom de famille', { lang: 'fr', autocomplete: 'family-name' })).toBeUndefined();
+    expect(field('Nachname', { lang: 'de', autocomplete: 'family-name' })).toBeUndefined();
+    expect(field('Apellidos', { lang: 'es', autocomplete: 'family-name' })).toBeUndefined();
+  });
+
+  it('reads Arabic and Hebrew labels by their script when the page does not say', () => {
+    expect(field('الرمز البريدي', { autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('الرمز البريدي', { lang: 'en', autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('מיקוד', { autocomplete: 'postal-code' })).toBeUndefined();
+    // With no language given, a purpose word from any list counts.
+    expect(field('Achternaam', { autocomplete: 'family-name' })).toBeUndefined();
+  });
+
+  it('still asks about a label that names nothing, in a language we read', () => {
+    expect(field('القائمة', { lang: 'ar', autocomplete: 'given-name' })).toEqual({
+      purpose: 'given-name',
+      from: 'autocomplete',
+    });
+    expect(field('תפריט', { lang: 'he', autocomplete: 'given-name' })).toEqual({
+      purpose: 'given-name',
+      from: 'autocomplete',
+    });
+    expect(field('Menu', { lang: 'nl', name: 'fname' })).toEqual({
+      purpose: 'given-name',
+      from: 'attr',
+    });
+  });
+
+  it("doesn't ask when the language has no word list or the script can't be read", () => {
+    // Japanese, Polish and Persian: the label may name the purpose in words we don't know.
+    expect(field('郵便番号', { lang: 'ja', autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('Kod pocztowy', { lang: 'pl', autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('کد پستی', { lang: 'fa', autocomplete: 'postal-code' })).toBeUndefined();
+    // No language given, and letters in a script no list is written in.
+    expect(field('Почтовый индекс', { autocomplete: 'postal-code' })).toBeUndefined();
+    expect(field('郵便番号', { autocomplete: 'postal-code' })).toBeUndefined();
+  });
 });
