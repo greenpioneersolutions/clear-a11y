@@ -69,6 +69,12 @@ import {
   detectExpandedStateMismatch,
   expandedStateMismatchRule,
 } from '../rules/expanded-state-mismatch.js';
+import {
+  altNotUpdatedRule,
+  detectAltNotUpdated,
+  isPlaybackControl,
+} from '../rules/alt-not-updated.js';
+import { imageSwapControls, readSwapImages } from './image-swap-in-page.js';
 
 export const ENGINE_NAME = 'engine-states';
 
@@ -290,6 +296,71 @@ async function checkExpanded(ex: Explorer, candidates: readonly Candidate[]): Pr
     ) {
       report('close', closed.expanded);
     }
+  }
+}
+
+/** Most controls pressed per page to look for images that change without their alt (F20). */
+const MAX_IMAGE_SWAP_CONTROLS = 6;
+
+/** Shortens a long source (a data: URI) for evidence. */
+const shortSrc = (src: string) => (src.length > 120 ? `${src.slice(0, 119)}…` : src);
+
+/**
+ * states/alt-not-updated (F20): presses each button, tab or toggle that sits near an image with alt
+ * text (a carousel's "Next", a colour swatch, a thumbnail) on a fresh page, and compares every
+ * image's source and alt before and after. An image that shows a different picture with the same
+ * alt is asked about.
+ */
+async function checkImageSwaps(ex: Explorer, candidates: readonly Candidate[]): Promise<void> {
+  const pressable = candidates
+    .filter(
+      (c) =>
+        c.clickable &&
+        (c.reason === 'button' || c.reason === 'tab' || c.reason === 'toggle') &&
+        !isPlaybackControl(c.name),
+    )
+    .map((c) => c.selector);
+  if (pressable.length === 0 || outOfTime(ex)) return;
+  if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  ex.dirty = false;
+  const controls = await ex.page
+    .evaluate(imageSwapControls, { selectors: pressable, max: MAX_IMAGE_SWAP_CONTROLS })
+    .catch(() => [] as string[]);
+  for (const selector of controls) {
+    if (outOfTime(ex)) break;
+    await fresh(ex);
+    const before = await ex.page.evaluate(readSwapImages, true).catch(() => null);
+    if (!before?.length) continue;
+    try {
+      await performAction(ex.page, { type: 'click', selector }, ex.opts);
+    } catch {
+      continue;
+    }
+    const after = await ex.page.evaluate(readSwapImages, false).catch(() => null);
+    if (!after) continue;
+    const control = candidates.find((c) => c.selector === selector);
+    const label = control?.name ? `"${control.name}"` : `\`${selector}\``;
+    before.forEach((b, i) => {
+      const a = after[i];
+      if (!a || !detectAltNotUpdated(b, a)) return;
+      keep(
+        ex,
+        finding(ex, altNotUpdatedRule, {
+          tier: 'needs-review',
+          state: 'default',
+          selector: b.selector,
+          name: b.alt,
+          message: `Pressing ${label} changes this image to a different picture, but its alt text stays "${b.alt}". Screen reader users are still told what the first picture showed.`,
+          question: `After pressing ${label}, the image shows a different picture and its alt text is still "${b.alt}". Does that alt text describe the new picture?`,
+          data: {
+            control: selector,
+            alt: b.alt,
+            srcBefore: shortSrc(b.src),
+            srcAfter: shortSrc(a.src),
+          },
+        }),
+      );
+    });
   }
 }
 
@@ -914,6 +985,7 @@ export function createStatesEngine(): Engine {
       await checkCharts(ex);
       await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
+      await checkImageSwaps(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);
       ex.dirty = false;
       await checkForms(ex);

@@ -262,6 +262,22 @@ describe('engine-states (integration)', () => {
     expect(f.evidence.data).toMatchObject({ kind: 'instruction', hues: ['green'] });
   });
 
+  it('asks about images that change picture but keep their alt text (F20, #191)', async () => {
+    const findings = await run('states/alt-not-updated.html');
+    for (const selector of ['#gallery-photo', '#lamp-photo']) {
+      const f = expectFinding(findings, { ruleId: 'states/alt-not-updated', selector });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+    }
+    expectNoFinding(await run('states/alt-not-updated-ok.html'), {
+      ruleId: 'states/alt-not-updated',
+    });
+    // Pausing an animation shows a still frame of the same picture: its alt rightly stays.
+    expectNoFinding(await run('visual/animated-image-without-pause-ok.html'), {
+      ruleId: 'states/alt-not-updated',
+    });
+  });
+
   it('finds aria-expanded that never updates', async () => {
     const findings = await run('states/expanded-state-mismatch.html');
     for (const selector of ['#acc-returns', '#acc-delivery']) {

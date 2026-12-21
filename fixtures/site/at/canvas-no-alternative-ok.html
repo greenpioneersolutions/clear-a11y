@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: our year</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      figure { margin: 1rem 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Our year</h1>
+      <!-- Correct pattern (1.1.1): a canvas with words drawn on it has a name that gives the same
+           information, fallback content, or a caption that says every word it draws. A canvas
+           that only draws shapes is decoration and is hidden. -->
+      <canvas id="orders-chart" role="img" aria-label="Orders by quarter, 2025: Q1 50, Q2 80, Q3 120, Q4 160" width="320" height="160"></canvas>
+      <h2>What customers say</h2>
+      <canvas id="score-badge" width="160" height="60">
+        <p>Rated 4.8 of 5 by 212 customers.</p>
+      </canvas>
+      <figure>
+        <canvas id="opening-sign" width="160" height="60"></canvas>
+        <figcaption>Open every day from 9 to 6.</figcaption>
+      </figure>
+      <canvas id="wave" aria-hidden="true" width="320" height="24"></canvas>
+    </main>
+    <script>
+      const draw = (id, paint) => paint(document.getElementById(id).getContext('2d'));
+      draw('orders-chart', (c) => {
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, 320, 160);
+        c.fillStyle = '#1a1a1a';
+        c.font = '14px sans-serif';
+        c.fillText('Orders by quarter, 2025', 10, 18);
+        [50, 80, 120, 160].forEach((orders, i) => {
+          c.fillStyle = '#1d5c8c';
+          c.fillRect(30 + i * 70, 150 - orders * 0.75, 40, orders * 0.75);
+          c.fillStyle = '#1a1a1a';
+          c.fillText(`Q${i + 1}: ${orders}`, 26 + i * 70, 158);
+        });
+      });
+      draw('score-badge', (c) => {
+        c.fillStyle = '#2f4a1f';
+        c.fillRect(0, 0, 160, 60);
+        c.fillStyle = '#ffffff';
+        c.font = 'bold 20px sans-serif';
+        c.fillText('Rated 4.8 of 5', 10, 38);
+      });
+      draw('opening-sign', (c) => {
+        c.fillStyle = '#1a1a1a';
+        c.font = 'bold 20px sans-serif';
+        c.fillText('Open every day', 10, 38);
+      });
+      draw('wave', (c) => {
+        c.strokeStyle = '#1d5c8c';
+        c.beginPath();
+        c.moveTo(0, 12);
+        c.bezierCurveTo(80, 0, 160, 24, 320, 12);
+        c.stroke();
+      });
+    </script>
+  </body>
+</html>
