@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Venue: a map with its own zoom</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      #map { width: 100%; height: 160px; border: 1px solid #595959; background: #eef3f8; overflow: hidden; }
+      #map-inner { width: 100%; height: 100%; transform-origin: center; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Getting to the venue</h1>
+      <!-- Correct pattern: the map zooms itself with Ctrl + wheel, but only while the pointer is
+           over the map. Everywhere else the browser's zoom shortcuts and pinch zoom work. -->
+      <div id="map" role="img" aria-label="Map: the venue is two streets north of the station">
+        <div id="map-inner"></div>
+      </div>
+      <p>The venue is two streets north of the main station, next to the library.</p>
+    </main>
+    <script>
+      const map = document.getElementById('map');
+      const inner = document.getElementById('map-inner');
+      let scale = 1;
+      map.addEventListener(
+        'wheel',
+        (event) => {
+          if (!event.ctrlKey) return;
+          event.preventDefault();
+          scale = Math.min(4, Math.max(1, scale - event.deltaY / 500));
+          inner.style.transform = `scale(${scale})`;
+        },
+        { passive: false },
+      );
+    </script>
+  </body>
+</html>

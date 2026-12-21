@@ -40,19 +40,36 @@ const CHANGE_TEXT: Record<OverlapChange, string> = {
   reflow: 'at 320 CSS px wide',
 };
 
-/** Emits visual/text-overlap for pairs that overlap after a change. */
+export interface EmitOverlapOptions {
+  /** Take a crop of the overlapping text while the page shows the change. */
+  screenshot?: boolean;
+  /** Extra evidence for every finding, such as the zoom layout. */
+  data?: Record<string, unknown>;
+  /** Replaces the default "at the 200% zoom layout" wording of the change. */
+  changeText?: string;
+}
+
+/**
+ * Emits visual/text-overlap for pairs that overlap after a change. Returns the selectors of the
+ * text that was reported.
+ */
 export async function emitOverlaps(
   run: VisualRun,
   pairs: readonly { a: TextBox; b: TextBox }[],
   change: OverlapChange,
-): Promise<void> {
+  options: EmitOverlapOptions = {},
+): Promise<string[]> {
+  const reported: string[] = [];
   for (const { a, b } of pairs) {
     const [text, other] = a.kind === 'text' ? [a, b] : [b, a];
     await run.emit(textOverlapRule, {
       selector: text.selector,
       wcag: overlapWcag(change),
-      message: `Text in ${text.selector} overlaps ${other.kind === 'control' ? 'the control' : 'the text in'} ${other.selector} ${CHANGE_TEXT[change]}, so parts of it can't be read.`,
-      evidence: { data: { change, other: other.selector } },
+      message: `Text in ${text.selector} overlaps ${other.kind === 'control' ? 'the control' : 'the text in'} ${other.selector} ${options.changeText ?? CHANGE_TEXT[change]}, so parts of it can't be read.`,
+      evidence: { data: { change, other: other.selector, ...options.data } },
+      ...(options.screenshot ? { screenshot: true } : {}),
     });
+    reported.push(text.selector);
   }
+  return reported;
 }

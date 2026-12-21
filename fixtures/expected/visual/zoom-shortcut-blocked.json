@@ -1,0 +1,15 @@
+{
+  "page": "visual/zoom-shortcut-blocked.html",
+  "title": "Sales dashboard: zoom keys turned off",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/zoom-shortcut-blocked#1",
+      "wcag": ["1.4.4"],
+      "selector": "html | body",
+      "layer": "visual",
+      "description": "A script cancels Ctrl/Cmd + \"+\" and Ctrl + wheel on the whole page, so people who zoom with the keyboard or a trackpad pinch can't enlarge the text and have to find zoom in the browser menu.",
+      "ruleId": "visual/zoom-shortcut-blocked"
+    }
+  ]
+}
