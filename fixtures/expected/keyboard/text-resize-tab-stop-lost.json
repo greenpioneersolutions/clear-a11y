@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/text-resize-tab-stop-lost.html",
+  "title": "Garden centre: menu links hidden when text is enlarged",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/text-resize-tab-stop-lost#1",
+      "wcag": ["1.4.4"],
+      "selector": "#site-nav",
+      "layer": "keyboard",
+      "description": "The menu hides the links that don't fit in its fixed 220 px width and offers no \"More\" button. With the browser's default text size doubled, \"Help\" (and \"Shop\") are hidden, so Tab no longer reaches them.",
+      "ruleId": "keyboard/text-resize-tab-stop-lost"
+    }
+  ]
+}
