@@ -200,6 +200,77 @@ describe('clear-a11y review', () => {
     expect(r.out.join('')).toContain('--export-missed needs a review session folder');
   });
 
+  it('starts a session that walks a WCAG-EM sample, and states its coverage (#183)', async () => {
+    const { dir, report } = await setup();
+    const sample = join(dir, 'sample.json');
+    await writeFile(
+      sample,
+      JSON.stringify({
+        v: 1,
+        site: 'http://127.0.0.1/',
+        seed: 's1',
+        perTemplate: 1,
+        randomShare: 0.1,
+        pages: 2,
+        templates: [
+          {
+            id: 't1',
+            patterns: ['/:page'],
+            members: [{ url: 'http://127.0.0.1/form.html' }, { url: 'http://127.0.0.1/help.html' }],
+          },
+        ],
+        sample: [
+          { url: 'http://127.0.0.1/help.html', template: 't1', reasons: ['common'], kind: 'help' },
+          { url: 'http://127.0.0.1/form.html', template: 't1', reasons: ['template'] },
+        ],
+        coveredBy: {},
+      }),
+    );
+    const c = capture();
+    expect(
+      await run(['review', report, '--no-browser', '--sample', sample, '--out', dir], c.io),
+    ).toBe(0);
+    const text = c.out.join('');
+    expect(text).toContain('The review walks the sample of 2 page(s) in 1 template(s), seed s1');
+    expect(text).toContain('Note: 1 sampled page(s) are not in this scan');
+    expect(text).toContain(
+      'Sample: 0 of 2 page(s) reviewed, covering 0 of 1 template(s) (0 of 2 page(s) found).',
+    );
+    expect(text).toContain('Resume with: clear-a11y review');
+    const [id] = await readdir(join(dir, 'review'));
+    const folder = join(dir, 'review', id as string);
+    const session = JSON.parse(await readFile(join(folder, 'session.json'), 'utf-8'));
+    expect(session.scope.pages).toEqual([
+      'http://127.0.0.1/help.html',
+      'http://127.0.0.1/form.html',
+    ]);
+    expect(session.sample).toMatchObject({ file: sample, seed: 's1' });
+    const audit = JSON.parse(await readFile(join(folder, 'audit.json'), 'utf-8'));
+    expect(audit.sample.coverage).toMatchObject({ sampled: 2, reviewed: 0, open: 2 });
+    expect(await readFile(join(folder, 'audit.html'), 'utf-8')).toContain('Page sample (WCAG-EM)');
+
+    // A sample and a page list don't mix; a file that isn't a sample fails clearly.
+    const both = capture();
+    expect(
+      await run(
+        [
+          'review',
+          report,
+          '--no-browser',
+          '--sample',
+          sample,
+          '--page',
+          'http://127.0.0.1/form.html',
+        ],
+        both.io,
+      ),
+    ).toBe(2);
+    expect(both.out.join('')).toContain('either a sample or a list of pages');
+    const wrong = capture();
+    expect(await run(['review', report, '--no-browser', '--sample', report], wrong.io)).toBe(2);
+    expect(wrong.out.join('')).toContain('is not a sample.json from clear-a11y sample');
+  });
+
   it('classifies targets and fails clearly on bad input', async () => {
     expect(classifyReviewTarget(['https://a.test/', 'http://b.test/'])).toEqual({
       kind: 'urls',

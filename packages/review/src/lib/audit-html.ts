@@ -3,6 +3,7 @@ import { getSuccessCriterion } from '@clear-a11y/core';
 import type { AuditItem, AuditReport } from './audit.js';
 import { byPage } from './audit.js';
 import { describeCarried } from './carry.js';
+import { describeReasons, displayPage, samplePageStatusText, type AuditSample } from './sample.js';
 import { isEvidenceImage } from './evidence.js';
 import { screenReaderView, type CappedList } from './screen-reader.js';
 import { formatDuration } from './session.js';
@@ -175,6 +176,58 @@ function pageSections(
     .join('');
 }
 
+/**
+ * The page sample the review walked (#183 item 4): what it is, how much of it the tester reviewed,
+ * each sampled page with its template and status, and each template. Text is escaped.
+ */
+function sampleSection(sample: AuditSample): string {
+  const c = sample.coverage;
+  const stat = (value: string, label: string) => `<li><strong>${value}</strong> ${label}</li>`;
+  const open = [
+    c.skipped
+      ? `${c.skipped} sampled ${c.skipped === 1 ? 'page was' : 'pages were'} passed over`
+      : '',
+    c.open ? `${c.open} ${c.open === 1 ? 'was' : 'were'} not reached yet` : '',
+  ].filter(Boolean);
+  const pages = sample.pages
+    .map((p) => {
+      const decided =
+        p.scanned === false
+          ? 'Not in the scan'
+          : p.findings
+            ? `${p.decided} of ${p.findings} decided`
+            : 'None found';
+      const logged = p.manual ? `<br>${p.manual} logged by the tester` : '';
+      const status =
+        samplePageStatusText(p) +
+        (p.review ? `, ${date(p.review.at)}` : '') +
+        (p.review?.note ? `<br>Note: ${escapeHtml(p.review.note)}` : '');
+      return (
+        `<tr><th scope="row"><span class="url">${escapeHtml(displayPage(p.url, sample.site))}</span></th>` +
+        `<td>${escapeHtml(p.template)}</td><td>${escapeHtml(describeReasons(p))}</td>` +
+        `<td>${decided}${logged}</td><td>${status}</td></tr>`
+      );
+    })
+    .join('');
+  const templates = sample.templates
+    .map(
+      (t) =>
+        `<tr><th scope="row">${escapeHtml(t.id)}</th><td>${t.patterns.map((x) => `<code>${escapeHtml(x)}</code>`).join(' ') || '–'}</td>` +
+        `<td class="num">${t.pages}</td><td class="num">${t.sampled}</td><td class="num">${t.reviewed}</td></tr>`,
+    )
+    .join('');
+  return `<section id="sample" aria-labelledby="sample-h"><h2 id="sample-h">Page sample (WCAG-EM)</h2>
+<p>This review walked a page sample of <span class="url">${escapeHtml(sample.site)}</span> proposed by <code>clear-a11y sample</code>, after step 3 of the W3C's <a href="https://www.w3.org/TR/WCAG-EM/">WCAG-EM</a> method: common pages, pages of essential flows, ${sample.perTemplate === 2 ? 'two pages' : 'one page'} of each template (pages that share a layout) and a few random pages. Seed <code>${escapeHtml(sample.seed)}</code>: the same pages and seed give the same sample.${sample.file ? ` Sample file: <code>${escapeHtml(sample.file)}</code>.` : ''}</p>
+<ul class="stats">${stat(`${c.reviewed} of ${c.sampled}`, 'sampled pages reviewed')}${stat(`${c.templatesReviewed} of ${c.templates}`, 'templates with a reviewed page')}${stat(`${c.pagesRepresented} of ${c.pagesFound}`, 'pages found are in those templates')}</ul>
+<p class="note">A page counts as reviewed when the tester marked it reviewed after judging its findings and checking the rest of the page by hand. Pages of one template share a layout, not their content: the images, headings and link text of the pages left out still need their own check.${open.length ? ` ${escapeHtml(open.join(', and '))}.` : ''}</p>
+<div class="table-wrap"><table><caption>Sampled pages, in review order</caption>
+<thead><tr><th scope="col">Page</th><th scope="col">Template</th><th scope="col">In the sample as</th><th scope="col">Findings</th><th scope="col">Status</th></tr></thead><tbody>${pages}</tbody></table></div>
+<div class="table-wrap"><table><caption>Templates: pages that share a layout</caption>
+<thead><tr><th scope="col">Template</th><th scope="col">URL patterns</th><th scope="col" class="num">Pages found</th><th scope="col" class="num">Sampled</th><th scope="col" class="num">Reviewed</th></tr></thead><tbody>${templates}</tbody></table></div>
+</section>
+`;
+}
+
 const STYLES = `
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1b1b1b;background:#fff}
@@ -325,7 +378,7 @@ export function renderAuditHtml(report: AuditReport): string {
 <dl class="meta">${meta.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
 <nav aria-label="Sections"><ul>
 <li><a href="#summary">Summary</a></li>
-<li><a href="#criteria">Success criteria covered</a></li>
+${report.sample ? '<li><a href="#sample">Page sample</a></li>\n' : ''}<li><a href="#criteria">Success criteria covered</a></li>
 <li><a href="#issues">Confirmed issues (${s.confirmed})</a></li>
 <li><a href="#manual">Issues logged by the tester (${s.manual})</a></li>
 <li><a href="#rejected">Rejected findings (${s.rejected})</a></li>
@@ -335,7 +388,7 @@ ${titles ? '<li><a href="#titles">Page titles</a></li>\n' : ''}</ul></nav>
 <ul class="stats">${stat(s.issues, 'issues to fix')}${stat(s.confirmed, 'confirmed findings')}${stat(s.manual, 'logged by the tester')}${stat(s.rejected, 'rejected as not a barrier')}${stat(s.skipped, 'skipped')}${stat(s.notReviewed, 'not reviewed')}${s.carried ? stat(s.carried, 'carried from an earlier review') : ''}</ul>
 <p class="note">Rejected findings stay in this report as feedback on the automated checks. A tester's decision never changes a finding's tier.${s.carried ? ` ${s.carried} decisions were carried from an earlier review because nothing they depend on had changed; each one says so.` : ''}${s.notReviewed ? ` ${s.notReviewed} of ${s.inScope} findings were not reviewed yet; they are listed at the end.` : ''}</p>
 </section>
-<section id="criteria" aria-labelledby="criteria-h"><h2 id="criteria-h">Success criteria covered</h2>
+${report.sample ? sampleSection(report.sample) : ''}<section id="criteria" aria-labelledby="criteria-h"><h2 id="criteria-h">Success criteria covered</h2>
 <p>"Covered" means the tester decided at least one finding for the criterion or logged an issue against it. It does not mean the criterion was fully tested on every page.</p>
 ${criteriaTable}
 </section>

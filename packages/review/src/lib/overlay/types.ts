@@ -97,9 +97,53 @@ export interface OverlayItem {
   screenReader?: ScreenReaderView;
 }
 
+/** One row of the sample list at a page stop (#183 item 4). */
+export interface OverlaySampleRow {
+  /** Path and query of the page (the whole URL when it is on another site). */
+  page: string;
+  /** Its template id, e.g. "t2". */
+  template: string;
+  /** "Reviewed", "Not reviewed (moved on)" or "Not reviewed yet". */
+  status: string;
+  /** The page on screen. */
+  current: boolean;
+}
+
+/**
+ * A page stop of a review that walks a WCAG-EM sample (#183 item 4): after the page's findings, the
+ * tester checks the rest of the page by hand and marks it reviewed. Plain data: it crosses into the
+ * page.
+ */
+export interface OverlayPageStop {
+  url: string;
+  /** Path and query, for display. */
+  page: string;
+  /** 1-based position in the review walk, its length, and the stops still open. */
+  position: number;
+  total: number;
+  pending: number;
+  /** 1-based position in the sample, and the sample's size. */
+  n: number;
+  of: number;
+  /** "In the sample as the example of its template." */
+  why: string;
+  /** "Template t2: 12 pages found with this layout." */
+  template: string;
+  /** What was decided on the page: "You decided 3 of its 4 findings." */
+  found: string;
+  /** The tester's earlier mark, when they come back to the page. */
+  review?: { status: 'reviewed' | 'skipped'; note?: string };
+  /** Set when the page did not load. */
+  stateNote?: string;
+  notice?: string;
+  /** The sample around this page, in review order. */
+  sample: { rows: OverlaySampleRow[]; more: number };
+}
+
 /** Messages the overlay sends to Node. Validated there: the page is untrusted. */
 export type OverlayMessage =
   | { type: 'verdict'; findingId: string; verdict: VerdictValue; note?: string; mode?: GroupMode }
+  | { type: 'page'; url: string; status: 'reviewed' | 'skipped'; note?: string }
   | { type: 'back' }
   | { type: 'finish' }
   | { type: 'manual'; sc: string; note: string }
@@ -108,6 +152,8 @@ export type OverlayMessage =
 /** The overlay's page-side API, installed as `window[OVERLAY_GLOBAL]`. */
 export interface OverlayApi {
   show(item: OverlayItem): void;
+  /** Shows a page stop of a sample walk (#183 item 4). */
+  showPage(stop: OverlayPageStop): void;
   /** Announces a message in the panel's status region. */
   status(text: string): void;
   /** Leaves the "new issue" form after the Node side saved the issue. */
