@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: widget parts that point at the right roles</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      [role='tablist'] { display: flex; gap: 4px; }
+      [role='tab'] { padding: 8px 16px; border: 1px solid #555; background: #fff; color: #1a1a1a; font: inherit; }
+      [role='tab'][aria-selected='true'] { background: #1a5fb4; color: #fff; }
+      #size-list { max-width: 200px; margin: 0; padding: 0; list-style: none; border: 1px solid #555; }
+      [role='option'] { padding: 6px 8px; cursor: pointer; }
+      [role='option'][aria-selected='true'] { background: #1a5fb4; color: #fff; }
+      .combo { position: relative; max-width: 320px; }
+      .combo input { width: 100%; font: inherit; padding: 6px 8px; box-sizing: border-box; }
+      #country-list { position: absolute; left: 0; right: 0; margin: 2px 0 0; padding: 0; list-style: none; background: #fff; border: 1px solid #555; }
+      .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
+      .backdrop[hidden] { display: none; }
+      [role='dialog'] { background: #fff; padding: 24px; border-radius: 8px; width: min(420px, 90vw); }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main id="page">
+      <h1>Two-person tent</h1>
+      <!-- Correct patterns, one per widget family, rewritten from the ARIA Authoring Practices
+           Guide examples (https://www.w3.org/WAI/ARIA/apg/patterns/): every relationship points at
+           the role the WAI-ARIA 1.2 spec asks for. -->
+
+      <!-- aria-haspopup="dialog" matches the role of the popup it controls. -->
+      <p><button type="button" id="open-share" aria-haspopup="dialog" aria-controls="share-dialog">Share</button></p>
+
+      <!-- aria-activedescendant points at an option inside the listbox itself. -->
+      <h2 id="size-label">Size</h2>
+      <ul role="listbox" id="size-list" tabindex="0" aria-labelledby="size-label" aria-activedescendant="size-2p">
+        <li role="option" id="size-2p" aria-selected="true">Two people</li>
+        <li role="option" id="size-3p" aria-selected="false">Three people</li>
+      </ul>
+
+      <!-- Each tab's aria-controls points at its role="tabpanel". -->
+      <h2>About this tent</h2>
+      <div role="tablist" aria-label="About this tent">
+        <button role="tab" id="tab-details" aria-selected="true" aria-controls="panel-details" tabindex="0">Details</button>
+        <button role="tab" id="tab-weight" aria-selected="false" aria-controls="panel-weight" tabindex="-1">Weight</button>
+      </div>
+      <div role="tabpanel" id="panel-details" aria-labelledby="tab-details" tabindex="0"><p>Sleeps two, with a porch for boots and bags.</p></div>
+      <div role="tabpanel" id="panel-weight" aria-labelledby="tab-weight" tabindex="0" hidden><p>Packed weight 2.1 kg.</p></div>
+
+      <!-- The combobox controls a listbox, and aria-activedescendant points at an option in it. -->
+      <h2>Delivery</h2>
+      <label for="country-combobox">Country</label>
+      <div class="combo">
+        <input id="country-combobox" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="country-list" autocomplete="off" />
+        <ul role="listbox" id="country-list" aria-label="Countries" hidden>
+          <li role="option" id="country-be" aria-selected="false">Belgium</li>
+          <li role="option" id="country-de" aria-selected="false">Germany</li>
+          <li role="option" id="country-fr" aria-selected="false">France</li>
+          <li role="option" id="country-nl" aria-selected="false">Netherlands</li>
+        </ul>
+      </div>
+    </main>
+    <div class="backdrop" id="share-backdrop" hidden>
+      <div role="dialog" id="share-dialog" aria-modal="true" aria-labelledby="share-title">
+        <h2 id="share-title">Share this tent</h2>
+        <label><input type="checkbox" id="share-copy" /> Copy the link</label>
+        <p><button type="button" id="close-share">Done</button></p>
+      </div>
+    </div>
+    <script>
+      // Dialog: focus moves in on open, Tab stays inside, Escape closes, focus returns.
+      const opener = document.getElementById('open-share');
+      const backdrop = document.getElementById('share-backdrop');
+      const dialog = document.getElementById('share-dialog');
+      const page = document.getElementById('page');
+      const focusables = () => [...dialog.querySelectorAll('input, button')];
+      function openDialog() {
+        backdrop.hidden = false;
+        page.inert = true;
+        focusables()[0].focus();
+      }
+      function closeDialog() {
+        backdrop.hidden = true;
+        page.inert = false;
+        opener.focus();
+      }
+      opener.addEventListener('click', openDialog);
+      document.getElementById('close-share').addEventListener('click', closeDialog);
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') { event.preventDefault(); closeDialog(); return; }
+        if (event.key !== 'Tab') return;
+        const list = focusables();
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      });
+
+      // Listbox: Up/Down Arrow, Home and End move the active option; selection follows it.
+      const sizeList = document.getElementById('size-list');
+      const sizes = [...sizeList.querySelectorAll('[role=option]')];
+      let current = 0;
+      function choose(index) {
+        current = Math.max(0, Math.min(sizes.length - 1, index));
+        sizes.forEach((o, i) => o.setAttribute('aria-selected', String(i === current)));
+        sizeList.setAttribute('aria-activedescendant', sizes[current].id);
+      }
+      sizeList.addEventListener('keydown', (event) => {
+        const next = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: sizes.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        choose(next);
+      });
+      sizes.forEach((o, i) => o.addEventListener('click', () => choose(i)));
+
+      // Tabs with manual activation: arrows move focus, Enter, Space or a click activates.
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function activate(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+      }
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          const target = tabs[(next + tabs.length) % tabs.length];
+          for (const t of tabs) t.tabIndex = t === target ? 0 : -1;
+          target.focus();
+        });
+      });
+
+      // Combobox with list autocomplete: typing or Down Arrow opens the list, Down/Up Arrow move
+      // the active option with aria-activedescendant, Enter accepts it, Escape closes the list.
+      const input = document.getElementById('country-combobox');
+      const list = document.getElementById('country-list');
+      const options = [...list.querySelectorAll('[role=option]')];
+      let active = -1;
+      const visible = () => options.filter((o) => !o.hidden);
+      function setActive(index) {
+        const shown = visible();
+        active = index < 0 ? -1 : (index + shown.length) % shown.length;
+        for (const o of options) o.setAttribute('aria-selected', String(o === shown[active]));
+        if (active >= 0) input.setAttribute('aria-activedescendant', shown[active].id);
+        else input.removeAttribute('aria-activedescendant');
+      }
+      function openList() {
+        const q = input.value.toLowerCase();
+        for (const o of options) o.hidden = !o.textContent.toLowerCase().startsWith(q);
+        const open = visible().length > 0;
+        list.hidden = !open;
+        input.setAttribute('aria-expanded', String(open));
+        setActive(-1);
+      }
+      function closeList() {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        setActive(-1);
+      }
+      input.addEventListener('input', openList);
+      input.addEventListener('click', () => (list.hidden ? openList() : closeList()));
+      input.addEventListener('blur', closeList);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (list.hidden) { openList(); if (event.altKey) return; }
+          setActive(active + (event.key === 'ArrowDown' ? 1 : -1));
+        } else if (event.key === 'Enter' && active >= 0) {
+          event.preventDefault();
+          input.value = visible()[active].textContent;
+          closeList();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          if (list.hidden) input.value = '';
+          closeList();
+        }
+      });
+      for (const o of options) {
+        o.addEventListener('mousedown', (event) => event.preventDefault());
+        o.addEventListener('click', () => { input.value = o.textContent; closeList(); });
+      }
+    </script>
+  </body>
+</html>

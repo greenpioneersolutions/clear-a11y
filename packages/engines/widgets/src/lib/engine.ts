@@ -16,6 +16,7 @@ import { runTree } from './contracts/tree.js';
 import { runUnmarked } from './contracts/unmarked.js';
 import { detectWidgets, type Detection } from './detect.js';
 import { Driver } from './driver.js';
+import { checkPageRelationships } from './schema/index.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { problemsToFindings } from './findings.js';
 import type { Problem, Widget, WidgetKind } from './types.js';
@@ -66,7 +67,8 @@ export function planWidgets(detection: Detection, config: WidgetsConfig): Widget
  * Widget engine: drives custom widgets with the keyboard and checks them against the ARIA
  * Authoring Practices keyboard contracts (tabs, menu button, menubar, combobox, listbox, dialog,
  * disclosure, grid, slider, radio group, tree, custom controls), plus components recognized by
- * structure without ARIA (unmarked tabs, accordions and menus). Violations only when keyboard
+ * structure without ARIA (unmarked tabs, accordions and menus), plus a schema check of the
+ * relationships between widget parts (widgets/widget-relationships). Violations only when keyboard
  * operation is blocked (2.1.1) or reported state is wrong (4.1.2); other APG deviations are
  * needs-review, and unmarked components are never violations.
  */
@@ -93,6 +95,12 @@ export function createWidgetsEngine(): Engine {
       };
 
       const problems: Problem[] = [];
+      // Widget relationships, read before any script touches the page: the page as it loaded.
+      try {
+        problems.push(...(await checkPageRelationships(ctx.page)));
+      } catch (err) {
+        ctx.log.debug('engine-widgets: relationship check failed', { error: String(err) });
+      }
       for (const widget of planWidgets(detection, config)) {
         if (outOfTime()) {
           ctx.log.info('engine-widgets: time budget used up, skipping remaining widgets');

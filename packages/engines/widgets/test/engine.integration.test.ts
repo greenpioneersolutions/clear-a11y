@@ -323,6 +323,27 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/widget-relationships', () => {
+    it('finds popups, active descendants and tab panels with the wrong roles', async () => {
+      const findings = await scan('widgets/widget-relationships.html');
+      const rule = 'widgets/widget-relationships';
+      for (const selector of ['#shop-search', '#open-share', '#porch-list']) {
+        const f = expectFinding(findings, { ruleId: rule, wcag: '4.1.2', selector });
+        expect(f.tier, selector).toBe('violation');
+      }
+      const tabs = expectFinding(findings, { ruleId: rule, selector: '#tab-details' });
+      expect(tabs.tier).toBe('likely');
+      // One finding for the tablist, not one per tab.
+      expectNoFinding(findings, { ruleId: rule, selector: '#tab-weight' });
+      // The size listbox's own aria-activedescendant is fine.
+      expectNoFinding(findings, { ruleId: rule, selector: '#size-list' });
+    });
+
+    it('checks the combobox again with its popup open, and accepts the correct patterns', async () => {
+      expect(await scan('widgets/widget-relationships-ok.html')).toEqual([]);
+    });
+  });
+
   // One test per page (like engine-at's sweep), so a slow page can't time out the whole sweep.
   describe('reports nothing (any tier) on every correct-pattern page', () => {
     const okPages = expectedPages().filter((p) => p.correctPattern);

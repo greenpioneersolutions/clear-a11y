@@ -26,6 +26,7 @@
   "dependencies": {
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/engine-widgets": "workspace:*",
     "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",
     "@clear-a11y/runner": "workspace:*",

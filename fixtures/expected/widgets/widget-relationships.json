@@ -1,0 +1,39 @@
+{
+  "page": "widgets/widget-relationships.html",
+  "title": "Camping shop: widget parts point at the wrong roles",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/widget-relationships#1",
+      "wcag": ["4.1.2"],
+      "selector": "#shop-search",
+      "layer": "widgets",
+      "description": "The search combobox controls a plain list of popular searches, not a listbox, so screen readers never announce the suggestions as options.",
+      "ruleId": "widgets/widget-relationships"
+    },
+    {
+      "id": "widgets/widget-relationships#2",
+      "wcag": ["4.1.2"],
+      "selector": "#open-share",
+      "layer": "widgets",
+      "description": "The Share button says aria-haspopup=\"true\", which announces a menu, but it opens a dialog.",
+      "ruleId": "widgets/widget-relationships"
+    },
+    {
+      "id": "widgets/widget-relationships#3",
+      "wcag": ["4.1.2"],
+      "selector": "#porch-list",
+      "layer": "widgets",
+      "description": "The porch listbox's aria-activedescendant points at an option of the size listbox, so screen readers announce an item from another widget as active.",
+      "ruleId": "widgets/widget-relationships"
+    },
+    {
+      "id": "widgets/widget-relationships#4",
+      "wcag": ["4.1.2"],
+      "selector": "#tab-details | #tab-weight",
+      "layer": "widgets",
+      "description": "Each tab's aria-controls points at a plain div instead of a tabpanel, so screen readers can't tell which content belongs to the tab.",
+      "ruleId": "widgets/widget-relationships"
+    }
+  ]
+}

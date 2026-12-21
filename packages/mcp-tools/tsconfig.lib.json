@@ -21,6 +21,9 @@
       "path": "../knowledge/tsconfig.lib.json"
     },
     {
+      "path": "../engines/widgets/tsconfig.lib.json"
+    },
+    {
       "path": "../core/tsconfig.lib.json"
     },
     {

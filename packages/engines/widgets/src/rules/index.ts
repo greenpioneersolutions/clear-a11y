@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { widgetRelationshipsRule } from './widget-relationships.js';
 import { unmarkedWidgetKeyboardRule } from './unmarked-widget-keyboard.js';
 import { customControlKeyboardRule } from './custom-control-keyboard.js';
 import { treeKeyboardRule } from './tree-keyboard.js';
@@ -15,6 +16,7 @@ import { tabsKeyboardRule } from './tabs-keyboard.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  widgetRelationshipsRule,
   unmarkedWidgetKeyboardRule,
   customControlKeyboardRule,
   treeKeyboardRule,

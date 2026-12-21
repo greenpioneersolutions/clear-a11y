@@ -77,7 +77,7 @@ Other clients: a Streamable HTTP server at `https://<your-server>/mcp` with the 
 
 What is different from the local server:
 
-- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `scan_app` (it drives a device on your own machine), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
+- **Four tools:** `scan_url`, `keyboard_walk`, `get_findings` and `get_report`. There is no `scan_repo` (the server can't see your files), no `scan_app` (it drives a device on your own machine), no `retest` (it reads report files from disk) and no `--boot`. The knowledge tools (`fix_guidance`, `fix_context`, `explain_rule`, `lookup_wcag`, `aria_pattern`, `check_widget`, `list_rules`) are local only: use the stdio server or `clear-a11y explain` for them.
 - **Only allowed targets.** Every URL passes the server's SSRF guard: the origins in `ALLOWED_TARGETS`, otherwise public addresses only. Crawls are capped by `CLEAR_A11Y_MAX_PAGES`.
 - **No server paths.** Results never show file paths on the server. `get_report` returns markdown, JSON or SARIF inline (large reports as a preview); HTML reports and screenshot crops are not available remotely.
 - **Progress.** Long scans send MCP progress notifications while they run.
@@ -110,6 +110,7 @@ What is different from the local server:
 | `explain_rule`  | Explains a rule: what it checks, why it matters, who it affects, how to fix it with code, how to verify.          |
 | `lookup_wcag`   | Looks up WCAG 2.2 criteria: level, Understanding link, the rules that test them and automated coverage.           |
 | `aria_pattern`  | The keyboard contract Clear A11Y tests for a widget (tabs, menus, combobox, dialog...) and the APG link.          |
+| `check_widget`  | Checks a component's HTML or JSX for widget parts that point at the wrong roles, offline, before the code lands.  |
 | `list_rules`    | Lists rules by engine, WCAG criterion, tier, source or text.                                                      |
 | `retest`        | Re-checks every finding of an earlier scan or report.json and says which are fixed, still open or changed.        |
 
