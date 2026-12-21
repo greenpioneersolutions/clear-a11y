@@ -140,6 +140,70 @@ describe('repo benchmark matching', () => {
     expect(repoBenchmarkToMarkdown(r)).toContain('| static | 100.0% | 1/1 |');
   });
 
+  it('lists likely and needs-review findings that match no issue, outside correct files and stories', () => {
+    const expected = RepoExpectedSchema.parse({
+      repo: 'sb',
+      title: 'Storybook sample',
+      correctFiles: ['src/Ok.tsx'],
+      correctStories: ['button--primary'],
+      issues: [issue('src/A.tsx', 10, ['1.1.1'])],
+    });
+    const r = scoreRepoBenchmark([
+      {
+        expected,
+        findings: [
+          // Matches the issue: not listed.
+          finding('src/A.tsx', 10, ['1.1.1']),
+          // Unmatched likely and needs-review findings: listed.
+          finding('src/A.tsx', 40, ['2.4.3'], 'needs-review'),
+          storyFinding('overlay--no-focus', '#dialog', ['2.4.3'], 'likely'),
+          // An unmatched violation is a false positive, and noise is noise: neither is listed.
+          finding('src/A.tsx', 50, ['3.1.1'], 'violation'),
+          finding('src/Ok.tsx', 1, ['1.1.1']),
+          storyFinding('button--primary', '#save', ['4.1.2'], 'likely'),
+        ],
+      },
+    ]);
+    expect(r.unmatchedFindings).toEqual([
+      {
+        repo: 'sb',
+        ruleId: 'repo/jsx-a11y/alt-text',
+        where: 'src/A.tsx:40',
+        tier: 'needs-review',
+        wcag: ['2.4.3'],
+        state: 'source',
+        message: 'Image has no alt text.',
+      },
+      {
+        repo: 'sb',
+        ruleId: 'static/button-name',
+        where: 'story:overlay--no-focus #dialog',
+        tier: 'likely',
+        wcag: ['2.4.3'],
+        state: 'default',
+        message: 'Button has no name.',
+      },
+    ]);
+    const md = repoBenchmarkToMarkdown(r);
+    expect(md).toContain('| Unmatched findings (likely and needs-review, not scored) | 2 |');
+    expect(md).toContain('### Repo unmatched findings (likely and needs-review)');
+    expect(md).toContain('- `sb/src/A.tsx:40` repo/jsx-a11y/alt-text [needs-review] (2.4.3)');
+    expect(md).toContain(
+      '- `sb/story:overlay--no-focus #dialog` static/button-name [likely] (2.4.3)',
+    );
+  });
+
+  it('shows no unmatched row for results recorded before the list existed', () => {
+    const r = scoreRepoBenchmark([]);
+    expect(r.unmatchedFindings).toEqual([]);
+    const { unmatchedFindings, ...old } = r;
+    expect(unmatchedFindings).toEqual([]);
+    expect(repoBenchmarkToMarkdown(old)).not.toContain('Unmatched findings');
+    expect(repoBenchmarkToMarkdown(r)).toContain(
+      '| Unmatched findings (likely and needs-review, not scored) | 0 |',
+    );
+  });
+
   it('rejects issues that are neither source nor story issues', () => {
     const parse = (i: object) =>
       RepoExpectedSchema.safeParse({ repo: 'x', title: 'x', issues: [i] }).success;

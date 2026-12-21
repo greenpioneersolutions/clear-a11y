@@ -38,7 +38,8 @@ For each finding the overlay:
 - for keyboard findings, draws the focus path on the page as numbered stops, with backward jumps dashed in red,
 - offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**,
 - for a problem repeated on other pages or in other components, says how often it appears and lets you apply your verdict to all of them (see [the next section](#the-same-problem-on-many-pages)),
-- for page title, heading and label questions, shows what you need to answer them in one place (see [titles, headings and labels](#titles-headings-and-labels)).
+- for page title, heading and label questions, shows what you need to answer them in one place (see [titles, headings and labels](#titles-headings-and-labels)),
+- when the finding's evidence has it, shows what a screen reader would say there (see [screen reader](#screen-reader)).
 
 The panel sits in the corner farthest from the element. When you move keyboard focus on the page to something the panel covers, the panel moves to another corner so it never hides focus. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something else you need to see.
 
@@ -53,6 +54,18 @@ Some questions are about a whole page or a whole site, not one element. The pane
 - **Labels (2.4.6).** Label questions (`at/label-duplicate`, `at/label-no-text`, `at/label-purpose-mismatch`) show **Labels in this form**: each field of the form with its label text, its type and the fieldset it is in, read from the live page. The fields the question is about are marked. The label text is what the page wires to the field (`aria-labelledby`, then `aria-label`, then `<label>`); the finding's evidence has the accessible name the scan computed.
 
 This context is for reading only: it never creates, changes or clears a finding. You still give one verdict per finding, and a title question repeated on several pages is already one finding ([titles across pages](rules/at/page-title-duplicate.md)).
+
+## Screen reader
+
+You don't have to be a screen reader user to check "what does a screen reader say here?". When the finding under review carries it, the panel shows a **Screen reader** block:
+
+- **What it says**: the announcement in the finding's evidence, one phrase or announcement per line. From the virtual screen reader, these are the phrases it spoke at each stop; from the announcement recorder, each live-region announcement with its politeness (`polite: "Added to basket"`).
+- **Read in this order** and **Shown in this order**: for reading-order and announcement-order questions, the order a screen reader reads the parts in next to the order the page shows them.
+- **Landmarks, in page order**: for landmark questions, the landmarks a screen reader lists.
+- **Accessibility tree**: the roles, names and states a screen reader works from, when the finding has an accessibility-tree snippet.
+- When the opt-in real screen reader check ran (`at.guidepup`, [ADR 0015](adr/0015-real-screen-reader-confirmation.md)) and confirmed the finding, a line names it: "VoiceOver said the same words in the same order …".
+
+A note says where the text comes from. Most of it is from Clear A11Y's **virtual screen reader**, an offline model of how a screen reader reads the page, not VoiceOver, NVDA or JAWS: real screen readers word things differently. The block shows only what the scan recorded; nothing is read again while you review, and it doesn't follow focus to other elements. Its title says "Screen reader (virtual)" when the text is from the virtual screen reader. The audit report shows the same block under each finding that has it.
 
 ## The same problem on many pages
 
@@ -155,7 +168,7 @@ When you save the issue, Clear A11Y captures evidence for the developer who will
 | Keyboard path      | The elements you moved focus through to reach the element, ending at it (at most 50). Only when you reached the element with the keyboard; a click on the page starts a new path. | `evidence.focusPath`               |
 | Accessibility tree | The element's role, accessible name, states and children, as Playwright's ARIA snapshot (at most 40 lines).                                                                       | `evidence.axTree`                  |
 
-Each part is captured on its own; one that fails is left out and never stops the issue from being saved. Turn screenshots off with `"output": { "screenshots": false }` in the config; the keyboard path and the accessibility tree are still saved. The audit report shows all of it under each logged issue. The fields are the same ones scan findings use; `clear-a11y issues` doesn't file logged issues yet, but its tickets already show these fields for the findings it files.
+Each part is captured on its own; one that fails is left out and never stops the issue from being saved. Turn screenshots off with `"output": { "screenshots": false }` in the config; the keyboard path and the accessibility tree are still saved. The audit report shows all of it under each logged issue. The fields are the same ones scan findings use, and `clear-a11y issues` files logged issues as tickets with this evidence (see [issues the tester logged](tickets.md#verdicts-from-guided-review)).
 
 Screenshots of the site you review are your data. They are stored as image data inside `session.json`, `audit.json` and `audit.html` in the session folder and go nowhere else: they are not in the fixture drafts below, and the session folder must not be committed.
 
@@ -236,7 +249,7 @@ Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
-`clear-a11y issues` reads the session too: findings you disagreed with are not filed as tickets, and the tickets of findings you agreed with say a reviewer confirmed them. See [verdicts from guided review](tickets.md#verdicts-from-guided-review).
+`clear-a11y issues` reads the session too: findings you disagreed with are not filed as tickets, the tickets of findings you agreed with say a reviewer confirmed them, and the issues you logged are filed with their evidence. See [verdicts from guided review](tickets.md#verdicts-from-guided-review).
 
 The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item. Its **Page titles** section has the same table as the panel, with every page: address, title, main heading and how many other pages share the title.
 

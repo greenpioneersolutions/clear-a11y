@@ -4,6 +4,7 @@ import type { AuditItem, AuditReport } from './audit.js';
 import { byPage } from './audit.js';
 import { describeCarried } from './carry.js';
 import { isEvidenceImage } from './evidence.js';
+import { screenReaderView, type CappedList } from './screen-reader.js';
 import { formatDuration } from './session.js';
 import { titleTable } from './titles.js';
 
@@ -74,6 +75,46 @@ function loggedEvidence(f: Finding): [string, string][] {
   return rows;
 }
 
+/** An ordered list under a bold label, with a line for the entries left out. Text is escaped. */
+function labelledList(label: string, list: CappedList | undefined, more: string): string {
+  if (!list?.items.length) return '';
+  return (
+    `<p><strong>${label}:</strong></p><ol>` +
+    list.items.map((t) => `<li>${escapeHtml(t)}</li>`).join('') +
+    `</ol>` +
+    (list.more > 0 ? `<p>${list.more} more ${more}, in the finding's evidence.</p>` : '')
+  );
+}
+
+/**
+ * What a screen reader would say for the finding (#182 item 3), from the evidence it carries: the
+ * announcement, the virtual screen reader's reading order and landmark list, a real screen
+ * reader's confirmation, and the accessibility tree. Logged issues show their tree with the rest
+ * of their evidence, so `axTree: false` leaves it out here.
+ */
+function screenReaderRows(f: Finding, options: { axTree: boolean }): [string, string][] {
+  const view = screenReaderView(f, { axTree: options.axTree });
+  if (!view) return [];
+  const rows: [string, string][] = [];
+  const said =
+    labelledList('What it says', view.speech, 'lines') +
+    (view.order
+      ? labelledList('Read in this order', view.order.read, 'items') +
+        labelledList('Shown in this order', view.order.shown, 'items')
+      : '') +
+    labelledList('Landmarks, in page order', view.landmarks, 'landmarks');
+  if (said)
+    rows.push([
+      'Screen reader',
+      `<div class="speech"><p class="sr-note">${escapeHtml(view.note)}</p>` +
+        (view.confirmed ? `<p>${escapeHtml(view.confirmed)}</p>` : '') +
+        `${said}</div>`,
+    ]);
+  if (view.axTree)
+    rows.push(['Accessibility tree', `<pre class="ax">${escapeHtml(view.axTree)}</pre>`]);
+  return rows;
+}
+
 function issue(
   f: Finding,
   n: number,
@@ -108,6 +149,7 @@ function issue(
   if (v?.note) facts.push(['Tester note', escapeHtml(v.note)]);
   if (f.evidence.html) facts.push(['HTML', `<code>${escapeHtml(f.evidence.html)}</code>`]);
   if (opts.kind === 'manual') facts.push(...loggedEvidence(f));
+  facts.push(...screenReaderRows(f, { axTree: opts.kind !== 'manual' }));
   return (
     `<li class="issue"><h4>${n}. ${escapeHtml(f.message)}</h4><dl>` +
     facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('') +
@@ -168,6 +210,8 @@ li.issue dd{margin:0;overflow-wrap:anywhere}
 img.shot,img.thumb{display:block;max-width:100%;height:auto;border:1px solid #6b6b6b}
 img.thumb{max-width:min(100%,24rem)}
 ol.path{margin:0;padding-left:1.5rem}
+.speech p{margin:0 0 .3rem}.speech ol{margin:0 0 .5rem;padding-left:1.5rem}.speech li{overflow-wrap:anywhere}
+.sr-note{font-style:italic}
 pre.ax{margin:0;font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f5;padding:.4rem .6rem;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{background:#f6f7f9;border-left:4px solid #6b6b6b;padding:.5rem .75rem}
 @media (max-width:40rem){dl.meta,li.issue dl{grid-template-columns:1fr}dl.meta dd,li.issue dd{margin-bottom:.4rem}}

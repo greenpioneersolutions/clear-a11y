@@ -10,6 +10,7 @@ import { MissingCredentialError } from './http.js';
 import type { ResolvedFinding, TicketInput } from './input.js';
 import {
   isConfirmed,
+  isLogged,
   isRejected,
   verdictOf,
   type ReviewEffect,
@@ -247,6 +248,9 @@ export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
     }
   }
 
+  const logged = review
+    ? tickets.reduce((n, t) => n + t.findings.filter((f) => isLogged(review, f)).length, 0)
+    : 0;
   return {
     tracker: adapter.tracker,
     trackerName: adapter.name,
@@ -265,6 +269,7 @@ export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
               (n, t) => n + t.findings.filter((f) => isConfirmed(review, f)).length,
               0,
             ),
+            ...(logged ? { logged } : {}),
           },
         }
       : {}),
