@@ -1,0 +1,23 @@
+{
+  "page": "states/vanishing-label.html",
+  "title": "Delivery address: labels that disappear when you type",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/vanishing-label#1",
+      "wcag": ["3.3.2"],
+      "selector": "#city",
+      "layer": "states",
+      "description": "The label \"Town or city\" is drawn inside the field and fades out as soon as the field has a value, so nothing on screen says what the field is for while typing.",
+      "ruleId": "states/vanishing-label"
+    },
+    {
+      "id": "states/vanishing-label#2",
+      "wcag": ["3.3.2"],
+      "selector": "#postcode",
+      "layer": "states",
+      "description": "The placeholder \"Postcode\" is the only visible label (the real label is visually hidden). It disappears once someone types.",
+      "ruleId": "states/vanishing-label"
+    }
+  ]
+}
