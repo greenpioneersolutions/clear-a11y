@@ -59,12 +59,20 @@ const expected: ExpectedPage[] = [
     page: 'keyboard/escape.html',
     title: 'escape',
     correctPattern: false,
+    // A kind (split recall, #204/#208) and a group (#187) are scored on the merged set too.
+    group: 'objective',
     issues: [
-      issue('escape#1', ['2.1.2'], '#dialog', 'keyboard'),
+      { ...issue('escape#1', ['2.1.2'], '#dialog', 'keyboard'), kind: 'trap' },
       issue('escape#2', ['2.4.7'], '#close', 'keyboard'),
     ],
   },
-  { page: 'keyboard/escape-ok.html', title: 'escape ok', correctPattern: true, issues: [] },
+  {
+    page: 'keyboard/escape-ok.html',
+    title: 'escape ok',
+    correctPattern: true,
+    group: 'objective',
+    issues: [],
+  },
   {
     page: 'static/img.html',
     title: 'img',
@@ -75,9 +83,16 @@ const expected: ExpectedPage[] = [
     page: 'visual/contrast.html',
     title: 'contrast',
     correctPattern: false,
+    group: 'subjective',
     issues: [issue('contrast#1', ['1.4.3'], '#muted', 'visual')],
   },
-  { page: 'visual/contrast-ok.html', title: 'contrast ok', correctPattern: true, issues: [] },
+  {
+    page: 'visual/contrast-ok.html',
+    title: 'contrast ok',
+    correctPattern: true,
+    group: 'subjective',
+    issues: [],
+  },
 ];
 
 // What each page's scan reported: matches, misses, false positives, unmatched likely and
@@ -206,6 +221,8 @@ describe('mergeShards', () => {
     expect(whole.correctPatternNoise.length).toBeGreaterThan(0);
     expect(whole.precisionByTier?.likely.total).toBeGreaterThan(0);
     expect(whole.questionsPerPage?.questions).toBeGreaterThan(0);
+    expect(whole.recallByKind).toBeDefined();
+    expect(whole.byGroup).toBeDefined();
     expect(whole.gaps.entries.length).toBeGreaterThan(1);
     for (const total of [1, 2, 3, 4, 9]) {
       const merged = mergeShards(expected, shardFiles(total), { now: NOW });
@@ -247,6 +264,24 @@ describe('mergeShards', () => {
     });
     expect(merged.instanceRecall).toEqual({ expected: 6, matched: 4, recall: 0.667, pageLevel: 0 });
     expect(merged.issueTypeRecall).toEqual({ expected: 6, matched: 4, recall: 0.667 });
+    // Split recall (#204, #208) and page groups (#187) come from the merged set too.
+    expect(merged.recallByKind).toEqual({
+      '2.1.2': { trap: { expected: 1, matched: 1, recall: 1 } },
+    });
+    expect(merged.byGroup?.objective).toMatchObject({
+      pages: 2,
+      expectedIssues: 2,
+      matchedIssues: 1,
+      recall: 0.5,
+      correctPatternNoise: 0,
+    });
+    expect(merged.byGroup?.subjective).toMatchObject({
+      pages: 2,
+      expectedIssues: 1,
+      matchedIssues: 1,
+      recall: 1,
+      correctPatternNoise: 1,
+    });
   });
 
   it('joins findings reported on a page of another shard', () => {

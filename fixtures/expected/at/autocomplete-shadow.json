@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/autocomplete-shadow#1",
+      "kind": "missing",
       "wcag": ["1.3.5"],
       "selector": "#email >>> #field",
       "layer": "at",
@@ -13,6 +14,7 @@
     },
     {
       "id": "at/autocomplete-shadow#2",
+      "kind": "missing",
       "wcag": ["1.3.5"],
       "selector": "#full-name >>> #field",
       "layer": "at",
@@ -21,6 +23,7 @@
     },
     {
       "id": "at/autocomplete-shadow#3",
+      "kind": "missing",
       "wcag": ["1.3.5"],
       "selector": "#phone >>> #field",
       "layer": "at",

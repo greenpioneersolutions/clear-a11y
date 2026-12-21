@@ -1,6 +1,7 @@
-import { getSuccessCriterion } from '@clear-a11y/core';
+import { compareSc, getSuccessCriterion } from '@clear-a11y/core';
 import { PER_CRITERION_NOTE } from './criteria.js';
 import { gapsToMarkdown } from './gaps.js';
+import { kindLabel } from './split-recall.js';
 import { TIERS } from './tier-metrics.js';
 import type { BenchmarkResult } from './types.js';
 
@@ -58,6 +59,8 @@ export function benchmarkToMarkdown(r: BenchmarkResult): string {
     );
   }
 
+  lines.push(...recallByKindToMarkdown(r));
+  lines.push(...groupsToMarkdown(r));
   lines.push(...tierMetricsToMarkdown(r));
 
   if (r.falsePositives.length) {
@@ -156,6 +159,84 @@ export function tierMetricsToMarkdown(r: BenchmarkResult): string[] {
       });
       lines.push(`| ${sc} | ${getSuccessCriterion(sc)?.title ?? ''} | ${cells.join(' | ')} |`);
     }
+  }
+  return lines;
+}
+
+/** One-paragraph statement of what recall by kind means, for reports. */
+export const RECALL_BY_KIND_NOTE =
+  'Recall of a criterion split by the `kind` its expected entries are tagged with in `fixtures/expected/`: for 4.1.3 the action that shows the status message, for 1.3.5 what is wrong with the autocomplete token. An issue counts under its primary criterion only, as matched when a matching finding cites that criterion. Entries of the criterion with no kind count as "other". Reported, not gated.';
+
+/**
+ * "Recall by kind" section (#204, #208): recall of each tagged criterion by the kind of its
+ * expected issues. Empty when no issue has a kind, and for results recorded before it existed.
+ */
+export function recallByKindToMarkdown(r: BenchmarkResult): string[] {
+  const k = r.recallByKind;
+  if (!k || !Object.keys(k).length) return [];
+  const lines = [
+    '',
+    '## Recall by kind',
+    '',
+    RECALL_BY_KIND_NOTE,
+    '',
+    '| SC | Title | Kind | Recall | Matched / expected |',
+    '|---|---|---|---|---|',
+  ];
+  for (const [sc, kinds] of Object.entries(k)) {
+    for (const [kind, v] of Object.entries(kinds))
+      lines.push(
+        `| ${sc} | ${getSuccessCriterion(sc)?.title ?? ''} | ${kindLabel(sc, kind)} (\`${kind}\`) | ${pct(v.recall)} | ${v.matched}/${v.expected} |`,
+      );
+  }
+  return lines;
+}
+
+/** Labels of the page groups the benchmark knows; any other group is shown by its id. */
+export const GROUP_LABELS: Readonly<Record<string, string>> = {
+  objective: 'Objective: a tool can decide the outcome',
+  subjective: 'Subjective: the outcome needs human judgment',
+};
+
+/** One-paragraph statement of what the page groups mean, for reports. */
+export const GROUPS_NOTE =
+  'Each group of pages scored on its own, exactly like the whole run. W3C ACT examples are grouped by their rule: "subjective" when the rule\'s input aspects include Language, Audio output or Visual output (a person must read for meaning, listen or watch), "objective" otherwise, with the exceptions explained in `fixtures/external/act-rules/rule-groups.json`. Reported, not gated.';
+
+/**
+ * "Results by group" section (#187): recall, precision of each tier and noise for each page group.
+ * Empty when no page has a group. `heading` names the section (for example the source).
+ */
+export function groupsToMarkdown(r: BenchmarkResult, heading = 'Results by group'): string[] {
+  const g = r.byGroup;
+  if (!g || !Object.keys(g).length) return [];
+  const lines = [
+    '',
+    `## ${heading}`,
+    '',
+    GROUPS_NOTE,
+    '',
+    '| Group | Pages (passing) | Recall (any tier) | Precision of `violation` | Precision of `likely` | Precision of `needs-review` | Noise on passing pages |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  for (const [group, x] of Object.entries(g)) {
+    const t = x.precisionByTier;
+    lines.push(
+      `| ${GROUP_LABELS[group] ?? group} | ${x.pages} (${x.correctPatternPages}) | ${ratioCell(x.matchedIssues, x.expectedIssues, x.recall)} | ${ratioCell(x.violation.truePositive, x.violation.total, x.violation.precision)} | ${ratioCell(t.likely.matched, t.likely.total, t.likely.precision)} | ${ratioCell(t['needs-review'].matched, t['needs-review'].total, t['needs-review'].precision)} | ${x.correctPatternPagesWithNoise} of ${x.correctPatternPages} pages (${x.correctPatternNoise} findings) |`,
+    );
+  }
+  const scs = [...new Set(Object.values(g).flatMap((x) => Object.keys(x.bySc)))].sort(compareSc);
+  const groups = Object.keys(g);
+  lines.push(
+    '',
+    `| SC | Title | ${groups.map((k) => `${k} recall`).join(' | ')} |`,
+    `|---|---|${groups.map(() => '---').join('|')}|`,
+  );
+  for (const sc of scs) {
+    const cells = groups.map((k) => {
+      const v = g[k]?.bySc[sc];
+      return v ? `${pct(v.recall)} (${v.matched}/${v.expected})` : '–';
+    });
+    lines.push(`| ${sc} | ${getSuccessCriterion(sc)?.title ?? ''} | ${cells.join(' | ')} |`);
   }
   return lines;
 }
