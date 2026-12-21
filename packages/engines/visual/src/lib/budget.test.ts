@@ -3,7 +3,7 @@ import type { IncompletePageReason } from '@clear-a11y/core';
 import { parseVisualConfig } from './config.js';
 import { VisualRun } from './context.js';
 import { checkNonTextContrast, checkTextContrast } from './contrast.js';
-import { checkHoverContent } from './hover.js';
+import { checkHoverContent, HoverMemory } from './hover.js';
 import type {
   ContrastCandidate,
   ContrastCandidates,
@@ -16,12 +16,12 @@ import type {
  * Any call past the answers means a check went past the budget. The contrast checks save the
  * page's scroll positions first and put them back last (`SAVE` and `RESTORE`).
  */
-function fakeRun(deadline: number, answers: unknown[]) {
+function fakeRun(deadline: number, answers: unknown[], state = 'default') {
   const reports: IncompletePageReason[] = [];
   const queue = [...answers];
   const ctx = {
     url: 'https://a.test/',
-    state: 'default',
+    state,
     viewport: { name: 'desktop' },
     log: { debug: () => undefined, warn: () => undefined },
     page: {
@@ -189,5 +189,38 @@ describe('engine-visual time budget', () => {
     const other = fakeRun(spent(), []);
     await checkHoverContent(other.run, discovered(kinds));
     expect(other.reports).toEqual(['cap', 'cap', 'cap', 'time-budget']);
+  });
+});
+
+describe('HoverMemory (#211)', () => {
+  const ctx = (state: string, url = 'https://a.test/') =>
+    ({ url, state, viewport: { name: 'desktop' } }) as unknown as PageContext;
+
+  it('hands the components a page tested in its default state to its other states only', () => {
+    const memory = new HoverMemory();
+    expect(memory.testedInDefault(ctx('menu'))).toBeUndefined();
+    memory.record(ctx('default'), ['css|button.help|']);
+    memory.record(ctx('menu'), ['ignored']);
+    expect([...(memory.testedInDefault(ctx('menu')) ?? [])]).toEqual(['css|button.help|']);
+    expect(memory.testedInDefault(ctx('default'))).toBeUndefined();
+    expect(memory.testedInDefault(ctx('menu', 'https://b.test/'))).toBeUndefined();
+  });
+
+  it('keeps the most recent pages only', () => {
+    const memory = new HoverMemory(1);
+    memory.record(ctx('default'), ['a']);
+    memory.record(ctx('default', 'https://b.test/'), ['b']);
+    expect(memory.testedInDefault(ctx('menu'))).toBeUndefined();
+    expect([...(memory.testedInDefault(ctx('menu', 'https://b.test/')) ?? [])]).toEqual(['b']);
+  });
+
+  it('skips a component in another state once the default state tested it', async () => {
+    const memory = new HoverMemory();
+    memory.record(ctx('default'), [trigger.signature]);
+    // No page.evaluate answers: testing the trigger again would throw.
+    const { run, reports } = fakeRun(Date.now() + 60_000, [], 'menu');
+    await checkHoverContent(run, discovered([trigger]), memory);
+    expect(reports).toEqual([]);
+    expect(run.findings).toEqual([]);
   });
 });

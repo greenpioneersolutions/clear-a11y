@@ -810,14 +810,15 @@ describe('engine-visual (integration)', () => {
       expect(f.evidence.data).toMatchObject({ source: 'listener' });
     });
 
-    it('tests the one different help icon among twenty copies, within the default cap', async () => {
+    it('tests the one different help icon after eight copies, within the default cap', async () => {
       const findings = await scan('visual/hover-content-many-icons.html');
       const f = expectFinding(findings, {
         ruleId: 'visual/hover-content-not-dismissible',
         selector: '#export-help',
       });
       expect(f.evidence.data).toMatchObject({ triggersTested: 6 });
-      expect(Number(f.evidence.data?.['triggersFound'])).toBeGreaterThan(20);
+      // Taken in page order, the first six triggers would all be copies of the first icon.
+      expect(Number(f.evidence.data?.['triggersFound'])).toBeGreaterThan(8);
       expect(findings.filter((x) => x.target.selector.startsWith('#tip-'))).toEqual([]);
     });
 

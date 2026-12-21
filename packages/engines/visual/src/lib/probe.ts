@@ -266,6 +266,10 @@ export interface VisualProbe {
    * (false), for a capture of what they cover.
    */
   setLifted(ids: number[], lifted: boolean): void;
+  /** For each trigger, whether it contains another of the list (a wrapper around a trigger). */
+  wrapsOther(ids: number[]): boolean[];
+  /** Whether the element contains, or is inside, one of `others`. */
+  nestedWith(id: number, others: number[]): boolean;
   /** Links inside text, up to `max`, with their resting style and that of the text around them. */
   linkCandidates(max: number): LinkCandidate[];
   /**
@@ -1645,6 +1649,22 @@ export function installVisualProbe(): void {
     return misses;
   };
   const lifted = new Map<Element, [string, string]>();
+  const wrapsOther = (list: number[]): boolean[] =>
+    list.map((id) => {
+      const el = byId.get(id);
+      return (
+        !!el && list.some((o) => o !== id && !!byId.get(o) && el.contains(byId.get(o) ?? null))
+      );
+    });
+  const nestedWith = (id: number, others: number[]): boolean => {
+    const el = byId.get(id);
+    if (!el) return false;
+    return others.some((o) => {
+      const other = byId.get(o);
+      return !!other && other !== el && (el.contains(other) || other.contains(el));
+    });
+  };
+
   const setLifted = (list: number[], lift: boolean) => {
     for (const id of list) {
       const el = byId.get(id) as HTMLElement | undefined;
@@ -2188,6 +2208,8 @@ export function installVisualProbe(): void {
     hasFocus,
     pathMisses,
     setLifted,
+    wrapsOther,
+    nestedWith,
     linkCandidates,
     linkStyle,
     linkPoint,

@@ -31,7 +31,7 @@ import type { HoverTrigger, NewContent } from './probe.js';
 
 /** Virtual time for show delays after a hover or a focus (moved forward on the held clock). */
 const OPEN_VIRTUAL_MS = 400;
-/** Real time for CSS transitions and frameworks' own scheduling after it. */
+/** Most real time for CSS transitions after it (`settle`: less when nothing animates). */
 const OPEN_REAL_MS = 250;
 const SETTLE_MS = 150;
 /** Virtual time for Escape handlers that close after a transition. */
@@ -118,6 +118,38 @@ async function heldInPlace(page: Page, fn: () => Promise<void>): Promise<void> {
   }
 }
 
+/**
+ * Lets the page paint (two animation frames), then waits for the CSS transitions and animations
+ * still running to end, at most `maxMs`. A page with nothing animating moves on after the frames,
+ * so most triggers cost no fixed wait. Animation frames are not on the held clock.
+ */
+async function settle(page: Page, maxMs: number): Promise<void> {
+  const frames = page
+    .evaluate(
+      (max) =>
+        new Promise<number>((done) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              let wait = 0;
+              for (const a of document.getAnimations()) {
+                if (a.playState !== 'running') continue;
+                const timing = a.effect?.getComputedTiming();
+                const end = Number(timing?.endTime);
+                const now = Number(timing?.localTime ?? 0);
+                wait = Math.max(wait, Number.isFinite(end) ? end - now : max);
+              }
+              done(Math.min(max, Math.max(0, wait)));
+            }),
+          );
+        }),
+      maxMs,
+    )
+    .catch(() => maxMs);
+  // A page that paints no frames (hidden, or busy) gets the whole wait and no more.
+  const left = await Promise.race([frames, page.waitForTimeout(maxMs).then(() => 0)]);
+  if (left > 0) await page.waitForTimeout(left);
+}
+
 /** Moves the pointer away, blurs, presses Escape, lets hide delays run, then frees the clock. */
 async function reset(page: Page): Promise<void> {
   await page.mouse.move(1, 1);
@@ -125,7 +157,7 @@ async function reset(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await advanceClock(page, LEAVE_VIRTUAL_MS).catch(() => 0);
   await releaseClock(page).catch(() => undefined);
-  await page.waitForTimeout(SETTLE_MS);
+  await settle(page, SETTLE_MS);
 }
 
 interface Opened {
@@ -177,7 +209,7 @@ async function open(run: VisualRun, t: HoverTrigger, mode: HoverMode): Promise<O
     await page.evaluate((i) => window.__ca11yVisual.focus(i), focusId);
   }
   await advanceClock(page, OPEN_VIRTUAL_MS);
-  await page.waitForTimeout(OPEN_REAL_MS);
+  await settle(page, OPEN_REAL_MS);
   const opened: Opened = {
     content: [],
     ...(point ? { point } : {}),
@@ -273,6 +305,10 @@ interface ModeResults {
   hoverable?: Result;
   /** The content stayed on its own: the hoverable check may run. */
   persisted: boolean;
+  /** The content that appeared first, by probe id. */
+  shown?: number[];
+  /** It showed the same content as a trigger around it or inside it that was tested already. */
+  duplicate?: boolean;
 }
 
 /** Persistence and dismissal in one mode (#211 items 2 and 3). */
@@ -281,18 +317,21 @@ async function checkMode(
   t: HoverTrigger,
   mode: HoverMode,
   base: Record<string, unknown>,
+  isCopy?: (shown: number[]) => Promise<boolean>,
 ): Promise<ModeResults | undefined> {
   const { page } = run.ctx;
   let opened = await open(run, t, mode);
   if (!opened) return undefined;
-  const out: ModeResults = { persisted: true };
+  const shown = opened.content.map((c) => c.id);
+  if (isCopy && (await isCopy(shown))) return { persisted: false, shown, duplicate: true };
+  const out: ModeResults = { persisted: true, shown };
   const contentSel = (o: Opened) => o.content.map((c) => c.selector).join(', ');
   let shot = await shownShot(run, t, opened.content);
 
   // Persistent: time moves forward on the held clock while pointer and focus stay put.
   const waitMs = run.config.hoverPersistMs;
   await advanceClock(page, waitMs);
-  await page.waitForTimeout(SETTLE_MS);
+  await settle(page, SETTLE_MS);
   const visible = await stillShown(page, opened.content);
   const persistTier = classifyPersistent({
     appeared: true,
@@ -323,7 +362,7 @@ async function checkMode(
   if (obscures && !isError) {
     await page.keyboard.press('Escape');
     await advanceClock(page, ESCAPE_VIRTUAL_MS);
-    await page.waitForTimeout(SETTLE_MS);
+    await settle(page, SETTLE_MS);
     const visibleAfterEscape = await stillShown(page, opened.content);
     // Only content that stayed is captured, to confirm it covers text or a control on screen.
     const covered = visibleAfterEscape ? await coveredArea(run, t, opened.content) : undefined;
@@ -383,7 +422,7 @@ async function checkHoverable(
     await page.mouse.move(b.x, b.y, { steps: segmentSteps(a, b) });
   }
   await advanceClock(page, LEAVE_VIRTUAL_MS);
-  await page.waitForTimeout(SETTLE_MS);
+  await settle(page, SETTLE_MS);
   const tier = classifyHoverable({
     appearedOnHover: true,
     visibleWhenPointerOnContent: await stillShown(page, opened.content),
@@ -462,14 +501,42 @@ async function emit(
   });
 }
 
-/** Tests one trigger in hover mode and in focus mode, then reports each requirement once. */
+/** A trigger tested already, with the content its hover showed. */
+interface Tested {
+  id: number;
+  shown: number[];
+}
+
+/**
+ * Tests one trigger in hover mode and in focus mode, then reports each requirement once. A trigger
+ * whose hover shows the same content as a tested trigger around it or inside it (a wrapper and
+ * its button) is the same component and stops there.
+ */
 async function testTrigger(
   run: VisualRun,
   t: HoverTrigger,
   base: Record<string, unknown>,
+  tested: Tested[],
 ): Promise<void> {
   const { page } = run.ctx;
-  const hover = await attempt(run, t, 'hover', () => checkMode(run, t, 'hover', base));
+  const isCopy = async (shown: number[]): Promise<boolean> => {
+    const same = tested.filter(
+      (x) => x.shown.length === shown.length && x.shown.every((id) => shown.includes(id)),
+    );
+    if (!same.length) return false;
+    return page
+      .evaluate(({ id, others }) => window.__ca11yVisual.nestedWith(id, others), {
+        id: t.id,
+        others: same.map((x) => x.id),
+      })
+      .catch(() => false);
+  };
+  const hover = await attempt(run, t, 'hover', () => checkMode(run, t, 'hover', base, isCopy));
+  if (hover?.duplicate) {
+    run.ctx.log.debug('engine-visual: hover trigger repeats a tested one', { trigger: t.selector });
+    return;
+  }
+  if (hover?.shown) tested.push({ id: t.id, shown: hover.shown });
   await reset(page);
   // Content that hover shows but focus doesn't is a 2.1.1 problem (keyboard/hover-only-content),
   // not reported here.
@@ -527,14 +594,54 @@ export async function discoverHoverTriggers(run: VisualRun, pool: number): Promi
  * SC 1.4.13: finds hover and focus triggers, picks one per component first, and tests the three
  * requirements in hover mode and in focus mode, with the page's timers on a controlled clock.
  */
+/**
+ * The components a page's default state tested, per page and viewport, kept by one engine
+ * instance (one scan). The page's other states (a menu or a dialog opened) test only triggers of
+ * other components: a tooltip behaves the same whichever unrelated part of the page is open, and
+ * testing every trigger again in every state multiplied the cost by the number of states.
+ */
+export class HoverMemory {
+  private readonly pages = new Map<string, Set<string>>();
+
+  constructor(private readonly maxPages = 500) {}
+
+  private static key(ctx: VisualRun['ctx']): string {
+    return `${ctx.viewport.name}|${ctx.url}`;
+  }
+
+  /** Signatures tested in the default state of this page and viewport, if it ran first. */
+  testedInDefault(ctx: VisualRun['ctx']): ReadonlySet<string> | undefined {
+    return ctx.state === 'default' ? undefined : this.pages.get(HoverMemory.key(ctx));
+  }
+
+  record(ctx: VisualRun['ctx'], signatures: Iterable<string>): void {
+    if (ctx.state !== 'default') return;
+    const key = HoverMemory.key(ctx);
+    this.pages.delete(key);
+    this.pages.set(key, new Set(signatures));
+    // The oldest page goes first; a scan only comes back to a page for its other states.
+    if (this.pages.size > this.maxPages) {
+      const oldest = this.pages.keys().next().value;
+      if (oldest !== undefined) this.pages.delete(oldest);
+    }
+  }
+}
+
 export async function checkHoverContent(
   run: VisualRun,
   discover: (run: VisualRun, pool: number) => Promise<HoverTrigger[]> = discoverHoverTriggers,
+  memory?: HoverMemory,
 ): Promise<void> {
   const { page } = run.ctx;
   const max = run.config.maxHoverTriggers;
   if (max <= 0) return;
-  const candidates = await discover(run, Math.max(40, max * POOL_FACTOR));
+  const found = await discover(run, Math.max(40, max * POOL_FACTOR));
+  const seen = memory?.testedInDefault(run.ctx);
+  const candidates = seen ? found.filter((t) => !seen.has(t.signature)) : found;
+  if (!candidates.length) {
+    memory?.record(run.ctx, []);
+    return;
+  }
   const pick = pickTriggers(candidates, max);
   run.ctx.log.debug('engine-visual: hover triggers', {
     found: pick.found,
@@ -551,15 +658,30 @@ export async function checkHoverContent(
     triggersTested: pick.picked.length,
   };
   if (!pick.picked.length || run.outOfTime(TRIGGER_COST_MS)) return;
+  // A trigger inside another (a button in a wrapper that both reveal the tooltip) goes first, so
+  // the wrapper, when it shows the same content, stops after one hover.
+  const wraps = await page
+    .evaluate(
+      (ids) => window.__ca11yVisual.wrapsOther(ids),
+      pick.picked.map((t) => t.id),
+    )
+    .catch(() => pick.picked.map(() => false));
+  const order = [
+    ...pick.picked.filter((_, i) => !wraps[i]),
+    ...pick.picked.filter((_, i) => wraps[i]),
+  ];
+  const tested: Tested[] = [];
+  const done = new Set<string>();
   await heldInPlace(page, async () => {
     await reset(page);
-    for (const t of pick.picked) {
+    for (const t of order) {
       if (run.outOfTime(TRIGGER_COST_MS)) {
         run.ctx.log.debug('engine-visual: hover budget exhausted', { trigger: t.selector });
         break;
       }
+      done.add(t.signature);
       try {
-        await testTrigger(run, t, { ...base, trigger: t.selector, source: t.source });
+        await testTrigger(run, t, { ...base, trigger: t.selector, source: t.source }, tested);
       } catch (err) {
         // One trigger that fails (a page that navigates or throws) leaves the others.
         run.ctx.log.warn('engine-visual: hover check failed on a trigger', {
@@ -571,4 +693,5 @@ export async function checkHoverContent(
       }
     }
   });
+  memory?.record(run.ctx, done);
 }

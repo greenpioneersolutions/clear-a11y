@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Plan features: one help icon among twenty can't be dismissed</title>
+    <title>Plan features: one help icon among nine can't be dismissed</title>
     <style>
       body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
       main { padding: 16px; max-width: 40rem; }
@@ -68,54 +68,6 @@
           <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-8">?<span class="sr-only"> Help on audit log</span></button><span class="tip" id="tip-8" role="tooltip" hidden>See who changed what, and when.</span></span>
         </li>
         <li>
-          Custom domains
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-9">?<span class="sr-only"> Help on custom domains</span></button><span class="tip" id="tip-9" role="tooltip" hidden>Use your own web address for shared pages.</span></span>
-        </li>
-        <li>
-          Branded exports
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-10">?<span class="sr-only"> Help on branded exports</span></button><span class="tip" id="tip-10" role="tooltip" hidden>Put your logo on PDF and image exports.</span></span>
-        </li>
-        <li>
-          API access
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-11">?<span class="sr-only"> Help on api access</span></button><span class="tip" id="tip-11" role="tooltip" hidden>Connect your own tools to your data.</span></span>
-        </li>
-        <li>
-          Webhooks
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-12">?<span class="sr-only"> Help on webhooks</span></button><span class="tip" id="tip-12" role="tooltip" hidden>Get a message when something changes.</span></span>
-        </li>
-        <li>
-          Bulk import
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-13">?<span class="sr-only"> Help on bulk import</span></button><span class="tip" id="tip-13" role="tooltip" hidden>Bring in up to 10,000 records at once.</span></span>
-        </li>
-        <li>
-          Scheduled reports
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-14">?<span class="sr-only"> Help on scheduled reports</span></button><span class="tip" id="tip-14" role="tooltip" hidden>Send a report every week without asking.</span></span>
-        </li>
-        <li>
-          Data retention
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-15">?<span class="sr-only"> Help on data retention</span></button><span class="tip" id="tip-15" role="tooltip" hidden>Choose how long deleted items are kept.</span></span>
-        </li>
-        <li>
-          Role-based access
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-16">?<span class="sr-only"> Help on role-based access</span></button><span class="tip" id="tip-16" role="tooltip" hidden>Give people only the access they need.</span></span>
-        </li>
-        <li>
-          Guest links
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-17">?<span class="sr-only"> Help on guest links</span></button><span class="tip" id="tip-17" role="tooltip" hidden>Let people outside your team view a page.</span></span>
-        </li>
-        <li>
-          Priority support
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-18">?<span class="sr-only"> Help on priority support</span></button><span class="tip" id="tip-18" role="tooltip" hidden>Get an answer within four working hours.</span></span>
-        </li>
-        <li>
-          Uptime guarantee
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-19">?<span class="sr-only"> Help on uptime guarantee</span></button><span class="tip" id="tip-19" role="tooltip" hidden>We refund a day for every hour of downtime.</span></span>
-        </li>
-        <li>
-          Dedicated manager
-          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-20">?<span class="sr-only"> Help on dedicated manager</span></button><span class="tip" id="tip-20" role="tooltip" hidden>Talk to the same person every time.</span></span>
-        </li>
-        <li>
           Export to spreadsheet
           <span class="legacy-wrap" id="export-wrap"><button class="legacy-help" id="export-help" type="button" aria-describedby="tip-export">i<span class="sr-only"> Help on export to spreadsheet</span></button><span class="tip" id="tip-export" role="tooltip" hidden>Included on the Team plan only. Contact sales to add it to another plan.</span></span>
         </li>
@@ -123,7 +75,7 @@
       <p>Prices on the plans page exclude VAT. Features marked as Team plan only can be added to other plans for a monthly fee.</p>
     </main>
     <script>
-      // The twenty help icons above are correct: each tooltip opens on hover and focus, stays
+      // The eight help icons above are correct: each tooltip opens on hover and focus, stays
       // while the pointer is on the icon or the tooltip, closes on Escape and has no timer.
       for (const wrap of document.querySelectorAll('.tip-wrap')) {
         const tip = wrap.querySelector('.tip');

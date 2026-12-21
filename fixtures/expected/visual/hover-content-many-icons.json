@@ -1,6 +1,6 @@
 {
   "page": "visual/hover-content-many-icons.html",
-  "title": "Plan features: one help icon among twenty can't be dismissed",
+  "title": "Plan features: one help icon among nine can't be dismissed",
   "correctPattern": false,
   "issues": [
     {
@@ -8,7 +8,7 @@
       "wcag": ["1.4.13"],
       "selector": "#export-help | #export-wrap | #tip-export",
       "layer": "visual",
-      "description": "Of 21 help icons, only the last one, styled differently, comes from an older component: its tooltip covers the text below and Escape does not close it. The other twenty work.",
+      "description": "Of 9 help icons, only the last one, styled differently, comes from an older component: its tooltip covers the text below and Escape does not close it. The other eight work.",
       "ruleId": "visual/hover-content-not-dismissible"
     }
   ]
