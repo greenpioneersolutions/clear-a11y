@@ -73,6 +73,16 @@ const OK_PAGES = [
   // #103: a text area taller than the screen, in that kind of dialog, was still captured from the
   // whole page.
   'visual/non-text-contrast-tall-ok.html',
+  // #194: custom checkboxes, radio buttons, switches and sliders, a field in a shadow root, a
+  // browser-default field (exempt), a borderless field under its label, and a clear checked state.
+  'visual/non-text-contrast-checkbox-ok.html',
+  'visual/non-text-contrast-radio-ok.html',
+  'visual/non-text-contrast-switch-ok.html',
+  'visual/non-text-contrast-slider-ok.html',
+  'visual/non-text-contrast-shadow-ok.html',
+  'visual/non-text-contrast-default-ok.html',
+  'visual/non-text-contrast-label-above-ok.html',
+  'visual/state-change-contrast-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
@@ -750,6 +760,109 @@ describe('engine-visual (integration)', () => {
       await fx.close();
       expect(before).toEqual([1200, 0]);
       expect(after).toEqual(before);
+    });
+
+    describe('custom controls, shadow roots and browser defaults (#194)', () => {
+      const only = {
+        ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+        motion: false,
+        nonTextContrast: true,
+      };
+
+      it('finds a faint custom checkbox drawn by the span after a hidden input', async () => {
+        const f = expectFinding(await scan('visual/non-text-contrast-checkbox.html', only), {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#terms-box',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ control: 'checkbox', drawn: 'sibling' });
+        const { borderRatios } = f.evidence.data as { borderRatios: number[] };
+        expect(Math.max(...borderRatios)).toBeCloseTo(1.6, 1);
+      });
+
+      it('finds faint round radio buttons and puts the checked one back', async () => {
+        const fx = await harness.open('visual/non-text-contrast-radio.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(
+          () => (document.querySelector('input[name="delivery"]:checked') as HTMLInputElement).id,
+        );
+        await fx.close();
+        for (const selector of ['#delivery-standard', '#delivery-express']) {
+          const f = expectFinding(findings, { ruleId: 'visual/non-text-contrast', selector });
+          expect(f.evidence.data).toMatchObject({ control: 'radio' });
+        }
+        // The dot is clear (6.4:1), so the checked state is not reported.
+        expectNoFinding(findings, { ruleId: 'visual/state-change-contrast' });
+        expect(checked).toBe('delivery-standard');
+      });
+
+      it('finds a faint switch', async () => {
+        const f = expectFinding(await scan('visual/non-text-contrast-switch.html', only), {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#dark-mode',
+        });
+        expect(f.evidence.data).toMatchObject({ control: 'switch' });
+      });
+
+      it('finds a faint slider and a thumb that barely stands out, and puts the value back', async () => {
+        const fx = await harness.open('visual/non-text-contrast-slider.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const value = await fx.page.evaluate(
+          () => (document.getElementById('volume') as HTMLInputElement).value,
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#volume',
+        });
+        expect((f.evidence.data as { iconRatio: number }).iconRatio).toBeLessThan(3);
+        expectFinding(findings, { ruleId: 'visual/state-change-contrast', selector: '#volume' });
+        expect(value).toBe('5');
+      });
+
+      it('finds a checked state drawn only with a faint fill (#194 item 2)', async () => {
+        const fx = await harness.open('visual/state-change-contrast.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(
+          () => (document.getElementById('updates') as HTMLInputElement).checked,
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/state-change-contrast',
+          selector: '#updates',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ strongPixels: 0 });
+        // Its border is clear: only the state is reported.
+        expectNoFinding(findings, { ruleId: 'visual/non-text-contrast' });
+        expect(checked).toBe(false);
+      });
+
+      it('finds a faint field inside an open shadow root, with the selector axe uses', async () => {
+        const findings = await scan('visual/non-text-contrast-shadow.html', only);
+        const f = findings.find((x) => x.ruleId === 'visual/non-text-contrast');
+        expect(f?.target.selector).toBe('#email-field >>> #email');
+      });
+
+      it('records a pass for a borderless field whose fill stands out from its label area', async () => {
+        const fx = await harness.open('visual/non-text-contrast-label-above-ok.html', {
+          config: { visual: only },
+        });
+        const passes: PassInput[] = [];
+        fx.ctx.recordPass = (p) => passes.push(p);
+        expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+        await fx.close();
+        expect(passes.find((p) => p.selector === '#q')).toMatchObject({
+          ruleId: 'visual/non-text-contrast',
+          evidence: { data: { cue: 'fill-against-label-area' } },
+        });
+      });
     });
   });
 

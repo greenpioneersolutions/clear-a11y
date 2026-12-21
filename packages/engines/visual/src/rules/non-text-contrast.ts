@@ -8,8 +8,8 @@ export const nonTextContrastRule: RuleMeta = {
   tier: 'likely',
   title: 'Control boundary has low contrast',
   description:
-    'A form field or icon-only button has no visual cue with at least 3:1 contrast against the page: its border, its fill and (for icon buttons) its icon are all too faint. People with low vision cannot find the control.',
-  fix: 'Give the control a border or fill with at least 3:1 contrast against the surrounding background (for example a #767676 border on white), or make the icon itself at least 3:1.',
+    'A form field, an icon-only button, or a checkbox, radio button, switch or slider the page draws itself has no visual cue with at least 3:1 contrast against the page: its border, its fill and (for icon buttons and custom controls) what is drawn inside it are all too faint. People with low vision cannot find the control.',
+  fix: 'Give the control a border or fill with at least 3:1 contrast against the surrounding background (for example a #767676 border on white), or make the icon, the slider thumb or the track itself at least 3:1.',
 };
 
 export interface NonTextContrastInput {

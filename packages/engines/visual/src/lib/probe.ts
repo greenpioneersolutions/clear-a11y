@@ -100,7 +100,40 @@ export interface NonTextCandidate {
   borderColors: { top: string; right: string; bottom: string; left: string };
   /** Has a box shadow, which can draw a cue on one side only. */
   shadow: boolean;
-  kind: 'input' | 'icon-button';
+  /**
+   * `toggle`: the drawn box of a checkbox, radio button or switch; `slider`: a slider's track and
+   * thumb (#194). Both are measured only when the author drew them, never a browser-drawn input.
+   */
+  kind: 'input' | 'icon-button' | 'toggle' | 'slider';
+  /** For `toggle` and `slider`: the control it is. */
+  control?: 'checkbox' | 'radio' | 'switch' | 'slider';
+  /**
+   * Largest corner radii in px (horizontal, vertical), scaled as CSS does when they don't fit: a
+   * round radio or a pill switch has no straight edge where the box's middle would be sampled.
+   */
+  radius?: { x: number; y: number };
+  /** Computed background color of the drawn box (`toggle`), to confirm the right box was found. */
+  background?: string;
+  /** The drawn box is not the control: a styled sibling or a `::before`/`::after` box. */
+  drawn?: 'sibling' | 'pseudo';
+  /** Native checkbox, radio or range whose state can be changed without events. */
+  native?: boolean;
+  /**
+   * For `toggle`: paints outside its border box at rest (an outer box shadow or an outline), which
+   * the boundary samples can't see, so its boundary is not judged.
+   */
+  outside?: boolean;
+  /** Checked now (native `checked`, or `aria-checked="true"`). */
+  checked?: boolean;
+  /** The probe id of the control people focus, when the drawn box is another element. */
+  controlId?: number;
+  /** For a `::before`/`::after` box: its border box relative to its element's border box. */
+  pseudo?: Box;
+  /**
+   * For a borderless field with a visible `<label>` just above it: the label's box relative to the
+   * field's border box (the label area pass, #194 item 3).
+   */
+  label?: Box;
 }
 
 /** A link inside a block of text, with its style and the style of the text around it (SC 1.4.1). */
@@ -309,6 +342,13 @@ export interface VisualProbe {
   blur(): void;
   /** Blurs the element when it has focus (or holds the focused element). True when it did. */
   blurIfFocused(id: number): boolean;
+  /**
+   * Changes a native checkbox or radio button's `checked`, or a range input's value (to its other
+   * end), without firing events, so only CSS redraws it. False when nothing changed.
+   * `restoreState` puts back every control it changed (a whole radio group too).
+   */
+  flipState(id: number): boolean;
+  restoreState(): void;
   /**
    * Remembers the scroll position of the window and of every element that can scroll, so
    * `restoreScroll` can put them back after checks that scroll controls and text into view.
@@ -1464,48 +1504,356 @@ export function installVisualProbe(): void {
     return { candidates: [...out, ...symbols.slice(0, room)], truncated, unmeasured };
   };
 
+  // --- SC 1.4.11: non-text contrast candidates (#194) --------------------------------------------
+  const TEXT_FIELDS =
+    'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], ' +
+    'input[type="tel"], input[type="url"], input[type="number"], input[type="date"], select, textarea';
+  const NON_TEXT_SELECTOR =
+    `${TEXT_FIELDS}, button, [role="button"], input[type="checkbox"], input[type="radio"], ` +
+    'input[type="range"], [role="checkbox"], [role="radio"], [role="switch"], [role="slider"]';
+  type ToggleControl = NonNullable<NonTextCandidate['control']>;
+  /** A box drawn for a control: an element, or an element's `::before`/`::after` (`pseudo`). */
+  interface DrawnBox {
+    el: Element;
+    cs: CSSStyleDeclaration;
+    pseudo?: Box;
+  }
+  const BOX_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+  const sideValue = (cs: CSSStyleDeclaration, side: string, part: string) =>
+    cs.getPropertyValue(`border-${side}-${part}`);
+  const sideWidth = (cs: CSSStyleDeclaration, side: string) => {
+    const style = sideValue(cs, side, 'style');
+    return style === 'none' || style === 'hidden'
+      ? 0
+      : parseFloat(sideValue(cs, side, 'width')) || 0;
+  };
+  /** Paints something of its own: a visible border, a fill, a background image or a shadow. */
+  const paints = (cs: CSSStyleDeclaration): boolean =>
+    BOX_SIDES.some((s) => sideWidth(cs, s) >= 1 && alphaOf(sideValue(cs, s, 'color')) > 0) ||
+    alphaOf(cs.backgroundColor) > 0 ||
+    !!hasBgImage(cs) ||
+    cs.boxShadow !== 'none';
+  /**
+   * Paints outside its border box at rest: an outer box shadow (a "ring") or an outline. The
+   * boundary samples sit inside the box and 2px outside it, so such a ring could be missed.
+   */
+  const drawsOutside = (cs: CSSStyleDeclaration): boolean => {
+    if (cs.outlineStyle !== 'none' && (parseFloat(cs.outlineWidth) || 0) >= 1) return true;
+    if (cs.boxShadow === 'none') return false;
+    // One entry per shadow: split on commas outside parentheses (colors have commas too).
+    let depth = 0;
+    let start = 0;
+    const shadows: string[] = [];
+    for (let i = 0; i < cs.boxShadow.length; i++) {
+      const ch = cs.boxShadow[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+      else if (ch === ',' && depth === 0) {
+        shadows.push(cs.boxShadow.slice(start, i));
+        start = i + 1;
+      }
+    }
+    shadows.push(cs.boxShadow.slice(start));
+    return shadows.some((sh) => !sh.includes('inset'));
+  };
+  /**
+   * True when focus is in the control or its drawn box: a ring seen now may be its focus style,
+   * which is gone when the box is measured (blurred first), so it doesn't count as a resting ring.
+   */
+  const focusedIn = (...els: Element[]): boolean => {
+    let active: Element | null = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return !!active && els.some((e) => e === active || e.contains(active));
+  };
+  const borderless = (cs: CSSStyleDeclaration): boolean =>
+    BOX_SIDES.every((s) => sideWidth(cs, s) < 1 || alphaOf(sideValue(cs, s, 'color')) === 0);
+  /** The size a checkbox or radio box, or a switch track, is drawn at. Anything else is not one. */
+  const toggleSized = (w: number, h: number, control: ToggleControl): boolean =>
+    control === 'switch'
+      ? h >= 8 && h <= 48 && w >= h && w <= 120
+      : w >= 8 && h >= 8 && w <= 48 && h <= 48;
+  /**
+   * Largest corner radii (horizontal, vertical) in px, scaled down as CSS does when they don't fit
+   * the box. A computed percentage is of the box's width (horizontal) or height (vertical).
+   */
+  const radiusOf = (cs: CSSStyleDeclaration, w: number, h: number): { x: number; y: number } => {
+    const px = (v: string, side: number) =>
+      (v.endsWith('%') ? (parseFloat(v) / 100) * side : parseFloat(v)) || 0;
+    let rx = 0;
+    let ry = 0;
+    for (const corner of ['top-left', 'top-right', 'bottom-right', 'bottom-left']) {
+      const [a = '0', b = a] = cs.getPropertyValue(`border-${corner}-radius`).trim().split(' ');
+      rx = Math.max(rx, px(a, w));
+      ry = Math.max(ry, px(b, h));
+    }
+    const f = Math.min(1, rx ? w / (2 * rx) : 1, ry ? h / (2 * ry) : 1);
+    return { x: rx * f, y: ry * f };
+  };
+  /**
+   * Understanding 1.4.11 exempts a control the author didn't restyle: its border and fill are the
+   * browser's. Compares the computed look with a fresh copy of the same control in a shadow root
+   * under `all: initial` (no page style reaches it), in the same color scheme.
+   */
+  const uaLookCache = new Map<string, string>();
+  const lookOf = (cs: CSSStyleDeclaration): string =>
+    [
+      cs.getPropertyValue('appearance'),
+      cs.backgroundColor,
+      cs.backgroundImage,
+      ...BOX_SIDES.flatMap((s) => [
+        sideValue(cs, s, 'style'),
+        sideValue(cs, s, 'width'),
+        sideValue(cs, s, 'color'),
+      ]),
+    ].join('|');
+  const userAgentLook = (el: Element, cs: CSSStyleDeclaration): boolean => {
+    const type = el.localName === 'input' ? (el as HTMLInputElement).type : '';
+    const select = el as HTMLSelectElement;
+    const multi = el.localName === 'select' && (select.multiple || select.size > 1);
+    const scheme = cs.getPropertyValue('color-scheme');
+    const key = `${el.localName}:${type}:${multi}:${scheme}`;
+    let look = uaLookCache.get(key);
+    if (look === undefined) {
+      const host = document.createElement('div');
+      host.setAttribute('style', 'all: initial; position: absolute; left: -9999px; top: 0;');
+      host.style.setProperty('color-scheme', scheme);
+      const root = host.attachShadow({ mode: 'open' });
+      const copy = document.createElement(el.localName);
+      if (type) copy.setAttribute('type', type);
+      if (multi) copy.setAttribute('multiple', '');
+      root.appendChild(copy);
+      document.documentElement.appendChild(host);
+      look = lookOf(getComputedStyle(copy));
+      host.remove();
+      uaLookCache.set(key, look);
+    }
+    return look === lookOf(cs);
+  };
+  /**
+   * The border box of an absolutely positioned `::before`/`::after` (the usual way a label draws a
+   * custom checkbox), relative to its element's border box. Only boxes whose place the computed
+   * style gives exactly: the element is their containing block, and any transform is a translation.
+   */
+  const pseudoBox = (host: Element, which: '::before' | '::after'): DrawnBox | undefined => {
+    const cs = getComputedStyle(host, which);
+    if (cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') return undefined;
+    const hostCs = getComputedStyle(host);
+    if (cs.position !== 'absolute' || hostCs.position === 'static') return undefined;
+    if (hostCs.display.startsWith('inline') && hostCs.display !== 'inline-block') return undefined;
+    const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : Number.NaN);
+    let width = px(cs.width);
+    let height = px(cs.height);
+    const left = px(cs.left);
+    const top = px(cs.top);
+    if (![width, height, left, top].every(Number.isFinite)) return undefined;
+    if (cs.boxSizing !== 'border-box') {
+      width +=
+        (parseFloat(cs.paddingLeft) || 0) +
+        (parseFloat(cs.paddingRight) || 0) +
+        sideWidth(cs, 'left') +
+        sideWidth(cs, 'right');
+      height +=
+        (parseFloat(cs.paddingTop) || 0) +
+        (parseFloat(cs.paddingBottom) || 0) +
+        sideWidth(cs, 'top') +
+        sideWidth(cs, 'bottom');
+    }
+    let tx = 0;
+    let ty = 0;
+    if (cs.transform !== 'none') {
+      const m = cs.transform.startsWith('matrix(')
+        ? cs.transform.slice(7, -1).split(',').map(Number)
+        : [];
+      if (m.length !== 6 || m[0] !== 1 || m[1] !== 0 || m[2] !== 0 || m[3] !== 1) return undefined;
+      tx = m[4] ?? 0;
+      ty = m[5] ?? 0;
+    }
+    const h = host as HTMLElement;
+    return {
+      el: host,
+      cs,
+      pseudo: {
+        x: h.clientLeft + left + (parseFloat(cs.marginLeft) || 0) + tx,
+        y: h.clientTop + top + (parseFloat(cs.marginTop) || 0) + ty,
+        width,
+        height,
+      },
+    };
+  };
+  /** An element drawn as a checkbox or radio box, or a switch track: no text, the right size, paints. */
+  const drawnElement = (el: Element, control: ToggleControl): DrawnBox | undefined => {
+    if (el.matches('input, select, textarea, button, img, svg, video, canvas, iframe, object'))
+      return undefined;
+    if ((el.textContent ?? '').trim() || !H.isVisible(el) || !isRendered(el)) return undefined;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return toggleSized(r.width, r.height, control) && paints(cs) ? { el, cs } : undefined;
+  };
+  const drawnPseudo = (host: Element, control: ToggleControl): DrawnBox | undefined => {
+    if (!H.isVisible(host) || !isRendered(host)) return undefined;
+    for (const which of ['::before', '::after'] as const) {
+      const p = pseudoBox(host, which);
+      if (p?.pseudo && toggleSized(p.pseudo.width, p.pseudo.height, control) && paints(p.cs))
+        return p;
+    }
+    return undefined;
+  };
+  /**
+   * The box drawn inside `host` for its control: an element with no text (a switch button's
+   * track, the span a label draws as the box), else the host's own `::before`/`::after`.
+   */
+  const drawnInside = (host: Element, control: ToggleControl, skip?: Element) => {
+    for (const child of Array.from(host.querySelectorAll('*'))) {
+      if (skip && (child === skip || child.contains(skip))) continue;
+      const d = drawnElement(child, control);
+      if (d) return d;
+    }
+    return drawnPseudo(host, control);
+  };
+  /**
+   * The box people see for a checkbox or radio button they can't see (visually hidden, or
+   * transparent over its box): the styled element right after it, or what its label draws.
+   */
+  const drawnFor = (input: HTMLInputElement, control: ToggleControl): DrawnBox | undefined => {
+    const next = input.nextElementSibling;
+    if (next && next.localName !== 'label') {
+      const d = drawnElement(next, control) ?? drawnPseudo(next, control);
+      if (d) return d;
+    }
+    for (const label of Array.from(input.labels ?? [])) {
+      const d = drawnInside(label, control, input);
+      if (d) return d;
+    }
+    return undefined;
+  };
+  const toggleControlOf = (el: Element): ToggleControl | undefined => {
+    const role = (el.getAttribute('role') ?? '').trim();
+    if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'slider')
+      return role;
+    if (el.localName !== 'input' || role) return undefined;
+    const type = (el as HTMLInputElement).type;
+    return type === 'checkbox' || type === 'radio' ? type : type === 'range' ? 'slider' : undefined;
+  };
+  const boxOf = (cs: CSSStyleDeclaration) => ({
+    borders: {
+      top: sideWidth(cs, 'top'),
+      right: sideWidth(cs, 'right'),
+      bottom: sideWidth(cs, 'bottom'),
+      left: sideWidth(cs, 'left'),
+    },
+    borderColors: {
+      top: cs.borderTopColor,
+      right: cs.borderRightColor,
+      bottom: cs.borderBottomColor,
+      left: cs.borderLeftColor,
+    },
+    shadow: cs.boxShadow !== 'none',
+  });
+  const selectorOf = (el: Element) => C.selector(el) ?? H.selector(el);
+  /** A visible `<label>` right above a field (at most 16px between), relative to the field. */
+  const labelAbove = (el: Element, r: DOMRect): Box | undefined => {
+    for (const l of Array.from((el as HTMLInputElement).labels ?? [])) {
+      if (!H.isVisible(l) || !isRendered(l)) continue;
+      const lr = l.getBoundingClientRect();
+      const gap = r.top - lr.bottom;
+      if (gap < -1 || gap > 16 || lr.right <= r.left || lr.left >= r.right) continue;
+      return { x: lr.x - r.x, y: lr.y - r.y, width: lr.width, height: lr.height };
+    }
+    return undefined;
+  };
+  /** Text fields and icon-only buttons, as before #194, minus the browser's own controls. */
+  const fieldCandidate = (el: Element): NonTextCandidate | undefined => {
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    let kind: NonTextCandidate['kind'];
+    if (el.matches(TEXT_FIELDS)) kind = 'input';
+    else {
+      const label = ((el as HTMLElement).innerText ?? '').trim();
+      if (label) return undefined;
+      if (!el.querySelector('svg, img') && !hasBgImage(getComputedStyle(el))) return undefined;
+      kind = 'icon-button';
+    }
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return undefined;
+    if (el.matches('input, select, textarea, button') && userAgentLook(el, cs)) return undefined;
+    const label = kind === 'input' && borderless(cs) ? labelAbove(el, r) : undefined;
+    return {
+      id: idOf(el),
+      selector: selectorOf(el),
+      box: pageBox(r),
+      ...boxOf(cs),
+      kind,
+      radius: radiusOf(cs, r.width, r.height),
+      ...(label ? { label } : {}),
+    };
+  };
+  /** A checkbox, radio button, switch or slider the author drew (#194 item 1). */
+  const toggleCandidate = (el: Element, control: ToggleControl): NonTextCandidate | undefined => {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const native = el.localName === 'input';
+    const seen = H.isVisible(el) && isRendered(el) && r.width >= 4 && r.height >= 4;
+    let drawn: DrawnBox | undefined;
+    if (native && seen) {
+      // Drawn by the browser (accent-color included): exempt, like any unstyled control.
+      if (cs.getPropertyValue('appearance') !== 'none') return undefined;
+      drawn = { el, cs };
+    } else if (native) {
+      if (control !== 'slider') drawn = drawnFor(el as HTMLInputElement, control);
+    } else if (seen) {
+      const own = ((el as HTMLElement).innerText ?? '').trim();
+      const fits = control === 'slider' ? r.height <= 64 : toggleSized(r.width, r.height, control);
+      if (!own && fits && paints(cs)) drawn = { el, cs };
+      else if (control !== 'slider') drawn = drawnInside(el, control);
+    }
+    if (!drawn) return undefined;
+    const hr = drawn.el.getBoundingClientRect();
+    const p = drawn.pseudo;
+    const rect = p
+      ? new DOMRect(hr.x + p.x, hr.y + p.y, p.width, p.height)
+      : new DOMRect(hr.x, hr.y, hr.width, hr.height);
+    if (rect.width < 4 || rect.height < 4) return undefined;
+    const how: NonTextCandidate['drawn'] = p ? 'pseudo' : drawn.el !== el ? 'sibling' : undefined;
+    const checked = native
+      ? (el as HTMLInputElement).checked
+      : el.getAttribute('aria-checked') === 'true';
+    return {
+      id: idOf(drawn.el),
+      selector: selectorOf(drawn.el),
+      box: pageBox(rect),
+      ...boxOf(drawn.cs),
+      kind: control === 'slider' ? 'slider' : 'toggle',
+      control,
+      radius: radiusOf(drawn.cs, rect.width, rect.height),
+      background: drawn.cs.backgroundColor,
+      ...(how ? { drawn: how } : {}),
+      ...(drawn.el !== el ? { controlId: idOf(el) } : {}),
+      ...(native ? { native: true } : {}),
+      ...(!focusedIn(el, drawn.el) && drawsOutside(drawn.cs) ? { outside: true } : {}),
+      checked,
+      ...(p ? { pseudo: p } : {}),
+    };
+  };
   const nonTextCandidates = (max: number): NonTextCandidate[] => {
     renderCache.clear();
     const out: NonTextCandidate[] = [];
-    const inputs =
-      'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], ' +
-      'input[type="tel"], input[type="url"], input[type="number"], input[type="date"], select, textarea';
-    for (const el of Array.from(
-      document.body.querySelectorAll(`${inputs}, button, [role="button"]`),
-    )) {
+    const taken = new Set<string>();
+    // The composed tree, so fields inside open shadow roots (design-system components) are
+    // measured too. Frames are not: their pixels sit at an offset this check doesn't apply.
+    for (const el of C.elements()) {
       if (out.length >= max) break;
-      if (!H.isVisible(el) || !isRendered(el) || (el as HTMLButtonElement).disabled) continue;
-      if (el.closest('[aria-hidden="true"], [inert]')) continue;
-      let kind: NonTextCandidate['kind'];
-      if (el.matches(inputs)) kind = 'input';
-      else {
-        const label = ((el as HTMLElement).innerText ?? '').trim();
-        if (label) continue;
-        if (!el.querySelector('svg, img') && !hasBgImage(getComputedStyle(el))) continue;
-        kind = 'icon-button';
-      }
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4) continue;
-      out.push({
-        id: idOf(el),
-        selector: H.selector(el),
-        box: pageBox(r),
-        borders: {
-          top: parseFloat(cs.borderTopWidth) || 0,
-          right: parseFloat(cs.borderRightWidth) || 0,
-          bottom: parseFloat(cs.borderBottomWidth) || 0,
-          left: parseFloat(cs.borderLeftWidth) || 0,
-        },
-        borderColors: {
-          top: cs.borderTopColor,
-          right: cs.borderRightColor,
-          bottom: cs.borderBottomColor,
-          left: cs.borderLeftColor,
-        },
-        shadow: cs.boxShadow !== 'none',
-        kind,
-      });
+      if (el.ownerDocument !== document || !el.matches(NON_TEXT_SELECTOR)) continue;
+      if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+        continue;
+      if (C.closest(el, '[aria-hidden="true"], [inert]')) continue;
+      const control = toggleControlOf(el);
+      const c = control ? toggleCandidate(el, control) : fieldCandidate(el);
+      if (!c) continue;
+      // One box once: a label's box is not measured again for a second control.
+      const key = `${c.id}:${c.pseudo ? `${c.pseudo.x},${c.pseudo.y}` : ''}`;
+      if (taken.has(key)) continue;
+      taken.add(key);
+      out.push(c);
     }
     return out;
   };
@@ -1765,7 +2113,8 @@ export function installVisualProbe(): void {
     let top = 0;
     let right = document.documentElement.clientWidth;
     let bottom = document.documentElement.clientHeight;
-    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    // Composed parents: a field in a shadow root is cut by the containers around its host too.
+    for (let a = C.parent(el); a && a !== document.documentElement; a = C.parent(a)) {
       const cs = getComputedStyle(a);
       if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
         const r = a.getBoundingClientRect();
@@ -1798,6 +2147,40 @@ export function installVisualProbe(): void {
     const active = document.activeElement;
     if (!el || !active || active === document.body || !el.contains(active)) return false;
     (active as HTMLElement).blur?.();
+    return true;
+  };
+  const undoState: Array<() => void> = [];
+  const restoreState = () => {
+    for (const undo of undoState.splice(0).reverse()) undo();
+  };
+  const flipState = (id: number): boolean => {
+    restoreState();
+    const el = byId.get(id) as HTMLInputElement | undefined;
+    if (!el || el.localName !== 'input') return false;
+    if (el.type === 'range') {
+      const prev = el.value;
+      const min = el.min === '' ? 0 : Number(el.min);
+      const max = el.max === '' ? 100 : Number(el.max);
+      el.value = String(Number(prev) <= min ? max : min);
+      undoState.push(() => {
+        el.value = prev;
+      });
+      return el.value !== prev;
+    }
+    if (el.type !== 'checkbox' && el.type !== 'radio') return false;
+    // Checking a radio button unchecks the others in its group: remember them all.
+    const root = el.getRootNode() as Document | ShadowRoot;
+    const group =
+      el.type === 'radio' && el.name
+        ? Array.from(root.querySelectorAll('input[type="radio"]')).filter(
+            (r) => (r as HTMLInputElement).name === el.name,
+          )
+        : [el];
+    const saved = group.map((r) => [r, (r as HTMLInputElement).checked] as const);
+    undoState.push(() => {
+      for (const [r, was] of saved) (r as HTMLInputElement).checked = was;
+    });
+    el.checked = !el.checked;
     return true;
   };
 
@@ -2357,6 +2740,8 @@ export function installVisualProbe(): void {
     focus,
     blur,
     blurIfFocused,
+    flipState,
+    restoreState,
     saveScroll,
     restoreScroll,
     setHidden,

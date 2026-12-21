@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-slider.html",
+  "title": "Sound settings: faint slider",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-slider#1",
+      "wcag": ["1.4.11"],
+      "selector": "#volume",
+      "layer": "visual",
+      "description": "The slider's #e6e6e6 track and #d0d0d0 thumb reach at most about 1.5:1 against the page, and the thumb about 1.3:1 against the track, so neither the slider nor where it is set is visible enough.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}

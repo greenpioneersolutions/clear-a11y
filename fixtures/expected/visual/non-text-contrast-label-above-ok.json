@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-label-above-ok.html",
+  "title": "Catalogue search: borderless field under its label",
+  "correctPattern": true,
+  "issues": []
+}

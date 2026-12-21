@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-checkbox-ok.html",
+  "title": "Sign up: visible custom checkbox",
+  "correctPattern": true,
+  "issues": []
+}
