@@ -64,6 +64,14 @@ const CAUSES = {
     id: 'main-wraps-block',
     fix: 'The page has a `main` landmark, but the menu is inside it, so jumping to `main` lands in front of the same links. Move the header and `nav` out of `<main>`, so `main` starts where the content does. Then add a skip link to `#main` as the first element of the page, and start the content with its heading.',
   },
+  rovingFocusUnmarked: {
+    id: 'roving-focus-unmarked',
+    fix: 'Arrow keys move focus between the items of this widget (a roving `tabindex`), and the item they move to shows no focus style: often the ring is drawn only on the selected item. Give every item a `:focus-visible` style, selected or not: `[role="tab"]:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }`. Check that no rule such as `[role="tab"]:focus { outline: none }` removes it.',
+  },
+  activeDescendantUnmarked: {
+    id: 'active-descendant-unmarked',
+    fix: 'Keyboard focus stays on the list or the input, and `aria-activedescendant` names the active item, so the browser draws no focus ring on that item: your CSS must. Style the element `aria-activedescendant` points at, for example with a class your script sets on it, or with `[aria-selected="true"]` when selection follows the active item: `[role="option"][aria-selected="true"] { background: #1a5fb4; color: #fff; }`. A highlight on `:hover` alone does not show keyboard users where they are.',
+  },
   skipLinkLate: {
     id: 'skip-link-late',
     fix: 'Move the skip link to the very start of `<body>`, before the logo, the utility links and the menu, so it is the first Tab stop. A skip link people reach only after Tabbing through the block it skips saves them nothing.',
@@ -104,7 +112,8 @@ const orderCause = (cause: unknown): FixCause | undefined =>
     : undefined;
 
 /**
- * The cause of a 2.4.1 finding or a backward focus jump (2.4.3), from its evidence, with the fix for it. Undefined when the evidence
+ * The cause of a 2.4.1 finding, a backward focus jump (2.4.3) or an unmarked item inside a widget
+ * (2.4.7), from its evidence, with the fix for it. Undefined when the evidence
  * names no cause more specific than the rule's own fix (the rule's fix then applies). Pure.
  */
 export function fixCause(
@@ -118,6 +127,9 @@ export function fixCause(
         return CAUSES.focusNotMoved;
       return undefined;
     case 'keyboard/focus-not-visible':
+      // An item an arrow key moved to inside a widget (#192).
+      if (d['composite'] === 'roving') return CAUSES.rovingFocusUnmarked;
+      if (d['composite'] === 'activedescendant') return CAUSES.activeDescendantUnmarked;
       // Only a skip link that is hidden while it has focus: other invisible focus has its own fixes.
       return typeof d['hidden'] === 'string' &&
         (finding.target.role === undefined || finding.target.role === 'link') &&

@@ -14,8 +14,11 @@ export interface ElementInfo {
   hasSpread: boolean;
   /** A native HTML element (lowercase, no hyphen), not a component. */
   isDomElement: boolean;
-  /** Template syntax, used to write computed attributes the way the source does. */
-  syntax?: 'jsx' | 'vue' | 'angular';
+  /**
+   * Template syntax, used to write computed attributes the way the source does. `html` is a plain
+   * HTML document read as text (an `index.html` template).
+   */
+  syntax?: 'jsx' | 'vue' | 'angular' | 'html';
 }
 
 export const COMPUTED = '{…}';
