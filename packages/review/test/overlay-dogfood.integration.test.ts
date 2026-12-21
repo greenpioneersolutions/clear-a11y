@@ -77,6 +77,18 @@ const CARRIED_ITEM: OverlayItem = {
   },
   earlier:
     'Earlier verdict by Sam on 2026-12-04: Agreed. Asked again because the HTML and the measured values changed.',
+  reopen: 'verdict',
+};
+
+/** The representative of a group whose answer was carried from an earlier review (#177). */
+const CARRIED_GROUP_ITEM: OverlayItem = {
+  ...GROUP_ITEM,
+  verdict: {
+    verdict: 'confirmed',
+    carried:
+      'Agreed, carried from the review by Sam on 2026-12-04 (session 20261204-101500-1a2b3c4d): nothing it depends on has changed.',
+  },
+  reopen: 'group',
 };
 
 /** The item without its focus path, for the views below. */
@@ -224,6 +236,21 @@ const SPEECH_ITEM: OverlayItem = {
 };
 
 /**
+ * A reading-order question with its numbers drawn over the page (#199 item 6): one box on the
+ * paragraph and one on the heading of `blank.html`, read paragraph first.
+ */
+const ORDER_ITEM: OverlayItem = {
+  ...SPEECH_ITEM,
+  readingOrder: {
+    boxes: [
+      { n: 1, x: 8, y: 80, width: 280, height: 24 },
+      { n: 2, x: 8, y: 21, width: 200, height: 37 },
+    ],
+    text: '2 items are numbered on the page in the order a screen reader reads them, at the places the scan saw them.',
+  },
+};
+
+/**
  * A page stop of a WCAG-EM sample walk (#183 item 4), with an earlier mark, a page that did not
  * load, and the sample list open, with more pages than shown.
  */
@@ -257,17 +284,29 @@ const PAGE_STOP: OverlayPageStop = {
 };
 
 type View =
-  'item' | 'manual' | 'group' | 'carried' | 'titles' | 'outline' | 'labels' | 'speech' | 'page';
+  | 'item'
+  | 'manual'
+  | 'group'
+  | 'carried'
+  | 'carried-group'
+  | 'titles'
+  | 'outline'
+  | 'labels'
+  | 'speech'
+  | 'order'
+  | 'page';
 
 const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
   item: ITEM,
   manual: ITEM,
   group: GROUP_ITEM,
   carried: CARRIED_ITEM,
+  'carried-group': CARRIED_GROUP_ITEM,
   titles: TITLES_ITEM,
   outline: OUTLINE_ITEM,
   labels: LABELS_ITEM,
   speech: SPEECH_ITEM,
+  order: ORDER_ITEM,
 };
 
 async function showOverlay(page: Page, view: View) {
@@ -370,10 +409,12 @@ describe('review overlay dogfood (integration)', () => {
     'manual',
     'group',
     'carried',
+    'carried-group',
     'titles',
     'outline',
     'labels',
     'speech',
+    'order',
     'page',
   ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
@@ -381,6 +422,58 @@ describe('review overlay dogfood (integration)', () => {
       expect(describeAll(findings)).toEqual([]);
     }, 240_000);
   }
+
+  it('draws the reading order over the page, follows scrolling, and hides it with the toggle', async () => {
+    const opened = await browser.newPage({ name: 'desktop', width: 1280, height: 800 });
+    try {
+      const page = opened.page;
+      await page.goto(fixtures.url('blank.html'));
+      await page.evaluate(() => {
+        document.body.style.minHeight = '3000px';
+      });
+      await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
+      await page.evaluate(
+        ([g, item]) =>
+          (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(
+            item,
+          ),
+        [OVERLAY_GLOBAL, ORDER_ITEM] as const,
+      );
+      const badges = page.locator(`${OVERLAY_TAG} .order-layer .stop.order`);
+      await expect.poll(() => badges.count()).toBe(2);
+      expect(await page.locator(`${OVERLAY_TAG} .order-layer`).getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      const topOf = async (n: string) =>
+        page
+          .locator(`${OVERLAY_TAG} .order-layer .stop.order[data-n="${n}"]`)
+          .evaluate((el) => (el as HTMLElement).getBoundingClientRect().top);
+      // Number 1 sits on the paragraph's box, at its top left corner.
+      expect(await topOf('1')).toBeCloseTo(80, 0);
+      await page.evaluate(() => window.scrollTo(0, 50));
+      await expect.poll(() => topOf('1')).toBeCloseTo(30, 0);
+      // The tester turns the numbers off, and on again.
+      const toggle = page
+        .locator(OVERLAY_TAG)
+        .getByRole('checkbox', { name: 'Show the reading order numbers on the page' });
+      expect(await toggle.isChecked()).toBe(true);
+      await toggle.click();
+      await expect.poll(() => badges.count()).toBe(0);
+      await toggle.click();
+      await expect.poll(() => badges.count()).toBe(2);
+      // Another finding without the reading order draws none.
+      await page.evaluate(
+        ([g, item]) =>
+          (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(
+            item,
+          ),
+        [OVERLAY_GLOBAL, NO_PATH] as const,
+      );
+      await expect.poll(() => badges.count()).toBe(0);
+    } finally {
+      await opened.close();
+    }
+  }, 60_000);
 
   for (const path of ['keyboard/ok.html', 'keyboard/skip-link-missing.html']) {
     it(`leaves the page's own findings unchanged (${path})`, async () => {

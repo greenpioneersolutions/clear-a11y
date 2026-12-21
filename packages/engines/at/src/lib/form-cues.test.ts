@@ -35,6 +35,37 @@ describe('form cues', () => {
     expect(isOptionalLabel('Phone number')).toBe(false);
   });
 
+  it('reads required and optional words in other languages (#200)', () => {
+    expect(requiredCueIn('Vollständiger Name (Pflichtfeld)')).toBe('word');
+    expect(requiredCueIn('E-Mail (erforderlich)')).toBe('word');
+    expect(requiredCueIn('Nom (obligatoire)')).toBe('word');
+    expect(requiredCueIn('Nombre (obligatorio)')).toBe('word');
+    expect(requiredCueIn('Naam (verplicht)')).toBe('word');
+    expect(requiredCueIn('Nome (obbligatorio)')).toBe('word');
+    expect(requiredCueIn('Nome (Obrigatório)')).toBe('word');
+    expect(requiredCueIn('Imię (wymagane)')).toBe('word');
+    expect(nameSaysRequired('E-Mail-Adresse, Pflichtfeld')).toBe(true);
+    expect(isOptionalLabel('Telefon (freiwillig)')).toBe(true);
+    expect(isOptionalLabel('Téléphone (facultatif)')).toBe(true);
+    expect(isOptionalLabel('Teléfono (opcional)')).toBe(true);
+    expect(isOptionalLabel('Telefoon (optioneel)')).toBe(true);
+    expect(isOptionalLabel('Telefono (facoltativo)')).toBe(true);
+    expect(isOptionalLabel('Telefon (opcjonalne)')).toBe(true);
+    // Whole words only: "nieobowiązkowe" (optional) is not the required word "obowiązkowe".
+    expect(requiredCueIn('Telefon (nieobowiązkowe)')).toBeNull();
+    expect(isOptionalLabel('Telefon (nieobowiązkowe)')).toBe(true);
+    expect(requiredCueIn('Pflichtfeldnummer')).toBeNull();
+    expect(requiredCueIn('Telefonnummer')).toBeNull();
+  });
+
+  it('reads a long label without slowing down', () => {
+    const long = `${'a'.repeat(50_000)} obligatoire`;
+    const start = Date.now();
+    expect(requiredCueIn(long)).toBe('word');
+    expect(isOptionalLabel(`${'é'.repeat(50_000)}`)).toBe(false);
+    expect(Date.now() - start).toBeLessThan(1_000);
+  });
+
   it('finds text that explains the asterisk', () => {
     expect(explainsAsterisk('Fields with * are required.')).toBe(true);
     expect(explainsAsterisk('* indicates a required field')).toBe(true);

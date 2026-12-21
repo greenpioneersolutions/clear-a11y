@@ -35,4 +35,22 @@ describe('resolveImport', () => {
       resolveImport('src/main.tsx', '@/pages/Cart', new Set(['src/pages/Cart.tsx']), '.'),
     ).toBe('src/pages/Cart.tsx');
   });
+
+  it("resolves SvelteKit's $lib, .svelte files and Nuxt 4's app/ folder", () => {
+    const kit = new Set(['site/src/lib/Seo.svelte', 'site/src/lib/title.ts']);
+    expect(resolveImport('site/src/routes/+page.svelte', '$lib/Seo.svelte', kit, 'site')).toBe(
+      'site/src/lib/Seo.svelte',
+    );
+    expect(resolveImport('site/src/routes/+page.svelte', '$lib/title', kit, 'site')).toBe(
+      'site/src/lib/title.ts',
+    );
+    expect(
+      resolveImport(
+        'shop/app/pages/index.vue',
+        '~/composables/useSeo',
+        new Set(['shop/app/composables/useSeo.ts']),
+        'shop',
+      ),
+    ).toBe('shop/app/composables/useSeo.ts');
+  });
 });

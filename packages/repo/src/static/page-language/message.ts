@@ -16,15 +16,30 @@ function listText(tags: readonly string[]): string {
  * The lint message for a hard-coded `lang`:
  * `<html> has lang="en" written in, but the app is set up for 3 languages (en, de, fr) in src/i18n/routing.ts.`
  */
+/** Frameworks whose document shell serves every locale, named in the message for the fix. */
+export type ShellFramework = 'sveltekit' | 'astro';
+
+const SHELL_NOTE: Record<ShellFramework, string> = {
+  sveltekit: 'SvelteKit serves src/app.html for every locale.',
+  astro: 'Astro renders this layout for every locale.',
+};
+
 export function hardCodedMessage(
   where: LangSetting['where'],
   lang: string,
   list: LocaleList,
+  framework?: ShellFramework,
 ): string {
   const n = distinctLanguages(list.locales).length;
   // Quotes would break the message's own quoting (hardCodedParts reads it back).
   const safe = lang.replace(/"/g, '');
-  return `${where} has lang="${safe}" written in, but the app is set up for ${n} languages (${listText(list.locales)}) in ${list.source}.`;
+  const note = framework ? ` ${SHELL_NOTE[framework]}` : '';
+  return `${where} has lang="${safe}" written in, but the app is set up for ${n} languages (${listText(list.locales)}) in ${list.source}.${note}`;
+}
+
+/** The framework a hard-coded message names (`hardCodedMessage`'s last sentence), if any. */
+export function hardCodedFramework(message: string): ShellFramework | undefined {
+  return (Object.keys(SHELL_NOTE) as ShellFramework[]).find((f) => message.endsWith(SHELL_NOTE[f]));
 }
 
 /** Reads the parts back out of a `hardCodedMessage`. */
@@ -41,13 +56,17 @@ export function hardCodedParts(message: string): {
   if (end < 0) return {};
   const open = message.indexOf(' languages (', end);
   const close = open < 0 ? -1 : message.indexOf(') in ', open);
+  // The source ends at the first sentence end: a framework note may follow it.
+  const sourceStart = close + ') in '.length;
+  const stop = close < 0 ? -1 : message.indexOf('. ', sourceStart);
+  const sourceEnd = stop >= 0 ? stop : message.endsWith('.') ? message.length - 1 : message.length;
   return {
     where: message.slice(0, langAt),
     lang: message.slice(start, end),
     ...(open >= 0 && close >= 0
       ? {
           locales: message.slice(open + ' languages ('.length, close),
-          source: message.slice(close + ') in '.length, message.endsWith('.') ? -1 : undefined),
+          source: message.slice(sourceStart, sourceEnd),
         }
       : {}),
   };

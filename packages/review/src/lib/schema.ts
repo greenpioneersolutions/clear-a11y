@@ -37,9 +37,18 @@ export const VerdictSchema = z.object({
    * session where a person gave the verdict (the first one, when it was carried more than once);
    * `decidedAt` stays the time they gave it. Deciding the item again replaces the verdict, so a
    * verdict with `carried` was never seen in this session.
+   *
+   * `fromGroup: true` (#177): the verdict was filled in from an earlier group decision for the
+   * same problem (same instance key), not from an earlier verdict on this finding. It always has
+   * `group: { key, applied: true }`, and the decision is in `ReviewSession.groups` with `carried`.
    */
   carried: z
-    .object({ session: z.string().min(1), tester: z.string(), carriedAt: z.string() })
+    .object({
+      session: z.string().min(1),
+      tester: z.string(),
+      carriedAt: z.string(),
+      fromGroup: z.boolean().optional(),
+    })
     .optional(),
 });
 export type Verdict = z.infer<typeof VerdictSchema>;
@@ -108,6 +117,17 @@ export const GroupDecisionSchema = z.object({
    * group switched to `one-by-one`.
    */
   overruledBy: z.string().optional(),
+  /**
+   * Set when the decision was carried from an earlier review session (#177): a later session over
+   * the same pages found the same problem (same instance key) and applied the earlier answer to
+   * its instances that had no verdict, marked `carried.fromGroup`. `session` and `tester` name the
+   * session where a person gave the answer; `decidedAt` stays the time they gave it. Instances
+   * whose own evidence changed since an earlier verdict are not filled in: they are the
+   * decision's spot-checks. The tester can undo it (`reopenCarriedGroup` in carry.ts).
+   */
+  carried: z
+    .object({ session: z.string().min(1), tester: z.string(), carriedAt: z.string() })
+    .optional(),
 });
 export type GroupDecision = z.infer<typeof GroupDecisionSchema>;
 

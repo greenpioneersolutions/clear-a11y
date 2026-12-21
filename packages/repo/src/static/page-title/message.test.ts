@@ -21,6 +21,21 @@ describe('route-title messages', () => {
     });
   });
 
+  it('round-trips the file-based routers, and an unapplied Nuxt definePageMeta title', () => {
+    for (const fw of ['nuxt', 'sveltekit', 'react-router-framework', 'tanstack-router'] as const) {
+      expect(routeTitleParts(routeTitleMessage(fw, '/orders'))).toEqual({
+        route: '/orders',
+        framework: fw,
+        reason: 'none',
+      });
+      expect(routeTitleFix(routeTitleMessage(fw, '/orders'))?.length).toBeGreaterThan(20);
+    }
+    const stored = routeTitleMessage('nuxt', '/catalog', 'stored-not-applied');
+    expect(stored).toContain('definePageMeta');
+    expect(routeTitleParts(stored).reason).toBe('stored-not-applied');
+    expect(routeTitleFix(stored)).toContain('route.meta.title');
+  });
+
   it('drops quotes from the route so the message stays readable', () => {
     expect(routeTitleParts(routeTitleMessage('angular', 'a"b')).route).toBe('ab');
   });

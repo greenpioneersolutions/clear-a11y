@@ -299,6 +299,16 @@ describe('engine-widgets (integration)', () => {
     it('accepts custom controls that handle Enter and Space', async () => {
       expect(await scan('widgets/custom-control-keyboard-ok.html')).toEqual([]);
     });
+
+    it('finds the seeded copy of the GDS space-bar row: a link to another page with role=button', async () => {
+      const findings = await scan('widgets/gds-link-button-space.html');
+      expectFinding(findings, {
+        ruleId: 'widgets/custom-control-keyboard',
+        wcag: '2.1.1',
+        selector: '#continue',
+      });
+      expect(await scan('widgets/gds-link-button-space-ok.html')).toEqual([]);
+    });
   });
 
   describe('widgets/unmarked-widget-keyboard', () => {

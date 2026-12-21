@@ -1,11 +1,13 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import {
+  COMBOBOX_POPUP_ROLES,
   CONTROLLING_ROLES,
   explicitRole,
   ITEM_ROLES,
   POPUP_ROLES,
   popupOf,
   roleOf,
+  TAB_PANEL_ROLE,
   tokens,
 } from '../lib/schema/roles.js';
 import type { SchemaNode, SchemaProblemKind } from '../lib/schema/types.js';
@@ -168,7 +170,7 @@ function checkPopup(ix: Index, i: number, opts: WidgetRelationshipsOptions): Dra
       confidence: 0.9,
       subject: i,
       target: filled,
-      expected: ['listbox', 'tree', 'grid', 'dialog'],
+      expected: COMBOBOX_POPUP_ROLES,
       message: `The combobox controls ${describe(ix, filled)}, but a combobox popup must be a listbox, tree, grid or dialog. Screen readers don't announce the suggestions as options, so users can't tell how many there are or which one is active.`,
     };
   return {
@@ -249,7 +251,8 @@ function checkTab(ix: Index, i: number): Draft | null {
   if (explicitRole(node) !== 'tab') return null;
   const targets = refs(ix, i, 'aria-controls');
   if (!targets.length) return null;
-  if (targets.some((t) => roleOf(ix.nodes[t]!) === 'tabpanel' || ix.nodes[t]!.opaque)) return null;
+  if (targets.some((t) => roleOf(ix.nodes[t]!) === TAB_PANEL_ROLE || ix.nodes[t]!.opaque))
+    return null;
   const t = targets[0]!;
   return {
     kind: 'tab-controls-not-tabpanel',
@@ -257,7 +260,7 @@ function checkTab(ix: Index, i: number): Draft | null {
     confidence: 0.8,
     subject: i,
     target: t,
-    expected: ['tabpanel'],
+    expected: [TAB_PANEL_ROLE],
     message: `The tab's aria-controls points at ${describe(ix, t)}, not at a role="tabpanel". Screen readers don't announce a tab panel there, so users can't tell which content belongs to the tab.`,
   };
 }

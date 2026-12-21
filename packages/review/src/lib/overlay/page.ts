@@ -5,6 +5,7 @@ import type {
   OverlayFocusStop,
   OverlayItem,
   OverlayMessage,
+  OverlayOrderBox,
   OverlayPageStop,
 } from './types.js';
 
@@ -63,6 +64,8 @@ export function reviewOverlay(config: OverlayConfig): void {
   let frame = 0;
   let refocus = false;
   let timer = 0;
+  /** The tester's choice: draw the reading-order numbers over the page (#199 item 6). */
+  let orderShown = true;
   const q = <T extends Element = HTMLElement>(sel: string) => root?.querySelector(sel) as T | null;
 
   const STYLE = `
@@ -76,6 +79,8 @@ svg.path{position:fixed;left:0;top:0;pointer-events:none;overflow:visible}
 .stop{position:fixed;pointer-events:none;width:24px;height:24px;border-radius:50%;background:#0b4dbd;border:2px solid #fff;box-shadow:0 0 0 1px #1b1b1b}
 .stop.back{background:#b3261e}
 .stop::before{content:attr(data-n);display:block;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center}
+.stop.order{border-radius:4px}
+.order-box{position:fixed;pointer-events:none;border:2px dashed #0b4dbd;border-radius:3px;box-shadow:0 0 0 1px #fff}
 .panel{position:fixed;pointer-events:auto;width:min(24rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#fff;color:#1b1b1b;border:2px solid #1b1b1b;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.35);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left;letter-spacing:normal;word-spacing:normal}
 .panel[data-corner=br]{right:8px;bottom:8px}.panel[data-corner=bl]{left:8px;bottom:8px}
 .panel[data-corner=tr]{right:8px;top:8px}.panel[data-corner=tl]{left:8px;top:8px}
@@ -101,7 +106,7 @@ textarea{resize:vertical}
 fieldset{margin:8px 0 0;padding:4px 8px 8px;border:1px solid #5c5c5c;border-radius:4px;min-width:0}
 legend{font-weight:600;padding:0 4px}
 label.radio{display:flex;align-items:center;gap:8px;font-weight:400;margin:4px 0;min-height:32px}
-input[type=radio]{width:24px;height:24px;margin:0;flex:none;accent-color:#0b4dbd}
+input[type=radio],input[type=checkbox]{width:24px;height:24px;margin:0;flex:none;accent-color:#0b4dbd}
 .actions,.more{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 button{font:inherit;font-weight:600;min-height:32px;min-width:44px;padding:4px 10px;border-radius:6px;border:2px solid #1b1b1b;background:#fff;color:#1b1b1b;cursor:pointer}
 button.primary{background:#0b4dbd;border-color:#0b4dbd;color:#fff}
@@ -201,7 +206,14 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       <p class="warn" hidden></p>
       <p><strong>Element:</strong> <code class="sel"></code></p>
       <p class="path-note" hidden></p>
+      <div class="order" hidden>
+        <p class="order-note"></p>
+        <label class="radio"><input type="checkbox" id="cr-order" checked> Show the reading order numbers on the page</label>
+      </div>
       <p class="saved" hidden></p>
+      <div class="more reopen-box" hidden>
+        <button type="button" data-act="reopen">Ask again</button>
+      </div>
       <p class="earlier" hidden></p>
       <div class="group" hidden>
         <p class="group-count"></p>
@@ -588,6 +600,56 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
     }
   };
 
+  /**
+   * Draws the reading order (#199 item 6): a dashed box around each item and its number at the
+   * box's top left corner, from the boxes the scan recorded in page coordinates, so they follow
+   * scrolling. Decorative and aria-hidden like the focus path: the panel says what they mean, and
+   * the screen reader block lists both orders as text.
+   */
+  /** Centres of the reading-order numbers drawn last, in viewport coordinates. */
+  let orderPoints: { x: number; y: number }[] = [];
+  const drawOrder = (boxes: readonly OverlayOrderBox[] | undefined) => {
+    let layer = q('.order-layer');
+    if (!boxes?.length) {
+      orderPoints = [];
+      layer?.remove();
+      return;
+    }
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'order-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      root?.insertBefore(layer, root.querySelector('.panel'));
+    }
+    while (layer.firstChild) layer.firstChild.remove();
+    const points: { x: number; y: number }[] = [];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    for (const b of boxes.slice(0, 30)) {
+      const left = b.x - window.scrollX;
+      const top = b.y - window.scrollY;
+      // Off screen: nothing to draw until it is scrolled into view.
+      if (left >= vw || top >= vh || left + b.width <= 0 || top + b.height <= 0) continue;
+      const box = document.createElement('div');
+      box.className = 'order-box';
+      box.style.left = `${left}px`;
+      box.style.top = `${top}px`;
+      box.style.width = `${b.width}px`;
+      box.style.height = `${b.height}px`;
+      layer.appendChild(box);
+      const x = Math.min(Math.max(left, 0), vw - 24);
+      const y = Math.min(Math.max(top, 0), vh - 24);
+      const badge = document.createElement('div');
+      badge.className = 'stop order';
+      badge.dataset['n'] = String(b.n);
+      badge.style.left = `${x}px`;
+      badge.style.top = `${y}px`;
+      layer.appendChild(badge);
+      points.push({ x: x + 12, y: y + 12 });
+    }
+    orderPoints = points;
+  };
+
   const autoCorner = (): 'br' | 'bl' | 'tr' | 'tl' => {
     const r = target?.getBoundingClientRect();
     if (!r) return 'br';
@@ -650,7 +712,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       const c = CORNERS[(start + i) % CORNERS.length] as Corner;
       const rect = rectAt(c);
       // Never cover page focus; then avoid the item; then as few focus path stops as possible.
-      const stopsCovered = pathPoints.filter(
+      const stopsCovered = [...pathPoints, ...orderPoints].filter(
         (p) =>
           p.x + 12 > rect.left &&
           p.x - 12 < rect.right &&
@@ -682,6 +744,9 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
     }
     if (item?.focusPath?.length && view === 'item') drawPath(item.focusPath);
     else drawPath(undefined);
+    drawOrder(
+      item?.readingOrder && orderShown && view === 'item' ? item.readingOrder.boxes : undefined,
+    );
     placePanel();
   };
   const schedule = () => {
@@ -809,6 +874,13 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         });
         return;
       }
+      case 'reopen':
+        if (busy || view !== 'item' || !item?.reopen) return;
+        refocus = fromPanel;
+        setBusy(true);
+        announce('Asking again. Saving.');
+        send({ type: 'reopen', findingId: item.findingId });
+        return;
       case 'back':
         if (busy || view === 'manual') return;
         refocus = fromPanel;
@@ -993,6 +1065,12 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       const name = btn?.getAttribute('data-act');
       if (name) act(name, true);
     });
+    root.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement | null;
+      if (!e.isTrusted || input?.id !== 'cr-order') return;
+      orderShown = input.checked;
+      schedule();
+    });
     (document.body ?? document.documentElement).appendChild(host);
   };
 
@@ -1044,13 +1122,21 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
           ? `Focus path: ${stops.length} numbered stops are drawn on the page${back.length ? `; focus jumps backward at stop ${back.join(', ')}` : ''}.`
           : '';
       }
+      const order = q('.order');
+      if (order) order.hidden = !next.readingOrder;
+      text('.order-note', next.readingOrder?.text ?? '');
+      const orderBox = q<HTMLInputElement>('#cr-order');
+      if (orderBox) orderBox.checked = orderShown;
+      const reopenBox = q('.reopen-box');
+      if (reopenBox) reopenBox.hidden = !next.reopen;
+      text('[data-act=reopen]', next.reopen === 'group' ? 'Ask the group again' : 'Ask again');
       const saved = q('.saved');
       if (saved) {
         const label = { confirmed: 'Agreed', rejected: 'Disagreed', skipped: 'Skipped' };
         saved.hidden = !next.verdict;
         saved.textContent = next.verdict
           ? next.verdict.carried
-            ? `${next.verdict.carried} Choose again to change it.`
+            ? `${next.verdict.carried} Choose again to change it${next.reopen ? ', or ask again to answer it from scratch' : ''}.`
             : `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
           : '';
       }

@@ -16,7 +16,9 @@ import {
   buildMissedExport,
   buildQueue,
   BINDING_NAME,
+  carryVerdicts,
   createSession,
+  decideItem,
   parseSampleFile,
   runLiveReview,
   sampleCoverage,
@@ -520,6 +522,90 @@ describe('live review with group verdicts (integration)', () => {
       groupApplied: 2,
     });
   }, 120_000);
+  it('carries a group answer to a new instance, and undoes it from the panel (#177)', async () => {
+    const list = repeated(PAGES_WITH_H1.slice(0, 4));
+    const [p1, p2, p3, p4] = list.map((f) => f.id) as [string, string, string, string];
+    const key = instanceKey(list[0] as (typeof list)[number]);
+    // The earlier review saw three pages and answered for the whole group.
+    const earlier = decideItem(
+      createSession({
+        result: scanResult(list.slice(0, 3)),
+        reportPath: 'report.json',
+        tester: 'Sam',
+        id: 'earlier',
+      }),
+      { findingId: p1, verdict: 'confirmed', mode: 'all' },
+    ).session;
+    // The new scan has a fourth page with the same problem, and one other question after it.
+    const other = finding({
+      url: fixtures.url(PAGES_WITH_H1[4] as string),
+      selector: 'h1',
+      message: 'The heading has no visible focus indicator.',
+    });
+    const carried = carryVerdicts(
+      createSession({
+        result: scanResult([...list, other]),
+        reportPath: 'report-2.json',
+        tester: 'Demo Tester',
+      }),
+      [earlier],
+    );
+    expect(carried.summary).toMatchObject({ groups: 1, groupApplied: 1 });
+    expect(carried.session.verdicts[p4]?.carried?.fromGroup).toBe(true);
+
+    const texts: string[] = [];
+    const problems: unknown[] = [];
+    const out = await runLiveReview({
+      session: carried.session,
+      save: async () => undefined,
+      browser,
+      headless: true,
+      onShow: async ({ page }) => {
+        try {
+          await panel(page).waitFor({ state: 'visible' });
+          const host = page.locator('clear-a11y-review');
+          texts.push((await panel(page).textContent()) ?? '');
+          const click = (name: string) =>
+            host
+              .getByRole('button', { name, exact: true })
+              .click()
+              .catch((err: unknown) => {
+                if (!page.isClosed()) throw err;
+              });
+          const n = texts.length;
+          if (n === 1) {
+            // The only open question; the group is answered. Go back to it.
+            expect(texts[0]).toContain('filled in from group answers');
+            await click('Previous');
+          } else if (n === 2) {
+            expect(texts[1]).toContain('carried from the review by Sam');
+            await click('Ask the group again');
+          } else if (n === 3) {
+            expect(texts[2]).toContain('The carried group answer was undone');
+            expect(texts[2]).toContain('This problem appears 4 times on 4 pages.');
+            await click('Agree');
+          } else {
+            await click('Agree');
+          }
+        } catch (err) {
+          problems.push(err);
+          await page.close().catch(() => undefined);
+        }
+      },
+    });
+    expect(problems).toEqual([]);
+    expect(out.reason).toBe('complete');
+    expect(texts).toHaveLength(4);
+    const s = out.session;
+    expect(s.groups?.[key]?.carried).toBeUndefined();
+    for (const id of [p1, p2, p3, p4]) {
+      expect(s.verdicts[id]).toMatchObject({ verdict: 'confirmed', group: { key } });
+      expect(s.verdicts[id]?.carried).toBeUndefined();
+    }
+    expect(s.carry?.earlier[p4]).toMatchObject({ verdict: 'confirmed', reopened: true });
+    expect(s.verdicts[other.id]).toMatchObject({ verdict: 'confirmed' });
+  }, 120_000);
+
   it("walks a WCAG-EM sample in the sample's order: each page's findings, then the page itself (#183)", async () => {
     const pageA = fixtures.url('keyboard/focus-not-visible-ok.html');
     const pageB = fixtures.url('keyboard/ok.html'); // no findings, and not in the scan

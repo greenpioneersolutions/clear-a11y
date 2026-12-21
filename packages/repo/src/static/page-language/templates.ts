@@ -237,8 +237,43 @@ export function checkHtmlTemplate(code: string, file: string): LintMessage | nul
   };
 }
 
-/** Repo-relative entry documents that live outside the usual source folders. */
-export const ENTRY_DOCUMENTS = ['index.html', 'public/index.html', 'src/index.html'];
+/**
+ * Repo-relative entry documents that live outside the usual source folders, or that every page of
+ * an app is served in: SvelteKit's `src/app.html` is the shell of every page.
+ */
+export const ENTRY_DOCUMENTS = [
+  'index.html',
+  'public/index.html',
+  'src/index.html',
+  'src/app.html',
+];
+
+/**
+ * Pure: an Astro component with its frontmatter (the `---` fenced script at the top) blanked out,
+ * newlines kept, so `findDocumentShell` reads only the template and offsets still match the file.
+ * Found with `indexOf`, no regular expressions.
+ */
+export function astroTemplate(code: string): string {
+  let start = 0;
+  while (start < code.length && isSpace(code.charAt(start))) start++;
+  if (!code.startsWith('---', start)) return code;
+  const close = code.indexOf('\n---', start + 3);
+  const end = close < 0 ? code.length : close + 4;
+  let out = code.slice(0, start);
+  for (let i = start; i < end; i++) out += code.charAt(i) === '\n' ? '\n' : ' ';
+  return out + code.slice(end);
+}
+
+/**
+ * Pure: the page-language lint message for an Astro component, or null when it has no `<html>`
+ * start tag (a component, not a layout) or its `lang` is fine.
+ */
+export function checkAstroTemplate(code: string, file: string): LintMessage | null {
+  const template = astroTemplate(code);
+  const shell = findDocumentShell(template);
+  if (!shell?.hasTag) return null;
+  return checkHtmlTemplate(template, file);
+}
 
 const join2 = (dir: string, name: string) => (dir === '.' ? name : `${dir}/${name}`);
 
@@ -323,8 +358,9 @@ export interface HtmlTemplateResult {
 /**
  * Checks the repo's HTML documents for the page language. Lists `.html` and `.htm` files in the
  * source folders (with the lint layer's excludes and limits) and, unless `repo.include` narrows
- * the scan, each package's `index.html`, `public/index.html` and `src/index.html`. Reads files;
- * never runs repo code.
+ * the scan, each package's `index.html`, `public/index.html`, `src/index.html` and SvelteKit's
+ * `src/app.html`, plus Astro layouts (`.astro` files whose template has an `<html>` tag). Reads
+ * files; never runs repo code.
  */
 export async function checkHtmlTemplates(
   root: string,
@@ -341,6 +377,22 @@ export async function checkHtmlTemplates(
     documents.push(file);
     if (localized.some((dir) => inPackage(file, dir))) continue;
     const message = checkHtmlTemplate(code, file);
+    if (message) messages.push(message);
+  }
+  // Astro layouts: an `.astro` file whose template has the `<html>` start tag.
+  const astro = await listSourceFiles(root, config.include ?? detection.sourceDirs, {
+    extensions: ['astro'],
+    exclude: config.exclude,
+    maxFiles: config.maxFiles,
+    maxFileBytes: config.maxFileBytes,
+  });
+  for (const file of astro.files) {
+    const code = await readSmall(root, file, config.maxFileBytes);
+    if (code === undefined) continue;
+    const shell = findDocumentShell(astroTemplate(code));
+    if (!shell?.hasTag) continue;
+    documents.push(file);
+    const message = checkAstroTemplate(code, file);
     if (message) messages.push(message);
   }
   return { messages, documents };

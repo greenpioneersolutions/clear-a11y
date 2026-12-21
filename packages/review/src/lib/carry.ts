@@ -6,9 +6,11 @@ import {
   type FocusStop,
   type RetestSummary,
 } from '@clear-a11y/core';
+import { reviewGroups } from './queue.js';
 import type {
   CarryRecord,
   EarlierVerdict,
+  GroupDecision,
   ReviewSession,
   Verdict,
   VerdictValue,
@@ -31,13 +33,26 @@ import { inScope } from './session.js';
  * - Only the latest earlier verdict on a finding counts. A skip is not a decision, so it is never
  *   carried, and a latest skip stops an older verdict from being carried.
  * - A verdict already in the new session (resumed, imported) is never replaced.
- * - Carried verdicts speak only for themselves: no group decision is carried, so a carried verdict
- *   on a group's representative queues the other instances one by one. A verdict that an earlier
- *   group decision applied keeps `group.applied`, so a new group decision for the same problem, or
- *   a disagreeing spot-check, replaces it.
+ * - A verdict that an earlier group decision applied keeps `group.applied`, so a new group
+ *   decision for the same problem, or a disagreeing spot-check, replaces it.
  * - Carried verdicts are marked (`Verdict.carried`), are left out of review time, calibration
  *   answers (they were counted in the session that gave them) and the per-item average, and can be
  *   re-opened (`reopenCarried`).
+ *
+ * Group decisions are carried too (#177): when the new session has a group of findings that share
+ * an instance key, and the latest earlier decision for that key answered for all its instances
+ * (`all` or `spot-check`, not overruled), the new session gets the same decision, marked
+ * `GroupDecision.carried`, and its instances that have no verdict get the answer, marked
+ * `carried.fromGroup`. So a problem judged once stays judged on new pages and in new scans. Rules:
+ * - The answer is carried only while what the tester judged still holds: not when the earlier
+ *   representative is in the new scan with changed evidence, not when a later verdict on it differs
+ *   (a skip included), and never onto a verdict already in the session.
+ * - Instances whose own evidence changed since an earlier verdict are not filled in: they become
+ *   the carried decision's spot-checks, so they are asked, and one that disagrees withdraws the
+ *   carried answer from every instance (the spot-check rule in groups.ts).
+ * - The tester can undo a carried decision (`reopenCarriedGroup`): every carried verdict of the
+ *   group is re-opened and the group is asked again from its representative.
+ * - `carryVerdicts(..., { groups: false })` carries verdicts on the same findings only.
  */
 
 /** Bumped when the fingerprint rules change, so fingerprints from different versions never match. */
@@ -198,6 +213,11 @@ export interface CarryOptions {
    * only guards a hand-edited report).
    */
   retest?: Pick<RetestSummary, 'items'>;
+  /**
+   * `false`: carry no group decisions (#177), only verdicts on the same findings, as before.
+   * Default true.
+   */
+  groups?: boolean;
 }
 
 export interface CarrySummary {
@@ -209,6 +229,10 @@ export interface CarrySummary {
   read: number;
   /** Earlier sessions that gave a carried or earlier verdict, newest first. */
   sessions: CarryRecord['sessions'];
+  /** Group decisions carried from earlier sessions (#177). */
+  groups: number;
+  /** Verdicts those decisions filled in, on instances without a verdict of their own. */
+  groupApplied: number;
 }
 
 interface Candidate {
@@ -234,6 +258,33 @@ function latestVerdicts(earlier: readonly ReviewSession[], self: string): Map<st
       const c = { session: s, verdict, finding };
       const known = latest.get(id);
       if (!known || newer(c, known)) latest.set(id, c);
+    }
+  }
+  return latest;
+}
+
+interface DecisionCandidate {
+  session: ReviewSession;
+  decision: GroupDecision;
+}
+
+/** The latest earlier group decision for each instance key. */
+function latestDecisions(
+  earlier: readonly ReviewSession[],
+  self: string,
+): Map<string, DecisionCandidate> {
+  const latest = new Map<string, DecisionCandidate>();
+  for (const s of earlier) {
+    if (s.id === self) continue;
+    for (const decision of Object.values(s.groups ?? {})) {
+      const known = latest.get(decision.key);
+      if (
+        !known ||
+        decision.decidedAt > known.decision.decidedAt ||
+        (decision.decidedAt === known.decision.decidedAt && s.updatedAt > known.session.updatedAt)
+      ) {
+        latest.set(decision.key, { session: s, decision });
+      }
     }
   }
   return latest;
@@ -266,6 +317,8 @@ export function carryVerdicts(
   const verdicts = { ...session.verdicts };
   const earlierVerdicts: Record<string, EarlierVerdict> = { ...session.carry?.earlier };
   const used = new Map<string, ReviewSession>();
+  /** Findings asked again in this run because their evidence changed. */
+  const asked = new Set<string>();
   let carried = 0;
   let askedAgain = 0;
   for (const f of inScope(session)) {
@@ -283,6 +336,7 @@ export function carryVerdicts(
         ...from,
         changed,
       };
+      asked.add(f.id);
       askedAgain++;
       continue;
     }
@@ -295,16 +349,85 @@ export function carryVerdicts(
       timeSpentMs: 0,
       source: c.verdict.source,
       ...(applied ? { group: { key: instanceKey(f), applied: true } } : {}),
-      carried: { ...from, carriedAt: now },
+      carried: {
+        ...from,
+        carriedAt: now,
+        ...(c.verdict.carried?.fromGroup ? { fromGroup: true } : {}),
+      },
     };
     carried++;
   }
+
+  // Group decisions (#177): the same problem, answered for all its instances in an earlier review.
+  let groups = session.groups;
+  let groupsCarried = 0;
+  let groupApplied = 0;
+  if (options.groups !== false) {
+    const decisions = latestDecisions(earlier, session.id);
+    for (const g of reviewGroups({ ...session, verdicts })) {
+      if (groups && Object.hasOwn(groups, g.key)) continue;
+      const c = decisions.get(g.key);
+      if (!c || c.decision.mode === 'one-by-one' || c.decision.overruledBy) continue;
+      const d = c.decision;
+      const members = g.findings.filter((f) => !fixed.has(f.id));
+      // What the tester judged must still hold: the representative, when it is in this scan, has
+      // the same evidence, and no later verdict on it says otherwise (a later skip included).
+      const before = c.session.findings.find((f) => f.id === d.representative);
+      const repHere = members.find((f) => f.id === d.representative);
+      if (repHere && before && evidenceChanges(before, repHere).length) continue;
+      const later = latest.get(d.representative);
+      if (later && later.verdict.decidedAt > d.decidedAt && later.verdict.verdict !== d.verdict) {
+        continue;
+      }
+      // Instances whose own evidence changed since an earlier verdict are asked: as spot-checks.
+      const checks = members.filter((f) => !verdicts[f.id] && asked.has(f.id)).map((f) => f.id);
+      const rep = repHere ?? members.find((f) => !checks.includes(f.id));
+      if (!rep) continue;
+      const rv = verdicts[rep.id];
+      if (rv && rv.verdict !== d.verdict) continue;
+      const from = d.carried
+        ? { session: d.carried.session, tester: d.carried.tester }
+        : { session: c.session.id, tester: c.session.tester };
+      const note = d.note?.trim();
+      let filled = 0;
+      for (const f of members) {
+        if (verdicts[f.id] || checks.includes(f.id)) continue;
+        verdicts[f.id] = {
+          findingId: f.id,
+          verdict: d.verdict,
+          ...(note ? { note } : {}),
+          decidedAt: d.decidedAt,
+          timeSpentMs: 0,
+          source: 'live',
+          group: { key: g.key, applied: true },
+          carried: { ...from, carriedAt: now, fromGroup: true },
+        };
+        filled++;
+      }
+      const decision: GroupDecision = {
+        key: g.key,
+        ruleId: d.ruleId,
+        representative: rep.id,
+        verdict: d.verdict,
+        ...(note ? { note } : {}),
+        mode: checks.length ? 'spot-check' : 'all',
+        members: [rep.id, ...members.filter((f) => f.id !== rep.id).map((f) => f.id)],
+        spotChecks: checks,
+        decidedAt: d.decidedAt,
+        carried: { ...from, carriedAt: now },
+      };
+      groups = { ...groups, [g.key]: decision };
+      used.set(c.session.id, c.session);
+      groupsCarried++;
+      groupApplied += filled;
+    }
+  }
+
   const sessions = [...used.values()]
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
     .map((s) => ({ id: s.id, tester: s.tester, createdAt: s.createdAt }));
-  if (!carried && !askedAgain) {
-    return { session, summary: { carried, askedAgain, read, sessions } };
-  }
+  const counts = { carried, askedAgain, read, sessions, groups: groupsCarried, groupApplied };
+  if (!carried && !askedAgain && !groupsCarried) return { session, summary: counts };
   const known = session.carry?.sessions ?? [];
   const carry: CarryRecord = {
     at: now,
@@ -312,15 +435,17 @@ export function carryVerdicts(
     earlier: earlierVerdicts,
   };
   return {
-    session: { ...session, updatedAt: now, verdicts, carry },
-    summary: { carried, askedAgain, read, sessions },
+    session: { ...session, updatedAt: now, verdicts, ...(groups ? { groups } : {}), carry },
+    summary: counts,
   };
 }
 
 /**
  * Re-opens carried verdicts so they are asked again: all of them, or those of `findingIds`. Each
  * one is kept as an earlier verdict for context. Verdicts given in this session are never touched.
- * Returns the updated session and how many were re-opened. Pure.
+ * A carried group decision (#177) that covered a re-opened verdict is dropped, so its group is
+ * asked again from its representative. Returns the updated session and how many were re-opened.
+ * Pure.
  */
 export function reopenCarried(
   session: ReviewSession,
@@ -331,11 +456,13 @@ export function reopenCarried(
   const verdicts: ReviewSession['verdicts'] = {};
   const earlier: Record<string, EarlierVerdict> = { ...session.carry?.earlier };
   let reopened = 0;
+  const reopenedIds = new Set<string>();
   for (const [id, v] of Object.entries(session.verdicts)) {
     if (!v.carried || (only && !only.has(id)) || v.verdict === 'skipped') {
       verdicts[id] = v;
       continue;
     }
+    reopenedIds.add(id);
     earlier[id] = {
       verdict: v.verdict,
       ...(v.note ? { note: v.note } : {}),
@@ -348,11 +475,19 @@ export function reopenCarried(
     reopened++;
   }
   if (!reopened) return { session, reopened };
+  const groups = session.groups
+    ? Object.fromEntries(
+        Object.entries(session.groups).filter(
+          ([, d]) => !(d.carried && d.members.some((id) => reopenedIds.has(id))),
+        ),
+      )
+    : undefined;
   return {
     session: {
       ...session,
       updatedAt: now.toISOString(),
       verdicts,
+      ...(groups ? { groups } : {}),
       carry: {
         at: session.carry?.at ?? now.toISOString(),
         sessions: session.carry?.sessions ?? [],
@@ -360,6 +495,31 @@ export function reopenCarried(
       },
     },
     reopened,
+  };
+}
+
+/**
+ * Undoes a carried group decision (#177): re-opens every carried verdict of the group (the ones
+ * the decision filled in, and the representative's own when it was carried) and drops the
+ * decision, so the group is asked again from its representative. Verdicts given in this session
+ * are never touched. Does nothing when the group's decision was not carried. Pure.
+ */
+export function reopenCarriedGroup(
+  session: ReviewSession,
+  key: string,
+  now = new Date(),
+): { session: ReviewSession; reopened: number } {
+  const d = session.groups && Object.hasOwn(session.groups, key) ? session.groups[key] : undefined;
+  if (!d?.carried) return { session, reopened: 0 };
+  const members = new Set(d.members);
+  const ids = Object.values(session.verdicts)
+    .filter((v) => v.carried && (members.has(v.findingId) || v.group?.key === key))
+    .map((v) => v.findingId);
+  const out = reopenCarried(session, ids, now);
+  const { [key]: _dropped, ...groups } = out.session.groups ?? {};
+  return {
+    session: { ...out.session, updatedAt: now.toISOString(), groups },
+    reopened: out.reopened,
   };
 }
 
@@ -374,6 +534,9 @@ const day = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) 
 /** "Carried from the review by Sam on 2026-12-04: nothing it depends on has changed." */
 export function describeCarried(v: Verdict): string | undefined {
   if (!v.carried) return undefined;
+  if (v.carried.fromGroup) {
+    return `${VERDICT_WORD[v.verdict]}, carried from a group answer in the review by ${v.carried.tester} on ${day(v.decidedAt)} (session ${v.carried.session}): it was given for every instance of this problem.`;
+  }
   return `${VERDICT_WORD[v.verdict]}, carried from the review by ${v.carried.tester} on ${day(v.decidedAt)} (session ${v.carried.session}): nothing it depends on has changed.`;
 }
 
@@ -389,4 +552,9 @@ export function describeEarlier(e: EarlierVerdict): string {
 /** Carried verdicts of in-scope findings. */
 export function carriedCount(session: ReviewSession): number {
   return inScope(session).filter((f) => session.verdicts[f.id]?.carried).length;
+}
+
+/** Carried verdicts of in-scope findings that a carried group decision filled in (#177). */
+export function carriedFromGroupCount(session: ReviewSession): number {
+  return inScope(session).filter((f) => session.verdicts[f.id]?.carried?.fromGroup).length;
 }

@@ -103,6 +103,27 @@ export interface PatternCheck {
   expect: string;
 }
 
+/**
+ * What one relationship attribute of a widget's parts must point at, as
+ * widgets/widget-relationships checks it (generated from the engine's RELATIONSHIP_REQUIREMENTS).
+ */
+export interface PatternRelationship {
+  /** The attributes involved, the one that points first ("aria-controls"). */
+  attributes: string[];
+  /** The element that carries them, in words ('role="tab"'). */
+  on: string;
+  /** Roles the attribute must point at; empty when the rule is about where, not which role. */
+  pointsAt: string[];
+  /** What it must point at, in Clear A11Y's own words. */
+  expect: string;
+  /** Tier of the finding when the markup proves the relationship wrong. */
+  tier: 'violation' | 'likely';
+  /** The problem kind the rule reports (`evidence.data.kind`). */
+  kind: string;
+  /** Minimal markup with the relationship right. */
+  example: string;
+}
+
 /** A widget keyboard contract, generated from @clear-a11y/engine-widgets. */
 export interface PatternEntry {
   kind: string;
@@ -113,6 +134,8 @@ export interface PatternEntry {
   /** WCAG success criteria of those rules. */
   wcag: string[];
   checks: PatternCheck[];
+  /** What each relationship attribute must point at (empty when the parts point at nothing). */
+  relationships: PatternRelationship[];
 }
 
 export interface ScCoverage {

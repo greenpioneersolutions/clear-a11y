@@ -8,6 +8,7 @@ export type {
   Link,
   PatternCheck,
   PatternEntry,
+  PatternRelationship,
   RuleEntry,
   RuleSections,
   RuleSource,

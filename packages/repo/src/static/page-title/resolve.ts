@@ -1,7 +1,18 @@
 import { posix } from 'node:path';
 
 /** Extensions tried, in order, for an import written without one. */
-const EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.mts', '.cts', '.vue'];
+const EXTENSIONS = [
+  '.tsx',
+  '.ts',
+  '.jsx',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.mts',
+  '.cts',
+  '.vue',
+  '.svelte',
+];
 
 /** `./x.js` in TypeScript ESM source means `./x.ts`: drop a JavaScript extension before trying. */
 function withoutJsExtension(p: string): string {
@@ -12,8 +23,9 @@ function withoutJsExtension(p: string): string {
 
 /**
  * Resolves an import specifier to a source file of the repo, by file name only (no package.json
- * `exports`, no tsconfig): relative paths, and the `@/` and `~/` aliases most app templates set up
- * (tried as `<package>/src/…`, then `<package>/…`). Packages and anything outside `files` resolve to
+ * `exports`, no tsconfig): relative paths, the `@/` and `~/` aliases most app templates set up
+ * (tried as `<package>/src/…`, then `<package>/…`, then Nuxt 4's `<package>/app/…`), and
+ * SvelteKit's `$lib/` (`<package>/src/lib/…`). Packages and anything outside `files` resolve to
  * undefined. Never touches the disk.
  */
 export function resolveImport(
@@ -28,8 +40,14 @@ export function resolveImport(
     bases = [posix.join(posix.dirname(from), spec)];
   else if (spec.startsWith('@/') || spec.startsWith('~/')) {
     const rest = spec.slice(2);
-    bases = [posix.join(packageDir, 'src', rest), posix.join(packageDir, rest)];
-  } else return undefined;
+    bases = [
+      posix.join(packageDir, 'src', rest),
+      posix.join(packageDir, rest),
+      posix.join(packageDir, 'app', rest),
+    ];
+  } else if (spec === '$lib' || spec.startsWith('$lib/'))
+    bases = [posix.join(packageDir, 'src/lib', spec.slice('$lib'.length))];
+  else return undefined;
   for (const base of bases) {
     if (base.startsWith('..')) continue;
     if (files.has(base)) return base;

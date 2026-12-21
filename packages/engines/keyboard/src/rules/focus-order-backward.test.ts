@@ -1,5 +1,7 @@
 import {
+  classifyColumnRevisit,
   describeOrderCause,
+  detectColumnRevisits,
   detectFocusOrderBackward,
   focusOrderBackwardRule,
   pickOrderCause,
@@ -107,5 +109,44 @@ describe('pickOrderCause / describeOrderCause (#196)', () => {
     expect(describeOrderCause(hit('positive-tabindex', 'tabindex="2"', '#password'))).toMatch(
       /`#password` has `tabindex="2"`/,
     );
+  });
+});
+
+describe('column revisits: down a column, then back up to a row already started (#196, F85)', () => {
+  // Title radios and Email in the left column, Name and Confirm email in the right one, as on the
+  // W3C "Before and After" survey: Tab goes Title, Email, then back up to Name beside Title.
+  const newsletter = [
+    box(8, 100, 120), // title radio, row 1 left
+    box(8, 180, 200), // email, row 2 left
+    box(260, 100, 200), // name, row 1 right
+    box(260, 180, 200), // confirm email, row 2 right
+  ];
+
+  it('finds the jump back up to the row and the stop that started it', () => {
+    expect(detectColumnRevisits(newsletter)).toEqual([{ index: 2, rowStop: 0 }]);
+    // It is not a backward jump: the jump lands entirely to the right.
+    expect(detectFocusOrderBackward(newsletter)).toEqual([]);
+  });
+
+  it('finds the same shape in a two-column form; the page structure decides', () => {
+    const twoColumn = [box(8, 100), box(8, 180), box(8, 260), box(336, 100), box(336, 180)];
+    expect(detectColumnRevisits(twoColumn)).toEqual([{ index: 3, rowStop: 0 }]);
+  });
+
+  it('finds nothing in row order', () => {
+    const rows = [box(8, 100, 120), box(260, 100, 200), box(8, 180, 200), box(260, 180, 200)];
+    expect(detectColumnRevisits(rows)).toEqual([]);
+  });
+
+  it('asks about columns with nothing to set them apart, like two layout-table cells', () => {
+    expect(classifyColumnRevisit({ sameColumn: true, grouped: false })).toBe('needs-review');
+  });
+
+  it('does not ask about grouped or titled columns (fieldsets, cards with headings)', () => {
+    expect(classifyColumnRevisit({ sameColumn: true, grouped: true })).toBeNull();
+  });
+
+  it('does not ask when the row was started in another column', () => {
+    expect(classifyColumnRevisit({ sameColumn: false, grouped: false })).toBeNull();
   });
 });

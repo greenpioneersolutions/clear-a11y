@@ -1,0 +1,6 @@
+{
+  "page": "widgets/gds-image-button-empty-alt-ok.html",
+  "title": "Correct pattern: an image button whose alt text names its action",
+  "correctPattern": true,
+  "issues": []
+}

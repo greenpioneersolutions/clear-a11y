@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a link styled as a button stays a link</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      .button { display: inline-block; padding: 10px 16px; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; text-decoration: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your basket</h1>
+      <p>One pair of trail running shoes, size 42.</p>
+      <!-- Correct pattern for the GDS row "Link with a role=button does not work with space bar":
+           a control that goes to another page is a link, so it keeps the link role and screen
+           readers tell users to press Enter. (A link that must stay role="button" also answers
+           Space: see custom-control-keyboard-ok.html.) -->
+      <p><a id="continue" class="button" href="ok.html">Continue to delivery</a></p>
+    </main>
+  </body>
+</html>

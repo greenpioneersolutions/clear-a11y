@@ -84,6 +84,26 @@ export interface TextBox {
 const pairKey = (a: number, b: number): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /**
+ * Share of a text line box's height that can overlap the next line without the letters touching.
+ * A line box from `Range.getClientRects()` is the font's content area (ascent + descent, about
+ * 1.1 to 1.2 times the font size), taller than its letters: there is room above the tallest
+ * ascender. With a tight line height (`font: 12px/12px`) the boxes of stacked lines already
+ * overlap a little, and that overlap grows with the text.
+ */
+export const LINE_BOX_SLACK = 0.25;
+
+/**
+ * Pure: true when the line boxes of two elements overlap enough for their letters to run into
+ * each other: by more than `min` px across, and down by more than `min` px and more than
+ * `LINE_BOX_SLACK` of the shorter box. Side-by-side text overlaps along the whole line height;
+ * stacked lines whose boxes only share the empty band above the letters don't count.
+ */
+export function textBoxesOverlap(a: Box, b: Box, min = 2): boolean {
+  const i = intersection(a, b);
+  return i.width > min && i.height > Math.max(min, LINE_BOX_SLACK * Math.min(a.height, b.height));
+}
+
+/**
  * Pure: true when two boxes are drawn in different layers: an open popup and the page under it,
  * or two popups. A popup is meant to cover what is under it, so that is not text running into
  * text (the popup's own text is still compared with itself).
@@ -111,7 +131,7 @@ export function overlappingPairs(boxes: readonly TextBox[], min = 2): Set<string
       if (p.box.kind === 'control' && q.box.kind === 'control') continue;
       if (p.box.ancestors.includes(q.box.id) || q.box.ancestors.includes(p.box.id)) continue;
       if (inDifferentLayers(p.box, q.box)) continue;
-      if (overlaps(p.r, q.r, min)) out.add(pairKey(p.box.id, q.box.id));
+      if (textBoxesOverlap(p.r, q.r, min)) out.add(pairKey(p.box.id, q.box.id));
     }
   }
   return out;

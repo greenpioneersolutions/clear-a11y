@@ -14,13 +14,15 @@ import {
   describeEarlier,
   evidenceChanges,
   evidenceFingerprint,
+  carriedFromGroupCount,
   reopenCarried,
+  reopenCarriedGroup,
   reuseKey,
   screenshotHash,
 } from './carry.js';
 import { decideItem } from './groups.js';
 import { importReportAnswers } from './import.js';
-import { carriedNotice, toOverlayItem } from './live.js';
+import { carriedNotice, reopenItem, toOverlayItem } from './live.js';
 import { buildQueue, startIndex } from './queue.js';
 import { ReviewSessionSchema, type ReviewSession } from './schema.js';
 import { applyVerdict, createSession, sessionStats } from './session.js';
@@ -238,6 +240,8 @@ describe('carrying verdicts forward', () => {
       askedAgain: 1,
       read: 1,
       sessions: [{ id: 'first', tester: 'Sam', createdAt: FIRST.toISOString() }],
+      groups: 0,
+      groupApplied: 0,
     });
     expect(session.verdicts[total.id]).toEqual({
       findingId: total.id,
@@ -362,7 +366,7 @@ describe('carried verdicts and group verdicts', () => {
       }),
     );
 
-  it('keeps applied verdicts applied, and a carried representative speaks only for itself', () => {
+  it('without group carrying, keeps applied verdicts applied and a carried representative speaks only for itself', () => {
     const list = buttons(3);
     const [rep, second, third] = list as [Finding, Finding, Finding];
     const first = decideItem(sessionOf(list, 'a', FIRST), {
@@ -375,6 +379,7 @@ describe('carried verdicts and group verdicts', () => {
     const added = buttons(4)[3] as Finding;
     const { session } = carryVerdicts(sessionOf([...list, added], 'b', SECOND), [first], {
       now: SECOND,
+      groups: false,
     });
     const key = instanceKey(rep);
     expect(session.groups).toBeUndefined();
@@ -442,6 +447,313 @@ describe('carried verdicts and group verdicts', () => {
       verdict: 'rejected',
       carried: { session: 'a' },
     });
+  });
+});
+
+describe('carrying group decisions (#177)', () => {
+  const page = (n: number) => `http://127.0.0.1:4173/p${n}.html`;
+  const html = '<button class="icon-btn"><svg></svg></button>';
+  /** The same icon button with no name in the header of pages `from`..`to`. */
+  const buttons = (
+    to: number,
+    from = 1,
+    over: Record<number, Parameters<typeof finding>[0]> = {},
+  ) =>
+    Array.from({ length: to - from + 1 }, (_, i) => {
+      const n = from + i;
+      return finding({
+        ruleId: 'static/button-name',
+        wcag: ['4.1.2'],
+        url: page(n),
+        selector: `#hdr-${n} > button`,
+        evidence: { html },
+        message: 'The button has no accessible name.',
+        ...over[n],
+      });
+    });
+  /** The first session: the group of `list` judged once, for all its instances. */
+  const judged = (list: Finding[], verdict: 'confirmed' | 'rejected' = 'confirmed') =>
+    decideItem(sessionOf(list, 'a', FIRST), {
+      findingId: (list[0] as Finding).id,
+      verdict,
+      note: 'Icon only.',
+      mode: 'all',
+      now: FIRST,
+    }).session;
+
+  it('applies the earlier group answer to new instances of the same problem, marked as carried', () => {
+    const list = buttons(3);
+    const rep = list[0] as Finding;
+    const first = judged(list);
+    // A fourth and a fifth page show the same button: instances nobody judged.
+    const [added, added2] = buttons(5, 4) as [Finding, Finding];
+    const { session, summary } = carryVerdicts(
+      sessionOf([...list, added, added2], 'b', SECOND, 'Alex'),
+      [first],
+      { now: SECOND },
+    );
+    const key = instanceKey(rep);
+    expect(summary).toMatchObject({ carried: 3, groups: 1, groupApplied: 2, askedAgain: 0 });
+    expect(summary.sessions.map((x) => x.id)).toEqual(['a']);
+    expect(session.groups?.[key]).toEqual({
+      key,
+      ruleId: 'static/button-name',
+      representative: rep.id,
+      verdict: 'confirmed',
+      note: 'Icon only.',
+      mode: 'all',
+      members: [...list, added, added2].map((f) => f.id),
+      spotChecks: [],
+      decidedAt: FIRST.toISOString(),
+      carried: { session: 'a', tester: 'Sam', carriedAt: SECOND.toISOString() },
+    });
+    expect(session.verdicts[added.id]).toEqual({
+      findingId: added.id,
+      verdict: 'confirmed',
+      note: 'Icon only.',
+      decidedAt: FIRST.toISOString(),
+      timeSpentMs: 0,
+      source: 'live',
+      group: { key, applied: true },
+      carried: { session: 'a', tester: 'Sam', carriedAt: SECOND.toISOString(), fromGroup: true },
+    });
+    expect(ReviewSessionSchema.safeParse(session).success).toBe(true);
+    // A verdict never changes a finding.
+    expect(session.findings).toEqual(sessionOf([...list, added, added2], 'b', SECOND).findings);
+
+    // Nothing is asked; the group shows once, through its representative, with an undo.
+    const queue = buildQueue(session);
+    expect(queue.filter((q) => !q.verdict)).toEqual([]);
+    expect(queue.map((q) => q.finding.id)).toEqual([rep.id]);
+    const shown = toOverlayItem(one(queue), 1, 1, 0);
+    expect(shown.reopen).toBe('group');
+    expect(shown.verdict?.carried).toBe(
+      'Agreed, carried from the review by Sam on 2026-12-04 (session a): nothing it depends on has changed.',
+    );
+    const v = session.verdicts[added.id];
+    expect(v && describeCarried(v)).toBe(
+      'Agreed, carried from a group answer in the review by Sam on 2026-12-04 (session a): it was given for every instance of this problem.',
+    );
+    expect(carriedFromGroupCount(session)).toBe(2);
+    expect(carriedNotice(session)).toBe(
+      '3 verdicts were carried from an earlier review because nothing they depend on has changed, so they are not asked again. Go back with Previous to see or change them. ' +
+        "2 verdicts were filled in from group answers given in an earlier review for the same problem. Go back with Previous to the group's item to see the answer, change it, or ask the group again.",
+    );
+
+    // Counted as carried: out of review time and calibration, like every carried verdict.
+    expect(sessionStats(session)).toMatchObject({ confirmed: 5, carried: 5, liveDecided: 0 });
+    expect(sessionCalibration(session, '0.1.0', SECOND).answers).toEqual([]);
+    const audit = renderAuditHtml(
+      buildAuditReport(session, { name: 'clear-a11y', version: '0.1.0' }, SECOND),
+    );
+    expect(audit).toContain('carried from a group answer in the review by Sam on 2026-12-04');
+  });
+
+  it('keeps the representative of a later scan where the judged instance is gone', () => {
+    const first = judged(buttons(3));
+    const later = buttons(5, 2);
+    const { session, summary } = carryVerdicts(sessionOf(later, 'b', SECOND), [first], {
+      now: SECOND,
+    });
+    const key = instanceKey(later[0] as Finding);
+    expect(summary).toMatchObject({ carried: 2, groups: 1, groupApplied: 2 });
+    expect(session.groups?.[key]?.representative).toBe((later[0] as Finding).id);
+    expect(later.every((f) => session.verdicts[f.id]?.verdict === 'confirmed')).toBe(true);
+  });
+
+  it('carries the origin through a second carry', () => {
+    const first = judged(buttons(3));
+    const second = carryVerdicts(sessionOf(buttons(4), 'b', SECOND, 'Alex'), [first], {
+      now: SECOND,
+    }).session;
+    const { session } = carryVerdicts(sessionOf(buttons(5), 'c', THIRD, 'Kim'), [first, second], {
+      now: THIRD,
+    });
+    const added = buttons(5)[4] as Finding;
+    const fourth = buttons(4)[3] as Finding;
+    const key = instanceKey(added);
+    expect(session.groups?.[key]?.carried).toMatchObject({ session: 'a', tester: 'Sam' });
+    expect(session.verdicts[added.id]?.carried).toMatchObject({ session: 'a', fromGroup: true });
+    // Filled in from the group in the second session, carried on as such.
+    expect(session.verdicts[fourth.id]?.carried).toMatchObject({ session: 'a', fromGroup: true });
+  });
+
+  it('does not carry a one-by-one or overruled decision, or one whose representative changed', () => {
+    const list = buttons(4);
+    const [rep, second] = list as [Finding, Finding];
+    const added = buttons(5)[4] as Finding;
+    const key = instanceKey(rep);
+    const next = (s: ReviewSession, findings = [...list, added]) =>
+      carryVerdicts(sessionOf(findings, 'b', SECOND), [s], { now: SECOND });
+
+    const oneByOne = decideItem(sessionOf(list, 'a', FIRST), {
+      findingId: rep.id,
+      verdict: 'confirmed',
+      mode: 'one-by-one',
+      now: FIRST,
+    }).session;
+    expect(next(oneByOne).session.groups).toBeUndefined();
+    expect(next(oneByOne).session.verdicts[added.id]).toBeUndefined();
+
+    // A spot-check that disagreed withdrew the group answer: it is not carried either.
+    let checked = decideItem(sessionOf(list, 'a', FIRST), {
+      findingId: rep.id,
+      verdict: 'confirmed',
+      mode: 'spot-check',
+      now: FIRST,
+      random: () => 0,
+    }).session;
+    const check = checked.groups?.[key]?.spotChecks[0] as string;
+    checked = decideItem(checked, { findingId: check, verdict: 'rejected', now: FIRST }).session;
+    expect(checked.groups?.[key]?.overruledBy).toBe(check);
+    expect(next(checked).session.groups).toBeUndefined();
+    expect(next(checked).session.verdicts[added.id]).toBeUndefined();
+
+    // What the tester judged has changed since: the group is asked again.
+    const changedRep = buttons(1, 1, {
+      1: { evidence: { html, data: { size: 16 } } },
+    })[0] as Finding;
+    expect(changedRep.id).toBe(rep.id);
+    const out = next(judged(list), [changedRep, second, added]);
+    expect(out.session.groups).toBeUndefined();
+    expect(out.summary.groups).toBe(0);
+    expect(out.session.verdicts[added.id]).toBeUndefined();
+  });
+
+  it('does not carry a decision when a later verdict on its representative differs', () => {
+    const list = buttons(3);
+    const rep = list[0] as Finding;
+    const first = judged(list);
+    // A later review skipped the representative.
+    const skipped = decide(sessionOf(list, 'b', SECOND), rep, 'skipped', SECOND);
+    const added = buttons(4)[3] as Finding;
+    const { session } = carryVerdicts(sessionOf([...list, added], 'c', THIRD), [first, skipped], {
+      now: THIRD,
+    });
+    expect(session.groups).toBeUndefined();
+    expect(session.verdicts[rep.id]).toBeUndefined();
+    expect(session.verdicts[added.id]).toBeUndefined();
+  });
+
+  it('never replaces a verdict or a group decision already in the session', () => {
+    const list = buttons(3);
+    const rep = list[0] as Finding;
+    const first = judged(list);
+    const added = buttons(4)[3] as Finding;
+    const own = decideItem(sessionOf([...list, added], 'b', SECOND), {
+      findingId: rep.id,
+      verdict: 'rejected',
+      mode: 'all',
+      now: SECOND,
+    }).session;
+    const { session, summary } = carryVerdicts(own, [first], { now: THIRD });
+    expect(summary.groups).toBe(0);
+    expect(session.groups?.[instanceKey(rep)]?.carried).toBeUndefined();
+    expect(session.verdicts[added.id]).toMatchObject({ verdict: 'rejected' });
+    expect(session.verdicts[added.id]?.carried).toBeUndefined();
+  });
+
+  it('asks changed instances as spot-checks, and a disagreeing one withdraws the carried answer', () => {
+    const list = buttons(4);
+    const [rep, second, third, fourth] = list as [Finding, Finding, Finding, Finding];
+    const first = judged(list);
+    const changedThird = buttons(3, 3, {
+      3: { evidence: { html, data: { size: 16 } } },
+    })[0] as Finding;
+    expect(changedThird.id).toBe(third.id);
+    const added = buttons(5)[4] as Finding;
+    const { session, summary } = carryVerdicts(
+      sessionOf([rep, second, changedThird, fourth, added], 'b', SECOND),
+      [first],
+      { now: SECOND },
+    );
+    const key = instanceKey(rep);
+    expect(summary).toMatchObject({ askedAgain: 1, groups: 1, groupApplied: 1 });
+    expect(session.groups?.[key]).toMatchObject({ mode: 'spot-check', spotChecks: [third.id] });
+    expect(session.verdicts[third.id]).toBeUndefined();
+    const queue = buildQueue(session);
+    const pending = queue.filter((q) => !q.verdict);
+    expect(pending.map((q) => q.finding.id)).toEqual([third.id]);
+    expect(pending[0]?.group?.role).toBe('spot-check');
+    expect(pending[0]?.earlier?.verdict).toBe('confirmed');
+
+    // The same answer: kept.
+    const agreed = decideItem(session, { findingId: third.id, verdict: 'confirmed', now: THIRD });
+    expect(agreed.session.verdicts[added.id]?.carried?.fromGroup).toBe(true);
+    // A different answer: every applied verdict of the group is withdrawn, carried ones included.
+    const differs = decideItem(session, { findingId: third.id, verdict: 'rejected', now: THIRD });
+    expect(differs.session.groups?.[key]).toMatchObject({
+      mode: 'one-by-one',
+      overruledBy: third.id,
+    });
+    for (const f of [second, fourth, added]) {
+      expect(differs.session.verdicts[f.id]).toBeUndefined();
+    }
+  });
+
+  it('lets the tester re-decide the group or undo the carried answer', () => {
+    const list = buttons(3);
+    const rep = list[0] as Finding;
+    const added = buttons(4)[3] as Finding;
+    const key = instanceKey(rep);
+    const { session } = carryVerdicts(sessionOf([...list, added], 'b', SECOND), [judged(list)], {
+      now: SECOND,
+    });
+
+    // Choosing again on the representative replaces the carried answer for every instance.
+    const redecided = decideItem(session, {
+      findingId: rep.id,
+      verdict: 'rejected',
+      mode: 'all',
+      now: THIRD,
+    }).session;
+    expect(redecided.groups?.[key]?.carried).toBeUndefined();
+    expect(redecided.verdicts[added.id]).toMatchObject({ verdict: 'rejected' });
+    expect(redecided.verdicts[added.id]?.carried).toBeUndefined();
+
+    // Undo: every carried verdict of the group is re-opened and the group is asked again.
+    const undone = reopenCarriedGroup(session, key, THIRD);
+    expect(undone.reopened).toBe(4);
+    expect(undone.session.groups?.[key]).toBeUndefined();
+    for (const f of [...list, added]) expect(undone.session.verdicts[f.id]).toBeUndefined();
+    expect(undone.session.carry?.earlier[added.id]).toMatchObject({
+      verdict: 'confirmed',
+      session: 'a',
+      reopened: true,
+    });
+    const queue = buildQueue(undone.session);
+    const start = queue[startIndex(undone.session, queue)];
+    expect(start?.finding.id).toBe(rep.id);
+    expect(start?.group?.role).toBe('representative');
+    expect(ReviewSessionSchema.safeParse(undone.session).success).toBe(true);
+    // The same through the panel's "Ask the group again".
+    const repItem = one(buildQueue(session));
+    const viaPanel = reopenItem(session, repItem, THIRD);
+    expect(viaPanel.session).toEqual(undone.session);
+    expect(viaPanel.notice).toBe(
+      "The carried group answer was undone: this problem's 4 instances are asked again, starting with this one.",
+    );
+    // A group decided in this session is not undone this way.
+    expect(reopenCarriedGroup(redecided, key, THIRD).reopened).toBe(0);
+    expect(reopenCarriedGroup(redecided, key, THIRD).session).toBe(redecided);
+
+    // Re-opening every carried verdict drops the carried decision too.
+    const all = reopenCarried(session, undefined, THIRD);
+    expect(all.reopened).toBe(4);
+    expect(all.session.groups?.[key]).toBeUndefined();
+  });
+
+  it('carries no group decision with groups: false', () => {
+    const list = buttons(3);
+    const added = buttons(4)[3] as Finding;
+    const { session, summary } = carryVerdicts(
+      sessionOf([...list, added], 'b', SECOND),
+      [judged(list)],
+      { now: SECOND, groups: false },
+    );
+    expect(summary).toMatchObject({ groups: 0, groupApplied: 0, carried: 3 });
+    expect(session.groups).toBeUndefined();
+    expect(session.verdicts[added.id]).toBeUndefined();
   });
 });
 

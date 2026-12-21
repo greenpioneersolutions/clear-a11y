@@ -58,6 +58,24 @@ describe('visual/text-overlap', () => {
     });
   });
 
+  it('does not flag table rows with a tight line height whose line boxes touch (#198)', () => {
+    // W3C BAD's ticket prices: `font: 12px/12px` cells, 1px padding. The 14px content areas sit
+    // 14px apart; doubled with their line height they are 28px tall and 26px apart.
+    const row = (id: number, y: number, h: number): TextBox => ({
+      ...text(id, y, h),
+      selector: `#r${id}`,
+    });
+    const before = [row(1, 0, 14), row(2, 14, 14), row(3, 28, 14)];
+    const after = [row(1, 0, 28), row(2, 26, 28), row(3, 52, 28)];
+    expect(detectTextOverlap(before, after)).toEqual([]);
+  });
+
+  it('still flags rows whose letters land on the next row (line height kept while text doubles)', () => {
+    const before = [text(1, 0, 14), text(2, 14, 14)];
+    const after = [text(1, -7, 28), text(2, 7, 28)];
+    expect(detectTextOverlap(before, after).map(({ a, b }) => [a.id, b.id])).toEqual([[1, 2]]);
+  });
+
   it('does not flag text that flows instead of overlapping', () => {
     expect(
       detectTextOverlap([text(1, 0, 24), text(2, 40, 20)], [text(1, 0, 48), text(2, 60, 20)]),

@@ -1,0 +1,6 @@
+{
+  "page": "voice/no-match-url-name-ok.html",
+  "title": "Correct pattern: links that show their purpose, not their web address",
+  "correctPattern": true,
+  "issues": []
+}

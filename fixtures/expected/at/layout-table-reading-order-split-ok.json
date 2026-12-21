@@ -1,0 +1,6 @@
+{
+  "page": "at/layout-table-reading-order-split-ok.html",
+  "title": "Concert tickets in tables that read in order",
+  "correctPattern": true,
+  "issues": []
+}

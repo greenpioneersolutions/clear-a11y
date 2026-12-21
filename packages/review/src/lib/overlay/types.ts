@@ -75,6 +75,11 @@ export interface OverlayItem {
   state: string;
   /** `carried`: one sentence saying where a verdict carried from an earlier review came from. */
   verdict?: { verdict: VerdictValue; note?: string; carried?: string };
+  /**
+   * Something carried from an earlier review that the tester can undo with "Ask again": `group`
+   * for the representative of a carried group decision (#177), `verdict` for a carried verdict.
+   */
+  reopen?: 'group' | 'verdict';
   /** An earlier verdict that was not carried, and why it is asked again (#178). */
   earlier?: string;
   focusPath?: OverlayFocusStop[];
@@ -95,6 +100,20 @@ export interface OverlayItem {
    * announcement, the virtual screen reader's reading and the accessibility tree (#182 item 3).
    */
   screenReader?: ScreenReaderView;
+  /**
+   * Reading-order findings (#199 item 6): each item's box in page CSS px, numbered in the order a
+   * screen reader reads them, for the numbers drawn over the page, and one sentence saying so.
+   */
+  readingOrder?: { boxes: OverlayOrderBox[]; text: string };
+}
+
+/** One numbered item of a reading-order finding, in page (document) CSS px from the scan. */
+export interface OverlayOrderBox {
+  n: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** One row of the sample list at a page stop (#183 item 4). */
@@ -144,6 +163,7 @@ export interface OverlayPageStop {
 export type OverlayMessage =
   | { type: 'verdict'; findingId: string; verdict: VerdictValue; note?: string; mode?: GroupMode }
   | { type: 'page'; url: string; status: 'reviewed' | 'skipped'; note?: string }
+  | { type: 'reopen'; findingId: string }
   | { type: 'back' }
   | { type: 'finish' }
   | { type: 'manual'; sc: string; note: string }

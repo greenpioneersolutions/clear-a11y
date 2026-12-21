@@ -1,7 +1,9 @@
 /**
  * Pure readers for the words and marks forms use to say a field is required, shared by
- * at/required-not-exposed, at/required-cue-missing and at/group-not-labelled. English wording
- * only, like `isHintText`. No browser I/O here.
+ * at/required-not-exposed, at/required-cue-missing and at/group-not-labelled. The word that marks
+ * one label ("required", "optional") is read in English and in French, German, Spanish, Dutch,
+ * Italian, Portuguese and Polish (#200); sentences about the whole form ("All fields are
+ * required", what the asterisk means) are English only, like `isHintText`. No browser I/O here.
  */
 
 /** Characters drawn as a required marker: the ASCII asterisk and its look-alikes. */
@@ -9,9 +11,47 @@ const ASTERISK = '*✱＊⁎';
 /** An asterisk at the start or the end of a label ("* Email", "Email *", "Email*:"). */
 const EDGE_ASTERISK = new RegExp(`^\\s*[${ASTERISK}]|[${ASTERISK}]\\s*[:：]?\\s*$`);
 const ANY_ASTERISK = new RegExp(`[${ASTERISK}]`);
-const REQUIRED_WORD = /\b(required|mandatory|obligatory)\b/i;
+/**
+ * The word a label uses to mark its field as required, in English and in the languages of
+ * engine-states' required-marker list: French "obligatoire", German "Pflichtfeld", Spanish
+ * "obligatorio", Dutch "verplicht", Italian "obbligatorio", Portuguese "obrigatório", Polish
+ * "wymagane". Whole words only: a letter may not come right before or after (Polish
+ * "nieobowiązkowe", not required, is not "obowiązkowe").
+ */
+const REQUIRED_WORD = new RegExp(
+  `(?<!\\p{L})(${[
+    'required mandatory obligatory',
+    'obligatoire obligatoires requis requise',
+    'pflichtfeld pflichtfelder pflichtangabe pflichtangaben erforderlich',
+    'obligatorio obligatoria requerido requerida',
+    'verplicht vereist',
+    'obbligatorio obbligatoria',
+    'obrigatório obrigatória obrigatorio obrigatoria',
+    'wymagane wymagany wymagana obowiązkowe obowiązkowy obowiązkowa',
+  ]
+    .join(' ')
+    .split(' ')
+    .join('|')})(?!\\p{L})`,
+  'iu',
+);
 const NOT_REQUIRED = /\b(not|isn't|is not) (required|mandatory|obligatory)\b/i;
-const OPTIONAL_WORD = /\boptional\b|\b(not|isn't|is not) (required|mandatory)\b/i;
+/** The word a label uses to mark its field as optional, in the same languages. */
+const OPTIONAL_WORD = new RegExp(
+  `(?<!\\p{L})(${[
+    'optional',
+    'facultatif facultative optionnel optionnelle',
+    'freiwillig',
+    'opcional opcionales',
+    'optioneel',
+    'facoltativo facoltativa opzionale',
+    'opcionais',
+    'opcjonalne opcjonalny opcjonalna nieobowiązkowe nieobowiązkowy nieobowiązkowa',
+  ]
+    .join(' ')
+    .split(' ')
+    .join('|')})(?!\\p{L})|\\b(not|isn't|is not) (required|mandatory)\\b`,
+  'iu',
+);
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
