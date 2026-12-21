@@ -1,5 +1,6 @@
 import {
   COMBOBOX_KEYS,
+  dateKeys,
   listboxStep,
   mergeCandidates,
   planCustomControl,
@@ -129,19 +130,51 @@ describe('planCustomControl', () => {
     expect(click?.keys).toBeUndefined();
   });
 
-  it('never chooses a destructive option and skips multi-select listboxes', () => {
+  it('never chooses a destructive option, in a single- or multi-select listbox', () => {
+    for (const multiselectable of [false, true]) {
+      expect(
+        planCustomControl(
+          raw({
+            role: 'listbox',
+            multiselectable,
+            options: [opt('Keep', true), opt('Delete account')],
+          }),
+          DESTRUCTIVE_NAME,
+        ),
+      ).toBeNull();
+    }
+  });
+
+  it('moves a multi-select listbox with an arrow key and toggles the option with Space (#231)', () => {
+    const options = [opt('Cycling', true), opt('Walking'), opt('Running')];
+    expect(
+      planCustomControl(raw({ role: 'listbox', multiselectable: true, options }), DESTRUCTIVE_NAME),
+    ).toMatchObject({
+      kind: 'listbox',
+      multiple: true,
+      focusSelector: '#c',
+      keys: ['ArrowDown', 'Space'],
+      value: 'Walking',
+    });
+    // Nothing selected: focus may start on the first option, so either may be toggled.
+    const none = [opt('Cycling'), opt('Delete account'), opt('Running')];
     expect(
       planCustomControl(
-        raw({ role: 'listbox', options: [opt('Keep', true), opt('Delete account')] }),
+        raw({ role: 'listbox', multiselectable: true, options: none }),
         DESTRUCTIVE_NAME,
       ),
     ).toBeNull();
+    // Nothing in it takes focus: the option is clicked, which toggles it.
     expect(
       planCustomControl(
-        raw({ role: 'listbox', multiselectable: true, options: [opt('A', true), opt('B')] }),
+        raw({ role: 'listbox', multiselectable: true, options, focusSelector: null }),
         DESTRUCTIVE_NAME,
       ),
-    ).toBeNull();
+    ).toMatchObject({ kind: 'listbox', multiple: true, clickSelector: '#walking' });
+    // A single-select listbox is not a multi-select.
+    expect(
+      planCustomControl(raw({ role: 'listbox', options }), DESTRUCTIVE_NAME),
+    ).not.toHaveProperty('multiple');
   });
 
   it('opens a combobox with a listbox popup and moves once; Enter is decided in the page', () => {
@@ -207,6 +240,81 @@ describe('mergeCandidates', () => {
     );
     expect(merged.map((c) => c.selector)).toEqual(['#a', '#b', '#d']);
     expect(merged[0]).not.toHaveProperty('order');
+  });
+});
+
+describe('dateKeys', () => {
+  it('steps a date or time field that has a value with one Up Arrow (#231)', () => {
+    for (const type of ['date', 'month', 'week', 'time', 'datetime-local', 'DATE']) {
+      expect(dateKeys(type, false)).toEqual(['ArrowUp']);
+    }
+  });
+
+  it('gives every part of an empty field a value, whatever the order of its parts', () => {
+    expect(dateKeys('date', true)).toEqual([
+      'ArrowUp',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowRight',
+      'ArrowUp',
+    ]);
+    expect(dateKeys('month', true)).toEqual(['ArrowUp', 'ArrowRight', 'ArrowUp']);
+    expect(dateKeys('datetime-local', true)?.filter((k) => k === 'ArrowUp')).toHaveLength(6);
+  });
+
+  it('plans nothing for other types, including names on Object.prototype', () => {
+    expect(dateKeys('text', true)).toBeNull();
+    expect(dateKeys('constructor', false)).toBeNull();
+    expect(dateKeys('__proto__', true)).toBeNull();
+  });
+
+  it('turns a date field into its keys when merging, and drops a type it cannot plan', () => {
+    const date = (order: number, type: string, empty: boolean) => ({
+      order,
+      selector: `#${type}-${order}`,
+      kind: 'date' as const,
+      name: 'Day',
+      value: '',
+      valueLabel: '',
+      notice: [],
+      dateField: { type, empty },
+    });
+    const merged = mergeCandidates(
+      [date(1, 'date', false), date(2, 'date', true), date(3, 'color', false)],
+      [],
+      DESTRUCTIVE_NAME,
+      10,
+    );
+    expect(merged.map((c) => [c.selector, c.keys?.length])).toEqual([
+      ['#date-1', 1],
+      ['#date-2', 5],
+    ]);
+    expect(merged[0]).not.toHaveProperty('dateField');
+  });
+});
+
+describe('mergeCandidates with a multi-select', () => {
+  it('keeps the whole selection to set and marks it as a multi-select', () => {
+    const [brands] = mergeCandidates(
+      [
+        {
+          order: 1,
+          selector: '#brands',
+          kind: 'select',
+          name: 'Brands',
+          value: 'gazelle',
+          valueLabel: 'Gazelle',
+          notice: [],
+          multiple: true,
+          values: ['batavus', 'gazelle'],
+        },
+      ],
+      [],
+      DESTRUCTIVE_NAME,
+      10,
+    );
+    expect(brands).toMatchObject({ multiple: true, values: ['batavus', 'gazelle'] });
+    expect(brands).not.toHaveProperty('arrow');
   });
 });
 

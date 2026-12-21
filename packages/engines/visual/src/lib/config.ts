@@ -21,7 +21,12 @@ export const VisualConfigSchema = z.looseObject({
   motionObserveMs: z.number().int().positive().default(2_100),
   /** Longer watch when a carousel, slideshow or ticker is on the page without a running animation (ms). */
   motionCarouselObserveMs: z.number().int().positive().default(5_500),
-  /** Text elements on non-solid backgrounds measured per page (two screenshots each). */
+  /**
+   * Text-contrast candidates always measured per page view (two screenshots each): text on
+   * non-solid backgrounds, placeholders, `::before`/`::after` text, gradient text and symbols, one
+   * per color pair first. Up to four times as many while a quarter of the time left allows. `0`
+   * switches text contrast off.
+   */
   maxContrastCandidates: z.number().int().nonnegative().default(40),
   maxNonTextCandidates: z.number().int().nonnegative().default(40),
   /**

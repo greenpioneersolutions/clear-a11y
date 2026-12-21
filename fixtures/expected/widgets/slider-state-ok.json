@@ -1,0 +1,6 @@
+{
+  "page": "widgets/slider-state-ok.html",
+  "title": "Correct pattern: player and price filter sliders that report their value",
+  "correctPattern": true,
+  "issues": []
+}

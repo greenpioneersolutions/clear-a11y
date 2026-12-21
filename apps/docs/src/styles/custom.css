@@ -109,6 +109,15 @@ starlight-theme-select select {
 #starlight__search .pagefind-ui__search-input {
   font-size: calc(1.3125rem * var(--pagefind-ui-scale));
 }
+/*
+ * visual/placeholder-contrast (WCAG 1.4.3): Pagefind fades the field's "Search" placeholder to
+ * `opacity: 0.2`, about 1.5:1 against the field. The theme's secondary text color at full
+ * opacity has a contrast ratio of at least 4.5:1 against the field in both themes.
+ */
+#starlight__search .pagefind-ui__search-input::placeholder {
+  color: var(--sl-color-gray-2);
+  opacity: 1;
+}
 #starlight__search .pagefind-ui__button {
   font-size: calc(1rem * var(--pagefind-ui-scale));
 }

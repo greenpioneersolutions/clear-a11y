@@ -29,9 +29,9 @@ Screen readers read a table one row at a time, left to right. When a layout tabl
 
 ## Evidence
 
-`evidence.html` is the table; `evidence.data` has `kind` (`sentence` or `steps`), `linearReading` (the cells with text in the order a screen reader reads them) and, for steps, `columnOrder` (the numbered cells read down the columns).
+`evidence.html` is the table; `evidence.data` has `kind` (`sentence` or `steps`), `linearReading` (the cells with text in the order a screen reader reads them) and, for steps, `columnOrder` (the numbered cells read down the columns). `itemBoxes` holds each cell's box (`x`, `y`, `width`, `height` in page CSS px), item for item with `linearReading`. When screenshots are on, `evidence.screenshot` is a crop around the cells and `screenshotClip` says which part of the page it shows.
 
-The HTML report shows the cells "Row by row" as a numbered list and, for steps, "Down the columns" next to it, each cell tagged with where it sits in the other order. The report's **Reading order** view lists these findings.
+The HTML report shows the cells "Row by row" as a numbered list and, for steps, "Down the columns" next to it, each cell tagged with where it sits in the other order. The screenshot crop above the lists numbers each cell in the order a screen reader reads it, row by row. The report's **Reading order** view lists these findings.
 
 ## How to fix
 

@@ -1,0 +1,6 @@
+{
+  "page": "visual/reflow-fixed-too-tall-ok.html",
+  "title": "News: cookie notice that scrolls on short screens",
+  "correctPattern": true,
+  "issues": []
+}

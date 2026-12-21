@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden centre: menu links that don't fit move behind a More button</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; font-size: 1rem; line-height: 1.5; color: #1a1a1a; }
+      header { padding: 1rem; }
+      #site-nav { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; }
+      /* The menu is 220 CSS px wide whatever the text size. */
+      #site-nav > ul {
+        display: flex;
+        gap: 0.5rem;
+        width: 220px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        overflow: hidden;
+      }
+      #site-nav > ul > li { flex: none; }
+      #site-nav a { color: #0b4f9c; display: inline-block; padding: 0.25rem 0.5rem; }
+      #more {
+        font: inherit;
+        min-height: 2.75rem;
+        padding: 0.25rem 0.75rem;
+        color: #1a1a1a;
+        background: #ffffff;
+        border: 2px solid #4a4a4a;
+        border-radius: 4px;
+      }
+      #more-list { flex-basis: 100%; margin: 0; padding: 0 0 0 1.25rem; }
+      main { padding: 0 1rem 1rem; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#home">Home</a></li>
+          <li><a href="#shop">Shop</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+        <button type="button" id="more" aria-expanded="false" aria-controls="more-list" hidden>
+          More
+        </button>
+        <ul id="more-list" hidden></ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Spring bulbs</h1>
+      <p>Plant tulips and daffodils before the first frost.</p>
+    </main>
+    <script>
+      // Correct pattern: a "priority+" menu. Links that don't fit in its fixed width move behind a
+      // "More" button that opens a list of them from the keyboard, so every link stays reachable
+      // with the browser's text size doubled (1.4.4).
+      const list = document.querySelector('#site-nav > ul');
+      const items = Array.from(list.children);
+      const more = document.getElementById('more');
+      const moreList = document.getElementById('more-list');
+      let shownKey = '';
+      const fit = () => {
+        for (const item of items) item.hidden = false;
+        for (let i = items.length - 1; i > 0 && list.scrollWidth > list.clientWidth; i--) {
+          items[i].hidden = true;
+        }
+        const overflow = items.filter((item) => item.hidden);
+        const key = overflow.map((item) => item.textContent).join('|');
+        if (key === shownKey) return;
+        shownKey = key;
+        moreList.replaceChildren(...overflow.map((item) => {
+          const copy = item.cloneNode(true);
+          copy.hidden = false;
+          return copy;
+        }));
+        more.hidden = overflow.length === 0;
+        if (more.hidden) {
+          more.setAttribute('aria-expanded', 'false');
+          moreList.hidden = true;
+        }
+      };
+      more.addEventListener('click', () => {
+        const open = more.getAttribute('aria-expanded') !== 'true';
+        more.setAttribute('aria-expanded', String(open));
+        moreList.hidden = !open;
+      });
+      new ResizeObserver(fit).observe(document.body);
+      window.addEventListener('resize', fit);
+      fit();
+    </script>
+  </body>
+</html>

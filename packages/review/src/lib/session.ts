@@ -7,6 +7,7 @@ import {
   type Verdict,
   type VerdictValue,
 } from './schema.js';
+import { alignSample, type ReviewSample } from './sample.js';
 import { titleRowsFromScan, type TitleViewLike } from './titles.js';
 
 export interface CreateSessionInput {
@@ -23,6 +24,12 @@ export interface CreateSessionInput {
    * the crawler's `TitleStep`s): they add each page's main heading to the page-title table.
    */
   titleViews?: readonly TitleViewLike[];
+  /**
+   * A WCAG-EM page sample (`parseSampleFile`, #183 item 4). The review then walks the sampled
+   * pages in the sample's order, pages without findings included, and the audit report states the
+   * sample and how much of it was reviewed. Can't be combined with `pages`: the sample sets them.
+   */
+  sample?: ReviewSample;
 }
 
 /** Sortable, filesystem-safe session id: `20261204-101500-1a2b3c4d`. */
@@ -44,8 +51,18 @@ export function createSession(input: CreateSessionInput): ReviewSession {
   const now = (input.now ?? new Date()).toISOString();
   const tester = input.tester.trim();
   if (!tester) throw new Error('a review session needs a tester name');
+  if (input.sample && input.pages?.length) {
+    throw new Error(
+      'review either a sample or a list of pages, not both: the sample sets the pages',
+    );
+  }
+  const sample = input.sample ? alignSample(input.sample, input.result) : undefined;
   const known = pagesWithFindings(input.result.findings);
-  const pages = input.pages?.length ? [...input.pages] : known;
+  const pages = sample
+    ? sample.pages.map((p) => p.url)
+    : input.pages?.length
+      ? [...input.pages]
+      : known;
   const unknown = pages.filter((p) => !known.includes(p));
   if (input.pages?.length && unknown.length === pages.length) {
     throw new Error(
@@ -71,6 +88,7 @@ export function createSession(input: CreateSessionInput): ReviewSession {
     verdicts: {},
     manual: [],
     ...(titles.length ? { titles } : {}),
+    ...(sample ? { sample } : {}),
     runs: [],
   });
 }

@@ -74,6 +74,19 @@ export function classifyWidgets(raw: readonly RawElement[]): Detection {
       widgets.push({ kind: 'slider', selector: e.selector });
     else if (e.role === 'radiogroup') widgets.push({ kind: 'radiogroup', selector: e.selector });
     else if (e.role === 'tree') widgets.push({ kind: 'tree', selector: e.selector });
+    // A menubar item that opens a submenu works like a menu button (APG menubar pattern).
+    else if (
+      e.role === 'menuitem' &&
+      e.composite === 'menubar' &&
+      e.hasPopup !== null &&
+      MENU_POPUPS.has(e.hasPopup) &&
+      (e.controlsRole ?? 'menu') === 'menu'
+    )
+      widgets.push({
+        kind: 'menu-button',
+        selector: e.selector,
+        ...(e.controls ? { related: e.controls } : {}),
+      });
     else if (isButtonish(e)) {
       if (
         e.hasPopup !== null &&
@@ -160,6 +173,7 @@ function collectRaw(): RawElement[] {
       tag === 'button' ||
       tag === 'dialog' ||
       tag === 'a' ||
+      (role === 'menuitem' && el.hasAttribute('aria-haspopup')) ||
       [
         'tablist',
         'menubar',

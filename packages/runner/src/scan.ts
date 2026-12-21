@@ -68,6 +68,8 @@ import {
   type PageControlNames,
 } from './repeated-blocks.js';
 import { withTimeout } from './timeout.js';
+import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
+import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
 
 export const VERSION: string = (
   createRequire(import.meta.url)('../package.json') as { version: string }
@@ -192,6 +194,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const crossEngine: CrossEngineStep[] = [
     ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
     ...(titleChecks ? [createRouteTitleCheck()] : []),
+    // The Tab walk again at 320 CSS px and at 200% text, compared with the walk at the scan
+    // viewport: controls the keyboard loses there (keyboard + visual, #197 lead 2, #198).
+    ...(zoomWalkCheckEnabled(engines) ? [createZoomWalkCheck(zoomWalkPageDeps)] : []),
   ];
 
   async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
@@ -362,8 +367,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const viewport of config.viewports) await scanViewport(url, viewport, out);
       out.pages.push(...takeDocuments(engines));
       const passes = out.passes ?? [];
+      // A control the 320 px Tab walk lost that engine-visual already reports as gone (F102)
+      // becomes evidence on visual's finding instead of a second finding.
       const scroll = settleScrollRegions(
-        mergeOverlappingRules(dropStateDuplicates(out.findings)),
+        mergeOverlappingRules(dropStateDuplicates(foldTabWalkLosses(out.findings))),
         passes,
       );
       const { findings, resolved } = resolveWithPasses(scroll.findings, scroll.passes);

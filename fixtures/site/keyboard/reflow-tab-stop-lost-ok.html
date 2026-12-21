@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Running shoes: the shop menu behind a button on small screens</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 16px; }
+      header > a { color: #1a1a1a; font-weight: 700; }
+      #shop-nav ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+      #shop-nav a { color: #0b4f9c; display: inline-block; padding: 4px 0; }
+      #menu-button {
+        display: none;
+        font: inherit;
+        min-height: 44px;
+        padding: 8px 12px;
+        color: #1a1a1a;
+        background: #ffffff;
+        border: 2px solid #4a4a4a;
+        border-radius: 4px;
+      }
+      main { padding: 0 16px 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern: below 600 CSS px the shop menu moves behind a "Shop menu" button that
+         opens it from the keyboard, so every link stays reachable at 320 CSS px (1.4.10). */
+      @media (max-width: 600px) {
+        #menu-button { display: inline-block; }
+        #shop-nav { display: none; flex-basis: 100%; }
+        #shop-nav.open { display: block; }
+        #shop-nav ul { flex-direction: column; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="#top">Trail Shop</a>
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="shop-nav">
+        Shop menu
+      </button>
+      <nav id="shop-nav" aria-label="Shop">
+        <ul>
+          <li><a href="#shoes">Shoes</a></li>
+          <li><a href="#clothing">Clothing</a></li>
+          <li><a href="#sale">Sale</a></li>
+          <li><a href="#stores">Stores</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="top">
+      <h1>Running shoes</h1>
+      <p><a href="#trail">Trail runner</a>, 120 euros.</p>
+    </main>
+    <script>
+      const button = document.getElementById('menu-button');
+      const nav = document.getElementById('shop-nav');
+      button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        nav.classList.toggle('open', open);
+      });
+    </script>
+  </body>
+</html>

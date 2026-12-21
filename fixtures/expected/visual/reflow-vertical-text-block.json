@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-vertical-text-block.html",
+  "title": "Poetry: a haiku sequence in vertical Japanese",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-vertical-text#1",
+      "wcag": ["1.4.10"],
+      "selector": "#haiku",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the vertical haiku sequence is 560px wide, so the page scrolls sideways for the poem and down for the rest; a person decides whether that is a barrier.",
+      "ruleId": "visual/reflow-vertical-text"
+    }
+  ]
+}

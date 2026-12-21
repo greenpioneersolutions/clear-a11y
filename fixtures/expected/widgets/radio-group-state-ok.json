@@ -1,0 +1,6 @@
+{
+  "page": "widgets/radio-group-state-ok.html",
+  "title": "Correct pattern: checkout radio groups that report the checked option",
+  "correctPattern": true,
+  "issues": []
+}

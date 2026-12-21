@@ -1,0 +1,6 @@
+{
+  "page": "widgets/tree-state-ok.html",
+  "title": "Correct pattern: project files tree view with names and state",
+  "correctPattern": true,
+  "issues": []
+}

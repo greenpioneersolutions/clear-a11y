@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meeting rooms: date fields that act as soon as they change</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      section { margin: 0 0 24px; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Meeting rooms</h1>
+      <!-- Seeded barriers (SC 3.2.2): two native date fields. Keyboard users change a date field
+           with the arrow keys, one part (month, day, year) at a time, so every press is a new date.
+           1. #day has a date: one Up Arrow changes it, and the page loads that day's bookings.
+           2. #arrival is empty: once every part has a value, the booking form is submitted (F36:
+              the last field in the form). There is no Show or Book button and no warning. -->
+      <section>
+        <label for="day">Show bookings for</label>
+        <input type="date" id="day" name="day" value="2026-12-21" />
+      </section>
+      <section>
+        <h2>Book the large room</h2>
+        <form id="book" action="context-change-on-input-date.html" method="get">
+          <label for="arrival">First day</label>
+          <input type="date" id="arrival" name="arrival" />
+        </form>
+      </section>
+    </main>
+    <script>
+      // The page reloads with the chosen day. A number, so no page text reaches the URL.
+      document.getElementById('day').addEventListener('change', (event) => {
+        const time = event.target.valueAsNumber;
+        window.location.search = '?day=' + (Number.isFinite(time) ? time : 0);
+      });
+      // The form is sent as soon as the date is complete.
+      document.getElementById('arrival').addEventListener('change', (event) => {
+        if (event.target.value) document.getElementById('book').requestSubmit();
+      });
+    </script>
+  </body>
+</html>

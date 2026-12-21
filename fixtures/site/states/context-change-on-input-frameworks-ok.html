@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bike shop: filters that change the list in place, and an Apply button</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { font-weight: 600; }
+      .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      .check label { font-weight: 400; }
+      ul { padding-left: 20px; }
+      [hidden] { display: none !important; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>City bikes</h1>
+      <!-- Correct pattern (SC 3.2.2, G80): the same three controls as
+           context-change-on-input-frameworks.html. Sorting and the stock filter change the list in
+           place (a change of content, kept in component state, with no new URL); the number of
+           bikes per page takes effect only when the user presses Apply. -->
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value="popular" selected>Most popular</option>
+          <option value="price">Lowest price</option>
+          <option value="new">Newest</option>
+        </select>
+      </div>
+      <div class="field check">
+        <input type="checkbox" id="in-stock" />
+        <label for="in-stock">Only bikes in stock</label>
+      </div>
+      <form id="paging" action="context-change-on-input-frameworks-ok.html" method="get">
+        <div class="field">
+          <label for="per-page">Bikes per page</label>
+          <select id="per-page" name="per-page">
+            <option value="12" selected>12</option>
+            <option value="24">24</option>
+            <option value="48">48</option>
+          </select>
+          <button type="submit">Apply</button>
+        </div>
+      </form>
+      <h2>Bikes</h2>
+      <ul id="bikes">
+        <li id="bike-1" data-price="2">Commuter, 7 gears</li>
+        <li id="bike-2" data-price="1" class="sold-out">Folding bike, 3 gears (sold out)</li>
+        <li id="bike-3" data-price="3">Cargo bike, electric</li>
+      </ul>
+    </main>
+    <script>
+      const list = document.getElementById('bikes');
+      const items = [...list.querySelectorAll('li')];
+
+      // React-style: <select onChange={(e) => setSort(e.target.value)}> re-renders the list.
+      document.getElementById('sort').addEventListener('change', (event) => {
+        const byPrice = event.target.selectedIndex === 1;
+        const order = byPrice
+          ? [...items].sort((a, b) => Number(a.dataset.price) - Number(b.dataset.price))
+          : items;
+        for (const li of order) list.appendChild(li);
+      });
+
+      // Vue-style: <input type="checkbox" v-model="inStock"> filters the list in place.
+      document.getElementById('in-stock').addEventListener('change', (event) => {
+        for (const li of list.querySelectorAll('.sold-out')) li.hidden = event.target.checked;
+      });
+    </script>
+  </body>
+</html>

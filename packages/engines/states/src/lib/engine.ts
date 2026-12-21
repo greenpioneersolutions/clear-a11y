@@ -1191,6 +1191,7 @@ const INPUT_ACTION: Record<string, string> = {
   combobox: 'Choosing',
   listbox: 'Choosing',
   slider: 'Moving',
+  date: 'Changing the date or time in',
 };
 
 /** Where the warning text was found, for the question. */
@@ -1288,9 +1289,11 @@ function inputFinding(
       ? ` the option "${option}" in`
       : '';
   const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
+  const verb = input.multiple ? 'Also choosing' : (INPUT_ACTION[input.kind] ?? 'Changing');
+  const to = input.kind === 'date' && obs.typed ? ` to ${obs.typed}` : '';
   const action = obs.selected
     ? `Pressing Down Arrow on ${label} while its list is closed (it selects "${obs.selected.label}")`
-    : `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}${keys}`;
+    : `${verb}${value} ${label}${to}${keys}`;
   const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
   const what = describeInputChange(change);
   const notice = warned
@@ -1309,7 +1312,8 @@ function inputFinding(
       ...(change.detail ? { detail: change.detail } : {}),
       control: input.kind,
       ...(input.aria ? { aria: true } : {}),
-      value: obs.selected?.value ?? obs.chosen ?? input.value,
+      ...(input.multiple ? { multiple: true } : {}),
+      value: obs.selected?.value ?? obs.chosen ?? obs.typed ?? input.value,
       ...(obs.keys?.length ? { keys: obs.keys } : {}),
       ...(obs.selected ? { arrowDown: true } : {}),
       ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
@@ -1456,8 +1460,9 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
 }
 
 /**
- * SC 3.2.2: changes each form control without submitting (choose another option, toggle a
- * checkbox, switch or radio, type into a field and leave it, step a slider; native controls and
+ * SC 3.2.2: changes each form control without submitting (choose another option or one more in a
+ * multi-select, toggle a checkbox, switch or radio, type into a field and leave it, step a date
+ * field or a slider with the arrow keys; native controls and
  * custom ones built with ARIA roles) on a fresh, route-guarded page and looks for a change of
  * context: a submitted form, a navigation, a new window, a modal, moved focus, or most of the page
  * replaced. When the page has form controls in hidden content, it also opens the states that show

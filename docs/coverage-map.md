@@ -89,6 +89,8 @@ It writes two files to `.clear-a11y/sample` (`--out` to change):
 - `sample.txt`: the sampled URLs, one per line. Scan them with `clear-a11y scan $(cat .clear-a11y/sample/sample.txt)`, and see how far you've got with `clear-a11y coverage https://example.com/ --urls .clear-a11y/sample/sample.txt`.
 - `sample.json`: the seed and settings, every template with its pages, the sample with the reason each page is in it (`common`, `essential`, `template`, `random`), and `coveredBy`: for each page left out, the sampled page of its template that stands for it.
 
+To review the sample page by page, scan it and pass `sample.json` to guided review: `clear-a11y review .clear-a11y/report.json --sample .clear-a11y/sample/sample.json`. The review walks the sampled pages in order, asks you to mark each one reviewed after its findings, and its audit report states the sample and how much of it was reviewed. See [walk a page sample](review.md#walk-a-page-sample-wcag-em).
+
 **A sample is a proposal.** Template grouping is a heuristic: check the templates in `sample.json`, and add pages with `--essential` when a page matters more than its template suggests. A page covered by its template's representative still needs its own content checked (its images, headings and link text), so a clean representative doesn't make the other pages accessible. Pages that didn't load are grouped by URL pattern only, and the command says how many.
 
 ## Limits

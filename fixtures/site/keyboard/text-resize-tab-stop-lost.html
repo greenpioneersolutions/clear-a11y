@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden centre: menu links hidden when text is enlarged</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; font-size: 1rem; line-height: 1.5; color: #1a1a1a; }
+      header { padding: 1rem; }
+      /* The menu is 220 CSS px wide whatever the text size. */
+      #site-nav ul {
+        display: flex;
+        gap: 0.5rem;
+        width: 220px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        overflow: hidden;
+      }
+      #site-nav li { flex: none; }
+      #site-nav a { color: #0b4f9c; display: inline-block; padding: 0.25rem 0.5rem; }
+      main { padding: 0 1rem 1rem; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#home">Home</a></li>
+          <li><a href="#shop">Shop</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <!-- WCAG: 1.4.4. Expected findings live in fixtures/expected/keyboard/text-resize-tab-stop-lost.json -->
+      <h1>Spring bulbs</h1>
+      <p>Plant tulips and daffodils before the first frost.</p>
+    </main>
+    <script>
+      // Seeded barrier: a "priority+" menu that hides the links that don't fit in its fixed width,
+      // with no "More" button to reach them. At the default text size all three fit; with the
+      // browser's text size doubled, "Help" (and "Shop") are hidden, so keyboard users who enlarge
+      // text can't reach them (1.4.4).
+      const list = document.querySelector('#site-nav ul');
+      const items = Array.from(list.children);
+      const fit = () => {
+        for (const item of items) item.hidden = false;
+        for (let i = items.length - 1; i > 0 && list.scrollWidth > list.clientWidth; i--) {
+          items[i].hidden = true;
+        }
+      };
+      new ResizeObserver(fit).observe(document.body);
+      window.addEventListener('resize', fit);
+      fit();
+    </script>
+  </body>
+</html>

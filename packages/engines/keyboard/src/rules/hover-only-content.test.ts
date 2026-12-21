@@ -1,5 +1,6 @@
 import {
   classifyHoverOnlyContent,
+  hasHoverText,
   hoverOnlyContentRule,
   hoverOnlyMessage,
   hoverShape,
@@ -28,6 +29,12 @@ describe('keyboard/hover-only-content', () => {
   it('detects the barrier: a tooltip focus never shows (GDS pattern)', () => {
     expect(classifyHoverOnlyContent(tooltip)).toBe('likely');
     expect(classifyHoverOnlyContent({ ...tooltip, keyboardTarget: 'none' })).toBe('likely');
+  });
+
+  it('needs two letters or digits before text is worth reporting', () => {
+    expect(hasHoverText('Opens in a new tab')).toBe(true);
+    expect(hasHoverText(' → ')).toBe(false);
+    expect(hasHoverText('i')).toBe(false);
   });
 
   it('asks a person when the same words are on screen or announced', () => {

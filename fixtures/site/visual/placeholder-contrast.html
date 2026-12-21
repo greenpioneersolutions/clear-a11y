@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stay in touch: faint placeholder text</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      label { display: block; font-weight: 600; margin-top: 16px; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid #595959; border-radius: 4px; background: #fff; color: #1a1a1a; }
+      /* Seeded barrier (#188): a light gray placeholder, about 2:1 on the white field (1.4.3). */
+      #newsletter-email::placeholder { color: #b5b5b5; }
+      /* Seeded barrier (#188): the text color faded with opacity, as Pagefind's search field does
+         by default: about 1.5:1 (1.4.3). */
+      #shop-search::placeholder { color: #1a1a1a; opacity: 0.2; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stay in touch</h1>
+      <p>Get one email a month about new gear and repair workshops.</p>
+      <label for="newsletter-email">Email address</label>
+      <input id="newsletter-email" type="email" name="email" autocomplete="email" placeholder="name@example.com" />
+      <label for="shop-search">Search the shop</label>
+      <input id="shop-search" type="search" name="q" placeholder="Try trail shoes" />
+    </main>
+  </body>
+</html>

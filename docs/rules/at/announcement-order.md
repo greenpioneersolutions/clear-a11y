@@ -31,7 +31,7 @@ Screen reader users who can see the screen hear a different label than they read
 
 ## Evidence
 
-`evidence.announcement` is the name as announced; `evidence.data` has `spokenParts` (the pieces of the name in the order they are read) and `visualParts` (the same pieces in the order they are shown). The HTML report shows the two orders side by side, each piece tagged with where it sits in the other order, and lists the finding in its **Reading order** view.
+`evidence.announcement` is the name as announced; `evidence.data` has `spokenParts` (the pieces of the name in the order they are read) and `visualParts` (the same pieces in the order they are shown), and `itemBoxes`, each piece's box (`x`, `y`, `width`, `height` in page CSS px) in the order of `spokenParts`. When screenshots are on, `evidence.screenshot` is a crop around the pieces and `screenshotClip` says which part of the page it shows. The HTML report shows the two orders side by side, each piece tagged with where it sits in the other order, numbers each piece on the screenshot crop in the order it is announced, and lists the finding in its **Reading order** view.
 
 ## How to fix
 

@@ -1,0 +1,9 @@
+{
+  "name": "vue-store",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "vue": "^3.5.12",
+    "vue-router": "^4.5.0"
+  }
+}
