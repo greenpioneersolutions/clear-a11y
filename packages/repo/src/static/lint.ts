@@ -20,6 +20,7 @@ import {
   vueConfig,
   type AngularPlugin,
 } from './eslint-config.js';
+import { svgTextFiles } from './images-of-text/svg-files.js';
 import { checkPageLanguageSources } from './page-language/sources.js';
 import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
 
@@ -220,9 +221,11 @@ export async function lintRepo(
   const configs: Linter.Config[] = [];
   const kinds: SourceKind[] = [];
   let angularSkipped = false;
+  // SVG files in the repo that draw words, for the images-of-text rule (read as text, #210).
+  const images = { svgText: await svgTextFiles(root, config) };
   if (detection.linters.includes('jsx')) {
     configs.push(
-      ...jsxConfig({ nextI18n: await nextSetsLang(root, detection, config.maxFileBytes) }),
+      ...jsxConfig({ nextI18n: await nextSetsLang(root, detection, config.maxFileBytes) }, images),
     );
     kinds.push('jsx');
   }
@@ -232,7 +235,7 @@ export async function lintRepo(
     if (!kinds.includes('jsx')) kinds.push('jsx');
   }
   if (detection.linters.includes('vue')) {
-    configs.push(...vueConfig());
+    configs.push(...vueConfig(images));
     kinds.push('vue');
   }
   if (detection.linters.includes('angular')) {
@@ -249,7 +252,7 @@ export async function lintRepo(
       );
     }
     if (ng) {
-      configs.push(...angularConfig(ng));
+      configs.push(...angularConfig(ng, images));
       kinds.push('angular');
     } else {
       angularSkipped = true;
