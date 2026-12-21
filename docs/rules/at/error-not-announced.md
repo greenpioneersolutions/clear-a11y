@@ -17,7 +17,9 @@ Error messages that appear after a failed submit without being announced. With t
 - in the default state, submits each form empty by pressing its submit button (forms whose browser validation blocks the submit are skipped, because browsers announce their own messages; forms the page doesn't handle are stopped before they navigate);
 - in a `form-invalid` or `form-empty` state from the state explorer, replays the state (`stateMeta.replay`) with the recorder watching.
 
-It reports when error text appeared outside live regions, nothing was announced, and focus did not move: it stayed on the submit button or the page, rather than going to a field, an error summary or the message. Evidence `announcement` holds the recorded queue, or "nothing announced".
+It reports when error text appeared outside live regions, nothing was announced, and focus did not move: it stayed on the submit button or the page, rather than going to a field, an error summary or the message. Each error message is its own finding, on the message element (up to 5 per submit), the way [`at/status-message-not-announced`](status-message-not-announced.md) reports each status message: two fields that both say "Required" are two findings. The finding names its message and says how many appeared with it; `evidence.data.text` is its text and `evidence.data.errors` lists them all. Evidence `announcement` holds the recorded queue, or "nothing announced".
+
+When anything at all was announced after the submit, nothing is reported: an error summary in a live region tells the user the form was rejected, and the field errors are details of it.
 
 ## Who it affects
 
@@ -42,4 +44,5 @@ After a failed submit, do one of these:
 ## Examples
 
 - Barrier: [`fixtures/site/at/error-not-announced.html`](../../../fixtures/site/at/error-not-announced.html) and [`fixtures/site/states/form-errors.html`](../../../fixtures/site/states/form-errors.html)
+- Barrier, one finding per message (a newsletter form and a details form whose messages appear under their fields): [`fixtures/site/states/error-not-associated.html`](../../../fixtures/site/states/error-not-associated.html) and [`fixtures/site/states/valid-color-only.html`](../../../fixtures/site/states/valid-color-only.html)
 - Correct pattern: [`fixtures/site/at/error-not-announced-ok.html`](../../../fixtures/site/at/error-not-announced-ok.html) and [`fixtures/site/states/ok.html`](../../../fixtures/site/states/ok.html)
