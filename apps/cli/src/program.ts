@@ -763,7 +763,7 @@ export function createProgram(io: Io = processIo): Command {
   program
     .command('issues')
     .description(
-      'File findings as tickets in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, with the evidence, fix guidance, source location and the retest command. A dry run by default: it prints what it would create, and --create files them. Existing tickets are found by a tracking key, so a finding is never filed twice. Verdicts from a guided-review session of the same scan are used: findings a reviewer marked not a problem are not filed. Credentials come only from the environment variables named in the config.',
+      'File findings as tickets in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, with the evidence, fix guidance, source location and the retest command. A dry run by default: it prints what it would create, and --create files them. Existing tickets are found by a tracking key, so a finding is never filed twice. Verdicts from a guided-review session of the same scan are used: findings a reviewer marked not a problem are not filed, and issues the tester logged are filed with the findings. Credentials come only from the environment variables named in the config.',
     )
     .argument(
       '<input>',
@@ -806,9 +806,9 @@ export function createProgram(io: Io = processIo): Command {
     )
     .option(
       '--review-session <path>',
-      'a guided-review session folder (or its session.json) whose verdicts to use: findings a reviewer marked not a problem are not filed, confirmed ones say so in the ticket, and confirmed needs-review findings are filed. Default: the most recently saved session of this scan in review/ next to the input or in .clear-a11y/review',
+      'a guided-review session folder (or its session.json) whose verdicts to use: findings a reviewer marked not a problem are not filed, confirmed ones say so in the ticket, confirmed needs-review findings are filed, and issues the tester logged in a session of this scan are filed too. Default: the most recently saved session of this scan in review/ next to the input or in .clear-a11y/review',
     )
-    .option('--no-review-session', 'ignore guided-review verdicts')
+    .option('--no-review-session', 'ignore guided-review verdicts and logged issues')
     .option('--max <n>', 'most tickets created in one run (default: 50)', intArg)
     .option('--create', 'create, update and close tickets. Without it nothing is written')
     .option('--show-body', 'also print each new or updated ticket body as the tracker receives it')

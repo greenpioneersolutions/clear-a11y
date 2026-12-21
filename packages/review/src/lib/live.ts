@@ -50,6 +50,7 @@ import {
 } from './schema.js';
 import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
+import { screenReaderView } from './screen-reader.js';
 import { isTitleQuestion, recordTitleRow, titleTable, type TitleTable } from './titles.js';
 
 const TIER_LABEL = { violation: 'Violation', likely: 'Likely', 'needs-review': 'Needs review' };
@@ -137,6 +138,7 @@ export function toOverlayItem(
   const f = item.finding;
   const group = overlayGroup(item, extras.mode ?? 'all');
   const outline = headingOutline(f);
+  const screenReader = screenReaderView(f);
   const carried = item.verdict ? describeCarried(item.verdict) : undefined;
   const criteria = f.wcag.length
     ? f.wcag
@@ -187,6 +189,7 @@ export function toOverlayItem(
     ...(extras.titles?.rows.length && isTitleQuestion(f) ? { titles: extras.titles } : {}),
     ...(outline ? { outline } : {}),
     ...(extras.labels?.fields.length && isLabelQuestion(f) ? { labels: extras.labels } : {}),
+    ...(screenReader ? { screenReader } : {}),
   };
 }
 
