@@ -7,10 +7,16 @@ import {
   type Page,
 } from 'playwright';
 import { nullArtifactSink } from './artifacts.js';
+import {
+  documentResponseOf,
+  recordDocumentResponse,
+  trackDocumentResponses,
+} from './document-response.js';
 import { startEgressGuard, type EgressGuard, type EgressOptions } from './egress/guard.js';
 import { silentLogger } from './logger.js';
 import type {
   ArtifactSink,
+  DocumentResponse,
   Logger,
   Observation,
   PageContext,
@@ -114,12 +120,16 @@ export function isSameDocument(current: string, next: string): boolean {
   }
 }
 
-/** Loads `url` as a fresh document (a real reload even for hash URLs) and waits until it settles. */
+/**
+ * Loads `url` as a fresh document (a real reload even for hash URLs) and waits until it settles.
+ * Records the main document's response for `ctx.documentResponse` (`documentResponseOf`).
+ */
 export async function gotoAndSettle(page: Page, url: string, timeoutMs = 30_000): Promise<void> {
+  trackDocumentResponses(page);
   if (isSameDocument(page.url(), url)) {
     await page.goto('about:blank', { timeout: timeoutMs });
   }
-  await page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
+  recordDocumentResponse(page, await page.goto(url, { waitUntil: 'load', timeout: timeoutMs }));
   await page
     .waitForLoadState('networkidle', { timeout: Math.min(timeoutMs, 5_000) })
     .catch(() => undefined);
@@ -138,12 +148,16 @@ export function createPageContext(input: {
   reportIncomplete?: PageContext['reportIncomplete'];
   recordObservation?: (observation: Observation) => void;
   observations?: () => readonly Observation[];
+  /** Defaults to the response recorded for `page` when it was loaded (`documentResponseOf`). */
+  documentResponse?: DocumentResponse;
 }): PageContext {
+  const documentResponse = input.documentResponse ?? documentResponseOf(input.page);
   return {
     page: input.page,
     url: input.url,
     viewport: input.viewport,
     config: input.config,
+    ...(documentResponse ? { documentResponse } : {}),
     state: input.state ?? 'default',
     ...(input.stateMeta ? { stateMeta: input.stateMeta } : {}),
     artifacts: input.artifacts ?? nullArtifactSink,
