@@ -2,11 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 // Browser tests against fixtures/. Run with `nx test-integration @clear-a11y/engine-at`.
 //
-// CI splits these files over two runners with `vitest --shard=<i>/2`
-// (.github/scripts/integration-shard.mjs). Vitest deals files out in the order of a hash of their
-// paths, so the file names decide the split: today shard 1 runs engine, every-page-1 and
-// page-title, and shard 2 runs engine-reading and every-page-2. When you add or rename a file here,
-// check the split still gives each shard one of every-page-1/2 (the slowest files).
+// CI runs these files on two runners, each with an explicit file list: SPLIT in
+// .github/scripts/integration-shard.mjs. A new file must be added to one of its parts, or every
+// integration shard fails.
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../../node_modules/.vite/packages/engines/at-integration',

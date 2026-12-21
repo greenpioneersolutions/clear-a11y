@@ -59,14 +59,15 @@ jobs:
 
   # The affected projects with test-integration or e2e targets, split across the matrix by
   # .github/scripts/integration-shard.mjs. engine-at's test files are split over two shards of
-  # their own (`vitest --shard`); the other projects share the remaining two. Each shard builds what
+  # their own, each with an explicit file list in that script (which fails if a file is in no
+  # part); the other projects share the remaining two. Each shard builds what
   # its projects depend on. To change the shard count, change the matrix: the script reads it.
   integration:
     name: Integration and e2e (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # A change to the lockfile marks every project affected. engine-at had a shard to itself and
-    # took 42 to 45 minutes in December 2026; each half should take about 25. 45 leaves room.
-    timeout-minutes: 45
+    # took 42 to 45 minutes in December 2026. Kept at 60 until CI has measured the split.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -106,8 +107,9 @@ jobs:
         if: steps.plan.outputs.split != ''
         env:
           SPLIT: ${{ steps.plan.outputs.split }}
-          PART: ${{ steps.plan.outputs.part }}
-        run: pnpm nx run "$SPLIT:test-integration" -- --shard="$PART"
+          FILES: ${{ steps.plan.outputs.files }}
+        # Word splitting on $FILES is intended: one vitest file filter per file.
+        run: pnpm nx run "$SPLIT:test-integration" -- $FILES
 
   # The seeded benchmark, split across the matrix by `bench:run -- --shard=<i>/<n>`: each shard
   # scans its share of the fixture pages (page sets stay together) and uploads its findings
@@ -116,8 +118,9 @@ jobs:
   bench:
     name: Benchmark shard (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # The unsharded run took 39 to 41 minutes in December 2026; a third should take about 15.
-    timeout-minutes: 40
+    # The unsharded run took 39 to 41 minutes in December 2026. Kept at 60 until CI has measured
+    # the shards.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
