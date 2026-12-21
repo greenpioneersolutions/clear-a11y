@@ -1,0 +1,23 @@
+{
+  "page": "visual/generated-text-contrast.html",
+  "title": "Trail shoes: faint labels added with CSS",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/generated-text-contrast#1",
+      "wcag": ["1.4.3"],
+      "selector": "#ridge-runner",
+      "layer": "visual",
+      "description": "The \"New\" label drawn by ::after is light gray (#c4c4c4) on white: about 1.7:1, under the 4.5:1 that text needs.",
+      "ruleId": "visual/generated-text-contrast"
+    },
+    {
+      "id": "visual/generated-text-contrast#2",
+      "wcag": ["1.4.3"],
+      "selector": "#fell-card",
+      "layer": "visual",
+      "description": "The \"Sale\" tag drawn by an absolutely positioned ::before is white on yellow (#f4c430): about 1.7:1.",
+      "ruleId": "visual/generated-text-contrast"
+    }
+  ]
+}

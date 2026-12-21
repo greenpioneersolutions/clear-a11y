@@ -1,9 +1,18 @@
 import type { Page } from '@clear-a11y/browser';
+import type { RuleMeta } from '@clear-a11y/core';
 import {
   contrastOverBackgroundRule,
   detectContrastOverBackground,
 } from '../rules/contrast-over-background.js';
+import {
+  detectGeneratedTextContrast,
+  generatedTextContrastRule,
+} from '../rules/generated-text-contrast.js';
 import { detectNonTextContrast, nonTextContrastRule } from '../rules/non-text-contrast.js';
+import {
+  detectPlaceholderContrast,
+  placeholderContrastRule,
+} from '../rules/placeholder-contrast.js';
 import {
   detectStateChangeContrast,
   stateChangeContrastRule,
@@ -15,11 +24,18 @@ import {
   symbolMeetsContrast,
 } from '../rules/symbol-contrast.js';
 import { contrastRatio, parseCssColor, type Rgba, textContrastThreshold } from './color.js';
-import { round, type VisualRun } from './context.js';
+import { round, type EmitInput, type VisualRun } from './context.js';
+import { contrastFix, type ContrastFixInput } from './contrast-fix.js';
+import { ADAPTIVE_FACTOR, extraTimeUntil, mayMeasure, planContrast } from './contrast-plan.js';
+import { colorSource, readMatchedStyles } from './matched-styles.js';
+import { type ColorSuggestion, suggestTextColor } from './suggest-color.js';
 import type { Box } from './geometry.js';
 import {
   diffMask,
+  fillContrast,
+  glyphBackgrounds,
   glyphContrast,
+  glyphsOnFill,
   lineSamples,
   type GlyphContrast,
   medianColor,
@@ -36,7 +52,7 @@ import {
   stateChange,
 } from './non-text.js';
 import { decodePng } from './png.js';
-import type { ContrastCandidate, ContrastCandidates, NonTextCandidate } from './probe.js';
+import type { ContrastCandidate, ContrastCandidates, HidePart, NonTextCandidate } from './probe.js';
 
 /** Largest region screenshotted per text element (long paragraphs are sampled from the top). */
 const MAX_CLIP = { width: 1200, height: 300 };
@@ -141,76 +157,156 @@ export async function checkTextContrast(run: VisualRun): Promise<void> {
 
 /**
  * Pure: the ADR 0026 gaps of one text-contrast pass, by rule. `cap`: candidates were left over
- * after `visual.maxContrastCandidates`. `incomplete`: visible text the measurement can't handle
- * (gradient text, a transparent fill, a color it can't read). Each is reported for both text
- * rules, because a skipped element may be text or a symbol.
+ * after the cap (the probe's per-kind limit, or the configured number and its adaptive extra,
+ * `planContrast`). `incomplete`: visible text the measurement can't handle (outlined text, a fill
+ * drawn over a clipped background, a color it can't read). Each is reported for both text rules,
+ * because a skipped element may be text or a symbol, and for the placeholder and generated-text
+ * rules when the cap left candidates.
  */
 export function contrastGaps(
   found: Pick<ContrastCandidates, 'truncated' | 'unmeasured'>,
   unreadableColors: number,
 ): { reason: 'cap' | 'incomplete'; ruleId: string }[] {
   const ruleIds = [contrastOverBackgroundRule.id, symbolContrastRule.id];
-  const reasons: ('cap' | 'incomplete')[] = [];
-  if (found.unmeasured > 0 || unreadableColors > 0) reasons.push('incomplete');
-  if (found.truncated) reasons.push('cap');
-  return reasons.flatMap((reason) => ruleIds.map((ruleId) => ({ reason, ruleId })));
+  const out: { reason: 'cap' | 'incomplete'; ruleId: string }[] = [];
+  if (found.unmeasured > 0 || unreadableColors > 0)
+    out.push(...ruleIds.map((ruleId) => ({ reason: 'incomplete' as const, ruleId })));
+  if (found.truncated)
+    out.push(
+      ...[...ruleIds, placeholderContrastRule.id, generatedTextContrastRule.id].map((ruleId) => ({
+        reason: 'cap' as const,
+        ruleId,
+      })),
+    );
+  return out;
 }
 
 async function measureTextContrast(run: VisualRun): Promise<void> {
   const { page } = run.ctx;
+  const base = run.config.maxContrastCandidates;
   const found: ContrastCandidates = await page.evaluate(
-    (max) => window.__ca11yVisual.contrastCandidates(max),
-    run.config.maxContrastCandidates,
+    (limit) => window.__ca11yVisual.contrastCandidates(limit),
+    base * ADAPTIVE_FACTOR,
   );
+  // One candidate per color pair first, copies measured once, kinds in order (#188).
+  const plan = planContrast(found.candidates);
+  const extraUntil = extraTimeUntil(Date.now(), run.timeLeft());
+  const pending: PendingReport[] = [];
   let unreadableColors = 0;
+  let truncated = found.truncated;
+  let measured = 0;
   try {
-    for (const c of found.candidates) {
-      const fg = parseCssColor(c.color);
-      if (!fg) unreadableColors++;
-      // A candidate skipped anyway is not work the budget cut, so check that first.
-      if (!fg || fg.a === 0) continue;
+    for (const { candidate: c, copies } of plan.order) {
+      const fg = c.part === 'gradient' ? undefined : parseCssColor(c.color);
+      if (c.part !== 'gradient') {
+        if (!fg) unreadableColors += 1 + copies.length;
+        // A candidate skipped anyway is not work the budget cut, so check that first.
+        if (!fg || fg.a === 0) continue;
+      }
+      if (!mayMeasure(measured, base, Date.now(), extraUntil)) {
+        truncated = true;
+        break;
+      }
       if (run.outOfTime(2_000)) {
         run.ctx.log.debug('engine-visual: contrast budget exhausted', {
-          remaining: found.candidates.length,
+          remaining: plan.order.length - measured,
         });
         break;
       }
-      await measureCandidate(run, c, fg);
+      measured++;
+      const m = await measureCandidate(run, c, fg);
+      if (!m) continue;
+      settle(run, c, m, pending);
+      // Same colors over the same solid background: the same contrast (`sameAs`).
+      for (const copy of copies) settle(run, copy, m, pending, c.selector);
     }
   } finally {
     // Text left unmeasured is a gap, not a silent pass (ADR 0026, #188).
-    for (const gap of contrastGaps(found, unreadableColors))
+    for (const gap of contrastGaps({ truncated, unmeasured: found.unmeasured }, unreadableColors))
       run.ctx.reportIncomplete?.(gap.reason, { ruleId: gap.ruleId });
+  }
+  await reportContrast(run, pending);
+}
+
+/** What one capture of a candidate gave. */
+export interface Measured {
+  glyphs: GlyphContrast | undefined;
+  /** The capture covered all of the text and enough glyph pixels (`isVerifiedPass`). */
+  complete: boolean;
+  /** The text color, when it has one (not gradient text). */
+  fg?: Rgba;
+  /** The background colors under a sample of the glyph pixels, for a suggested color. */
+  backgrounds: Rgba[];
+}
+
+/** Takes a shot of `clip` with part of the candidate hidden (`part`), and shows it again. */
+async function hiddenShot(
+  page: Page,
+  id: number,
+  part: HidePart | undefined,
+  clip: Box,
+): Promise<RgbaImage> {
+  await page.evaluate(({ id, part }) => window.__ca11yVisual.setHidden(id, true, part), {
+    id,
+    part,
+  });
+  try {
+    return await viewportShot(page, clip);
+  } finally {
+    await page.evaluate(({ id, part }) => window.__ca11yVisual.setHidden(id, false, part), {
+      id,
+      part,
+    });
   }
 }
 
-/** Screenshots one candidate shown and hidden, and reports or records what the pixels say. */
-async function measureCandidate(run: VisualRun, c: ContrastCandidate, fg: Rgba): Promise<void> {
+/**
+ * Captures one candidate and measures its glyph pixels against the real pixels behind them.
+ * Text, placeholders and generated text: shown, then with only that part's glyphs transparent;
+ * the difference is the glyph mask, the second shot the background under every glyph pixel, and
+ * the known color (with opacity) is composited over it. Gradient text (#188): the background with
+ * the text's own background removed, the glyphs in magenta (where they are, even where the
+ * gradient matches the page), and the gradient over the whole box (the fill of each glyph pixel).
+ */
+async function measureCandidate(
+  run: VisualRun,
+  c: ContrastCandidate,
+  fg: Rgba | undefined,
+): Promise<Measured | undefined> {
   const { page } = run.ctx;
   const at = await page.evaluate(
-    (id) => ({
-      text: window.__ca11yVisual.textViewportBox(id),
+    ({ id, part }) => ({
+      text: window.__ca11yVisual.textViewportBox(id, part),
       viewport: window.__ca11yVisual.viewportSize(),
       // Text in a frame is only seen through the frame: capture no more than that.
       frame: window.__ca11yVisual.frameBounds(id),
     }),
-    c.id,
+    { id: c.id, part: c.part },
   );
   const clip = at.text && clampClip(at.text, 2, at.viewport, MAX_CLIP, at.frame);
-  if (!at.text || !clip) return;
-  const shown = await viewportShot(page, clip);
-  await page.evaluate((id) => window.__ca11yVisual.setHidden(id, true), c.id);
-  let hidden: RgbaImage;
-  try {
-    hidden = await viewportShot(page, clip);
-  } finally {
-    await page.evaluate((id) => window.__ca11yVisual.setHidden(id, false), c.id);
+  if (!at.text || !clip) return undefined;
+  if (c.part === 'gradient') {
+    const hidden = await hiddenShot(page, c.id, 'gradient', clip);
+    const marked = await hiddenShot(page, c.id, 'mask', clip);
+    const fill = await hiddenShot(page, c.id, 'unclip', clip);
+    if (marked.width !== hidden.width || marked.height !== hidden.height) return undefined;
+    const glyphs = fillContrast(diffMask(marked, hidden), fill, hidden);
+    return { glyphs, complete: isVerifiedPass(glyphs, clip, at.text), backgrounds: [] };
   }
-  if (shown.width !== hidden.width || shown.height !== hidden.height) return;
-  const measured = glyphContrast(diffMask(shown, hidden), hidden, fg, c.opacity);
-  const complete = isVerifiedPass(measured, clip, at.text);
-  if (c.symbols) await settleSymbol(run, c, c.symbols.alone, measured, complete);
-  else await settleText(run, c, measured, complete);
+  if (!fg) return undefined;
+  const shown = await viewportShot(page, clip);
+  const hidden = await hiddenShot(page, c.id, c.part, clip);
+  if (shown.width !== hidden.width || shown.height !== hidden.height) return undefined;
+  const diff = diffMask(shown, hidden);
+  const fill = c.ownFill ? parseCssColor(c.ownFill) : undefined;
+  const mask = c.ownFill ? (fill ? glyphsOnFill(diff, hidden, fill) : []) : diff;
+  const glyphs = glyphContrast(mask, hidden, fg, c.opacity);
+  return {
+    glyphs,
+    complete: isVerifiedPass(glyphs, clip, at.text),
+    fg,
+    backgrounds: glyphBackgrounds(mask, hidden),
+  };
 }
 
 const measurement = (m: GlyphContrast) => ({
@@ -221,54 +317,158 @@ const measurement = (m: GlyphContrast) => ({
   glyphPixels: m.samples,
 });
 
-/** SC 1.4.3 for text on a background that is not one solid color. */
-async function settleText(
+/** A finding waiting for the CSS rules behind its color (one CDP read for all of them). */
+interface PendingReport {
+  rule: RuleMeta;
+  c: ContrastCandidate;
+  input: Omit<EmitInput, 'fix'>;
+  fix: Omit<ContrastFixInput, 'source'>;
+}
+
+/**
+ * Pure: the passing color nearest to the measured one, for text with a known color. When the
+ * element is faded so far that no color works (a placeholder at `opacity: 0.2`), the color that
+ * works once the opacity is removed.
+ */
+export function suggestionFor(
+  c: Pick<ContrastCandidate, 'opacity'>,
+  m: Pick<Measured, 'fg' | 'backgrounds'>,
+  threshold: number,
+): ColorSuggestion | undefined {
+  if (!m.fg) return undefined;
+  const input = { color: m.fg, backgrounds: m.backgrounds, threshold };
+  const faded = suggestTextColor({ ...input, opacity: c.opacity });
+  if (faded || c.opacity >= 1) return faded;
+  const opaque = suggestTextColor({ ...input, opacity: 1 });
+  return opaque ? { ...opaque, withoutOpacity: round(c.opacity) } : undefined;
+}
+
+const suggestionData = (s: ColorSuggestion | undefined) =>
+  s ? { suggestedColor: s.hex, suggestedRatio: s.ratio } : {};
+
+/**
+ * Turns one measurement into a verified pass or a pending finding for `c`. `sameAs` is set when
+ * `c` takes the measurement of the candidate with that selector (same colors, same solid
+ * background), and is shown in the evidence.
+ */
+function settle(
   run: VisualRun,
   c: ContrastCandidate,
-  measured: GlyphContrast | undefined,
-  complete: boolean,
-): Promise<void> {
+  m: Measured,
+  pending: PendingReport[],
+  sameAs?: string,
+): void {
+  if (!m.glyphs) return;
+  if (c.symbols) settleSymbol(run, c, m, m.glyphs, pending, sameAs);
+  else settleText(run, c, m, m.glyphs, pending, sameAs);
+}
+
+/** Where the text's background comes from, in words. */
+const whereText = (reason: ContrastCandidate['reason']) =>
+  reason === 'background-image'
+    ? 'a background image or gradient'
+    : reason === 'obscured'
+      ? 'a background partly covered by another element'
+      : reason === 'overlap'
+        ? 'an overlapping element'
+        : 'its background';
+
+/**
+ * SC 1.4.3 for text axe can't settle (a background that is not one solid color), gradient text,
+ * placeholders and `::before`/`::after` text (#188).
+ */
+function settleText(
+  run: VisualRun,
+  c: ContrastCandidate,
+  m: Measured,
+  measured: GlyphContrast,
+  pending: PendingReport[],
+  sameAs: string | undefined,
+): void {
   const threshold = textContrastThreshold(c.fontSize, c.fontWeight);
-  const tier = detectContrastOverBackground(measured, threshold);
-  if (!measured) return;
+  const rule =
+    c.part === 'placeholder'
+      ? placeholderContrastRule
+      : c.part === 'before' || c.part === 'after'
+        ? generatedTextContrastRule
+        : contrastOverBackgroundRule;
+  const tier =
+    rule === placeholderContrastRule
+      ? detectPlaceholderContrast(measured, threshold)
+      : rule === generatedTextContrastRule
+        ? detectGeneratedTextContrast(measured, threshold, c.text)
+        : detectContrastOverBackground(measured, threshold);
+  const kind = c.part ? { part: c.part } : {};
+  const same = sameAs ? { sameColorsAs: sameAs } : {};
   if (!tier) {
     // ADR 0003: a complete real-pixel pass settles axe's "background could not be determined".
-    if (complete) {
+    // Only for the element's own text: axe asks nothing about placeholders or generated text,
+    // and a pass for those must not settle a question about the element's own text.
+    if (m.complete && (!c.part || c.part === 'gradient')) {
       run.ctx.recordPass?.({
         ruleId: contrastOverBackgroundRule.id,
         wcag: contrastOverBackgroundRule.wcag,
         selector: c.selector,
         evidence: {
-          data: { ...measurement(measured), threshold, color: c.color, background: c.reason },
+          data: {
+            ...measurement(measured),
+            threshold,
+            color: c.part === 'gradient' ? (c.fill ?? '') : c.color,
+            background: c.reason,
+            ...kind,
+          },
         },
       });
     }
     return;
   }
-  const where =
-    c.reason === 'background-image'
-      ? 'a background image or gradient'
-      : c.reason === 'obscured'
-        ? 'a background partly covered by another element'
-        : 'an overlapping element';
-  await run.emit(contrastOverBackgroundRule, {
-    selector: c.selector,
-    tier,
-    message:
-      tier === 'violation'
-        ? `Text "${c.text}" over ${where} has a median contrast of ${round(measured.median)}:1 against the real pixels behind it (needs ${threshold}:1). Most of it is hard to read for people with low vision.`
-        : `Part of the text "${c.text}" over ${where} drops to ${round(measured.p10)}:1 against the pixels behind it (needs ${threshold}:1), although the median is ${round(measured.median)}:1.`,
-    evidence: {
-      data: {
-        ...measurement(measured),
-        threshold,
-        color: c.color,
-        fontSize: c.fontSize,
-        fontWeight: c.fontWeight,
-        background: c.reason,
+  const where = whereText(c.reason);
+  const what =
+    c.part === 'placeholder'
+      ? `The placeholder "${c.text}"`
+      : c.part === 'before' || c.part === 'after'
+        ? `The text "${c.text}" added with CSS ::${c.part}`
+        : c.part === 'gradient'
+          ? `Gradient text "${c.text}"`
+          : `Text "${c.text}" over ${where}`;
+  const against =
+    c.part === 'gradient'
+      ? 'between its fill and the real pixels behind it'
+      : 'against the real pixels behind it';
+  const message =
+    tier === 'violation'
+      ? `${what} has a median contrast of ${round(measured.median)}:1 ${against} (needs ${threshold}:1). Most of it is hard to read for people with low vision.`
+      : `Part of ${what.charAt(0).toLowerCase()}${what.slice(1)} drops to ${round(measured.p10)}:1 ${against} (needs ${threshold}:1), although the median is ${round(measured.median)}:1.`;
+  const suggestion = suggestionFor(c, m, threshold);
+  pending.push({
+    rule,
+    c,
+    input: {
+      selector: c.selector,
+      tier,
+      message,
+      evidence: {
+        data: {
+          ...measurement(measured),
+          threshold,
+          color: c.part === 'gradient' ? '' : c.color,
+          ...(c.part === 'gradient' ? { fill: c.fill ?? '' } : {}),
+          fontSize: c.fontSize,
+          fontWeight: c.fontWeight,
+          background: c.reason,
+          ...kind,
+          ...suggestionData(suggestion),
+          ...same,
+        },
       },
+      screenshot: true,
     },
-    screenshot: true,
+    fix: {
+      threshold,
+      worst: round(measured.worst),
+      ...(c.part ? { part: c.part } : {}),
+      ...(suggestion ? { suggestion } : {}),
+    },
   });
 }
 
@@ -279,23 +479,25 @@ async function settleText(
  * is recorded as a pass for 1.4.3 and 1.4.11 (ADR 0003), which settles axe's open "only non-text
  * characters" question for the element; under 3:1 it is reported as visual/symbol-contrast.
  */
-async function settleSymbol(
+function settleSymbol(
   run: VisualRun,
   c: ContrastCandidate,
-  alone: boolean,
-  measured: GlyphContrast | undefined,
-  complete: boolean,
-): Promise<void> {
-  if (!measured) return;
+  m: Measured,
+  measured: GlyphContrast,
+  pending: PendingReport[],
+  sameAs: string | undefined,
+): void {
+  const alone = c.symbols?.alone ?? false;
   const data = {
     ...measurement(measured),
     threshold: SYMBOL_THRESHOLD,
     content: 'symbols',
     color: c.color,
     background: c.reason,
+    ...(sameAs ? { sameColorsAs: sameAs } : {}),
   };
   if (symbolMeetsContrast(measured)) {
-    if (complete) {
+    if (m.complete) {
       run.ctx.recordPass?.({
         ruleId: symbolContrastRule.id,
         wcag: ['1.4.3', ...symbolContrastRule.wcag],
@@ -307,21 +509,74 @@ async function settleSymbol(
   }
   const tier = detectSymbolContrast(measured, { text: c.text, alone });
   if (!tier) return;
-  await run.emit(symbolContrastRule, {
-    selector: c.selector,
-    tier,
-    message:
-      tier === 'likely'
-        ? `The symbol "${c.text}" is all this element shows, and it reaches only ${round(measured.median)}:1 against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1). People with low vision may not see it or what it means.`
-        : `The symbol "${c.text}" ${measured.median < SYMBOL_THRESHOLD ? `reaches only ${round(measured.median)}:1` : `drops to ${round(measured.p10)}:1 over part of its background`} against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1 when it is needed to understand the content or use the control).`,
-    ...(tier === 'needs-review'
-      ? {
-          question: `Is the symbol "${c.text}" needed to understand the content or use the control (not only decoration)? If yes, it needs 3:1 contrast against its background.`,
-        }
-      : {}),
-    evidence: { data: { ...data, fontSize: c.fontSize, alone } },
-    screenshot: true,
+  const suggestion = suggestionFor(c, m, SYMBOL_THRESHOLD);
+  pending.push({
+    rule: symbolContrastRule,
+    c,
+    input: {
+      selector: c.selector,
+      tier,
+      message:
+        tier === 'likely'
+          ? `The symbol "${c.text}" is all this element shows, and it reaches only ${round(measured.median)}:1 against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1). People with low vision may not see it or what it means.`
+          : `The symbol "${c.text}" ${measured.median < SYMBOL_THRESHOLD ? `reaches only ${round(measured.median)}:1` : `drops to ${round(measured.p10)}:1 over part of its background`} against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1 when it is needed to understand the content or use the control).`,
+      ...(tier === 'needs-review'
+        ? {
+            question: `Is the symbol "${c.text}" needed to understand the content or use the control (not only decoration)? If yes, it needs 3:1 contrast against its background.`,
+          }
+        : {}),
+      evidence: {
+        data: { ...data, fontSize: c.fontSize, alone, ...suggestionData(suggestion) },
+      },
+      screenshot: true,
+    },
+    fix: { threshold: SYMBOL_THRESHOLD, symbols: true, ...(suggestion ? { suggestion } : {}) },
   });
+}
+
+/**
+ * Emits the pending contrast findings, each with a fix that names a passing color and the CSS
+ * rule that sets the color now (#188). The rules come from one CDP read for all of them
+ * (`CSS.getMatchedStylesForNode`); placeholders and gradient text get the suggestion only.
+ */
+async function reportContrast(run: VisualRun, pending: PendingReport[]): Promise<void> {
+  if (!pending.length) return;
+  const ids = pending
+    .filter((r) => r.c.part !== 'placeholder' && r.c.part !== 'gradient')
+    .map((r) => r.c.id);
+  const sources = await readMatchedStyles(run.ctx.page, ids, (matched, sheets) => ({
+    own: colorSource(matched, sheets),
+    before: colorSource(matched, sheets, 'before'),
+    after: colorSource(matched, sheets, 'after'),
+  }));
+  for (const r of pending) {
+    const found = sources.get(r.c.id);
+    const source =
+      r.c.part === 'before' ? found?.before : r.c.part === 'after' ? found?.after : found?.own;
+    const usable = r.c.part !== 'placeholder' && r.c.part !== 'gradient' ? source : undefined;
+    const data = r.input.evidence?.data ?? {};
+    await run.emit(r.rule, {
+      ...r.input,
+      evidence: {
+        ...r.input.evidence,
+        data: {
+          ...data,
+          ...(usable
+            ? {
+                colorRule: {
+                  selector: usable.selector,
+                  property: usable.property,
+                  value: usable.value,
+                  ...(usable.source ? { source: usable.source } : {}),
+                  ...(usable.inherited ? { inherited: true } : {}),
+                },
+              }
+            : {}),
+        },
+      },
+      fix: contrastFix({ ...r.fix, ...(usable ? { source: usable } : {}) }),
+    });
+  }
 }
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
