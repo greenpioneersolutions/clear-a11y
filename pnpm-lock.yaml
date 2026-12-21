@@ -877,6 +877,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      '@clear-a11y/engine-widgets':
+        specifier: workspace:*
+        version: link:../engines/widgets
       '@clear-a11y/knowledge':
         specifier: workspace:*
         version: link:../knowledge

@@ -5,7 +5,9 @@ import {
   type ComboNavStep,
   type ComboOpenMethod,
 } from '../../rules/combobox-keyboard.js';
+import { widgetRelationshipsRule } from '../../rules/widget-relationships.js';
 import type { Driver } from '../driver.js';
+import { checkPageRelationships } from '../schema/index.js';
 import type { KeyboardContract, Problem, Widget } from '../types.js';
 
 const OPEN_METHODS: readonly ComboOpenMethod[] = ['ArrowDown', 'Alt+ArrowDown', 'typing', 'click'];
@@ -127,6 +129,7 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     enter: null,
     escape: null,
   };
+  let relationships: Problem[] = [];
   const kb = methods.find((m) => m !== 'click' && opens[m]);
   if (kb) {
     await doOpen(kb);
@@ -138,6 +141,11 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
       await drv.press(OPTION_KEY);
       obs.nav.push(navStep(OPTION_KEY, await read()));
     }
+    // The popup is open and an option is active: aria-controls and aria-activedescendant are
+    // usually set only now, so check the combobox's relationships in this state too.
+    relationships = await checkPageRelationships(drv.page, [widget.selector, initial.input]).catch(
+      () => [],
+    );
     const before = (await read()).value;
     try {
       await drv.press(SELECT_KEY);
@@ -150,7 +158,7 @@ export async function runCombobox(drv: Driver, widget: Widget): Promise<Problem[
     await drv.press(CLOSE_KEY);
     obs.escape = { popupVisible: (await read()).popupVisible };
   }
-  return evaluateCombobox(obs);
+  return [...evaluateCombobox(obs), ...relationships];
 }
 
 export const COMBOBOX_CONTRACT: KeyboardContract = {
@@ -158,7 +166,7 @@ export const COMBOBOX_CONTRACT: KeyboardContract = {
   title: 'Combobox',
   roles: ['combobox', 'listbox', 'option'],
   apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/combobox/',
-  ruleIds: [comboboxKeyboardRule.id],
+  ruleIds: [comboboxKeyboardRule.id, widgetRelationshipsRule.id],
   checks: [
     {
       keys: ['Tab'],
@@ -173,6 +181,11 @@ export const COMBOBOX_CONTRACT: KeyboardContract = {
       keys: [OPTION_KEY],
       expect:
         'Down Arrow moves to an option, and the move is exposed through aria-activedescendant or real focus, not only a visual highlight.',
+    },
+    {
+      keys: [OPTION_KEY],
+      expect:
+        'With the popup open and an option active, aria-controls names a listbox, tree, grid or dialog (a popup other than a listbox needs a matching aria-haspopup), and aria-activedescendant points at an option inside that popup.',
     },
     {
       keys: [SELECT_KEY],
