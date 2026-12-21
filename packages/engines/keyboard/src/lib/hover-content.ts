@@ -3,17 +3,26 @@ import {
   classifyHoverOnlyContent,
   hoverOnlyContentRule,
   hoverOnlyMessage,
+  hoverShape,
+  HoverShapeSampler,
   sameShownText,
+  type HoverShapeFacts,
   type KeyboardTarget,
 } from '../rules/hover-only-content.js';
 import type { Draft } from './engine.js';
 import { pointOn } from './pointer-probe.js';
 
-/** Wait for show delays and transitions after a hover or a focus. */
+/** Wait for show delays and transitions after a hover; the longest wait for content on focus. */
 const OPEN_MS = 350;
-/** Wait after the pointer leaves, before checking the content went away (hide delays). */
+/** Longest wait after the pointer leaves for the content to go away (hide delays). */
 const LEAVE_MS = 500;
 const SETTLE_MS = 100;
+/** How often a wait with an early exit checks the page. */
+const POLL_MS = 50;
+/** Candidates read per probe allowed, so triggers of a new shape late on the page still get one. */
+const CANDIDATES_PER_PROBE = 3;
+/** Most candidates read in all. */
+const MAX_CANDIDATES = 40;
 
 declare global {
   interface Window {
@@ -94,6 +103,55 @@ export function anyShown(selectors: string[]): boolean {
       return !!el && h.isVisible(el);
     })
   );
+}
+
+/** Runs in the page: none of `selectors` is showing. */
+export function noneShown(selectors: string[]): boolean {
+  const h = window.__clearA11y;
+  return (
+    !!h &&
+    !selectors.some((s) => {
+      const el = h.query(s);
+      return !!el && h.isVisible(el);
+    })
+  );
+}
+
+/** Runs in the page: what `hoverShape` needs to know about each trigger (null when gone). */
+export function hoverShapeFacts(selectors: string[]): (Omit<HoverShapeFacts, 'source'> | null)[] {
+  const h = window.__clearA11y;
+  return selectors.map((s) => {
+    const el = h?.query(s);
+    if (!el) return null;
+    const p = el.parentElement;
+    return {
+      tag: el.tagName.toLowerCase(),
+      classes: Array.from(el.classList),
+      attributes: el.getAttributeNames().slice(0, 30),
+      role: el.getAttribute('role') ?? '',
+      parent: p ? `${p.tagName.toLowerCase()}.${Array.from(p.classList).sort().join('.')}` : '',
+    };
+  });
+}
+
+/**
+ * Checks `check(selectors)` in the page right away, then every `POLL_MS` until it is true or
+ * `timeoutMs` has passed. Waits with Node timers, so a clock the page installed can't stall it.
+ * True when the check became true in time.
+ */
+async function pollUntil(
+  page: PageContext['page'],
+  check: (selectors: string[]) => boolean,
+  selectors: string[],
+  timeoutMs: number,
+): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if (await page.evaluate(check, selectors)) return true;
+    const left = end - Date.now();
+    if (left <= 0) return false;
+    await page.waitForTimeout(Math.min(POLL_MS, left));
+  }
 }
 
 /** Runs in the page: where a keyboard user would go to get what hovering `selector` shows. */
@@ -186,18 +244,34 @@ export async function checkHoverOnlyContent(
   const { page } = ctx;
   const drafts: Draft[] = [];
   if (max <= 0) return { drafts, outOfTime: false };
+  // More candidates than probes: copies of one component (`hoverShape`) are sampled, so the
+  // probes reach triggers that look different further down the page.
   const triggers = await findHoverTriggers(page, {
-    max,
+    max: Math.min(max * CANDIDATES_PER_PROBE, MAX_CANDIDATES),
     sources: ['css', 'describedby', 'data-attr'],
     events: ['hover'],
   }).catch(() => []);
+  const facts = await page
+    .evaluate(
+      hoverShapeFacts,
+      triggers.map((t) => t.selector),
+    )
+    .catch(() => triggers.map(() => null));
+  const sampler = new HoverShapeSampler(max);
   const reset = async () => {
     await page.mouse.move(0, 0);
     await page.evaluate(blurActive);
     await page.waitForTimeout(SETTLE_MS);
   };
-  for (const t of triggers) {
+  for (const [i, t] of triggers.entries()) {
+    const f = facts[i];
+    // A trigger whose facts couldn't be read is its own shape.
+    const shape = f ? hoverShape({ ...f, source: t.source }) : `#${t.selector}`;
+    const decision = sampler.decide(shape);
+    if (decision === 'budget') break;
+    if (decision === 'same-shape') continue;
     if (Date.now() > deadline) return { drafts, outOfTime: true };
+    let reported = false;
     try {
       await reset();
       await page.evaluate(markShownBaseline);
@@ -217,8 +291,8 @@ export async function checkHoverOnlyContent(
       const hovered = await page.evaluate(freshShown, t.selector);
       if (!hovered.selectors.length) continue;
       await page.mouse.move(0, 0);
-      await page.waitForTimeout(LEAVE_MS);
-      const stayed = await page.evaluate(anyShown, hovered.selectors);
+      // Content that goes away at once (most tooltips) ends the wait early.
+      const stayed = !(await pollUntil(page, noneShown, hovered.selectors, LEAVE_MS));
       const text = hovered.texts.join(' ');
       const target = await page.evaluate(keyboardTargetOf, t.selector);
       let shownOnFocus = false;
@@ -235,7 +309,7 @@ export async function checkHoverOnlyContent(
               exclude: hovered.selectors,
             })
           : false;
-      const facts = {
+      const found = {
         text,
         hasControls: hovered.hasControls,
         stayedAfterLeave: stayed,
@@ -243,8 +317,9 @@ export async function checkHoverOnlyContent(
         shownOnFocus,
         textElsewhere: elsewhere,
       };
-      const tier = classifyHoverOnlyContent(facts);
+      const tier = classifyHoverOnlyContent(found);
       if (!tier) continue;
+      reported = true;
       drafts.push({
         rule: hoverOnlyContentRule,
         selector: t.selector,
@@ -278,8 +353,14 @@ export async function checkHoverOnlyContent(
       });
     } catch (err) {
       ctx.log.debug('hover content check failed', { trigger: t.selector, error: String(err) });
+    } finally {
+      sampler.record(shape, reported);
     }
   }
+  if (sampler.sameShape > 0)
+    ctx.log.debug('hover content check: copies of one trigger shape skipped', {
+      skipped: sampler.sameShape,
+    });
   await reset().catch(() => undefined);
   return { drafts, outOfTime: false };
 }
@@ -310,8 +391,8 @@ async function focusShows(
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   if (!(await page.evaluate(isActive, target))) await page.evaluate(focusOn, target);
-  await page.waitForTimeout(OPEN_MS);
-  if (await page.evaluate(anyShown, hoverSelectors)) return true;
+  // The same elements showing ends the wait early; text in new elements is compared after it.
+  if (await pollUntil(page, anyShown, hoverSelectors, OPEN_MS)) return true;
   const focused = await page.evaluate(freshShown, target);
   return sameShownText(hoverText, focused.texts);
 }

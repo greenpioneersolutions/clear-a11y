@@ -100,6 +100,21 @@ describe('engine-at (integration, reading)', () => {
       expect(findings.map((f) => f.ruleId)).toContain('at/landmark-navigation');
     });
 
+    it("doesn't read a <button>'s value, as real screen readers don't", async () => {
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Store</title></head>
+        <body><main><h1>Choose your store</h1><form method="dialog">
+        <button type="submit" value="use">Use this store</button>
+        <button type="submit" value="cancel">Cancel</button></form></main></body></html>`);
+      const reading = await readWithVirtualScreenReader(fx.page, { maxStops: 200 });
+      const cancel = reading.items.find((i) => i.phrase.startsWith('button, Cancel'));
+      expect(cancel).toBeDefined();
+      expect(cancel?.phrase).not.toMatch(/, cancel\b/);
+      expect(reading.items.some((i) => 'buttonValue' in i)).toBe(false);
+      const findings = await createAtEngine().run(fx.ctx);
+      expect(findings.filter((f) => f.ruleId === 'at/announcement-redundant')).toEqual([]);
+    });
+
     // #88: the reader's cursor stops moving on a page with nothing to read, and wraps inside
     // an open modal dialog; neither ever says "end of document", so both used to hit the cap.
     describe('ends the reading when the cursor stops moving or wraps (#88)', () => {
@@ -672,6 +687,14 @@ describe('engine-at (integration, reading)', () => {
       ]);
       expect(await labels('at/label-purpose-mismatch-ok.html')).toEqual([]);
     });
+
+    // Part of #208: Arabic, Hebrew and Dutch labels that name the purpose in their own language.
+    it.each(['at/label-purpose-languages-ok.html', 'keyboard/focus-order-rtl-ok.html'])(
+      'reads labels in the language of their form on %s',
+      async (page) => {
+        expect(await labels(page)).toEqual([]);
+      },
+    );
 
     it('asks one outline question for repeated and numbered headings', async () => {
       const outline = async (page: string) =>

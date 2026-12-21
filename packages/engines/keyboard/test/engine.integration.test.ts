@@ -64,6 +64,11 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-invisible-stop-ok.html',
       'keyboard/focus-visible-widgets-ok.html',
       'keyboard/focus-visible-patterns-ok.html',
+      // Forced colors (#192): a transparent outline next to a box shadow, and an outline drawn
+      // under @media (forced-colors: active).
+      'keyboard/focus-not-visible-forced-colors-ok.html',
+      // Nine copies of one tooltip component: sampled by shape, finished in time.
+      'visual/hover-content-many-icons-ok.html',
       // Arrow-key focus inside widgets (#192): every item they move to shows focus.
       'widgets/tabs-selected-state-ok.html',
       'widgets/listbox-keyboard-ok.html',
@@ -526,6 +531,65 @@ describe('engine-keyboard (integration)', () => {
     ]);
     const chip = expectFinding(findings, { selector: '#chip-waterproof' });
     expect(chip.message).toContain('`.chip:focus { outline: none }`');
+  });
+
+  it('asks about focus rings that disappear with forced colors emulated (#192)', async () => {
+    const fx = await harness.open('keyboard/focus-not-visible-forced-colors.html');
+    const seen: { reason: string; ruleId?: string }[] = [];
+    const findings = await createKeyboardEngine().run({
+      ...fx.ctx,
+      reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+    });
+    // The emulation is switched off again: the page renders in normal colors after the scan.
+    const forcedAfter = await fx.page.evaluate(
+      () => window.matchMedia('(forced-colors: active)').matches,
+    );
+    await fx.close();
+    expect(forcedAfter).toBe(false);
+    expect(summary(findings).sort()).toEqual([
+      'keyboard/focus-not-visible-forced-colors [needs-review] #nav-profile',
+      'keyboard/focus-not-visible-forced-colors [needs-review] #save',
+    ]);
+    const save = expectFinding(findings, { selector: '#save' });
+    expect(save.question?.endsWith('?')).toBe(true);
+    expect(save.message).toContain('a box shadow');
+    expect(save.evidence.data).toMatchObject({
+      forcedColors: 'active',
+      indicatorCss: { outline: false, shadow: true },
+      sameStyle: { stops: 3, selectors: ['#preview', '#discard'] },
+    });
+    const nav = expectFinding(findings, { selector: '#nav-profile' });
+    expect(nav.message).toContain('a background color');
+    // The headless browser applied the emulation, and the cap wasn't reached.
+    expect(seen.filter((r) => r.ruleId === 'keyboard/focus-not-visible-forced-colors')).toEqual([]);
+  });
+
+  it('turns the forced colors check off with keyboard.focusVisibleForcedColorsMaxStops: 0', async () => {
+    const fx = await harness.open('keyboard/focus-not-visible-forced-colors.html', {
+      config: { keyboard: { focusVisibleForcedColorsMaxStops: 0 } },
+    });
+    const findings = await createKeyboardEngine().run(fx.ctx);
+    await fx.close();
+    expectNoFinding(findings, { ruleId: 'keyboard/focus-not-visible-forced-colors' });
+  });
+
+  it('reports the forced colors check capped when more styles need it than the cap allows', async () => {
+    const fx = await harness.open('keyboard/focus-not-visible-forced-colors.html', {
+      config: { keyboard: { focusVisibleForcedColorsMaxStops: 1 } },
+    });
+    const seen: { reason: string; ruleId?: string }[] = [];
+    const findings = await createKeyboardEngine().run({
+      ...fx.ctx,
+      reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+    });
+    await fx.close();
+    expect(
+      findings.filter((f) => f.ruleId === 'keyboard/focus-not-visible-forced-colors'),
+    ).toHaveLength(1);
+    expect(seen).toContainEqual({
+      reason: 'cap',
+      ruleId: 'keyboard/focus-not-visible-forced-colors',
+    });
   });
 
   it('finds items arrow keys move to inside widgets that show no focus (#192)', async () => {
@@ -1251,6 +1315,22 @@ describe('engine-keyboard (integration)', () => {
       expectNoFinding(await scan('keyboard/hover-link-unreachable.html'), {
         ruleId: 'keyboard/hover-only-content',
       });
+    });
+
+    it('samples copies of one tooltip component and finishes the page in time', async () => {
+      const fx = await harness.open('visual/hover-content-many-icons.html');
+      const seen: { reason: string; ruleId?: string }[] = [];
+      const findings = await createKeyboardEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+      });
+      await fx.close();
+      expect(seen).not.toContainEqual({
+        reason: 'time-budget',
+        ruleId: 'keyboard/hover-only-content',
+      });
+      // Every tooltip there opens on focus too (its barrier is 1.4.13, engine-visual's).
+      expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
     });
 
     it('does nothing with keyboard.maxHoverContentProbes: 0', async () => {

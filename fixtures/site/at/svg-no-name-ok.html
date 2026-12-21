@@ -28,6 +28,16 @@
           <path d="M0 16c40-16 60 16 100 0s60 16 100 0" stroke="#1a1a1a" stroke-width="2" fill="none" />
         </svg>
       </div>
+      <!-- Correct pattern (ACT 7d6734 passed example 2): the svg has no name of its own, but each
+           shape in it is a named graphic, so screen readers read what the picture shows. -->
+      <h2>Trail grades on our maps</h2>
+      <div>
+        <svg id="trail-grades" width="168" height="48" viewBox="0 0 168 48">
+          <circle role="graphics-symbol" aria-label="Easy trail: green circle" cx="24" cy="24" r="16" fill="#1d6b2f" />
+          <rect role="graphics-symbol" aria-label="Moderate trail: blue square" x="68" y="8" width="32" height="32" fill="#1d5c8c" />
+          <path role="graphics-symbol" aria-label="Hard trail: black triangle" d="M144 8l16 32h-32z" fill="#1a1a1a" />
+        </svg>
+      </div>
       <p class="perk">
         <svg id="returns-icon" width="24" height="24" viewBox="0 0 24 24">
           <path d="M4 12a8 8 0 1 0 3-6M4 4v5h5" stroke="#1a1a1a" stroke-width="2" fill="none" />

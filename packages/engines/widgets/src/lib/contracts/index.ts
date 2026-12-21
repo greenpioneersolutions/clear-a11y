@@ -3,6 +3,7 @@ import { COMBOBOX_CONTRACT } from './combobox.js';
 import { CUSTOM_CONTROL_CONTRACT } from './custom-control.js';
 import { DIALOG_CONTRACT } from './dialog.js';
 import { DISCLOSURE_CONTRACT } from './disclosure.js';
+import { DRAG_CONTRACT } from './drag.js';
 import { GRID_CONTRACT } from './grid.js';
 import { LISTBOX_CONTRACT } from './listbox.js';
 import { MENUBAR_CONTRACT, MENU_BUTTON_CONTRACT } from './menu.js';
@@ -36,4 +37,5 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'unmarked-tabs': UNMARKED_TABS_CONTRACT,
   'unmarked-accordion': UNMARKED_ACCORDION_CONTRACT,
   'unmarked-menu': UNMARKED_MENU_CONTRACT,
+  drag: DRAG_CONTRACT,
 });

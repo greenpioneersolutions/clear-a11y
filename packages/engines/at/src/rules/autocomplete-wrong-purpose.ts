@@ -2,6 +2,7 @@ import type { RuleMeta, Tier } from '@clear-a11y/core';
 import {
   inferPurposeDetail,
   purposeToken,
+  unsupportedLanguage,
   type AutocompleteInput,
   type PurposeSource,
 } from './autocomplete-missing.js';
@@ -34,17 +35,19 @@ const READ_BY_PEOPLE: readonly PurposeSource[] = ['label', 'group', 'options'];
  * purpose token, the label points to a purpose, and the token doesn't fit that purpose. Section
  * and contact tokens ("shipping", "billing", "work") are not compared; only the field name is.
  * A guess from the label is `likely`; a guess from the field type or name/id alone (the label says
- * nothing we can read) is `needs-review`.
+ * nothing we can read) is `needs-review`. So is a guess from English words in a field whose
+ * language has no word list (lang="it"): the words may mean something else there.
  */
 export function detectWrongPurpose(input: AutocompleteInput): WrongPurpose | undefined {
   const found = purposeToken(input.autocomplete);
   if (!found) return undefined;
   const guess = inferPurposeDetail(input);
   if (!guess || guess.accepts.includes(found)) return undefined;
+  const read = READ_BY_PEOPLE.includes(guess.source) && !unsupportedLanguage(input.lang);
   return {
     expected: guess.token,
     found,
-    tier: READ_BY_PEOPLE.includes(guess.source) ? 'likely' : 'needs-review',
+    tier: read ? 'likely' : 'needs-review',
     source: guess.source,
   };
 }

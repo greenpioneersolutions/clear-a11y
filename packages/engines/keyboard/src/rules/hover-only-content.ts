@@ -107,3 +107,85 @@ export function hoverOnlyMessage(input: {
   const who = input.name ? `"${input.name}"` : 'This element';
   return `${who} shows "${shown}" when the pointer rests on it. ${HOW[input.keyboardTarget]}, so keyboard-only, switch and voice control users ${input.textElsewhere ? 'may never see it there (the same words are elsewhere on the page or in what a screen reader announces)' : 'never get this information'}.`;
 }
+
+/** What the sampler decides for the next hover trigger. */
+export type HoverSampleDecision =
+  /** Hover it. */
+  | 'probe'
+  /** Skip it: triggers of the same shape hovered so far all gave no finding. */
+  | 'same-shape'
+  /** Skip it: `max` triggers were hovered already. */
+  | 'budget';
+
+/**
+ * Picks which hover triggers get the real-pointer probe, in document order. Pages often repeat one
+ * component many times (a help icon next to every feature): triggers of the same shape (tag,
+ * classes, attribute names, role, parent, discovery source; `hoverShape`) behave the same, so
+ * once the first `perShape` of a shape gave no finding, the rest of that shape is skipped, and the
+ * probes go to triggers that look different. A shape that gave a finding keeps being probed.
+ * Pure state machine, no I/O.
+ */
+export class HoverShapeSampler {
+  private readonly shapes = new Map<string, { probed: number; reported: number }>();
+  private probes = 0;
+  private skipped = 0;
+
+  constructor(
+    private readonly max: number,
+    private readonly perShape = 2,
+  ) {}
+
+  decide(shape: string): HoverSampleDecision {
+    if (this.probes >= this.max) return 'budget';
+    const s = this.shapes.get(shape) ?? { probed: 0, reported: 0 };
+    if (s.probed >= this.perShape && s.reported === 0) {
+      this.skipped++;
+      return 'same-shape';
+    }
+    this.probes++;
+    return 'probe';
+  }
+
+  /** Records what a probe of a trigger with this shape gave. */
+  record(shape: string, reported: boolean): void {
+    const s = this.shapes.get(shape) ?? { probed: 0, reported: 0 };
+    s.probed++;
+    if (reported) s.reported++;
+    this.shapes.set(shape, s);
+  }
+
+  /** Probes made so far. */
+  get count(): number {
+    return this.probes;
+  }
+
+  /** Triggers skipped because their shape gave no finding. */
+  get sameShape(): number {
+    return this.skipped;
+  }
+}
+
+/** The facts `hoverShape` combines: read from the trigger element in the page. */
+export interface HoverShapeFacts {
+  tag: string;
+  classes: readonly string[];
+  /** Attribute names, values left out (ids and `aria-describedby` targets differ per copy). */
+  attributes: readonly string[];
+  role: string;
+  /** The parent's tag and classes, `span.tip-wrap`. */
+  parent: string;
+  /** Where discovery found it (`css`, `describedby`, `data-attr`). */
+  source: string;
+}
+
+/** The shape key of a trigger: copies of one component share it. Pure. */
+export function hoverShape(f: HoverShapeFacts): string {
+  const attrs = f.attributes.filter((a) => a !== 'id' && a !== 'style');
+  return [
+    `${f.tag}.${[...f.classes].sort().join('.')}`,
+    [...attrs].sort().join(','),
+    f.role,
+    f.parent,
+    f.source,
+  ].join('\u0000');
+}

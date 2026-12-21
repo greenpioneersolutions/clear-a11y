@@ -1,6 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import {
   DATE_PARTS,
+  LABEL_WORDS,
   NOT_PERSONAL,
   PHONE_PARTS,
   SOMEONE_ELSE,
@@ -10,6 +11,7 @@ import {
   attrPurpose,
   fitsType,
   inferPurposeDetail,
+  mismatchLanguages,
   purposeLanguages,
   purposeToken,
   type AutocompleteInput,
@@ -86,7 +88,9 @@ export interface LabelPurposeMismatch {
  * Pure analysis for at/label-purpose-mismatch (2.4.6). Reports a field when:
  * - its code claims a purpose clearly (an autocomplete token, or for name parts and birth dates
  *   its name or id), and the field's type can hold it;
- * - its label is short (at most three words) and has letters;
+ * - its label is short (at most three words) and has letters, in a language and script we have
+ *   purpose words for (Arabic, Dutch, English, French, German, Hebrew, Spanish): a label in any
+ *   other language may name the purpose in words we don't know, so it is never reported;
  * - the label and its group name no purpose of their own (a different one is
  *   at/autocomplete-wrong-purpose), are not about someone else or a service setting, use no word
  *   of the purpose ("Display name" fits `name`), and are not a date or phone part ("Day",
@@ -109,12 +113,22 @@ export function detectLabelPurposeMismatch(
       : undefined;
   if (!claim || !fitsType(claim.purpose, input.type)) return undefined;
 
+  // A label we can't read (a language or script with no word list) may well name the purpose:
+  // only a person can tell, and the label's own words are all they have.
+  const langs = mismatchLanguages(input.lang, input.label);
+  if (!langs) return undefined;
+
   // The label (or its group) names a purpose: the same one, or a different one that
   // at/autocomplete-wrong-purpose reports. So does a field type that disagrees with the token.
   const said = inferPurposeDetail({ ...input, name: '', id: '' });
   if (said && (said.source !== 'type' || !said.accepts.includes(claim.purpose))) return undefined;
+  // With no language given, a purpose word in any other list counts too ("Achternaam").
+  const read = new Set(purposeLanguages(input.lang, input.label));
+  for (const l of langs) {
+    if (read.has(l)) continue;
+    if ((LABEL_WORDS[l] ?? []).some((w) => w.pattern.test(label))) return undefined;
+  }
 
-  const langs = purposeLanguages(input.lang);
   const group = normalizeLabel(input.group ?? '');
   if (NOT_PERSONAL.test(label)) return undefined;
   if (langs.some((l) => SOMEONE_ELSE[l]?.test(label) || SOMEONE_ELSE[l]?.test(group)))

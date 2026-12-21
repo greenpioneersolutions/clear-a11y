@@ -143,6 +143,7 @@ describe('enginesNarrowedByConfig', () => {
       ['at', 'transientMessages'],
       ['keyboard', 'focusVisibleMaxStops'],
       ['keyboard', 'focusVisibleMaxWidgets'],
+      ['keyboard', 'focusVisibleForcedColorsMaxStops'],
       ['keyboard', 'maxOverlayProbes'],
       ['keyboard', 'maxPointerProbes'],
       ['keyboard', 'maxHoverContentProbes'],

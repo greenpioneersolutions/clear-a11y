@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account settings: focus rings that disappear in forced colors mode</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      header { padding: 16px; border-bottom: 1px solid #595959; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; margin: 0; padding: 0; }
+      nav a { display: inline-block; padding: 6px 10px; color: #1a1a1a; border-radius: 4px; }
+      main { padding: 16px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; margin: 0; padding: 0; }
+      .btn { font: inherit; padding: 6px 16px; border: 1px solid #1a5fb4; border-radius: 6px; background: #1a5fb4; color: #ffffff; }
+      /* Seeded barrier 1 (2.4.7 under forced colors, C40): the buttons' focus ring is only a box
+         shadow. It shows in normal colors, but forced colors mode (Windows contrast themes) drops
+         box shadows, so nothing marks the focused button. Expected:
+         keyboard/focus-not-visible-forced-colors on #save (#preview and #discard share the style). */
+      .btn:focus { outline: none; }
+      .btn:focus-visible { box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #1a1a1a; }
+      /* Seeded barrier 2: the menu links show focus only by swapping their background and text
+         colors. Forced colors mode paints both in the theme's colors, so focus disappears.
+         Expected: keyboard/focus-not-visible-forced-colors on #nav-profile. */
+      nav a:focus { outline: none; }
+      nav a:focus-visible { background: #1a5fb4; color: #ffffff; }
+      /* Not a barrier: the help link keeps a real outline, which forced colors mode repaints. */
+      .help:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Settings">
+        <ul>
+          <li><a id="nav-profile" href="settings/profile.html">Profile</a></li>
+          <li><a id="nav-billing" href="settings/billing.html">Billing</a></li>
+          <li><a id="nav-security" href="settings/security.html">Security</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Profile</h1>
+      <p>Change how your name and photo appear to other people in your team.</p>
+      <ul class="actions">
+        <li><button class="btn" id="save" type="button">Save changes</button></li>
+        <li><button class="btn" id="preview" type="button">Preview</button></li>
+        <li><button class="btn" id="discard" type="button">Discard</button></li>
+      </ul>
+      <p><a class="help" id="help" href="help/profile.html">Help with your profile</a></p>
+    </main>
+  </body>
+</html>

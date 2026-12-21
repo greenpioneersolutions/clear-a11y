@@ -19,6 +19,12 @@ export interface SvgNoNameInput {
   name: string;
   /** Text inside it (`<text>` elements), which screen readers can read. */
   text: string;
+  /**
+   * Names of the graphics inside it that have a role and a name of their own (`<circle
+   * role="graphics-symbol" aria-label="1 circle">`, ACT 7d6734 passed example 2). Screen readers
+   * read those, so the picture's content is exposed although the svg itself has no name.
+   */
+  namedChildren?: string;
   /** Rendered size in CSS pixels. */
   width: number;
   height: number;
@@ -33,12 +39,15 @@ export const MAX_ICON_SIDE = 48;
 
 /**
  * Pure analysis for at/svg-no-name (ACT e88epe, failed example 4). True for a visible inline SVG
- * with no role, no name and no text of its own, at least 24 px on its smaller side. An icon of at
- * most 48 px with text beside it is taken as decoration of that text and left alone. SVGs inside
- * links, buttons, other controls, `role="img"` or `aria-hidden` are filtered out by the caller.
+ * with no role, no name and no text of its own, at least 24 px on its smaller side, and no named
+ * graphics inside it (ACT 7d6734 passed example 2: a `graphics-symbol` with its own name exposes
+ * the content). An icon of at most 48 px with text beside it is taken as decoration of that text
+ * and left alone. SVGs inside links, buttons, other controls, `role="img"` or `aria-hidden` are
+ * filtered out by the caller.
  */
 export function detectSvgNoName(input: SvgNoNameInput): boolean {
   if (input.hasRole || hasWords(input.name) || hasWords(input.text)) return false;
+  if (hasWords(input.namedChildren ?? '')) return false;
   if (Math.min(input.width, input.height) < MIN_SVG_SIDE) return false;
   if (Math.max(input.width, input.height) <= MAX_ICON_SIDE && hasWords(input.nearbyText)) {
     return false;

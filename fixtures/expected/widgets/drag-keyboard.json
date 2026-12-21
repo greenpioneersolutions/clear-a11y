@@ -1,0 +1,39 @@
+{
+  "page": "widgets/drag-keyboard.html",
+  "title": "Open day planner: lists, a board, a volume control and an upload area that only dragging works",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/drag-keyboard#1",
+      "wcag": ["2.1.1", "2.5.7"],
+      "selector": "#running-order",
+      "layer": "widgets",
+      "description": "The running order can only be changed by dragging the talks. They can't take keyboard focus and there are no Move up or Move down buttons, so keyboard users, and people who can't hold a press while moving, cannot reorder them.",
+      "ruleId": "widgets/drag-keyboard"
+    },
+    {
+      "id": "widgets/drag-keyboard#2",
+      "wcag": ["2.1.1", "2.5.7"],
+      "selector": "#board | #handle-signs | #handle-chairs | #handle-badges",
+      "layer": "widgets",
+      "description": "Cards move between the To do and Done columns only by dragging their handles. The handles take focus and say they are draggable, but Space, Enter and the arrow keys do nothing, and there is no Move button or menu.",
+      "ruleId": "widgets/drag-keyboard"
+    },
+    {
+      "id": "widgets/drag-keyboard#3",
+      "wcag": ["2.1.1", "2.5.7"],
+      "selector": "#volume-thumb",
+      "layer": "widgets",
+      "description": "The speaker volume is set by dragging a dot that can't take focus, has no slider role and no keys, and there is no field or button to set it.",
+      "ruleId": "widgets/drag-keyboard"
+    },
+    {
+      "id": "widgets/drag-keyboard#4",
+      "wcag": ["2.1.1", "2.5.7"],
+      "selector": "#floor-plan-drop",
+      "layer": "widgets",
+      "description": "The floor plan can only be added by dropping a file on the upload area; there is no file field or Choose file button.",
+      "ruleId": "widgets/drag-keyboard"
+    }
+  ]
+}

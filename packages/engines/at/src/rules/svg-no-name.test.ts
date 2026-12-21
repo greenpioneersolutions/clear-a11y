@@ -33,4 +33,14 @@ describe('at/svg-no-name', () => {
     expect(detectSvgNoName(svg({ width: 200, height: 12 }))).toBe(false);
     expect(detectSvgNoName(svg({ width: 32, height: 32, nearbyText: 'Free returns' }))).toBe(false);
   });
+
+  it('does not flag an svg whose named graphics expose its content (ACT 7d6734 passed 2)', () => {
+    expect(detectSvgNoName(svg({ namedChildren: '1 circle' }))).toBe(false);
+    expect(detectSvgNoName(svg({ namedChildren: 'Easy trail Moderate trail' }))).toBe(false);
+  });
+
+  it('still flags an svg whose graphics have a role but no name (ACT 7d6734 failed 3)', () => {
+    expect(detectSvgNoName(svg({ namedChildren: '' }))).toBe(true);
+    expect(detectSvgNoName(svg({ namedChildren: '  ' }))).toBe(true);
+  });
 });

@@ -39,7 +39,9 @@
             </select>
           </div>
           <button id="store-use" type="submit" value="use">Use this store</button>
-          <button id="store-cancel" type="submit" value="keep">Cancel</button>
+          <!-- A <button>'s value is the dialog's return value. Screen readers don't read it, so
+               "Cancel" with value="cancel" is not said twice (at/announcement-redundant). -->
+          <button id="store-cancel" type="submit" value="cancel">Cancel</button>
         </form>
       </dialog>
       <form id="basket" action="context-change-on-input-dialog-ok.html" method="get">

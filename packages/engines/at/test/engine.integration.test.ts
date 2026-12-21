@@ -424,6 +424,41 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/background-image-content-ok.html')).toEqual([]);
     });
 
+    it('asks about images that may show text (1.4.5, #210)', async () => {
+      const findings = await scan('at/image-of-text.html');
+      const signals: Record<string, string> = {
+        '#nav-jackets': 'sole-content',
+        '#nav-boots': 'sole-content',
+        '#new-arrivals': 'svg-text',
+        '#gift-card': 'sole-content',
+        '#delivery-strip': 'svg-text',
+        '#returns-banner': 'sentence-alt',
+        '#opening-banner': 'canvas-text',
+        '#free-returns-badge': 'svg-text',
+      };
+      for (const [selector, signal] of Object.entries(signals)) {
+        const f = expectFinding(findings, { ruleId: 'at/image-of-text', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toEqual(['1.4.5']);
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data?.['signal']).toBe(signal);
+      }
+      expect(
+        expectFinding(findings, { ruleId: 'at/image-of-text', selector: '#delivery-strip' })
+          .evidence.data?.['text'],
+      ).toBe('Free delivery on orders over £50');
+      // The logo linked home is an image of the brand name, which is allowed.
+      expect(findings.filter((f) => f.ruleId === 'at/image-of-text')).toHaveLength(8);
+      expect(await scan('at/image-of-text-ok.html')).toEqual([]);
+
+      const sale = await scan('wcag/1-4-5-images-of-text.html');
+      expect(
+        expectFinding(sale, { ruleId: 'at/image-of-text', selector: '#sale-banner' }).evidence
+          .data?.['signal'],
+      ).toBe('svg-text');
+      expect(await scan('wcag/1-4-5-images-of-text-ok.html')).toEqual([]);
+    });
+
     it('finds controls named only by an icon-font character', async () => {
       const findings = await scan('at/icon-font-no-name.html');
       const basket = expectFinding(findings, {

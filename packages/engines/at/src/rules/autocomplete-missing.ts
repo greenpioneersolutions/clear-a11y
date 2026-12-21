@@ -6,6 +6,7 @@ import {
   LABEL_WORDS,
   NOT_PERSONAL,
   PHONE_PARTS,
+  PURPOSE_LANGUAGES,
   SOMEONE_ELSE,
   normalizeLabel,
   type PurposeWord,
@@ -174,10 +175,48 @@ const guess = (
   accepts: [...new Set([token, ...accepts, ...(COMPATIBLE[token] ?? [])])],
 });
 
-/** Word lists to read a label with: the field's language (if we have a list), then English. */
-export function purposeLanguages(lang: string | undefined): string[] {
-  const primary = (lang ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
-  return primary && primary !== 'en' && LABEL_WORDS[primary] ? [primary, 'en'] : ['en'];
+/** The primary language subtag: "de-CH" -> "de"; '' when there is none. */
+const primaryLanguage = (lang: string | undefined) =>
+  (lang ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
+
+/** Word lists for labels written in a script only one of our languages uses. */
+const SCRIPT_LANGUAGES: ReadonlyArray<readonly [script: RegExp, lang: string]> = [
+  [/\p{Script=Arabic}/u, 'ar'],
+  [/\p{Script=Hebrew}/u, 'he'],
+];
+
+/**
+ * Word lists to read a label with: the field's language (if we have a list), then English. When
+ * the field's language is English or not given, a label in Arabic or Hebrew script is read with
+ * that list too (a form in another language on a page that doesn't mark it). A language with no
+ * list gets English only: English words still count there ("E-Mail", "Website").
+ */
+export function purposeLanguages(lang: string | undefined, label = ''): string[] {
+  const primary = primaryLanguage(lang);
+  if (primary && primary !== 'en') return LABEL_WORDS[primary] ? [primary, 'en'] : ['en'];
+  const byScript = SCRIPT_LANGUAGES.filter(([script]) => script.test(label)).map(([, l]) => l);
+  return [...byScript, 'en'];
+}
+
+/** A letter in a script none of the word lists is written in (Cyrillic, Greek, CJK, Thai...). */
+const UNREAD_SCRIPT = /(?=\p{L})[^\p{Script=Latin}\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
+/** True when the field's language has no word list (lang="ja", lang="pl"). */
+export function unsupportedLanguage(lang: string | undefined): boolean {
+  const primary = primaryLanguage(lang);
+  return primary !== '' && !LABEL_WORDS[primary];
+}
+
+/**
+ * Word lists to decide that a label names no purpose, or undefined when we can't read the label
+ * well enough to say so: the field's language has no list, or the label has letters in a script
+ * no list is written in. With no language given, every list is tried: a label that names a
+ * purpose in any of them is not a mismatch.
+ */
+export function mismatchLanguages(lang: string | undefined, label: string): string[] | undefined {
+  if (unsupportedLanguage(lang) || UNREAD_SCRIPT.test(label)) return undefined;
+  if (primaryLanguage(lang)) return purposeLanguages(lang, label);
+  return [...PURPOSE_LANGUAGES.filter((l) => l !== 'en'), 'en'];
 }
 
 /** name/id read as words: "billing_postCode" -> "billing post code". */
@@ -275,7 +314,7 @@ export function inferSplitPart(
   const group = normalizeLabel(input.group ?? '');
   const label = normalizeLabel(input.label);
   if (!group) return undefined;
-  for (const lang of purposeLanguages(input.lang)) {
+  for (const lang of purposeLanguages(input.lang, input.label)) {
     const g = GROUPS[lang];
     const date = DATE_PARTS[lang];
     const phone = PHONE_PARTS[lang];
@@ -330,7 +369,7 @@ export function inferPurposeDetail(
 ): PurposeGuess | undefined {
   const label = normalizeLabel(input.label);
   const group = normalizeLabel(input.group ?? '');
-  const langs = purposeLanguages(input.lang);
+  const langs = purposeLanguages(input.lang, input.label);
   const someoneElse = langs.map((l) => SOMEONE_ELSE[l]).filter((re) => re !== undefined);
   if (someoneElse.some((re) => re.test(label) || re.test(group))) return undefined;
   if (NOT_PERSONAL.test(label)) return undefined;

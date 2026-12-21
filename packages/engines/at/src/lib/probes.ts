@@ -124,7 +124,7 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     await this.page.addInitScript(installAtRecorder);
     // After the helpers and the recorder, so only the page's own listeners are recorded.
     await this.page.addInitScript(installListenerSpy);
-    // Records the words scripts draw on canvases (at/canvas-no-alternative).
+    // Records the words scripts draw on canvases (at/canvas-no-alternative, at/image-of-text).
     await this.page.addInitScript(installCanvasTextRecorder);
     this.page.on('framenavigated', (frame) => {
       if (frame === this.page.mainFrame()) this.navigated = true;

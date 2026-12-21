@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open day planner: lists, a board, a volume control and an upload area that only dragging works</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .order, .cards { padding: 0; list-style: none; max-width: 420px; }
+      .order li, .card { padding: 8px; margin-bottom: 4px; border: 1px solid #767676; background: #f6f6f6; }
+      .board { display: flex; flex-wrap: wrap; gap: 16px; }
+      .column { flex: 1; min-width: 0; max-width: 260px; }
+      .cards { min-height: 48px; }
+      .card { display: flex; gap: 8px; align-items: center; }
+      .handle { display: inline-block; min-width: 24px; padding: 4px 8px; border: 1px solid #767676; cursor: grab; background: #fff; touch-action: none; }
+      .track { position: relative; width: 240px; height: 8px; margin: 24px 0; background: #767676; }
+      .thumb { position: absolute; top: -10px; left: 0; width: 28px; height: 28px; border-radius: 50%; background: #1a4f8b; cursor: grab; touch-action: none; }
+      .drop { max-width: 420px; padding: 24px; border: 2px dashed #767676; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plan the open day</h1>
+
+      <!-- Seeded barrier 1 (2.1.1 and 2.5.7, likely): the running order is reordered only by HTML
+           drag and drop. The items can't take focus and there are no Move up or Move down buttons. -->
+      <section aria-labelledby="order-heading">
+        <h2 id="order-heading">Running order</h2>
+        <p>Drag a talk up or down to change the running order.</p>
+        <ol id="running-order" class="order">
+          <li draggable="true">Welcome and coffee</li>
+          <li draggable="true">Campus tour</li>
+          <li draggable="true">Lunch with the team</li>
+        </ol>
+      </section>
+
+      <!-- Seeded barrier 2 (2.1.1 and 2.5.7, likely): a board whose cards move between columns by
+           dragging their handles. Each handle takes focus and says it is draggable
+           (aria-roledescription), but its script only listens for pointer events: Space, Enter and
+           the arrow keys do nothing, and no Move buttons or menus are offered. -->
+      <section aria-labelledby="board-heading">
+        <h2 id="board-heading">Volunteer jobs</h2>
+        <p id="board-help">Drag a card by its handle to another column.</p>
+        <div id="board" class="board">
+          <div class="column">
+            <h3>To do</h3>
+            <ul id="col-todo" class="cards">
+              <li class="card"><span id="handle-signs" class="handle" role="button" tabindex="0" aria-roledescription="draggable" aria-describedby="board-help">Move<span class="visually-hidden"> Put up signs</span></span> <span>Put up signs</span></li>
+              <li class="card"><span id="handle-chairs" class="handle" role="button" tabindex="0" aria-roledescription="draggable" aria-describedby="board-help">Move<span class="visually-hidden"> Set out chairs</span></span> <span>Set out chairs</span></li>
+            </ul>
+          </div>
+          <div class="column">
+            <h3>Done</h3>
+            <ul id="col-done" class="cards">
+              <li class="card"><span id="handle-badges" class="handle" role="button" tabindex="0" aria-roledescription="draggable" aria-describedby="board-help">Move<span class="visually-hidden"> Print name badges</span></span> <span>Print name badges</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seeded barrier 3 (2.1.1 and 2.5.7, likely): a volume control built from a draggable
+           thumb. The thumb can't take focus, has no role and no keys, and there is no field or
+           button to set the volume. -->
+      <section aria-labelledby="volume-heading">
+        <h2 id="volume-heading">Hall speaker volume</h2>
+        <p>Drag the dot to set the volume: <output id="volume-value">0</output>%.</p>
+        <div class="track"><div id="volume-thumb" class="thumb"></div></div>
+      </section>
+
+      <!-- Seeded barrier 4 (2.1.1 and 2.5.7, needs review): an upload area that only takes a file
+           dropped on it. There is no file field or button to choose one. -->
+      <section aria-labelledby="plan-heading">
+        <h2 id="plan-heading">Floor plan</h2>
+        <div id="floor-plan-drop" class="drop">Drop the floor plan here (PDF or PNG).</div>
+        <p id="plan-status"></p>
+      </section>
+    </main>
+    <script>
+      // 1. Running order: HTML drag and drop only.
+      const order = document.getElementById('running-order');
+      let dragged = null;
+      order.addEventListener('dragstart', (e) => (dragged = e.target.closest('li')));
+      order.addEventListener('dragover', (e) => e.preventDefault());
+      order.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const target = e.target.closest('li');
+        if (dragged && target && dragged !== target) order.insertBefore(dragged, target);
+      });
+
+      // 2. Board: pointer events on each handle, nothing for the keyboard. A press without a move
+      // changes nothing; a drag drops the card in the column under the pointer.
+      for (const handle of document.querySelectorAll('.handle')) {
+        let start = null;
+        handle.addEventListener('pointerdown', (e) => {
+          start = { x: e.clientX, y: e.clientY };
+          handle.setPointerCapture(e.pointerId);
+        });
+        handle.addEventListener('pointermove', (e) => {
+          if (!start) return;
+          const card = handle.closest('.card');
+          card.style.transform = `translate(${e.clientX - start.x}px, ${e.clientY - start.y}px)`;
+        });
+        handle.addEventListener('pointerup', (e) => {
+          if (!start) return;
+          const moved = Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 8;
+          start = null;
+          const card = handle.closest('.card');
+          if (!moved) return;
+          card.style.transform = '';
+          const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('cards'));
+          if (under && under !== card.parentElement) under.appendChild(card);
+        });
+      }
+
+      // 3. Volume: a thumb that follows the pointer.
+      const thumb = document.getElementById('volume-thumb');
+      const track = thumb.parentElement;
+      let sliding = false;
+      thumb.addEventListener('pointerdown', (e) => {
+        sliding = true;
+        thumb.setPointerCapture(e.pointerId);
+      });
+      thumb.addEventListener('pointermove', (e) => {
+        if (!sliding) return;
+        const r = track.getBoundingClientRect();
+        const pct = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 100);
+        thumb.style.left = `calc(${pct}% - 14px)`;
+        document.getElementById('volume-value').textContent = String(pct);
+      });
+      thumb.addEventListener('pointerup', () => (sliding = false));
+
+      // 4. Floor plan: only a drop works.
+      const drop = document.getElementById('floor-plan-drop');
+      drop.addEventListener('dragover', (e) => e.preventDefault());
+      drop.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files[0];
+        if (file) document.getElementById('plan-status').textContent = `Added ${file.name}.`;
+      });
+    </script>
+  </body>
+</html>

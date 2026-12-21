@@ -79,6 +79,7 @@ const ZERO_DISABLES = {
   keyboard: [
     'focusVisibleMaxStops',
     'focusVisibleMaxWidgets',
+    'focusVisibleForcedColorsMaxStops',
     'maxOverlayProbes',
     'maxPointerProbes',
     'maxHoverContentProbes',
@@ -122,7 +123,8 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
  * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `at.probeButtons`, `at.probeForms`,
  * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`,
- * `keyboard.focusVisibleMaxWidgets`, `keyboard.maxOverlayProbes`,
+ * `keyboard.focusVisibleMaxWidgets`, `keyboard.focusVisibleForcedColorsMaxStops`,
+ * `keyboard.maxOverlayProbes`,
  * `keyboard.maxPointerProbes`, `keyboard.maxHoverContentProbes`, `states.maxStates`,
  * `states.maxForms`, `states.maxInputs`, `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
  * `widgets.contracts` leaving out a widget kind.

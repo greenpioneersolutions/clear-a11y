@@ -4,6 +4,7 @@
  * They rely on `window.__clearA11y` from `ensureHelpers(page)`.
  */
 import type { Rect } from '@clear-a11y/core';
+import type { IndicatorCss } from '../rules/focus-not-visible-forced-colors.js';
 import type { HitSample } from '../rules/focus-obscured.js';
 import type { OrderCauseHit } from '../rules/focus-order-backward.js';
 import type { NestLevel } from './geometry.js';
@@ -52,6 +53,12 @@ export interface ActiveInfo {
    * when focused, so `focusStyleKey` groups them (#192 item 4). Only set by `describeActive`.
    */
   focusStyle?: string;
+  /**
+   * Whether the focused element draws an outline, and has a box shadow or a background color (on
+   * itself or its `::before`/`::after`), read while it has focus: the parts forced colors mode
+   * keeps or drops (keyboard/focus-not-visible-forced-colors). Only set by `describeActive`.
+   */
+  indicatorCss?: IndicatorCss;
 }
 
 declare global {
@@ -354,6 +361,33 @@ export async function describeActive(
     .join('|')
     .slice(0, 1000);
 
+  // What forced colors mode keeps (an outline, in any color) and drops (box shadows, background
+  // colors). Computed colors are `rgb(...)`, `rgba(..., a)` or a color function with `/ a`.
+  const opaque = (c: string) => {
+    if (!c || c === 'transparent') return false;
+    const slash = c.lastIndexOf('/');
+    const comma = c.lastIndexOf(',');
+    const cut = slash >= 0 ? slash : c.startsWith('rgba(') || c.startsWith('hsla(') ? comma : -1;
+    if (cut < 0) return true;
+    const alpha = Number.parseFloat(c.slice(cut + 1));
+    return alpha !== 0;
+  };
+  const drawn = (which: '::before' | '::after') => {
+    const p = getComputedStyle(el, which);
+    return p.content === 'none' || p.content === 'normal' ? null : p;
+  };
+  const parts = [style, drawn('::before'), drawn('::after')].filter(
+    (p): p is CSSStyleDeclaration => p !== null,
+  );
+  const indicatorCss = {
+    outline:
+      style.outlineStyle !== 'none' &&
+      style.outlineStyle !== 'hidden' &&
+      Number.parseFloat(style.outlineWidth) > 0,
+    shadow: parts.some((p) => p.boxShadow !== '' && p.boxShadow !== 'none'),
+    background: parts.some((p) => opaque(p.backgroundColor)),
+  };
+
   return {
     // Unique across shadow roots: two instances of one component must never share a stop selector.
     selector: h.deepSelector(el),
@@ -375,6 +409,7 @@ export async function describeActive(
     ...(nest.length ? { nest } : {}),
     ...(dropped ? { dropped: true } : {}),
     focusStyle,
+    indicatorCss,
   };
 }
 
@@ -395,6 +430,11 @@ export function resetFocusToTop(): boolean {
   const ok = document.activeElement === s;
   s.remove();
   return ok;
+}
+
+/** True when the page renders in forced colors mode (a contrast theme, or emulated). */
+export function forcedColorsActive(): boolean {
+  return window.matchMedia('(forced-colors: active)').matches;
 }
 
 /** Disables transitions/animations and hides the caret so focus screenshots are stable. */

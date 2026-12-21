@@ -45,6 +45,14 @@ import {
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
 import {
+  droppedIndicator,
+  FORCED_COLORS_QUESTION,
+  focusNotVisibleForcedColorsRule,
+  forcedColorsTier,
+  ForcedColorsBudget,
+  type IndicatorCss,
+} from '../rules/focus-not-visible-forced-colors.js';
+import {
   COMPOSITE_FOCUS_QUESTION,
   compositeFocusTier,
   focusNotVisibleRule,
@@ -182,6 +190,7 @@ import { encodePng } from './png.js';
 import {
   measureCompositeMove,
   measureFocusIndicator,
+  measureForcedColors,
   preparePage,
   type CompositeMeasure,
   type FocusMeasure,
@@ -429,6 +438,14 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     sampler: new FocusStyleSampler(options.focusVisibleMaxStops),
   };
   const styleReader = new FocusStyleReader(page);
+  // Forced colors (#192): one stop per focus style whose indicator is a box shadow or a
+  // background, measured again with `forced-colors: active` emulated.
+  const forcedBudget =
+    options.focusVisibleForcedColorsMaxStops > 0
+      ? new ForcedColorsBudget(options.focusVisibleForcedColorsMaxStops)
+      : null;
+  let forcedUnsupported = false;
+  const forced: { stop: WalkStop; m: FocusMeasure; css: IndicatorCss }[] = [];
   // Arrow-key focus inside composite widgets (#192): one probe per widget.
   const composites: { stop: WalkStop; m: CompositeMeasure }[] = [];
   const widgets = new Set<string>();
@@ -470,6 +487,29 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
             styles.rules.set(key, await styleReader.readActive());
           }
         }
+        if (
+          m.indicator === 'visible' &&
+          forcedBudget &&
+          !forcedUnsupported &&
+          !stop.frame &&
+          stop.indicatorCss &&
+          forcedBudget.decide(key, stop.indicatorCss) === 'check'
+        ) {
+          const css = stop.indicatorCss;
+          const r = await measureForcedColors(page, stop, options.focusCropPadding).catch(
+            (err: unknown) => {
+              ctx.log.debug('forced colors measure failed', {
+                selector: stop.selector,
+                error: String(err),
+              });
+              return null;
+            },
+          );
+          if (r?.kind === 'unsupported') {
+            forcedUnsupported = true;
+            ctx.reportIncomplete?.('incomplete', { ruleId: focusNotVisibleForcedColorsRule.id });
+          } else if (r?.kind === 'measured') forced.push({ stop, m: r.m, css });
+        }
         if (m.indicator === 'visible' && widgets.size < options.focusVisibleMaxWidgets) {
           const cm = await probeComposite(page, stop, widgets, options).catch((err) => {
             ctx.log.debug('composite focus probe failed', { error: String(err) });
@@ -484,6 +524,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     },
   });
   await styleReader.close();
+  if (forcedBudget && forcedBudget.capped > 0 && !forcedUnsupported)
+    ctx.reportIncomplete?.('cap', { ruleId: focusNotVisibleForcedColorsRule.id });
   ctx.log.debug('focus walk', { stops: walk.stops.length, end: walk.end, fromTop: walk.fromTop });
   // Before any check presses keys: both reads see the page as the walk left it. `checkTrap` keeps
   // its own count; `walkGap` compares the tabbable set with the visited stops.
@@ -524,6 +566,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(ctx, walk, out);
   await reportFocusVisible(walk, measures, styles, out);
+  await reportForcedColors(walk, forced, styles, out);
   await reportCompositeFocus(walk, composites, out);
   await reportInvisibleRuns(walk, measures, out);
   // Default state only, like the skip links: the frames are the same in every state.
@@ -1258,6 +1301,65 @@ async function reportFocusVisible(
             ...(rules.length ? { focusStyleRules: rules } : {}),
             ...group,
             ...unmeasured,
+          },
+        },
+      },
+      shot.png,
+    );
+  }
+}
+
+/**
+ * keyboard/focus-not-visible-forced-colors (#192): a stop whose indicator showed in normal colors,
+ * but nothing changed with `forced-colors: active` emulated. One finding per focus style (the
+ * budget measures one stop per style); the other stops of that style are listed.
+ */
+async function reportForcedColors(
+  walk: WalkResult,
+  forced: readonly { stop: WalkStop; m: FocusMeasure; css: IndicatorCss }[],
+  styles: FocusStyles,
+  out: Findings,
+): Promise<void> {
+  for (const { stop, m, css } of forced) {
+    const tier = forcedColorsTier(m.indicator);
+    if (!tier) continue;
+    const key = styles.keys.get(stop.index);
+    const others =
+      key === undefined
+        ? []
+        : walk.stops.filter((s) => s.index !== stop.index && styles.keys.get(s.index) === key);
+    const shot = focusEvidenceShot(m);
+    await out.add(
+      {
+        rule: focusNotVisibleForcedColorsRule,
+        selector: stop.selector,
+        role: stop.role,
+        name: stop.name,
+        tier,
+        confidence: 0.6,
+        message:
+          `${label(stop)} draws no outline when it has focus, only ${droppedIndicator(css)}, which forced colors mode (Windows contrast themes) removes or repaints in the theme's colors. With forced colors emulated, nothing on screen changed when it received keyboard focus, so sighted keyboard users who rely on a contrast theme may not see where focus is.` +
+          sameStyleSentence(others, 'use the same focus style'),
+        question: FORCED_COLORS_QUESTION,
+        evidence: {
+          focusPath: pathAround(walk.stops, stop.index),
+          data: {
+            forcedColors: 'active',
+            indicatorCss: css,
+            changedPixels: m.change.changed,
+            ...(m.viewportChanged !== undefined
+              ? { viewportChangedPixels: m.viewportChanged }
+              : {}),
+            clip: m.clip,
+            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(others.length
+              ? {
+                  sameStyle: {
+                    stops: others.length + 1,
+                    selectors: others.slice(0, 10).map((s) => s.selector),
+                  },
+                }
+              : {}),
           },
         },
       },

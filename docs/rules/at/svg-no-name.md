@@ -29,8 +29,9 @@ The rule looks at visible, top-level inline SVGs. It reports one when all of the
 1. It has no `role` attribute (`role="img"` is axe-core's to check; `role="none"` or `role="presentation"` hides it on purpose).
 2. It has no name: no `aria-labelledby`, `aria-label` or `<title>` child with words.
 3. It has no text of its own in `<text>` or `<foreignObject>`.
-4. It is at least 24 pixels on its smaller side, so bullets and glyphs are left out.
-5. It is not an icon of at most 48 pixels with text beside it ("[icon] Download"), which is taken as decoration of that text.
+4. No graphic inside it has a role and a name of its own. A shape such as `<circle role="graphics-symbol" aria-label="1 circle">` is read by screen readers, so the picture's content is exposed even though the `<svg>` has no name ([ACT 7d6734](https://www.w3.org/WAI/standards-guidelines/act/rules/7d6734/proposed/), passed example 2). The roles counted are `img`, `graphics-symbol`, `graphics-object`, `graphics-document` and `figure`, named with `aria-labelledby`, `aria-label` or a `<title>` child; a graphic inside `aria-hidden="true"` doesn't count, and neither does one with a role but no name (failed example 3).
+5. It is at least 24 pixels on its smaller side, so bullets and glyphs are left out.
+6. It is not an icon of at most 48 pixels with text beside it ("[icon] Download"), which is taken as decoration of that text.
 
 SVGs inside links, buttons and other controls (their name comes from the control), inside `role="img"`, or inside `aria-hidden="true"` or `inert` are not checked. At most 10 findings per page.
 
@@ -65,6 +66,30 @@ or with a `<title>`:
 </svg>
 ```
 
+If the shapes in it each carry part of the information (the symbols of a map key), naming each one also works:
+
+```html
+<svg width="168" height="48" viewBox="0 0 168 48">
+  <circle
+    role="graphics-symbol"
+    aria-label="Easy trail: green circle"
+    cx="24"
+    cy="24"
+    r="16"
+    fill="#1d6b2f"
+  />
+  <rect
+    role="graphics-symbol"
+    aria-label="Moderate trail: blue square"
+    x="68"
+    y="8"
+    width="32"
+    height="32"
+    fill="#1d5c8c"
+  />
+</svg>
+```
+
 If it is decoration, say so:
 
 ```html
@@ -74,4 +99,4 @@ If it is decoration, say so:
 ## Examples
 
 - Barrier: [`fixtures/site/at/svg-no-name.html`](../../../fixtures/site/at/svg-no-name.html)
-- Correct pattern: [`fixtures/site/at/svg-no-name-ok.html`](../../../fixtures/site/at/svg-no-name-ok.html)
+- Correct pattern: [`fixtures/site/at/svg-no-name-ok.html`](../../../fixtures/site/at/svg-no-name-ok.html) (a named logo, a hidden flourish, an icon beside its words, and a map key whose shapes are each a named `graphics-symbol`)
