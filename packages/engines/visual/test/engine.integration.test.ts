@@ -70,6 +70,9 @@ const OK_PAGES = [
   // text, counters and a required star (not words), and dark gradient text.
   'visual/placeholder-contrast-ok.html',
   'visual/generated-text-contrast-ok.html',
+  // #188: numbered badges drawn by ::before on their own color over a pale photo (the desktop
+  // focus view and the review overlay): the badge edges over the photo are not glyphs.
+  'visual/generated-text-badge-ok.html',
   'visual/contrast-gradient-text-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled

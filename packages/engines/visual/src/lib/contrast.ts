@@ -35,6 +35,7 @@ import {
   fillContrast,
   glyphBackgrounds,
   glyphContrast,
+  glyphsOnFill,
   lineSamples,
   type GlyphContrast,
   medianColor,
@@ -296,7 +297,9 @@ async function measureCandidate(
   const shown = await viewportShot(page, clip);
   const hidden = await hiddenShot(page, c.id, c.part, clip);
   if (shown.width !== hidden.width || shown.height !== hidden.height) return undefined;
-  const mask = diffMask(shown, hidden);
+  const diff = diffMask(shown, hidden);
+  const fill = c.ownFill ? parseCssColor(c.ownFill) : undefined;
+  const mask = c.ownFill ? (fill ? glyphsOnFill(diff, hidden, fill) : []) : diff;
   const glyphs = glyphContrast(mask, hidden, fg, c.opacity);
   return {
     glyphs,
@@ -393,7 +396,7 @@ function settleText(
     rule === placeholderContrastRule
       ? detectPlaceholderContrast(measured, threshold)
       : rule === generatedTextContrastRule
-        ? detectGeneratedTextContrast(measured, threshold)
+        ? detectGeneratedTextContrast(measured, threshold, c.text)
         : detectContrastOverBackground(measured, threshold);
   const kind = c.part ? { part: c.part } : {};
   const same = sameAs ? { sameColorsAs: sameAs } : {};

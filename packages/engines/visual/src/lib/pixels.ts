@@ -135,6 +135,28 @@ export function fillContrast(
   };
 }
 
+/**
+ * The glyph pixels whose background (in the shot with the text hidden) is `fill`, within
+ * `tolerance` levels per channel: for text drawn on a box with its own opaque color (#188), the
+ * pixels on the box. Edge pixels of the box, where it meets an image, can differ between the two
+ * shots without being glyphs; their background is not the box color, so they are left out.
+ */
+export function glyphsOnFill(
+  mask: readonly number[],
+  background: RgbaImage,
+  fill: Rgba,
+  tolerance = 12,
+): number[] {
+  return mask.filter((i) => {
+    const bg = pixelAt(background, i % background.width, Math.floor(i / background.width));
+    return (
+      Math.abs(bg.r - fill.r) <= tolerance &&
+      Math.abs(bg.g - fill.g) <= tolerance &&
+      Math.abs(bg.b - fill.b) <= tolerance
+    );
+  });
+}
+
 /** The background colors under an even sample of the glyph pixels (for a suggested color). */
 export function glyphBackgrounds(
   mask: readonly number[],

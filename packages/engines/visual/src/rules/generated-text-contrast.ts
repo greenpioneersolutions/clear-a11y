@@ -14,13 +14,25 @@ export const generatedTextContrastRule: RuleMeta = {
 };
 
 /**
+ * True for a label of one or two characters (a step number, a count, a check mark): most of its
+ * pixels are anti-aliased edges, so its worst 10% says more about those edges than about the
+ * text.
+ */
+export function isShortLabel(text: string): boolean {
+  return [...text.replace(/\s/g, '')].length <= 2;
+}
+
+/**
  * Pure analysis for visual/generated-text-contrast. `contrast` holds per-glyph-pixel ratios of the
  * pseudo-element's color against the real pixels behind it. `violation` when the median fails,
- * `likely` when only the worst 10% fails, as for text over a background.
+ * `likely` when only the worst 10% fails, as for text over a background. A short label (`text` of
+ * one or two characters) is judged by its median only.
  */
 export function detectGeneratedTextContrast(
   contrast: GlyphContrast | undefined,
   threshold: number,
+  text = '',
 ): Tier | undefined {
-  return detectContrastOverBackground(contrast, threshold);
+  const tier = detectContrastOverBackground(contrast, threshold);
+  return tier === 'likely' && isShortLabel(text) ? undefined : tier;
 }

@@ -97,6 +97,14 @@ export interface ContrastCandidate {
    * measurement stands for all of them.
    */
   sameAs?: string;
+  /**
+   * Generated text (#188) drawn on a box that paints its own opaque background color with no
+   * image: the element's, for a `::before`/`::after` in its flow, or the pseudo-element's own,
+   * when it is positioned. A numbered badge over a screenshot is the usual case. Only glyph
+   * pixels on that color are measured, so the box's anti-aliased edge and the image around it
+   * (pixels the two shots can render a level apart) don't count as glyphs.
+   */
+  ownFill?: string;
 }
 
 /** What `setHidden` hides: the element's own text by default, or one part of it (#188). */
@@ -1644,6 +1652,15 @@ export function installVisualProbe(): void {
     const fontWeight = Number(pcs.fontWeight) || 400;
     const part = which === '::before' ? 'before' : 'after';
     const shift = C.frame(el);
+    // The box the glyphs sit on: the pseudo-element's own when it paints one, else (in the flow,
+    // with nothing painted by the pseudo-element) the element's.
+    const opaqueColor = (cs: CSSStyleDeclaration) =>
+      !hasBgImage(cs) && alphaOf(cs.backgroundColor) >= 1 ? cs.backgroundColor : undefined;
+    const ownFill =
+      opaqueColor(pcs) ??
+      (inFlow && !hasBgImage(pcs) && alphaOf(pcs.backgroundColor) === 0
+        ? opaqueColor(C.style(el))
+        : undefined);
     const bg =
       reason === 'solid' &&
       inFlow &&
@@ -1669,6 +1686,7 @@ export function installVisualProbe(): void {
       text: text.slice(0, 80),
       part,
       pair: `${color}|${backgroundOwner(el)}`,
+      ...(ownFill ? { ownFill } : {}),
       ...(bg
         ? { sameAs: `${part}|${color}|${opacity}|${largeText(fontSize, fontWeight)}|${bg}` }
         : {}),
