@@ -463,7 +463,11 @@ describe('createZoomWalkCheck', () => {
     });
     const findings = await createZoomWalkCheck(deps).run(ctxIn());
     expect(findings).toEqual([]);
-    expect(deps.toggles).toHaveBeenCalledWith(expect.anything(), ['#menu']);
+    expect(deps.toggles).toHaveBeenCalledWith(
+      expect.anything(),
+      ['#menu'],
+      [expect.objectContaining({ selector: '#help', kind: 'missing' })],
+    );
     expect(deps.open).toHaveBeenCalledWith(expect.anything(), '#menu');
     // The page was changed by the toggle: loaded again before the text size walk.
     expect(deps.reload).toHaveBeenCalledTimes(1);
