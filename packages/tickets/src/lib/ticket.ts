@@ -268,6 +268,13 @@ function findingRows(f: Finding, withPage: boolean): { label: string; value: Inl
   ];
 }
 
+/**
+ * `evidence.data` keys that name a person: guided review stores the tester's name with each issue
+ * they log (`human/manual`, #182). Never put in a ticket (docs/tickets.md, "Tickets name the
+ * session and the day, not the tester").
+ */
+const PERSON_KEYS: ReadonlySet<string> = new Set(['tester']);
+
 function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
   const e = f.evidence;
   const blocks: Block[] = [];
@@ -325,10 +332,11 @@ function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
       { type: 'paragraph', content: [strong('Accessibility tree:')] },
       { type: 'code', lang: '', text: clip(e.axTree, 1500) },
     );
-  // Embedded images (a logged issue's page screenshot, #182) are not measurements.
+  // Embedded images (a logged issue's page screenshot, #182) are not measurements. The name of
+  // the tester who logged an issue is left out: tickets name the review session, not a person.
   const data = Object.fromEntries(
     Object.entries(e.data ?? {}).filter(
-      ([, v]) => !(typeof v === 'string' && v.startsWith('data:image/')),
+      ([k, v]) => !PERSON_KEYS.has(k) && !(typeof v === 'string' && v.startsWith('data:image/')),
     ),
   );
   if (Object.keys(data).length)
