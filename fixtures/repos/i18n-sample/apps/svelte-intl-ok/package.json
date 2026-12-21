@@ -1,0 +1,10 @@
+{
+  "name": "svelte-intl-ok",
+  "private": true,
+  "version": "0.0.0",
+  "devDependencies": {
+    "@inlang/paraglide-js": "^2.4.0",
+    "@sveltejs/kit": "^2.48.0",
+    "svelte": "^5.43.0"
+  }
+}

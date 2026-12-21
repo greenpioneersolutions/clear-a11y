@@ -1,6 +1,6 @@
 {
   "repo": "i18n-sample",
-  "title": "Translated apps with and without a page language set from the active locale, Nuxt htmlAttrs.lang, and templates with a default title",
+  "title": "Translated apps (including SvelteKit and Astro) with and without a page language set from the active locale, Nuxt htmlAttrs.lang, and templates with a default title",
   "correctFiles": [
     "apps/next-intl-app/src/i18n/routing.ts",
     "apps/next-intl-app/src/app/[locale]/page.tsx",
@@ -20,7 +20,12 @@
     "apps/nuxt-ok/nuxt.config.ts",
     "apps/nuxt-ok/app.vue",
     "apps/nuxt-blog/app.vue",
-    "apps/nuxt-docs/app.vue"
+    "apps/nuxt-docs/app.vue",
+    "apps/svelte-intl-ok/src/app.html",
+    "apps/svelte-intl-ok/src/hooks.server.ts",
+    "apps/astro-intl-ok/src/layouts/Base.astro",
+    "apps/astro-intl-ok/astro.config.mjs",
+    "apps/astro-intl/astro.config.mjs"
   ],
   "issues": [
     {
@@ -28,7 +33,9 @@
       "file": "apps/next-intl-app/src/app/[locale]/layout.tsx",
       "line": 8,
       "rule": "page-language/html-lang-hard-coded",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "next-intl routes the app to English, German and French pages, but the locale layout renders <html lang=\"en\"> for all of them."
     },
@@ -37,7 +44,9 @@
       "file": "apps/pages-shop/pages/_document.tsx",
       "line": 6,
       "rule": "page-language/html-lang-hard-coded",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "next.config.js sets i18n locales en-US, fr and nl-NL, but <Html lang=\"en\"> in _document overrides the lang Next.js would set from the active locale."
     },
@@ -46,7 +55,9 @@
       "file": "apps/vue-spa/index.html",
       "line": 2,
       "rule": "page-language/html-lang-hard-coded",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "vue-i18n switches the app between English and Spanish, but index.html keeps lang=\"en\" and no code updates it."
     },
@@ -55,7 +66,9 @@
       "file": "apps/vue-spa/index.html",
       "line": 6,
       "rule": "page-title/default-title",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "index.html keeps the Vite template's title \"Vite + Vue + TS\", and no code sets another title."
     },
@@ -64,7 +77,9 @@
       "file": "apps/react-intl-app/public/index.html",
       "line": 2,
       "rule": "page-language/html-lang-hard-coded",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "The app has English and Japanese messages for react-intl, but public/index.html keeps lang=\"en\"."
     },
@@ -73,7 +88,9 @@
       "file": "apps/react-intl-app/public/index.html",
       "line": 6,
       "rule": "page-title/default-title",
-      "wcag": ["2.4.2"],
+      "wcag": [
+        "2.4.2"
+      ],
       "layer": "repo",
       "description": "public/index.html keeps Create React App's title \"React App\", and no code sets another title."
     },
@@ -82,7 +99,9 @@
       "file": "apps/nuxt-shop/nuxt.config.ts",
       "line": 6,
       "rule": "page-language/html-lang-hard-coded",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "Nuxt i18n ships English and French, but app.head.htmlAttrs sets lang: 'en' for every page and nothing sets it from the active locale."
     },
@@ -91,7 +110,9 @@
       "file": "apps/nuxt-blog/nuxt.config.ts",
       "line": 5,
       "rule": "page-language/html-lang-invalid",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "app.head.htmlAttrs sets lang: 'en_GB', which is not a language tag (en-GB is)."
     },
@@ -100,7 +121,9 @@
       "file": "apps/nuxt-blog/layouts/default.vue",
       "line": 3,
       "rule": "page-language/html-lang-empty",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "The default layout calls useHead with htmlAttrs lang: '', which says the page's language is unknown."
     },
@@ -109,9 +132,44 @@
       "file": "apps/nuxt-docs/nuxt.config.ts",
       "line": 1,
       "rule": "page-language/html-lang-missing",
-      "wcag": ["3.1.1"],
+      "wcag": [
+        "3.1.1"
+      ],
       "layer": "repo",
       "description": "A Nuxt app with no htmlAttrs.lang in nuxt.config, no useHead that sets one and no module that would: Nuxt renders <html> with no lang."
+    },
+    {
+      "id": "i18n-sample#sveltekit-app-html-fixed-lang",
+      "file": "apps/svelte-intl/src/app.html",
+      "line": 2,
+      "rule": "page-language/html-lang-hard-coded",
+      "wcag": [
+        "3.1.1"
+      ],
+      "layer": "repo",
+      "description": "The SvelteKit app has messages in English, German and French, but src/app.html, the shell of every page, says lang=\"en\" and no hook rewrites it, so German and French pages are announced as English."
+    },
+    {
+      "id": "i18n-sample#astro-layout-fixed-lang",
+      "file": "apps/astro-intl/src/layouts/Base.astro",
+      "line": 5,
+      "rule": "page-language/html-lang-hard-coded",
+      "wcag": [
+        "3.1.1"
+      ],
+      "layer": "repo",
+      "description": "astro.config sets up English, Spanish and Brazilian Portuguese, but the Base layout writes lang=\"en\" for every page."
+    },
+    {
+      "id": "i18n-sample#astro-layout-no-lang",
+      "file": "apps/astro-intl/src/layouts/Plain.astro",
+      "line": 5,
+      "rule": "page-language/html-lang-missing",
+      "wcag": [
+        "3.1.1"
+      ],
+      "layer": "repo",
+      "description": "The Plain layout's <html> start tag has no lang attribute, so no page built on it names its language."
     }
   ]
 }

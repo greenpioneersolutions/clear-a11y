@@ -43,7 +43,11 @@ export function isTitleCallName(name: string): boolean {
 }
 
 /** Components that render the document title themselves (`<Title>`, react-document-title). */
-const TITLE_COMPONENTS = new Set(['Title', 'DocumentTitle', 'PageTitle']);
+export const TITLE_COMPONENTS: ReadonlySet<string> = new Set([
+  'Title',
+  'DocumentTitle',
+  'PageTitle',
+]);
 
 /** Props that pass a document title to a head, SEO or layout component. */
 const TITLE_PROPS = new Set([
@@ -73,6 +77,36 @@ const HEAD_LIKE = [
   'shell',
   'screen',
 ];
+
+/** Lowercased, hyphens dropped: `page-title` and `pageTitle` both give "pagetitle". */
+const flat = (name: string) => name.split('-').join('').toLowerCase();
+const FLAT_TITLE_PROPS = new Set([...TITLE_PROPS].map(flat));
+
+/** True for a prop that passes a document title (`title`, `pageTitle`, Vue's `page-title`). */
+export function isTitleProp(name: string): boolean {
+  return FLAT_TITLE_PROPS.has(flat(name));
+}
+
+/**
+ * True for a component name that usually puts its `title` prop into the head (`Seo`, `PageLayout`,
+ * `MetaTags`, Vue's `page-layout`). Lowercase names are elements, never components.
+ */
+export function isHeadLikeComponent(name: string): boolean {
+  if (!/^[A-Z]/.test(name) && !name.includes('-')) return false;
+  const lower = name.toLowerCase();
+  return HEAD_LIKE.some((h) => lower.includes(h));
+}
+
+/** The name a Vue template attribute binds: `title`, `:title` and `v-bind:title` give "title". */
+function vueAttrName(attr: AstNode): string | undefined {
+  const key = attr.key as AstNode | undefined;
+  if (!key) return undefined;
+  if (!attr.directive)
+    return key.type === 'VIdentifier' ? String(key.rawName ?? key.name) : undefined;
+  if (key.name?.name !== 'bind') return undefined;
+  const arg = key.argument as AstNode | null | undefined;
+  return arg?.type === 'VIdentifier' ? String(arg.rawName ?? arg.name) : undefined;
+}
 
 /** "Foo.Bar" -> "Bar"; JSX names as written. */
 function jsxTagName(name: AstNode | undefined): string {
@@ -181,7 +215,8 @@ export function titleSignals(program: AstNode): TitleSignal[] {
     }
     return true;
   });
-  // Vue templates: <title> and unhead's <Title> components.
+  // Vue templates: <title>, unhead's <Title> components, and a title prop on a head-like component
+  // (`<PageLayout title="Orders">`, `<seo-head :title="t">`).
   const template = program.templateBody as AstNode | undefined;
   if (template)
     walk(template, (n) => {
@@ -189,6 +224,14 @@ export function titleSignals(program: AstNode): TitleSignal[] {
         const raw = String(n.rawName ?? n.name ?? '');
         if (raw === 'title' || TITLE_COMPONENTS.has(raw))
           push({ kind: 'title-element', line: lineOf(n) });
+        else if (
+          isHeadLikeComponent(raw) &&
+          ((n.startTag?.attributes ?? []) as AstNode[]).some((a) => {
+            const name = vueAttrName(a);
+            return name !== undefined && isTitleProp(name);
+          })
+        )
+          push({ kind: 'title-prop', line: lineOf(n) });
       }
       return true;
     });

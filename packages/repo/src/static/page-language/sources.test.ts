@@ -1,6 +1,11 @@
 import { FindingSchema } from '@clear-a11y/core';
 import { toFindings } from '../to-finding.js';
-import { hardCodedMessage, hardCodedParts, nuxtMissingMessage } from './message.js';
+import {
+  hardCodedFramework,
+  hardCodedMessage,
+  hardCodedParts,
+  nuxtMissingMessage,
+} from './message.js';
 import { analyzePageLanguageSources } from './sources.js';
 
 /** Runs the pass on an in-memory repo. `deps` maps package directories to their dependencies. */
@@ -252,6 +257,87 @@ describe('htmlAttrs.lang (Nuxt, unhead)', () => {
     expect(hits).toEqual(['page-language/html-lang-hard-coded nuxt.config.ts:3']);
     const [finding] = toFindings(messages);
     expect(finding?.fix).toContain('useLocaleHead()');
+  });
+});
+
+describe('html-lang-hard-coded: SvelteKit and Astro', () => {
+  const appHtml = (lang: string) =>
+    `<!doctype html>\n<html ${lang}>\n  <head>%sveltekit.head%</head>\n  <body>%sveltekit.body%</body>\n</html>\n`;
+  const kit = { '.': ['@sveltejs/kit', 'svelte', '@inlang/paraglide-js'] };
+  const messages = { 'messages/en.json': '{}', 'messages/de.json': '{}', 'messages/fr.json': '{}' };
+
+  it("asks about a fixed lang in SvelteKit's src/app.html when the app has several locales", async () => {
+    const result = await run({ 'src/app.html': appHtml('lang="en"'), ...messages }, kit);
+    expect(result.hits).toEqual(['page-language/html-lang-hard-coded src/app.html:2']);
+    expect(result.messages[0]?.message).toBe(
+      '<html> has lang="en" written in, but the app is set up for 3 languages (de, en, fr) in messages/. SvelteKit serves src/app.html for every locale.',
+    );
+    const [finding] = toFindings(result.messages);
+    expect(finding?.fix).toContain('transformPageChunk');
+    expect(finding?.tier).toBe('needs-review');
+  });
+
+  it('stays quiet when app.html has a placeholder or a hook rewrites lang', async () => {
+    expect(
+      (await run({ 'src/app.html': appHtml('lang="%lang%"'), ...messages }, kit)).hits,
+    ).toEqual([]);
+    expect(
+      (
+        await run(
+          {
+            'src/app.html': appHtml('lang="en"'),
+            'src/hooks.server.ts':
+              'export const handle = ({ event, resolve }) => resolve(event, { transformPageChunk: ({ html }) => html.replace(\'lang="en"\', `lang="${event.locals.lang}"`) });\n',
+            ...messages,
+          },
+          kit,
+        )
+      ).hits,
+    ).toEqual([]);
+    expect(
+      (
+        await run(
+          {
+            'src/app.html': appHtml('lang="en"'),
+            'src/routes/+layout.svelte':
+              '<script>\n  $effect(() => { document.documentElement.lang = locale; });\n</script>\n<slot />\n',
+            ...messages,
+          },
+          kit,
+        )
+      ).hits,
+    ).toEqual([]);
+  });
+
+  const astroLayout = (lang: string) =>
+    `---\nconst { title } = Astro.props;\nconst html = '<html lang="xx">';\n---\n<html ${lang}>\n  <head><title>{title}</title></head>\n  <body><slot /></body>\n</html>\n`;
+  const astroConfig =
+    "import { defineConfig } from 'astro/config';\nexport default defineConfig({ i18n: { locales: ['en', 'es', 'pt-BR'], defaultLocale: 'en' } });\n";
+
+  it('asks about a fixed lang in an Astro layout when astro.config lists several locales', async () => {
+    const result = await run(
+      { 'astro.config.mjs': astroConfig, 'src/layouts/Base.astro': astroLayout('lang="en"') },
+      { '.': ['astro'] },
+    );
+    expect(result.hits).toEqual(['page-language/html-lang-hard-coded src/layouts/Base.astro:5']);
+    expect(hardCodedFramework(result.messages[0]?.message ?? '')).toBe('astro');
+    expect(hardCodedParts(result.messages[0]?.message ?? '').source).toBe('astro.config.mjs');
+    const [finding] = toFindings(result.messages);
+    expect(finding?.fix).toContain('Astro.currentLocale');
+  });
+
+  it('stays quiet when an Astro layout sets lang from the locale', async () => {
+    expect(
+      (
+        await run(
+          {
+            'astro.config.mjs': astroConfig,
+            'src/layouts/Base.astro': astroLayout('lang={Astro.currentLocale}'),
+          },
+          { '.': ['astro'] },
+        )
+      ).hits,
+    ).toEqual([]);
   });
 });
 

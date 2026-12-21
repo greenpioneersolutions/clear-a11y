@@ -1,0 +1,9 @@
+<form (submit)="go($event)">
+  <label for="store-pick">Visit a store</label>
+  <select id="store-pick" (change)="remember($any($event.target).value)">
+    <option value="london">London</option>
+    <option value="paris">Paris</option>
+    <option value="berlin">Berlin</option>
+  </select>
+  <button type="submit">Go to store</button>
+</form>

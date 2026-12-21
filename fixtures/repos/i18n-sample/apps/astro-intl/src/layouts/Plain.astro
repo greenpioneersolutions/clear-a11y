@@ -1,0 +1,13 @@
+---
+// Seeded barrier: the <html> start tag has no lang at all.
+const { title } = Astro.props;
+---
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

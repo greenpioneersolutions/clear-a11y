@@ -1,0 +1,13 @@
+---
+// Correct pattern: lang follows the locale of the page Astro is rendering.
+const { title } = Astro.props;
+---
+<html lang={Astro.currentLocale}>
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
