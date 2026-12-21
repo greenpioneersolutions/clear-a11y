@@ -2,6 +2,8 @@ import {
   classifyHoverOnlyContent,
   hoverOnlyContentRule,
   hoverOnlyMessage,
+  hoverShape,
+  HoverShapeSampler,
   normalizeText,
   sameShownText,
   type HoverOnlyFacts,
@@ -89,5 +91,77 @@ describe('hoverOnlyMessage', () => {
     expect(m).toContain('…');
     expect(m).toContain('This element');
     expect(m).toContain('may never see it');
+  });
+});
+
+describe('hoverShape', () => {
+  const icon = {
+    tag: 'button',
+    classes: ['tip-icon'],
+    attributes: ['class', 'type', 'aria-describedby', 'id'],
+    role: '',
+    parent: 'span.tip-wrap',
+    source: 'describedby',
+  };
+
+  it('gives copies of one component the same shape, whatever their ids', () => {
+    expect(hoverShape(icon)).toBe(
+      hoverShape({ ...icon, attributes: ['id', 'aria-describedby', 'type', 'class'] }),
+    );
+    expect(hoverShape({ ...icon, classes: ['b', 'a'] })).toBe(
+      hoverShape({ ...icon, classes: ['a', 'b'] }),
+    );
+  });
+
+  it('tells a differently styled or differently found trigger apart', () => {
+    const base = hoverShape(icon);
+    expect(hoverShape({ ...icon, classes: ['legacy-help'] })).not.toBe(base);
+    expect(hoverShape({ ...icon, parent: 'span.legacy-wrap' })).not.toBe(base);
+    expect(hoverShape({ ...icon, source: 'css' })).not.toBe(base);
+    expect(hoverShape({ ...icon, role: 'button' })).not.toBe(base);
+    expect(hoverShape({ ...icon, attributes: ['class', 'data-bs-toggle'] })).not.toBe(base);
+  });
+});
+
+describe('HoverShapeSampler', () => {
+  it('probes two copies of a shape, then skips the rest when neither gave a finding', () => {
+    const s = new HoverShapeSampler(8);
+    for (let i = 0; i < 2; i++) {
+      expect(s.decide('icon')).toBe('probe');
+      s.record('icon', false);
+    }
+    for (let i = 0; i < 6; i++) expect(s.decide('icon')).toBe('same-shape');
+    expect(s.decide('legacy')).toBe('probe');
+    expect(s.count).toBe(3);
+    expect(s.sameShape).toBe(6);
+  });
+
+  it('keeps probing a shape that gave a finding', () => {
+    const s = new HoverShapeSampler(8);
+    expect(s.decide('hint')).toBe('probe');
+    s.record('hint', true);
+    expect(s.decide('hint')).toBe('probe');
+    s.record('hint', false);
+    expect(s.decide('hint')).toBe('probe');
+  });
+
+  it('stops at the probe budget', () => {
+    const s = new HoverShapeSampler(2);
+    expect(s.decide('a')).toBe('probe');
+    s.record('a', true);
+    expect(s.decide('b')).toBe('probe');
+    s.record('b', true);
+    expect(s.decide('c')).toBe('budget');
+    expect(s.count).toBe(2);
+  });
+
+  it('does not use the budget on skipped copies', () => {
+    const s = new HoverShapeSampler(3);
+    for (let i = 0; i < 2; i++) {
+      s.decide('icon');
+      s.record('icon', false);
+    }
+    for (let i = 0; i < 10; i++) s.decide('icon');
+    expect(s.decide('legacy')).toBe('probe');
   });
 });

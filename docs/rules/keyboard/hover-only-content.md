@@ -77,12 +77,14 @@ For a tooltip library, put it on a `<button>` (or a link) and keep its focus tri
 
 ## How it's detected
 
-In the default state the engine finds elements that show something on hover with the shared discovery in `@clear-a11y/browser` (`findHoverTriggers`): stylesheet rules that show hidden content under `:hover`, elements whose `aria-describedby` points at hidden content, and tooltip data attributes (`data-tooltip`, `data-tippy-content`, `data-bs-toggle="tooltip"`). It takes up to `keyboard.maxHoverContentProbes` of them (default 8; `0` turns the check off). For each one it:
+In the default state the engine finds elements that show something on hover with the shared discovery in `@clear-a11y/browser` (`findHoverTriggers`): stylesheet rules that show hidden content under `:hover`, elements whose `aria-describedby` points at hidden content, and tooltip data attributes (`data-tooltip`, `data-tippy-content`, `data-bs-toggle="tooltip"`). It hovers up to `keyboard.maxHoverContentProbes` of them (default 8; `0` turns the check off), from up to three times as many candidates (at most 40), in document order.
+
+Pages often repeat one component, such as a help icon next to every feature in a list. Triggers with the same shape (tag, classes, attribute names, role, parent's tag and classes, and how discovery found them) behave the same, so once the first two of a shape gave no finding, the rest of that shape is skipped and the probes go to triggers that look different. A shape that gave a finding keeps being hovered. For each trigger it hovers, it:
 
 1. moves the real mouse pointer straight onto it and records what became visible (new or newly shown elements with text, outermost only). If the pointer is no longer over it by then (other hover content moved it away), it skips the element, since what showed may not be its own;
-2. skips it when that content holds a link or a form control, or when it is still showing half a second after the pointer moved away (it was opened, not shown on hover);
+2. skips it when that content holds a link or a form control, or when it is still showing half a second after the pointer moved away (it was opened, not shown on hover). Content that goes away sooner ends that wait at once;
 3. finds where a keyboard user would go: the element itself if it takes focus with Tab, the control around it, the field its `<label>` labels, or a control inside it;
-4. moves focus there with Shift+Tab and Tab back (so `:focus-visible` rules apply) and checks whether the same elements or the same text show.
+4. moves focus there with Shift+Tab and Tab back (so `:focus-visible` rules apply) and checks whether the same elements or the same text show. The same elements showing ends the wait early; otherwise it waits 350 ms for new elements with the same text.
 
 The check only moves the pointer and focus; it never clicks. It has a fifth of the page time limit; when it runs out, the page view is listed with reason `time-budget` for this rule.
 
@@ -90,6 +92,7 @@ The check only moves the pointer and focus; it never clicks. It has a fifth of t
 
 - Browser tooltips from the `title` attribute are drawn by the browser, not the page, so they are not seen.
 - Tooltips drawn only with CSS generated content (`::after { content: attr(aria-label) }`) are not elements, so they are not seen.
+- A copy of a repeated component that behaves differently from the first two of its shape (same tag, classes, attributes and parent, but its own script) is skipped, so one broken copy among working ones can be missed. A copy with other classes or another parent, such as the older help icon in [`hover-content-many-icons.html`](../../../fixtures/site/visual/hover-content-many-icons.html), is a shape of its own and is hovered.
 - Triggers found only by a `mouseenter` listener (no stylesheet rule, `aria-describedby` or tooltip attribute) are not discovered yet (#211).
 
 ## Examples
