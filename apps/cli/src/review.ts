@@ -317,12 +317,15 @@ async function carryEarlier(
   if (!earlier.length) return session;
   const carried = carryVerdicts(session, earlier, result.retest ? { retest: result.retest } : {});
   const s = carried.summary;
-  if (!s.carried && !s.askedAgain) return session;
+  if (!s.carried && !s.askedAgain && !s.groups) return session;
   const from = s.sessions.map((e) => e.id).join(', ');
   io.out(
     (s.carried
       ? `Carried ${s.carried} verdict(s) from earlier review session(s) ${from}: nothing they depend on has changed, so they are not asked again. Use --reopen-carried to answer them again, or Previous in the review window to change one.`
       : `No verdicts carried from earlier review session(s) ${from}.`) +
+      (s.groups
+        ? ` Carried ${s.groups} group answer(s) for problems repeated across pages; they filled in ${s.groupApplied} more verdict(s). Use "Ask the group again" on the group's item to undo one.`
+        : '') +
       (s.askedAgain
         ? ` ${s.askedAgain} question(s) are asked again because the evidence changed; the earlier verdict is shown with each.`
         : '') +

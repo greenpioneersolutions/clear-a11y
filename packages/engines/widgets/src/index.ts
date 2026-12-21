@@ -53,4 +53,5 @@ export {
 export { checkWidgetSnippet, type SnippetCheck } from './lib/schema/index.js';
 export { parseSnippet, MAX_SNIPPET_LENGTH, type ParsedSnippet } from './lib/schema/snippet.js';
 export { roleOf } from './lib/schema/roles.js';
-export type { SchemaNode, SchemaProblemKind } from './lib/schema/types.js';
+export { RELATIONSHIP_REQUIREMENTS } from './lib/schema/requirements.js';
+export type { RelationshipRequirement, SchemaNode, SchemaProblemKind } from './lib/schema/types.js';

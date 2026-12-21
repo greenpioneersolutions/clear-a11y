@@ -51,7 +51,7 @@ Optional environment variables for the server:
 | `fix_context`   | Repo findings: the bundle to draft a patch (all findings at that line, guidance, correct-pattern code, source snippet). | `scanId` (a `scan_repo` scan), `findingId`, `contextLines`                                     |
 | `explain_rule`  | Explain a rule: what, why, who, how to fix (code), how to verify.                                                       | `ruleId` (e.g. `keyboard/focus-not-visible`, `static/image-alt`)                               |
 | `lookup_wcag`   | Answer a standards question: SC level, link, rules, coverage.                                                           | `query`: `"2.4.7"`, `"2.4"` or title words (`"focus visible"`), `limit`                        |
-| `aria_pattern`  | Keyboard contract for a custom widget, plus the APG link.                                                               | `name`: tabs, menu-button, menubar, combobox, listbox, dialog, disclosure, grid                |
+| `aria_pattern`  | Keyboard contract for a custom widget, what each relationship attribute must point at, plus the APG link.               | `name`: tabs, menu-button, menubar, combobox, listbox, dialog, disclosure, grid                |
 | `check_widget`  | Before the code lands: check a component's markup for widget parts that point at the wrong roles (offline, no browser). | `html`: the HTML or JSX of the component, with its popup, list or panels                       |
 | `list_rules`    | Find rules by engine, WCAG SC, tier, source or text.                                                                    | `engine`, `wcag`, `tier`, `source`, `query`, `offset`, `limit`                                 |
 | `retest`        | Prove fixes: give every finding of an earlier scan a status.                                                            | `scanId` or `report` (a report.json path), `review` (guided-review export), `engines`          |
@@ -99,7 +99,8 @@ answer you are unsure of goes to the user, not into the code.
 5. **Get fix guidance.** `fix_guidance { scanId, findingId }` joins the finding with its rule:
    why it matters (WCAG SCs with links), how to fix it with code, a correct-pattern example page,
    ordered steps, and the exact re-scan call (`verify.rescan`) for that page, state and viewport.
-   For a custom widget, `aria_pattern { name }` gives the keys it must support.
+   For a custom widget, `aria_pattern { name }` gives the keys it must support and what its
+   `aria-controls`, `aria-haspopup` and `aria-activedescendant` must point at.
    For a repo finding (from `scan_repo`), `fix_context { scanId, findingId }` gives everything to
    draft the patch: every finding at that line (fix them together in one change), each rule's
    guidance, correct-pattern code from Clear A11Y's sample repos and the source around the line.

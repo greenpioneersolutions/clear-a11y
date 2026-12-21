@@ -23,6 +23,7 @@ import {
 import { svgTextFiles } from './images-of-text/svg-files.js';
 import { checkPageLanguageSources } from './page-language/sources.js';
 import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
+import { checkAngularContextChanges } from './context-change/angular.js';
 
 /** One accessibility lint hit, before it becomes a Finding. */
 export interface LintMessage {
@@ -294,7 +295,13 @@ export async function lintRepo(
   // htmlAttrs.lang (#209 item 4).
   const sources = await checkPageLanguageSources(root, detection, config);
   messages.push(...sources.messages);
-  const files = [...new Set([...listed.files, ...templates.documents, ...sources.files])].sort();
+  // Angular templates' change and focus handlers, followed into the component class (#231): a
+  // repo-wide pass that needs no Angular packages, so it runs even when angularSkipped is set.
+  const ngChanges = await checkAngularContextChanges(root, detection, config);
+  messages.push(...ngChanges.messages);
+  const files = [
+    ...new Set([...listed.files, ...templates.documents, ...sources.files, ...ngChanges.files]),
+  ].sort();
   const truncated = listed.truncated || listed.tooLarge.length > 0;
   return { messages, errors, files, notices, truncated, angularSkipped };
 }

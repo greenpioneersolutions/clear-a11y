@@ -2,7 +2,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
-import { payloadArtifactSink, readBaseline } from './session.js';
+import type { PageLink } from '@clear-a11y/crawler';
+import type { PageLinksView } from '@clear-a11y/runner';
+import { payloadArtifactSink, readBaseline, recordPageLinks } from './session.js';
 
 describe('readBaseline', () => {
   it('returns the finding ids of a previous report.json', () => {
@@ -45,5 +47,37 @@ describe('payloadArtifactSink', () => {
     const path = await payloadArtifactSink(files).save('static/image alt', new Uint8Array([1, 2]));
     expect(path).toMatch(/^artifacts\/static-image-alt-[0-9a-f]{8}\.png$/);
     expect(files[path]).toBe('AQI=');
+  });
+});
+
+describe('recordPageLinks (2.4.2, #203 lead 2)', () => {
+  const links: PageLink[] = [{ href: 'http://a/returns', text: 'Returns and refunds' }];
+  const at = (url: string) => ({ url: () => url });
+
+  it('reads the links of each page once, whatever its query or fragment', async () => {
+    const log = new Map<string, PageLinksView>();
+    const read = vi.fn(async () => links);
+    await recordPageLinks(log, at('http://a/help/'), 'http://a/help/', () => true, read);
+    await recordPageLinks(log, at('http://a/help#faq'), 'http://a/help#faq', () => true, read);
+    await recordPageLinks(log, at('http://a/help?x=1'), 'http://a/help?x=1', () => true, read);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect([...log.values()]).toEqual([{ url: 'http://a/help/', links }]);
+  });
+
+  it('drops a read the test overtook: a navigation, a route change or a failed read', async () => {
+    const log = new Map<string, PageLinksView>();
+    const read = async () => links;
+    await recordPageLinks(log, at('http://a/help'), 'http://a/help', () => false, read);
+    await recordPageLinks(log, at('http://a/settings'), 'http://a/help', () => true, read);
+    await recordPageLinks(
+      log,
+      at('http://a/help'),
+      'http://a/help',
+      () => true,
+      async () => {
+        throw new Error('Execution context was destroyed');
+      },
+    );
+    expect(log.size).toBe(0);
   });
 });

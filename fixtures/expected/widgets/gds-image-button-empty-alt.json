@@ -1,0 +1,15 @@
+{
+  "page": "widgets/gds-image-button-empty-alt.html",
+  "title": "Site search: an image button with empty alt text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/gds-image-button-empty-alt#1",
+      "wcag": ["1.1.1", "4.1.2"],
+      "selector": "#search-go",
+      "layer": "static",
+      "description": "Seeded copy of the GDS audit row \"Buttons: Empty alt attribute on image button\": the search image button has alt=\"\", so it has no accessible name and screen readers announce only \"button\".",
+      "ruleId": "static/input-image-alt"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/click-not-focusable-composite-ok.html",
+  "title": "Delivery country: clickable options that arrow keys reach",
+  "correctPattern": true,
+  "issues": []
+}

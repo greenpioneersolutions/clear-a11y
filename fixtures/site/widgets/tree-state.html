@@ -27,6 +27,8 @@
               name.
            3. Down and Up Arrow move the selected look (the blue background) with focus, but
               aria-selected="true" stays on README.md.
+           Also a barrier: the selected look is only a pale blue background, with no border, weight
+           or icon, so the selected item is told apart by color alone (1.4.1).
            Keyboard navigation itself follows the ARIA Authoring Practices tree view pattern. -->
       <ul id="project" role="tree" aria-label="Project files">
         <li id="item-readme" role="treeitem" aria-selected="true" class="is-selected" tabindex="0">README.md</li>

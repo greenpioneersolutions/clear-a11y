@@ -454,3 +454,315 @@ describe('route titles: narrowed scans', () => {
     expect(Date.now() - started).toBeLessThan(500);
   });
 });
+
+describe('route titles: Nuxt', () => {
+  const nuxt = { '.': ['nuxt', 'vue'] };
+  const view = (h1: string, script = '') =>
+    `${script ? `<script setup>\n${script}\n</script>\n` : ''}<template><main><h1>${h1}</h1></main></template>\n`;
+
+  it('asks about pages that no useHead, layout or app.vue titles', async () => {
+    const { hits, files } = await run(
+      {
+        'pages/index.vue': view('Home', "useHead({ title: 'Home' });"),
+        'pages/orders.vue': view('Orders'),
+        'pages/catalog.vue': view('Catalog', "definePageMeta({ title: 'Catalog' });"),
+        'pages/help.vue': view('Help', "useSeoMeta({ title: 'Help' });"),
+        'layouts/default.vue': '<template><div><slot /></div></template>\n',
+      },
+      nuxt,
+    );
+    expect(hits).toEqual([
+      'pages/orders.vue:1 nuxt /orders',
+      'pages/catalog.vue:1 nuxt /catalog (stored)',
+    ]);
+    expect(files).toEqual([
+      'pages/catalog.vue',
+      'pages/help.vue',
+      'pages/index.vue',
+      'pages/orders.vue',
+    ]);
+  });
+
+  it('accepts a title from the layout, a parent page, app.vue, nuxt.config or an auto-imported component', async () => {
+    const quiet = async (files: Record<string, string>) => (await run(files, nuxt)).hits;
+    expect(
+      await quiet({
+        'pages/orders.vue': view('Orders'),
+        'layouts/default.vue':
+          "<script setup>\nuseHead({ titleTemplate: '%s | Shop', title: 'Shop' });\n</script>\n<template><slot /></template>\n",
+      }),
+    ).toEqual([]);
+    expect(
+      await quiet({
+        'pages/users.vue': '<template><Title>Users</Title><NuxtPage /></template>\n',
+        'pages/users/[id].vue': view('User'),
+      }),
+    ).toEqual([]);
+    expect(
+      await quiet({
+        'app/pages/orders.vue': view('Orders'),
+        'app/app.vue': '<template><Head><Title>Shop</Title></Head><NuxtPage /></template>\n',
+      }),
+    ).toEqual([]);
+    expect(
+      await quiet({
+        'pages/orders.vue': view('Orders'),
+        'nuxt.config.ts':
+          "export default defineNuxtConfig({ app: { head: { title: 'Shop' } } });\n",
+      }),
+    ).toEqual([]);
+    expect(
+      await quiet({
+        'pages/orders.vue': '<template><main><SeoHead page="orders" /></main></template>\n',
+        'components/SeoHead.vue':
+          "<script setup>\nconst props = defineProps(['page']);\nuseHead({ title: props.page });\n</script>\n<template><span /></template>\n",
+      }),
+    ).toEqual([]);
+    expect(
+      await quiet({
+        'pages/orders.vue': view('Orders', "usePageMeta('Orders');"),
+        'composables/page.ts': 'export function usePageMeta(t) { useHead({ title: t }); }\n',
+      }),
+    ).toEqual([]);
+  });
+
+  it('applies definePageMeta titles that app.vue reads, and respects layout: false', async () => {
+    expect(
+      (
+        await run(
+          {
+            'pages/catalog.vue': view('Catalog', "definePageMeta({ title: 'Catalog' });"),
+            'app.vue':
+              '<script setup>\nconst route = useRoute();\nwatch(() => route.meta.title, (t) => { document.title = String(t); });\n</script>\n<template><NuxtPage /></template>\n',
+          },
+          nuxt,
+        )
+      ).hits,
+    ).toEqual([]);
+    expect(
+      (
+        await run(
+          {
+            'pages/bare.vue': view('Bare', 'definePageMeta({ layout: false });'),
+            'layouts/default.vue':
+              "<script setup>\nuseHead({ title: 'Shop' });\n</script>\n<template><slot /></template>\n",
+          },
+          nuxt,
+        )
+      ).hits,
+    ).toEqual(['pages/bare.vue:1 nuxt /bare']);
+  });
+
+  it('stays quiet when an SEO module titles every page, and in packages without Nuxt', async () => {
+    expect(
+      (
+        await run(
+          {
+            'pages/orders.vue': view('Orders'),
+            'nuxt.config.ts': "export default defineNuxtConfig({ modules: ['@nuxtjs/seo'] });\n",
+          },
+          nuxt,
+        )
+      ).hits,
+    ).toEqual([]);
+    expect((await run({ 'pages/orders.vue': view('Orders') }, { '.': ['vue'] })).hits).toEqual([]);
+  });
+});
+
+describe('route titles: SvelteKit', () => {
+  const kit = { '.': ['@sveltejs/kit', 'svelte'] };
+
+  it('asks about a page with no <svelte:head> title when no layout sets one', async () => {
+    const { hits, files } = await run(
+      {
+        'src/routes/+layout.svelte': '<script>\n  import "../app.css";\n</script>\n<slot />\n',
+        'src/routes/+page.svelte':
+          '<svelte:head><title>Home | Shop</title></svelte:head>\n<h1>Home</h1>\n',
+        'src/routes/cart/+page.svelte': '<h1>Cart</h1>\n',
+        'src/routes/orders/+page.svelte':
+          "<script>\n  import Seo from '$lib/Seo.svelte';\n</script>\n<Seo />\n<h1>Orders</h1>\n",
+        'src/lib/Seo.svelte': '<svelte:head><title>Orders | Shop</title></svelte:head>\n',
+      },
+      kit,
+    );
+    expect(hits).toEqual(['src/routes/cart/+page.svelte:1 sveltekit /cart']);
+    expect(files).toEqual([
+      'src/routes/+page.svelte',
+      'src/routes/cart/+page.svelte',
+      'src/routes/orders/+page.svelte',
+    ]);
+  });
+
+  it('accepts a title from a layout, app.html or a server hook', async () => {
+    const page = { 'src/routes/(shop)/cart/+page.svelte': '<h1>Cart</h1>\n' };
+    expect(
+      (
+        await run(
+          {
+            ...page,
+            'src/routes/(shop)/+layout.svelte':
+              '<svelte:head><title>{$page.data.title}</title></svelte:head>\n<slot />\n',
+          },
+          kit,
+        )
+      ).hits,
+    ).toEqual([]);
+    expect(
+      (
+        await run(
+          {
+            ...page,
+            'src/app.html':
+              '<!doctype html>\n<html lang="en">\n<head><title>Shop</title>%sveltekit.head%</head>\n<body>%sveltekit.body%</body>\n</html>\n',
+          },
+          kit,
+        )
+      ).hits,
+    ).toEqual([]);
+  });
+});
+
+describe('route titles: React Router framework mode and Remix', () => {
+  const rr = { '.': ['react-router', '@react-router/dev'] };
+  const module = (name: string, extra = '') =>
+    `${extra}\nexport default function ${name}() {\n  return <main><h1>${name}</h1></main>;\n}\n`;
+
+  it('reads app/routes.ts and asks about route modules with no meta or <title>', async () => {
+    const { hits, files } = await run(
+      {
+        'app/root.tsx':
+          'import { Meta, Outlet } from \'react-router\';\nexport default function App() {\n  return <html lang="en"><head><Meta /></head><body><Outlet /></body></html>;\n}\n',
+        'app/routes.ts': [
+          "import { type RouteConfig, index, layout, prefix, route } from '@react-router/dev/routes';",
+          'export default [',
+          "  index('routes/home.tsx'),",
+          "  route('cart', 'routes/cart.tsx'),",
+          "  layout('routes/account-layout.tsx', [",
+          "    route('account/orders', 'routes/orders.tsx'),",
+          '  ]),',
+          "  ...prefix('help', [index('routes/help.tsx')]),",
+          "  route('api/stock', 'routes/stock.ts'),",
+          '] satisfies RouteConfig;',
+        ].join('\n'),
+        'app/routes/home.tsx': module(
+          'Home',
+          "export const meta = () => [{ title: 'Home | Shop' }];",
+        ),
+        'app/routes/cart.tsx': module('Cart'),
+        'app/routes/account-layout.tsx':
+          "import { Outlet } from 'react-router';\nexport default function AccountLayout() {\n  return <Outlet />;\n}\n",
+        'app/routes/orders.tsx': module('Orders'),
+        'app/routes/help.tsx': module(
+          'Help',
+          "export function meta() { return [{ title: 'Help' }]; }",
+        ),
+        'app/routes/stock.ts': 'export async function loader() { return Response.json([]); }\n',
+      },
+      rr,
+    );
+    expect(hits).toEqual([
+      'app/routes/cart.tsx:2 react-router-framework /cart',
+      'app/routes/orders.tsx:2 react-router-framework /account/orders',
+    ]);
+    expect(files).toContain('app/routes/home.tsx');
+    expect(files).not.toContain('app/routes/stock.ts');
+  });
+
+  it('reads flat routes and lets a parent route module or root cover its children', async () => {
+    const remix = { '.': ['@remix-run/react', '@remix-run/dev'] };
+    const { hits } = await run(
+      {
+        'app/root.tsx':
+          "import { Outlet } from '@remix-run/react';\nexport default function App() { return <Outlet />; }\n",
+        'app/routes/_index.tsx': module('Index', "export const meta = () => [{ title: 'Shop' }];"),
+        'app/routes/concerts.tsx': module(
+          'Concerts',
+          "export const meta = () => [{ title: 'Concerts' }];",
+        ),
+        'app/routes/concerts.$city.tsx': module('City'),
+        'app/routes/about/route.tsx': module('About'),
+      },
+      remix,
+    );
+    expect(hits).toEqual(['app/routes/about/route.tsx:2 react-router-framework /about']);
+    expect(
+      (
+        await run(
+          {
+            'app/root.tsx':
+              'export default function App() { return <html><head><title>Shop</title></head></html>; }\n',
+            'app/routes/about.tsx': module('About'),
+          },
+          remix,
+        )
+      ).hits,
+    ).toEqual([]);
+  });
+});
+
+describe('route titles: TanStack Router', () => {
+  const tan = { '.': ['@tanstack/react-router', 'react'] };
+  const root = (head = '') =>
+    `import { createRootRoute, HeadContent, Outlet } from '@tanstack/react-router';\nexport const Route = createRootRoute({${head}\n  component: () => <><HeadContent /><Outlet /></>,\n});\n`;
+  const fileRoute = (path: string, opts: string) =>
+    `import { createFileRoute } from '@tanstack/react-router';\nexport const Route = createFileRoute('${path}')({\n${opts}\n});\nfunction Page() { return <main><h1>Page</h1></main>; }\n`;
+
+  it('asks about file routes with no head title when the root sets none', async () => {
+    const { hits } = await run(
+      {
+        'src/routes/__root.tsx': root(),
+        'src/routes/index.tsx': fileRoute(
+          '/',
+          "  head: () => ({ meta: [{ title: 'Home | Shop' }] }),\n  component: Page,",
+        ),
+        'src/routes/cart.tsx': fileRoute('/cart', '  component: Page,'),
+        'src/routes/posts.tsx': fileRoute(
+          '/posts',
+          "  head: () => ({ meta: [{ title: 'Posts' }] }),\n  component: Page,",
+        ),
+        'src/routes/posts.$postId.tsx': fileRoute('/posts/$postId', '  component: Page,'),
+        'src/routes/_auth.tsx': fileRoute('/_auth', '  component: Page,'),
+        'src/routes/_auth.settings.tsx': fileRoute('/_auth/settings', '  component: Page,'),
+        'src/routeTree.gen.ts':
+          "import { createFileRoute } from '@tanstack/react-router';\nconst AboutLazy = createFileRoute('/about')();\n",
+      },
+      tan,
+    );
+    expect(hits).toEqual([
+      'src/routes/cart.tsx:2 tanstack-router /cart',
+      'src/routes/_auth.settings.tsx:2 tanstack-router /settings',
+    ]);
+  });
+
+  it('stays quiet when the root route sets a title, and reads code-based routes', async () => {
+    expect(
+      (
+        await run(
+          {
+            'src/routes/__root.tsx': root("\n  head: () => ({ meta: [{ title: 'Shop' }] }),"),
+            'src/routes/cart.tsx': fileRoute('/cart', '  component: Page,'),
+          },
+          tan,
+        )
+      ).hits,
+    ).toEqual([]);
+    const { hits } = await run(
+      {
+        'src/router.tsx': [
+          "import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';",
+          "import { About } from './About';",
+          'const rootRoute = createRootRoute();',
+          "const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });",
+          "const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: '/about', component: About });",
+          "const cartRoute = createRoute({ getParentRoute: () => rootRoute, path: '/cart', component: () => <h1>Cart</h1> });",
+          'function Home() { return <title>Home</title>; }',
+          'export const router = createRouter({ routeTree: rootRoute.addChildren([indexRoute, aboutRoute, cartRoute]) });',
+        ].join('\n'),
+        'src/About.tsx':
+          "export function About() { useDocumentTitle('About'); return <h1>About</h1>; }\n",
+      },
+      tan,
+    );
+    expect(hits).toEqual(['src/router.tsx:6 tanstack-router /cart']);
+  });
+});

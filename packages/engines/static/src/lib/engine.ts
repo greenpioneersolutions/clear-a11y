@@ -32,6 +32,11 @@ import {
   settlePopupOverlaps,
 } from './popup-questions.js';
 import { collectSvgTexts, settleSvgTextQuestions, svgTextQuestionSelectors } from './svg-text.js';
+import {
+  collectListboxSelects,
+  listboxSelectQuestionSelectors,
+  settleListboxSelectQuestions,
+} from './listbox-select.js';
 
 export { ENGINE_NAME };
 
@@ -160,6 +165,24 @@ async function withSvgText(page: Page, findings: Finding[]): Promise<Finding[]> 
 }
 
 /**
+ * Settles axe's contrast questions about list-box selects (`<select multiple>`, `size` above 1):
+ * the options lie over the select, so axe can't see behind it and asks on every page. The
+ * options' computed colours are measured instead (#231). When the page can't be read, the
+ * questions stay.
+ */
+async function withListboxSelects(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = listboxSelectQuestionSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const reads = await page.evaluate(collectListboxSelects, selectors).catch(() => undefined);
+  if (!reads) return findings;
+  return settleListboxSelectQuestions(
+    findings,
+    new Map(selectors.map((s, i) => [s, reads[i] ?? null])),
+  );
+}
+
+/**
  * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
  * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
  * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
@@ -201,9 +224,12 @@ export function createStaticEngine(): Engine {
         ),
         page,
       );
-      const findings = await withSvgText(
+      const findings = await withListboxSelects(
         ctx.page,
-        await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
+        await withSvgText(
+          ctx.page,
+          await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
+        ),
       );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);

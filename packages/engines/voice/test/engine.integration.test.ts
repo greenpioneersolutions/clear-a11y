@@ -60,8 +60,19 @@ describe('engine-voice (integration)', () => {
     'voice/no-match-unwired-ok.html',
     'voice/no-match-menu-shortcut-ok.html',
     'voice/no-match-cjk-ok.html',
+    // A link named by its address, or a field whose aria-label replaces its label, done right (#205).
+    'voice/no-match-url-name-ok.html',
+    'voice/no-match-field-label-ok.html',
+    // Single letters on an A-Z index, and logo links whose pictures show their names (#205).
+    'voice/no-visible-label-letters-ok.html',
+    'voice/no-visible-label-pictures-ok.html',
   ])('stays silent on the correct pattern %s', async (page) => {
     expect(summary(await scanFixture(page))).toEqual([]);
+  });
+
+  it('does not call links and a button drawn as pictures of their words icon-only', async () => {
+    // They are 1.4.5 questions (at/image-of-text); a voice user reads and says the pictured words.
+    expect(summary(await scanFixture('at/image-of-text.html'))).toEqual([]);
   });
 
   it('gives the evidence a person needs: the command, the label and what it reached', async () => {

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bike shop: filters wired the way app frameworks often wire them</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      label { font-weight: 600; }
+      .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      .check label { font-weight: 400; }
+      ul { padding-left: 20px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>City bikes</h1>
+      <!-- Seeded barriers (SC 3.2.2): three controls written the way single-page apps often write
+           them. Each one acts as soon as its value changes; there is no Apply button and no text
+           that says so.
+           1. #sort: a React-style onChange handler that calls the router's navigate(), which
+              pushes a new URL with the history API (React Router, Next.js router.push).
+           2. #in-stock: a Vue-style @change handler that submits the filter form (F36).
+           3. #per-page: a change handler that reloads the page with a new query string. -->
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value="popular" selected>Most popular</option>
+          <option value="price">Lowest price</option>
+          <option value="new">Newest</option>
+        </select>
+      </div>
+      <form id="filters" action="context-change-on-input-frameworks.html" method="get">
+        <div class="field check">
+          <input type="checkbox" id="in-stock" name="in-stock" value="yes" />
+          <label for="in-stock">Only bikes in stock</label>
+        </div>
+      </form>
+      <div class="field">
+        <label for="per-page">Bikes per page</label>
+        <select id="per-page" name="per-page">
+          <option value="12" selected>12</option>
+          <option value="24">24</option>
+          <option value="48">48</option>
+        </select>
+      </div>
+      <h2>Bikes</h2>
+      <ul id="bikes">
+        <li id="bike-1">Commuter, 7 gears</li>
+        <li id="bike-2">Folding bike, 3 gears</li>
+        <li id="bike-3">Cargo bike, electric</li>
+      </ul>
+    </main>
+    <script>
+      // Values in the URL come from these lists, not from page text.
+      const SORTS = ['popular', 'price', 'new'];
+      const PER_PAGE = ['12', '24', '48'];
+
+      // 1. What a React component with React Router does:
+      //    <select onChange={(e) => navigate(`?sort=${e.target.value}`)}>
+      //    navigate() pushes a new URL and renders another route.
+      function navigate(search) {
+        history.pushState({}, '', search);
+      }
+      document.getElementById('sort').addEventListener('change', (event) => {
+        navigate('?sort=' + (SORTS[event.target.selectedIndex] || SORTS[0]));
+      });
+
+      // 2. What a Vue template does:
+      //    <input type="checkbox" v-model="inStock" @change="form.requestSubmit()">
+      document.getElementById('in-stock').addEventListener('change', () => {
+        document.getElementById('filters').requestSubmit();
+      });
+
+      // 3. A jump list: the page reloads with the new query string.
+      document.getElementById('per-page').addEventListener('change', (event) => {
+        window.location.search = '?per-page=' + (PER_PAGE[event.target.selectedIndex] || PER_PAGE[0]);
+      });
+    </script>
+  </body>
+</html>

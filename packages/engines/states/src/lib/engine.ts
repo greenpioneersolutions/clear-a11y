@@ -79,6 +79,7 @@ import { collectCharts, type ChartRaw } from './chart-in-page.js';
 import { besideGrayscale, grayscaleTest } from './grayscale.js';
 import { decodePng, encodePng, type RgbaImage } from './png.js';
 import { dominantColors } from './canvas-colors.js';
+import { installCanvasStrokeRecorder, type CanvasStroke } from './canvas-strokes.js';
 import {
   chartColorOnlyRule,
   detectCanvasChartColorOnly,
@@ -745,8 +746,12 @@ function canvasChartWords(chart: ChartRaw, hit: CanvasChartHit) {
       : '';
   const table = hit.table ? ' A data table next to the chart may carry the same values.' : '';
   const title = chart.name ? `The chart "${chart.name}"` : 'This chart';
+  const styles =
+    hit.lineStyles === 'same'
+      ? " The page drew these lines with the same line style and width. The engine can't read markers, patterns or labels drawn on a canvas."
+      : " The engine can't read line styles, markers, patterns or labels drawn on a canvas.";
   return {
-    message: `${title} is drawn on a canvas in ${hit.colors.length} colours (${names.join(', ')}) that look alike in grayscale: ${colorName(pair.a)} and ${colorName(pair.b)} are ${pair.ratio}:1 apart in lightness, under 3:1.${legend}${table} The engine can't read line styles, markers, patterns or labels drawn on a canvas. If only colour tells the series apart, people who can't tell the colours apart can't tell which series is which.`,
+    message: `${title} is drawn on a canvas in ${hit.colors.length} colours (${names.join(', ')}) that look alike in grayscale: ${colorName(pair.a)} and ${colorName(pair.b)} are ${pair.ratio}:1 apart in lightness, under 3:1.${legend}${table}${styles} If only colour tells the series apart, people who can't tell the colours apart can't tell which series is which.`,
     question: `This chart is drawn on a canvas, and its colours look alike in grayscale. Can someone who doesn't see colour tell its series apart, from line styles, markers, patterns or labels on the chart, a table or text next to it?`,
   };
 }
@@ -777,57 +782,134 @@ async function canvasPixels(ex: Explorer, selector: string): Promise<RgbaImage |
   return decodePng(png);
 }
 
-/** States/chart-color-only on a canvas chart: its colours read from a screenshot. */
-async function checkCanvasChart(ex: Explorer, chart: ChartRaw): Promise<void> {
-  let colors: string[];
+/** The colours a canvas chart paints, read from a screenshot; undefined when they can't be read. */
+async function canvasColors(ex: Explorer, chart: ChartRaw): Promise<string[] | undefined> {
   try {
     const img = await canvasPixels(ex, chart.selector);
-    if (!img) return;
-    colors = dominantColors(img).map((c) => c.color);
+    return img ? dominantColors(img).map((c) => c.color) : undefined;
   } catch (err) {
     ex.ctx.log.debug('states: could not read a canvas chart', { error: String(err) });
-    return;
+    return undefined;
   }
-  const hit = detectCanvasChartColorOnly({
-    colors,
-    legend: chart.legend,
-    table: chart.table,
-    chartLike: chart.chartLike,
-  });
-  if (!hit) return;
-  const words = canvasChartWords(chart, hit);
-  await keepColor(
-    ex,
-    finding(ex, chartColorOnlyRule, {
-      tier: hit.tier,
-      state: 'default',
-      selector: chart.selector,
-      ...(chart.name ? { name: chart.name } : {}),
-      message: words.message,
-      html: chart.html,
-      question: words.question,
-      data: {
-        drawing: 'canvas',
-        colors: hit.colors,
-        legend: hit.legend,
-        keys: hit.keys,
-        table: hit.table,
-        canvasColors: colors,
-        grayscale: {
-          grays: hit.grayscale.grays,
-          ratio: hit.grayscale.minRatio,
-          survives: hit.grayscale.survives,
-          collapsed: hit.grayscale.collapsed,
-        },
+}
+
+/** How long to wait for a chart to draw after the load (charts often draw on later frames). */
+const STROKE_WAIT_MS = 500;
+
+/**
+ * The line styles the page stroked on each canvas (`installCanvasStrokeRecorder`): loads the page
+ * again with the recorder, once, and reads what each canvas drew, waiting up to half a second for
+ * the first lines. Only called when a canvas chart would be reported, so most pages don't load
+ * again. Undefined when the page can't be loaded or read: line styles stay unknown.
+ */
+async function canvasStrokes(
+  ex: Explorer,
+  selectors: string[],
+): Promise<CanvasStroke[][] | undefined> {
+  let script: { dispose(): Promise<void> } | undefined;
+  try {
+    script = await ex.page.addInitScript(installCanvasStrokeRecorder);
+    await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+    ex.dirty = false;
+    return await ex.page.evaluate(
+      async ({ selectors, waitMs }) => {
+        const read = () =>
+          selectors.map((s) => {
+            const el = window.__clearA11y?.query(s) ?? null;
+            return el && window.__clearA11yCanvasStrokes
+              ? window.__clearA11yCanvasStrokes.strokes(el)
+              : [];
+          });
+        let out = read();
+        for (let waited = 0; waited < waitMs && out.some((t) => t.length === 0); waited += 100) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          out = read();
+        }
+        return out;
       },
-    }),
-  );
+      { selectors, waitMs: STROKE_WAIT_MS },
+    );
+  } catch (err) {
+    ex.dirty = true;
+    ex.ctx.log.debug('states: could not record canvas line styles', { error: String(err) });
+    return undefined;
+  } finally {
+    await script?.dispose().catch(() => undefined);
+  }
+}
+
+/**
+ * States/chart-color-only on canvas charts: their colours read from a screenshot; then, for the
+ * canvases that look reportable, the line styles the page drew with, so a dashed series next to a
+ * solid one (G111) is not reported.
+ */
+async function checkCanvasCharts(ex: Explorer, charts: readonly ChartRaw[]): Promise<void> {
+  const candidates: { chart: ChartRaw; colors: string[] }[] = [];
+  for (const chart of charts) {
+    if (outOfTime(ex)) break;
+    const colors = await canvasColors(ex, chart);
+    if (!colors) continue;
+    const input = {
+      colors,
+      legend: chart.legend,
+      table: chart.table,
+      chartLike: chart.chartLike,
+    };
+    if (detectCanvasChartColorOnly(input)) candidates.push({ chart, colors });
+  }
+  if (candidates.length === 0) return;
+  const strokes = outOfTime(ex)
+    ? undefined
+    : await canvasStrokes(
+        ex,
+        candidates.map((c) => c.chart.selector),
+      );
+  for (const [i, { chart, colors }] of candidates.entries()) {
+    const drawn = strokes?.[i];
+    const hit = detectCanvasChartColorOnly({
+      colors,
+      legend: chart.legend,
+      table: chart.table,
+      chartLike: chart.chartLike,
+      ...(drawn ? { strokes: drawn } : {}),
+    });
+    if (!hit) continue;
+    const words = canvasChartWords(chart, hit);
+    await keepColor(
+      ex,
+      finding(ex, chartColorOnlyRule, {
+        tier: hit.tier,
+        state: 'default',
+        selector: chart.selector,
+        ...(chart.name ? { name: chart.name } : {}),
+        message: words.message,
+        html: chart.html,
+        question: words.question,
+        data: {
+          drawing: 'canvas',
+          colors: hit.colors,
+          legend: hit.legend,
+          keys: hit.keys,
+          table: hit.table,
+          canvasColors: colors,
+          lineStyles: hit.lineStyles,
+          ...(drawn ? { strokes: drawn.slice(0, 20) } : {}),
+          grayscale: {
+            grays: hit.grayscale.grays,
+            ratio: hit.grayscale.minRatio,
+            survives: hit.grayscale.survives,
+            collapsed: hit.grayscale.collapsed,
+          },
+        },
+      }),
+    );
+  }
 }
 
 /**
  * On the default page: charts whose series only colour tells apart, with colours that look alike
  * in grayscale (states/chart-color-only, SC 1.4.1, G111). SVG charts and HTML bar charts are read
- * from their markup, canvas charts from their pixels.
+ * from their markup, canvas charts from their pixels and the line styles the page stroked them with.
  */
 async function checkCharts(ex: Explorer): Promise<void> {
   if (outOfTime(ex)) return;
@@ -839,10 +921,7 @@ async function checkCharts(ex: Explorer): Promise<void> {
     return;
   }
   for (const chart of charts) {
-    if (chart.drawing === 'canvas') {
-      if (!outOfTime(ex)) await checkCanvasChart(ex, chart);
-      continue;
-    }
+    if (chart.drawing === 'canvas') continue;
     const hit = detectChartColorOnly(chart);
     if (!hit) continue;
     const words = chartWords(chart, hit);
@@ -882,6 +961,11 @@ async function checkCharts(ex: Explorer): Promise<void> {
       }),
     );
   }
+  // Last: the line styles of canvas charts may need the page loaded again.
+  await checkCanvasCharts(
+    ex,
+    charts.filter((c) => c.drawing === 'canvas'),
+  );
 }
 
 /** Submits each form empty and with invalid values, then checks how errors are identified. */
@@ -1191,6 +1275,7 @@ const INPUT_ACTION: Record<string, string> = {
   combobox: 'Choosing',
   listbox: 'Choosing',
   slider: 'Moving',
+  date: 'Changing the date or time in',
 };
 
 /** Where the warning text was found, for the question. */
@@ -1288,9 +1373,11 @@ function inputFinding(
       ? ` the option "${option}" in`
       : '';
   const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
+  const verb = input.multiple ? 'Also choosing' : (INPUT_ACTION[input.kind] ?? 'Changing');
+  const to = input.kind === 'date' && obs.typed ? ` to ${obs.typed}` : '';
   const action = obs.selected
     ? `Pressing Down Arrow on ${label} while its list is closed (it selects "${obs.selected.label}")`
-    : `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}${keys}`;
+    : `${verb}${value} ${label}${to}${keys}`;
   const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
   const what = describeInputChange(change);
   const notice = warned
@@ -1309,7 +1396,8 @@ function inputFinding(
       ...(change.detail ? { detail: change.detail } : {}),
       control: input.kind,
       ...(input.aria ? { aria: true } : {}),
-      value: obs.selected?.value ?? obs.chosen ?? input.value,
+      ...(input.multiple ? { multiple: true } : {}),
+      value: obs.selected?.value ?? obs.chosen ?? obs.typed ?? input.value,
       ...(obs.keys?.length ? { keys: obs.keys } : {}),
       ...(obs.selected ? { arrowDown: true } : {}),
       ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
@@ -1456,8 +1544,9 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
 }
 
 /**
- * SC 3.2.2: changes each form control without submitting (choose another option, toggle a
- * checkbox, switch or radio, type into a field and leave it, step a slider; native controls and
+ * SC 3.2.2: changes each form control without submitting (choose another option or one more in a
+ * multi-select, toggle a checkbox, switch or radio, type into a field and leave it, step a date
+ * field or a slider with the arrow keys; native controls and
  * custom ones built with ARIA roles) on a fresh, route-guarded page and looks for a change of
  * context: a submitted form, a navigation, a new window, a modal, moved focus, or most of the page
  * replaced. When the page has form controls in hidden content, it also opens the states that show

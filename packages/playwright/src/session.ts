@@ -2,17 +2,19 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import type { ArtifactSink, Page } from '@clear-a11y/browser';
 import { checkedRecords, stableHash, type Finding, type Tier } from '@clear-a11y/core';
-import { TitleRecorder, type TitleStep } from '@clear-a11y/crawler';
+import { readPageLinks, TitleRecorder, type PageLink, type TitleStep } from '@clear-a11y/crawler';
 import { checkStatusMessages } from '@clear-a11y/engine-at';
 import { parseScanResult } from '@clear-a11y/reporter';
 import {
   incompleteFamiliesField,
+  pageKey,
   scanLivePage,
   staleTitleFindings,
   titleChecksSelected,
   titleViewsOfSteps,
   viewportOf,
   type LivePageScanResult,
+  type PageLinksView,
 } from '@clear-a11y/runner';
 import {
   ATTACHMENT_CONTENT_TYPE,
@@ -102,6 +104,26 @@ export function payloadArtifactSink(files: Record<string, string>): ArtifactSink
   };
 }
 
+/**
+ * Reads the links a page shows, once per page (`pageKey`), into `log` (2.4.2, #203 lead 2). The
+ * reporter gives each page the text of links on the other pages of the run that point at it, as
+ * evidence for its title (`incomingLinkTitlePass`). A read the test overtook (it navigated or
+ * changed route meanwhile) is dropped: those links belong to another view. Read-only.
+ */
+export async function recordPageLinks(
+  log: Map<string, PageLinksView>,
+  page: Pick<Page, 'url'>,
+  url: string,
+  isCurrent: () => boolean,
+  read: () => Promise<PageLink[]>,
+): Promise<void> {
+  const key = pageKey(url);
+  if (log.has(key)) return;
+  const links = await read().catch(() => undefined);
+  if (!links || !isCurrent() || pageKey(page.url()) !== key) return;
+  log.set(key, { url, links });
+}
+
 const scannable = (url: string) => /^(https?|file):/.test(url);
 const withoutHash = (url: string) => url.split('#')[0] ?? url;
 
@@ -122,6 +144,8 @@ export class A11ySession {
   private stopListening: () => void = () => undefined;
   /** Title steps per page the test scanned (the test's page, popups), for the 2.4.2 title checks. */
   private readonly titles = new Map<Page, TitleRecorder>();
+  /** The links of each page the test's title steps went through, by `pageKey`. */
+  private readonly links = new Map<string, PageLinksView>();
 
   constructor(
     private readonly page: Page,
@@ -239,6 +263,7 @@ export class A11ySession {
     await this.queue;
     const steps: TitleStep[] = [...this.titles.values()].flatMap((r) => r.steps());
     if (steps.length) this.payload.titleViews = titleViewsOfSteps(steps);
+    if (this.links.size) this.payload.pageLinks = [...this.links.values()];
     if (this.payload.pages.length) {
       await this.testInfo.attach(ATTACHMENT_NAME, {
         body: JSON.stringify(this.payload),
@@ -310,8 +335,9 @@ export class A11ySession {
 
   /**
    * Records the page's title as a step of the test's flow (2.4.2), when engine-at is part of the
-   * scan. A client-side route change from the step before that kept the old title is recorded
-   * as `at/page-title-route-unchanged`, and returned. Read-only: it never changes the test's page.
+   * scan, and the first time a page is recorded, the links it shows (`recordPageLinks`). A
+   * client-side route change from the step before that kept the old title is recorded as
+   * `at/page-title-route-unchanged`, and returned. Read-only: it never changes the test's page.
    */
   private async recordTitle(
     page: Page,
@@ -326,12 +352,15 @@ export class A11ySession {
     const before = recorder.steps().at(-1);
     const viewport = await viewportOf(page).catch(() => undefined);
     if (!viewport) return [];
+    const isCurrent = () =>
+      !page.isClosed() && (navigation === undefined || navigation === this.navigations);
     const step = await recorder.record(page, {
       viewport: viewport.name,
       ...(options.state ? { state: options.state } : {}),
-      isCurrent: () =>
-        !page.isClosed() && (navigation === undefined || navigation === this.navigations),
+      isCurrent,
     });
+    if (step)
+      await recordPageLinks(this.links, page, step.url, isCurrent, () => readPageLinks(page));
     const stale = before && step ? staleTitleFindings([before, step]) : [];
     this.payload.findings.push(...stale);
     this.payload.known.push(...stale.filter((f) => this.baseline.has(f.id)).map((f) => f.id));

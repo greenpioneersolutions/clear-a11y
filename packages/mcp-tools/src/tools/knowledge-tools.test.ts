@@ -2,10 +2,11 @@ import { createFinding, summarize, type Finding, type ScanResult } from '@clear-
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { KNOWLEDGE } from '@clear-a11y/knowledge';
+import { KNOWLEDGE, listPatterns } from '@clear-a11y/knowledge';
 import { z } from 'zod';
 import {
   ariaPatternInput,
+  ariaPatternOutput,
   checkWidgetInput,
   MAX_WIDGET_SNIPPET,
   explainRuleInput,
@@ -143,6 +144,29 @@ describe('knowledge tools', () => {
   it('aria_pattern returns a contract, and lists known widgets for an unknown name', () => {
     expect(runAriaPattern('tabs').checks.length).toBeGreaterThan(0);
     expect(() => runAriaPattern('carousel')).toThrow(/Known widgets: tabs, menu-button/);
+  });
+
+  it('aria_pattern lists what each relationship must point at, with an example the check accepts', () => {
+    const tabs = runAriaPattern('tabs');
+    expect(tabs.relationships).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          attributes: ['aria-controls'],
+          on: 'role="tab"',
+          pointsAt: ['tabpanel'],
+          tier: 'likely',
+          kind: 'tab-controls-not-tabpanel',
+        }),
+      ]),
+    );
+    expect(tabs.rules.map((r) => r.id)).toContain('widgets/widget-relationships');
+    expect(runAriaPattern('dialog').relationships[0]?.pointsAt).toEqual(['dialog', 'alertdialog']);
+    expect(runAriaPattern('slider').relationships).toEqual([]);
+    // The examples are the engine's: check_widget finds nothing wrong in any of them.
+    for (const { kind } of listPatterns())
+      for (const r of runAriaPattern(kind).relationships)
+        expect(runCheckWidget(r.example).problems, `${kind} ${r.kind}`).toEqual([]);
+    expect(z.object(ariaPatternOutput).safeParse(runAriaPattern('combobox')).success).toBe(true);
   });
 
   it('check_widget reports widget parts that point at the wrong roles, with lines', () => {

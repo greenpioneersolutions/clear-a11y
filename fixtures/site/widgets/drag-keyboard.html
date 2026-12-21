@@ -14,7 +14,9 @@
       .column { flex: 1; min-width: 0; max-width: 260px; }
       .cards { min-height: 48px; }
       .card { display: flex; gap: 8px; align-items: center; }
-      .handle { display: inline-block; min-width: 24px; padding: 4px 8px; border: 1px solid #767676; cursor: grab; background: #fff; touch-action: none; }
+      /* flex-shrink: 0 keeps the handle as wide as its text: with min-width alone the flex row
+         squeezed it, and with text enlarged to 200% "Move" ran into the card title (1.4.4). */
+      .handle { display: inline-block; flex-shrink: 0; min-width: 24px; padding: 4px 8px; border: 1px solid #767676; cursor: grab; background: #fff; touch-action: none; }
       .track { position: relative; width: 240px; height: 8px; margin: 24px 0; background: #767676; }
       .thumb { position: absolute; top: -10px; left: 0; width: 28px; height: 28px; border-radius: 50%; background: #1a4f8b; cursor: grab; touch-action: none; }
       .drop { max-width: 420px; padding: 24px; border: 2px dashed #767676; }

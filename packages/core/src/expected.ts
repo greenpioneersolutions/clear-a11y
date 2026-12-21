@@ -17,8 +17,38 @@ export const ExpectedIssueSchema = z.object({
   state: z.string().optional(),
   /** Where this expectation comes from (external suites: a link into the source's published list). */
   source: z.string().optional(),
+  /**
+   * What kind of barrier this is within its primary criterion, for split recall in the benchmark
+   * report (#204, #208): one of `RECALL_KINDS[<primary criterion>]`. Omitted = "other".
+   */
+  kind: z.string().optional(),
 });
 export type ExpectedIssue = z.infer<typeof ExpectedIssueSchema>;
+
+/**
+ * The kinds that split a criterion's recall in the benchmark report, with their labels, in report
+ * order (#204, #208). An expected issue whose primary criterion is listed here should have a
+ * `kind`; issues without one count as "other".
+ */
+export const RECALL_KINDS = {
+  /** 4.1.3: the action that shows the status message (#204 item 4). */
+  '4.1.3': {
+    press: 'Button press',
+    submit: 'Form submit',
+    input: 'Typing in a field',
+    change: 'Changing a select or checkbox',
+    load: 'Loading that finishes',
+    timer: 'Timer',
+  },
+  /** 1.3.5: what is wrong with the field's autocomplete token (#208 item 5). */
+  '1.3.5': {
+    missing: 'Missing token',
+    off: 'Token turned off',
+    wrong: 'Valid token, wrong purpose',
+    conflicting: 'Tokens that contradict each other',
+    invalid: 'Invalid token',
+  },
+} as const satisfies Record<string, Record<string, string>>;
 
 export const ExpectedPageSchema = z.object({
   $schema: z.string().optional(),
@@ -34,6 +64,12 @@ export const ExpectedPageSchema = z.object({
   scope: z.array(z.string()).min(1).optional(),
   /** Where this page's expectations come from (external suites). */
   source: z.string().optional(),
+  /**
+   * A group the benchmark also scores on its own, so recall and precision can be read per group
+   * (#187). W3C ACT examples are "objective" or "subjective": whether their rule's outcome needs
+   * human judgment (fixtures/external/act-rules/rule-groups.json). Omitted = no group.
+   */
+  group: z.string().optional(),
 });
 export type ExpectedPage = z.infer<typeof ExpectedPageSchema>;
 

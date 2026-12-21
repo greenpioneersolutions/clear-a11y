@@ -97,22 +97,22 @@ What is different from the local server:
 
 ## Tools at a glance
 
-| Tool            | What it does                                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `scan_url`      | Scans up to 10 URLs (optional same-origin crawl, ≤ 50 pages). Returns a `scanId`, counts and the top 20 findings. |
-| `scan_repo`     | Lints a local repo; findings carry file and line.                                                                 |
-| `scan_app`      | Scans a native Android or iOS app, screen by screen, through Appium on your machine. Local server only.           |
-| `keyboard_walk` | Returns the real Tab order: stops, backward jumps, cycles.                                                        |
-| `get_findings`  | Filters and pages through findings; `detail: true` adds evidence.                                                 |
-| `get_report`    | Writes markdown, JSON, SARIF or HTML and returns the path (small text reports inline).                            |
-| `fix_guidance`  | Joins one finding with its rule's fix: code example, correct-pattern page, steps and the re-scan that verifies.   |
-| `fix_context`   | For a `scan_repo` finding: every finding at that line, guidance, correct-pattern code and the numbered source.    |
-| `explain_rule`  | Explains a rule: what it checks, why it matters, who it affects, how to fix it with code, how to verify.          |
-| `lookup_wcag`   | Looks up WCAG 2.2 criteria: level, Understanding link, the rules that test them and automated coverage.           |
-| `aria_pattern`  | The keyboard contract Clear A11Y tests for a widget (tabs, menus, combobox, dialog...) and the APG link.          |
-| `check_widget`  | Checks a component's HTML or JSX for widget parts that point at the wrong roles, offline, before the code lands.  |
-| `list_rules`    | Lists rules by engine, WCAG criterion, tier, source or text.                                                      |
-| `retest`        | Re-checks every finding of an earlier scan or report.json and says which are fixed, still open or changed.        |
+| Tool            | What it does                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scan_url`      | Scans up to 10 URLs (optional same-origin crawl, ≤ 50 pages). Returns a `scanId`, counts and the top 20 findings.                                         |
+| `scan_repo`     | Lints a local repo; findings carry file and line.                                                                                                         |
+| `scan_app`      | Scans a native Android or iOS app, screen by screen, through Appium on your machine. Local server only.                                                   |
+| `keyboard_walk` | Returns the real Tab order: stops, backward jumps, cycles.                                                                                                |
+| `get_findings`  | Filters and pages through findings; `detail: true` adds evidence.                                                                                         |
+| `get_report`    | Writes markdown, JSON, SARIF or HTML and returns the path (small text reports inline).                                                                    |
+| `fix_guidance`  | Joins one finding with its rule's fix: code example, correct-pattern page, steps and the re-scan that verifies.                                           |
+| `fix_context`   | For a `scan_repo` finding: every finding at that line, guidance, correct-pattern code and the numbered source.                                            |
+| `explain_rule`  | Explains a rule: what it checks, why it matters, who it affects, how to fix it with code, how to verify.                                                  |
+| `lookup_wcag`   | Looks up WCAG 2.2 criteria: level, Understanding link, the rules that test them and automated coverage.                                                   |
+| `aria_pattern`  | The keyboard contract Clear A11Y tests for a widget (tabs, menus, combobox, dialog...), what each relationship attribute must point at, and the APG link. |
+| `check_widget`  | Checks a component's HTML or JSX for widget parts that point at the wrong roles, offline, before the code lands.                                          |
+| `list_rules`    | Lists rules by engine, WCAG criterion, tier, source or text.                                                                                              |
+| `retest`        | Re-checks every finding of an earlier scan or report.json and says which are fixed, still open or changed.                                                |
 
 Resources: `clear-a11y://skill`, `clear-a11y://scans/{scanId}`, `clear-a11y://rules/{ruleId}` and `clear-a11y://wcag/{sc}`.
 

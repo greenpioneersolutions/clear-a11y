@@ -62,4 +62,17 @@ describe('knowledge index drift', () => {
     for (const p of KNOWLEDGE.patterns)
       for (const id of p.ruleIds) expect(byId.has(id), id).toBe(true);
   });
+
+  it('lists the same widget relationships the engine checks', () => {
+    for (const p of KNOWLEDGE.patterns) {
+      const contract = KEYBOARD_CONTRACTS[p.kind as keyof typeof KEYBOARD_CONTRACTS];
+      expect(p.relationships, p.kind).toEqual(
+        (contract.relationships ?? []).map(({ counterexample: _c, ...r }) => ({
+          ...r,
+          attributes: [...r.attributes],
+          pointsAt: [...r.pointsAt],
+        })),
+      );
+    }
+  });
 });

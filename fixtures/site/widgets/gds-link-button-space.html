@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: a link with role=button that Space does not follow</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      .button { display: inline-block; padding: 10px 16px; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; text-decoration: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your basket</h1>
+      <p>One pair of trail running shoes, size 42.</p>
+      <!-- Seeded copy of the GDS accessibility tool audit row "Keyboard Access: Link with a
+           role=button does not work with space bar"
+           (https://alphagov.github.io/accessibility-tool-audit/test-cases.html#keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar).
+           Screen readers announce a button, so users press Space, but only Enter follows a link
+           (WCAG 2.1.1, 4.1.2). -->
+      <p><a id="continue" class="button" href="ok.html" role="button">Continue to delivery</a></p>
+    </main>
+  </body>
+</html>

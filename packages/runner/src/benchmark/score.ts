@@ -1,6 +1,7 @@
 import { compareSc, layerOf, type ExpectedPage, type Finding, type Tier } from '@clear-a11y/core';
 import { tallyCriteria, uncitedCriteria, type CriterionTally } from './criteria.js';
 import { findingMatchesIssue } from './match.js';
+import { createKindTally } from './split-recall.js';
 import {
   createIssueTypeTally,
   createTierTally,
@@ -8,7 +9,7 @@ import {
   namesInstance,
   questionsPerPage,
 } from './tier-metrics.js';
-import type { BenchmarkResult, Ratio } from './types.js';
+import type { BenchmarkResult, GroupResult, Ratio } from './types.js';
 
 const ratio = (expected: number, matched: number): Ratio => ({
   expected,
@@ -34,7 +35,12 @@ function sortKeys<T>(
 export function scoreBenchmark(
   expected: readonly ExpectedPage[],
   findingsByPage: ReadonlyMap<string, readonly Finding[]>,
-  options: { label?: string; now?: Date } = {},
+  options: {
+    label?: string;
+    now?: Date;
+    /** Score each page group on its own too (`byGroup`). Default true. */
+    groups?: boolean;
+  } = {},
 ): BenchmarkResult {
   const bySc: CriterionTally = {};
   const byLayer: Record<string, { e: number; m: number }> = {};
@@ -54,6 +60,7 @@ export function scoreBenchmark(
   const noisyPages = new Set<string>();
   const tiers = createTierTally();
   const issueTypes = createIssueTypeTally();
+  const kinds = createKindTally();
   const questions: Array<[string, number]> = [];
   let instances = 0;
   let instancesMatched = 0;
@@ -111,6 +118,7 @@ export function scoreBenchmark(
       const hits = findings.filter((f) => findingMatchesIssue(f, issue));
       const uncited = uncitedCriteria(tallyCriteria(bySc, issue.wcag, hits));
       issueTypes.add(page.page, issue, hits.length > 0);
+      kinds.add(issue, hits);
       if (namesInstance(issue)) {
         instances++;
         if (hits.length) instancesMatched++;
@@ -141,6 +149,12 @@ export function scoreBenchmark(
     }
   }
 
+  const recallByKind = kinds.summary();
+  const byGroup =
+    options.groups !== false && expected.some((p) => p.group)
+      ? scoreGroups(expected, findingsByPage, options.now)
+      : undefined;
+
   return {
     generatedAt: (options.now ?? new Date()).toISOString(),
     ...(options.label ? { label: options.label } : {}),
@@ -161,6 +175,8 @@ export function scoreBenchmark(
     questionsPerPage: questionsPerPage(questions),
     instanceRecall: instanceRecall(instances, instancesMatched, expectedIssues - instances),
     issueTypeRecall: issueTypes.summary(),
+    ...(Object.keys(recallByKind).length ? { recallByKind } : {}),
+    ...(byGroup ? { byGroup } : {}),
     bySc: sortKeys(
       Object.fromEntries(Object.entries(bySc).map(([k, v]) => [k, ratio(v.e, v.m)])),
       compareSc,
@@ -177,4 +193,38 @@ export function scoreBenchmark(
     correctPatternPagesWithNoise: noisyPages.size,
     ...(expected.some((p) => p.scope) ? { outsideScope } : {}),
   };
+}
+
+/**
+ * Scores each page group on its own (#187): the same scoring as the whole run, on the pages of
+ * that group only. Groups are listed A–Z; pages without a group are in none.
+ */
+function scoreGroups(
+  expected: readonly ExpectedPage[],
+  findingsByPage: ReadonlyMap<string, readonly Finding[]>,
+  now: Date | undefined,
+): Record<string, GroupResult> {
+  const groups = [...new Set(expected.flatMap((p) => (p.group ? [p.group] : [])))].sort();
+  return Object.fromEntries(
+    groups.map((group) => {
+      const r = scoreBenchmark(
+        expected.filter((p) => p.group === group),
+        findingsByPage,
+        { now, groups: false },
+      );
+      const result: GroupResult = {
+        pages: r.pages,
+        correctPatternPages: r.correctPatternPages,
+        expectedIssues: r.expectedIssues,
+        matchedIssues: r.matchedIssues,
+        recall: r.recall,
+        violation: r.violation,
+        precisionByTier: r.precisionByTier as GroupResult['precisionByTier'],
+        correctPatternNoise: r.correctPatternNoise.length,
+        correctPatternPagesWithNoise: r.correctPatternPagesWithNoise ?? 0,
+        bySc: r.bySc,
+      };
+      return [group, result];
+    }),
+  );
 }

@@ -155,6 +155,15 @@ Sometimes a source lists a barrier that WCAG itself accepts as met. We don't cha
 
 - **GDS "Placeholder no label"** (`tests/forms-placeholder-no-label.html`). The search field has only a placeholder, but it sits next to a submit button labelled "Search". [Technique G167: Using an adjacent button to label the purpose of a field](https://www.w3.org/WAI/WCAG22/Techniques/general/G167) is a sufficient technique for [3.3.2 Labels or Instructions](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html), so `at/placeholder-only-label` deliberately doesn't report a single field shown next to a button that names its purpose. GDS lists the page as a failure. Reason recorded: "G167: the adjacent Search button labels the field".
 
+### Rows that can't be matched offline: W3C BAD 1.4.1 on Tickets and Survey
+
+Two of the eight 1.4.1 rows can't be matched by any engine against the mirrored pages, so they stay in the misses (#200):
+
+- **Tickets** (`w3c-bad/before-tickets/1.4.1`). BAD's report fails 1.4.1 and cites only [F73](https://www.w3.org/WAI/WCAG22/Techniques/failures/F73) (links not visually evident without colour vision). Neither the report nor BAD's annotated Tickets page names an element, and the mirrored page has no link in a block of text that relies on colour: its navigation links are images, and its only text links, in the copyright line at the bottom, keep the browser's underline. With nothing on the page to find, no 1.4.1 finding can match the row.
+- **Survey** (`w3c-bad/before-survey/1.4.1`). The report cites F73, as on Tickets, and [F81](https://www.w3.org/WAI/WCAG22/Techniques/failures/F81) (required or error fields identified only by colour). The F81 barrier is on the page W3C's server returns when the survey is sent with questions unanswered ("Citylights Survey - Submission Failed"): the unanswered questions' headings are wrapped in `<font color="red">` and nothing else marks them. The form posts to `survey.php` on w3.org. The offline mirror has no server, so submitting the form leads to a page the mirror doesn't have, and the states engine never sees the error page. The survey page as it first loads marks no field by colour.
+
+The Home and News rows are F73 on links whose underline is removed (Home's "Read More..." links, the links in News's main column), which `visual/link-color-only` reads; the last run matched both.
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).
@@ -173,6 +182,17 @@ The report has a "Results by page" table: for each page with expected issues, ho
 ## Precision by tier and questions per page
 
 The report has a "Reporting-only metrics (all sources)" table and a "Precision by tier" section for all sources together: precision of `likely` and `needs-review` (findings in the source's scope that match an expected issue ÷ all such findings of the tier), the same by success criterion, review questions per page, instance recall and recall by issue type. Every source's own numbers are in `latest.json` under `sources[].result`. Most external issues use the `*` selector, so instance recall covers only the few that name an element and says how many page-level issues it left out. Questions per page count every `needs-review` finding on the page, in the source's scope or not, because a reviewer answers them all. None of these numbers gates CI yet; see `tools/bench/README.md` for the definitions.
+
+## Objective and subjective ACT rules
+
+Some ACT rules can be decided by a tool, and some need a person: is this alt text descriptive, is this heading descriptive, is this transcript equivalent to the video. Deterministic checkers do far worse on the second kind, so one recall number over both hides where we stand. Since #187 the report has a "Results by group: W3C ACT Rules test cases" table that scores the two groups apart: pages, recall, precision of each tier and noise, then recall by success criterion for each group. The JSON has the same in `sources[].result.byGroup` (and `overall.byGroup`, which only ACT pages are in).
+
+Each scored rule's group is in `fixtures/external/act-rules/rule-groups.json`, read from the rule's own metadata rather than our judgment. A rule is **subjective** when its [input aspects](https://www.w3.org/TR/act-rules-format-1.1/#input-aspects) include Language, Audio output or Visual output: a person has to read text for its meaning, listen or watch. For a composite rule, the input aspects of its input rules count. Every other rule is **objective**: its outcome follows from the DOM, CSS and the accessibility tree. Two rules are exceptions, each with its reason in the file:
+
+- `e88epe` "Image not in the accessibility tree is decorative" is subjective. Its input aspects list no Language, but whether an image is purely decorative is a person's call.
+- `afw4f7` "Text has minimum contrast" is objective. Language only sets aside text that is decorative or expresses no human language; the expectation is a measured ratio.
+
+That gives 20 subjective rules (descriptive names, headings, labels, links and titles; decorative images; language of text; error messages; images of text; visual references; bypass blocks; autoplaying audio; audio and video alternatives) and 38 objective ones. The generator fails when a scored rule has no entry, an entry names no scored rule, or a group doesn't follow from its input aspects without an override. The numbers are reported, not gated. Scoring the subjective examples as "needs-review expected" (#187) is a separate step.
 
 ## Gaps
 

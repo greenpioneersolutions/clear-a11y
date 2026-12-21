@@ -1,0 +1,6 @@
+{
+  "page": "states/chart-color-only-canvas-dashed-ok.html",
+  "title": "Shop report: a canvas chart with a dashed second series",
+  "correctPattern": true,
+  "issues": []
+}

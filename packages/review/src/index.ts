@@ -16,6 +16,7 @@ export { auditTitle, renderAuditHtml } from './lib/audit-html.js';
 export * from './lib/store.js';
 export * from './lib/states.js';
 export * from './lib/sample.js';
+export * from './lib/reading-order.js';
 export {
   runLiveReview,
   installOverlay,
@@ -24,6 +25,8 @@ export {
   overlayConfig,
   toOverlayItem,
   carriedNotice,
+  reopenItem,
+  reopenKind,
   type OverlayItemExtras,
   type LiveReviewOptions,
   type LiveReviewResult,

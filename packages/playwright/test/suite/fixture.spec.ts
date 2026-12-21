@@ -116,6 +116,22 @@ test.describe('autoScan navigation', () => {
     ]);
     expect(stale[0]?.evidence.data?.['to']).toMatch(/\/at\/page-title-route-unchanged\/settings$/);
   });
+
+  test('records the links each page shows, for the title checks across tests', async ({
+    page,
+    a11y,
+  }) => {
+    await page.goto('at/page-title-unlike-links/index.html');
+    await a11y.settled();
+    await page.getByRole('link', { name: 'Delivery', exact: true }).click();
+    await expect(page).toHaveTitle('Delivery – Northwind Gardens');
+    await a11y.settled();
+    await page.getByRole('link', { name: 'Returns and refunds', exact: true }).click();
+    await expect(page).toHaveTitle('Our promise – Northwind Gardens');
+    await a11y.settled();
+    // Links on other pages are compared with each title across every test, in the reporter.
+    expect(a11y.findings().some((f) => f.ruleId === 'at/page-title-unlike-links')).toBe(false);
+  });
 });
 
 test.describe('autoScan end', () => {

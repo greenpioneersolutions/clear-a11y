@@ -84,6 +84,12 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, { ruleId: 'states/error-not-associated' });
   });
 
+  it('does not report a saved field that only takes a pale green tint as an error (#200)', async () => {
+    const findings = await run('states/error-not-in-text-green-ok.html');
+    expectNoFinding(findings, { ruleId: 'states/error-not-in-text' });
+    expectNoFinding(findings, { ruleId: 'states/error-color-only' });
+  });
+
   it('finds errors marked only in red when the message at the top names no field', async () => {
     const findings = await run('states/error-color-only.html');
     for (const selector of ['#card-name', '#card-street']) {
@@ -234,6 +240,15 @@ describe('engine-states (integration)', () => {
     expect(orders.tier).toBe('needs-review');
     expect(orders.evidence.data).toMatchObject({ drawing: 'canvas', legend: 'none', keys: [] });
     expect(findings.filter((f) => f.ruleId === 'states/chart-color-only')).toHaveLength(2);
+    // The page drew every line solid and 3 px wide: the recorded line styles don't clear them.
+    expect(visits.evidence.data?.['lineStyles']).toBe('same');
+    expect(orders.evidence.data?.['lineStyles']).toBe('same');
+  });
+
+  it('leaves a canvas chart alone when its second series is drawn dashed (#200, G111)', async () => {
+    expectNoFinding(await run('states/chart-color-only-canvas-dashed-ok.html'), {
+      ruleId: 'states/chart-color-only',
+    });
   });
 
   it('finds an HTML bar chart told apart only by colour (#200)', async () => {
@@ -277,6 +292,16 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, {
       ruleId: 'states/required-color-only',
       selector: '#register-phone-label',
+    });
+  });
+
+  it('finds required fields marked only in red on a German page, and reads "Pflichtfeld" (#200)', async () => {
+    const findings = await run('states/required-color-only-de.html');
+    for (const selector of ['#konto-name-label', '#konto-email-label']) {
+      expectFinding(findings, { ruleId: 'states/required-color-only', selector });
+    }
+    expectNoFinding(await run('states/required-color-only-de-ok.html'), {
+      ruleId: 'states/required-color-only',
     });
   });
 
@@ -482,6 +507,151 @@ describe('engine-states (integration)', () => {
     expect(f.evidence.data).toMatchObject({ warned: false, warningText: 'none found' });
     expect(String(f.evidence.data?.['warningAfter'])).toMatch(/reloads when you choose/);
     expect(f.message).toMatch(/comes after the control/);
+  });
+
+  const inputFindings = (findings: Awaited<ReturnType<typeof run>>) =>
+    findings.filter((f) => f.ruleId === 'states/context-change-on-input');
+
+  it('finds controls wired the way app frameworks wire them (3.2.2, #231)', async () => {
+    const findings = await run('states/context-change-on-input-frameworks.html');
+    // A router's navigate(): a new URL through the history API, after one Down Arrow.
+    const sort = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#sort',
+    });
+    expect(sort.tier).toBe('likely');
+    expect(sort.evidence.data).toMatchObject({ change: 'navigation', arrowDown: true });
+    expect(String(sort.evidence.data?.['detail'])).toMatch(/\?sort=price$/);
+    expect(
+      expectFinding(findings, { ruleId: 'states/context-change-on-input', selector: '#in-stock' })
+        .evidence.data,
+    ).toMatchObject({ change: 'form-submit', control: 'checkbox' });
+    const perPage = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#per-page',
+    });
+    expect(String(perPage.evidence.data?.['detail'])).toMatch(/\?per-page=24$/);
+    expect(
+      inputFindings(findings)
+        .map((f) => f.target.selector)
+        .sort(),
+    ).toEqual(['#in-stock', '#per-page', '#sort']);
+  });
+
+  it('finds code boxes that move focus on and submit the form by themselves (3.2.2, F36)', async () => {
+    const findings = await run('states/context-change-on-input-otp.html');
+    for (const [selector, next] of [
+      ['#otp-1', '#otp-2'],
+      ['#otp-2', '#otp-3'],
+      ['#otp-3', '#otp-4'],
+    ] as const) {
+      const f = expectFinding(findings, { ruleId: 'states/context-change-on-input', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change: 'focus-moved', detail: next, value: '1' });
+    }
+    expect(
+      expectFinding(findings, { ruleId: 'states/context-change-on-input', selector: '#otp-4' })
+        .evidence.data,
+    ).toMatchObject({ change: 'form-submit', control: 'text' });
+    expect(inputFindings(findings)).toHaveLength(4);
+  });
+
+  it('changes date fields with the arrow keys, empty or not (3.2.2, #231)', async () => {
+    const findings = await run('states/context-change-on-input-date.html');
+    const day = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#day',
+    });
+    expect(day.tier).toBe('likely');
+    expect(day.evidence.data).toMatchObject({
+      change: 'navigation',
+      control: 'date',
+      keys: ['ArrowUp'],
+    });
+    // The value the key left in the field is the evidence, and it is a date.
+    expect(String(day.evidence.data?.['value'])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(day.message).toMatch(/^Changing the date or time in "Show bookings for" to /);
+    const arrival = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#arrival',
+    });
+    expect(arrival.evidence.data).toMatchObject({ change: 'form-submit', control: 'date' });
+    expect(arrival.evidence.data?.['keys']).toEqual([
+      'ArrowUp',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowRight',
+      'ArrowUp',
+    ]);
+    expect(
+      inputFindings(findings)
+        .map((f) => f.target.selector)
+        .sort(),
+    ).toEqual(['#arrival', '#day']);
+  });
+
+  it('adds one option in multi-select lists, native and ARIA (3.2.2, #231)', async () => {
+    const findings = await run('states/context-change-on-input-multiselect.html');
+    const brands = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#brands',
+    });
+    expect(brands.evidence.data).toMatchObject({
+      change: 'form-submit',
+      control: 'select',
+      multiple: true,
+      value: 'gazelle',
+    });
+    expect(brands.message).toMatch(/^Also choosing the option "Gazelle" in "Brands"/);
+    const topics = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#topics',
+    });
+    expect(topics.evidence.data).toMatchObject({
+      change: 'navigation',
+      control: 'listbox',
+      aria: true,
+      multiple: true,
+      keys: ['ArrowDown', 'Space'],
+      value: 'Gears',
+    });
+    expect(String(topics.evidence.data?.['detail'])).toMatch(/\?topics=gears$/);
+    expect(
+      inputFindings(findings)
+        .map((f) => f.target.selector)
+        .sort(),
+    ).toEqual(['#brands', '#topics']);
+  });
+
+  it('finds a checkbox and radio buttons that open a window, and asks about a warned list (3.2.2, F37)', async () => {
+    const findings = await run('states/context-change-on-input-windows.html');
+    for (const selector of ['#size-chart', '#frame-aluminium']) {
+      const f = expectFinding(findings, { ruleId: 'states/context-change-on-input', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change: 'new-window' });
+    }
+    const store = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#store',
+    });
+    expect(store.tier).toBe('needs-review');
+    expect(store.evidence.data).toMatchObject({
+      change: 'navigation',
+      warned: true,
+      warningSource: 'description',
+    });
+    expect(store.question).toMatch(/reloads with the stock.*\?$/);
+    expect(inputFindings(findings)).toHaveLength(3);
+  });
+
+  it.each([
+    'states/context-change-on-input-frameworks-ok.html',
+    'states/context-change-on-input-otp-ok.html',
+    'states/context-change-on-input-date-ok.html',
+    'states/context-change-on-input-multiselect-ok.html',
+    'states/context-change-on-input-windows-ok.html',
+  ])('reports no change of context on %s (3.2.2)', async (page) => {
+    expect(inputFindings(await run(page))).toEqual([]);
   });
 
   describe('input probe budget (3.2.2, ADR 0026)', () => {

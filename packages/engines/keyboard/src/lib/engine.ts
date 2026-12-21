@@ -66,7 +66,9 @@ import {
 } from '../rules/focus-obscured.js';
 import { detectFocusInvisibleRun, focusInvisibleRunRule } from '../rules/focus-invisible-run.js';
 import {
+  classifyColumnRevisit,
   describeOrderCause,
+  detectColumnRevisits,
   detectFocusOrderBackward,
   focusOrderBackwardRule,
   pickOrderCause,
@@ -175,6 +177,7 @@ import {
   headingAfter,
   landingIndex,
   leadingStopFacts,
+  columnRevisitFacts,
   linkInfo,
   listTabbable,
   nextFrames,
@@ -1061,7 +1064,9 @@ async function checkDialogContained(
 
 async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
   // Each stop reads in its own direction (`rtl`); the first stop's is the default (#196).
-  const backward = detectFocusOrderBackward(walk.stops, { rtl: walk.stops[0]?.rtl ?? false });
+  const options = { rtl: walk.stops[0]?.rtl ?? false };
+  const backward = detectFocusOrderBackward(walk.stops, options);
+  await reportColumnRevisits(ctx, walk, options, out);
   if (!backward.length) return;
   const marks = new Set(backward);
   const path = walk.stops.map((s) => toFocusStop(s, marks.has(s.index)));
@@ -1097,6 +1102,61 @@ async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Finding
             ...(cause
               ? { cause: cause.cause, causeSelector: cause.selector, causeProperty: cause.property }
               : {}),
+          },
+        },
+      },
+      undefined,
+    );
+  }
+}
+
+/**
+ * 2.4.3, F85 as the W3C "Before and After" survey reports it (#196): Tab goes down a column and
+ * then back up to a row it had already started, like Mrs. (row 1), eMail (row 2), then back up to
+ * Name beside Mrs. A two-column form has the same shape, so only columns with nothing to set them
+ * apart (no fieldset, list, section or heading) are asked about, as `needs-review`.
+ */
+async function reportColumnRevisits(
+  ctx: PageContext,
+  walk: WalkResult,
+  options: { rtl: boolean },
+  out: Findings,
+): Promise<void> {
+  const revisits = detectColumnRevisits(walk.stops, options);
+  if (!revisits.length) return;
+  for (const { index, rowStop } of revisits) {
+    const start = walk.stops[rowStop] as WalkStop;
+    const prev = walk.stops[index - 1] as WalkStop;
+    const next = walk.stops[index] as WalkStop;
+    const facts = await ctx.page
+      .evaluate(columnRevisitFacts, [start.selector, prev.selector, next.selector] as const)
+      .catch(() => null);
+    if (!facts) continue;
+    const tier = classifyColumnRevisit(facts);
+    if (!tier) continue;
+    const marked = new Set([index]);
+    await out.add(
+      {
+        rule: focusOrderBackwardRule,
+        selector: next.selector,
+        role: next.role,
+        name: next.name,
+        tier,
+        confidence: 0.5,
+        message: `Tab leaves the row of ${label(start)} for ${label(prev)} below it, then goes back up to ${label(next)}, drawn beside ${label(start)} on that row. If the row reads across, ${WHO_LOWER} fill in the fields out of order and may miss one.`,
+        question: `${label(next)} sits on the same row as ${label(start)}, in the next column (\`${facts.otherColumn}\`), but Tab reaches ${label(prev)} on the row below first. Does this part of the page read row by row, so ${label(next)} should come right after ${label(start)}?`,
+        evidence: {
+          focusPath: walk.stops.map((s) => toFocusStop(s, marked.has(s.index))),
+          data: {
+            pattern: 'column-revisit',
+            rowStop: start.selector,
+            from: prev.selector,
+            to: next.selector,
+            fromRect: prev.rect,
+            toRect: next.rect,
+            column: facts.column,
+            otherColumn: facts.otherColumn,
+            direction: next.rtl ? 'rtl' : 'ltr',
           },
         },
       },
@@ -1805,6 +1865,15 @@ function clickDraft(
         pointerCursor: c.pointerCursor,
         ...(c.delegated ? { delegatedSelector: c.delegatedSelector ?? '' } : {}),
         ...(clicked ? { clickChanged: clicked.change } : {}),
+        // An item of a composite widget is reported only when no focusable owner with a key
+        // listener reaches it: say which widget, and what owner (if any) was found.
+        ...(c.composite
+          ? {
+              compositeRole: c.composite.containerRole,
+              compositeOwner: c.composite.owner ?? null,
+              compositeKeyListener: c.composite.keyListener ?? null,
+            }
+          : {}),
       },
     },
   };

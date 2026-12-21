@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Profile: a saved field shown with a pale green tint and a tick</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .field { display: flex; flex-direction: column; max-width: 100%; width: 22rem; margin-bottom: 16px; }
+      input { box-sizing: border-box; max-width: 100%; border: 2px solid #5e5c64; padding: 4px; font: inherit; }
+      /* Saved: a pale green tint (Tailwind's green-50), too pale to read as "green" on its own. */
+      input.saved { background-color: rgb(240, 253, 244); }
+      .status { display: flex; align-items: center; min-height: 24px; margin: 0 0 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your profile</h1>
+      <!-- Correct pattern (#200): saving the optional nickname accepts any value. The field
+           takes a pale green tint, and a tick icon appears in a status region, whose text
+           alternative "Saved" screen readers announce (4.1.3). The tint is not an error look: no
+           red, orange or amber appears, so states/error-not-in-text must not report the field,
+           and the tick is a cue besides colour (1.4.1). No text node appears on the page. -->
+      <form id="profile" action="#" novalidate>
+        <div class="field">
+          <label for="profile-nickname">Nickname</label>
+          <input id="profile-nickname" type="text" autocomplete="nickname" value="Jo" />
+        </div>
+        <p class="status" id="profile-status" role="status"></p>
+        <button type="submit">Save profile</button>
+      </form>
+    </main>
+    <script>
+      const tick =
+        'data:image/svg+xml,' +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#1a7f37" stroke-width="3"/></svg>',
+        );
+      document.getElementById('profile').addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.getElementById('profile-nickname').classList.add('saved');
+        const status = document.getElementById('profile-status');
+        if (!status.querySelector('img')) {
+          const img = document.createElement('img');
+          img.src = tick;
+          img.alt = 'Saved';
+          img.width = 24;
+          img.height = 24;
+          status.append(img);
+        }
+      });
+    </script>
+  </body>
+</html>

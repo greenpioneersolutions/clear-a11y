@@ -1,0 +1,23 @@
+{
+  "page": "states/required-color-only-de.html",
+  "title": "Registrieren: Pflichtfelder nur rot markiert",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/required-color-only-de#1",
+      "wcag": ["1.4.1"],
+      "selector": "#konto-name-label",
+      "layer": "states",
+      "description": "On a German page, the \"Vollständiger Name\" field is required, and only the red colour of its label says so (F81). No asterisk, \"Pflichtfeld\" or \"erforderlich\" text, or icon.",
+      "ruleId": "states/required-color-only"
+    },
+    {
+      "id": "states/required-color-only-de#2",
+      "wcag": ["1.4.1"],
+      "selector": "#konto-email-label",
+      "layer": "states",
+      "description": "On a German page, the \"E-Mail-Adresse\" field is required, and only the red colour of its label says so (F81).",
+      "ruleId": "states/required-color-only"
+    }
+  ]
+}

@@ -28,6 +28,8 @@ The engine reads the page as it loaded, and reads each combobox again with its p
 
 The same check runs without a browser on a component's HTML or JSX through the `check_widget` MCP tool, so a coding agent can catch these before the code lands. There it reads only what the markup says: values computed at runtime and what child components render are skipped.
 
+The `aria_pattern` MCP tool (and `clear-a11y explain <widget>`) lists these relationships for each widget pattern: which attribute, on which element, must point at which role, the tier when it is wrong, and a correct example. The list is built from the same role tables this check reads, and every example is run through the check in the tests, so the two can't disagree.
+
 ## Who it affects
 
 Screen reader users. When `aria-haspopup` promises a menu and a listbox opens, the screen reader tells them to expect menu items and the keys they know for menus don't apply. When a combobox's suggestions are a plain list, they are not announced as options, so users don't hear how many there are or which one is highlighted. When `aria-activedescendant` points outside the widget, the active item is announced without its list, position or selected state, or not at all. When a tab doesn't point at its panel, users can't tell which content belongs to it.

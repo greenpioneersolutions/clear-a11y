@@ -10,7 +10,7 @@ import { InputError } from '../safety.js';
 import { ariaPatternInput, ariaPatternOutput } from '../schemas.js';
 import { toolResult } from './shared.js';
 
-export const ARIA_PATTERN_DESCRIPTION = `The keyboard contract Clear A11Y tests for a widget (tabs, menu button, menubar, combobox, listbox, dialog, disclosure, grid): which keys it presses and what it expects, the roles that identify the widget, the rules that report problems with their WCAG criteria, and a link to the ARIA Authoring Practices pattern for the full guidance. Use it before building or fixing a custom widget.`;
+export const ARIA_PATTERN_DESCRIPTION = `The keyboard contract Clear A11Y tests for a widget (tabs, menu button, menubar, combobox, listbox, dialog, disclosure, grid, tree, radio group, slider...): which keys it presses and what it expects, what each relationship attribute (aria-controls, aria-haspopup, aria-activedescendant) must point at with a correct example, the roles that identify the widget, the rules that report problems with their WCAG criteria, and a link to the ARIA Authoring Practices pattern for the full guidance. Use it before building or fixing a custom widget, and check_widget to test the markup.`;
 
 export function runAriaPattern(name: string): PatternExplanation {
   const p = ariaPattern(name);
